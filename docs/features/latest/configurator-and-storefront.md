@@ -28,6 +28,7 @@ has to be reachable by things that are not browsers: apps, tests and AI assistan
 - An AI advisor beside the configurator that explains, compares and makes the selections for the
   visitor.
 - Product pages with a media gallery (pictures, videos, YouTube, embedded pages).
+- An image or a 3D model of exactly what the customer configures, drawn by a program of the store's own (from CBX 4.1.0).
 - The configurator can be reserved for signed-in customers, on every host.
 - Every price follows the customer's group: net or gross, hidden, or "on request".
 - Everything the page does can be done headlessly, through the same API.
@@ -56,12 +57,27 @@ WordPress's own search) · Magento 2: the configurator ships; Magento owns the p
 cart and checkout.
 
 **Visuals:**
-- [The configurator on the storefront](../../admin-guide/products/img/storefront-configurator.jpeg)
-- [A product page with its media gallery](../../admin-guide/products/img/storefront-product-gallery.jpeg)
-- [A YouTube video in the gallery, loaded on click](../../admin-guide/products/img/storefront-gallery-youtube.jpeg)
-- [Search results that found a product by an option](img/site-search-results.jpeg)
+- [The configurator on the storefront](../../admin-guide/products/img/storefront-configurator.webp)
+- [A product page with its media gallery](../../admin-guide/products/img/storefront-product-gallery.webp)
+- [A YouTube video in the gallery, loaded on click](../../admin-guide/products/img/storefront-gallery-youtube.webp)
+- [Search results that found a product by an option](img/site-search-results.webp)
 
 ---
+
+## Each configuration drawn as it is, in 3D too
+
+Stacked images show a colour well and a width badly. With the visualization **Generated image** (from CBX 4.1.0) CBX hands
+the selections to a program and shows the image it sends back, or a **3D model** the customer turns with the mouse or a finger.
+The program is anything that answers an HTTP request: a render farm, a CAD system, a script. A few lines of PHP in the store's
+customization folder do as well, without another server.
+
+One program can serve all products, or each product has its own. Images are kept, so the same configuration is drawn once.
+When the program is down the product image shows and the sale goes on. The same shapes work the other way round: a store's
+renderer answers other programs at `POST /cbx-api/v1/visualizations/{renderer}`.
+
+- [Show generated images and 3D models](../../admin-guide/products/show-generated-images.md) ·
+  [the image endpoint, for developers](../../technical/com_configbox_visualization_endpoint.md) ·
+  [renderers inside CBX](../../customization/com_configbox_visualization_renderers.md)
 
 ## An assistant sits beside the configurator
 
@@ -139,9 +155,20 @@ unaffected.
 - [The store, and the accessors that now shim it](../../migration-to-cb4/whats-new-for-devs.md)
 - [The configurator loop, client and server](../../technical/com_configbox_configurator_questions.md)
 
+## Live figures in the configurator
+
+> **Available from CBX 4.1**, the next minor release. CBX 4.0.x does not have it.
+
+A question can now show instead of ask: a text of the store's own with calculated values in it - the volume, the area to
+paint, the current weight - each with its unit, updated with every choice. It never blocks the cart and stays out of
+the overview and the order.
+
+- [Show calculated values](../../admin-guide/products/show-calculated-values.md)
+- [Live figures in a question type of your own](../../customization/com_configbox_custom_question_types.md#210-a-type-that-shows-live-figures-or-takes-no-answer)
+
 ## Questions that can describe themselves
 
-CBX ships twelve question types. What is new is that a **custom** type no longer has to be a black box
+CBX ships thirteen question types (twelve on 4.0.x). What is new is that a **custom** type no longer has to be a black box
 to everything except its own template: a type can now state what a selection means, what it accepts,
 and what SKU it stands for — which is what lets the chat advisor, the runtime API and any headless
 client operate it as fluently as a stock type instead of guessing at its payload shape.

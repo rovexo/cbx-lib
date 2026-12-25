@@ -122,6 +122,19 @@ class ConfigboxViewAdminRuleeditor extends KenedoView {
 		return $js;
 	}
 
+	/**
+	 * Prepares and renders the editor seeing every record as published: the editor builds a rule for a product
+	 * that may not be published yet, or that refers to an unpublished page, question or answer, and has to name
+	 * and offer those like any other (the storefront's reading path would leave them out).
+	 *
+	 * @see ConfigboxDraftVisibility::runShowingEverything()
+	 */
+	function display() {
+		ConfigboxDraftVisibility::runShowingEverything(function() {
+			parent::display();
+		});
+	}
+
 	function prepareTemplateVars() {
 
 		$rule = KRequest::getVar('rule','');
@@ -226,7 +239,7 @@ class ConfigboxViewAdminRuleeditor extends KenedoView {
 		$typeNames = ConfigboxCondition::getConditionTypeNames();
 
 		$ordered = array();
-		foreach (array('Calculation', 'CustomerGroup') as $stock) {
+		foreach (array('Calculation', 'DateDifference', 'CustomerGroup') as $stock) {
 			if (in_array($stock, $typeNames, true)) {
 				$ordered[] = $stock;
 			}

@@ -20,7 +20,7 @@ if (empty($this->cart) || empty($this->cart->positions)) { ?>
 	return;
 }
 // Net or gross: the customer group's B2B/B2C mode through the one rule (ConfigboxPrices::groupShowsNet)
-$showNet = ConfigboxPrices::groupShowsNet($this->cart->groupData->b2b_mode);
+$showNet = ConfigboxPrices::groupShowsNet($this->cart->groupData->b2b_mode, ConfigboxBuyerType::getCurrent());
 $commerce = $this->commerceFigures;
 $commerceTreatment = $commerce ? $this->commercePreview->treatment : null;
 $hasDiscount = $commerce ? ($commerce->discount != 0.0) : ($this->cart->totalDiscountNet != 0 or $this->cart->totalDiscountRecurringNet != 0);
@@ -119,7 +119,7 @@ foreach ($this->cart->positions as $positionId => $position) {
 				<?php if ($commerce && !$isVatFree) { ?>
 					<?php foreach ($this->commerceTaxRows as $tax) { ?>
 						<tr class="sub-total sub-total-tax">
-							<th scope="row"><span class="tax-rate-name"><?php echo KText::sprintf(($showNet ? 'Plus' : 'Incl.').' %s tax', cbtaxrate($tax['rate']));?></span></th>
+							<th scope="row"><span class="tax-rate-name"><?php if (!empty($tax['name'])) { echo hsc(sprintf($showNet ? KText::_('TAX_NAMED_PLUS', 'Plus %s') : KText::_('TAX_NAMED_INCL', 'Incl. %s'), Commerce2QuoteService::taxAtRateLabel($tax['rate'], $tax['name']))); } else { echo KText::sprintf(($showNet ? 'Plus' : 'Incl.').' %s tax', cbtaxrate($tax['rate'])); } ?></span></th>
 							<?php if ($recurring) { ?>
 								<td class="cb-summary-price item-price-recurring"></td>
 							<?php } ?>
@@ -161,6 +161,12 @@ foreach ($this->cart->positions as $positionId => $position) {
 				<?php if ($vatIn !== '') { ?><span class="vat-in"><?php echo KText::sprintf('Customer VAT IN: %s', hsc($vatIn));?></span><?php } ?>
 			</p>
 		<?php } ?>
+
+		<?php
+		// What the VIES check of the customer's VAT ID means for this order, when it did not confirm it (part summary_vatid)
+		$this->summaryVatIdCheck = $commerce ? $commerceTreatment->vatIdCheck : (!empty($this->cart->taxTreatment->vatIdCheck) ? $this->cart->taxTreatment->vatIdCheck : null);
+		$this->renderView('summary_vatid');
+		?>
 
 		<?php
 		// ONE hint under the total. The cart page adds that delivery and payment were chosen for the customer;

@@ -209,6 +209,11 @@
 	opacity: .5;
 }
 
+/* The configuration code under the title; empty while there is none */
+.cb-content .cb-cart-line-code:empty {
+	display: none;
+}
+
 /* The main selections */
 .cb-content .cb-cart-chips {
 	display: flex;
@@ -266,6 +271,16 @@
 .cb-content .cb-cart-details tfoot th,
 .cb-content .cb-cart-details tfoot td {
 	border-top: 1px solid var(--cb-border);
+}
+
+/* A selection that cannot be ordered any more (tmpl/lineissues.php) */
+.cb-content .cb-cart-line-issues {
+	margin: var(--cb-gap-xs) 0;
+}
+
+.cb-content .cb-cart-line-issue {
+	margin: 0;
+	line-height: 1.5;
 }
 
 /* Quantity and Change / Copy / Remove */
@@ -629,4 +644,40 @@ html:has(.view-cart:not(.is-checking-out) .cb-cart-phonebar.is-shown) .back-to-t
 	html:has(.view-cart:not(.is-checking-out) .cb-cart-phonebar.is-shown) .back-to-top-link {
 		display: none;
 	}
+}
+
+/* ---- The VAT ID notice under the cart's totals (part summary_vatid): a titled note; "not valid" framed in the
+   danger colour, its text kept readable ---------------------------------------------------------------------- */
+
+.cb-content .cb-vat-id-notice {
+	margin-top: var(--cb-gap-md);
+}
+
+.cb-content .cb-vat-id-notice-rejected {
+	background: var(--cb-surface);
+	color: var(--cb-text-muted);
+}
+
+/* The notice's icon beside its title and text (part summary_vatid) */
+.cb-content .cb-vat-id-notice {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .cb-vat-id-notice-icon {
+	flex: none;
+	display: inline-flex;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-vat-id-notice-rejected .cb-vat-id-notice-icon {
+	color: var(--cb-danger);
+}
+
+.cb-content .cb-vat-id-notice-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
 }

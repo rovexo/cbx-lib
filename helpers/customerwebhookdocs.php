@@ -203,7 +203,7 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 				'when' => 'The shop approved or declined such an order. Approved, it became an order: `order.created` follows.',
 			),
 			ConfigboxWebhookEvents::ORDER_CREATED => array(
-				'when' => 'An order was placed - from an accepted quote, or from one a colleague or the shop approved.',
+				'when' => 'An order was placed - in the checkout (paid online: once the payment is in), by an AI agent of yours, from an accepted quote, or from one a colleague or the shop approved. Once per order.',
 			),
 			ConfigboxWebhookEvents::ORDER_STATUS_CHANGED => array(
 				'when' => 'The order was confirmed, shipped, completed or cancelled. Also sent when a payment confirms a pending order (with `order.paid`).',
@@ -232,7 +232,7 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 			'reason' => array('type' => 'string', 'enum' => array('connection_limit', 'company_limit', 'connection_month_limit', 'company_month_limit'), 'description' => 'Which limit the order is above: of the AI agent (connection) or of the person in the company, per order or per month.'),
 			'approved' => array('type' => 'boolean', 'description' => 'true: approved, it became an order; false: declined.'),
 			'note' => array('type' => array('string', 'null'), 'description' => 'What the colleague wrote with the decision.'),
-			'quoteId' => array('type' => 'integer', 'description' => 'The quote the order was made from - read it at GET /v1/my/quotes/{id}.'),
+			'quoteId' => array('type' => array('integer', 'null'), 'description' => 'The quote the order was made from - read it at GET /v1/my/quotes/{id}. null for an order placed straight from the cart.'),
 		);
 	}
 
@@ -684,7 +684,8 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 			'discountByRate' => array(),
 			'discountPercent' => null,
 			'discountReason' => null,
-			'taxes' => array(array('name' => 'VAT', 'rate' => '19.00', 'taxable' => '2800.00', 'amount' => '532.00')),
+			'taxes' => array(array('name' => 'VAT', 'rate' => '19.00', 'taxable' => '2800.00', 'amount' => '532.00', 'kind' => 'primary')),
+			'taxPlace' => array('taxationCountry' => 'AT', 'deliveryCountry' => 'AT', 'oss' => false, 'exemptionId' => null, 'exemptionCertificate' => null),
 			'partner' => array(
 				'commission' => array('net' => '280.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
 				'overage' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
@@ -798,7 +799,8 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 			'discount' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
 			'discountByRate' => array(),
 			'discountPercent' => null,
-			'taxes' => array(array('name' => 'VAT', 'rate' => '19.00', 'taxable' => '2800.00', 'amount' => '532.00')),
+			'taxes' => array(array('name' => 'VAT', 'rate' => '19.00', 'taxable' => '2800.00', 'amount' => '532.00', 'kind' => 'primary')),
+			'taxPlace' => array('taxationCountry' => 'AT', 'deliveryCountry' => 'AT', 'oss' => false, 'exemptionId' => null, 'exemptionCertificate' => null),
 			'payment' => array('providerKey' => $paid ? 'stripe' : null, 'transactionId' => $paid ? 'pi_EXAMPLE0000000000' : null),
 			'storeApproval' => null,
 			'placedByAgent' => null,

@@ -1,0 +1,551 @@
+/**
+ * An administrator's own Claude app: the card in the assistant's panel, the window that connects it, the page that asks
+ * for consent, and the list in the settings. Colours are the --cb-* tokens; set them, or these classes, in custom.css.
+ *
+ * @see views/adminassistant/tmpl/ownapp.php, connectapp.php, choose.php
+ * @see views/adminassistantapp/tmpl
+ */
+
+.cb-assistant-app-icon {
+	display:inline-flex;
+	flex:0 0 auto;
+	align-items:center;
+	justify-content:center;
+	width:calc(2.25 * var(--cbx-rem, 1rem));
+	height:calc(2.25 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-ai-border, #d9cdfa);
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-ai-bg, #f5f1ff);
+	color:var(--cb-ai, #6941c6);
+}
+
+.cb-assistant-app-icon .cb-assistant-icon {
+	width:calc(1.125 * var(--cbx-rem, 1rem));
+	height:calc(1.125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-icon-plain {
+	border-color:var(--cb-border);
+	background:var(--cb-surface-2);
+	color:var(--cb-text);
+}
+
+:is(.cb-assistant, .cb-assistant-page) .cb-assistant-app-note,
+.cb-assistant-app-overview .cb-assistant-app-note {
+	display:block;
+	margin:0;
+	color:var(--cb-text-muted);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	line-height:1.4;
+}
+
+.cb-assistant-app-title {
+	display:block;
+	line-height:1.3;
+}
+
+.cb-assistant-app-text {
+	flex:1 1 0;
+	min-width:0;
+	overflow-wrap:anywhere;
+}
+
+/* ---- State and buttons: the item says the state --------------------------------------------- */
+
+.cb-assistant-app-state {
+	color:var(--cb-success-text, var(--cb-success));
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-state > span::before {
+	content:"";
+	display:inline-block;
+	width:calc(0.5 * var(--cbx-rem, 1rem));
+	height:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-right:calc(0.375 * var(--cbx-rem, 1rem));
+	border-radius:50%;
+	background:currentColor;
+}
+
+.cb-assistant-app-item[data-state="paused"] .cb-assistant-app-state {
+	color:var(--cb-warning-text, var(--cb-warning));
+}
+
+.cb-assistant-app-item:not([data-state="working"]) .cb-assistant-app-is-working,
+.cb-assistant-app-item:not([data-state="connected"]) .cb-assistant-app-is-connected,
+.cb-assistant-app-item:not([data-state="paused"]) .cb-assistant-app-is-paused,
+.cb-assistant-app-item:not([data-state="paused"]) .cb-assistant-app-go-on,
+.cb-assistant-app-card:not([data-state="paused"]) .cb-assistant-app-paused-text,
+.cb-assistant-app-item[data-state="paused"] .cb-assistant-app-pause {
+	display:none;
+}
+
+.cb-assistant-app-buttons {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-busy {
+	cursor:progress;
+	opacity:0.6;
+}
+
+.cb-assistant-btn-danger {
+	border-color:var(--cb-danger-border, var(--cb-danger));
+	color:var(--cb-danger-text, var(--cb-danger));
+}
+
+.cb-assistant-app-error {
+	flex:1 0 100%;
+	margin:0;
+	color:var(--cb-danger-text, var(--cb-danger));
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+/* ---- In the panel ---------------------------------------------------------------------------- */
+
+.cb-assistant-app {
+	display:flex;
+	flex:0 1 auto;
+	flex-direction:column;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	overflow-y:auto;
+	padding:calc(1 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app[hidden],
+.cb-assistant-app-unsaved[hidden],
+.cb-assistant-has-app .cb-assistant-choose,
+.cb-assistant-has-app .cb-assistant-intro,
+.cb-assistant-unconnected:not(.cb-assistant-has-app) .cb-assistant-header-tools {
+	display:none;
+}
+
+/* Room for the conversation once there is one */
+.cb-assistant-body:has(.cb-assistant-message) .cb-assistant-app {
+	max-height:50%;
+}
+
+/* Without a key the panel is the app's alone, until the administrator wants to connect a provider too */
+.cb-assistant-unconnected.cb-assistant-has-app .cb-assistant-app {
+	flex:1 1 auto;
+	border-bottom:0;
+}
+
+.cb-assistant-unconnected.cb-assistant-has-app:not(.cb-assistant-choosing-provider) .cb-assistant-transcript {
+	display:none;
+}
+
+.cb-assistant-app > * {
+	flex-shrink:0;
+}
+
+.cb-assistant-app-list {
+	display:flex;
+	flex-direction:column;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-card {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-ai-border, #d9cdfa);
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-ai-bg, #f5f1ff);
+}
+
+.cb-assistant-app-card[data-state="paused"] {
+	border-color:var(--cb-warning-border, var(--cb-warning));
+	background:var(--cb-warning-bg);
+}
+
+.cb-assistant-app-card .cb-assistant-app-buttons,
+.cb-assistant-app-card .cb-assistant-app-paused-text {
+	flex:1 0 100%;
+	margin:0;
+}
+
+.cb-assistant .cb-assistant-app-follow-label {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	margin:0;
+	cursor:pointer;
+}
+
+.cb-assistant .cb-assistant-app-follow {
+	flex:0 0 auto;
+	width:calc(1.125 * var(--cbx-rem, 1rem));
+	height:calc(1.125 * var(--cbx-rem, 1rem));
+	margin:calc(0.125 * var(--cbx-rem, 1rem)) 0 0;
+	accent-color:var(--cb-primary, var(--cb-brand));
+	appearance:auto;
+}
+
+.cb-assistant-app-did-toggle {
+	display:flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	padding:calc(0.125 * var(--cbx-rem, 1rem)) 0;
+	border:0;
+	background:none;
+	color:var(--cb-text-muted);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	cursor:pointer;
+}
+
+.cb-assistant-app-did-toggle:hover {
+	color:var(--cb-text);
+}
+
+.cb-assistant-app-did-toggle .cb-assistant-icon {
+	width:calc(0.875 * var(--cbx-rem, 1rem));
+	height:calc(0.875 * var(--cbx-rem, 1rem));
+	transition:transform 0.15s ease;
+}
+
+.cb-assistant-app-did-toggle[aria-expanded="true"] .cb-assistant-icon {
+	transform:rotate(90deg);
+}
+
+.cb-assistant .cb-assistant-app-steps {
+	max-height:calc(13 * var(--cbx-rem, 1rem));
+	margin:calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
+	padding:0;
+	overflow-y:auto;
+	list-style:none;
+}
+
+.cb-assistant.cb-assistant-unconnected .cb-assistant-app-steps {
+	max-height:none;
+}
+
+.cb-assistant-app-steps .cb-assistant-step {
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) 0;
+	color:var(--cb-text);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-time {
+	display:block;
+	color:var(--cb-text-muted);
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* ---- No key yet: two ways -------------------------------------------------------------------- */
+
+.cb-assistant-choose {
+	display:flex;
+	flex-direction:column;
+	gap:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-choose[hidden],
+.cb-assistant-choose-form[hidden] {
+	display:none;
+}
+
+.cb-assistant .cb-assistant-choose-title {
+	margin:0;
+	font-size:calc(1.125 * var(--cbx-rem, 1rem));
+	font-weight:700;
+	line-height:1.25;
+}
+
+.cb-assistant-choose-way {
+	display:grid;
+	grid-template-columns:auto 1fr;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-choose-way .cb-assistant-btn {
+	grid-column:1 / -1;
+}
+
+.cb-assistant .cb-assistant-choose-way p {
+	margin:0;
+	color:var(--cb-text-muted);
+}
+
+.cb-assistant .cb-assistant-choose-name {
+	margin:0;
+	font-size:calc(0.9375 * var(--cbx-rem, 1rem));
+	font-weight:700;
+}
+
+.cb-assistant-intro-app {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+/* ---- The window that connects an app --------------------------------------------------------- */
+
+.cb-assistant-connect-app-heading {
+	flex:1 1 auto;
+}
+
+.cb-assistant-connect-app-body {
+	flex:1 1 auto;
+	overflow-y:auto;
+	padding:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-ways {
+	display:flex;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+}
+
+.cb-assistant-app-ways > button {
+	flex:1 1 0;
+	padding:calc(0.4375 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border:1px solid transparent;
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	background:none;
+	color:var(--cb-text-muted);
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+	font-weight:500;
+	cursor:pointer;
+}
+
+.cb-assistant-app-ways > button:hover {
+	color:var(--cb-text);
+}
+
+.cb-assistant-app-ways > button[aria-selected="true"] {
+	border-color:var(--cb-border);
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+:is(.cb-assistant, .cb-assistant-page) .cb-assistant-app-guide {
+	display:flex;
+	flex-direction:column;
+	gap:calc(1.125 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:0;
+	list-style:none;
+	counter-reset:cb-assistant-app;
+}
+
+:is(.cb-assistant, .cb-assistant-page) .cb-assistant-app-guide[hidden] {
+	display:none;
+}
+
+.cb-assistant-app-guide > li {
+	position:relative;
+	min-height:calc(1.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.1875 * var(--cbx-rem, 1rem)) 0 0 calc(2.625 * var(--cbx-rem, 1rem));
+	counter-increment:cb-assistant-app;
+}
+
+.cb-assistant-app-guide > li::before {
+	content:counter(cb-assistant-app);
+	position:absolute;
+	top:0;
+	left:0;
+	width:calc(1.75 * var(--cbx-rem, 1rem));
+	height:calc(1.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-ai-border, #d9cdfa);
+	border-radius:50%;
+	background:var(--cb-ai-bg, #f5f1ff);
+	color:var(--cb-ai, #6941c6);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	line-height:calc(1.625 * var(--cbx-rem, 1rem));
+	text-align:center;
+}
+
+:is(.cb-assistant, .cb-assistant-page) .cb-assistant-app-guide p {
+	margin:calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
+	color:var(--cb-text-muted);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-copy {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+}
+
+.cb-assistant-app-copy code {
+	flex:1 1 calc(16 * var(--cbx-rem, 1rem));
+	min-width:0;
+	padding:0;
+	background:none;
+	color:var(--cb-text);
+	font-family:var(--bs-font-monospace, monospace);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	line-height:1.5;
+	overflow-wrap:anywhere;
+}
+
+:is(.cb-assistant, .cb-assistant-page) .cb-assistant-app-waiting {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border);
+	background:var(--cb-surface-2);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-guide .cb-assistant-app-fields {
+	width:100%;
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	border-collapse:collapse;
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	line-height:1.5;
+}
+
+.cb-assistant-app-fields th,
+.cb-assistant-app-fields td {
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	border-top:1px solid var(--cb-border);
+	color:var(--cb-text);
+	text-align:left;
+	vertical-align:top;
+}
+
+.cb-assistant-app-fields th {
+	width:calc(7.5 * var(--cbx-rem, 1rem));
+	padding-right:calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.cb-assistant-app-fields .cb-assistant-app-copy {
+	margin-top:0;
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-fields .cb-assistant-app-copy code {
+	flex-basis:calc(9 * var(--cbx-rem, 1rem));
+}
+
+/* A phone: the name above its value */
+@media (max-width:575.98px) {
+	.cb-assistant-app-fields :is(tr, th, td) {
+		display:block;
+		width:auto;
+	}
+
+	.cb-assistant-app-fields th {
+		padding-bottom:0;
+	}
+
+	.cb-assistant-app-fields td {
+		padding-top:calc(0.125 * var(--cbx-rem, 1rem));
+		border-top:0;
+	}
+}
+
+.cb-assistant-connect-app-body .cb-assistant-app-note {
+	margin-top:calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* ---- The page that asks ---------------------------------------------------------------------- */
+
+.cb-assistant-app-consent {
+	max-width:calc(35 * var(--cbx-rem, 1rem));
+	margin:calc(1 * var(--cbx-rem, 1rem)) auto;
+}
+
+.cb-assistant-app-consent .card-body {
+	padding:calc(1.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-consent-head {
+	display:flex;
+	align-items:center;
+	gap:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-consent-head h2 {
+	margin:0;
+	font-size:calc(1.25 * var(--cbx-rem, 1rem));
+	font-weight:700;
+	line-height:1.3;
+	overflow-wrap:anywhere;
+}
+
+.cb-assistant-app-consent .cb-assistant-app-points {
+	display:flex;
+	flex-direction:column;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	margin:calc(1.25 * var(--cbx-rem, 1rem)) 0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-assistant-app-consent .cb-assistant-app-points > li {
+	display:flex;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-consent .cb-assistant-app-points .cb-assistant-icon {
+	flex:0 0 auto;
+	width:calc(1.125 * var(--cbx-rem, 1rem));
+	height:calc(1.125 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.125 * var(--cbx-rem, 1rem));
+	color:var(--cb-ai, #6941c6);
+}
+
+.cb-assistant-app-consent .cb-assistant-app-points p {
+	margin:0;
+	color:var(--cb-text-muted);
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-consent .cb-assistant-app-warning {
+	margin:0 0 calc(1.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-warning-border, var(--cb-warning));
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-warning-bg);
+	color:var(--cb-warning-text, var(--cb-text));
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+/* ---- The settings ---------------------------------------------------------------------------- */
+
+.cb-assistant-app-row {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) 0;
+}
+
+.cb-assistant-app-row + .cb-assistant-app-row {
+	border-top:1px solid var(--cb-border);
+}
+
+.cb-assistant-app-row .cb-assistant-app-text {
+	flex-basis:calc(14 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-row .cb-assistant-app-state {
+	min-width:calc(7 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-app-overview .cb-assistant-app-none {
+	margin:0;
+	color:var(--cb-text-muted);
+}

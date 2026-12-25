@@ -549,6 +549,54 @@ class ConfigboxProductTransferHelper {
 	}
 
 	/**
+	 * A fingerprint of a product with everything a package carries: it changes when any of that changes.
+	 *
+	 * @param int $productId
+	 * @return string
+	 */
+	public static function getFingerprint($productId) {
+		return hash('sha256', (string) json_encode(self::getContent($productId)));
+	}
+
+	/**
+	 * What a package of the product would hold, without what is only the outcome of a check.
+	 *
+	 * @param int $productId
+	 * @return array As buildProductPackage()
+	 */
+	public static function getContent($productId) {
+
+		$content = json_decode((string) json_encode(self::buildProductPackage((int) $productId)), true);
+
+		$clean = function(array &$values) use (&$clean) {
+			unset($values['last_run_at'], $values['last_result'], $values['last_diff']);
+			foreach ($values as &$value) {
+				if (is_array($value)) {
+					$clean($value);
+				}
+			}
+		};
+		$clean($content);
+
+		return $content;
+	}
+
+	/**
+	 * The calculations a product uses or owns, those they use themselves included.
+	 *
+	 * @param int $productId
+	 * @return int[]
+	 */
+	public static function getCalculationIds($productId) {
+
+		$tree = KenedoModel::getModel('ConfigboxModelProducts')->getExportData((int) $productId);
+
+		return array_map(function($calculation) {
+			return (int) $calculation['record']['id'];
+		}, self::collectCalculations((int) $productId, $tree));
+	}
+
+	/**
 	 * What a built package holds, as one line for the log.
 	 *
 	 * Counts per model rather than a total, because the counts are what make a later failure legible:

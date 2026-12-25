@@ -24,6 +24,9 @@ Alongside orders you manage **customer records** and moderate **reviews**.
    invoice and manufacturing slip.
 2. **[Issue invoices](issue-invoices.md)** — when invoices are made, numbering, payment term,
    and what the invoice PDF says.
+   **[Refunds and credit notes](refunds-and-credit-notes.md)** — record a refund by order line, upload your credit
+   note, what the customer sees and what the tax returns count.
+   **[E-invoicing](e-invoicing.md)** — ZUGFeRD / Factur-X, XRechnung and Peppol e-invoices with every invoice.
 3. **[Set up the order emails](set-up-order-emails.md)** — the status-triggered templates and
    their placeholders (stores without Commerce).
    **[Order e-mails with Commerce](send-commerce-order-emails.md)** — what a Commerce store sends about each order,
@@ -40,10 +43,12 @@ Alongside orders you manage **customer records** and moderate **reviews**.
 
 ## The screens
 
-- **Orders** — every order, quotation and saved cart; the **Filters** button brings up the
-  customer search and the date and status filters:
+- **Orders** (with Commerce switched on: **Legacy checkout › Orders**) — every order, quotation and
+  saved cart of the classic checkout; **Everything**, **Quotations**, **Saved carts** and **Orders**
+  above the list choose what it shows, and the **Filters** button brings up the customer search and
+  the date and status filters:
 
-  ![The Orders list](./img/orders-list.jpeg)
+  ![The Orders list of the classic checkout](./img/orders-list.webp)
 
 - **Customers** — the customer records behind orders: billing/delivery addresses, VAT number,
   customer group, language, newsletter opt-in.

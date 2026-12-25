@@ -18,7 +18,10 @@
     "properties": {
         "description": {
             "description": "Description — Explanatory text shown with the example.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 121,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",

@@ -8,7 +8,7 @@
         "countries": {
             "description": "Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones.",
             "items": {
-                "type": "string"
+                "type": "integer"
             },
             "type": "array",
             "x-configbox-logical-type": "integer",

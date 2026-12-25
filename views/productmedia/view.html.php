@@ -53,6 +53,11 @@ class ConfigboxViewProductmedia extends KenedoView {
 	public $galleryCssClasses = 'cb-gallery';
 
 	/**
+	 * @var string The privacy policy the note under a video's play button links (ConfigboxPrivacyLinks), '' without one
+	 */
+	public $privacyPolicyUrl = '';
+
+	/**
 	 * @return NULL
 	 */
 	function getDefaultModel() {
@@ -98,6 +103,7 @@ class ConfigboxViewProductmedia extends KenedoView {
 		}
 
 		$this->slides = ConfigboxProductMediaHelper::getSlides($this->product);
+		$this->privacyPolicyUrl = (string) ConfigboxPrivacyLinks::getPrivacyPolicyUrl();
 		$this->galleryId = 'cb-gallery-'.(int) $this->product->id;
 		$this->imageCount = count(array_filter($this->slides, function($slide) {
 			return $slide['type'] === ConfigboxProductMediaHelper::TYPE_IMAGE;

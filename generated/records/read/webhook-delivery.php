@@ -34,7 +34,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int     $id                       ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property ?string $last_attempt_at          Last attempt at — When delivery was last tried. [datetime NULL]
  * @property ?string $next_attempt_at          Next attempt at — When the next retry is due, or empty. [datetime NULL]
- * @property string  $payload                  Payload — The JSON envelope as it was sent. [mediumtext NOT NULL]
+ * @property ?string $payload                  Payload — The JSON envelope as it was sent. [mediumtext NOT NULL]
  * @property string  $response_excerpt         Response excerpt — The start of the receiver's answer, or the transport error. [varchar(500) NOT NULL]
  * @property ?int    $response_status          Response status — The HTTP status the receiver answered on the last attempt, or empty when it did not answer. [int NULL]
  * @property string  $status                   Status — `pending` (not yet attempted), `ok` (the receiver answered 2xx), `failed` (a retry is scheduled), `dead` (every retry failed). [varchar(20) NOT NULL; logical: enum]

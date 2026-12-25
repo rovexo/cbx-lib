@@ -25,7 +25,7 @@ and breaks another is caught here, not by production.
    number the catalogue lacks, a calculation that failed, an obsolete part - are marked on the
    line; nothing is dropped silently.
 
-   ![The materials preview](img/preview.jpeg)
+   ![The materials preview](img/preview.webp)
 
 ## Save reference configurations
 
@@ -37,7 +37,7 @@ and breaks another is caught here, not by production.
    gone, a quantity changed. Read the difference; if the new result is the intended one, click
    **Accept the new result** to make it the reference.
 
-   ![Reference configurations on the preview](img/references.jpeg)
+   ![Reference configurations on the preview](img/references.webp)
 
 ## Read the materials check
 
@@ -47,7 +47,7 @@ question that does not exist, answers no row mentions (fine if the same parts ap
 a gap otherwise), references that do not pass, rows no reference ever uses (a dead row, or a
 missing reference), and lists still in progress.
 
-![The materials check](img/check.jpeg)
+![The materials check](img/check.webp)
 
 Each finding links to the row it is about. The count on the **Dashboard** points here.
 

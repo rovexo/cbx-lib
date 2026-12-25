@@ -94,10 +94,24 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "configuration_code_generator": {
+            "default": "none",
+            "description": "Configuration code generator — What makes the product's configuration code: `none`, `pattern` (from `configuration_code_pattern`), `automatic` (the product's SKU and the chosen answers' SKUs, joined by `csetting_automatic_separator`) or the key of a generator this store added in its customization folder. Its settings are written as fields `csetting_<generator>_<setting>`. Giving a product without a generator its first pattern sets `pattern`.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
         "configuration_code_pattern": {
             "default": "",
-            "description": "Configuration code pattern — A pattern with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line.",
+            "description": "Configuration code pattern — For the generator `pattern`: a text with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code.",
             "type": "string",
+            "x-configbox-applies-when": {
+                "configuration_code_generator": {
+                    "in": [
+                        "pattern"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
@@ -272,6 +286,23 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
+        "made_to_spec": {
+            "default": 2,
+            "description": "Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "enum": [
+                "0",
+                "1",
+                "2"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
         "mpn": {
             "description": "Manufacturer part number — The manufacturer's own part number, where it differs from the SKU.",
             "type": "string",
@@ -323,7 +354,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -371,7 +402,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -413,7 +444,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "visible": {
                                         "type": "boolean",
@@ -1033,6 +1064,48 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
+        "tracking_category": {
+            "default": "",
+            "description": "Tracking category — Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_google_category": {
+            "default": "",
+            "description": "Google product category — Numeric ID of the Google product taxonomy.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_group_id": {
+            "default": "",
+            "description": "Item group ID — `item_group_id` in the Google and Meta catalogues.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_item_id": {
+            "default": "",
+            "description": "Tracking ID — `item_id` in GA4, `id` in the Google and Meta catalogues, `product_id` at Pinterest. 1-50 characters `A-Z a-z 0-9 - _`, unique. Generated from the title when empty.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_item_name": {
+            "default": "",
+            "description": "Tracking name — `item_name` in GA4. Taken from the title once, then independent of it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_linkedin_id": {
+            "default": "",
+            "description": "LinkedIn conversion ID — ID of a LinkedIn conversion rule for this product.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "unspsc_code": {
             "description": "UNSPSC code — Classification code in the UNSPSC standard, eight digits.",
             "type": "string",
@@ -1051,11 +1124,26 @@
             ],
             "x-configbox-property-type": "boolean"
         },
+        "visualization_renderer": {
+            "default": "store",
+            "description": "Visualization renderer — For the visualization type `generated`: what makes the image of the selections. `store` takes the renderer of the settings; `endpoint` posts the selections to a web address and shows what comes back; any other value is the key of a renderer this store added in its customization folder. A renderer's settings are written as fields `vsetting_<renderer>_<setting>`, for `endpoint`: `vsetting_endpoint_url`, `vsetting_endpoint_secret`, `vsetting_endpoint_authorization` and `vsetting_endpoint_timeout`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "visualization_type": {
+                    "in": [
+                        "generated"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
         "visualization_type": {
             "default": "none",
-            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`.",
+            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections.",
             "enum": [
                 "composite",
+                "generated",
                 "none"
             ],
             "type": "string",
@@ -1157,6 +1245,7 @@
         "entity": "product",
         "kind": "write",
         "notWritable": {
+            "configuration_code_settings": "codegeneratorsettings",
             "materials_groups": "childentries — is a list of records of their own; store them through their own entity",
             "materials_references": "childentries — is a list of records of their own; store them through their own entity",
             "materials_rows": "childentries — is a list of records of their own; store them through their own entity",
@@ -1164,7 +1253,8 @@
             "prod_image": "image — needs a file upload; a file name sent as the value cannot be stored",
             "product_detail_panes": "childentries — is a list of records of their own; store them through their own entity",
             "product_media": "childentries — is a list of records of their own; store them through their own entity",
-            "visualization_base_image": "image — needs a file upload; a file name sent as the value cannot be stored"
+            "visualization_base_image": "image — needs a file upload; a file name sent as the value cannot be stored",
+            "visualization_settings": "visualizationsettings"
         },
         "writtenBySiblingKeys": [],
         "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json",

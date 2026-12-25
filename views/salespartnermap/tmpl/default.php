@@ -58,7 +58,7 @@ $money = function($value) use ($currency) { return ConfigboxCurrencyHelper::getF
 				</div>
 			</div>
 
-			<?php // The period picker is the shared one - the Conversation Journal filters with it too. ?>
+			<?php // The period picker is the shared one - Agent activity filters with it too. ?>
 			<?php echo ConfigboxPeriodPickerHelper::render(array(
 				'shortcuts' => $this->periodShortcuts,
 				'titles'    => $this->periods,

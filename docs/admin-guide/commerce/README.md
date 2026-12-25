@@ -28,7 +28,12 @@ group/country → payment methods). Each has its own screen; this page explains 
 5. **[Set up payment methods](set-up-payment-methods.md)** — providers, surcharges, availability
    limits.
 6. **[Payment providers](payment-providers.md)** — every provider's fields and where its
-   credentials come from.
+   credentials come from. Nine have a guide of their own, step by step, in the provider's back office and in CBX:
+   **[Set up Stripe](set-up-stripe.md)**, **[Set up PayPal](set-up-paypal.md)**, **[Set up Klarna](set-up-klarna.md)**,
+   **[Set up Mollie](set-up-mollie.md)**, **[Set up Apple Pay](set-up-apple-pay.md)**,
+   **[Set up PostFinance Checkout](set-up-postfinance-checkout.md)**, **[Set up Redsys](set-up-redsys.md)**,
+   **[Set up Square](set-up-square.md)** and
+   **[Set up Nexi Checkout](set-up-nexi-checkout.md)**.
 7. **[Work with sales partners](work-with-sales-partners.md)** — account requests, approval,
    employees, commission, territories.
 8. **[Companies that buy for themselves](companies-that-buy-for-themselves.md)** — the company
@@ -60,6 +65,9 @@ group/country → payment methods). Each has its own screen; this page explains 
 18. **[Set up the dealer locator](set-up-the-dealer-locator.md)** — a public page with your sales
    partners on a map, search by postal code or location, partner logos and a contact form; its
    tracking hooks for conversion measurement.
+19. **[Legal texts and withdrawal](legal-texts-and-withdrawal.md)** — your terms, privacy notice and
+   withdrawal policy in the checkout, the box customers tick, the withdrawal button for consumers and
+   products made to the customer's specification.
 
 > **Where the lists are:** payment methods, shipping (shippers, zones, methods) and countries
 > (with states, counties and cities) are set up once and rarely touched, so they live inside
@@ -80,7 +88,7 @@ the group decides:
 - **Volume discounts** — up to five tiers ("from €X net order value: Y% off"), separately for
   regular and recurring totals; the highest qualifying tier applies automatically in the cart.
 
-![The customer groups list](./img/customer-groups.jpeg)
+![The customer groups list](./img/customer-groups.webp)
 
 ## Currencies
 
@@ -89,7 +97,7 @@ The **Currencies** list is in the Settings section **Currencies, Taxes and Salut
 every price in; other currencies convert via their
 **multiplier**. **Default** is what visitors see first. Symbol, code and active flag per currency.
 
-![Currencies](./img/currencies.jpeg)
+![Currencies](./img/currencies.webp)
 
 ## Taxes and geography
 
@@ -101,7 +109,7 @@ are not added). Countries also
 carry the **VAT free** and **EU VAT area** flags that drive B2B reverse-charge handling for valid
 VAT IDs.
 
-![The Countries section of Settings](./img/countries.jpeg)
+![The Countries section of Settings](./img/countries.webp)
 
 ## Shipping
 
@@ -111,7 +119,7 @@ each tied to a zone, a **cart-weight band** (min/max), a price, a delivery-time 
 class. The customer's country picks the zone; the cart weight picks the band. Shipping can be
 disabled store-wide in **Settings**, section **Checkout**, for digital/service products.
 
-![The Shipping section of Settings](./img/shipping-methods.jpeg)
+![The Shipping section of Settings](./img/shipping-methods.webp)
 
 ## Payment methods
 
@@ -120,10 +128,10 @@ and/or percentage, clamped by min/max, taxed per its tax class), and can be rest
 **customer groups** and **countries** — only methods valid for the buyer are offered.
 
 While Commerce is switched on, the same section holds a second list below the methods,
-**Payment providers** — the providers that Commerce's quotes and orders are paid through. It is
-not an entry of the **Commerce** menu.
+**Payment providers** — the providers that Commerce's quotes and orders are paid through. The same
+list is in the CBX menu under **Commerce › Payment providers**.
 
-![The Payment Methods section of Settings](./img/payment-methods.jpeg)
+![The Payment Methods section of Settings](./img/payment-methods.webp)
 
 ## How it combines at checkout
 

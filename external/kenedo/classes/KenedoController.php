@@ -414,6 +414,12 @@ abstract class KenedoController {
 			return;
 		}
 
+		// AND THE RECORD OF WHO OPENED CUSTOMER DATA: opening, saving or removing a customer, order or quote in the
+		// back office is written to the staff activity log. @see ConfigboxStaffAudit::CONTROLLERS
+		if ($this->requiresBackOfficeAccess($task) && substr(PHP_SAPI, 0, 3) != 'cli' && class_exists('ConfigboxStaffAudit')) {
+			ConfigboxStaffAudit::recordTask(KenedoController::getControllerNameFromClass(get_class($this)), $task);
+		}
+
 		// Go for it
 		$this->$task();
 
@@ -568,7 +574,8 @@ abstract class KenedoController {
 		$this->purgeCache();
 
 		// Bring the good news
-		$recordId = (int) $data->{$model->getTableKey()};
+		// The pipeline's id: 0 for a model without a table key (one that stores a set of rows).
+		$recordId = (int) $result['id'];
 		$record = null;
 
 		if ($recordId) {
@@ -630,6 +637,11 @@ abstract class KenedoController {
 			return;
 		}
 
+		// A property can be in the request without its key: checkboxes with none ticked post only their
+		// marker (KenedoProperty::getRequestMarkerName()). Seeding those from the record would turn the
+		// operator's "none" back into the stored set - unticking every box would never save.
+		$properties = $model->getProperties();
+
 		// getRecord() carries the per-language translation keys as well as the plain columns, so this
 		// covers translatable fields without special-casing them.
 		foreach (get_object_vars($existing) as $key => $value) {
@@ -638,8 +650,13 @@ abstract class KenedoController {
 				continue;
 			}
 
+			if (isset($properties[$key]) && $properties[$key]->isInRequest()) {
+				continue;
+			}
+
 			if (is_scalar($value) || is_array($value) || $value === null) {
-				KRequest::setVar($key, $value);
+				// In the notation the request is read in (a stored 5.000 is 5,000 for a German admin)
+				KRequest::setVar($key, isset($properties[$key]) ? $properties[$key]->getStoredValueAsRequestValue($value) : $value);
 			}
 
 		}
@@ -1055,6 +1072,11 @@ abstract class KenedoController {
 				// Copy the record. A failure THROWS, and the exception says whose problem it is - there
 				// is no false to check for any more, and nothing left that turns an operator-fixable
 				// refusal into "a system error occurred" on the way here.
+				//
+				// Each record is a copy of its own: the old-to-new id map starts empty for it. Left over
+				// from the record before, it pointed this copy's answers at the previous copy's
+				// calculations (several products ticked and copied in one go).
+				KenedoModel::$copyIds = array();
 				$newIds[] = $newId = $model->copy($record);
 
 			}
@@ -1710,17 +1732,25 @@ abstract class KenedoController {
 		}
 		else {
 			$single = KRequest::getInt('id');
+			$legacy = KRequest::getVar('cid', NULL);
 
-			// Legacy param name, from the folded-in ajaxDelete().
-			if (!$single) {
-				$single = KRequest::getInt('cid');
+			// Legacy param name, from the folded-in ajaxDelete(). Sent as a list (cid[]=12, the old list
+			// forms), it is taken as one: read as a number, any list was 1, and the record with the ID 1
+			// was deleted in place of the one asked for (found by G12, December 2026).
+			if (!$single && is_array($legacy)) {
+				$ids = $legacy;
 			}
-
-			$ids = ($single) ? array($single) : array();
+			else {
+				if (!$single) {
+					$single = KRequest::getInt('cid');
+				}
+				$ids = ($single) ? array($single) : array();
+			}
 		}
 
 		foreach ($ids as &$id) {
-			$id = intval($id);
+			// A list inside the list is no ID (intval() would make it 1)
+			$id = is_scalar($id) ? intval($id) : 0;
 		}
 		unset($id);
 

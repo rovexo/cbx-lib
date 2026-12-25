@@ -21,6 +21,12 @@ class ConfigboxViewCompanies extends KenedoView {
 	/** @var object The request the card being rendered is about (templates companyrequest, agentrequest, machinerequest, changerequest) */
 	public $request;
 
+	/** @var object The request as the screen shows it, while its row is rendered (describeRequest()) */
+	public $card;
+
+	/** @var string The template of what the row opens to */
+	public $cardTemplate = '';
+
 	/** @var int The company that sounds like the request's, 0 for none */
 	public $requestSuggestedCompanyId = 0;
 
@@ -108,11 +114,255 @@ class ConfigboxViewCompanies extends KenedoView {
 
 	function getJsInitCallsEach() {
 		$calls = parent::getJsInitCallsEach();
-		// The request cards: what a decision needs is checked before it is sent, each problem at its field.
-		$calls[] = 'configbox/accountRequests::initEach';
+		// The requests: rows that open, the decision sent in the background, each problem at its field.
+		$calls[] = 'configbox/requestRows::initEach';
 		// The list's bulk actions: selection count, the dialogs, the busy state.
 		$calls[] = 'configbox/groupAssignment::initEach';
 		return $calls;
+	}
+
+	function getJsInitCallsOnce() {
+		$calls = parent::getJsInitCallsOnce();
+		$calls[] = 'configbox/requestRows::init';
+		return $calls;
+	}
+
+	function getStyleSheetUrls() {
+		$urls = parent::getStyleSheetUrls();
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/account-requests.css';
+		return $urls;
+	}
+
+	/** @return string What the empty screen says, for the kind it is narrowed to */
+	public function getEmptyTitle() {
+		$registry = ConfigboxCommerce2CustomerArea::getRequestTypeRegistry();
+		return isset($registry[$this->requestType]) ? $registry[$this->requestType]['emptyText'] : KText::_('ACCOUNT_REQUESTS_EMPTY', 'Nobody is waiting for an account');
+	}
+
+	/**
+	 * A request as the screen shows it. A store changes it with the event onConfigBoxAccountRequestCard.
+	 *
+	 * @param object $request A row of ConfigboxCommerce2CustomerArea::getPendingForQueue(), with `similar`
+	 * @return object key ('employee-<id>', 'agent-<id>', 'change-<id>', 'machine-<id>'), type, kind, title, sub,
+	 *                ago, person, said (string[]), facts (name => label, value), mailed (who is told), locked (why
+	 *                it cannot be decided here, '' when it can), action, hiddenFields (name => value), openUrl,
+	 *                companyFormUrl; for an account also question, choices (match | new | other => title, hint),
+	 *                choice, companies; for a change of details also changes (field => label, now, asked)
+	 */
+	public function describeRequest($request) {
+
+		$type = (string) $request->request_type;
+		$definition = ConfigboxCommerce2CustomerArea::getRequestTypeDefinition($request);
+		$id = (int) $request->id;
+
+		$card = new stdClass();
+		$card->type = $type;
+		$card->key = 'employee-'.$id;
+		$card->kind = $definition['label'];
+		$card->title = isset($request->display_name) ? (string) $request->display_name : '';
+		$card->sub = '';
+		$card->ago = empty($request->requested_at) ? '' : ConfigboxApprovals::getAgo($request->requested_at);
+		$card->said = array();
+		$card->facts = array();
+		$card->locked = '';
+		$card->action = $this->urlDecide;
+		$card->hiddenFields = array();
+		$card->openUrl = '';
+		$card->companyFormUrl = '';
+		$card->question = '';
+		$card->choices = array();
+		$card->choice = '';
+		$card->companies = array();
+		$card->changes = array();
+
+		switch ($type) {
+			case ConfigboxAgentAccess::REQUEST_TYPE:
+				$this->describeAgentRequest($card, $request);
+				break;
+			case ConfigboxMachineAccess::REQUEST_TYPE:
+				$this->describeMachineRequest($card, $request);
+				break;
+			case ConfigboxCommerce2CompanyChange::REQUEST_TYPE:
+				$this->describeChangeRequest($card, $request);
+				break;
+			default:
+				$this->describeAccountRequest($card, $request);
+		}
+
+		if (!empty($request->requested_at)) {
+			$card->facts['requested_at'] = array('label' => KText::_('ACCOUNT_REQUEST_ASKED_ON', 'Asked on'), 'value' => KenedoTimeHelper::getFormatted($request->requested_at, 'date'));
+		}
+
+		$card->person = isset($card->person) ? $card->person : $card->title;
+		$card->mailed = isset($card->mailed) ? $card->mailed : sprintf(KText::_('ACCOUNT_REQUEST_DECISION_MAILED', '%s gets your decision by e-mail.'), $card->person);
+
+		KenedoObserver::triggerEvent('onConfigBoxAccountRequestCard', array(&$card, $request));
+
+		return $card;
+	}
+
+	/**
+	 * Adds a fact that is not empty.
+	 *
+	 * @param object $card
+	 * @param string $key
+	 * @param string $label
+	 * @param mixed  $value
+	 */
+	protected function addFact($card, $key, $label, $value) {
+		if (trim((string) $value) !== '') {
+			$card->facts[$key] = array('label' => $label, 'value' => trim((string) $value));
+		}
+	}
+
+	/** Somebody asks for an account: a sales partner's, or a company's of its own. */
+	protected function describeAccountRequest($card, $request) {
+
+		$isPartner = ($card->type === ConfigboxCommerce2Company::TYPE_SALES_PARTNER);
+		$info = is_array($request->info) ? $request->info : array();
+		$fields = $isPartner ? $this->applicationFields : $this->companyRequestFields;
+		$value = function($name) use ($info) {
+			return isset($info[$name]) ? trim((string) $info[$name]) : '';
+		};
+
+		$country = ($value('country_code') !== '') ? ConfigboxCountryHelper::getRegionLine($value('country_code')) : '';
+		$place = implode(', ', array_filter(array($value('city'), $country)));
+		$address = implode(', ', array_filter(array($value('address_line1'), trim($value('postal_code').' '.$value('city')), $country)));
+
+		$card->sub = implode(' · ', array_filter(array(trim((string) $request->company_name), $place)));
+		$card->hiddenFields = array('employee_id' => (int) $request->id);
+
+		foreach (array('purchase_intent', 'application_note') as $name) {
+			if ($value($name) !== '') {
+				$card->said[] = $value($name);
+			}
+		}
+
+		$this->addFact($card, 'email', KText::_('APPROVALS_FACT_EMAIL', 'E-mail'), $request->email);
+		$this->addFact($card, 'company', KText::_('ACCOUNT_REQUEST_COMPANY_LABEL', 'Company'), $request->company_name);
+		$this->addFact($card, 'address', KText::_('ACCOUNT_REQUEST_ADDRESS', 'Address'), $address);
+		$this->addFact($card, 'contact', KText::_('COMMERCE2_PARTNER_FIELD_CONTACT', 'Contact person'), trim($value('contact_first_name').' '.$value('contact_last_name')));
+
+		// Everything else the store asks for, a new field of the form included.
+		$shown = array('company_name', 'contact_first_name', 'contact_last_name', 'address_line1', 'address_line2', 'postal_code', 'city', 'country_code', 'state_id', 'purchase_intent', 'application_note');
+
+		foreach ($fields as $name => $field) {
+			if (in_array($name, $shown, true) || $value($name) === '' || ($name === 'company_email' && strcasecmp($value($name), (string) $request->email) === 0)) {
+				continue;
+			}
+			$this->addFact($card, $name, $field['label'], (isset($field['input']) && $field['input'] === 'currency') ? ConfigboxDocumentCurrency::describe($value($name)) : $value($name));
+		}
+
+		if (ConfigboxCommerce2ManagerScope::may('requests') == false || ConfigboxApprovals::mayDecideStore() == false) {
+			$card->locked = KText::_('ACCOUNT_REQUEST_LOCKED', 'The store decides on this request.');
+			return;
+		}
+
+		$card->question = $isPartner ? KText::_('ACCOUNT_REQUEST_QUESTION_PARTNER', 'Which sales partner is it for?') : KText::_('ACCOUNT_REQUEST_QUESTION_COMPANY', 'Which company is it for?');
+		$card->companies = $isPartner ? $this->existingPartners : $this->existingDirectCompanies;
+		$card->companyFormUrl = KLink::getRoute('index.php?option=com_configbox&controller=companies&task=companyForm&employee_id='.(int) $request->id.'&output_mode=view_only', false);
+
+		$match = $request->similar ? $request->similar[0] : null;
+
+		if ($match) {
+			$card->hiddenFields['match_partner_id'] = (int) $match->id;
+			$card->choices['match'] = array('title' => (string) $match->company_name, 'hint' => ConfigboxApprovals::describeSimilarCompany($match, $isPartner));
+		}
+
+		$card->choices['new'] = array('title' => KText::_('ACCOUNT_REQUEST_NEW_COMPANY', 'A new company'), 'hint' => KText::_('ACCOUNT_REQUEST_NEW_COMPANY_HINT', 'Its form opens, filled in from what they told you'));
+
+		if (count($card->companies) > ($match ? 1 : 0)) {
+			$card->choices['other'] = array('title' => $isPartner ? KText::_('ACCOUNT_REQUEST_OTHER_PARTNER', 'Another of your sales partners') : KText::_('ACCOUNT_REQUEST_OTHER_COMPANY', 'One of your companies'), 'hint' => '');
+		}
+
+		$typed = (string) $this->getCardValue($card->key, 'company_choice', '');
+		$card->choice = isset($card->choices[$typed]) ? $typed : ($match ? 'match' : 'new');
+	}
+
+	/** A customer wants to use an AI agent. */
+	protected function describeAgentRequest($card, $request) {
+
+		$intents = ConfigboxAgentAccess::getIntents();
+		$kinds = ConfigboxAgentAccess::getKinds();
+		$company = (trim((string) $request->store_company) !== '') ? trim((string) $request->store_company) : trim((string) $request->account_company);
+
+		$card->key = 'agent-'.(int) $request->id;
+		$card->action = $this->urlDecideAgent;
+		$card->hiddenFields = array('agent_request' => (int) $request->id);
+		$card->sub = ($company !== '') ? $company : (string) $request->said_company;
+		$card->said = array_filter(array(trim((string) $request->purpose)));
+
+		$this->addFact($card, 'email', KText::_('APPROVALS_FACT_EMAIL', 'E-mail'), $request->email);
+		$this->addFact($card, 'kind', KText::_('AGENT_REQUEST_KIND', 'Kind of customer'), $kinds[ConfigboxAgentAccess::getKind((int) $request->cb_user_id)]);
+		$this->addFact($card, 'manager', KText::_('AGENT_REQUEST_MANAGER', 'Decided by their regional sales manager'), empty($request->manager_name) ? '' : $request->manager_name);
+		$this->addFact($card, 'company', KText::_('AGENT_REQUEST_FIELD_COMPANY_KNOWN', 'Company on the account'), $company);
+		if (strcasecmp(trim((string) $request->said_company), $company) !== 0) {
+			$this->addFact($card, 'said_company', KText::_('AGENT_REQUEST_FIELD_COMPANY_SAID', 'Company they named'), $request->said_company);
+		}
+		$this->addFact($card, 'software', KText::_('AGENT_REQUEST_FIELD_SOFTWARE', 'Which AI assistant or software'), $request->software);
+		$this->addFact($card, 'intent', KText::_('AGENT_REQUEST_FIELD_INTENT', 'What it should be able to do'), isset($intents[$request->intent]) ? $intents[$request->intent] : $request->intent);
+	}
+
+	/** A company asks for an access for its purchasing or ERP system. */
+	protected function describeMachineRequest($card, $access) {
+
+		$powers = ConfigboxMachineAccess::getPowers();
+		$kinds = ConfigboxMachineAccess::getKinds();
+		$punchoutChoices = ConfigboxMachineAccess::getPunchoutChoices();
+		$money = function($value) {
+			return ($value === null) ? KText::_('MACHINE_ACCESS_NO_LIMIT', 'no limit') : cbdocprice((float) $value).' '.KText::_('AGENT_ORDER_NET', 'net');
+		};
+
+		$card->key = 'machine-'.(int) $access->id;
+		$card->action = KLink::getRoute('index.php?option=com_configbox&controller=machineaccesses&task=decide', false);
+		$card->hiddenFields = array('access_id' => (int) $access->id);
+		$card->title = (string) $access->name;
+		$card->sub = (string) $access->company_name;
+		$card->person = (trim((string) $access->requested_by_name) !== '') ? (string) $access->requested_by_name : (string) $access->company_name;
+		$card->mailed = KText::_('MACHINE_ACCESS_DECISION_MAILED', 'They get your decision by e-mail. On approval they create the secret themselves - you never see it.');
+		$card->said = array_filter(array(trim((string) $access->purpose)));
+
+		$this->addFact($card, 'kind', KText::_('MACHINE_ACCESS_FIELD_FOR', 'For'), isset($kinds[$access->kind]) ? $kinds[$access->kind] : $access->kind);
+		$this->addFact($card, 'by', KText::_('MACHINE_ACCESS_FIELD_REQUESTED_BY', 'Asked by'), $access->requested_by_name.' <'.$access->requested_by_email.'>');
+		$this->addFact($card, 'software', KText::_('MACHINE_ACCESS_FIELD_SOFTWARE', 'Which software'), $access->software);
+		$this->addFact($card, 'powers', KText::_('MACHINE_ACCESS_FIELD_POWERS', 'What it may do'), isset($powers[$access->powers]) ? $powers[$access->powers] : $access->powers);
+		if ($access->powers === ConfigboxMachineAccess::POWER_ORDERS) {
+			$this->addFact($card, 'limit', KText::_('MACHINE_ACCESS_FIELD_LIMIT_ORDER', 'Largest single order'), $money($access->order_limit_net));
+			$this->addFact($card, 'limit_month', KText::_('MACHINE_ACCESS_FIELD_LIMIT_MONTH', 'Total per calendar month'), $money($access->order_limit_month_net));
+		}
+		$this->addFact($card, 'punchout', KText::_('MACHINE_ACCESS_FIELD_PUNCHOUT', 'PunchOut'), $access->punchout_protocol ? $punchoutChoices[$access->punchout_protocol] : '');
+		$this->addFact($card, 'contact', KText::_('MACHINE_ACCESS_FIELD_CONTACT', 'Technical contact'), trim($access->contact_name.' <'.$access->contact_email.'>'));
+		$this->addFact($card, 'volume', KText::_('MACHINE_ACCESS_FIELD_VOLUME', 'Expected volume'), $access->volume);
+		$this->addFact($card, 'ip', KText::_('MACHINE_ACCESS_FIELD_IP', 'Only from these addresses'), str_replace("\n", ', ', (string) $access->ip_allowlist));
+	}
+
+	/** A company asks to change its details: applied in its own form. */
+	protected function describeChangeRequest($card, $request) {
+
+		$fields = ConfigboxCommerce2CompanyChange::getFields();
+
+		$card->key = 'change-'.(int) $request->id;
+		$card->action = $this->urlDeclineChange;
+		$card->hiddenFields = array('partner_id' => (int) $request->company_id, 'change_request' => (int) $request->id);
+		$card->title = (string) $request->company_name;
+		$card->said = array_filter(array(trim((string) $request->message)));
+		$card->openUrl = KLink::getRoute('index.php?option=com_configbox&controller=companies&task=edit&id='.(int) $request->company_id, false);
+		$card->mailed = KText::_('ACCOUNT_REQUEST_CHANGE_MAILED', 'The company gets your decision by e-mail.');
+
+		foreach ((array) $request->proposed as $name => $value) {
+			$now = isset($request->previous[$name]) ? (string) $request->previous[$name] : '';
+			$card->changes[$name] = array(
+				'label' => isset($fields[$name]) ? $fields[$name]['label'] : $name,
+				'now'   => ($now !== '') ? ConfigboxCommerce2CompanyChange::displayValue($name, $now) : '',
+				'asked' => (trim((string) $value) !== '') ? ConfigboxCommerce2CompanyChange::displayValue($name, $value) : '',
+			);
+		}
+
+		$number = count($card->changes);
+		$card->sub = implode(' · ', array_filter(array(
+			(trim((string) $request->requester_name) !== '') ? sprintf(KText::_('COMPANY_CHANGE_ASKED_BY', 'asked by %s'), $request->requester_name).(((int) $request->via_agent === 1) ? ' '.KText::_('COMPANY_CHANGE_VIA_AGENT', '(through their AI agent)') : '') : '',
+			($number === 1) ? KText::_('ACCOUNT_REQUEST_CHANGE_ONE_FIELD', '1 field') : (($number > 1) ? sprintf(KText::_('ACCOUNT_REQUEST_CHANGE_FIELDS', '%s fields'), $number) : ''),
+		)));
 	}
 
 	/**
@@ -273,6 +523,11 @@ class ConfigboxViewCompanies extends KenedoView {
 				$this->pending[] = $row;
 			}
 		}
+
+		// The oldest first, whatever its kind
+		usort($this->pending, function($a, $b) {
+			return strcmp((string) $a->requested_at, (string) $b->requested_at);
+		});
 
 		$this->typeFilters = array(array('type' => '', 'label' => KText::_('COMMERCE2_REQUEST_TYPE_ALL', 'All'), 'url' => $this->urlRequests, 'count' => count($allPending), 'active' => ($this->requestType === '')));
 

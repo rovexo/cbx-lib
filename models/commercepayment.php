@@ -57,23 +57,37 @@ class ConfigboxModelCommercePayment extends KenedoModel {
 
 		$propDefs = array();
 
+		// The back office's list (Commerce, Payments: controller commercepayments) - date, order, provider, amount, status
+		// and the provider's own id. No ID column: a payment has no page of its own, its order has.
 		$propDefs['id'] = array(
 			'name' => 'id', 'type' => 'id', 'default' => 0, 'label' => KText::_('ID'),
-			'positionList' => 10, 'canSortBy' => true, 'positionForm' => 10000,
+			'canSortBy' => true, 'positionForm' => 10000,
+		);
+
+		$propDefs['created_at'] = array(
+			'name' => 'created_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
+			'canSortBy' => true, 'positionList' => 10, 'positionForm' => 900000,
+			'label' => KText::_('COMMERCE2_LABEL_CREATED_AT', 'Created'),
+			'labelList' => KText::_('COMMERCE2_PAYMENTS_LIST_DATE', 'Date'),
+			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_AT', 'When this record was first written. Set once, on insert, and maintained automatically - never send it.'),
 		);
 
 		$propDefs['order_id'] = array(
 			'name' => 'order_id', 'dataType' => 'int unsigned', 'label' => KText::_('COMMERCE2_ORDER_LABEL_NUMBER'),
 			'type' => 'number', 'numberType' => 'integer', 'required' => 1, 'canSortBy' => true,
 			'positionList' => 20, 'positionForm' => 20000,
+			// The order's number, linked to the order (named methods: property definitions are cached and exported)
+			'listValue' => array('ConfigboxCommerceHelper', 'getPaymentOrderListValue'),
 			'apiTitle'=>'Order',
 			'apiDescription'=>'The order this payment settles.',
 		);
 
 		$propDefs['provider_key'] = array(
 			'name' => 'provider_key', 'dataType' => 'varchar(64)', 'label' => KText::_('COMMERCE2_PAYMENT_LABEL_PROVIDER'),
-			'type' => 'string', 'required' => 0, 'addSearchBox' => true,
+			'type' => 'string', 'required' => 0, 'addSearchBox' => true, 'canSortBy' => true,
 			'positionList' => 30, 'positionForm' => 30000,
+			// The provider's name ("Nexi Checkout"), not its key
+			'listValue' => array('ConfigboxCommerceHelper', 'getPaymentProviderListValue'),
 			'apiTitle'=>'Provider key',
 			'apiDescription'=>'Identifier of the payment connector that handled this payment, as registered in the store.',
 		);
@@ -88,12 +102,13 @@ class ConfigboxModelCommercePayment extends KenedoModel {
 		$propDefs['status'] = array(
 			'name' => 'status', 'dataType' => 'varchar(16)', 'label' => KText::_('Status'),
 			'type' => 'dropdown', 'choices' => ConfigboxCommerceEnums::paymentStatus(), 'default' => 'initiated',
-			'addDropdownFilter' => true, 'canSortBy' => true, 'positionList' => 40, 'positionForm' => 40000,
+			'badges' => ConfigboxCommerceEnums::paymentStatusBadges(),
+			'addDropdownFilter' => true, 'canSortBy' => true, 'positionList' => 50, 'positionForm' => 40000,
 			'apiTitle'=>'Status',
 			'apiDescription'=>'Where the payment stands - authorised, captured, refunded or failed.',
 		);
 
-		$propDefs['amount'] = ConfigboxCommerceHelper::money('amount', 'COMMERCE2_PAYMENT_LABEL_AMOUNT', 50, 50000, 'Amount', 'The amount of this payment, as a decimal in `currency`.');
+		$propDefs['amount'] = ConfigboxCommerceHelper::money('amount', 'COMMERCE2_PAYMENT_LABEL_AMOUNT', 40, 50000, 'Amount', 'The amount of this payment, as a decimal in `currency`.');
 
 		$propDefs['currency'] = array(
 			'name' => 'currency', 'dataType' => 'char(3)', 'label' => KText::_('Currency'),
@@ -106,18 +121,14 @@ class ConfigboxModelCommercePayment extends KenedoModel {
 			'name' => 'transaction_id', 'nullable' => true, 'dataType' => 'varchar(191)', 'label' => KText::_('COMMERCE2_PAYMENT_LABEL_TXN'),
 			'type' => 'string', 'required' => 0, 'addSearchBox' => true,
 			'positionList' => 60, 'positionForm' => 60000,
+			'labelList' => KText::_('COMMERCE2_PAYMENTS_LIST_PROVIDER_ID', 'Payment ID at the provider'),
+			'listValue' => array('ConfigboxCommerceHelper', 'getPaymentReferenceListValue'),
 			'apiTitle'=>'Provider transaction',
 			'apiDescription'=>'The provider\'s own reference for this payment. What you quote when reconciling with them.',
 		);
 
 		// raw_response: engine-owned JSON audit payload — deliberately NO property (read by hand when needed).
 
-		$propDefs['created_at'] = array(
-			'name' => 'created_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
-			'canSortBy' => true, 'positionList' => 70, 'positionForm' => 900000,
-			'label' => KText::_('COMMERCE2_LABEL_CREATED_AT', 'Created'),
-			'tooltip' => KText::_('COMMERCE2_TOOLTIP_CREATED_AT', 'When this record was first written. Set once, on insert, and maintained automatically - never send it.'),
-		);
 		$propDefs['updated_at'] = array(
 			'name' => 'updated_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 900100,
 			'label' => KText::_('COMMERCE2_LABEL_UPDATED_AT', 'Last changed'),
@@ -125,6 +136,21 @@ class ConfigboxModelCommercePayment extends KenedoModel {
 		);
 
 		return $propDefs;
+	}
+
+	/**
+	 * The back office's list takes no Add, Remove or Copy: a payment exists because a customer paid (or tried to), and
+	 * changes through Commerce2PaymentService only.
+	 *
+	 * @return array[]
+	 */
+	function getListingTasks() {
+		return array();
+	}
+
+	/** @return array The newest payment first */
+	function getDefaultListSort() {
+		return array('created_at', 'DESC');
 	}
 
 	/**

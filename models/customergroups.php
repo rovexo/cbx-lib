@@ -54,6 +54,18 @@ class ConfigboxModelCustomerGroups extends KenedoModel {
 			'positionForm'=>200,
 		);
 
+		$propDefs['tracking_name'] = array(
+			'name'=>'tracking_name', 'dataType'=>'varchar(36)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_NAME_LABEL', 'Name in reports'),
+			'tooltip'=>KText::_('TRACKING_NAME_TOOLTIP', 'How this group appears in Google Analytics. Do not use the name of a person or company. Empty: the name above.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>210,
+			'apiTitle'=>'Name in reports',
+			'apiDescription'=>'`customer_group` in GA4, at most 36 characters. Empty: the group\'s title.',
+		);
+
 		// On Magento the platform group is the Magento customer group: it decides Magento's tax class and
 		// catalog price rules for the customer, so a partner's or a company's ConfigBox group names the
 		// Magento group its people get (commerce2-sales-partners-on-magento-proposal.md, "Customer groups").
@@ -932,6 +944,46 @@ class ConfigboxModelCustomerGroups extends KenedoModel {
 			'type'=>'groupend',
 			'positionForm'=>9600,
 		);
+
+		// The group's tax exemption (ConfigboxTaxExemption) - a group of its own at 9700-9800
+		if (ConfigboxUpdateHelper::tableExists('#__cbx_tax_exemption')) {
+
+			$propDefs['tax_exemption_start'] = array(
+				'name'=>'tax_exemption_start',
+				'type'=>'groupstart',
+				'title'=>KText::_('TAX_EXEMPTIONS_TITLE', 'Tax exemptions'),
+				'notes'=>KText::_('TAX_EXEMPTIONS_GROUP_NOTE', 'Customers of this group pay no tax (or no second tax) while an exemption is valid - unless they have one of their own, which comes first. Quotes, orders and invoices print the certificate number.'),
+				'toggle'=>true,
+				'defaultState'=>'closed',
+				'positionForm'=>9700,
+				// Hidden, not left out, while "Tax-exempt customers" is switched off (Settings, Legal and tax)
+				'invisible'=>!ConfigboxTaxExemption::isEnabled(),
+			);
+
+			$propDefs['tax_exemptions'] = array(
+				'name'=>'tax_exemptions',
+				'label'=>KText::_('TAX_EXEMPTIONS_TITLE', 'Tax exemptions'),
+				'hideAdminLabel'=>true,
+				'type'=>'childentries',
+				'viewClass'=>'ConfigboxViewAdmintaxexemptions',
+				'viewFilters'=>array(
+					array('filterName'=>'taxexemptions.group_id', 'filterValueKey'=>'id'),
+				),
+				'foreignKeyField'=>'group_id',
+				'parentKeyField'=>'id',
+				'copyWithParent'=>false,
+				'exportWithParent'=>false,
+				'positionForm'=>9750,
+				'apiTitle'=>'Tax exemptions',
+				'apiDescription'=>'The group\'s tax exemptions (see tax-exemption).',
+			);
+
+			$propDefs['tax_exemption_end'] = array(
+				'name'=>'tax_exemption_end',
+				'type'=>'groupend',
+				'positionForm'=>9800,
+			);
+		}
 
 		// Fields that sat outside any group get one, so every field of the form lines up with the
 		// grouped ones (a loose field and a grouped field are indented differently).

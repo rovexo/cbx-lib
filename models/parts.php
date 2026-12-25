@@ -101,6 +101,7 @@ class ConfigboxModelParts extends KenedoModel {
 		);
 
 		$propDefs['description'] = array(
+			'readNullable' => true,
 			'name'=>'description', 'dataType' => 'text',
 			'label'=>KText::_('Description'),
 			'type'=>'string',

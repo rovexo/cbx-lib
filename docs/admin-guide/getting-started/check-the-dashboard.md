@@ -1,88 +1,87 @@
 ---
 sidebar_position: 6
 sidebar_label: Read the dashboard
-description: The health-check screen — what its warnings mean and which ones need action.
+description: Your start page - what waits for you, how the store is doing, and what its health check says.
 ---
 
 # Read the dashboard
 
-> **Audience:** store admins · **Scope:** the CBX Dashboard screen · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** the CBX Dashboard screen · **Last reviewed:** 2026-12-23
 
-**What this does** — The Dashboard is the store's front page: what has been happening on one
-side, CBX's health check on the other. It is the first place to look when something misbehaves,
-and worth a glance after any bigger change to your site.
+:::note CBX 4.0 looks different
+This guide shows CBX 4.1. CBX 4.0 has the older dashboard: cards side by side instead of one list - *Store at a
+glance* on top, *Account requests*, *Store setup*, the *Commerce* panel open, then *Catalog*, *News*, *Health* and
+*System*. They tell you the same things, but every card shows to everyone who opens the dashboard, and there is
+no box to ask the assistant.
+:::
 
-![The CBX dashboard](./img/dashboard.jpeg)
+**What this does** — The Dashboard is your start page. It lists what waits for **you** — what you
+may decide or fix, nothing else — and shows how the store is doing beside it. At the bottom, a line
+sums up the store itself: setup, health, licence, server and catalog. It is the first place to look
+in the morning, and when something misbehaves.
 
-## What the panels tell you
+![The CBX dashboard](./img/dashboard.webp)
 
-- **Store at a glance** — four tiles across the top: **Orders — last 30 days** (with the change
-  against the 30 days before), **Order value (net) — last 30 days**, **Customers** (with an
-  **Open customers** link) and **Published products** (of how many in total). Beside them,
-  **Activity — last 12 weeks** charts carts, quotations and orders per week.
-- **Account requests** — people who asked for a sales partner account and are waiting for your
-  decision: up to five of them, with the number waiting, a **Decide** button per person and
-  **All requests**. With nobody waiting it says *Nobody is waiting for a sales partner account.*
-  The card is there only while Commerce and sales partners are switched on — see
-  [Work with sales partners](../commerce/work-with-sales-partners.md).
-- **Store setup** — what your store should have set up and has not: who is told about requests,
-  user groups, menu items. Each item is **Important** or **Recommended**, says why, and fixes
-  itself with one click or opens the setting; items you do not want can be ignored. With nothing
-  left it says *Everything is set up.* See
-  [Set up the store: the checklist](set-up-the-store-the-checklist.md).
+## What is on it
 
-  ![The Account requests card on the dashboard](./img/dashboard-account-requests.jpeg)
+- **The headline** — how many things wait for you, and how many of them today, with the order
+  value of the last 30 days against the 30 days before.
+- **Ask about your store** — a box for questions to the back office's assistant, with a few
+  questions to start from. It is there only when the assistant is set up (the *AI* add-on, the
+  assistant switched on and connected) — see [Run your store with the back-office assistant](../ai-assistant/run-your-store-with-the-backend-assistant.md). A regional
+  sales manager does not get it.
+- **Waiting for you** — one list, in three groups: **Today**, **This week** and **When you have
+  time**. Above it, tabs narrow it to **Sales**, **Accounts** or **Store**. Each row says what it is,
+  how long it has been waiting, and has one button to deal with it; a row with an arrow opens to
+  the details. The list holds only what *you* may act on, and the counts follow it — an employee
+  who is not an approver sees no requests to decide, and only those who may change the settings
+  see the setup and the health check:
+  - **To decide** — account requests (sales partners, companies), AI agent use, access for
+    systems, changed company details and quotes waiting for prices, one row per kind, with the
+    people behind it when you open it. See [Decide approvals](../commerce/decide-approvals.md).
+  - **Orders** not confirmed yet, **Payments** still open, **Quotes** sent and not answered.
+  - **Recommendations** your store's assistant drew from visitors' conversations.
+  - **Store setup** — what your store should have set up and has not; it opens to the checklist.
+    Required items count for today, the rest can wait. See
+    [Set up the store: the checklist](set-up-the-store-the-checklist.md).
+  - **Health** — problems for today, warnings for this week, tips for when you have time. Each opens
+    to **Problem**, **Solution** and **Who can fix it**. Typical entries: folders the server can't
+    write to (uploads and PDFs fail silently without this), too little PHP memory, a halted update,
+    URL rewriting switched off (see [Switch on URL rewriting](switch-on-url-rewriting.md)), or
+    private folders the web server hands out (see
+    [Protect the private folders](protect-the-private-folders.md)). **If customers report
+    something broken, look here first.**
+  - **Tax exemptions** that expired or are about to.
 
-- **Commerce** — with Commerce switched on, a full-width panel under *Store at a glance* (it takes
-  the place of *Recent orders*):
+  With nothing left it says *Nothing waits for you. Well done.*
+- **Last 30 days** — with Commerce switched on: order value, orders, quotes and the share of quotes
+  that became orders, each with its trend and the figure of the 30 days before. **All figures**
+  opens the full Commerce panel under the list (below).
+- **Open work, by stage** — how many quotes and orders stand where, and what they are worth:
+  waiting for a price, waiting for the customer, ordered and not confirmed, to ship, not paid.
+- **Who sells, last 12 months** — where you work with sales partners: their share against your
+  own sales. **Open the map** opens the sales territories map.
+- **All figures** — the Commerce panel, folded under the list:
   - **Quotes** and **Orders** — one tile per status with how many there are and what they are
-    worth: quotes *Price requested*, *Made in the shop*, *Awaiting acceptance* (with how many are past their validity),
-    *Accepted*, *Declined*, *Expired*, *Converted*; *Made in the shop* are the quotes customers, sales
-    partners or AI assistants put together themselves in the shop, with the prices the shop
-    calculated — nobody at the store has to send them, and the customer can order one as it is until
-    it runs out (the quotes list marks them *Draft*; point at the tile to read this on screen); orders *Waiting for your approval* (orders AI
-    agents placed that wait for the store), *Pending*, *Confirmed*, *Shipped*, *Completed*,
-    *Cancelled*, and *Not paid* / *Paid*. **Click a tile** and the list opens showing exactly those
-    — any other filter you had set there is lifted. Tiles that need you are marked in amber.
-  - **Trend** — choose **30 days** (by day), **12 weeks** or **12 months**. Four figures: *Order
-    value*, *Orders*, *Quotes* and *Conversions* (the share of the quotes that were turned into an
-    order), each against the same length of time before. Where you work with sales partners each
-    figure also splits into *Own sales* and *Through sales partners*. Two charts show order value
-    and quotes per day, week or month — point at a column, or tab to a chart and use the arrow
-    keys, to read its figures — and **Show as table** lists every number.
-  - **Latest quotes and orders** — the newest six, with customer, the sales partner they came
-    through, date, status and value. **Click a number** and the quote or order opens in a window
-    over the dashboard; **Esc** or the close button brings you back, and **Open the full record**
-    opens it in the usual screen (so does a click with Ctrl/Cmd held, in a new tab).
+    worth. **Click a tile** and the list opens showing exactly those.
+  - **Trend** — **30 days**, **12 weeks** or **12 months**, with charts of order value and quotes;
+    **Show as table** lists every number.
+  - **Latest quotes and orders** — the newest six; **click a number** and it opens in a window over
+    the dashboard.
 
   Values are **net** when your store shows net prices (its default customer group is in B2B
-  mode), otherwise gross, and only in the base currency. Days count in the store's time zone, which
-  the panel names. Cancelled orders stay out of the trend.
+  mode), otherwise gross, and only in the base currency. Cancelled orders stay out of the trend. A
+  **regional sales manager** sees their own sales partners' quotes and orders only. With Commerce
+  switched off, the dashboard shows the classic checkout's **Store at a glance** and **Recent
+  orders** instead.
+- **Your store** — a line at the bottom: the setup's progress, the health check's count, your
+  **licence** and its add-ons, the server's busiest figure and the catalog's size; a note when a
+  newer CBX version is out. **System** unfolds the server's cache and memory figures (useful to
+  your hosting or support contact) and a link to the **Online Manual**; **News** unfolds the CBX
+  team's release announcements. An expired or missing licence shows a warning but does **not**
+  switch your store off.
 
-  ![The Commerce panel on the dashboard](./img/dashboard-commerce.jpeg)
-
-  A **regional sales manager** sees the same panel on *My sales partners*, with their own sales
-  partners' quotes and orders only. With Commerce switched off, the dashboard shows **Recent
-  orders** instead — the latest orders of the classic checkout with customer, date, status and net
-  value; **All orders** opens the full list. While Commerce is on, the first two tiles of *Store at
-  a glance* say *Classic checkout* — they count the classic checkout's orders, not Commerce orders.
-- **Catalog** — how many products, pages, questions, answers and calculations the store holds.
-- **News** — release announcements from the CBX team. The newest five show; **Show older news**
-  unfolds the rest.
-- **Health** — problems, warnings and suggestions in one list, the serious ones first. Each
-  entry opens to **Problem**, **Solution** and **Who can fix it**. Typical entries: a missing
-  shop country, folders the server can't write to (uploads and PDFs fail silently without this),
-  too little PHP memory, a missing or expired license, a halted update, or URL rewriting switched off
-  (purchasing systems, the AI advisor and the API cannot reach the shop - see
-  [Switch on URL rewriting](switch-on-url-rewriting.md)). With nothing to
-  report it reads *All checks passed.* **If customers report something broken, read this list
-  first.**
-- **System** — the installed CBX version and whether a newer release exists, your **License
-  Key** and its status, the server's cache and memory usage (useful to your hosting or support
-  contact), and a link to the **Online Manual**. An expired or missing license shows a warning
-  but does **not** switch your store off.
-
-In a narrow window the two columns stack, the store's figures above the health check.
+In a narrow window the figures move under the list.
 
 ## Good to know
 

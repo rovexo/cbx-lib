@@ -13,7 +13,7 @@ customer/address field, you decide separately in each of four flows whether it i
 whether it is **required** — so checkout can demand more than a quick quotation request, and the
 profile can stay lean.
 
-![The Customer Fields matrix](./img/customer-fields.jpeg)
+![The Customer Fields matrix](./img/customer-fields.webp)
 
 ## How to read the matrix
 

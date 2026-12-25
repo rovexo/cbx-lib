@@ -158,8 +158,9 @@ unchanged — which is exactly what CBX ships — so nothing is lossily converte
 
 Three schemas per entity, and the distinction is deliberate: `<Entity>Read` (a full record),
 `<Entity>Write` (what a create or update may send), `<Entity>ListRow` (a listing row — the listing
-columns only). `ListRow` is derived from the same method the admin list uses, so a collection read and
-its description cannot drift.
+columns only, every one of them present). `ListRow` is derived from the same listing definitions the admin
+list uses, so a collection read and its description cannot drift; it is also served on its own at
+`/cbx-api/v1/schemas/list/{entity}.json`.
 
 The document endpoints are the **one deliberate exception** to the response envelope: an OpenAPI
 document and a JSON Schema have their own root-level contracts, and their consumers are other people's

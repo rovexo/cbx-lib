@@ -264,22 +264,31 @@ attributes" mechanism.)
 ### 1.13 IP Geolocation tracking
 - **Enable geolocation** — detect the customer's country by IP. Affects the pre-fill of country and
   initial tax/availability before an address is entered.
-- **Geolocation Service Type** — **Local** (MaxMind GeoIP2 database file) or **Webservice** (MaxMind
-  web API). Affects how lookups are performed.
-- **MaxMind User ID** / **MaxMind licence key** — credentials for the MaxMind service. Affects
-  whether geolocation actually works.
+- **Geolocation service** (from 4.1.0) — MaxMind's database file on the server, MaxMind's web service, IPinfo, IP2Location.io,
+  Cloudflare's headers, or one of the store's own. Only the chosen service's settings show; those of the others are kept.
+- **Database file** — which MaxMind file is installed and how old it is (a warning after 30 days); upload a `.mmdb` or
+  `.tar.gz`, or have the store download it. A wrong file is refused and the installed one stays.
+- **MaxMind account ID** / **MaxMind licence key** — for MaxMind's web service and the download.
+- **Try it** — one lookup with the settings as they are typed, and the reason when it fails.
+- A failing web service holds nobody up: it is not asked again for five minutes, and visitors choose their country themselves.
+  Guide: [Locate visitors by IP address](../admin-guide/settings/locate-visitors-by-ip-address.md).
 
-### 1.14 Structured Data & Google Analytics
+### 1.14 Structured Data
 - **Use structured data** — emit SEO structured data (e.g. Product/Review schema). Affects rich
   results / SEO markup on product pages.
 - **Use structured data in…** — which page types get structured data. Affects scope of the markup.
-- **Use GA e-commerce** — enable Google Analytics e-commerce tracking. Affects whether purchase
-  events are sent to GA.
-- **GA Property ID** — the GA account/property to send to.
-- **GA behavior for offline PSPs** — how/when to record a "purchase" for payment methods without an
-  instant confirmation (e.g. bank transfer). Affects when the conversion is counted.
-- **Use GA Enhanced E-commerce** — enable the richer GA enhanced-ecommerce data set (shown as a note
-  if a prerequisite isn't met). Affects the depth of analytics data.
+
+### 1.14a Conversion tracking (`tracking_start`)
+Stored in `#__configbox_config_tracking`. Everything below shows once **Track conversions** is on.
+- **Track conversions** (`tracking_enabled`) — the storefront puts each step of a visitor into the page's `dataLayer`.
+- **Tag Manager container ID**, **Load Tag Manager on the store's pages**, **Start with consent denied** — the last
+  one shows only when CBX loads the container; a default set after Tag Manager started would come too late.
+- **GA4 Measurement ID** (`tracking_measurement_id`) — `G-...`.
+- **Who reports to Google Analytics** (`tracking_ga4_sender`) — the browser or the store's server, never both.
+- **Send to**, **Measurement Protocol API secret** (encrypted), **Google servers**, **Address of your container** —
+  for the server.
+- **Count orders without online payment** (`tracking_offline_purchase`) — when placed, or when marked paid.
+- **Keep a record of the events**, **Keep events for** — the own table and its retention in days; 0 keeps them.
 
 ### 1.15 Maintenance
 Housekeeping intervals for automatic cleanup.
@@ -321,7 +330,7 @@ legal pages**, and the contact details shown to customers.
 - **Contact:** Phone (Sales), Phone (Support), Email (Sales), Email (Support), Fax.
 - **Banking** (used on invoices / for bank-transfer payment): Bank Name, Bank Account Holder, Bank
   Account Number, Bank Code, BIC, IBAN.
-- **Legal/registration:** VAT IN, Commercial Register ID, Company Owner, Legal Venue.
+- **Legal/registration:** VAT IN, tax registration number outside the EU (GST/HST ...: printed on invoices beside that tax), Company register, Managing director, Legal Venue.
 - **Shop Description** (translatable) — descriptive text usable in templates/communications.
 
 Effect: changing any field updates what appears on generated documents (invoices/quotes), transactional

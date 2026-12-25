@@ -1,0 +1,66 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/page.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a page list (GET /v1/page) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "product_id": {
+            "description": "Product — The product this page belongs to. Pages are the configurator's steps, in `ordering` sequence.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        },
+        "published": {
+            "default": "1",
+            "description": "Should the page be displayed? — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — The page heading, and its label in the configurator's step navigation.",
+            "type": "string",
+            "x-configbox-langtype": 3,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "id",
+        "ordering",
+        "product_id",
+        "published",
+        "title"
+    ],
+    "title": "page list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "page",
+        "primaryKey": "id"
+    }
+}

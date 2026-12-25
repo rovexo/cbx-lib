@@ -47,6 +47,8 @@ defined('CB_VALID_ENTRY') or die();
 		<?php echo $this->getViewOutput('navigation');?>
 	<?php } ?>
 
+	<?php echo $this->overviewHasConfigurationLinks() ? '' : $this->getConfigurationLinksHtml();?>
+
 	<?php // What a page switch shows here while the next page loads (configbox/pageloader) ?>
 	<div class="cb-page-skeleton" aria-hidden="true">
 		<?php for ($i = 0; $i < 3; $i++) { ?>

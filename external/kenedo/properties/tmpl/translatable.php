@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
+ * The language switchers name each language in itself ("English", "Deutsch"), with its lang attribute, as a language
+ * picker does; the field labels for screen readers name it in the reader's language.
+ *
  * @var $this KenedoPropertyTranslatable
  */
 $languages = KenedoLanguageHelper::getActiveLanguages();
@@ -16,7 +19,7 @@ if (isset($optionTags['USE_TEXTAREA']) || isset($optionTags['USE_HTMLEDITOR'])) 
 				foreach ($languages as $language) {
 					$dataFieldKey = KenedoLanguageHelper::getTranslationKey($this->propertyName, $language->tag);
 					?>
-					<button class="cb-lang-switcher <?php echo ($language->tag == KText::getLanguageTag()) ? 'active':'';?>" data-target="<?php echo $dataFieldKey;?>"><?php echo hsc(KenedoLanguageHelper::getLabel($language));?></button>
+					<button class="cb-lang-switcher <?php echo ($language->tag == KText::getLanguageTag()) ? 'active':'';?>" data-target="<?php echo $dataFieldKey;?>" lang="<?php echo hsc($language->tag);?>"><?php echo hsc(KenedoLanguageHelper::getLabel($language, $language->tag));?></button>
 					<?php
 				}
 				?>

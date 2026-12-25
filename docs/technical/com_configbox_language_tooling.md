@@ -117,12 +117,13 @@ Not seen, by design:
 |---|---|
 | **MISSING** | keys the code asks for that the language has in neither file, each with the first file asking for it |
 | **MISPLACED** | texts a storefront page asks for that only `backend.ini` holds. `backend.ini` loads in the back office alone, `frontend.ini` in both places, so the page shows English although the translation is there. Move the line to `frontend.ini`; never keep it in both files. Storefront pages are the views without `$usesAdminFrame = true` (and not `admin*`, and not one of the back office views in `ADMIN_ONLY` of `build/language-audit.py`: companies, quotes, sales orders, parties, addresses, sales partners and others) and the controllers of the same name - a text a page gets from a helper is **not** seen. |
+| **DATA** | values that state a number their English does not have (digits, thousands marks normalized; the English may state it as digits or as a word from zero to twelve; placeholders do not count). A language file holds translations, never data: a period, date, amount or rate comes in through a placeholder from the settings or the country rules. A localized example or locale value that needs its own number goes into `NUMBERS_ALLOWED` in the script with the reason. Keys no code asks for are not checked. See the translations guide, *Language files hold translations, not data*. |
 | **PROBLEM keys** | keys that still cannot be an ini key after the table of §2 is applied: one that starts or ends with a space, or one holding a character the table lacks. Empty unless such a character turns up. |
 | **UNUSED** | entries of the language no code asks for. Informational - run-time keys are not seen, so an entry here is not necessarily dead. Only the count is printed. |
 
 `--show N` sets how many of each are listed (default 40).
 
-**Exit code 1** when anything is missing, misplaced or problematic, `0` otherwise - so a build can gate on it.
+**Exit code 1** when anything is missing, misplaced, problematic or states data, `0` otherwise - so a build can gate on it.
 
 ### Translating a language
 

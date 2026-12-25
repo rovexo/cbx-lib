@@ -32,7 +32,7 @@ All of these sit on the question form (the first also on answers), near the Rule
   **asked to confirm** first. Ask when a correction may surprise ("changing the material resets
   your color"); stay silent for obvious cascades.
 
-![The four behavior fields on the question form, highlighted — they sit in the Rule section](./img/behavior-fields.jpeg)
+![The four behavior fields on the question form, highlighted — they sit in the Rule section](./img/behavior-fields.webp)
 
 ## A worked example
 

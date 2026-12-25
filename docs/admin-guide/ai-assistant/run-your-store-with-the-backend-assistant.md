@@ -41,7 +41,7 @@ assistant knows how CBX is put together and which screen, field and rule it take
    thread of a long build more often.
 5. Save.
 
-![The AI Backend Assistant settings](img/backend-assistant-settings.jpeg)
+![The AI Backend Assistant settings](img/backend-assistant-settings.webp)
 
 Every CBX screen now has an **Assistant** tab on its right edge, below the **Help** tab. It opens
 the panel, headed **Authoring assistant**, beside the screen you are on. A new conversation starts
@@ -59,10 +59,37 @@ sentence away from changing a tax rate.
 | **The above, plus store settings, tax, shipping and payment** | Also the Settings, your store information, currencies, tax classes, shipping and payment methods, countries and regions, notifications | Setting up a new store, or a change across the store |
 | **Everything an administrator can change** | Also customers and their addresses, reviews, the status of orders, checking pending payments with the payment provider, API keys and PunchOut accounts, and the store's housekeeping (database updates, caches) | Handing over the running of the store |
 
-Whatever you choose, the assistant **reads** the whole store, so it can answer questions about it.
+Whatever you choose, the assistant **reads** what it may change and your store's settings, so it can
+answer questions about them. With the first two choices, your quotes, orders and customers stay
+closed to it until you open them for reading (next section). With every choice it also works on the [recommendations](send-recommendations-to-your-team.md) you
+yourself may see: it reads them, and sets their status, notes, deadlines and who has them.
 At the widest setting it runs the whole store with you. Calculations written as program code (PHP)
 are developer work, not back-office work, and orders move along by their status, the way they do
 on the order screen.
+
+### Let it read your sales
+
+> **Available from CBX 4.1.0.**
+
+With the first two choices, **What the assistant may also read** appears below the reach. Tick what
+the assistant may read without being allowed to change it:
+
+| Choice | The assistant may read | So you can ask |
+|---|---|---|
+| **Quotes, orders and payments** | Quotes with their lines and status, orders, payments | *How many quotes came in this week? Which orders are still unpaid?* |
+| **Customers, companies and their people** | Customer records, companies, the people in them and their addresses | *Which companies ordered most this year?* |
+| **The store's health and the installation** | What the dashboard checks, the database updates, the system variables | *Do I need the One-Stop Shop?* or *Why is this not working?* |
+
+Nothing is ticked at first. What the assistant may **change** is still decided by **What the
+assistant may change**. With **Everything an administrator can change** the assistant reads all of
+this anyway, so the field is not shown.
+
+- **What it reads goes to your AI provider**, names and addresses included. Tick customers only if
+  that is fine for you and your customers.
+- **Only what the person at the panel may see.** An administrator who may not open a screen by hand
+  does not get it through the assistant either.
+- Without a tick, the assistant says it may not read quotes, points you to the right screen and to
+  this setting.
 
 ## Work with it
 
@@ -78,7 +105,7 @@ on the order screen.
 4. Carry on in the same conversation: *"Make the walnut finish 12% more expensive"*, *"Write
    the French texts too"*. It remembers what it built.
 
-![The assistant panel](img/backend-assistant-panel.jpeg)
+![The assistant panel](img/backend-assistant-panel.webp)
 
 **Stop** pauses a long run after the current step, and the answer lists what was built up to then.
 Closing the browser does not stop the assistant: a build that has started finishes, and the
@@ -92,7 +119,10 @@ conversation is there when you come back.
   walnut, and a cable outlet option. Price it at 900 EUR plus 4 EUR per extra centimetre."*
 - *"Add the cable outlet option to all our desks, at 35 EUR."*
 - *"Here is a photo of the lamp — use it as the product picture."* (Add an image with the paperclip,
-  paste a screenshot, or drop a file on the panel.)
+  paste a screenshot, or drop a file on the panel. From CBX 4.1.0 you can add up to five files per message, videos for the
+  product gallery included.)
+- *"Can this question look completely different?"* (From CBX 4.1.0 the assistant says what settings can do, and gives you the
+  documentation links and a brief for a developer or an AI coding agent where it takes more.)
 - *"Write detail panes for the desk: dimensions, materials, delivery time 3 weeks, 5 years warranty."*
 
 **Prices and rules**
@@ -108,6 +138,11 @@ conversation is there when you come back.
   can never be chosen, required questions that cannot be answered and prices that come out as zero.
 - *"Which products have no description in German?"* · *"List the products without a picture."*
 
+**Work through the recommendations**
+
+- *"Go through the open recommendations and tell me what you would change."* The button **Work
+  through them** on the Recommendations screen puts a message like this in the box.
+
 **Set up and run the store** (with the wider reach)
 
 - *"Add a shipping method for pallets, 120 EUR flat, Germany and Austria only."*
@@ -120,6 +155,18 @@ conversation is there when you come back.
 
 - *"How is the price of the desk calculated?"* · *"Which rule hides the drawer question?"* ·
   *"What does the dealer group get that retail customers do not?"*
+
+**Ask about law and tax**
+
+- *"Do I need the One-Stop Shop?"* · *"Can I turn off the withdrawal button? We only sell to businesses."* ·
+  *"Which e-invoice format do my German customers need?"*
+- It answers from the guide's [Legal and tax](../legal-and-tax/README.md) pages and your store's own figures (your
+  sales to consumers in other EU countries, your orders by kind of buyer), recommends one choice and links the page
+  and the switch. Every such answer ends with *Best effort, not legal or tax advice - please check with your
+  adviser.* It switches a legal or tax feature only after your explicit yes, and never turns off one that the law
+  requires for your country - it gives you the link instead.
+- It needs your store's figures for that: it has them when it may change the store settings, or when you ticked
+  **The store's health and the installation** under **What the assistant may also read**.
 
 ## Stay in control
 
@@ -141,7 +188,7 @@ conversation is there when you come back.
   outside, through the store's MCP server, are listed under **AI Assistant → Agent activity**
   instead ([See what assistants did](see-what-assistants-did.md)).
 
-![A build in the panel: each step with a Show me link, the product open beside it, and the assistant asking for the prices it still needs](img/backend-assistant-build.jpeg)
+![A build in the panel: each step with a Show me link, the product open beside it, and the assistant asking for the prices it still needs](img/backend-assistant-build.webp)
 
 ## Your conversations
 
@@ -174,6 +221,11 @@ how long they are kept. **Start a new conversation** clears the panel for a new 
   **AI providers**. Then reload the page.
 - **It says it may not change something.** The reach does not cover it. Widen **What the assistant
   may change**, or do that step yourself.
+- **It says it may not read quotes or orders.** Tick **Quotes, orders and payments** under **What
+  the assistant may also read**.
+- **A link in its answer does nothing.** **Show me** links outline a part of the screen the answer
+  was about; a folded section opens for it. If you have left that screen since, the link brings it
+  back first. Links to other screens open them beside the panel; links to other sites open a new tab.
 - **A long build stops with nothing done, or a step is cut off.** Raise **Maximum reply length**: it
   limits one step of the work, and a step that writes several records at once needs room.
 - **It stopped after a long run.** Very long jobs pause on their own (*Paused after a long run*).

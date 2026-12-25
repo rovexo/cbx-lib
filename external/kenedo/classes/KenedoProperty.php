@@ -93,7 +93,10 @@ class KenedoProperty {
 
 		$this->cssClasses[] = 'cb-field';
 		$this->cssClasses[] = 'property-name-'.$this->propertyDefinition['name'];
-		$this->cssClasses[] = 'property-type-'.$this->propertyDefinition['type'];
+		// A field drawn with another template (`formTemplate`) is styled as that template, not as its type: the type's
+		// stylesheet (properties/<type>.css, the host's rules for it) targets the markup of the type's own template.
+		$drawnAs = !empty($this->propertyDefinition['formTemplate']) ? $this->propertyDefinition['formTemplate'] : $this->propertyDefinition['type'];
+		$this->cssClasses[] = 'property-type-'.preg_replace('/[^a-zA-Z0-9_]/', '', (string) $drawnAs);
 
 		if ($this->isRequired()) {
 			$this->cssClasses[] = 'required';
@@ -304,6 +307,54 @@ class KenedoProperty {
 
 		return false;
 
+	}
+
+	/**
+	 * The name of the marker a property's form input posts next to its value, or null for none.
+	 *
+	 * A set of checkboxes with none ticked (or a multiple select with nothing chosen) posts nothing at all, which on
+	 * its own reads as "this field was not part of the request". A property whose template posts a hidden marker
+	 * names it here, and the marker turns "nothing posted" into a deliberate empty value - both when the property
+	 * reads the request (getDataFromRequest()) and when the store task fills in unsent fields from the stored record
+	 * (KenedoController::seedRequestFromExistingRecord() asks isInRequest()).
+	 *
+	 * @return string|null
+	 */
+	public function getRequestMarkerName() {
+		return NULL;
+	}
+
+	/**
+	 * Whether the request carries this property - its value, or its marker (@see getRequestMarkerName()).
+	 *
+	 * A property that is in the request is the caller's to decide, also when it is empty; one that is not keeps its
+	 * stored value on an update. A property with inputs of its own naming (a nested array, several columns) overrides
+	 * this.
+	 *
+	 * @return bool
+	 */
+	public function isInRequest() {
+
+		if (KRequest::getVar($this->propertyName, NULL) !== NULL) {
+			return true;
+		}
+
+		$marker = $this->getRequestMarkerName();
+
+		return ($marker !== NULL && KRequest::getVar($marker, NULL) !== NULL);
+
+	}
+
+	/**
+	 * A stored value (from the database, getRecord()) written the way this property's form input posts it - what a
+	 * request is seeded with for a field the caller did not send (KenedoController::seedRequestFromExistingRecord(),
+	 * ConfigboxSetupAssistant::storeFields()), so that getDataFromRequest() reads it back as the same value.
+	 *
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	public function getStoredValueAsRequestValue($value) {
+		return $value;
 	}
 
 	/**
@@ -885,6 +936,34 @@ class KenedoProperty {
 	}
 
 	/**
+	 * A product import is about to store a record of a package: the row keeps the name of the file it HAS here, and
+	 * storing gives it another one only where the package brings another file. With the source's file name in the row,
+	 * two records on the same site shared one file, and an unchanged picture got a new address.
+	 *
+	 * Nothing to do for properties without files.
+	 *
+	 * @param object   $data The record, as getDataFromTransferRecord() left it
+	 * @param int|null $id   The record it is written over; null for a new one
+	 * @return void
+	 */
+	public function keepOwnFileName($data, $id) {
+	}
+
+	/**
+	 * Removes files of a record that has others now. For after the commit, so a failure is logged only.
+	 *
+	 * @param string[] $paths
+	 * @return void
+	 */
+	protected function removeFiles(array $paths) {
+		foreach ($paths as $path) {
+			if (is_file($path) && !unlink($path)) {
+				KLog::log('Could not delete the previous file '.$path.' of property '.$this->propertyName.' in model '.$this->model->getModelName().'.', 'error');
+			}
+		}
+	}
+
+	/**
 	 * @param object $data Data from KenedoModel::getRecord()
 	 * @return string HTML with the property's form output
 	 * @see KenedoModel::getRecord()
@@ -900,7 +979,7 @@ class KenedoProperty {
 				<?php if ($this->doesShowAdminLabel()) { ?>
 					<div class="property-label"><?php echo $this->getLabelAdmin();?></div>
 				<?php } ?>
-				<div class="property-body"><?php echo $this->getBodyAdmin();?><?php echo $this->getInheritedHintHtml();?></div>
+				<div class="property-body"><?php echo $this->getBodyAdmin();?><?php echo $this->getHelpTextHtml();?><?php echo $this->getInheritedHintHtml();?></div>
 			</div>
 			<?php
 		}
@@ -909,6 +988,28 @@ class KenedoProperty {
 		}
 
 		return ob_get_clean();
+	}
+
+	/**
+	 * The definition's `helpText`: a line under the field that is always shown ("0 keeps it forever."), unlike the
+	 * tooltip behind the label. Every form renderer puts it right after the field's body - getPropertyFormOutput() and
+	 * tmpl/default-form.php - unless the type's own template places it (rendersHelpTextItself()).
+	 *
+	 * @return string HTML, '' when there is none
+	 */
+	public function getHelpTextHtml() {
+		if ($this->rendersHelpTextItself()) {
+			return '';
+		}
+		$text = (string) $this->getPropertyDefinition('helpText', '');
+		return ($text === '') ? '' : '<div class="form-text cb-field-help">'.hsc($text).'</div>';
+	}
+
+	/**
+	 * @return bool Whether this type's template shows `helpText` itself (then getHelpTextHtml() leaves it out)
+	 */
+	protected function rendersHelpTextItself() {
+		return false;
 	}
 
 	/**
@@ -1232,6 +1333,35 @@ class KenedoProperty {
 	function getCellContentInListingTable($record) {
 
 		$content = $this->getOutputValueFromRecordData($record);
+
+		if ($this->getPropertyDefinition('makeEditLink')) {
+			$content = $this->wrapWithEditLink($content, $record);
+		}
+
+		return $content;
+
+	}
+
+	/**
+	 * The list cell of a property whose value is TEXT - a name, a street, a phone number, whatever a
+	 * customer or an employee typed: the text escaped, so that markup in it shows as it was typed and
+	 * never runs in the back office (the list cells, and the locked and read-only values of a form,
+	 * which print this cell). Until December 2026 the base cell printed the stored value as it was,
+	 * and a customer's address line `<img src=x onerror=...>` ran in the customer's screen (G12).
+	 *
+	 * A `listValue` callback draws the cell itself and returns HTML; that is left as it is.
+	 *
+	 * @param object $record
+	 * @return string HTML
+	 */
+	protected function getTextCellContent($record) {
+
+		$callback = $this->getPropertyDefinition('listValue');
+		$content = (string) $this->getOutputValueFromRecordData($record);
+
+		if (!($callback && is_callable($callback))) {
+			$content = hsc($content);
+		}
 
 		if ($this->getPropertyDefinition('makeEditLink')) {
 			$content = $this->wrapWithEditLink($content, $record);
@@ -1634,6 +1764,42 @@ class KenedoProperty {
 	}
 
 	/**
+	 * Whether a READ can hand this field over as NULL - what the read schemas, the record stubs and
+	 * the TypeScript types say, as opposed to getNullable(), which is the column declaration and steers
+	 * storing (an absent value of a NOT NULL column is stored as its default or '', a cleared dropdown
+	 * of a nullable one as NULL).
+	 *
+	 * The two differ wherever a value reaches the record by another way than its own column:
+	 *
+	 * - 'storeExternally': the value comes from a side table by LEFT JOIN, so a record without a side
+	 *   row (every record the field does not apply to, every record older than the field) reads NULL,
+	 *   and the side tables store '' as NULL anyway.
+	 * - a translatable's plain key (KenedoPropertyTranslatable overrides this).
+	 * - a column whose real DDL allows NULL while the definition keeps the NOT NULL storing policy:
+	 *   old rows hold NULL. Say so with `'readNullable' => true` in the definition - it changes the
+	 *   description only, never what is stored. `configbox:generate-types --schema-drift` names the
+	 *   columns that need it.
+	 *
+	 * A definition's 'readNullable' wins either way.
+	 *
+	 * @return bool
+	 */
+	public function getReadNullable() {
+
+		$definition = $this->getPropertyDefinition();
+
+		if (array_key_exists('readNullable', $definition)) {
+			return (bool) $definition['readNullable'];
+		}
+
+		if ($this->getNullable()) {
+			return true;
+		}
+
+		return !empty($definition['storeExternally']);
+	}
+
+	/**
 	 * Why a value sent through the entity API under this property's name cannot be stored. Such a value is refused with
 	 * this reason (ConfigboxEntityApiHelper), and the API describes the field with it, instead of answering success and
 	 * dropping the value. A property type that fills its column itself overrides this.
@@ -1728,7 +1894,10 @@ class KenedoProperty {
 		$regularFolder = KenedoPlatform::p()->getComponentDir('com_configbox').'/external/kenedo/properties/tmpl';
 		$customFolder = KenedoPlatform::p()->getDirCustomization().'/properties/tmpl';
 	
-		$filename = strtolower( $this->propertyDefinition['type'] ).'.php';
+		// `formTemplate` draws a field with another template than its type's, the type staying what it is for storing,
+		// the API and the schemas (the Settings' legal and tax switches are booleans drawn as switch rows).
+		$templateName = !empty($this->propertyDefinition['formTemplate']) ? $this->propertyDefinition['formTemplate'] : $this->propertyDefinition['type'];
+		$filename = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '', (string) $templateName)).'.php';
 
 		// Custom folder
 		if ( file_exists($customFolder .'/'. $filename) ) {
@@ -1745,6 +1914,66 @@ class KenedoProperty {
 		
 		return $templateFile;
 	
+	}
+
+	/**
+	 * How a read hands this property's own column over: 'int' for an int-ish column, 'float' for a
+	 * decimal/float/double one, null for everything else (text, '1'/'0' flags on varchar columns,
+	 * dates, JSON, and any value that is not a column at all).
+	 *
+	 * THE one cast rule of a record read - KenedoModel::getCastMap() is built from it, and so are
+	 * the casts of the columns a join carries onto another model's records (getSelectCasts()), so
+	 * a parent's column arrives in the same JSON type on the child as on the parent's own read.
+	 * Booleans deliberately stay as the column hands them over: '1'/'0' on a varchar column, 1/0
+	 * on an int one.
+	 *
+	 * @return string|null 'int', 'float' or null
+	 */
+	public function getReadCast() {
+
+		if ($this->getStorageKind() !== 'column') {
+			return null;
+		}
+
+		$dataType = (string) $this->getDataType();
+
+		if (preg_match('/^(tinyint|smallint|mediumint|int|bigint)/i', $dataType)) {
+			return 'int';
+		}
+
+		if (preg_match('/^(decimal|float|double)/i', $dataType)) {
+			return 'float';
+		}
+
+		return null;
+
+	}
+
+	/**
+	 * The casts for the record keys this property's selects produce, keyed by select alias - the
+	 * same prefix and override as getSelectsForGetRecord() takes, so the two always name the same
+	 * keys. The base answers for the property's own column (@see getReadCast()); KenedoPropertyJoin
+	 * adds the columns it carries over from the joined models (joinedby_*, recursively).
+	 *
+	 * KenedoModel::castRecordValues() applies them on every getRecord()/getRecords(); the type
+	 * generator types the read schemas, record stubs and TypeScript types from them.
+	 *
+	 * @param string $selectAliasPrefix As for getSelectsForGetRecord()
+	 * @param string $selectAliasOverride As for getSelectsForGetRecord()
+	 * @return array<string,string> select alias => 'int'|'float'
+	 */
+	public function getSelectCasts($selectAliasPrefix = '', $selectAliasOverride = '') {
+
+		$cast = $this->getReadCast();
+
+		if ($cast === null) {
+			return array();
+		}
+
+		$selectAlias = ($selectAliasOverride) ? $selectAliasPrefix.$selectAliasOverride : $selectAliasPrefix.$this->getSelectAlias();
+
+		return array($selectAlias => $cast);
+
 	}
 
 	/**

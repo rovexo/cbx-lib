@@ -329,7 +329,7 @@ class ConfigboxGroupAssignment {
 			$name = (string) $contact['name'];
 
 			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `platform_user_id` = :user AND `is_temporary` = 0", array('user' => (int) $platformUserId));
-			$cbUserIds = array_map('intval', (array) $db->loadResultArray());
+			$cbUserIds = array_map('intval', (array) $db->loadResultList());
 
 			if (!$cbUserIds) {
 				self::skip($result, $platformUserId, $name, KText::_('BULK_GROUP_NO_CUSTOMER_RECORD_YET', 'has no customer record yet - gets the default customer group when it first signs in'));

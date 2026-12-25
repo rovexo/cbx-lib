@@ -64,7 +64,9 @@
         },
         "event_type": {
             "description": "Event type — What happened - a tool call, a refusal, a selection, an error.",
-            "enum": [
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-known-values": [
                 "cart",
                 "dropped_confirmation",
                 "error",
@@ -76,8 +78,6 @@
                 "unfulfilled",
                 "wish"
             ],
-            "type": "string",
-            "x-configbox-datatype": "varchar(32) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },

@@ -91,6 +91,31 @@ class KenedoPropertyImage extends KenedoProperty {
 		}
 	}
 
+	/** @see KenedoProperty::keepOwnFileName */
+	public function keepOwnFileName($data, $id) {
+
+		if (!$this->savesFilename()) {
+			return;
+		}
+
+		// No file in the package: the record has none from now on
+		if (empty($data->{$this->propertyName})) {
+
+			$paths = $id ? $this->getDeletionFilePaths($id) : array();
+
+			if ($paths) {
+				KenedoPlatform::getDb()->deferUntilCommit(function() use ($paths) {
+					$this->removeFiles($paths);
+				});
+			}
+
+			return;
+		}
+
+		$data->{$this->propertyName} = $this->getCurrentOriginalFileName($id);
+
+	}
+
 	/** The column holds the name of the uploaded file: prepareForStorage() replaces whatever arrives. */
 	public function getUnwritableReason() {
 		return 'needs a file upload; a file name sent as the value cannot be stored';
@@ -332,7 +357,9 @@ class KenedoPropertyImage extends KenedoProperty {
 		// live, or a product onto itself) hands every record its packaged file again; with 'appendSerial'
 		// that minted a new name and removed the old file each time, so a picture's address - and every
 		// link, cache entry and page pointing at it - changed although the picture had not.
-		if (!empty($file['fromTransfer']) && $currentOriginalFileName !== '') {
+		// Only for the record's OWN file: a new record is written with the source's file name first, and where the
+		// source product is on the site too, keeping it made both share one file - deleting one took the other's.
+		if (!empty($file['fromTransfer']) && $currentOriginalFileName !== '' && !($this->savesFilename() && $this->isFileNameUsedByAnotherRecord($currentOriginalFileName, $recordId))) {
 			$existingPath = $storageFolder . '/' . $currentOriginalFileName;
 			if (is_file($existingPath) && is_readable($file['tmp_name']) && hash_file('sha256', $existingPath) === hash_file('sha256', $file['tmp_name'])) {
 				$data->{$this->propertyName} = $currentOriginalFileName;
@@ -391,19 +418,11 @@ class KenedoPropertyImage extends KenedoProperty {
 		// import trap, @see KenedoProperty::isFileNameUsedByAnotherRecord).
 		if ($currentOriginalFileName && $currentOriginalFileName != $newOriginalFileName && !$this->isFileNameUsedByAnotherRecord($currentOriginalFileName, $recordId)) {
 
-			$fileToRemove = $storageFolder . '/' . $currentOriginalFileName;
-
-			if (is_file($fileToRemove)) {
-
-				$success = unlink($fileToRemove);
-
-				if (!$success) {
-					throw KenedoSystemException::logged(KText::sprintf('Could not remove the previous file for field %s in %s. Please check if your data folder and its content are writable and try again.', $this->getPropertyDefinition('label'), $fileToRemove));
-				}
-
-				$this->deleteMutations($currentOriginalFileName);
-
-			}
+			// After the commit: a rollback brings the old name back, and its file has to be there then
+			$paths = array_merge(array($storageFolder . '/' . $currentOriginalFileName), $this->getMutationPaths($currentOriginalFileName));
+			KenedoPlatform::getDb()->deferUntilCommit(function() use ($paths) {
+				$this->removeFiles($paths);
+			});
 
 		}
 
@@ -520,6 +539,11 @@ class KenedoPropertyImage extends KenedoProperty {
 	public function getDeletionFilePaths($id) {
 
 		$currentFilename = $this->getCurrentOriginalFileName($id);
+
+		// Another record's file stays (records that share one, see storeFile())
+		if ($this->savesFilename() && $this->isFileNameUsedByAnotherRecord($currentFilename, $id)) {
+			return array();
+		}
 
 		$dirBase = $this->getPropertyDefinition('dirBase');
 

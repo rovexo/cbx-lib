@@ -26,7 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $id          Identifies the record on an update; empty or absent on a create.
  * @property int|string|null $product_id  Product — The product whose materials list changed.
  * @property int|string      $record_id   Record id — The changed record's id. Still recorded after the record is gone.
- * @property string          $record_type Record type — `row`, `group`, `reference` or `product` (a change to the list's status or code pattern).
+ * @property string          $record_type Record type — `row`, `group`, `reference` or `product` (a change to the list's status or the product's configuration code).
  * @property int|string      $revision    Revision — The product's materials-list revision after this change.
  * @property string          $summary     Summary — One line saying what changed, in the admin's words.
  * @property int|string      $user_id     User id — The platform user who saved the change, or empty for a change made by the system.

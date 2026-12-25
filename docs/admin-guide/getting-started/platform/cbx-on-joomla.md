@@ -22,11 +22,11 @@ taken from a Joomla store, so the rest of the guide will look exactly like your 
 
 1. Open your site's address followed by `/administrator` and sign in.
 
-   ![The Joomla administrator sign-in screen](../img/admin-login.jpeg)
+   ![The Joomla administrator sign-in screen](../img/admin-login.webp)
 
 2. In the sidebar, open **Components** and choose **CBX**.
 
-   ![Joomla's sidebar with Components open and the CBX entry highlighted](../img/joomla-sidebar-cbx.jpeg)
+   ![Joomla's sidebar with Components open and the CBX entry highlighted](../img/joomla-sidebar-cbx.webp)
 
 3. You land on the CBX **Dashboard**. The CBX menu — product tree included — opens right there in
    Joomla's sidebar, under **Components › CBX**. This is the menu the rest of this guide refers
@@ -45,13 +45,16 @@ in the page header.
   normal width on every other Joomla page.
 - **On other Joomla pages** CBX is a single entry under **Components**; its sub-entries appear
   once you are on a CBX screen.
+- **Fold the CBX menu away** with the arrow on the right of the **CBX** entry, as with any other
+  Joomla entry that has sub-entries; click it again to open it. It is open again on the next page
+  you load.
 - **With Joomla's sidebar collapsed** to icons, the CBX menu is hidden. Expand the sidebar to get
   it back.
 - **Prefer the menu beside the screen?** Go to **System → Plugins**, open **System - ConfigBox**
   and set **ConfigBox menu in the admin sidebar** to **No**. The CBX menu then sits in its own
   column next to the content, as it does on other hosts. The switch is on by default.
 
-  ![The System - ConfigBox plugin with the sidebar menu switch](../img/joomla-plugin-sidebar-switch.jpeg)
+  ![The System - ConfigBox plugin with the sidebar menu switch](../img/joomla-plugin-sidebar-switch.webp)
 
 ## Build your storefront with menu items
 
@@ -63,7 +66,7 @@ shortcode or a catalog product does the same job.
 2. Give it a **Title**, then next to **Menu Item Type** click **Select**.
 3. Open the **CBX** group and pick a type:
 
-   ![The CBX group of Joomla's Menu Item Type picker](../img/joomla-menu-item-types.jpeg)
+   ![The CBX group of Joomla's Menu Item Type picker](../img/joomla-menu-item-types.webp)
 
 4. Fill in whatever the type asks for — a **Product List** item asks which list, a **Product**
    item which product.
@@ -117,6 +120,10 @@ configure them, but it helps to recognise them:
 
 ## Good to know
 
+- **Protect the private folders on nginx, Caddy or IIS.** CBX keeps invoices, credit notes and the
+  store's own files in `components/com_configbox/data/customer/private` and `.../data/store/private`.
+  Only Apache reads the `.htaccess` that keeps visitors out; other web servers need a rule of their
+  own - see [Protect the private folders](../protect-the-private-folders.md). The dashboard checks it.
 - **One login for your customers.** Shoppers use their normal Joomla account; someone who fills a
   cart as a guest and then logs in keeps that cart.
 - **Multilingual sites:** CBX translates its own texts (product names, questions, answers,

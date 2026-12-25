@@ -43,10 +43,10 @@ $quote = $this->quote;
 	<?php } ?>
 	<div class="d-flex flex-wrap gap-2 <?php echo $this->agentEntries ? '' : 'ms-auto';?> cb-quote-pdf-buttons">
 		<?php if ($this->urlPdfCustomer) { ?>
-			<a class="btn btn-primary cb-quote-pdf-customer" href="<?php echo $this->urlPdfCustomer;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf-o me-1" aria-hidden="true"></span><?php echo KText::_('QUOTE_PDF_FOR_END_CUSTOMER', 'PDF for the end customer');?></a>
-			<a class="btn btn-primary cb-quote-pdf" href="<?php echo $this->urlPdf;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf-o me-1" aria-hidden="true"></span><?php echo KText::_('QUOTE_PDF_FOR_SALES_PARTNER', 'PDF for the sales partner');?></a>
+			<a class="btn btn-primary cb-quote-pdf-customer" href="<?php echo $this->urlPdfCustomer;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf me-1" aria-hidden="true"></span><?php echo KText::_('QUOTE_PDF_FOR_END_CUSTOMER', 'PDF for the end customer');?></a>
+			<a class="btn btn-primary cb-quote-pdf" href="<?php echo $this->urlPdf;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf me-1" aria-hidden="true"></span><?php echo KText::_('QUOTE_PDF_FOR_SALES_PARTNER', 'PDF for the sales partner');?></a>
 		<?php } else { ?>
-			<a class="btn btn-primary cb-quote-pdf" href="<?php echo $this->urlPdf;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf-o me-1" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_QUOTE_OPEN_PDF', 'Open PDF');?></a>
+			<a class="btn btn-primary cb-quote-pdf" href="<?php echo $this->urlPdf;?>" target="_blank" rel="noopener"><span class="fa fa-file-pdf me-1" aria-hidden="true"></span><?php echo KText::_('COMMERCE2_QUOTE_OPEN_PDF', 'Open PDF');?></a>
 		<?php } ?>
 	</div>
 </div>

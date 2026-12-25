@@ -151,6 +151,7 @@ class Commerce2QuoteService {
 	 *     buyerNote:         string|null
 	 *     cbUserId:          int  the author's ConfigBox user; 0 = the current one
 	 *     positionIds:       int[]|null  only these positions of the cart; null = the whole cart
+	 *     buyer:             object|null "I'm buying as" (ConfigboxBuyerType::resolve()); null: the customer's kept one
 	 * }
 	 * @return int the quote id
 	 * @throws KenedoValidationException when the customer or an address is not the author's to use
@@ -195,6 +196,11 @@ class Commerce2QuoteService {
 		// The currency asked for (an id or ISO code of an enabled currency); null decides as
 		// ConfigboxDocumentCurrency::forNewDocument() says.
 		$freeze->currencyId = isset($spec->currencyId) ? $spec->currencyId : null;
+		// "I'm buying as" (ConfigboxBuyerType), as the request said it - frozen into the quote, carried into its order
+		if (!empty($spec->buyer)) {
+			$freeze->buyer = $spec->buyer;
+			$freeze->buyerSource = $spec->buyer->fixed ? $spec->buyer->source : 'quote_request';
+		}
 
 		if (isset($spec->positionIds) && $spec->positionIds !== null) {
 			$freeze->positionIds = (array) $spec->positionIds;
@@ -334,7 +340,9 @@ class Commerce2QuoteService {
 
 			try {
 
-				if ((int) $line->product_id < 1 || !ConfigboxCacheHelper::getProduct((int) $line->product_id)) {
+				// Gone, or switched off (its questions are not loaded then, and the copy failed on the first of them)
+				$product = ((int) $line->product_id > 0) ? ConfigboxCacheHelper::getProduct((int) $line->product_id) : null;
+				if (!$product || (string) $product->published !== '1') {
 					throw new Exception(KText::_('QUOTE_COPY_PRODUCT_GONE', 'This product is no longer offered.'));
 				}
 
@@ -463,7 +471,7 @@ class Commerce2QuoteService {
 			// discount and the old cart's discount go too - appendToQuote() adds the new cart's discount to
 			// what is there, so it must start from nothing. updateObject() skips NULLs: by hand.
 			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `cart_discount` = 0, `total_discount` = 0, `discount_pct` = NULL,
-				`released_at` = NULL, `released_by_user_id` = NULL WHERE `id` = :id", array('id' => (int) $quote->id));
+				`released_at` = NULL, `released_by_user_id` = NULL, `released_in_back_office` = 0 WHERE `id` = :id", array('id' => (int) $quote->id));
 			$db->query();
 
 			Commerce2FreezeService::appendToQuote((int) $quote->id, (int) $spec->cartId, $positionIds);
@@ -1392,10 +1400,27 @@ class Commerce2QuoteService {
 		foreach ((array) $rows as $row) {
 			$out[] = array(
 				'name'   => ($row->name !== null && $row->name !== '') ? (string) $row->name : KText::_('COMMERCE2_TAXNAME_DEFAULT'),
-				'rate'    => self::decimal($row->rate),
+				'rate'    => self::rateDecimal($row->rate),
 				'taxable' => self::decimal($row->taxable),
 				'amount'  => self::decimal($row->amount),
 			);
+		}
+
+		// A rate made of several taxes (GST + PST ...): one entry per tax, with its own name (ConfigboxTaxRates)
+		$expanded = ConfigboxTaxRates::expand($out, ConfigboxTaxRates::componentsOfDocument($docType, (int) $docId));
+		if ($expanded !== $out) {
+			foreach ($expanded as $index => $entry) {
+				if (isset($entry['kind'])) {
+					$expanded[$index] = array(
+						'name'    => ($entry['name'] !== '') ? $entry['name'] : KText::_('COMMERCE2_TAXNAME_DEFAULT'),
+						'rate'    => self::rateDecimal($entry['rate']),
+						'taxable' => self::decimal($entry['taxable']),
+						'amount'  => self::decimal($entry['amount']),
+						'kind'    => $entry['kind'],
+					);
+				}
+			}
+			$out = $expanded;
 		}
 
 		return $out;
@@ -1408,8 +1433,92 @@ class Commerce2QuoteService {
 	 * @param string|float $rate percentage
 	 * @return string
 	 */
-	public static function taxAtRateLabel($rate) {
+	public static function taxAtRateLabel($rate, $name = '') {
+		// A tax with a name of its own (GST, PST, HST ...: ConfigboxTaxRates) is called by it
+		$name = trim((string) $name);
+		if (!self::isDefaultTaxName($name)) {
+			return sprintf(KText::_('TAX_NAMED_AT_RATE', '%s %s'), $name, cbtaxrate((float) $rate));
+		}
 		return sprintf(KText::_('COMMERCE2_STORE_TAX_AT_RATE', 'VAT %s'), cbtaxrate((float) $rate));
+	}
+
+	/**
+	 * A tax line of a summary that shows prices net or with tax: "VAT 19%" under a net total, "incl. 19 % VAT" when the
+	 * prices include it - the checkout's summary and the payment page's "Your order".
+	 *
+	 * @param array $tax     One of getTaxesByRate(): rate, amount, name
+	 * @param bool  $showNet The prices are shown without tax (ConfigboxPrices::groupShowsNet())
+	 * @return string
+	 */
+	public static function taxLineLabel($tax, $showNet) {
+		$name = isset($tax['name']) ? trim((string) $tax['name']) : '';
+		if ($showNet) {
+			return self::taxAtRateLabel($tax['rate'], $name);
+		}
+		if (!self::isDefaultTaxName($name)) {
+			return sprintf(KText::_('CHECKOUT_TAX_NAMED_INCL_AT_RATE', 'incl. %1$s %2$s'), cbtaxrate((float) $tax['rate']), $name);
+		}
+		return sprintf(KText::_('CHECKOUT_TAX_INCL_AT_RATE', 'incl. %s VAT'), cbtaxrate((float) $tax['rate']));
+	}
+
+	/**
+	 * Whether a tax's name is the usual one, not a name of its own (GST, PST ...: ConfigboxTaxRates).
+	 *
+	 * A document freezes its tax rows with the name COMMERCE2_TAXNAME_DEFAULT had in the language of the moment it was
+	 * frozen ("Tax", "Steuer"). Read in another language that name is not the default of that language, and the page
+	 * called the tax by it ("Tax 19%" on a German page). So the default's text in every language pack - and in the
+	 * store's language overrides - counts as the default.
+	 *
+	 * @param string $name
+	 * @return bool
+	 */
+	public static function isDefaultTaxName($name) {
+		$name = trim((string) $name);
+		if ($name === '' || $name === KText::_('COMMERCE2_TAXNAME_DEFAULT')) {
+			return true;
+		}
+		return in_array($name, self::getDefaultTaxNames(), true);
+	}
+
+	/** @var string[]|null getDefaultTaxNames() of this request */
+	protected static $defaultTaxNames = null;
+
+	/**
+	 * The text of COMMERCE2_TAXNAME_DEFAULT in every language pack and language override of the store. Read from the
+	 * files once and kept in the CBX cache (purged with it).
+	 *
+	 * @return string[]
+	 */
+	protected static function getDefaultTaxNames() {
+
+		if (self::$defaultTaxNames !== null) {
+			return self::$defaultTaxNames;
+		}
+
+		$cacheKey = 'commerce2_default_tax_names';
+		$cached = ConfigboxCacheHelper::getFromCache($cacheKey);
+		if (is_array($cached)) {
+			self::$defaultTaxNames = $cached;
+			return $cached;
+		}
+
+		$files = array_merge(
+			glob(KenedoPlatform::p()->getComponentDir('com_configbox').'/language/*/*.ini') ?: array(),
+			glob(KenedoPlatform::p()->getDirCustomization().'/language_overrides/*/overrides.ini') ?: array()
+		);
+
+		$names = array();
+		foreach ($files as $file) {
+			$content = (string) @file_get_contents($file);
+			if (preg_match('/^\s*COMMERCE2_TAXNAME_DEFAULT\s*=\s*"([^"]*)"/m', $content, $match)) {
+				$names[] = trim($match[1]);
+			}
+		}
+		$names = array_values(array_unique(array_filter($names, 'strlen')));
+
+		ConfigboxCacheHelper::writeToCache($cacheKey, $names);
+		self::$defaultTaxNames = $names;
+		return $names;
 	}
 
 	/**
@@ -1590,7 +1699,19 @@ class Commerce2QuoteService {
 			$update->status = 'sent';
 			$update->valid_until = $validUntil;
 			$update->released_at = $now;
+			// Where the back office has users of its own (Magento's admin), a release there is the admin user's: the
+			// platform's account is nobody in that request. Not for an API token or the command line (no back-office user),
+			// nor for somebody acting for another (ConfigboxApprovals::actAs()).
+			$inBackOffice = 0;
+			if (!$releasedByUserId && ConfigboxBackOfficeAccounts::areSeparate() && !ConfigboxApprovals::isActingForSomebody() && !(int) KenedoPlatform::p()->getUserId()) {
+				$backOfficeUserId = (int) KenedoPlatform::p()->getBackOfficeUserId();
+				if ($backOfficeUserId) {
+					$releasedByUserId = $backOfficeUserId;
+					$inBackOffice = 1;
+				}
+			}
 			$update->released_by_user_id = $releasedByUserId ? (int) $releasedByUserId : null;
+			$update->released_in_back_office = $inBackOffice;
 			$update->total_net = round($totalNet, 4);
 			$update->total_tax = round($totalTax, 4);
 			$update->total_gross = round($totalNet + $totalTax, 4);
@@ -2484,6 +2605,17 @@ class Commerce2QuoteService {
 	}
 
 	/** @return string A decimal string - money never travels as a JSON number. */
+	/**
+	 * A tax rate as a decimal string: two decimals, three or four only where the rate has them (9.975 stays 9.975).
+	 *
+	 * @param float|string $value
+	 * @return string
+	 */
+	public static function rateDecimal($value) {
+		$text = number_format(round((float) $value, 4), 4, '.', '');
+		return preg_replace('/(\.\d\d\d*?)0+$/', '$1', $text);
+	}
+
 	public static function decimal($value, $decimals = 2) {
 		return number_format((float) $value, $decimals, '.', '');
 	}

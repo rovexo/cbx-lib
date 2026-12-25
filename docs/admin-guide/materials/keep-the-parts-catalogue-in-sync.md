@@ -29,7 +29,7 @@ every materials row points at a part the ERP knows, by its number.
 1. Go to **CBX → Materials → Part sources** and click **Add**. Give the source a **title** and
    pick the **adapter**.
 
-   ![A CSV part source](img/part-source-csv.jpeg)
+   ![A CSV part source](img/part-source-csv.webp)
 
 2. For a **CSV file**: enter the **file path or URL** and name the **columns** - the part number
    and the title are needed, the unit, pack size, weight, cost, revision and an active column are
@@ -63,7 +63,7 @@ every materials row points at a part the ERP knows, by its number.
    list below the source shows every run with what it found: seen, created, updated, adopted,
    obsoleted.
 
-   ![The parts catalogue after an import](img/parts-list.jpeg)
+   ![The parts catalogue after an import](img/parts-list.webp)
 
 ## What happens next
 

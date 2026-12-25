@@ -50,6 +50,7 @@
 	--cb-mage-primary:         #eb5202;
 	--cb-mage-primary-hover:   #ba4000;
 	--cb-mage-primary-border-hover: #b84002;
+	--cb-mage-primary-deep:    #9a3500;
 	--cb-mage-default-bg:      #e3e3e3;
 	--cb-mage-default-bg-hover: #dbdbdb;
 	--cb-mage-default-border-hover: #a4a4a4;
@@ -79,14 +80,19 @@
 	--cb-brand:              var(--cb-mage-text-body);
 	--cb-link:               var(--cb-mage-link);
 	--cb-link-hover:         var(--cb-mage-link-hover);
+	/* Magento's link blue is 4.3:1 on white, short of 4.5:1 for small text: small links take its hover blue (5.6:1) */
+	--cb-link-text:          var(--cb-mage-link-hover);
 	--cb-input-bg:           var(--cb-mage-page);
 	--cb-input-text:         var(--cb-mage-text);
 	--cb-input-border:       var(--cb-mage-control-border);
 	--cb-input-focus-border: var(--cb-mage-link);
-	--cb-primary:            var(--cb-mage-primary);
-	--cb-primary-border:     var(--cb-mage-primary);
-	--cb-primary-hover:      var(--cb-mage-primary-hover);
-	--cb-primary-hover-border: var(--cb-mage-primary-border-hover);
+	/* Magento's orange is 3.7:1 under white text, short of 4.5:1 for a button's 12-14px label and for orange text:
+	   CBX's own primary buttons and accents take its hover orange (5.5:1) and a deeper one on hover. The page's task
+	   buttons keep Magento's orange (--cb-mage-primary, below), as Magento's own page actions have it. */
+	--cb-primary:            var(--cb-mage-primary-hover);
+	--cb-primary-border:     var(--cb-mage-primary-border-hover);
+	--cb-primary-hover:      var(--cb-mage-primary-deep);
+	--cb-primary-hover-border: var(--cb-mage-primary-deep);
 	--cb-required:           var(--cb-mage-error);
 
 	--bs-body-font-family:   var(--cb-mage-font);

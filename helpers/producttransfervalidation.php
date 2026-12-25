@@ -93,6 +93,35 @@ class ConfigboxProductTransferValidationHelper {
 	}
 
 	/**
+	 * Which of these ids belong to pages, questions, answers or detail panes of OTHER products here.
+	 *
+	 * @param int   $productId
+	 * @param array $idsByModel [model class => ids]
+	 * @return array [model class => ids]
+	 */
+	public static function getIdsOfOtherProducts($productId, array $idsByModel) {
+
+		$db = KenedoPlatform::getDb();
+		$found = array();
+
+		foreach (self::getOwnershipQueries() as $modelClass => $spec) {
+
+			// A calculation may be shared between products
+			if ($modelClass === 'ConfigboxModelCalculations' || empty($idsByModel[$modelClass])) {
+				continue;
+			}
+
+			$db->setPreparedQuery(sprintf($spec['query'], implode(',', array_map('intval', $idsByModel[$modelClass]))), array('productId' => (int) $productId));
+
+			foreach ($db->loadObjectList() as $row) {
+				$found[$modelClass][] = (int) $row->id;
+			}
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Checks a package against this install.
 	 *
 	 * `$options['reassignConflictingIds']` answers the one question validation cannot decide for itself:
@@ -110,7 +139,10 @@ class ConfigboxProductTransferValidationHelper {
 		$findings = array();
 		$resolvedReferences = array();
 		$products = array();
-		$reassign = !empty($options['reassignConflictingIds']);
+		$isHidden = !empty($options['isHidden']);
+
+		// What stays hidden overwrites nothing, so records of other products never have to give way either
+		$reassign = $isHidden || !empty($options['reassignConflictingIds']);
 		$idConflicts = array();
 
 		$manifest = ConfigboxProductTransferHelper::readManifest($zipPath);
@@ -122,7 +154,7 @@ class ConfigboxProductTransferValidationHelper {
 
 			$package = ConfigboxProductTransferHelper::readProductPackage($zipPath, $manifestProduct['id']);
 
-			$products[] = self::validateProduct($package, $mode, $findings, $resolvedReferences, $reassign, $idConflicts);
+			$products[] = self::validateProduct($package, $mode, $findings, $resolvedReferences, $reassign, $idConflicts, $isHidden);
 
 		}
 
@@ -275,7 +307,7 @@ class ConfigboxProductTransferValidationHelper {
 	 * @param array   $resolvedReferences
 	 * @return array A summary of what this product's import would do
 	 */
-	protected static function validateProduct(array $package, $mode, array &$findings, array &$resolvedReferences, $reassign = false, array &$idConflicts = array()) {
+	protected static function validateProduct(array $package, $mode, array &$findings, array &$resolvedReferences, $reassign = false, array &$idConflicts = array(), $isHidden = false) {
 
 		$label = self::describeProduct($package);
 
@@ -295,7 +327,7 @@ class ConfigboxProductTransferValidationHelper {
 		self::resolveExternalReferences($package, $label, $findings, $resolvedReferences);
 
 		if ($mode === ConfigboxProductTransferImportHelper::MODE_EXACT) {
-			self::checkExactModeTarget($package, $label, $findings, $summary, $reassign, $idConflicts);
+			self::checkExactModeTarget($package, $label, $findings, $summary, $reassign, $idConflicts, $isHidden);
 		}
 
 		return $summary;
@@ -322,7 +354,16 @@ class ConfigboxProductTransferValidationHelper {
 		// by forty answers is one problem, not forty.
 		$reported = array();
 
-		foreach ($package['externalReferences'] as $reference) {
+		// REQUIRED REFERENCES FIRST. The finding is made for the first reference to a missing thing, and
+		// the rest are passed over - so a price override naming customer group #7 (not required: a warning)
+		// ahead of a record that cannot exist without that group (required: a blocker) used to swallow the
+		// blocker, and the import then died on the NOT NULL column.
+		$references = array_merge(
+			array_filter($package['externalReferences'], function($reference) { return !empty($reference['required']); }),
+			array_filter($package['externalReferences'], function($reference) { return empty($reference['required']); })
+		);
+
+		foreach ($references as $reference) {
 
 			$key = $reference['model'].'|'.$reference['id'];
 
@@ -358,6 +399,17 @@ class ConfigboxProductTransferValidationHelper {
 			$named = ($reference['displayValue'] === NULL || $reference['displayValue'] === '')
 				? KText::sprintf('#%s', $reference['id'])
 				: '"'.$reference['displayValue'].'"';
+
+			// A customer group the site does not have never stops the import: what hangs on it - a price or
+			// calculation override for the group, a sales partner rate row - is left out, and the product
+			// comes across without it. @see ConfigboxProductTransferImportHelper::SKIPPABLE_REFERENCE_MODELS
+			if (ConfigboxProductTransferImportHelper::isSkippableReference($reference['model'])) {
+				$findings[] = self::finding(self::LEVEL_WARNING, self::KIND_MISSING_REF,
+					sprintf(KText::_('PT_FINDING_CUSTOMER_GROUP_MISSING', '%s: customer group %s not found on this site. Prices and sales partner rates for it are skipped.'),
+						$label, $named),
+					$reference['path']);
+				continue;
+			}
 
 			if (!empty($reference['required'])) {
 				$findings[] = self::finding(self::LEVEL_BLOCKER, self::KIND_MISSING_REF,
@@ -558,7 +610,7 @@ class ConfigboxProductTransferValidationHelper {
 	 * @param array   $summary
 	 * @return void
 	 */
-	protected static function checkExactModeTarget(array $package, $label, array &$findings, array &$summary, $reassign = false, array &$idConflicts = array()) {
+	protected static function checkExactModeTarget(array $package, $label, array &$findings, array &$summary, $reassign = false, array &$idConflicts = array(), $isHidden = false) {
 
 		$db = KenedoPlatform::getDb();
 
@@ -574,6 +626,12 @@ class ConfigboxProductTransferValidationHelper {
 		if ((int)$db->loadResult() === 0) {
 			$findings[] = self::finding(self::LEVEL_NOTICE, self::KIND_OVERWRITE,
 				KText::sprintf('%s does not exist on this site yet and will be created with the IDs it has in the package.', $label));
+			return;
+		}
+
+		if ($isHidden) {
+			$findings[] = self::finding(self::LEVEL_NOTICE, self::KIND_OVERWRITE,
+				sprintf(KText::_('PT_FINDING_WORKING_COPY', '%s already exists on this site. The import goes into a working copy of it: visitors keep seeing the product as it is until you release the copy in the builder.'), $label));
 			return;
 		}
 
@@ -599,7 +657,7 @@ class ConfigboxProductTransferValidationHelper {
 				$label, count($pagesToPrune), count($questionsToPrune), count($answersToPrune)));
 
 		self::checkPruneAgainstCarts($questionsToPrune, $label, $findings);
-		self::checkPruneAgainstCalculations($questionsToPrune, $label, $findings);
+		self::checkPruneAgainstCalculations($questionsToPrune, $package['ownedIds']['ConfigboxModelCalculations'] ?? array(), $label, $findings);
 
 	}
 
@@ -647,7 +705,18 @@ class ConfigboxProductTransferValidationHelper {
 			// worth the indirection for a list this code produced itself.
 			$db->setPreparedQuery(sprintf($spec['query'], implode(',', $ids)), array('productId' => $productId));
 
-			foreach ($db->loadObjectList() as $row) {
+			$rows = $db->loadObjectList();
+
+			// A calculation that belongs to no product but is used by THIS one is the same record, not somebody
+			// else's. Without this a product with such a calculation could not be put back from its own backup.
+			if ($rows && $modelName === 'ConfigboxModelCalculations' && KenedoModel::getModel('ConfigboxModelProducts')->getRecord($productId)) {
+				$usedIds = ConfigboxProductTransferHelper::getCalculationIds($productId);
+				$rows = array_filter($rows, function($row) use ($usedIds) {
+					return $row->owner !== NULL || !in_array((int) $row->id, $usedIds, true);
+				});
+			}
+
+			foreach ($rows as $row) {
 				$conflicts[$modelName][] = array(
 					'id'    => (int)$row->id,
 					'owner' => ($row->owner === NULL) ? NULL : (int)$row->owner,
@@ -751,12 +820,15 @@ class ConfigboxProductTransferValidationHelper {
 	 * or an argument. Those foreign keys do NOT cascade, so the delete is refused by the database and
 	 * the whole import would fail - hence a blocker with a name the operator can act on.
 	 *
+	 * A calculation the package brings is written anew before anything is removed, so it does not count.
+	 *
 	 * @param int[]   $questionIds
+	 * @param int[]   $packageCalculationIds
 	 * @param string  $label
 	 * @param array[] $findings
 	 * @return void
 	 */
-	protected static function checkPruneAgainstCalculations(array $questionIds, $label, array &$findings) {
+	protected static function checkPruneAgainstCalculations(array $questionIds, array $packageCalculationIds, $label, array &$findings) {
 
 		if (!$questionIds) {
 			return;
@@ -764,11 +836,15 @@ class ConfigboxProductTransferValidationHelper {
 
 		$db = KenedoPlatform::getDb();
 
+		// 0 is nobody's id: an empty list is no SQL
+		$written = array_merge(array(0), array_map('intval', $packageCalculationIds));
+
 		$db->setPreparedQuery(
 			"SELECT DISTINCT c.`name` FROM `#__configbox_calculation_matrices` cm
 				JOIN `#__configbox_calculations` c ON c.`id` = cm.`id`
-				WHERE cm.`column_question_id` IN (:ids) OR cm.`row_question_id` IN (:ids2) OR cm.`multiquestionid` IN (:ids3)",
-			array('ids' => $questionIds, 'ids2' => $questionIds, 'ids3' => $questionIds)
+				WHERE (cm.`column_question_id` IN (:ids) OR cm.`row_question_id` IN (:ids2) OR cm.`multiquestionid` IN (:ids3))
+				  AND c.`id` NOT IN (:written)",
+			array('written' => $written, 'ids' => $questionIds, 'ids2' => $questionIds, 'ids3' => $questionIds)
 		);
 
 		$blocking = $db->loadResultList();
@@ -776,9 +852,10 @@ class ConfigboxProductTransferValidationHelper {
 		$db->setPreparedQuery(
 			"SELECT DISTINCT c.`name` FROM `#__configbox_calculation_codes` cc
 				JOIN `#__configbox_calculations` c ON c.`id` = cc.`id`
-				WHERE cc.`question_id_a` IN (:ids) OR cc.`question_id_b` IN (:ids2)
-				   OR cc.`question_id_c` IN (:ids3) OR cc.`question_id_d` IN (:ids4)",
-			array('ids' => $questionIds, 'ids2' => $questionIds, 'ids3' => $questionIds, 'ids4' => $questionIds)
+				WHERE (cc.`question_id_a` IN (:ids) OR cc.`question_id_b` IN (:ids2)
+				   OR cc.`question_id_c` IN (:ids3) OR cc.`question_id_d` IN (:ids4))
+				  AND c.`id` NOT IN (:written)",
+			array('written' => $written, 'ids' => $questionIds, 'ids2' => $questionIds, 'ids3' => $questionIds, 'ids4' => $questionIds)
 		);
 
 		$blocking = array_merge($blocking, $db->loadResultList());

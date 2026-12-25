@@ -271,7 +271,7 @@ class ConfigboxControllerCommerce2Company extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToPage();
 	}
 

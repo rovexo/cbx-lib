@@ -1,0 +1,79 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/visualization/response.json",
+    "title": "Visualization response",
+    "description": "The picture, the 3D model, or both. At least one of them; both null means the same as status 204: there is no picture of this configuration.",
+    "type": "object",
+    "properties": {
+        "image": {
+            "description": "PNG, JPEG or WebP, at most 10 MB and 8000 pixels a side. Shown everywhere.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/VisualizationFile"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        },
+        "model": {
+            "description": "A GLB file (binary glTF 2.0) with everything embedded and no mesh or texture compression (Draco, meshopt, KTX2), at most 25 MB. Customers turn it around in the configurator; send `image` as well for the places that show no 3D.",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/VisualizationFile"
+                },
+                {
+                    "type": "null"
+                }
+            ]
+        }
+    },
+    "examples": [
+        {
+            "image": {
+                "url": "https://images.example.com/out/8f3a.png"
+            },
+            "model": null
+        },
+        {
+            "image": {
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgo..."
+            }
+        }
+    ],
+    "$defs": {
+        "VisualizationFile": {
+            "title": "Visualization file",
+            "description": "A file, either in the answer (`data`) or to be fetched (`url`).",
+            "type": "object",
+            "anyOf": [
+                {
+                    "required": [
+                        "data"
+                    ]
+                },
+                {
+                    "required": [
+                        "url"
+                    ]
+                }
+            ],
+            "properties": {
+                "data": {
+                    "type": "string",
+                    "contentEncoding": "base64",
+                    "description": "The file in base64."
+                },
+                "url": {
+                    "type": "string",
+                    "description": "Where CBX fetches the file, once and right away, without any login. An address of the public internet, or any address on the endpoint's own host; there a path beginning with \"/\" is enough."
+                },
+                "mimeType": {
+                    "type": "string",
+                    "description": "Optional. CBX looks at the file itself."
+                }
+            }
+        }
+    }
+}

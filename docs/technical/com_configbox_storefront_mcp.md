@@ -210,10 +210,10 @@ asks to see something.
 
 **The picture of a configuration** is asked for, not sent along: `get_configuration` with
 `include_image: true` answers with `image: {url, alt}` - the product's layered visualization with
-the chosen answers merged into one PNG (`ConfigboxStorefrontCatalogHelper::getConfigurationImage()`).
-The file is made once per combination of layers and kept in the public position-images folder as
+the chosen answers merged into one PNG, or its generated image (`ConfigboxStorefrontCatalogHelper::getConfigurationImage()`).
+The merged file is made once per combination of layers and kept in the public position-images folder as
 `configuration-<hash>.png`, so asking again costs nothing and the address names no customer. A
-product without a layered visualization answers with `imageNote`. The store's AI assistant has the
+product with neither answers with `imageNote`. The store's AI assistant has the
 same on its own `get_configuration` (`include_image`), for a visitor who asks for the picture. The long form carries `media` -
 further pictures, videos and embeds (`type`, `url` / `embedUrl`, `title`, `alt`, `thumbnail`) -
 where the store has the product media gallery (`ConfigboxProductMediaHelper`); without it a product

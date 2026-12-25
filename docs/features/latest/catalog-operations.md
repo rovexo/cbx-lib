@@ -50,8 +50,8 @@ rules wrong; deleting one by hand leaves debris behind.
 separately verified · Magento 2: ships (same application and commands), not separately verified.
 
 **Visuals:**
-- [Copying a product from the products list](../../admin-guide/products/img/products-list-copy.jpeg) — dark version too
-- [The product tree with its actions](../../admin-guide/products/img/product-tree-actions.jpeg) — dark version too
+- [Copying a product from the products list](../../admin-guide/products/img/products-list-copy.webp) — dark version too
+- [The product tree with its actions](../../admin-guide/products/img/product-tree-actions.webp) — dark version too
 
 ---
 

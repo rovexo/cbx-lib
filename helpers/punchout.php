@@ -21,7 +21,7 @@ defined('CB_VALID_ENTRY') or die();
  * individual users stay unknown to the shop, as they are to any PunchOut catalogue.
  *
  * WHAT A LINE CARRIES. A configured product has no fixed article number, so the line's part id is
- * its configuration code (the product's code pattern filled in) where the product has one, else the
+ * its configuration code where the product has one, else the
  * SKU; the cart position id travels as the auxiliary id, and the answers go along as the long text.
  *
  * @see ConfigboxControllerPunchout
@@ -933,6 +933,8 @@ class ConfigboxPunchoutHelper {
 	 */
 	public static function buildItems($cartDetails) {
 
+		ConfigboxConfigurationCodes::prepareForDocument($cartDetails->positions);
+
 		$cart = ConfigboxConfiguratorApiHelper::projectCart($cartDetails, true);
 		$items = array();
 
@@ -952,7 +954,8 @@ class ConfigboxPunchoutHelper {
 				}
 			}
 
-			$code = ConfigboxStorefrontSpecHelper::codeFor(array('productId' => (int) $position['productId'], 'selections' => isset($position['selections']) ? $position['selections'] : array()));
+			$cartPosition = isset($cartDetails->positions[(int) $position['cartPositionId']]) ? $cartDetails->positions[(int) $position['cartPositionId']] : null;
+			$code = $cartPosition ? ConfigboxConfigurationCodes::getDocumentColumns($cartPosition)['configuration_code'] : null;
 			$sku = ($product && !empty($product->sku)) ? (string) $product->sku : '';
 			$identifiers = $product ? ConfigboxStorefrontCatalogHelper::getIdentifiers($product) : array();
 
@@ -1497,7 +1500,7 @@ class ConfigboxPunchoutHelper {
 		else {
 			$labels = array();
 			foreach (Commerce2QuoteService::getTaxesByRate('quote', $quoteId) as $row) {
-				$labels[] = Commerce2QuoteService::taxAtRateLabel($row['rate']);
+				$labels[] = Commerce2QuoteService::taxAtRateLabel($row['rate'], isset($row['name']) ? $row['name'] : '');
 			}
 			$description = $labels ? implode(', ', $labels) : KText::_('COMMERCE2_STORE_TOTAL_TAX');
 		}

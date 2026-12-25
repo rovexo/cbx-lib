@@ -502,6 +502,14 @@ class ConfigboxStorefrontSpecHelper {
 		// needs to chase - starting the configuration set them, before any answer went in.
 		$out['productId'] = (int) $productId;
 
+		// The same configuration keeps its code
+		$db->setQuery("SELECT * FROM `".substr($configTable, 0, -strlen('_config'))."` WHERE `id` = ".(int) $lineId);
+		$line = $db->loadObject();
+		$code = $line ? ConfigboxConfigurationCodes::takeOverFromLine($positionId, $line, array_column($selections, 'selection', 'question_id')) : '';
+		if ($code !== '') {
+			$out['configurationCode'] = $code;
+		}
+
 		return $out;
 	}
 
@@ -858,10 +866,12 @@ class ConfigboxStorefrontSpecHelper {
 						: 'The product asks for more today than the quote answered. Answer what is open, then cbx_shop_add_to_cart.';
 					$report['openQuestions'] = $built['openQuestions'];
 				}
-				elseif ($onlyLineIds !== null && ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+				elseif (($onlyLineIds !== null && ConfigboxCommerce2Settings::hostOwnsCheckout())
+					|| isset(ConfigboxStorefrontCommerceHelper::getHostWithheldTools()['cbx_shop_add_to_cart'])) {
 
-					// PunchOut where the host shop has the cart (Magento): the cart tools are withheld there.
-					// The line is a finished position, for startSession() to put into the host's cart.
+					// Where the host shop has the cart (Magento) the cart tools are withheld: the line is a finished
+					// position of ConfigBox's cart - for startSession() to put into the host's cart (PunchOut), or for
+					// the amended quote's next revision (amend_quote), which is sent from that cart.
 					KenedoModel::getModel('ConfigboxModelCartposition')->editPosition($built['cartPositionId'], array('finished' => 1, 'quantity' => max(1, (int) $line->quantity)));
 					KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 
@@ -1023,10 +1033,10 @@ class ConfigboxStorefrontSpecHelper {
 	}
 
 	/**
-	 * The configuration code of a configuration as it stands, from the product's code pattern.
+	 * The configuration code of a configuration as it stands (ConfigboxConfigurationCodes::peek()).
 	 *
 	 * @param array $state cbx_shop_get_configuration's answer
-	 * @return string|null NULL when the product has no pattern or the code cannot be built yet.
+	 * @return string|null NULL when the product has none or it is not made yet.
 	 */
 	public static function codeFor(array $state) {
 
@@ -1036,27 +1046,14 @@ class ConfigboxStorefrontSpecHelper {
 			return null;
 		}
 
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = ".$productId);
-		$pattern = trim((string) $db->loadResult());
-
-		if ($pattern === '') {
-			return null;
-		}
-
 		$selections = array();
 		foreach (self::selectionMap($state) as $questionId => $entry) {
 			$selections[$questionId] = $entry['selection'];
 		}
 
-		try {
-			$code = ConfigboxBomHelper::fillPattern($pattern, $productId, $selections);
-		}
-		catch (Exception $e) {
-			return null;
-		}
+		$code = ConfigboxConfigurationCodes::peek(isset($state['cartPositionId']) ? (int) $state['cartPositionId'] : 0, $productId, $selections, isset($state['quantity']) ? (int) $state['quantity'] : 1);
 
-		return ($code['problem'] !== '' || $code['number'] === '') ? null : (string) $code['number'];
+		return ($code !== '') ? $code : null;
 	}
 
 }

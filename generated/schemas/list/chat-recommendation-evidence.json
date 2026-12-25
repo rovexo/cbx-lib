@@ -1,0 +1,61 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-recommendation-evidence.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-recommendation-evidence list (GET /v1/chat-recommendation-evidence) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "conversation_ref": {
+            "description": "Conversation reference — The CADV-… id - durable even after the conversation is retention-pruned.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "quote": {
+            "description": "Visitor quote — What the visitor actually said, captured when the evidence was attached.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "recommendation_id": {
+            "description": "Recommendation — The recommendation this conversation backs.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-recommendation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-recommendation.json"
+            }
+        }
+    },
+    "required": [
+        "conversation_ref",
+        "id",
+        "quote",
+        "recommendation_id"
+    ],
+    "title": "chat-recommendation-evidence list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation-evidence",
+        "primaryKey": "id"
+    }
+}

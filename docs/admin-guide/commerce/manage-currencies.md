@@ -21,7 +21,7 @@ Two distinct roles matter here, and mixing them up is the classic mistake:
 1. Open **Settings** in the CBX menu. In the section **Currencies, Taxes and Salutations** (it is
    open already), find the list **Currencies**:
 
-   ![The Currencies manager](./img/currencies.jpeg)
+   ![The Currencies manager](./img/currencies.webp)
 
 2. To add a currency: **Add**, then fill **Title**, **Currency Symbol** (€, $), **Currency Code**
    (ISO, e.g. `EUR`), and the **Multiplier** — the conversion factor *from the base currency*
@@ -90,6 +90,8 @@ dashboard's setup checklist lists them under *Customers prefer a currency you di
 
 - **Yes** - the currency switcher is shown; a customer's choice there counts until they sign in
   again (signing in switches to their preferred currency).
+  A guest whose account is made with their order is the exception: the order and its payment are in
+  the currency they chose, and the new account gets it as its preferred currency.
 - **No** - no switcher. Signed-in customers see their preferred currency (their company's, else
   their own), everybody else your default currency.
 

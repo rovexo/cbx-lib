@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewAdminpostinstall */
 ?>
 
-<div <?php echo $this->getViewAttributes();?> data-url-dashboard="<?php echo hsc($this->urlDashboard);?>" data-text-error="<?php echo hsc(KText::_('POSTINSTALL_STEP_FAILED', 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.'));?>">
+<div <?php echo $this->getViewAttributes();?> data-url-dashboard="<?php echo hsc($this->urlDashboard);?>" data-text-error="<?php echo hsc(KText::_('POSTINSTALL_STEP_FAILED', 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.'));?>">
 
 	<div class="cube" id="step-<?php echo intval($this->currentStep);?>">
 		<?php $this->renderView('step1');?>

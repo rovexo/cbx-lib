@@ -6,7 +6,7 @@ description: The payments screen - see what was paid, settle bank transfers, inv
 
 # Track payments
 
-> **Audience:** store admins · **Scope:** the Payments screen and the customer's payment pages · **Last reviewed:** 2026-12-12
+> **Audience:** store admins · **Scope:** the Payments screen and the customer's payment pages · **Last reviewed:** 2026-12-22
 
 **What this does** — Every payment attempt a customer makes is recorded, whatever its fate:
 paid, declined, abandoned, still pending. The **Payments** screen shows them all, tells the full
@@ -15,11 +15,26 @@ transfers above all.
 
 ## Reading the list
 
-![The payments ledger](./img/payments-ledger.jpeg)
+![The payments ledger](./img/payments-ledger.webp)
 
 Open **Payments** in the CBX menu. It sits with **Orders** and **Customers**; in a store that
 has Commerce switched on, it is inside the **Commerce** group instead, next to the quotes and
 orders it pays.
+
+### With Commerce switched on
+
+**Commerce > Payments** lists every payment of a Commerce order, newest first: the date, the
+order, the provider, the amount, its status and the payment's id at the provider (what to search
+for in the provider's own dashboard). Click the order number to open the order; its page shows
+the payment attempts together with the rest of the order. An order that waits for its online
+payment has no number yet and is shown with a number that starts with **P-**. Filter by status,
+or search by provider or the provider's id. Like the list below, it changes nothing: payments are
+written by the checkout and the providers.
+
+If the store took payments through the classic checkout before Commerce, a notice above the list
+says how many, and **Show them** opens the classic list described in the rest of this page.
+
+### The classic checkout's payments
 
 Each row is one payment attempt: its order, provider, flow, state, amount, whether it was a test,
 the provider's reference, and when it was created and settled. Click any column heading to sort

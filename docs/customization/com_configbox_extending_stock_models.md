@@ -162,6 +162,7 @@ function customPropertyDefinitionsProducts() {
         'type'         => 'string',
         'label'        => KText::_('Care instructions'),
         'tooltip'      => KText::_('Shown on the product page; how the customer should care for the item.'),
+        'helpText'     => KText::_('Plain text, one instruction per line.'), // a line under the field, always shown
         'options'      => 'USE_TEXTAREA',   // string-type flag → multi-line widget
         'positionForm' => 250,              // where it appears in the edit form (sorted by this)
         'positionList' => 0,                // 0/omit → not shown as a list column (see note)
@@ -234,6 +235,11 @@ field. Three consequences:
   customization ( `--check` fails while they disagree, so a CI gate catches a forgotten run). The
   API reference/Postman export is `configbox:api:export`. Customization-added fields are marked
   (`x-configbox-origin`), and conditional ones carry their `appliesWhen` in the schema.
+- **Say what a read serves where the definition cannot.** A `storeExternally` field is described as
+  nullable on its own (records without a side row read NULL). A field whose `loadValue` answers in
+  another JSON type, a choice list that is not every value a record can hold, or a column with old
+  NULL rows takes `readType`, `openChoices` or `readNullable` - description only, storing is
+  unchanged: `../technical/com_configbox_property_definition_settings.md` §17.
 - **Your keys are your API.** Renaming a property `name` later breaks stored data *and* every API
   client that learned the field. Choose names as carefully as you would for a core field, and
   prefix them per feature (`care_`, `dim_`, `stab_`) so they cannot collide with future core fields.
@@ -403,6 +409,13 @@ data/customization/
 - **Core code that reads definitions** uses `getProperties()` (objects) or `getEffectivePropertyDefinitions()` (the raw
   arrays, core's with the store's merged in, in form order). `getPropertyDefinitions()` is core's part alone: right for
   cloning (§5), wrong for anything that lists, checks or exports fields.
+- **Each translatable field needs a unique type.** A `translatable` field's `langType` is the only thing that
+  keeps its texts apart from every other field's in `#__configbox_strings`, across all models: two fields with one
+  type overwrite each other's texts wherever their record ids meet. Taken by the stock models (4.0): 1, 3–6, 11,
+  13–15, 17–20, 24–26, 29–33, 35–40, 42–47, 50–55, 60–61, 80–89, 93–94, 100–101, 105, 120–121, 130–131, 140–142, 150,
+  160–172, 900–901, 9001–9002. **Give your own fields a number from 20000 up** — CBX never takes one there — and run
+  `configbox:strings:check` after adding one: it fails (exit 1) on a type two fields share, your own included
+  (`../technical/property-types/translatable.md`).
 - **One file per model.** All injected defs for a model go in its single
   `model_property_customization/<modelname>.php`; the loader includes exactly that one file.
 - **Match the idioms.** Plain functions (not classes), no namespaces, `KText::_()` for strings — follow the

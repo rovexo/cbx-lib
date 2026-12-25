@@ -2,14 +2,16 @@
 
 # Webhook payload: `agent-request`
 
-What `resource` holds in the events about a agent request - as `GET /v1/commerce/agent-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a agent request - as `GET /cbx-api/v1/commerce/agent-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A customer's request to shop through an AI agent, where the store decides who may.
 
-Events that carry it:
+## Events that carry it
 
-- [`agent_request.created`](requests-and-invitations.md#agent-request-created) - A customer asked to use an AI agent
-- [`agent_request.decided`](requests-and-invitations.md#agent-request-decided) - A request to use an AI agent was approved or declined
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`agent_request.created`](requests-and-invitations.md#agent-request-created) | A customer asked to use an AI agent | - | - |
+| [`agent_request.decided`](requests-and-invitations.md#agent-request-decided) | A request to use an AI agent was approved or declined | `status` | `approved` |
 
 ## Fields
 
@@ -32,32 +34,32 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`agent_request.created`](requests-and-invitations.md#agent-request-created), with made-up but consistent values:
 
 ```json
 {
     "event": "agent_request.created",
-    "id": "agent_request.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "agent_request.created:19:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "agent-request",
-    "resourceId": 42,
+    "resourceId": 19,
     "resource": {
-        "id": 42,
-        "customerId": 42,
-        "name": "name",
-        "email": "buyer@example.com",
-        "company": "company",
-        "software": "software",
-        "purpose": "purpose",
-        "intent": "intent",
-        "status": "status",
-        "language": "language",
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z"
+        "id": 19,
+        "customerId": 311,
+        "name": "Alex Example",
+        "email": "alex@buyer.example.com",
+        "company": "Example Workshops Ltd",
+        "software": "Purchasing assistant",
+        "purpose": "Reorder spare parts for our workbenches.",
+        "intent": "order",
+        "status": "pending",
+        "language": "en-GB",
+        "decisionNote": null,
+        "decidedById": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": null
     }
 }
 ```

@@ -101,6 +101,28 @@ class ConfigboxXhrFormHelper {
 	}
 
 	/**
+	 * The answer to a decision on a request (configbox/requestRows): the row says it, the page stays.
+	 *
+	 * @param string $message   What happened ("Lukas Brandner is approved ...")
+	 * @param string $link      Where to go on from here, routed; '' for nowhere
+	 * @param string $linkLabel
+	 * @return array The answer for sendJsonResponse()
+	 */
+	public static function getDecidedAnswer($message, $link = '', $linkLabel = '') {
+
+		return array(
+			'success'  => true,
+			'errors'   => array(),
+			'messages' => array((string) $message),
+			'data'     => array(
+				'issues'    => new stdClass(),
+				'link'      => (string) $link,
+				'linkLabel' => (string) $linkLabel,
+			),
+		);
+	}
+
+	/**
 	 * @param string   $message What to tell the person when no field can carry it
 	 * @param string[] $issues  field name => message
 	 * @return array The answer for sendJsonResponse()

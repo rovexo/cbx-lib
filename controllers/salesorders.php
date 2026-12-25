@@ -45,7 +45,19 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'resendOrderMail' => KenedoController::GUARD_FORM,
+			'recordWithdrawal' => KenedoController::GUARD_FORM,
+			'markWithdrawalGoodsReceived' => KenedoController::GUARD_FORM,
+			'generateConfigurationCode' => KenedoController::GUARD_FORM,
 		);
+	}
+
+	/**
+	 * "Generate the code again" on a line without a configuration code (configbox/adminConfigurationCode).
+	 *
+	 * @see ConfigboxConfigurationCodes::answerGenerateTask()
+	 */
+	function generateConfigurationCode() {
+		ConfigboxConfigurationCodes::answerGenerateTask('order', KRequest::getInt('id'), KRequest::getInt('line_id'))->send();
 	}
 
 	/**
@@ -57,7 +69,7 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 		$orderId = KRequest::getInt('id');
 
 		if (KenedoPlatform::p()->isAdminArea() == false || KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'), 'error');
 		}
 		else {
 			$result = ConfigboxCommerce2OrderMail::resend($orderId, KRequest::getString('kind', ''));
@@ -104,7 +116,7 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 			}
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute($redirect, false));
@@ -120,7 +132,7 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 	function markPaid() {
 
 		if (KenedoPlatform::p()->isAdminArea() == false || KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders'));
 			$this->redirect();
 			return;
@@ -151,7 +163,7 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 		$record = $orderId ? $this->getDefaultModel()->getRecord($orderId) : null;
 
 		if (!$record) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_NOT_FOUND', 'There is no such order.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_NOT_FOUND', 'There is no such order.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders', false));
 			$this->redirect();
 			return;
@@ -160,6 +172,298 @@ class ConfigboxControllerSalesOrders extends KenedoController {
 		$copy = (KRequest::getKeyword('copy', '') === 'customer') ? 'customer' : 'store';
 
 		Commerce2QuoteDocument::sendOrder((int) $record->id, $copy);
+	}
+
+
+	// =================================================================================================================
+	// Invoice, refunds and credit notes (parts invoice, refund - ConfigboxCommerceInvoice, ConfigboxOrderRefund)
+	// =================================================================================================================
+
+	/**
+	 * The order as this back-office user may see it (a regional sales manager: their partners' orders only), or null
+	 * with a message - and whether they may change its invoice and refunds (the store's staff, not a manager).
+	 *
+	 * @param bool $change
+	 * @return object|null The order record
+	 */
+	protected function getOrderForDocuments($change) {
+
+		$orderId = KRequest::getInt('id');
+		$record = $orderId ? $this->getDefaultModel()->getRecord($orderId) : null;
+
+		if (!$record || KenedoPlatform::p()->isAdminArea() == false) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_NOT_FOUND', 'There is no such order.'), 'error');
+			return null;
+		}
+
+		if ($change && (KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20) == false || ConfigboxCommerce2ManagerScope::isRestricted())) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'), 'error');
+			return null;
+		}
+
+		return $record;
+	}
+
+	/**
+	 * Refunds and withdrawals are ConfigBox's only where it runs the checkout: where the host shop does (Magento,
+	 * ConfigboxComplianceRules::isOwnCheckout() false) its credit memo handles them, and these tasks refuse with
+	 * ORDER_HOST_CHECKOUT_NO_REFUNDS.
+	 *
+	 * @return bool true (with a message) when the task must not run
+	 */
+	protected function refusesHostCheckout() {
+		if (ConfigboxComplianceRules::isOwnCheckout()) {
+			return false;
+		}
+		KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_HOST_CHECKOUT_NO_REFUNDS', 'Withdrawals and refunds of this order are handled in the shop system, with its credit memo.'), 'error');
+		return true;
+	}
+
+	protected function backToOrder($orderId = 0) {
+		$orderId = $orderId ? $orderId : KRequest::getInt('id');
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=edit&id='.(int) $orderId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * Issue invoice: the order's invoice now, with the next number (ConfigboxCommerceInvoice::issue()).
+	 */
+	function issueInvoice() {
+
+		$record = $this->getOrderForDocuments(true);
+
+		if ($record) {
+			try {
+				$invoice = ConfigboxCommerceInvoice::issue((int) $record->id, ConfigboxBackOfficeAccounts::getCurrentUserId());
+				KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('ORDER_INVOICE_ISSUED_MESSAGE', 'Invoice %s was issued.'), $invoice->invoice_number), 'notice');
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+			}
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * The invoice PDF (or `document_format=html`).
+	 */
+	function downloadInvoice() {
+
+		$record = $this->getOrderForDocuments(false);
+		$invoice = $record ? ConfigboxCommerceInvoice::getForOrder((int) $record->id) : null;
+
+		if (!$invoice) {
+			if ($record) {
+				KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_INVOICE_NONE', 'No invoice yet.'), 'error');
+			}
+			$this->backToOrder();
+			return;
+		}
+
+		ConfigboxCommerceInvoice::sendPdf($invoice);
+	}
+
+	/**
+	 * The e-invoice XML (XRechnung, Peppol - and the Factur-X XML by itself).
+	 */
+	function downloadInvoiceXml() {
+
+		$record = $this->getOrderForDocuments(false);
+		$invoice = $record ? ConfigboxCommerceInvoice::getForOrder((int) $record->id) : null;
+
+		if (!$invoice) {
+			$this->backToOrder();
+			return;
+		}
+
+		ConfigboxCommerceInvoice::sendXml($invoice);
+	}
+
+	/**
+	 * Mark as refunded: the ticked lines with their quantities, the date, a note and a reference.
+	 */
+	function markRefunded() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+
+		if ($record) {
+
+			$ticked = (array) KRequest::getVar('refund_line', array(), 'POST', 'array');
+			$quantities = (array) KRequest::getVar('refund_quantity', array(), 'POST', 'array');
+			$lines = array();
+			foreach ($ticked as $lineId => $on) {
+				if ($on) {
+					$lines[(int) $lineId] = isset($quantities[$lineId]) ? (int) $quantities[$lineId] : 0;
+				}
+			}
+
+			try {
+				$refund = ConfigboxOrderRefund::markRefunded((int) $record->id, $lines, KRequest::getString('refunded_on', ''),
+					KRequest::getString('note', ''), KRequest::getString('reference', ''), ConfigboxBackOfficeAccounts::getCurrentUserId());
+				KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('ORDER_REFUND_MARKED_MESSAGE', 'The refund of %s was recorded. You can upload your credit note to it now.'),
+					ConfigboxCurrencyHelper::getFormattedIn($refund->amount, $refund->currency)), 'notice');
+				if (KRequest::getInt('notify', 0) === 1 && !ConfigboxOrderRefund::mailCustomer($refund)) {
+					KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_REFUND_MAIL_FAILED', 'The customer couldn\'t be told by e-mail.'), 'warning');
+				}
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+			}
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * "Record a withdrawal by hand": a declaration the customer made by e-mail, post or phone (ConfigboxWithdrawal::recordByHand()).
+	 * POST: received_on (Y-m-d), channel, statement, notify (1 = send the customer the confirmation).
+	 */
+	function recordWithdrawal() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+
+		if ($record) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_order` WHERE `id` = :id", array('id' => (int) $record->id));
+			$order = $db->loadObject();
+			try {
+				$row = ConfigboxWithdrawal::recordByHand($order, KRequest::getString('received_on', ''), KRequest::getString('channel', 'other'),
+					KRequest::getString('statement', ''), KRequest::getInt('notify', 0) === 1, ConfigboxBackOfficeAccounts::getCurrentUserId());
+				KenedoPlatform::p()->sendSystemMessage(KText::_('WITHDRAWAL_ADMIN_RECORDED', 'The withdrawal is recorded.'), 'notice');
+				if (KRequest::getInt('notify', 0) === 1 && (int) $row->confirmation_sent !== 1) {
+					KenedoPlatform::p()->sendSystemMessage(KText::_('WITHDRAWAL_ADMIN_NOT_CONFIRMED', 'No confirmation e-mail could be sent – please confirm the withdrawal to the customer yourself.'), 'warning');
+				}
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+			}
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * "Mark goods as received back" on an order's withdrawal (ConfigboxWithdrawal::markGoodsReceived()). POST: received_on.
+	 */
+	function markWithdrawalGoodsReceived() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+
+		if ($record) {
+			try {
+				ConfigboxWithdrawal::markGoodsReceived((int) $record->id, KRequest::getString('received_on', ''), ConfigboxBackOfficeAccounts::getCurrentUserId());
+				KenedoPlatform::p()->sendSystemMessage(KText::_('WITHDRAWAL_ADMIN_GOODS_MARKED', 'The goods are marked as received back.'), 'notice');
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+			}
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * The refund named by `refund_id`, if it belongs to the order of the request.
+	 *
+	 * @param object $record
+	 * @return object|null
+	 */
+	protected function getRefundOfOrder($record) {
+		$refund = ConfigboxOrderRefund::get(KRequest::getInt('refund_id'));
+		if (!$refund || (int) $refund->order_id !== (int) $record->id || $refund->order_type !== ConfigboxOrderRefund::TYPE_ORDER) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('REFUND_NOT_FOUND', 'There is no such refund.'), 'error');
+			return null;
+		}
+		return $refund;
+	}
+
+	/**
+	 * Remove refund (a mistake undone): the refund, its credit note and its tax reversal go.
+	 */
+	function removeRefund() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+		$refund = $record ? $this->getRefundOfOrder($record) : null;
+
+		if ($refund) {
+			ConfigboxOrderRefund::remove((int) $refund->id);
+			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_REFUND_REMOVED_MESSAGE', 'The refund was removed.'), 'notice');
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * Upload (or replace) a refund's credit note - a PDF the store made itself.
+	 */
+	function uploadCreditNote() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+		$refund = $record ? $this->getRefundOfOrder($record) : null;
+		$stored = false;
+		$message = '';
+
+		if ($refund) {
+			$file = KRequest::getFile('credit_note');
+			try {
+				if (empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+					throw new KenedoValidationException(KText::_('CREDIT_NOTE_NO_FILE', 'Choose the credit note PDF.'));
+				}
+				ConfigboxOrderRefund::storeCreditNote((int) $refund->id, $file['tmp_name'], (string) $file['name'], ConfigboxBackOfficeAccounts::getCurrentUserId());
+				$stored = true;
+				$message = KText::_('ORDER_CREDIT_NOTE_STORED_MESSAGE', 'The credit note was stored. The customer can download it on their order page.');
+			}
+			catch (KenedoValidationException $e) {
+				$message = $e->getMessage();
+			}
+			catch (Exception $e) {
+				KLog::logException($e);
+				$message = KText::_('ORDER_CREDIT_NOTE_FAILED', 'The credit note couldn\'t be stored. The error log has the details.');
+			}
+		}
+
+		// The upload with progress (configbox/adminOrders, output_mode=view_only) gets JSON: it loads the order again
+		// when the file was stored and shows the message next to the drop zone when it was not
+		if (strtolower((string) KRequest::getServer('HTTP_X_REQUESTED_WITH')) === 'xmlhttprequest') {
+			ob_clean();
+			header('Cache-Control: no-cache, must-revalidate');
+			ConfigboxApiResponse::ok(array('stored' => $stored, 'message' => $message))->send();
+			return;
+		}
+
+		if ($refund) {
+			KenedoPlatform::p()->sendSystemMessage($message, $stored ? 'notice' : 'error');
+		}
+		$this->backToOrder();
+	}
+
+	/**
+	 * Remove a refund's credit note.
+	 */
+	function removeCreditNote() {
+
+		$record = $this->refusesHostCheckout() ? null : $this->getOrderForDocuments(true);
+		$refund = $record ? $this->getRefundOfOrder($record) : null;
+
+		if ($refund && ConfigboxOrderRefund::removeCreditNote((int) $refund->id)) {
+			KenedoPlatform::p()->sendSystemMessage(KText::_('ORDER_CREDIT_NOTE_REMOVED_MESSAGE', 'The credit note was removed.'), 'notice');
+		}
+
+		$this->backToOrder();
+	}
+
+	/**
+	 * A refund's credit note.
+	 */
+	function downloadCreditNote() {
+
+		$record = $this->getOrderForDocuments(false);
+		$refund = $record ? $this->getRefundOfOrder($record) : null;
+
+		if (!$refund || !ConfigboxOrderRefund::sendCreditNote($refund)) {
+			$this->backToOrder();
+		}
 	}
 
 }

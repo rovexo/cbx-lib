@@ -34,13 +34,22 @@ class KenedoPropertyQuotepricers extends KenedoProperty {
 	}
 
 	/**
+	 * The hidden input the template posts next to the inputs, so that nothing chosen is a choice, not "unchanged".
+	 *
+	 * @return string
+	 */
+	public function getRequestMarkerName() {
+		return $this->propertyName.'_sent';
+	}
+
+	/**
 	 * The form posts `<name>[]` and `<name>_sent`. Nothing sent means "not part of this request".
 	 *
 	 * @param object $data
 	 */
 	function getDataFromRequest(&$data) {
 
-		if (KRequest::getVar($this->propertyName.'_sent', NULL) === NULL) {
+		if (KRequest::getVar($this->getRequestMarkerName(), NULL) === NULL) {
 			$data->{$this->propertyName} = NULL;
 			return;
 		}

@@ -28,22 +28,14 @@ try {
 
 		if (!KenedoController::controllerExists($className)) {
 			if ($controllerName) {
-				$countryCode = ConfigboxLocationHelper::getCountryCodeByIp();
-				$ipAddress = ConfigboxLocationHelper::getClientIpV4Address();
-
-				$msg = 'Controller "' . $controllerName . '" requested, but does not exist. Request came from country code "'.$countryCode.'". IPv4 address was "'.$ipAddress.'".';
-				$msg .= "\nComplete request data was:\n".var_export($_REQUEST, true);
-				KLog::log($msg, 'warning');
+				// The name only: no address, no country, no request data - a probe for a missing controller
+				// is noise, and what the visitor sent is personal data the log has no use for.
+				KLog::log('Controller "'.$controllerName.'" requested, but does not exist.', 'warning');
 
 				throw new Exception('The requested controller does not exist.', 404);
 			}
 			if ($viewName) {
-				$countryCode = ConfigboxLocationHelper::getCountryCodeByIp();
-				$ipAddress = ConfigboxLocationHelper::getClientIpV4Address();
-
-				$msg = 'View "' . $viewName . '" requested, but does not exist. Request came from country code "'.$countryCode.'". IPv4 address was "'.$ipAddress.'".';
-				$msg .= "\nComplete request data was:\n".var_export($_REQUEST, true);
-				KLog::log($msg, 'warning');
+				KLog::log('View "'.$viewName.'" requested, but does not exist.', 'warning');
 
 				throw new Exception('The requested view does not exist.', 404);
 			}
@@ -82,7 +74,14 @@ try {
 	}
 }
 catch (Exception $e) {
-	if ($e->getCode() != '404' || strpos($e->getMessage(), 'Task not found.') !== 0) {
+	// A page or record that does not exist is a normal 404, not a fault: an optional legal page the store has not
+	// written (imprint, accessibility statement), a record id that is gone, a view or controller name a visitor or a
+	// bot typed (the warning above names it already). No stack trace in the error log for it.
+	$isPlainNotFound = ($e instanceof KenedoNotFoundException)
+		|| ($e->getCode() == '404' && (strpos($e->getMessage(), 'Task not found.') === 0
+			|| in_array($e->getMessage(), array('The requested view does not exist.', 'The requested controller does not exist.'), true)));
+
+	if (!$isPlainNotFound) {
 		$logIdentifier = KLog::logException($e);
 	}
 	else {

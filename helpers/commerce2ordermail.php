@@ -48,8 +48,10 @@ defined('CB_VALID_ENTRY') or die();
  *   onConfigboxCommerceOrderCreated($orderId, $how)    how: order (checkout), quote (an accepted quote), paid (promoted)
  *   onConfigboxCommerceOrderPaid($orderId, $providerKey)
  *   onConfigboxCommerceBeforeOrderMail(&$mail)         $mail: kind, orderId, to (string[]), subject, html, text, send
- *                                                     (false: not sent), attachPdf (the order PDF) - change recipients,
- *                                                     subject and text
+ *                                                     (false: not sent), attachPdf (the order PDF), attachLegal (the
+ *                                                     order confirmation's PDFs of the terms, the withdrawal policy and
+ *                                                     the model form, ConfigboxLegalPdf), attachments (files of your
+ *                                                     own) - change recipients, subject and text
  *
  * @see docs/technical/com_configbox_emails.md
  */
@@ -351,6 +353,12 @@ class ConfigboxCommerce2OrderMail {
 
 		$order = self::getOrder($orderId);
 
+		// Every new order has its record of the texts that applied: an assistant's or an integration's order gets it
+		// here, the checkout has written its own already (ConfigboxLegalAcceptance::recordIfMissing())
+		if ($order && isset($events['created'])) {
+			ConfigboxLegalAcceptance::recordIfMissing($order);
+		}
+
 		if (!$order || self::isSilent($order)) {
 			return;
 		}
@@ -487,6 +495,8 @@ class ConfigboxCommerce2OrderMail {
 			$mail['attachments'] = array();
 			// The order confirmation as a PDF, where the customer's group gets its quotes as PDFs by e-mail
 			$mail['attachPdf'] = ($kind === self::CUSTOMER_RECEIVED) && self::groupAttachesPdf((int) $recipient['partyId']);
+			// The legal texts the customer accepted, as PDFs - the durable copy of the contract terms (ConfigboxLegalPdf)
+			$mail['attachLegal'] = ($kind === self::CUSTOMER_RECEIVED);
 
 			// A store changes the recipients, the subject or the text - or sends nothing (send = false)
 			KenedoObserver::triggerEvent('onConfigboxCommerceBeforeOrderMail', array(&$mail));
@@ -544,7 +554,9 @@ class ConfigboxCommerce2OrderMail {
 			'kind'    => $kind,
 			'orderId' => (int) $order->id,
 			'subject' => $view->subject,
-			'html'    => ConfigboxMailHelper::frame($html),
+			// A business order has no right of withdrawal: every one of its mails leaves the policy out of the footer, as the
+			// confirmation's body does (ConfigboxWithdrawal::isConsumerOrder(), the buyer type the order was placed with)
+			'html'    => ConfigboxMailHelper::frame($html, ConfigboxWithdrawal::isConsumerOrder(!empty($view->order) ? $view->order : $order) ? null : array('terms', 'privacy')),
 			'text'    => $view->getPlainText(),
 		);
 	}
@@ -566,8 +578,9 @@ class ConfigboxCommerce2OrderMail {
 
 		$all = true;
 		$attachment = !empty($mail['attachPdf']) ? self::writePdf((int) $mail['orderId']) : null;
+		$legalFiles = !empty($mail['attachLegal']) ? self::writeLegalPdfs((int) $mail['orderId']) : array();
 		// The store's own files (attachments in onConfigboxCommerceBeforeOrderMail) stay where they are
-		$files = array_values(array_filter(array_merge(array($attachment), isset($mail['attachments']) ? (array) $mail['attachments'] : array())));
+		$files = array_values(array_filter(array_merge(array($attachment), $legalFiles, isset($mail['attachments']) ? (array) $mail['attachments'] : array())));
 
 		foreach ((array) $mail['to'] as $to) {
 
@@ -585,12 +598,20 @@ class ConfigboxCommerce2OrderMail {
 				$all = false;
 			}
 
-			self::$dispatched[] = array('kind' => $mail['kind'], 'orderId' => $mail['orderId'], 'to' => (string) $to, 'subject' => $mail['subject'], 'html' => $mail['html'], 'text' => $mail['text'], 'sent' => $sent, 'attachment' => $attachment ? basename($attachment) : '');
+			self::$dispatched[] = array('kind' => $mail['kind'], 'orderId' => $mail['orderId'], 'to' => (string) $to, 'subject' => $mail['subject'], 'html' => $mail['html'], 'text' => $mail['text'], 'sent' => $sent, 'attachment' => $attachment ? basename($attachment) : '', 'legalAttachments' => array_map('basename', $legalFiles));
 		}
 
-		if ($attachment) {
-			@unlink($attachment);
-			@rmdir(dirname($attachment));
+		// Our own files and their folders (the legal PDFs share one): the files first, then each folder once
+		$ownFiles = array_values(array_filter(array_merge(array($attachment), $legalFiles)));
+		foreach ($ownFiles as $file) {
+			if (is_file($file)) {
+				unlink($file);
+			}
+		}
+		foreach (array_unique(array_map('dirname', $ownFiles)) as $folder) {
+			if (is_dir($folder) && !(new FilesystemIterator($folder))->valid()) {
+				rmdir($folder);
+			}
 		}
 
 		return $all;
@@ -636,6 +657,31 @@ class ConfigboxCommerce2OrderMail {
 		catch (Throwable $e) {
 			KLog::log('The PDF of Commerce order '.(int) $orderId.' could not be made for its e-mail: '.$e->getMessage(), 'error');
 			return null;
+		}
+	}
+
+	/**
+	 * The order's PDFs of the legal texts (ConfigboxLegalPdf) in a folder of their own - removed after sending.
+	 *
+	 * @param int $orderId
+	 * @return string[] Their paths; none when they could not be made (the mail goes without them)
+	 */
+	protected static function writeLegalPdfs($orderId) {
+
+		try {
+			$dir = KenedoPlatform::p()->getTmpPath().'/cbx-order-legal-'.bin2hex(random_bytes(8));
+			if (!mkdir($dir, 0700, true)) {
+				return array();
+			}
+			$paths = ConfigboxLegalPdf::writeFiles(self::getOrder($orderId), $dir);
+			if (!$paths) {
+				@rmdir($dir);
+			}
+			return $paths;
+		}
+		catch (Throwable $e) {
+			KLog::log('The PDFs of the legal texts of Commerce order '.(int) $orderId.' could not be made for its e-mail: '.$e->getMessage(), 'error');
+			return array();
 		}
 	}
 
@@ -694,14 +740,15 @@ class ConfigboxCommerce2OrderMail {
 	}
 
 	/**
-	 * The store's mails: to "Email Sales" (Store information), in the back office's language.
+	 * The store's mails: to "Send the copies to" (Store information), else to "Email Sales", in the back office's
+	 * language.
 	 *
 	 * @return array|null partyId (0), email, name, language, zone
 	 */
 	public static function getStoreRecipient() {
 
 		$shopData = ConfigboxStoreHelper::getStoreRecord();
-		$email = ($shopData && !empty($shopData->shopemailsales)) ? trim((string) $shopData->shopemailsales) : '';
+		$email = ConfigboxStoreHelper::getCopiesEmail($shopData);
 
 		if ($email === '') {
 			return null;

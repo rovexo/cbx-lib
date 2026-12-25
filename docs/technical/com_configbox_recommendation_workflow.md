@@ -1,6 +1,6 @@
 # Recommendations as work - people, supervisor, statuses, deadlines
 
-> **Audience:** developers · **Since:** 3.8.290 · **Last reviewed:** 2026-12-14
+> **Audience:** developers · **Since:** 3.8.290 · **Last reviewed:** 2026-12-22
 
 The conversation analysis (`ConfigboxChatReconcilerHelper`) keeps a backlog of recommendations
 (`#__configbox_chat_recommendations`, see [the chat advisor](com_configbox_chat_advisor.md) §9).
@@ -82,6 +82,17 @@ ConfigBox. Never look such an id up with `ConfigboxApprovalRecipients::getAccoun
 the customer who happens to have the same number. Approvers and quote pricers are the other way round -
 they may work on the website, so theirs are customer ids.
 
+The same goes for every record of what the team did in the back office: the staff activity
+(`ConfigboxStaffAudit::record()`), who handled a privacy request (`#__configbox_privacy_requests.done_by_*`; a customer's
+own download stays the customer's), who reset sign-in security, who saved a legal text version, recorded a withdrawal by
+hand or the goods received back, issued an invoice, marked a refund or a payment, uploaded a credit note, invited
+somebody, edited or pushed materials. They take `ConfigboxBackOfficeAccounts::getCurrentUserId()` and store the name from
+`ConfigboxBackOfficeAccounts::getFullName()` - never `KenedoPlatform::p()->getUserId()` / `getUserFullName()`, which on
+Magento are the storefront customer (nobody, in the admin). So do API keys made or revoked in the back office and a
+company's status changed there. Decisions in the approvals queue may be made on the website too, so they record where
+they were made (`decided_in_back_office`, 3.8.710): the back-office user for a decision in the back office, the
+website account otherwise - see [Approvals](com_configbox_approvals.md#deciding---first-decision-wins).
+
 The setup assistant's step `recommendations` (role `ROLE_RECOMMENDATIONS` in `ConfigboxSetupAssistant`,
 after the AI assistant step, no website group) writes the same keys: supervisor (you / somebody else /
 no supervisor / decide later) and one account per group.
@@ -123,14 +134,34 @@ item), gets a menu entry when named, and the panel on their home page.
 
 ## The screen
 
-`controller=adminchatrecommendations` (`views/adminchatrecommendations`): callouts of what waits for
-the reader, status tabs and filters (`f_status`, `f_audience`, `f_assignee`, `f_overdue`, `f_source`,
-`f_vendor` - a GET form, all in the address), rows (`row.php`), and the detail in a Bootstrap dialog
-loaded by `detailAjax` (`detail.php`); `&rec=<id>` opens it (the e-mails link there). Tasks:
-`statusAjax`, `assignAjax`, `deadlineAjax`, `noteAjax`, `createAjax`, `vendorReviseAjax`,
-`vendorSendAjax`, `vendorKeepAjax` - each answers with the row and the detail rendered again
-(`answerWorkflow()`). For journal readers only (`currentUserMayViewJournal()`): the band, folding in
-(`reconcileAjax`), the relay preview and the sections under the list.
+`controller=adminchatrecommendations` (`views/adminchatrecommendations`), redrawn on 2026-12-22.
+
+**The list** has tabs (`&section=`): `todo`, `vendor`, and for journal readers
+(`currentUserMayViewJournal()`) `demand` and `assistant`. "To do" and "For the software vendor" put the
+rows in groups (`getGroups()`): ready for your review, do first, worth doing, later, by effect against effort
+(`getWorthKey()`). Shortcuts and filters are links and a GET form, all in the address: `f_status`,
+`f_audience`, `f_assignee`, `f_overdue`, `f_source`, `f_vendor`, `filter_source`.
+
+**One recommendation is a page of its own** (`&rec=<id>`, the e-mails link there), with the way back to the
+list as it was filtered and to its neighbours. Until 2026-12 it was a Bootstrap dialog.
+
+**Saving** never loads a page. Tasks: `statusAjax`, `assignAjax`, `deadlineAjax`, `noteAjax`, `createAjax`,
+`vendorReviseAjax`, `vendorSendAjax`, `vendorKeepAjax`. Each answers with the part `detail` rendered again
+(`answerWorkflow()`), or with what is wrong per field; the rules for a change are in
+`ConfigboxRecommendationWorkflow`, so a refusal reads the same on the screen, in the API and over MCP.
+`listAjax` renders the list again with the filters in use.
+
+**Several at once:** `dismissSelectedAjax`, `vendorSendSelectedAjax`, `vendorKeepSelectedAjax` take
+`recommendation_ids` (comma list, at most `MAX_SELECTED` = 500) and `note`, and answer through
+`answerSelected()`: how many went through, and which did not with the reason for each. The workflow's
+`dismissMany()` and `sendManyToVendor()` check every item as for a single one. A send uses the relay's own batches;
+when the vendor asks to wait (`vendor_relay_retry_after`) the rest stays waiting.
+
+**Going back in the browser** may restore the page without asking the server; the module then asks for the
+part again (`pageshow` with `persisted`), and the dashboard reloads.
+
+The parts, the events and the hooks are in
+[the customization guide](../customization/com_configbox_back_office_screens.md#4-the-recommendations-screen).
 
 **Retired from the screen:** the AI-written e-mail per group ("Write an email about these",
 `composeAjax` / `sendAjax`, `ConfigboxChatOutreachHelper`). The tasks remain for journal readers and
@@ -171,7 +202,7 @@ once a day (`last_reminded_at` before today's start) and the list goes out once 
 ## The software vendor
 
 While `ai_vendor_relay` is off, vendor items wait (`vendor_review = pending`) for the vendor reviewer
-(or the supervisor, or an admin). In the detail they edit title, text, the summing-up question and
+(or the supervisor, or an admin), on their own tab. On its page they edit title, text, the summing-up question and
 each quote (`reviseForVendor()`: changed in place on the rows, `redacted_at` stamped, `updated_at`
 bumped), then:
 
@@ -221,6 +252,10 @@ nothing once recipients exist) and keeps a one-time notice (sysvar
   02 contacts converted, 03 supervisor mode end to end, 04 direct mode, 05 a supervisor's own
   recommendation, 06 the overdue reminder, 07 who is named for nothing sees nothing, 09 the reminders as a
   scheduled job of their own (and `configbox:recommendations:remind`).
+- `tests/specs/backend/recommendation-saves.spec.ts` - REC-UI-01…08, saving without a page load, messages at the
+  field, a customization's part and field.
+- `tests/specs/backend/recommendation-selection.spec.ts` - REC-SEL-01…06, several at once, against a local stand-in
+  for the vendor's hub.
 - `tests/specs/backend/setup-assistant-recommendations.spec.ts` - SETUP-REC-01/02, the setup step.
 - testautomation `recommendationsProbe` (`settings`, `seed`, `remove`, `remind`, `runJob`, `access`, `convert`).
 - Demo: `tools/setup-demo-recommendations.php` (outer repo) - four back-office staff of the Fjordholm

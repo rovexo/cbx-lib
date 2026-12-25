@@ -285,6 +285,14 @@ define(['tomselect'], function(TomSelect) {
 
 		const instance = new TomSelect(el, Object.assign(settings, overrides || {}));
 
+		// The hidden <select> stays in the accessibility tree, but its label now points to the control: it keeps
+		// its name by the label's id, also when the instance goes again.
+		const label = document.querySelector(`label[for="${CSS.escape(`${el.id}-ts-control`)}"]`);
+		if (label && !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+			label.id = label.id || `${el.id}-label`;
+			el.setAttribute('aria-labelledby', label.id);
+		}
+
 		// It copies the select's autocomplete token to the search field: the browser would offer, or fill in,
 		// the customer's country where the list is searched.
 		if (el.hasAttribute('autocomplete')) {
@@ -372,7 +380,13 @@ define(['tomselect'], function(TomSelect) {
 				searchField: SEARCH_FIELDS,
 				// The list follows the typing at once. Tom Select waits 300 ms, and Enter in that time took what was
 				// marked for the text before. (Asking a server still waits, see loadThrottle.)
-				refreshThrottle: 0
+				refreshThrottle: 0,
+				// A choice whose value is '' and that has a label ("None - PDF only", "No restriction") is a choice
+				// like any other. Tom Select drops '' options by default and shows an empty field for them, so a
+				// setting stored as "none" looked unset (the E-invoice format of the settings). An option marked
+				// data-placeholder ("Choose a customer", ConfigboxCustomerSelect) is a prompt, not a choice: it labels
+				// the empty field and is no row of the list.
+				allowEmptyOption: Array.from(el.options).some((option) => option.value === '' && option.text.trim() !== '' && !('placeholder' in option.dataset))
 			};
 
 			if (el.dataset.pickerSearchUrl) {
@@ -415,6 +429,62 @@ define(['tomselect'], function(TomSelect) {
 			}
 
 			build(el, settings, overrides);
+		},
+
+		/**
+		 * The select's options were replaced (a country's states): its list shows them. Tom Select keeps options of
+		 * its own and does not notice.
+		 *
+		 * clearOptions() first because sync() only ADDS options found in the DOM - it does not remove ones that were
+		 * deleted (e.g. the previous country's states). Without the clear, stale options accumulate and a leftover
+		 * selection can stick. clearOptions() + sync() makes Tom Select mirror the DOM exactly, including the value.
+		 *
+		 * @param {HTMLSelectElement} el One that was not enhanced is left alone
+		 * @returns {void}
+		 */
+		refresh: function(el) {
+
+			if (!el.tomselect) {
+				return;
+			}
+
+			// Whether a search box is warranted can change with the option list, and this is the place where the
+			// option list changes: the state dropdown is enhanced while it still holds "select a country first" —
+			// one option, no search — and comes back from the cascade with fifty. Tom Select decides about its
+			// control input when it is constructed and offers no way to add one later, so when the verdict flips
+			// the instance is rebuilt. The selected value survives it.
+			if (tomselect.wantsSearch(el) !== tomselect.hasSearch(el)) {
+
+				const value = el.value;
+				const options = el.innerHTML;
+
+				el.tomselect.destroy();
+
+				// destroy() restores the markup Tom Select captured when it was constructed. For the state dropdown
+				// that markup is "select a country first" — precisely the options the cascade has just replaced — so
+				// the freshly fetched list has to be put back before the new instance reads it.
+				el.innerHTML = options;
+				el.value = value;
+
+				tomselect.enhance(el);
+
+				return;
+			}
+
+			// Opened while its entries were still on their way: putting them in closes it, so it is opened again, with
+			// what the customer has typed so far
+			const isOpen = el.tomselect.isOpen && !el.disabled;
+			const typed = el.tomselect.control_input.value;
+
+			el.tomselect.clearOptions();
+			el.tomselect.sync();
+
+			if (isOpen) {
+				el.tomselect.focus();
+				el.tomselect.open();
+				el.tomselect.setTextboxValue(typed);
+				el.tomselect.refreshOptions();
+			}
 		},
 
 		/**

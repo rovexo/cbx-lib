@@ -521,6 +521,9 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 	defineTextType('textbox');
 	defineTextType('textarea');
 
+	// Shows a text with calculated values and asks nothing: configurator.processDisplayValues keeps the values current
+	configurator.defineQuestionType('calculatedinfo', {});
+
 	/**
 	 * Whether a slider's number box holds a number within the range's limits (which rules move).
 	 * @param {HTMLInputElement} field .cb-slider-input
@@ -692,6 +695,38 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 		},
 
 		/**
+		 * Notes an earliest or latest date for the next opening of the calendar, applies it to an open one
+		 * and says it in the hint under the field.
+		 * @param {jQuery} question
+		 * @param {string} side - min or max
+		 * @param {?string} date - YYYY-MM-DD, empty for no limit
+		 */
+		setLimit: function(question, side, date) {
+
+			question.attr('data-' + side + '-date', date || '');
+
+			const picker = question.find('.cb-calendar');
+			if (picker.hasClass('hasDatepicker')) {
+				// Setting an option writes the picker's date into the field - it keeps what it said
+				const display = question.find('input.trigger-show-calendar');
+				const shown = display.val();
+				picker.datepicker('option', side + 'Date', date || null);
+				display.val(shown);
+			}
+
+			const hint = question.find((side === 'min') ? '.cb-earliest-date' : '.cb-latest-date');
+			hint.prop('hidden', !date);
+
+			if (date) {
+				cbrequire(['cbj.ui'], function() {
+					const day = cbj.datepicker.parseDate('yy-mm-dd', date);
+					hint.find('.cb-limit-date').text(cbj.datepicker.formatDate(configurator.getConfiguratorData('dateFormat'), day, question.data('locale')));
+				});
+			}
+
+		},
+
+		/**
 		 * Opens the calendar, or closes it when it is open.
 		 * @param {jQuery} question
 		 */
@@ -719,21 +754,14 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 					dateFormat: 'yy-mm-dd',
 					altField: '#input-display-' + questionId,
 					altFormat: configurator.getConfiguratorData('dateFormat'),
-					minDate: null,
-					maxDate: null,
+					minDate: question.attr('data-min-date') || null,
+					maxDate: question.attr('data-max-date') || null,
 					onSelect: function(date) {
 						picker.datepicker('destroy');
 						button.attr('aria-expanded', 'false').trigger('focus');
 						configurator.sendSelectionToServer(questionId, date);
 					},
 				};
-
-				if (configurator.getQuestionPropValue(questionId, 'calendar_validation_type_min') === 'days') {
-					parameters.minDate = parseInt(configurator.getQuestionPropValue(questionId, 'calendar_days_min'));
-				}
-				if (configurator.getQuestionPropValue(questionId, 'calendar_validation_type_max') === 'days') {
-					parameters.maxDate = parseInt(configurator.getQuestionPropValue(questionId, 'calendar_days_max'));
-				}
 
 				const firstDay = configurator.getQuestionPropValue(questionId, 'calendar_first_day');
 				if (firstDay === 'sunday' || firstDay === 'monday') {
@@ -755,11 +783,13 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 
 		},
 
-		onSystemSelectionChange: function(event, questionId, selection) {
+		// The store set a date, or took one out that a limit no longer allows: the field says so, open or not
+		onSystemSelectionChange: function(event, questionId, selection, outputValue) {
 			const picker = cbj('#question-' + questionId + '.type-calendar #input-' + questionId);
 			if (picker.hasClass('hasDatepicker')) {
 				picker.datepicker('setDate', selection);
 			}
+			cbj('#input-display-' + questionId).val(selection ? outputValue : '');
 		},
 
 		onQuestionActivation: function(event, questionId) {
@@ -777,11 +807,9 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 		},
 
 		onValidationChange: function(event, questionId, minMax) {
-			const picker = cbj('#input-' + questionId);
-			if (picker.hasClass('hasDatepicker')) {
-				picker.datepicker('option', 'minDate', minMax.minval);
-				picker.datepicker('option', 'maxDate', minMax.maxval);
-			}
+			const question = configurator.getQuestionDiv(questionId);
+			questionCalendar.setLimit(question, 'min', minMax.minval);
+			questionCalendar.setLimit(question, 'max', minMax.maxval);
 		},
 
 	});

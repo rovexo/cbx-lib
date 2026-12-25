@@ -42,7 +42,7 @@ class ConfigboxModelProductList extends KenedoModel {
 	 */
 	function getProductList($listId) {
 		$model = KenedoModel::getModel('ConfigboxModelLists');
-		$record = $model->getRecord($listId);
+		$record = ConfigboxDraftVisibility::present('product-list', $model->getRecord($listId));
 		return $record;
 	}
 

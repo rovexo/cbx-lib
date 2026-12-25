@@ -1,0 +1,96 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/webhook.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a webhook list (GET /v1/webhook) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "consecutive_failures": {
+            "default": "0",
+            "description": "Consecutive failures — Failed deliveries since the last successful one; ten pause the webhook.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "events": {
+            "description": "Comma-separated event keys, from: quote.requested, quote.prices_released, quote.accepted, quote.approval_requested, quote.approval_decided, quote.store_approval_requested, quote.store_approval_decided, quote.declined, quote.returned, quote.expired, quote.updated, quote.deal_stage_changed, quote.deal_won, quote.deal_lost, quote.deal_updated, order.created, order.status_changed, order.paid, payment.status_changed, company.created, company.updated, company.status_changed, member.added, member.changed, member.removed, account_request.created, account_request.decided, agent_request.created, agent_request.decided, invitation.sent, invitation.accepted, invitation.withdrawn, territory.assigned, territory.unassigned, product.saved, product.deleted, materials.import_finished, materials.pushed, checkout_order.status_changed, checkout_order.paid, checkout_payment.state_changed, checkout_customer.registered, machine_access.requested, machine_access.decided, machine_access.created, machine_access.secret_rotated, machine_access.revoked, recommendation.created, recommendation.assigned, recommendation.status_changed, webhook.test. An unknown key is refused.",
+            "pattern": "^[a-z_.]+(,[a-z_.]+)*$",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1000) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "webhookevents"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_active": {
+            "default": "1",
+            "description": "Active — Whether events are delivered. Set to 0 by the system after ten consecutive failures.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "last_delivery_at": {
+            "description": "Last delivery at — When the last delivery attempt was made, whatever its outcome.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "last_delivery_status": {
+            "description": "Last delivery status — `ok`, `failed`, or empty before the first delivery.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "title": {
+            "description": "Title — A name for the receiving system, for people.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "url": {
+            "description": "URL — The endpoint every delivery is POSTed to.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(2000) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "consecutive_failures",
+        "events",
+        "id",
+        "is_active",
+        "last_delivery_at",
+        "last_delivery_status",
+        "ordering",
+        "title",
+        "url"
+    ],
+    "title": "webhook list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "webhook",
+        "primaryKey": "id"
+    }
+}

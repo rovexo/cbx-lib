@@ -114,12 +114,60 @@ class ConfigboxWebhookEvents {
 		);
 	}
 
+	/** While the observers of onConfigboxGetWebhookEvents run: an observer asking for the events gets the stock ones. */
+	protected static $collecting = false;
+
 	/**
-	 * Every event: its group (the resource), label, when it fires and which resource it carries.
+	 * Every event: its group (the resource), label, when it fires and which resource it carries - the
+	 * stock events, and those a store's customization adds through the observer event
+	 * onConfigboxGetWebhookEvents(array &$events). An added event carries `origin` => 'customization';
+	 * the store fires it with emit(). See docs/customization/com_configbox_events_and_observers.md.
+	 *
+	 * @return array<string, array{group: string, label: string, carries: string, resource: ?string, origin?: string}>
+	 */
+	public static function getEvents() {
+
+		$events = self::getStockEvents();
+
+		if (self::$collecting) {
+			return $events;
+		}
+
+		self::$collecting = true;
+
+		try {
+			$added = array();
+			KenedoObserver::triggerEvent('onConfigboxGetWebhookEvents', array(&$added));
+			foreach ($added as $key => $event) {
+				// A stock key stays as it is; an added one needs a group, a label and a resource type (or null).
+				if (isset($events[$key]) || !is_string($key) || !is_array($event) || empty($event['group']) || empty($event['label']) || !array_key_exists('resource', $event)) {
+					continue;
+				}
+				$events[$key] = array(
+					'group' => (string) $event['group'],
+					'resource' => ($event['resource'] !== null) ? (string) $event['resource'] : null,
+					'label' => (string) $event['label'],
+					'carries' => isset($event['carries']) ? (string) $event['carries'] : '',
+					'origin' => 'customization',
+				);
+			}
+		}
+		catch (Throwable $e) {
+			KLog::log('Webhooks: onConfigboxGetWebhookEvents failed: '.$e->getMessage(), ConfigboxWebhookHelper::LOG_CHANNEL);
+		}
+		finally {
+			self::$collecting = false;
+		}
+
+		return $events;
+	}
+
+	/**
+	 * The events the component itself fires - what the generated webhook reference documents.
 	 *
 	 * @return array<string, array{group: string, label: string, carries: string, resource: ?string}>
 	 */
-	public static function getEvents() {
+	public static function getStockEvents() {
 
 		$quotes = KText::_('WEBHOOK_GROUP_QUOTES', 'Quotes');
 		$orders = KText::_('WEBHOOK_GROUP_ORDERS', 'Orders and payments');
@@ -182,7 +230,7 @@ class ConfigboxWebhookEvents {
 
 			self::ORDER_CREATED => array('group' => $orders, 'resource' => 'order',
 				'label' => KText::_('WEBHOOK_EVT_ORDER_CREATED', 'An order was placed'),
-				'carries' => KText::_('WEBHOOK_EVT_ORDER_CREATED_WHEN', 'From an accepted or approved quote, in the shop or by an AI agent. With the materials included, the frozen materials list rides along where the order has one.')),
+				'carries' => KText::_('WEBHOOK_EVT_ORDER_CREATED_WHEN', 'From the checkout (paid online: once the payment is in) or from an accepted or approved quote, in the shop or by an AI agent. With the materials included, the frozen materials list rides along where the order has one.')),
 			self::ORDER_STATUS_CHANGED => array('group' => $orders, 'resource' => 'order',
 				'label' => KText::_('WEBHOOK_EVT_ORDER_STATUS_CHANGED', 'An order changed status'),
 				'carries' => KText::_('WEBHOOK_EVT_ORDER_STATUS_CHANGED_WHEN', 'Confirmed, shipped, completed or cancelled - the status before and after.')),
@@ -375,6 +423,42 @@ class ConfigboxWebhookEvents {
 	// Emitting
 	// ---------------------------------------------------------------------------------------------
 
+	/** @var bool[] order id => true: order.created went out for that order in this request (orderCreated()) */
+	protected static $ordersCreated = array();
+
+	/**
+	 * order.created for a Commerce order that has just come into being - the one way every path sends it, so each
+	 * order is announced ONCE:
+	 *  - Commerce2FreezeService::freeze()                   an order straight from the cart (checkout on account or
+	 *                                                       by an offline method, cbx_shop_place_order, a buyer
+	 *                                                       without a limit) - not one that waits for its payment
+	 *  - Commerce2ConvertService::convert()                 a quote that became the order (accepted, approved,
+	 *                                                       PunchOut, ACP/UCP, the host shop's order)
+	 *  - Commerce2ConvertService::linkPaidCopy()            a quote paid online, once the money is in
+	 *  - ConfigboxCommerce2Provisional::finishPromotion()   a cart paid online, once the money is in (and a paid
+	 *                                                       quote copy whose quote became another order meanwhile)
+	 * A provisional order (waiting for its online payment) is invisible and not an order yet: it is announced when
+	 * it is promoted, just before its order.paid. Every path makes its order once (the freeze claims the cart, the
+	 * conversion the quote, the promotion the paid flag); the guard here keeps a second path in the same request -
+	 * finishPromotion() after linkPaidCopy() - from announcing it twice.
+	 *
+	 * @param int      $orderId
+	 * @param int|null $quoteId The quote the order was made from; null for an order from the cart
+	 * @return array[] The deliveries made
+	 */
+	public static function orderCreated($orderId, $quoteId = null) {
+
+		$orderId = (int) $orderId;
+
+		if (!$orderId || isset(static::$ordersCreated[$orderId])) {
+			return array();
+		}
+
+		static::$ordersCreated[$orderId] = true;
+
+		return self::emit(self::ORDER_CREATED, $orderId, array(), array('quoteId' => $quoteId ? (int) $quoteId : null), 'created');
+	}
+
 	/**
 	 * Fires an event about a resource: builds the resource exactly as its GET returns it and hands
 	 * the payload to the dispatcher. Never throws, and builds nothing when no webhook listens.
@@ -394,6 +478,9 @@ class ConfigboxWebhookEvents {
 	public static function emit($event, $id, array $changes = array(), array $context = array(), $keyPart = '', $before = null, array $settled = array()) {
 
 		try {
+
+			// Whether or not a webhook listens: what happened, for the store's observers and conversion tracking
+			KenedoObserver::triggerEvent('onConfigboxCommerceEvent', array((string) $event, (int) $id, $context));
 
 			if (!ConfigboxWebhookHelper::anyoneListens($event)) {
 				return array();
@@ -455,9 +542,10 @@ class ConfigboxWebhookEvents {
 
 		if (ConfigboxApiResources::getResource($type)) {
 			$resource = ConfigboxApiRepresentation::get($type, $id);
-			// The store's internal note on a quote goes to no subscriber, whoever they are.
-			if ($type === 'quote' && is_array($resource)) {
-				unset($resource['internalNote'], $resource['internalNoteUpdatedAt'], $resource['internalNoteUpdatedById']);
+			if (is_array($resource)) {
+				foreach (self::getWithheldFields($type) as $field) {
+					unset($resource[$field]);
+				}
 			}
 			return $resource;
 		}
@@ -469,6 +557,17 @@ class ConfigboxWebhookEvents {
 			return null;
 		}
 
+	}
+
+	/**
+	 * The fields of a resource's GET that no webhook carries: the store's internal note on a quote goes to no
+	 * subscriber, whoever they are.
+	 *
+	 * @param string $type
+	 * @return string[]
+	 */
+	public static function getWithheldFields($type) {
+		return ($type === 'quote') ? array('internalNote', 'internalNoteUpdatedAt', 'internalNoteUpdatedById') : array();
 	}
 
 	/**

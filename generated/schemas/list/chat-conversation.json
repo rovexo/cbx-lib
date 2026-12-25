@@ -1,0 +1,173 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-conversation.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-conversation list (GET /v1/chat-conversation) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "added_to_cart": {
+            "default": "0",
+            "description": "Reached the cart — Whether the configuration was added to the cart during or after the conversation.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "created_at": {
+            "description": "Started — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "error_count": {
+            "default": "0",
+            "description": "Errors — Failures raised while answering.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "finding_count": {
+            "default": "0",
+            "description": "Check findings — How many things the store's own checks noticed in an AI agent's session (answers that do not add up, missing fields, signs of being lost). Zero for conversations with visitors.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_id": {
+            "description": "Product — The product being configured while the conversation ran.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        },
+        "reference": {
+            "description": "Reference — Public identifier for the conversation, in the form `CADV-…`. Made for other logs to point at.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "refusal_count": {
+            "default": "0",
+            "description": "Refusals — Times the advisor declined to do something it was asked.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "satisfaction": {
+            "description": "Satisfaction — Rating the customer left, when they left one.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(20) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "selection_count": {
+            "default": "0",
+            "description": "Selections made — Configuration changes the advisor made on the customer's behalf.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "stuck_count": {
+            "default": "0",
+            "description": "Changes that did not stick — Selections the engine accepted but that were not in place when the tool read the configuration back.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "turn_count": {
+            "default": "0",
+            "description": "Turns — Number of exchanges in the conversation.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "unacted_cue_count": {
+            "default": "0",
+            "description": "Ignored cues — Turns where the server resolved what to act on and the advisor did nothing with it.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "unfulfilled_count": {
+            "default": "0",
+            "description": "Unfulfilled requests — Requests the advisor could not act on.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "updated_at": {
+            "description": "Last Activity — When this record was last written. Maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "wish_count": {
+            "default": "0",
+            "description": "Wishes recorded — Customer requests captured that the product could not satisfy.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "added_to_cart",
+        "created_at",
+        "error_count",
+        "finding_count",
+        "id",
+        "product_id",
+        "reference",
+        "refusal_count",
+        "satisfaction",
+        "selection_count",
+        "stuck_count",
+        "turn_count",
+        "unacted_cue_count",
+        "unfulfilled_count",
+        "updated_at",
+        "wish_count"
+    ],
+    "title": "chat-conversation list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-conversation",
+        "primaryKey": "id"
+    }
+}

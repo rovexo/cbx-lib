@@ -357,13 +357,17 @@ class ConfigboxMailHelper {
 	 * The content in the store's e-mail frame (views/emailtemplate - override its template to change
 	 * the look), with absolute addresses.
 	 *
-	 * @param string $contentHtml
+	 * @param string        $contentHtml
+	 * @param string[]|null $legalLinkKeys Which of the store's legal pages the footer links (terms, privacy, withdrawal);
+	 *                                     null: all it has. A business order's mails leave out withdrawal.
+	 *                                     The imprint, where the store wrote one, is in every footer.
 	 * @return string The whole mail document
 	 */
-	static function frame($contentHtml) {
+	static function frame($contentHtml, $legalLinkKeys = null) {
 		$view = KenedoView::getView('ConfigboxViewEmailtemplate');
 		$view->prepareTemplateVars();
 		$view->emailContent = (string) $contentHtml;
+		$view->legalLinkKeys = is_array($legalLinkKeys) ? array_values($legalLinkKeys) : null;
 		return $view->getViewOutput('default');
 	}
 

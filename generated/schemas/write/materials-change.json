@@ -41,7 +41,7 @@
             "x-configbox-property-type": "number"
         },
         "record_type": {
-            "description": "Record type — `row`, `group`, `reference` or `product` (a change to the list's status or code pattern).",
+            "description": "Record type — `row`, `group`, `reference` or `product` (a change to the list's status or the product's configuration code).",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"

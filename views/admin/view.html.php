@@ -68,8 +68,12 @@ class ConfigboxViewAdmin extends KenedoView {
 		// drawer's: the panel sits outside .configbox-ajax-target so it is never re-rendered by a
 		// screen change, and a subview that only renders once would never get a second chance to
 		// bring its stylesheet along.
-		if (ConfigboxAdminAssistantHelper::isConfigured()) {
+		if (ConfigboxAdminAssistantHelper::isOffered()) {
 			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/adminassistant.css';
+		}
+
+		if (ConfigboxAssistantApp::isAllowed()) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/assistantapp.css';
 		}
 
 		if (self::isMenuInHostSidebar()) {
@@ -85,8 +89,18 @@ class ConfigboxViewAdmin extends KenedoView {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/help::initHelpDrawer';
 
-		if (ConfigboxAdminAssistantHelper::isConfigured()) {
+		if (ConfigboxAdminAssistantHelper::isOffered()) {
 			$calls[] = 'configbox/adminassistant::initPanel';
+		}
+
+		if (ConfigboxAdminAssistantHelper::isOffered() || ConfigboxAssistantApp::isAllowed()) {
+			$calls[] = 'configbox/assistantapp::watchForm';
+		}
+
+		// Follows the administrator's own Claude app, also one that is connected while this page is open. Not the page that
+		// connects it: it is on its way back to the app
+		if (KRequest::getKeyword('controller', '') !== 'adminassistantapp' && ConfigboxAssistantApp::isAllowed() && ConfigboxCommerce2ManagerScope::isRestricted() == false) {
+			$calls[] = 'configbox/assistantapp::followInBackOffice';
 		}
 
 		return $calls;

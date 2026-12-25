@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Customer area': ev
 
 # Default texts: Customer area
 
-996 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
+1021 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -12,6 +12,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 
 | Key | English | Longest |
 |---|---|---|
+| `ACCOUNT_PLAIN_TITLE` | `Your account` | `Il tuo account` (Italian) |
+| `ACCOUNT_REQUEST_KIND_CHANGE` | `Changed details` | `Endrede opplysninger` (Norwegian) |
+| `ACCOUNT_REQUEST_KIND_COMPANY` | `Company account` | `Учетная запись компании` (Russian) |
+| `ACCOUNT_REQUEST_KIND_COMPANY_PLURAL` | `Company accounts` | `Учетные записи компаний` (Russian) |
 | `ACCOUNT_SECURITY_ADDED_ON` | `Added %s` | `Hinzugefügt am %s` (German) |
 | `ACCOUNT_SECURITY_APP_ADD_ANOTHER` | `Add another app` | `Ajouter une autre application` (French (Canada)) |
 | `ACCOUNT_SECURITY_APP_ADDED` | `Your authenticator app is set up. From now on you confirm each sign-in with a code from it.` | `Su aplicación de autenticación está configurada. A partir de ahora confirmará cada inicio de sesión con un código de la aplicación.` (Spanish) |
@@ -415,6 +419,21 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `API_KEYS_NONE` | `No API key yet.` | `Aucune clé API pour l'instant.` (French (Canada)) |
 | `API_KEYS_TITLE` | `API keys` | `API anahtarları` (Turkish) |
 | `APPROVALS_ALL_ON_PAGE` | `All approvals that wait for you, on one page` | `Todas las aprobaciones pendientes para usted, en una sola página` (Spanish) |
+| `BUYER_REFERENCE_CARD_INTRO` | `If your organisation needs a reference on its invoices - German public authorities need their Leitweg-ID - enter it here. It goes on every invoice to you.` | `Si votre organisation a besoin d'une référence sur ses factures - les administrations publiques allemandes ont besoin de leur Leitweg-ID -, saisissez-la ici. Elle figure sur chaque facture qui vous est adressée.` (French (Canada)) |
+| `BUYER_REFERENCE_CARD_TITLE` | `Buyer reference for e-invoices` | `Referencia del comprador para facturas electrónicas` (Spanish) |
+| `BUYER_REFERENCE_LABEL` | `Buyer reference (Leitweg-ID)` | `Referencia del comprador (Leitweg-ID)` (Spanish) |
+| `BUYER_REFERENCE_SAVED` | `Your buyer reference was saved.` | `Il Suo riferimento acquirente è stato salvato.` (Italian) |
+| `BUYER_REFERENCE_TOO_LONG` | `The buyer reference can have at most 255 characters.` | `La referencia del comprador puede tener como máximo 255 caracteres.` (Spanish) |
+| `BUYER_TYPE_CARD_TITLE` | `You buy as` | `Vous achetez en tant que` (French (Canada)) |
+| `BUYER_TYPE_COMPANY_NAME_MISSING` | `Enter the name of the company.` | `Inserisca la ragione sociale dell'azienda.` (Italian) |
+| `BUYER_TYPE_FIXED_ADMIN_MANAGES` | `Your company's administrator manages its name and VAT ID.` | `La ragione sociale e la partita IVA della Sua azienda sono gestite dall'amministratore dell'account aziendale.` (Italian) |
+| `BUYER_TYPE_FIXED_COMPANY` | `You buy as a company.` | `Vous achetez en tant que société.` (French (Canada)) |
+| `BUYER_TYPE_FIXED_COMPANY_ACCOUNT` | `You buy for %s (company account)` | `Ön a következő cég számára vásárol: %s (céges fiók)` (Hungarian) |
+| `BUYER_TYPE_FIXED_STORE_BUSINESSES` | `This store sells to businesses only.` | `Cette boutique vend uniquement aux professionnels.` (French) |
+| `BUYER_TYPE_FIXED_STORE_CONSUMERS` | `This store sells to private persons only.` | `Bu mağaza yalnızca bireysel müşterilere satış yapar.` (Turkish) |
+| `BUYER_TYPE_MISSING` | `Choose whether you buy as a private person or for a company.` | `Prosimy wybrać, czy kupują Państwo jako osoba prywatna, czy dla firmy.` (Polish) |
+| `BUYER_TYPE_SAVED` | `Saved. Your next orders and quotes start with this.` | `Сохранено. Ваши следующие заказы и коммерческие предложения начнутся с этой настройки.` (Russian) |
+| `BUYER_TYPE_STORE_REFUSED` | `Your choice of private person or company could not be saved. Please check it and try again.` | `Ihre Wahl zwischen Privatperson und Firma konnte nicht gespeichert werden. Bitte prüfen Sie sie und versuchen Sie es erneut.` (German) |
 | `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
 | `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
 | `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |
@@ -662,8 +681,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_STATE_OPEN` | `Open` | `Em aberto` (Portuguese (Brazil)) |
 | `COMMERCE2_QUOTE_STATE_ORDERED` | `Ordered` | `Pedido realizado` (Spanish) |
 | `COMMERCE2_QUOTE_STATE_READY` | `Ready to accept` | `Valmis hyväksyttäväksi` (Finnish) |
-| `COMMERCE2_REQUEST_TYPE_DIRECT` | `Direct customer` | `Klient bezpośredni` (Polish) |
-| `COMMERCE2_REQUEST_TYPE_DIRECT_PLURAL` | `Direct customers` | `Klienci bezpośredni` (Polish) |
 | `COMMERCE2_REQUEST_TYPE_PARTNER` | `Sales partner` | `Partenaire commercial` (French (Canada)) |
 | `COMMERCE2_STORE_ADDRESS_SAVE_FAILED` | `The address could not be saved.` | `Die Adresse konnte nicht gespeichert werden.` (German) |
 | `COMMERCE2_STORE_ADDRESS_SAVED` | `Address saved.` | `Adresa a fost salvată.` (Romanian) |
@@ -697,8 +714,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMPANY_CHANGE_NOTHING` | `Please change at least one field, or write what should change in the message.` | `Bitte ändern Sie mindestens ein Feld oder schreiben Sie in die Nachricht, was sich ändern soll.` (German) |
 | `COMPANY_CHANGE_ONE_AT_A_TIME` | `Sending another request replaces this one.` | `Yeni bir talep gönderirseniz bu talebin yerini alır.` (Turkish) |
 | `COMPANY_CHANGE_PENDING_ON` | `Change requested on %s - waiting for review` | `Modification demandée le %s - en attente de vérification` (French (Canada)) |
-| `COMPANY_CHANGE_REQUEST_TYPE` | `Company details change` | `Modification des données de l'entreprise` (French (Canada)) |
-| `COMPANY_CHANGE_REQUEST_TYPE_PLURAL` | `Company details changes` | `Modifications des données d'entreprise` (French (Canada)) |
 | `COMPANY_CHANGE_REQUESTS_EMPTY` | `No sales partner waits for a change of its company details. New requests show up here.` | `Geen enkele verkooppartner wacht op een wijziging van zijn bedrijfsgegevens. Nieuwe aanvragen verschijnen hier.` (Dutch) |
 | `COMPANY_CHANGE_REQUESTS_EMPTY_ANY` | `No company waits for a change of its details. New requests show up here.` | `Aucune entreprise n'attend de modification de ses données. Les nouvelles demandes apparaissent ici.` (French (Canada)) |
 | `COMPANY_CHANGE_SEND` | `Send the request` | `Enviar a solicitação` (Portuguese (Brazil)) |
@@ -742,7 +757,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CWH_EVT_DEAL_STAGE_CHANGED` | `A deal moved to another stage` | `Ein Deal ist in eine andere Phase gewechselt` (German) |
 | `CWH_EVT_DEAL_STAGE_CHANGED_TEXT` | `For sales partners: one of your quotes moved in your deal stages.` | `Pour les partenaires commerciaux : l'une de vos soumissions a changé d'étape dans le suivi de vos affaires.` (French (Canada)) |
 | `CWH_EVT_ORDER_CREATED` | `An order was placed` | `Eine Bestellung wurde aufgegeben` (German) |
-| `CWH_EVT_ORDER_CREATED_TEXT` | `From an accepted or approved quote.` | `Aus einem angenommenen oder freigegebenen Angebot.` (German) |
+| `CWH_EVT_ORDER_CREATED_TEXT` | `From the checkout, or from an accepted or approved quote.` | `Depuis la validation de la commande, ou à partir d'une soumission acceptée ou approuvée.` (French (Canada)) |
 | `CWH_EVT_ORDER_PAID` | `An order was paid` | `Eine Bestellung wurde bezahlt` (German) |
 | `CWH_EVT_ORDER_PAID_TEXT` | `The payment arrived, or we marked it paid.` | `De betaling is binnengekomen, of wij hebben de bestelling als betaald gemarkeerd.` (Dutch) |
 | `CWH_EVT_ORDER_STATUS_CHANGED` | `An order was confirmed, shipped, completed or cancelled` | `Eine Bestellung wurde bestätigt, versandt, abgeschlossen oder storniert` (German) |
@@ -949,6 +964,16 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `MAIL_BUTTON_DECIDE` | `Approve or decline` | `Jóváhagyás vagy elutasítás` (Hungarian) |
 | `MAIL_BUTTON_VIEW_REQUEST` | `View your request` | `Se forespørselen din` (Norwegian) |
 | `OAUTH_ORDER_LIMIT_PLACEHOLDER` | `no limit` | `aucune limite` (French (Canada)) |
+| `PRIVACY_EXPORT_FAILED` | `The download couldn't be prepared. Please try again.` | `Der Download konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.` (German) |
+| `PRIVACY_POLICY_LINK` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
+| `PRIVACY_YOURDATA_BUSY_NOTE` | `This can take a minute. The download starts by itself.` | `Cela peut prendre une minute. Le téléchargement démarre automatiquement.` (French (Canada)) |
+| `PRIVACY_YOURDATA_DELETE` | `Want us to delete your data? Please contact us. Orders and invoices are kept as long as tax law requires; everything else is anonymised.` | `Vous souhaitez que nous supprimions vos données ? Veuillez nous contacter. Les commandes et factures sont conservées aussi longtemps que la législation fiscale l’exige ; tout le reste est anonymisé.` (French) |
+| `PRIVACY_YOURDATA_DELETE_WRITE` | `To have your data deleted, write to %s.` | `Wenn Sie Ihre Daten löschen lassen möchten, schreiben Sie an %s.` (German) |
+| `PRIVACY_YOURDATA_DOWNLOAD` | `Download my data` | `Meine Daten herunterladen` (German) |
+| `PRIVACY_YOURDATA_DOWNLOADED_RECENTLY` | `You downloaded your data on %1$s. You can download it again from %2$s.` | `Vous avez téléchargé vos données le %1$s. Vous pourrez les télécharger de nouveau à partir du %2$s.` (French (Canada)) |
+| `PRIVACY_YOURDATA_PREPARING` | `Preparing…` | `Preparazione in corso…` (Italian) |
+| `PRIVACY_YOURDATA_TEXT_ALL` | `Download everything we keep about you: account, addresses, quotes, orders, uploaded files and chats with our assistant. You get one ZIP file.` | `Téléchargez tout ce que nous conservons à votre sujet : compte, adresses, devis, commandes, fichiers téléversés et clavardages avec notre assistant. Vous recevez un seul fichier ZIP.` (French (Canada)) |
+| `PRIVACY_YOURDATA_TITLE` | `Your data` | `Datele dumneavoastră` (Romanian) |
 | `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
 | `SAVE_CART_CANCEL` | `Cancel` | `Abbrechen` (German) |
 | `SAVED_CART_LEFT_OUT` | `Not in the cart:` | `Niet in de winkelwagen:` (Dutch) |

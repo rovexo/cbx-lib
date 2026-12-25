@@ -3,82 +3,60 @@ defined('CB_VALID_ENTRY') or die();
 /** @var ConfigboxViewAdminchatrecommendations $this */
 
 /*
- * The demand ledger - one of the sections under the backlog. Came over from the Conversation
- * Insights screen when that was merged into this one.
+ * The tab "What visitors asked for": the wishes the assistant wrote down while it talked, straight from the
+ * conversations - current without an analysis run.
  */
 ?>
-	<?php // The demand ledger: the RAW feed under the curated backlog above. Straight SQL over the
-	      // wish events the assistant filed mid-conversation - no analysis run, no cron, no tokens -
-	      // so it is current the moment a visitor asks for something the shop cannot do. ?>
-	<div class="cadv-panel cadv-demand">
+<p class="cbr-lead"><?php echo KText::_('RECOMMENDATIONS_DEMAND_LEAD', 'What visitors wanted and the assistant could not do, in their own words and as it happens. The analysis turns these into recommendations.');?></p>
 
-		<div class="cadv-panel-head">
-			<p class="cadv-panel-hint"><?php echo KText::_('Live from the conversations, in the visitors\' own words - each line is a real request the assistant could not fulfil. Identical gaps stack into one line with a count; the same demand phrased differently shows as separate lines here and is merged by the analysis into one recommendation. This is the raw feed - the curated version is the list of recommendations above.');?></p>
-		</div>
+<?php echo $this->sourceSwitchHtml;?>
 
-		<div class="cadv-demand-toolbar">
-			<?php foreach (array(30 => KText::_('Last 30 days'), 90 => KText::_('Last 90 days'), 0 => KText::_('All time')) as $days => $label) { ?>
-				<a class="cadv-window-option <?php echo ($this->demand['days'] === $days) ? 'cadv-window-active' : '';?>"
-				   <?php echo ($this->demand['days'] === $days) ? 'aria-current="true"' : '';?>
-				   href="<?php echo hsc($this->getScreenUrl('&section=demand&days='.$days).'#cadv-section-demand');?>"><?php echo hsc($label);?></a>
-			<?php } ?>
-			<span class="cadv-muted cadv-demand-totals">
-				<?php echo hsc(KText::sprintf('%s requests in %s conversations', (int) $this->demand['total'], (int) $this->demand['conversationCount']));?>
-			</span>
-		</div>
-
-		<?php if (!count($this->demand['categories'])) { ?>
-
-			<p class="cadv-empty"><?php echo KText::_('Nothing in this window - every request the assistant heard, it could serve.');?></p>
-
-		<?php } else { ?>
-
-			<?php foreach ($this->demand['categories'] as $category) { ?>
-
-				<div class="cadv-demand-category">
-
-					<h3 class="cadv-demand-category-title">
-						<?php echo hsc($this->getDemandCategoryLabel($category['key']));?>
-						<span class="cadv-muted">(<?php echo (int) $category['total'];?>)</span>
-					</h3>
-
-					<?php foreach ($category['groups'] as $group) { ?>
-
-						<details class="cadv-demand-item">
-
-							<summary>
-								<span class="cadv-chip <?php echo ($group['count'] > 1) ? 'cadv-hue-wish' : 'cadv-hue-neutral';?> cadv-demand-count"><?php echo hsc(KText::sprintf('asked %sx', (int) $group['count']));?></span>
-								<span class="cadv-demand-title"><?php echo hsc($group['title']);?></span>
-								<span class="cadv-demand-products cadv-muted"><?php echo hsc(implode(', ', array_keys($group['products'])));?></span>
-								<span class="cadv-act-toggle">
-									<span class="cadv-act-toggle-show"><?php echo KText::_('Details');?></span>
-									<span class="cadv-act-toggle-hide"><?php echo KText::_('Hide');?></span>
-								</span>
-							</summary>
-
-							<div class="cadv-demand-body">
-								<?php foreach ($group['quotes'] as $quote) { ?>
-									<figure class="cadv-customer-question">
-										<figcaption><?php echo KText::_('A visitor asked');?> <span class="cadv-muted">(<?php echo hsc($quote['reference']);?>)</span></figcaption>
-										<blockquote>&ldquo;<?php echo hsc($quote['text']);?>&rdquo;</blockquote>
-									</figure>
-								<?php } ?>
-								<div class="cadv-finding-refs">
-									<span class="cadv-muted"><?php echo KText::_('Conversations');?>:</span>
-									<?php foreach (array_keys($group['conversations']) as $reference) { ?>
-										<a class="cadv-reference" href="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations'.'&search='.urlencode($reference), false));?>"><?php echo hsc($reference);?></a>
-									<?php } ?>
-								</div>
-							</div>
-
-						</details>
-
-					<?php } ?>
-
-				</div>
-
-			<?php } ?>
-
+<div class="cbr-pills" role="group" aria-label="<?php echo hsc(KText::_('Period'));?>">
+	<div class="cbr-pills-list">
+		<?php foreach (array(30 => KText::_('Last 30 days'), 90 => KText::_('Last 90 days'), 0 => KText::_('All time')) as $days => $label) {
+			$isActive = ($this->demand['days'] === $days); ?>
+			<a class="cbr-pill<?php echo $isActive ? ' cbr-pill--active' : '';?>"<?php echo $isActive ? ' aria-current="true"' : '';?> href="<?php echo hsc($this->getScreenUrl(array('section' => 'demand', 'days' => $days)));?>"><?php echo hsc($label);?></a>
 		<?php } ?>
-
 	</div>
+	<span class="cbr-muted"><?php echo hsc(KText::sprintf('%s requests in %s conversations', (int) $this->demand['total'], (int) $this->demand['conversationCount']));?></span>
+</div>
+
+<div class="cbr-list" data-cbr-wishes>
+	<?php if (!count($this->demand['categories'])) { ?>
+		<div class="cbr-empty"><p class="cbr-empty-title"><?php echo KText::_('RECOMMENDATIONS_DEMAND_NONE', 'No unmet wishes in this period');?></p></div>
+	<?php } ?>
+	<?php foreach ($this->demand['categories'] as $category) { ?>
+		<section class="cbr-group">
+			<div class="cbr-group-head">
+				<h2 class="cbr-group-title"><?php echo hsc($this->getDemandCategoryLabel($category['key']));?></h2>
+				<span class="cbr-muted"><?php echo (int) $category['total'];?></span>
+			</div>
+			<?php foreach ($category['groups'] as $group) { ?>
+				<details class="cbr-wish" data-cbr-wish>
+					<summary>
+						<span class="fa fa-chevron-right cbr-chevron" aria-hidden="true"></span>
+						<span class="cbr-wish-title"><?php echo hsc($group['title']);?></span>
+						<span class="cbr-muted"><?php echo hsc(implode(', ', array_keys($group['products'])));?></span>
+						<span class="cbr-wish-count" data-cbr-asked="<?php echo (int) $group['count'];?>"><?php echo hsc(((int) $group['count'] === 1) ? KText::_('RECOMMENDATIONS_ASKED_ONCE', 'Asked once') : sprintf(KText::_('RECOMMENDATIONS_ASKED_TIMES', 'Asked %s times'), (int) $group['count']));?></span>
+					</summary>
+					<div class="cbr-wish-body">
+						<?php foreach ($group['quotes'] as $quote) { ?>
+							<figure class="cbr-quote">
+								<blockquote><?php echo hsc(sprintf(KText::_('CHAT_JOURNAL_QUOTED', '“%s”'), $quote['text']));?></blockquote>
+								<figcaption><?php echo (strpos($quote['reference'], 'AGNT-') === 0) ? KText::_('RECOMMENDATION_SAID_AGENT', 'A customer\'s AI agent') : KText::_('RECOMMENDATION_SAID_VISITOR', 'A visitor');?> · <a class="cbr-conversation" href="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations&search='.urlencode($quote['reference']), false));?>"><?php echo hsc(sprintf(KText::_('RECOMMENDATION_CONVERSATION_REF', 'Conversation %s'), $quote['reference']));?></a></figcaption>
+							</figure>
+						<?php } ?>
+						<?php $others = array_diff(array_keys($group['conversations']), array_column($group['quotes'], 'reference')); ?>
+						<?php if ($others) { ?>
+							<p class="cbr-muted cbr-conversations"><?php echo KText::_('RECOMMENDATION_ALSO_FROM', 'It also comes from these conversations:');?>
+								<?php foreach ($others as $reference) { ?>
+									<a class="cadv-reference" href="<?php echo hsc(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations&search='.urlencode($reference), false));?>"><?php echo hsc($reference);?></a>
+								<?php } ?>
+							</p>
+						<?php } ?>
+					</div>
+				</details>
+			<?php } ?>
+		</section>
+	<?php } ?>
+</div>

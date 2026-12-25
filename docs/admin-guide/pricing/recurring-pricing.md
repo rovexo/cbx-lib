@@ -31,7 +31,7 @@ total and a recurring total, and the two are tracked separately through cart and
    pricing** section — the form has it only for a product that uses recurring pricing — and enter
    the amount in **Price Recurring**:
 
-   ![The answer's Price Recurring field](img/recurring-answer.jpeg)
+   ![The answer's Price Recurring field](img/recurring-answer.webp)
 
    A **Was Price Recurring** shows a struck-through before-price for the recurring amount, just
    like Was Price does for the one-off one. The section has its own **Calculated recurring price**

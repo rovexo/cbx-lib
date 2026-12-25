@@ -9,8 +9,8 @@ description: A guided walk through every section of the Settings screen — what
 > **Audience:** store admins · **Scope:** every section of the Settings screen · **Last reviewed:** 2026-12-13
 
 **What this does** — The [Settings](README.md) screen holds the store-wide defaults and the lists a
-store sets up once. Its groups are gathered into **eight sections**, in the order an owner works
-through them: the store's basics first, then the catalog, prices, checkout, customers and partners,
+store sets up once. Its groups are gathered into **nine sections**, in the order an owner works
+through them: legal and tax first, then the store's basics, the catalog, prices, checkout, customers and partners,
 AI, the connections to other systems, and last the technical housekeeping. This article walks all of
 them, in the order they appear. Anything set here is the *default* — many of these can be overridden
 per product, customer group or sales partner.
@@ -21,7 +21,7 @@ to open it, and press **Save** at the top after changing a setting. A link from 
 dashboard's **Store setup** card, the **Settings** link above the quote list or the invitations -
 opens its group and scrolls to it.
 
-![The Settings screen with its sections folded](img/settings.jpeg)
+![The Settings screen with its sections folded](img/settings.webp)
 
 **A feature that is switched off hides its settings.** Turn off sales partners, direct customers,
 invoicing, reviews, the conversation journal, customers' AI assistants, the back-office assistant or
@@ -32,6 +32,7 @@ Nothing is lost: what you set is kept and shows again when you switch the featur
 
 | Section | Groups | What you decide there |
 |---|---|---|
+| [Legal and tax](#legal-and-tax) | The switches · Legal checkout · EU One-Stop Shop · VAT ID check · Invoicing · E-invoices · Data protection | Which legal and tax features your store uses, with what the law of your country asks; their settings. See [Turn legal and tax features on and off](../legal-and-tax/turn-legal-and-tax-features-on-and-off.md) |
 | [Store basics](#store-basics) | Languages · Time zones · Currencies, Taxes and Salutations · Countries and regions | The languages, currencies, taxes and countries of the store. Day one |
 | [Configurator and catalog](#configurator-and-catalog) | Configurator · Custom Fields · Reviews · Materials lists | How the configurator pages navigate and what the summary shows; your own extra fields |
 | [Quotes and prices](#quotes-and-prices) | Quotes · Quote and order pages | Automatic or manual pricing, quote validity, who prices (Quotes: Commerce) |
@@ -40,6 +41,16 @@ Nothing is lost: what you set is kept and shows again when you switch the featur
 | [AI assistants](#ai-assistants) | AI Configurator Assistant · Customers' AI Assistants · AI Backend Assistant | The three assistants and what they may do |
 | [Connections and tracking](#connections-and-tracking) | Connectors · Structured Data and Google Analytics · IP Geolocation tracking | Other systems, search engines, analytics |
 | [Licence and maintenance](#licence-and-maintenance) | Licence key · Maintenance · Analysis and Debugging | Rarely: your licence, data clean-up, debugging switches |
+
+## Legal and tax
+
+*What the law and your tax office ask of your store, and which of it you use.* On top: who the recommendations
+are for (your country and your answers in the setup assistant) and the disclaimer. Below: one switch per feature,
+with what the rules say for your country - *Required by law*, *Recommended*, *Your choice*, *Built in*. A feature
+that needs another one sits under it and says so while the other is off. Turning off something the law requires
+for your store asks you to confirm you checked with your adviser. Below the switches stand the settings of the
+features that are on: the legal checkout and withdrawal, the One-Stop Shop, the VAT ID check, invoicing, e-invoices
+and data protection. Details: [Turn legal and tax features on and off](../legal-and-tax/turn-legal-and-tax-features-on-and-off.md).
 
 ## Store basics
 
@@ -94,7 +105,9 @@ The two **internal names** switches only change the *back office*. Turn them on 
 big configurator — telling three questions called "Colour" apart is much easier with their
 internal names visible.
 
-The group also contains a group of its own, **Selection overview on configurator pages** - next.
+The group also contains two groups of their own: **Selection overview on configurator pages** - next - and **Links to a
+configuration**, which says whether customers can share what they configured, and for how many days a short link works. See
+[Let customers share a configuration](../products/links-to-a-configuration.md) (from CBX 4.1).
 
 ### Selection overview on configurator pages
 
@@ -102,7 +115,7 @@ A group inside **Configurator**: open Configurator first, then click this headin
 controls how detailed the live **price summary** beside the configurator is — the running
 breakdown the customer watches while choosing.
 
-![The Selection overview section](img/settings-selection-overview.jpeg)
+![The Selection overview section](img/settings-selection-overview.webp)
 
 The section itself holds the settings that apply to both overviews:
 
@@ -131,6 +144,13 @@ one-off prices — see [charge recurring prices](../pricing/recurring-pricing.md
 Turn detail up while you're testing pricing, down for a cleaner storefront. Products can also
 override the overview detail individually.
 
+### Generated product images
+
+From CBX 4.1.0. For products whose visualization is a **Generated image**: the program, or your developer's renderer, that
+makes an image or a 3D model of what the customer chose. Enter it here for all products; a product can have one of its own.
+**Make an image** tries it, **Discard all kept images** has every image made again. See
+[Show generated images and 3D models](../products/show-generated-images.md).
+
 ### Storefront pages
 
 How the pages your customers see look and behave, beside the configurator's own settings above.
@@ -145,7 +165,7 @@ How the pages your customers see look and behave, beside the configurator's own 
 CBX gives you spare fields on products, questions, assignments and answers. This group names
 them — a field stays hidden until you give it a label here.
 
-![The Custom Fields section](img/settings-custom-fields.jpeg)
+![The Custom Fields section](img/settings-custom-fields.webp)
 
 | Slots | Where they appear |
 |---|---|
@@ -202,8 +222,11 @@ once pressed). The default is **6**; **0** shows every selection everywhere.
 
 It applies wherever an item's selections are listed on screen - the quote and order pages of the
 customer area and the partner area, the quote in the back office, the cart's and the order's
-**Details**, and the order history in the customer's account. The configuration code of an item is
-never folded away.
+**Details**, and the order history in the customer's account.
+
+**Show the configuration code to customers** puts each item's [configuration code](../products/configuration-codes.md) under
+its name: in the cart, on quote and order pages, on PDFs and in e-mails. It is off by default; you see the code on quotes
+and orders either way.
 
 - **E-mails** cannot unfold anything: the order overview in an order e-mail lists the same number
   and then says "and 17 more selections". The customer's copy links to the order page in their
@@ -219,7 +242,7 @@ never folded away.
 
 The defaults every checkout starts from.
 
-![The Checkout section](img/settings-checkout.jpeg)
+![The Checkout section](img/settings-checkout.webp)
 
 | Setting | What it does |
 |---|---|
@@ -235,7 +258,7 @@ Three groups that hold lists instead of switches (**Countries and regions** sits
 they live here and not in the CBX menu. Open the group, then **Add** an entry or click one to
 open it - the entry opens in a dialog over Settings, and closing it brings you back to the list:
 
-![The Shipping section opened, with its three lists](img/settings-shipping.jpeg)
+![The Shipping section opened, with its three lists](img/settings-shipping.webp)
 
 - **Payment Methods** — one list; while Commerce is switched on, a second list, **Payment
   providers**, sits below it. See [Set up payment methods](../commerce/set-up-payment-methods.md).
@@ -386,7 +409,7 @@ Moonshot AI (Kimi) and MiniMax. Every assistant below uses the key of the provid
 choose for it. Each field has a **Check key** button and a note on where that provider processes
 your data. See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 
-![The AI providers group](img/ai-providers-keys.jpeg)
+![The AI providers group](img/ai-providers-keys.webp)
 
 ### AI Configurator Assistant
 
@@ -394,7 +417,7 @@ The chat advisor that helps visitors through the configurator. It needs the API 
 provider, entered under **AI providers** at the top of this section, before the panel appears at all.
 See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 
-![The AI Configurator Assistant section](img/settings-ai-assistant.jpeg)
+![The AI Configurator Assistant section](img/settings-ai-assistant.webp)
 
 | Setting | What it does |
 |---|---|
@@ -409,7 +432,7 @@ See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 | **Assistant may navigate the configurator** | Lets it switch pages and scroll to a question |
 | **Assistant may change the cart** | Lets it change a line's quantity, remove it, copy it or reopen it — the same things the cart's own buttons do. It always asks before removing |
 | **Messages per visitor per hour** | A lid on API spend |
-| **Keep the diagnostic journal** | Records conversations for the [Conversation Journal](../ai-assistant/README.md) |
+| **Keep the diagnostic journal** | Records conversations for the [Conversations](../ai-assistant/read-the-conversation-journal.md) |
 | **Also write the journal to a log file** | Mirrors each turn into a log file as well; off by default |
 | **Delete journalled conversations after (days)** | The journal stores what visitors typed — this is the retention limit |
 | **Analyse finished conversations** | Lets the scheduled task write the lessons-learned review |
@@ -452,18 +475,32 @@ Two related jobs, SEO markup and ecommerce tracking.
 |---|---|
 | **Show Structured Data on Shop-Pages** | Emits product structured data for search engines |
 | **Where should the system show product structured data** | Which pages carry it |
-| **Use Google Analytics Ecommerce Tracking** | Basic ecommerce tracking |
-| **Property Tracking ID** | Your GA property |
+| **Use Google Analytics Ecommerce Tracking** | Ecommerce tracking with Google Analytics 4 |
+| **Measurement ID** | The `G-` ID of your GA4 web stream (old `UA-` IDs no longer work) |
+| **Measurement Protocol API secret** | Lets the store report a purchase from the server once it is paid; without it, only the browser reports |
 | **Conversion tracking for offline payments** | When an offline payment (bank transfer, invoice) counts as a conversion |
-| **Use Google Analytics Enhanced Ecommerce Tracking** | The richer enhanced-ecommerce events |
+| **Use Google Analytics Enhanced Ecommerce Tracking** | Purchases carry their product lines |
+
+With **Wait for cookie consent** on (Data protection), nothing is sent to Google before the visitor agreed to
+statistics in your cookie banner - see *Data protection (GDPR)* and, for your web developer,
+`docs/customization/com_configbox_cookie_consent.md`.
 
 ### IP Geolocation tracking
 
-Guesses a visitor's country from their IP so the store can preselect it. Choose the
-**Geolocation Service Type** — a **local file** or the **MaxMind web service** — and, for the
-web service, enter your **MaxMind User ID** and **MaxMind licence key**.
+Guesses from the IP address where a visitor is, so the store can preselect the country (with some services also state, city
+and postal code). Choose the **Geolocation service** — MaxMind as a **database file on this server** or as a **web service**,
+**IPinfo**, **IP2Location.io** or **Cloudflare** — and fill in the settings that appear for it. **Try it** looks an address up
+before you save. How to get the account, key or file at each service:
+[Locate visitors by IP address](locate-visitors-by-ip-address.md).
 
 The service settings show while tracking is on. This only ever *preselects*; the customer can always change their country.
+
+## Data protection
+
+One group: whether Google Analytics, Google Maps and videos from other sites wait for the visitor's consent, the
+address of your privacy policy, the proxies whose visitor address CBX may believe, how long log files and the staff
+activity log are kept, and how many years orders stay untouched when a customer is anonymised. All of it is explained
+in [Data protection (GDPR)](data-protection-gdpr.md).
 
 ## Licence and maintenance
 
@@ -478,7 +515,7 @@ reporting licence problems after a domain change, this is the first place to loo
 
 How long CBX keeps data that never turned into an order.
 
-![The Maintenance section](img/settings-maintenance.jpeg)
+![The Maintenance section](img/settings-maintenance.webp)
 
 | Setting | What it does |
 |---|---|
@@ -495,7 +532,7 @@ with a visitor's data survives.
 Asset loading and profiling. These are the switches to reach for when the storefront misbehaves
 after a customization.
 
-![The Analysis and Debugging section](img/settings-debugging.jpeg)
+![The Analysis and Debugging section](img/settings-debugging.webp)
 
 | Setting | What it does |
 |---|---|

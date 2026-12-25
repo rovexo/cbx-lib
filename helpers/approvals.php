@@ -78,11 +78,111 @@ class ConfigboxApprovals {
 		self::flushCache();
 	}
 
+	/** @return bool Whether this request decides for somebody named (actAs()), not for whoever is signed in */
+	public static function isActingForSomebody() {
+		return (self::$actingUserId !== null);
+	}
+
 	/**
 	 * @return int|string The account deciding in this request: actAs()'s, else the signed-in user (0: nobody)
 	 */
 	public static function getCurrentUserId() {
 		return (self::$actingUserId !== null) ? self::$actingUserId : KenedoPlatform::p()->getUserId();
+	}
+
+	/**
+	 * Whether a decision of this request is made in the back office - the back office's screens (Account requests,
+	 * a company's or an order's page, System accesses), not the storefront's Approvals page, the REST API or somebody
+	 * acted for (actAs()). Its decider is then a back-office user: on Magento an admin user, with ids of its own.
+	 *
+	 * @return bool
+	 */
+	public static function decidesInBackOffice() {
+
+		if (self::$actingUserId !== null) {
+			return false;
+		}
+
+		try {
+			return (bool) KenedoPlatform::p()->isAdminArea();
+		}
+		catch (Throwable $e) {
+			// No area in this request (Magento's console before an area is set): not the back office.
+			return false;
+		}
+	}
+
+	/**
+	 * The id a decision of this request records as its decider: the back-office user in the back office
+	 * (ConfigboxBackOfficeAccounts::getCurrentUserId()), the website account anywhere else (getCurrentUserId()).
+	 * Stored together with decidesInBackOffice(), which says where to look the id up (getDeciderName()).
+	 *
+	 * @return int
+	 */
+	public static function getDeciderUserId() {
+		return (int) (self::decidesInBackOffice() ? ConfigboxBackOfficeAccounts::getCurrentUserId() : self::getCurrentUserId());
+	}
+
+	/**
+	 * The name of who decided: a back-office user's for a decision made in the back office, a website account's
+	 * otherwise. Decisions from before 3.8.710 carry no marker (NULL) and are looked up as website accounts.
+	 *
+	 * @param int|string    $platformUserId
+	 * @param int|bool|null $inBackOffice   The record's decided_in_back_office
+	 * @return string '' for nobody or an unknown id
+	 */
+	public static function getDeciderName($platformUserId, $inBackOffice) {
+
+		if (!(int) $platformUserId) {
+			return '';
+		}
+
+		return !empty($inBackOffice) ? ConfigboxBackOfficeAccounts::getFullName($platformUserId) : self::getUserName($platformUserId);
+	}
+
+	/**
+	 * Records where the decision of an approval was made (decided_in_back_office, for a store's approval of an agent's
+	 * order store_approval_decided_in_back_office), right after its decider's id was written. Every decision writes it,
+	 * so a request that was asked again and decided anew never keeps the earlier one's.
+	 *
+	 * @param string $type    TYPE_*
+	 * @param int    $id      The approval's id (getRow())
+	 * @param bool   $inBackOffice
+	 * @param int    $orderId For TYPE_AGENT_ORDER: the order the approval made (0 for none)
+	 */
+	public static function recordWhereDecided($type, $id, $inBackOffice, $orderId = 0) {
+
+		$tables = array(
+			self::TYPE_SALES_PARTNER   => array('#__cbx_company_user', 'decided_in_back_office'),
+			self::TYPE_DIRECT_CUSTOMER => array('#__cbx_company_user', 'decided_in_back_office'),
+			self::TYPE_COMPANY_CHANGE  => array('#__cbx_company_change_request', 'decided_in_back_office'),
+			self::TYPE_AGENT_USE       => array('#__cbx_agent_request', 'decided_in_back_office'),
+			self::TYPE_MACHINE_ACCESS  => array('#__cbx_machine_access', 'decided_in_back_office'),
+			self::TYPE_AGENT_ORDER     => array('#__cbx_quote', 'store_approval_decided_in_back_office'),
+		);
+
+		if (!isset($tables[$type])) {
+			return;
+		}
+
+		$targets = array(array($tables[$type][0], $tables[$type][1], (int) $id));
+
+		if ($type === self::TYPE_AGENT_ORDER && (int) $orderId) {
+			$targets[] = array('#__cbx_order', 'store_approval_decided_in_back_office', (int) $orderId);
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		foreach ($targets as $target) {
+
+			// Not every install has the column yet while its migrations are still running (3.8.710).
+			if (!$target[2] || ConfigboxUpdateHelper::tableFieldExists($target[0], $target[1]) == false) {
+				continue;
+			}
+
+			$db->setPreparedQuery("UPDATE `".$target[0]."` SET `".$target[1]."` = :marker WHERE `id` = :id", array('marker' => $inBackOffice ? 1 : 0, 'id' => $target[2]));
+			$db->query();
+		}
 	}
 
 	// ================================================================================================
@@ -568,7 +668,7 @@ class ConfigboxApprovals {
 				}
 				$place = trim(implode(', ', array_filter(array(
 					trim(trim((string) (isset($info['postal_code']) ? $info['postal_code'] : '')).' '.trim((string) (isset($info['city']) ? $info['city'] : ''))),
-					trim((string) (isset($info['country_code']) ? $info['country_code'] : '')),
+					empty($info['country_code']) ? '' : ConfigboxCountryHelper::getRegionLine((string) $info['country_code']),
 				))));
 				if ($place !== '') {
 					$item->facts[KText::_('APPROVALS_FACT_PLACE', 'Where')] = $place;
@@ -668,6 +768,47 @@ class ConfigboxApprovals {
 	}
 
 	/**
+	 * How long somebody has been waiting, in days: "today", "yesterday", "9 days ago".
+	 *
+	 * @param string $datetime UTC, as stored
+	 * @return string
+	 */
+	public static function getAgo($datetime) {
+
+		$then = DateTime::createFromFormat('!Y-m-d', KenedoTimeHelper::getFormattedOnly($datetime, 'Y-m-d'));
+		$today = DateTime::createFromFormat('!Y-m-d', KenedoTimeHelper::getFormattedOnly('now', 'Y-m-d'));
+
+		if (!$then || !$today) {
+			return '';
+		}
+
+		$days = (int) $then->diff($today)->format('%r%a');
+
+		if ($days <= 0) {
+			return KText::_('APPROVALS_AGO_TODAY', 'today');
+		}
+
+		return ($days === 1) ? KText::_('APPROVALS_AGO_YESTERDAY', 'yesterday') : sprintf(KText::_('APPROVALS_AGO_DAYS', '%s days ago'), $days);
+	}
+
+	/**
+	 * One of the store's companies that sounds like the one a person named: "Your sales partner SP-1001 in Linz.
+	 * The name is alike."
+	 *
+	 * @param object $company   From findSimilar(): partner_code (sales partners), city
+	 * @param bool   $isPartner
+	 * @return string
+	 */
+	public static function describeSimilarCompany($company, $isPartner) {
+
+		$code = ($isPartner && isset($company->partner_code)) ? trim((string) $company->partner_code) : '';
+		$what = trim(($isPartner ? KText::_('APPROVALS_SIMILAR_PARTNER', 'Your sales partner') : KText::_('APPROVALS_SIMILAR_COMPANY', 'Your customer')).' '.$code);
+		$city = trim((string) $company->city);
+
+		return (($city !== '') ? sprintf(KText::_('APPROVALS_SIMILAR_IN', '%1$s in %2$s.'), $what, $city) : $what.'.').' '.KText::_('APPROVALS_SIMILAR_NAME', 'The name is alike.');
+	}
+
+	/**
 	 * @param mixed  $amount
 	 * @param string $currency
 	 * @return string The store's money format (symbol, the language's marks): "€ 15,000.00", "15.000,00 €"
@@ -751,6 +892,8 @@ class ConfigboxApprovals {
 
 		$userId = 0;
 		$partyId = 0;
+		// NULL before 3.8.710: a website account, as it was looked up then
+		$inBackOffice = isset($row->decided_in_back_office) ? $row->decided_in_back_office : null;
 
 		switch ($type) {
 
@@ -788,6 +931,7 @@ class ConfigboxApprovals {
 				$state->outcome = ((string) $row->store_approval_status === ConfigboxAgentAccess::STORE_DECLINED) ? 'declined' : 'approved';
 				$state->decidedAt = (string) $row->store_approval_decided_at;
 				$userId = (int) $row->store_approval_decided_by_user_id;
+				$inBackOffice = isset($row->store_approval_decided_in_back_office) ? $row->store_approval_decided_in_back_office : null;
 				break;
 
 			case self::TYPE_PRICE_RELEASE:
@@ -796,6 +940,12 @@ class ConfigboxApprovals {
 				$state->outcome = $declined ? 'declined' : 'approved';
 				$state->decidedAt = $declined ? (string) $row->declined_at : (string) $row->released_at;
 				$userId = $declined ? (int) $row->declined_by_user_id : (int) $row->released_by_user_id;
+				$inBackOffice = null;
+				if (!$state->pending && !$declined && !empty($row->released_in_back_office)) {
+					// Released by a back-office user (Magento's admin): named among those, not among the customers
+					$state->decidedBy = ConfigboxQuotePricing::getReleaserName($row);
+					return $state;
+				}
 				break;
 
 			case self::TYPE_COMPANY_ORDER:
@@ -812,7 +962,7 @@ class ConfigboxApprovals {
 			return $state;
 		}
 
-		$state->decidedBy = $partyId ? self::getPartyName($partyId) : self::getUserName($userId);
+		$state->decidedBy = $partyId ? self::getPartyName($partyId) : self::getDeciderName($userId, $inBackOffice);
 
 		return $state;
 	}
@@ -972,7 +1122,9 @@ class ConfigboxApprovals {
 	 */
 	protected static function runDecision($type, $row, $approve, $note, array $options) {
 
-		$userId = (int) self::getCurrentUserId();
+		// In the back office the back-office user decides (on Magento an admin user, not the storefront's customer)
+		$inBackOffice = self::decidesInBackOffice();
+		$userId = self::getDeciderUserId();
 		$result = array('approved' => $approve, 'orderId' => 0, 'companyId' => 0, 'record' => null);
 		$option = function($name, $default = '') use ($options) {
 			return isset($options[$name]) ? $options[$name] : $default;
@@ -987,7 +1139,11 @@ class ConfigboxApprovals {
 					break;
 				}
 
-				if ($option('mode') === 'new') {
+				if ($option('mode') === 'new' && is_object($option('company_data'))) {
+					// The whole company form was filled in (ConfigboxCompanyFromRequest).
+					$partnerId = ConfigboxCompanyFromRequest::create($type, $row, $option('company_data'));
+				}
+				elseif ($option('mode') === 'new') {
 					$partner = ConfigboxCommerce2Partner::createPartnerForEmployee((int) $row->id, (string) $option('company_name'), (int) $option('regional_sales_manager_id', 0));
 					$partnerId = (int) $partner->id;
 				}
@@ -1013,7 +1169,11 @@ class ConfigboxApprovals {
 					break;
 				}
 
-				if ($option('mode') === 'new') {
+				if ($option('mode') === 'new' && is_object($option('company_data'))) {
+					$companyId = ConfigboxCompanyFromRequest::create($type, $row, $option('company_data'));
+				}
+				elseif ($option('mode') === 'new') {
+					ConfigboxCompanyFromRequest::assertPersonIsFree($type, $row);
 					$company = ConfigboxCommerce2CustomerArea::createCompanyForRequest((int) $row->id, (string) $option('company_name'), (int) $option('customer_group_id', 0));
 					$companyId = (int) $company->id;
 				}
@@ -1058,6 +1218,9 @@ class ConfigboxApprovals {
 				break;
 
 			case self::TYPE_PRICE_RELEASE:
+				// A release records the back-office user itself (Commerce2QuoteService::release(): released_in_back_office,
+				// from no website account); it gets the website account as before.
+				$userId = (int) self::getCurrentUserId();
 				if ($approve) {
 					$validUntil = trim((string) $option('valid_until'));
 					$result['record'] = Commerce2QuoteService::release((int) $row->id, (array) $option('unit_prices', array()), ($validUntil !== '') ? $validUntil : null, $userId, (string) $option('reason', 'approvals'));
@@ -1076,6 +1239,10 @@ class ConfigboxApprovals {
 				$result['orderId'] = (int) ConfigboxCommerce2Mandate::decide((int) $row->id, $partyId, $approve, $note, !empty($options['via_connection']));
 				break;
 		}
+
+		// Where it was decided, for the decider's name (getState()). A price release records its own
+		// (released_in_back_office); a company's order is decided by a party.
+		self::recordWhereDecided($type, (int) $row->id, $inBackOffice, (int) $result['orderId']);
 
 		return $result;
 	}
@@ -1174,14 +1341,18 @@ class ConfigboxApprovals {
 			$who = function($column) use ($mine, $userId) {
 				return $mine ? ' AND '.$column.' = '.(int) $userId : '';
 			};
+			// Where it was decided (3.8.710; the release's since 3.8.570): NULL where the column is not there yet
+			$where = function($table, $column) {
+				return ConfigboxUpdateHelper::tableFieldExists($table, $column) ? '`'.$column.'`' : 'NULL';
+			};
 
 			$queries = array(
-				array("SELECT 'request' AS `kind`, `id`, `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider` FROM `#__cbx_company_user` WHERE `decided_at` IS NOT NULL AND `status` IN ('approved', 'rejected')".$who('`decided_by_user_id`'), '#__cbx_company_user', 'decided_at'),
-				array("SELECT 'change' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider` FROM `#__cbx_company_change_request` WHERE `decided_at` IS NOT NULL AND `status` IN ('applied', 'declined')".$who('`decided_by_user_id`'), '#__cbx_company_change_request', 'decided_at'),
-				array("SELECT 'agent' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider` FROM `#__cbx_agent_request` WHERE `decided_at` IS NOT NULL".$who('`decided_by_user_id`'), '#__cbx_agent_request', 'decided_at'),
-				array("SELECT 'agent_order' AS `kind`, `id`, '' AS `request_type`, `store_approval_status` AS `status`, `store_approval_decided_at` AS `decided_at`, `store_approval_decided_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `store_approval_decided_at` IS NOT NULL".$who('`store_approval_decided_by_user_id`'), '#__cbx_quote', 'store_approval_decided_at'),
-				array("SELECT 'decline' AS `kind`, `id`, '' AS `request_type`, `status`, `declined_at` AS `decided_at`, `declined_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `declined_at` IS NOT NULL AND `status` = '".Commerce2QuoteService::DECLINE_FINAL."'".$who('`declined_by_user_id`'), '#__cbx_quote', 'declined_at'),
-				array("SELECT 'release' AS `kind`, `id`, '' AS `request_type`, 'approved' AS `status`, `released_at` AS `decided_at`, `released_by_user_id` AS `decider` FROM `#__cbx_quote` WHERE `released_at` IS NOT NULL AND `status` <> '".Commerce2QuoteService::DECLINE_FINAL."'".$who('`released_by_user_id`'), '#__cbx_quote', 'released_at'),
+				array("SELECT 'request' AS `kind`, `id`, `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider`, ".$where('#__cbx_company_user', 'decided_in_back_office')." AS `in_back_office` FROM `#__cbx_company_user` WHERE `decided_at` IS NOT NULL AND `status` IN ('approved', 'rejected')".$who('`decided_by_user_id`'), '#__cbx_company_user', 'decided_at'),
+				array("SELECT 'change' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider`, ".$where('#__cbx_company_change_request', 'decided_in_back_office')." AS `in_back_office` FROM `#__cbx_company_change_request` WHERE `decided_at` IS NOT NULL AND `status` IN ('applied', 'declined')".$who('`decided_by_user_id`'), '#__cbx_company_change_request', 'decided_at'),
+				array("SELECT 'agent' AS `kind`, `id`, '' AS `request_type`, `status`, `decided_at`, `decided_by_user_id` AS `decider`, ".$where('#__cbx_agent_request', 'decided_in_back_office')." AS `in_back_office` FROM `#__cbx_agent_request` WHERE `decided_at` IS NOT NULL".$who('`decided_by_user_id`'), '#__cbx_agent_request', 'decided_at'),
+				array("SELECT 'agent_order' AS `kind`, `id`, '' AS `request_type`, `store_approval_status` AS `status`, `store_approval_decided_at` AS `decided_at`, `store_approval_decided_by_user_id` AS `decider`, ".$where('#__cbx_quote', 'store_approval_decided_in_back_office')." AS `in_back_office` FROM `#__cbx_quote` WHERE `store_approval_decided_at` IS NOT NULL".$who('`store_approval_decided_by_user_id`'), '#__cbx_quote', 'store_approval_decided_at'),
+				array("SELECT 'decline' AS `kind`, `id`, '' AS `request_type`, `status`, `declined_at` AS `decided_at`, `declined_by_user_id` AS `decider`, NULL AS `in_back_office` FROM `#__cbx_quote` WHERE `declined_at` IS NOT NULL AND `status` IN ('".Commerce2QuoteService::DECLINE_FINAL."', '".Commerce2QuoteService::DECLINE_RETURN."')".$who('`declined_by_user_id`'), '#__cbx_quote', 'declined_at'),
+				array("SELECT 'release' AS `kind`, `id`, '' AS `request_type`, 'approved' AS `status`, `released_at` AS `decided_at`, `released_by_user_id` AS `decider`, ".$where('#__cbx_quote', 'released_in_back_office')." AS `in_back_office` FROM `#__cbx_quote` WHERE `released_at` IS NOT NULL AND `status` <> '".Commerce2QuoteService::DECLINE_FINAL."'".$who('IF(`released_in_back_office` = 1, 0, `released_by_user_id`)'), '#__cbx_quote', 'released_at'),
 			);
 
 			foreach ($queries as $query) {
@@ -1227,7 +1398,7 @@ class ConfigboxApprovals {
 	}
 
 	/**
-	 * @param object  $row   kind, id, request_type, status, decided_at, decider
+	 * @param object  $row   kind, id, request_type, status, decided_at, decider, in_back_office (whether decider is a back-office user)
 	 * @param array[] $types getTypes()
 	 * @return object|null
 	 */
@@ -1249,9 +1420,9 @@ class ConfigboxApprovals {
 		$entry->typeLabel = isset($types[$type]) ? $types[$type]['label'] : $type;
 		$entry->title = $item->title;
 		$entry->subtitle = $item->subtitle;
-		$entry->outcome = in_array((string) $row->status, array('rejected', 'declined'), true) ? 'declined' : 'approved';
+		$entry->outcome = in_array((string) $row->status, array('rejected', 'declined'), true) ? 'declined' : (((string) $row->status === Commerce2QuoteService::DECLINE_RETURN) ? 'returned' : 'approved');
 		$entry->decidedAt = (string) $row->decided_at;
-		$entry->decidedBy = ($row->kind === 'company_order') ? self::getPartyName((int) $row->decider) : self::getUserName((int) $row->decider);
+		$entry->decidedBy = ($row->kind === 'company_order') ? self::getPartyName((int) $row->decider) : self::getDeciderName((int) $row->decider, isset($row->in_back_office) ? $row->in_back_office : null);
 
 		$links = self::getRecordLinks($type, $record);
 		$entry->link = $links['link'];

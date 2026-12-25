@@ -1,0 +1,103 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/customer.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a customer list (GET /v1/customer) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "agent_use": {
+            "default": "inherit",
+            "description": "AI agent use — The customer's own level in the decision whether an AI agent (a connected assistant, a machine client, a PunchOut account) may act for them: `inherit` - as the levels above say (the store setting for the customer's kind `agent_access_personal` / `agent_access_company` / `agent_access_partners`, then the customer group's `agent_access`, then the company's or sales partner's `agent_access`); `everyone` - allowed; `on_request` - not until a request is approved; `none` - not allowed. The most specific level that is not `inherit` decides. Before 3.8.95 the values were `default`, `enabled` and `blocked`; they are still accepted and read as `inherit`, `everyone` and `none`. Takes effect on the agent's next call; connections are not ended.",
+            "enum": [
+                "",
+                "everyone",
+                "inherit",
+                "none",
+                "on_request"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "billing_company_name": {
+            "default": "",
+            "description": "Billing company — Company name on the invoice.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "billing_email": {
+            "default": "",
+            "description": "Billing email — Contact email for invoicing.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "billing_first_name": {
+            "default": "",
+            "description": "Billing first name — First name on the invoice.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "billing_last_name": {
+            "default": "",
+            "description": "Billing last name — Last name on the invoice.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "billing_phone": {
+            "default": "",
+            "description": "Billing phone — Contact phone for invoicing. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "phone"
+        },
+        "group_id": {
+            "description": "Customer group — Group deciding which price overrides and payment methods apply to this customer.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer-group",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
+            }
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        }
+    },
+    "required": [
+        "agent_use",
+        "billing_company_name",
+        "billing_email",
+        "billing_first_name",
+        "billing_last_name",
+        "billing_phone",
+        "group_id",
+        "id"
+    ],
+    "title": "customer list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "customer",
+        "primaryKey": "id"
+    }
+}

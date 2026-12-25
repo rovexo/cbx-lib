@@ -206,10 +206,12 @@ class ConfigboxProductTransferJobHelper {
 	 * @param string $mode
 	 * @param int[]  $productIds Source product IDs, in the order they should be imported
 	 * @param array  $resolvedReferences From validation
+	 * @param array  $reassignIds From validation
+	 * @param bool   $isHidden Keep the products hidden, as work in progress of the product builder
 	 * @return string The token
 	 * @throws KenedoSystemException
 	 */
-	public static function create($packagePath, $filesDir, $packageName, $mode, array $productIds, array $resolvedReferences, array $reassignIds = array()) {
+	public static function create($packagePath, $filesDir, $packageName, $mode, array $productIds, array $resolvedReferences, array $reassignIds = array(), $isHidden = false) {
 
 		$db = KenedoPlatform::getDb();
 
@@ -229,6 +231,7 @@ class ConfigboxProductTransferJobHelper {
 		// The operator's answer to "these IDs belong to other products - renumber those records?", kept
 		// with the job because the import spans requests and the client must not get to re-decide it.
 		$job->reassign_ids = json_encode($reassignIds);
+		$job->is_hidden = $isHidden ? 1 : 0;
 		$job->results = json_encode(array());
 		$job->error = NULL;
 		// UTC, via gmdate, for created/modified and for the cleanup cutoff alike. These are machine
@@ -326,13 +329,12 @@ class ConfigboxProductTransferJobHelper {
 
 			$package = ConfigboxProductTransferHelper::readProductPackage($job->package_path, $productId);
 
-			$result = ConfigboxProductTransferImportHelper::importProduct(
-				$package,
-				$job->files_dir,
-				$job->mode,
-				json_decode($job->resolved_references, true) ?: array(),
-				json_decode($job->reassign_ids ?? '', true) ?: array()
-			);
+			$resolvedReferences = json_decode($job->resolved_references, true) ?: array();
+			$reassignIds = json_decode($job->reassign_ids ?? '', true) ?: array();
+
+			$result = !empty($job->is_hidden)
+				? ConfigboxBuilderImport::importProduct($package, $job->files_dir, $job->mode, $resolvedReferences, $reassignIds, (int) $job->user_id)
+				: ConfigboxProductTransferImportHelper::importProduct($package, $job->files_dir, $job->mode, $resolvedReferences, $reassignIds);
 
 			$doneIds = json_decode($job->done_ids, true) ?: array();
 			$doneIds[] = $productId;
@@ -343,6 +345,9 @@ class ConfigboxProductTransferJobHelper {
 				'productId'       => $result['productId'],
 				'label'           => trim($package['title'].' '.($package['sku'] !== '' ? '('.$package['sku'].')' : '')),
 				'pruned'          => $result['pruned'],
+				// What became of its tax class ('' when it came with one) - the screen shows it under the product
+				'taxNote'         => (string) ($result['taxClass']['note'] ?? ''),
+				'taxState'        => (string) ($result['taxClass']['state'] ?? ''),
 			);
 
 			self::update($job->id, array(
@@ -499,6 +504,7 @@ class ConfigboxProductTransferJobHelper {
 			'token'     => $job->token,
 			'state'     => $job->state,
 			'mode'      => $job->mode,
+			'isHidden'  => !empty($job->is_hidden),
 			'finished'  => ($job->state === self::STATE_DONE || $job->state === self::STATE_FAILED),
 			'failed'    => ($job->state === self::STATE_FAILED),
 			'total'     => count($all),
@@ -628,7 +634,7 @@ class ConfigboxProductTransferJobHelper {
 	 * @param string $dir
 	 * @return void
 	 */
-	protected static function removeDirectory($dir) {
+	public static function removeDirectory($dir) {
 
 		$items = @scandir($dir);
 

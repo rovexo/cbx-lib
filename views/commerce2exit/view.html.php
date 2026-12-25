@@ -49,6 +49,8 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 	public $isGuest = false;
 	/** @var string a visitor's "Your details" (views/commerce2guestdetails), '' for somebody signed in */
 	public $guestDetailsHtml = '';
+	/** @var string the forms of the sign-in in "Your details", printed after the request's form (views/commerce2guestdetails part 'signinforms') */
+	public $guestSignInFormsHtml = '';
 	/** @var string[] what a visitor typed before the page sent them back, field => value */
 	public $keptEntries = array();
 
@@ -139,17 +141,54 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		return KText::_('COMMERCE2_STORE_EXIT_TITLE');
 	}
 
+	/** @var object|null "I'm buying as" (ConfigboxBuyerType::resolve()) for the buyer's own request - part 'buyertype' */
+	public $buyer = null;
+
+	/**
+	 * The block "I'm buying as" (ConfigboxViewCommerce2Buyertype) for the quote request's part 'buyertype'.
+	 *
+	 * @return string HTML
+	 */
+	public function getBuyerTypeHtml() {
+		if (!$this->buyer) {
+			return '';
+		}
+		$view = KenedoView::getView('ConfigboxViewCommerce2Buyertype');
+		$view->buyer = $this->buyer;
+		$view->context = 'quote_request';
+		$view->idPrefix = 'quote_buyer';
+		$view->showKnown = (!$this->buyer->fixed && $this->buyer->stored->type !== '');
+		$view->startOpen = false;
+		$view->prepareTemplateVars();
+		return $view->getViewOutput();
+	}
+
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-exit.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/buyertype.css';
 		// A visitor can open the sign-in on the page
 		if (KenedoPlatform::p()->isLoggedIn() == false) {
 			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
 		}
 		return $urls;
+	}
+
+	/** The request of a quote has begun; for a sales partner's person ordering for a customer, the checkout has. */
+	function getTrackingData() {
+		if (!$this->hasItems) {
+			return array();
+		}
+		$name = ($this->way === ConfigboxStepAddresses::WAY_CHECKOUT || !$this->mayQuote) ? 'begin_checkout' : 'quote_request_start';
+		return array('events' => array(array(
+			'name' => $name,
+			'params' => ConfigboxTracking::getCartParams($this->cart),
+			// Reloading the page, or going on to the checkout, starts nothing new
+			'once' => $name.'-cart-'.(int) $this->cartId,
+		)));
 	}
 
 	function getJsInitCallsOnce() {
@@ -233,6 +272,11 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 		// by its address, not by the session that priced the cart. Only where this customer sees prices: not
 		// on request, not with a line whose prices are hidden (projectCart() leaves its totals out then) - a
 		// group that may see prices but not check out still sees them.
+		// "I'm buying as" (ConfigboxBuyerType, part 'buyertype' of the request's card): the figures follow it
+		$buyerTypeView = KenedoView::getView('ConfigboxViewCommerce2Checkout');
+		$buyerTypeView->prepareBuyerType((int) $this->authorPartyId);
+		$this->buyer = $buyerTypeView->buyer;
+
 		if ($this->hasItems) {
 			$count = count($this->cart->positions);
 			$this->countText = $count.' '.(($count === 1) ? KText::_('COMMERCE2_CHECKOUT_ITEM') : KText::_('COMMERCE2_CHECKOUT_ITEMS'));
@@ -241,6 +285,7 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 			$summary->cart = $this->cart;
 			$summary->hasItems = true;
 			$summary->showLineDetails = true;
+			$summary->prepareBuyerType((int) $this->authorPartyId);
 			if (isset($projected['totals'])) {
 				$summary->prepareSummaryVars($this->cartId, $this->authorPartyId, $this->defaultBillingAddressId, $this->defaultShippingAddressId);
 				$this->summaryHtml = $summary->getViewOutput('summary');
@@ -276,7 +321,10 @@ class ConfigboxViewCommerce2Exit extends KenedoView {
 			$details->returnLink = ConfigboxStepAddresses::getExitLink($this->cartId, $this->way);
 			$details->entries = $this->keptEntries;
 			$details->prepareTemplateVars();
+			// The company is asked with "I'm buying as" (part 'buyertype')
+			$details->asksCompany = false;
 			$this->guestDetailsHtml = $details->getViewOutput();
+			$this->guestSignInFormsHtml = $details->getSignInFormsHtml();
 		}
 
 		// Agent extras: the customer picker + the currently-bound customer.

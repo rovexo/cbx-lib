@@ -55,6 +55,9 @@ class ConfigboxViewAdminorder extends KenedoView {
 	 */
 	public $orderRecord;
 
+	/** @var string The VAT ID check panel (ConfigboxViewAdminvatidcheck), '' for an order without a VAT ID */
+	public $vatIdCheckHtml = '';
+
 	/**
 	 * @var string HTML for the order record
 	 * @see ConfigboxViewRecord
@@ -195,6 +198,9 @@ class ConfigboxViewAdminorder extends KenedoView {
 				$this->materialsPushSources[] = array('id' => $source['id'], 'title' => $source['title']);
 			}
 		}
+
+		// The VAT ID check the order was taxed with (part vatidcheck)
+		$this->vatIdCheckHtml = KenedoView::getView('ConfigboxViewAdminvatidcheck')->setDocument('classic', (int) $this->orderRecord->id)->getViewOutput('default');
 
 		$this->showInvoicingBox = CbSettings::getInstance()->get('enable_invoicing');
 		$this->invoiceGenerationMode = CbSettings::getInstance()->get('invoice_generation');

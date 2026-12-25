@@ -135,6 +135,62 @@
 	margin-bottom:0;
 }
 
+/* ---- Admonitions (":::note Title … :::" in the guide's Markdown, see ConfigboxHelpHelper::renderAdmonition()) ---
+ * One box, coloured per type through two tokens a customization can set on the type's class:
+ * --cb-help-admonition-accent (the edge) and --cb-help-admonition-bg (the fill). */
+
+.cb-help-admonition {
+	--cb-help-admonition-accent:var(--cb-brand);
+	--cb-help-admonition-bg:var(--cb-help-tint);
+}
+
+.cb-help-admonition--tip {
+	--cb-help-admonition-accent:var(--cb-success-text);
+	--cb-help-admonition-bg:var(--cb-success-bg);
+}
+
+.cb-help-admonition--info {
+	--cb-help-admonition-accent:var(--cb-info);
+	--cb-help-admonition-bg:var(--cb-info-bg);
+}
+
+.cb-help-admonition--warning {
+	--cb-help-admonition-accent:var(--cb-warning-text);
+	--cb-help-admonition-bg:var(--cb-warning-bg);
+}
+
+.cb-help-admonition--danger {
+	--cb-help-admonition-accent:var(--cb-danger-text);
+	--cb-help-admonition-bg:var(--cb-danger-bg);
+}
+
+.cb-help-article .cb-help-admonition {
+	background:var(--cb-help-admonition-bg);
+	border-left:3px solid var(--cb-help-admonition-accent);
+	border-radius:0 var(--cb-help-radius-sm) var(--cb-help-radius-sm) 0;
+	padding:10px 14px;
+	margin:0 0 14px;
+	color:var(--cb-text);
+}
+
+.cb-help-article .cb-help-admonition-title {
+	font-size:var(--cb-help-fs-ui);
+	line-height:var(--cb-help-lh-tight);
+	font-weight:600;
+	color:var(--cb-text-strong);
+	margin-bottom:6px;
+}
+
+.cb-help-article .cb-help-admonition p,
+.cb-help-article .cb-help-admonition ul,
+.cb-help-article .cb-help-admonition ol {
+	margin-bottom:6px;
+}
+
+.cb-help-article .cb-help-admonition > :last-child {
+	margin-bottom:0;
+}
+
 /* ---- Lists ---------------------------------------------------------------------------------- */
 
 .cb-help-article ul {
@@ -261,7 +317,7 @@
 
 .cb-help-lightbox {
 	position:fixed;
-	inset:0;
+	inset:var(--cb-host-top, 0px) 0 0;
 	z-index:1060;
 	display:none;
 	align-items:center;
@@ -277,7 +333,7 @@
 
 .cb-help-lightbox-img {
 	max-width:min(1400px, 96vw);
-	max-height:92vh;
+	max-height:calc(92vh - var(--cb-host-top, 0px));
 	border-radius:var(--cb-help-radius);
 	background:var(--cb-surface);
 }
@@ -854,6 +910,16 @@
 
 @container cbhelp (max-width: 640px) {
 
+	/* Narrow (the assistant panel is open beside it): the search goes under the title, which stays whole */
+	.view-adminhelp .cb-help-header {
+		flex-wrap:wrap;
+		padding:14px 18px;
+	}
+
+	.view-adminhelp .cb-help-search {
+		flex:1 1 100%;
+	}
+
 	.view-adminhelp .cb-help-columns {
 		flex-direction:column;
 	}
@@ -902,8 +968,8 @@
 	flex-direction:column;
 	align-items:center;
 	gap:5px;
-	background:var(--cb-brand);
-	color:var(--cb-brand-contrast);
+	background:var(--cb-edge-bg);
+	color:var(--cb-edge-text);
 	border:none;
 	border-radius:var(--cb-help-radius) 0 0 var(--cb-help-radius);
 	padding:12px 8px;
@@ -929,14 +995,17 @@
 	letter-spacing:0.04em;
 }
 
+/* --cb-host-top: the height of a bar the host keeps fixed over the top of the window (WordPress's toolbar), set by the
+ * host skin (assets/css/hosts/). The drawer starts below it, or the bar would cover its header and close button. */
 .cb-help-drawer-body {
 	position:fixed;
-	top:0;
+	top:var(--cb-host-top, 0px);
 	bottom:0;
 	right:0;
 	z-index:1030;
 	width:420px;
-	max-width:92vw;
+	/* %, not vw: a fixed box's % is the window without its scrollbar, vw includes it (Magento: past the edge) */
+	max-width:92%;
 	background:var(--cb-surface);
 	border-left:1px solid var(--cb-border);
 	transform:translateX(100%);
@@ -951,6 +1020,11 @@
 		transition:none;
 	}
 
+}
+
+/* A drawer the user left open is back at once on the next page; only a click slides it (help.js) */
+.cb-help-drawer-restoring .cb-help-drawer-body {
+	transition:none;
 }
 
 /* The shadow belongs to the open drawer: closed it lies beside the page, and its shadow fell onto the page's edge */

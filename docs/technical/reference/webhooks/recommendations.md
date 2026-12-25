@@ -2,66 +2,101 @@
 
 # Webhook events: Recommendations
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`recommendation.created`](#recommendation-created) | A recommendation was added |
+| [`recommendation.assigned`](#recommendation-assigned) | A recommendation was handed to somebody |
+| [`recommendation.status_changed`](#recommendation-status-changed) | The status of a recommendation changed |
 
 <a id="recommendation-created"></a>
 
 ## `recommendation.created`
 
-**A recommendation was added.** Written by somebody at the store. Those of the conversation analysis come in its runs and fire no event.
+Somebody at the store wrote a recommendation by hand - a piece of work the conversations with the AI assistant point to.
+
+**When it fires**
+
+- The back office: **Recommendations**, add one.
+- The MCP tool `cbx_change_recommendation` with `change` `create`.
+- The REST API: `POST /cbx-api/v1/chat-recommendation`, and the MCP entity tools.
+
+**When it does not fire**
+
+- Recommendations the conversation analysis opens by itself - they come in its runs, and no event is sent for them.
+
+**What it is good for.** Put the work the AI assistant's conversations turned up into a ticket system (Jira, Linear, a Trello board), a team chat or a task list, and keep it in step there.
 
 | | |
 |---|---|
-| Carries | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /v1/chat-recommendation/{id}` returns it |
+| Record (`resource`) | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /cbx-api/v1/chat-recommendation/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/chat-recommendation/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | none |
+| `context` | `by` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-chat-recommendation.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `by` | string | Who did it: the back-office user's name, `API` for a write with an API key, or empty for the console or a scheduled job. |
+
+**Related events**
+
+- [`recommendation.assigned`](recommendations.md#recommendation-assigned) - In the back office and with `cbx_change_recommendation`, a new recommendation with somebody assigned sends `recommendation.assigned` first, then this one.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-chat-recommendation.md) shows it whole):
 
 ```json
 {
     "event": "recommendation.created",
-    "id": "recommendation.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "recommendation.created:145:created:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "chat-recommendation",
-    "resourceId": 42,
+    "resourceId": 145,
     "resource": {
-        "assigned_to_id": 42,
+        "assigned_to_id": null,
         "assigned_to_name": "",
         "blocks_purchase": "0",
-        "body": "body",
-        "created_at": "created_at",
-        "created_by_id": 42,
-        "created_by_name": "",
-        "customer_question": "customer_question",
-        "deadline": "deadline",
-        "dev_brief": "dev_brief",
-        "effect": "0",
-        "effort": "0",
-        "evidence_notes": "evidence_notes",
-        "first_seen_at": "first_seen_at",
-        "fix_complexity": "fix_complexity",
-        "id": "0",
-        "last_evidenced_at": "last_evidenced_at",
-        "last_reminded_at": "last_reminded_at",
-        "occurrences": "1",
-        "ratio": "0",
-        "reopened_at": "reopened_at",
-        "root_cause": "root_cause",
-        "severity": "severity",
+        "body": "Visitors ask whether the 40 mm beech top carries an engine block. The product page gives no load figures.",
+        "created_at": "2026-11-24 09:15:02",
+        "created_by_id": 4,
+        "created_by_name": "Sam Seller",
+        "customer_question": "How much weight can the beech top take?",
+        "deadline": null,
+        "dev_brief": null,
+        "effect": 3,
+        "effort": 1,
+        "evidence_notes": null,
+        "first_seen_at": "2026-11-18 14:20:32",
+        "fix_complexity": "catalog-content",
+        "id": 145,
+        "last_evidenced_at": "2026-11-24 08:13:02",
+        "last_reminded_at": null,
+        "occurrences": 4,
+        "ratio": 3,
+        "reopened_at": null,
+        "root_cause": "missing-catalog-specs",
+        "severity": "medium",
         "stakeholder": "catalog",
         "status": "open",
-        "status_changed_at": "status_changed_at",
-        "status_note": "status_note",
-        "status_source": "status_source",
-        "tag": "tag",
-        "title": "title",
-        "updated_at": "updated_at",
-        "vendor_review": "",
-        "vendor_reviewed_at": "vendor_reviewed_at",
+        "status_changed_at": "2026-11-24 09:15:02",
+        "status_note": null,
+        "status_source": "manual",
+        "tag": "catalog",
+        "title": "Say which worktop thickness carries how much load",
+        "updated_at": "2026-11-24 09:15:02",
+        "vendor_review": null,
+        "vendor_reviewed_at": null,
         "vendor_reviewed_by_name": ""
+    },
+    "context": {
+        "by": "Sam Seller"
     }
 }
 ```
@@ -70,60 +105,97 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `recommendation.assigned`
 
-**A recommendation was handed to somebody.** Its assignee changed; who did it is in the context.
+A recommendation was handed to somebody, or its assignment was cleared.
+
+**When it fires**
+
+- The back office: **Recommendations**, assign one.
+- The MCP tool `cbx_change_recommendation` with `change` `assign` (or `create` with an assignee).
+
+**When it does not fire**
+
+- Assigning it to the person who has it already, or only changing its deadline.
+- Changing `assigned_to_id` through the REST API or the MCP entity tools.
+
+**What it is good for.** Put the work the AI assistant's conversations turned up into a ticket system (Jira, Linear, a Trello board), a team chat or a task list, and keep it in step there. Notify the new assignee in the tool they work in.
 
 | | |
 |---|---|
-| Carries | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /v1/chat-recommendation/{id}` returns it |
+| Record (`resource`) | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /cbx-api/v1/chat-recommendation/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/chat-recommendation/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | `assigned_to_id` |
+| `context` | `by` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-chat-recommendation.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `assigned_to_id` | integer or null | The back-office user it was assigned to, before and after; `null` is nobody. |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `by` | string | Who did it: the back-office user's name, `API` for a write with an API key, or empty for the console or a scheduled job. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-chat-recommendation.md) shows it whole):
 
 ```json
 {
     "event": "recommendation.assigned",
-    "id": "recommendation.assigned:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "recommendation.assigned:145:assigned:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "chat-recommendation",
-    "resourceId": 42,
+    "resourceId": 145,
     "resource": {
-        "assigned_to_id": 42,
-        "assigned_to_name": "",
+        "assigned_to_id": 9,
+        "assigned_to_name": "Kim Catalog",
         "blocks_purchase": "0",
-        "body": "body",
-        "created_at": "created_at",
-        "created_by_id": 42,
-        "created_by_name": "",
-        "customer_question": "customer_question",
-        "deadline": "deadline",
-        "dev_brief": "dev_brief",
-        "effect": "0",
-        "effort": "0",
-        "evidence_notes": "evidence_notes",
-        "first_seen_at": "first_seen_at",
-        "fix_complexity": "fix_complexity",
-        "id": "0",
-        "last_evidenced_at": "last_evidenced_at",
-        "last_reminded_at": "last_reminded_at",
-        "occurrences": "1",
-        "ratio": "0",
-        "reopened_at": "reopened_at",
-        "root_cause": "root_cause",
-        "severity": "severity",
+        "body": "Visitors ask whether the 40 mm beech top carries an engine block. The product page gives no load figures.",
+        "created_at": "2026-11-24 09:15:02",
+        "created_by_id": 4,
+        "created_by_name": "Sam Seller",
+        "customer_question": "How much weight can the beech top take?",
+        "deadline": null,
+        "dev_brief": null,
+        "effect": 3,
+        "effort": 1,
+        "evidence_notes": null,
+        "first_seen_at": "2026-11-18 14:20:32",
+        "fix_complexity": "catalog-content",
+        "id": 145,
+        "last_evidenced_at": "2026-11-24 08:13:02",
+        "last_reminded_at": null,
+        "occurrences": 4,
+        "ratio": 3,
+        "reopened_at": null,
+        "root_cause": "missing-catalog-specs",
+        "severity": "medium",
         "stakeholder": "catalog",
         "status": "open",
-        "status_changed_at": "status_changed_at",
-        "status_note": "status_note",
-        "status_source": "status_source",
-        "tag": "tag",
-        "title": "title",
-        "updated_at": "updated_at",
-        "vendor_review": "",
-        "vendor_reviewed_at": "vendor_reviewed_at",
+        "status_changed_at": "2026-11-24 09:15:02",
+        "status_note": null,
+        "status_source": "manual",
+        "tag": "catalog",
+        "title": "Say which worktop thickness carries how much load",
+        "updated_at": "2026-11-24 09:15:02",
+        "vendor_review": null,
+        "vendor_reviewed_at": null,
         "vendor_reviewed_by_name": ""
+    },
+    "changes": {
+        "assigned_to_id": {
+            "from": null,
+            "to": 9
+        }
+    },
+    "context": {
+        "by": "Sam Seller"
     }
 }
 ```
@@ -132,60 +204,99 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `recommendation.status_changed`
 
-**The status of a recommendation changed.** Open, in progress, ready for review, completed or dismissed - the old and the new status are in the changes.
+The status of a recommendation changed: `open`, `in_progress`, `ready_for_review`, `completed` or `dismissed`.
+
+**When it fires**
+
+- The back office: **Recommendations**, a new status (also *keep it from the vendor*, which dismisses it).
+- The MCP tool `cbx_change_recommendation` with `change` `status` or `vendor-keep`.
+- The REST API or the MCP entity tools changing `status`.
+- The conversation analysis reopening a completed recommendation because new conversations show the same problem (`completed` to `open`) - in a back-office refresh, the MCP tool `cbx_fold_in_conversations` or the scheduled job.
+
+**When it does not fire**
+
+- Saving the status it already has.
+- *Send to the vendor*, although it marks the recommendation completed.
+
+**What it is good for.** Put the work the AI assistant's conversations turned up into a ticket system (Jira, Linear, a Trello board), a team chat or a task list, and keep it in step there. Close the ticket when the recommendation is completed or dismissed, reopen it when it comes back.
 
 | | |
 |---|---|
-| Carries | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /v1/chat-recommendation/{id}` returns it |
+| Record (`resource`) | [`chat-recommendation`](payload-chat-recommendation.md) - the `chat-recommendation` record as `GET /cbx-api/v1/chat-recommendation/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/chat-recommendation/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | `status` |
+| `context` | `by` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-chat-recommendation.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | Before and after: `open`, `in_progress`, `ready_for_review`, `completed` or `dismissed`. |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `by` | string | Who did it: the back-office user's name, `API` for a write with an API key, or empty for the console or a scheduled job. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-chat-recommendation.md) shows it whole):
 
 ```json
 {
     "event": "recommendation.status_changed",
-    "id": "recommendation.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "recommendation.status_changed:145:status:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "chat-recommendation",
-    "resourceId": 42,
+    "resourceId": 145,
     "resource": {
-        "assigned_to_id": 42,
-        "assigned_to_name": "",
+        "assigned_to_id": 9,
+        "assigned_to_name": "Kim Catalog",
         "blocks_purchase": "0",
-        "body": "body",
-        "created_at": "created_at",
-        "created_by_id": 42,
-        "created_by_name": "",
-        "customer_question": "customer_question",
-        "deadline": "deadline",
-        "dev_brief": "dev_brief",
-        "effect": "0",
-        "effort": "0",
-        "evidence_notes": "evidence_notes",
-        "first_seen_at": "first_seen_at",
-        "fix_complexity": "fix_complexity",
-        "id": "0",
-        "last_evidenced_at": "last_evidenced_at",
-        "last_reminded_at": "last_reminded_at",
-        "occurrences": "1",
-        "ratio": "0",
-        "reopened_at": "reopened_at",
-        "root_cause": "root_cause",
-        "severity": "severity",
+        "body": "Visitors ask whether the 40 mm beech top carries an engine block. The product page gives no load figures.",
+        "created_at": "2026-11-24 09:15:02",
+        "created_by_id": 4,
+        "created_by_name": "Sam Seller",
+        "customer_question": "How much weight can the beech top take?",
+        "deadline": null,
+        "dev_brief": null,
+        "effect": 3,
+        "effort": 1,
+        "evidence_notes": null,
+        "first_seen_at": "2026-11-18 14:20:32",
+        "fix_complexity": "catalog-content",
+        "id": 145,
+        "last_evidenced_at": "2026-11-24 08:13:02",
+        "last_reminded_at": null,
+        "occurrences": 4,
+        "ratio": 3,
+        "reopened_at": null,
+        "root_cause": "missing-catalog-specs",
+        "severity": "medium",
         "stakeholder": "catalog",
-        "status": "open",
-        "status_changed_at": "status_changed_at",
-        "status_note": "status_note",
-        "status_source": "status_source",
-        "tag": "tag",
-        "title": "title",
-        "updated_at": "updated_at",
-        "vendor_review": "",
-        "vendor_reviewed_at": "vendor_reviewed_at",
+        "status": "in_progress",
+        "status_changed_at": "2026-11-24 09:15:02",
+        "status_note": null,
+        "status_source": "manual",
+        "tag": "catalog",
+        "title": "Say which worktop thickness carries how much load",
+        "updated_at": "2026-11-24 09:15:02",
+        "vendor_review": null,
+        "vendor_reviewed_at": null,
         "vendor_reviewed_by_name": ""
+    },
+    "changes": {
+        "status": {
+            "from": "open",
+            "to": "in_progress"
+        }
+    },
+    "context": {
+        "by": "Kim Catalog"
     }
 }
 ```

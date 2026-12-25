@@ -32,6 +32,9 @@ The assistant never sees your database directly and never bypasses the store's o
 change it makes goes through the same validation a person saving a form goes through, and it can
 only reach the areas its key was given.
 
+> **From CBX 4.1.0 there is a way without a key:** you connect your own Claude app, it has the rights of your account, and
+> your screen follows it. See [Work from your own Claude app](work-from-your-own-claude-app.md).
+
 ## What you need
 
 - The **AI agents, procurement and API** add-on — see
@@ -54,6 +57,7 @@ Open **Automation → API Keys** in the CBX menu, click **Add**, name the key af
 |---|---|---|
 | **author** | Build and maintain the catalog: products, pages, questions, answers, texts in every language, pictures, detail panes, product lists, rules and prices. **Start with this one.** | See a single customer or order |
 | **insights** | Read the catalog and the visitor conversations, and tell you what people ask that your store does not answer | Change anything |
+| **improve** | Work through the [recommendations](send-recommendations-to-your-team.md): read the visitor conversations, change the catalog and the store settings, and set recommendations to completed | See a customer or an order |
 | **fulfilment** | Work orders — move them along by status, check pending payments with the payment provider — and see the customers they belong to | Touch the catalog |
 | **production** | Feed the parts catalogue of the materials lists from your ERP, and read the materials of orders | Touch the catalog or customers |
 | **operator** | Change store settings, taxes, shipping and payment, and do the installation's housekeeping (database updates, caches) | See customers, orders or the catalog's structure |
@@ -96,6 +100,28 @@ do not have to explain any of that; it learns it from the store.
 *and* what your store contains, so it can answer a how-to question and then do it. See
 [Get answers with AI](get-answers-with-ai.md).
 
+## Work through the recommendations
+
+What visitors asked your storefront assistant and did not get becomes a list of
+[recommendations](send-recommendations-to-your-team.md). An assistant of your own can take that list
+from top to bottom in one go: it reads each recommendation with the conversations behind it, looks at
+the catalog and the settings as they are, and tells you what it would change. When you agree, it makes
+the change, checks it, leaves a note saying what it did and sets the recommendation to completed.
+
+1. Open **AI Assistant → Recommendations**. Above the list is the address of your store's MCP server.
+   Click **Use your own agent** next to it.
+2. Click **Create a key for this**: a new key opens with the preset **improve** ticked. Name it and
+   save it, and copy the key.
+3. Click **Copy the Claude Code command** and put your key into it, or enter the address and the key
+   in another tool.
+4. Click **Copy the message**, paste it to your assistant and answer what it proposes.
+
+Status changes e-mail the people a recommendation belongs to, as they do on the screen. What needs a
+developer or the software vendor stays open, with a note. With the preset **insights** instead, an
+assistant can read and advise but change nothing.
+
+The AI Backend Assistant does the same without a key: click **Work through them** on that screen.
+
 ## Manage the whole store
 
 With the right key, an assistant can take over all the work this guide describes. Ask in your
@@ -109,6 +135,7 @@ own words:
 | Rules and prices | *"Hide the floor question when the customer picks the base-plate kit."* · *"Make the roof 8% dearer for widths over 3 m."* | author |
 | Move a product | *"Export the shed as a package for the live store."* | author |
 | Learn from visitors | *"What did visitors ask the storefront assistant this month that we could not answer?"* | insights |
+| Improve the store | *"Go through the open recommendations, tell me what you would change, and do it when I agree."* | improve |
 | Set up the store | *"Add express shipping, 49 EUR, within Germany."* · *"Create a tax class for books at 7%."* | operator |
 | Run the orders | *"Set yesterday's paid orders to In production."* · *"Is any payment still pending?"* | fulfilment |
 | Look after customers | *"Change the delivery address of the customer who just called: …"* · *"Publish the reviews from this week that have 4 stars or more."* | everything, or customers at write |

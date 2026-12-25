@@ -84,7 +84,7 @@ $readOnly = !empty($this->readOnlyRecord);
 			 			<?php // The list's rendering, minus a link to the record we are on. ?>
 			 			<div class="property-body cb-readonly-value"><?php $shown = trim((string) preg_replace('#<a\s[^>]*>\s*(.*?)\s*</a>#s', '$1', (string) $property->getCellContentInListingTable($this->record))); echo ($shown === '') ? '<span class="cb-readonly-empty">&ndash;</span>' : $shown;?></div>
 			 		<?php } else { ?>
-			 			<div class="property-body"><?php echo $property->getBodyAdmin();?><?php echo $property->getInheritedHintHtml();?></div>
+			 			<div class="property-body"><?php echo $property->getBodyAdmin();?><?php echo $property->getHelpTextHtml();?><?php echo $property->getInheritedHintHtml();?></div>
 			 		<?php } ?>
 			 	</div>
 				<?php

@@ -36,7 +36,32 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 		'#__cbx_quote_line_config'           => 'value',
 		'#__cbx_order_line_config'           => 'value',
 		'#__configbox_bom_reference_configs' => 'selections',
+		'#__configbox_configuration_links'   => 'selections',
 	);
+
+	/**
+	 * The kept records that can name an uploaded file: DOCUMENT_SOURCES, those of the platform and those a store adds.
+	 *
+	 * A platform whose shop keeps its own orders names their tables with getUploadDocumentSources() (Magento: its order
+	 * items and the options of its carts), or an order's file would count as unused as soon as its product is gone. A
+	 * store adds its own tables with the event onConfigboxGetUploadDocumentSources (&$sources, table => column), for a
+	 * record of its own that names stored files. A table that does not exist is passed over.
+	 *
+	 * @return array<string, string> table (with #__) => column
+	 */
+	protected static function getDocumentSources() {
+
+		$sources = self::DOCUMENT_SOURCES;
+
+		if (method_exists(KenedoPlatform::p(), 'getUploadDocumentSources')) {
+			$sources += (array) KenedoPlatform::p()->getUploadDocumentSources();
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxGetUploadDocumentSources', array(&$sources));
+
+		return $sources;
+
+	}
 
 	/**
 	 * The shape of a name the server gives a stored file: position id, question id, a random part
@@ -348,6 +373,53 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	}
 
 	/**
+	 * A link names the stored file; the file itself stays here.
+	 *
+	 * @inheritDoc
+	 */
+	public function getLinkSelection($selection) {
+
+		$storedName = self::getStoredFileName($selection);
+
+		if ($storedName === null || self::isUnguessableName($storedName) == false) {
+			return null;
+		}
+
+		$data = json_decode($selection, true);
+
+		return json_encode(array('name' => self::cleanName(isset($data['name']) ? $data['name'] : ''), 'file' => $storedName));
+
+	}
+
+	/**
+	 * The new position gets a copy of the file, as a copied cart line does. Only a file stored for this question, under a
+	 * name nobody can guess: whoever has the link was given it.
+	 *
+	 * @inheritDoc
+	 */
+	public function getSelectionFromLink($linkSelection, $targetPositionId) {
+
+		$storedName = self::getStoredFileName($linkSelection);
+
+		if ($storedName === null || self::isUnguessableName($storedName) == false || self::resolveStoredFile($linkSelection, $this->id) === null) {
+			return null;
+		}
+
+		return $this->onSelectionCopied($linkSelection, 0, $targetPositionId);
+
+	}
+
+	/**
+	 * Files stored before December 2026 have a number up to 1000 in place of the long random part.
+	 *
+	 * @param string $storedName
+	 * @return bool
+	 */
+	protected static function isUnguessableName($storedName) {
+		return preg_match(self::STORED_NAME_PATTERN, $storedName, $parts) && strlen($parts[3]) >= 32;
+	}
+
+	/**
 	 * The position goes, and its file with it - unless something else still points at the file.
 	 *
 	 * @inheritDoc
@@ -394,7 +466,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	 * Three places hold a position's selections, and all three are asked: this session's other
 	 * positions (a configuration being worked on keeps its selections in the session until it goes
 	 * into the cart, and a copied line sits in the same session as its source), the configuration
-	 * rows of finished positions, and the frozen quotes and orders (DOCUMENT_SOURCES).
+	 * rows of finished positions, and the frozen quotes and orders (getDocumentSources()).
 	 *
 	 * @param string $path
 	 * @param int $cartPositionId
@@ -439,7 +511,11 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 			return true;
 		}
 
-		foreach (self::DOCUMENT_SOURCES as $table => $column) {
+		foreach (self::getDocumentSources() as $table => $column) {
+
+			if (ConfigboxUpdateHelper::tableExists($table) == false) {
+				continue;
+			}
 
 			$db->setPreparedQuery("SELECT COUNT(*) FROM `".$table."` WHERE `".$column."` LIKE ?", array($needle));
 
@@ -824,7 +900,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 		// Every place a selection lives: positions in carts, frozen quotes and orders, configurations
 		// being worked on. The LIKE keeps the blobs the regexes have to read to the ones that can name a file.
-		$sources = array('#__configbox_cart_position_configurations' => 'selection') + self::DOCUMENT_SOURCES + array('#__configbox_session' => 'data');
+		$sources = array('#__configbox_cart_position_configurations' => 'selection') + self::getDocumentSources() + array('#__configbox_session' => 'data');
 
 		$patterns = array(
 			// "file_uploads" then the slash - plain, or JSON-escaped once or twice - then the name

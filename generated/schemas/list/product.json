@@ -1,0 +1,87 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/product.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a product list (GET /v1/product) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_list_ids": {
+            "description": "In which product lists do you want to show this product? — Manage product lists in the menu to the left. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "items": {
+                "type": "integer"
+            },
+            "type": "array",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "multiselect",
+            "x-configbox-references": {
+                "entity": "product-list",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product-list.json"
+            },
+            "x-configbox-storage": "derived"
+        },
+        "published": {
+            "default": "1",
+            "description": "Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "published"
+        },
+        "sku": {
+            "description": "SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platform-defaults": {
+                "magento2": 0
+            },
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "title": {
+            "description": "Title — The product name as customers read it, in listings, the configurator and summaries.",
+            "type": "string",
+            "x-configbox-langtype": 1,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "id",
+        "product_list_ids",
+        "published",
+        "sku",
+        "title"
+    ],
+    "title": "product list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product",
+        "primaryKey": "id"
+    }
+}

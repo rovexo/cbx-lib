@@ -73,6 +73,15 @@ common ones:
   answered removes their saved answers with it. The message tells you how many. **This cannot be
   undone.**
 
+## Keep them hidden first
+
+> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
+
+Tick **Keep them hidden until I release them in the builder** to look at the products in your shop before anybody else does. New
+products stay hidden. A product that is public already is not touched: the package becomes its
+[working copy](build-a-product-in-the-shop.md#change-a-product-that-is-already-public). When the import is done, click
+**Open the builder** beside the product. The option is there if the backend assistant is switched on.
+
 ## While it imports
 
 Click **Import now** and CBX works through the file one product at a time, showing a progress bar and

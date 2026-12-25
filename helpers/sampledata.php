@@ -114,7 +114,7 @@ class ConfigboxSampleDataHelper {
 	public static function getSections() {
 		return array(
 			'logo'        => 'The store\'s logo alone (the store section includes it)',
-			'store'       => 'The demo store: logo and company details (Store information), each only where the store has none of its own',
+			'store'       => 'The demo store: logo and company details (Store information), each only where the store has none of its own; on a dev or demo site its VAT (Austria, the One-Stop Shop)',
 			'settings'    => 'Commerce switched on, sales territories on, the store-wide percentages',
 			'payments'    => 'The Commerce payment methods: card (sandbox) and invoice; Stripe in test mode where its test keys are in the environment',
 			'groups'      => 'Customer groups',
@@ -1324,6 +1324,10 @@ class ConfigboxSampleDataHelper {
 			self::seedLogo($data);
 		}
 
+		if (!empty($data['tax'])) {
+			self::seedStoreTax((array) $data['tax']);
+		}
+
 		if (empty($data['store'])) {
 			return;
 		}
@@ -1408,6 +1412,76 @@ class ConfigboxSampleDataHelper {
 		}
 
 		self::count('updated', 'store information: '.implode(', ', array_keys($changes)));
+	}
+
+	/**
+	 * The demo store's VAT (the definition's demo.tax) - on a site MARKED as a dev or demo site only
+	 * (isMarkedDemoSite()), like the identity: elsewhere the tax rate is the owner's.
+	 *
+	 * The first tax class (the one the demo products are in, firstTaxClassId()) gets `rate` as its default
+	 * rate and `euRateCategory` as its EU VAT rate category, so the rate of another EU country comes from
+	 * the EU VAT rate table (ConfigboxTaxRates::resolve()). Where `oss` names a mode and the platform offers
+	 * the One-Stop Shop, the store is put on it - only while the One-Stop Shop is off (ConfigboxOss::getMode()):
+	 * a mode a dev site chose itself stays. Tax rates are cached: the catalogue's caches are flushed afterwards.
+	 *
+	 * @param array $tax rate (percent), euRateCategory (ConfigboxEuVatRates::CATEGORIES), oss (registered |
+	 *                   threshold)
+	 */
+	protected static function seedStoreTax(array $tax) {
+
+		if (!self::isMarkedDemoSite()) {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$changes = array();
+		$taxClassId = (int) self::firstTaxClassId();
+
+		if ($taxClassId) {
+
+			$db->setPreparedQuery("SELECT * FROM `#__configbox_tax_classes` WHERE `id` = :id", array('id' => $taxClassId));
+			$class = $db->loadAssoc();
+			$columns = array();
+
+			if (isset($tax['rate']) && round((float) $class['default_tax_rate'], 3) != round((float) $tax['rate'], 3)) {
+				$columns['default_tax_rate'] = round((float) $tax['rate'], 3);
+			}
+
+			if (!empty($tax['euRateCategory']) && array_key_exists('eu_rate_category', $class) && (string) $class['eu_rate_category'] !== (string) $tax['euRateCategory']) {
+				$columns['eu_rate_category'] = (string) $tax['euRateCategory'];
+			}
+
+			if ($columns) {
+				if (!self::$run['dryRun']) {
+					self::updateColumns('#__configbox_tax_classes', $taxClassId, $columns);
+				}
+				$changes[] = 'tax class '.$taxClassId.': '.implode(', ', array_map(function($column, $value) {
+					return $column.' '.$value;
+				}, array_keys($columns), $columns));
+			}
+		}
+
+		$oss = isset($tax['oss']) ? (string) $tax['oss'] : '';
+
+		if (in_array($oss, array(ConfigboxOss::MODE_REGISTERED, ConfigboxOss::MODE_THRESHOLD), true) && ConfigboxOss::isOffered() && ConfigboxOss::getMode() === ConfigboxOss::MODE_OFF) {
+			if (!self::$run['dryRun']) {
+				$db->setPreparedQuery("UPDATE `#__configbox_config` SET `oss_enabled` = 1, `oss_mode` = :mode WHERE `id` = 1", array('mode' => $oss));
+				$db->query();
+			}
+			$changes[] = 'the One-Stop Shop: '.$oss;
+		}
+
+		if (!$changes) {
+			self::count('unchanged');
+			return;
+		}
+
+		if (!self::$run['dryRun']) {
+			// Prices and the cached tax rates carry the rate
+			self::$run['catalogChanged'] = true;
+		}
+
+		self::count('updated', 'the store\'s VAT: '.implode('; ', $changes));
 	}
 
 	// ================================================================================================
@@ -1785,6 +1859,54 @@ class ConfigboxSampleDataHelper {
 		if (!is_file($zip)) {
 			throw new Exception('The package '.$entry['package'].' is missing from sampledata/catalog.');
 		}
+
+		return self::importPackageFile($zip, $entry);
+	}
+
+	/**
+	 * The one sample product of the setup assistant's end screen ("Start from a sample product"): the package
+	 * helpers/setup/sample-product.zip, which ships in every release (unlike the sampledata folder), imported as a
+	 * new product. It needs nothing outside it - no parts, no kits, no product lists - so it works on any install.
+	 * Taxed by the tax class of the package's name, else the store's first one. Leaves a seeding run in progress as
+	 * it was.
+	 *
+	 * @param string $zip The package (default: the shipped one)
+	 * @return int The new product's id
+	 * @throws Exception When the package is missing or cannot be imported
+	 */
+	public static function importSampleProduct($zip = '') {
+
+		if ($zip === '') {
+			$zip = KenedoPlatform::p()->getComponentDir('com_configbox').'/helpers/setup/sample-product.zip';
+		}
+
+		if (!is_file($zip)) {
+			throw new Exception('The sample product package is missing.');
+		}
+
+		$manifest = ConfigboxProductTransferHelper::readManifest($zip);
+		$runBefore = self::$run;
+		self::$run = array('languages' => array(), 'dryRun' => false, 'counts' => array(), 'layer' => self::LAYER_DEMO);
+
+		try {
+			$productId = self::importPackageFile($zip, array('package' => basename($zip), 'sku' => (string) $manifest['products'][0]['sku']));
+		}
+		finally {
+			self::$run = $runBefore;
+		}
+
+		ConfigboxCacheHelper::purgeCache();
+
+		return $productId;
+	}
+
+	/**
+	 * @see importPackage()
+	 * @param string $zip   The package file
+	 * @param array  $entry package (its name, for messages), sku (the one product it must hold)
+	 * @return int The new product's id
+	 */
+	protected static function importPackageFile($zip, array $entry) {
 
 		$manifest = ConfigboxProductTransferHelper::readManifest($zip);
 
@@ -4256,9 +4378,8 @@ class ConfigboxSampleDataHelper {
 	}
 
 	/**
-	 * The configuration code of a generated line: the product's code pattern filled from the picked
-	 * answers, as Commerce 2 freezes it with a real line. null when the product has no pattern, or the
-	 * pattern names a question the line has no answer for.
+	 * The configuration code of a generated line: made by the product's generator from the picked
+	 * answers, as Commerce 2 freezes it with a real line. null when the product has none, or it cannot be made.
 	 *
 	 * @param array $item makeLine()
 	 * @return string|null
@@ -4276,12 +4397,9 @@ class ConfigboxSampleDataHelper {
 			$selections[(int) $selection['question']['id']] = (string) $selection['answer']['id'];
 		}
 
-		$position = (object) array('id' => 0, 'prod_id' => $productId, 'selections' => array());
-		foreach ($selections as $questionId => $answerId) {
-			$position->selections[] = (object) array('questionId' => $questionId, 'selection' => $answerId);
-		}
+		$code = ConfigboxConfigurationCodes::forSelections($productId, $selections)['code'];
 
-		return ConfigboxBomHelper::configurationCodeOfCartPosition($position);
+		return ($code !== '') ? $code : null;
 	}
 
 	/**

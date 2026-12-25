@@ -112,6 +112,422 @@
 	min-height: 160px;
 }
 
+/* ---- A provider's own part: the methods to choose from and its fields (tmpl/mollie.php) ---------------- */
+
+.cb-content .cb-payment-methods {
+	display: grid;
+	gap: var(--cb-gap-sm);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cb-content .cb-payment-method-logo {
+	flex: none;
+	width: 32px;
+	height: 24px;
+	margin-inline-start: auto;
+	object-fit: contain;
+}
+
+.cb-content .cb-payment-method-panel[hidden],
+.cb-content .commerce2-card-trust[hidden] {
+	display: none;
+}
+
+/* A frame is 300 px wide by itself: the row decides, not the frame */
+.cb-content .cb-card-field-half:has(> .cb-hosted-field) {
+	min-width: min(120px, 100%);
+}
+
+/* The frame is ours, the input inside is the provider's, in a frame of its own. The label stays at the top: whether
+ * the input holds something is not ours to know before the provider says so. */
+.cb-content .cb-hosted-field {
+	display: grid;
+	grid-template-rows: 22px 32px;
+	height: 56px;
+	padding: 0 var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	cursor: text;
+}
+
+.cb-content .cb-hosted-field > .cb-label {
+	margin: 0;
+	padding-top: 6px;
+	color: var(--cb-text-muted);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 16px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cb-content .cb-hosted-field:hover {
+	border-color: var(--cb-text-muted);
+}
+
+/* ---- PayPal's buttons and card fields ---------------------------------------------------------------- */
+
+.cb-content .commerce2-paypal-wallet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	/* PayPal's script gives its frames a z-index of 100: kept in here, below a sticky header */
+	isolation: isolate;
+	/* PayPal's buttons have no dark look: their frames stay light, without a white box around them */
+	color-scheme: light;
+}
+
+/* The place of the first button, until PayPal's script has drawn it */
+.cb-content .commerce2-paypal-wallet.is-loading {
+	min-height: 50px;
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-field-border);
+	opacity: .5;
+	animation: commerce2-paypal-loading 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes commerce2-paypal-loading {
+	to { opacity: .2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .commerce2-paypal-wallet.is-loading {
+		animation: none;
+	}
+}
+
+.cb-content .commerce2-paypal-card-form[hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-paypal-or {
+	margin: var(--cb-gap-sm) 0 0;
+	font-size: var(--cbx-rem, 1rem);
+}
+
+.cb-content .commerce2-paypal-label {
+	display: block;
+	padding-bottom: var(--cb-gap-2xs);
+	color: var(--cb-text-muted);
+	font-size: calc(.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .commerce2-paypal-frame {
+	height: 50px;
+	overflow: hidden;
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+	color-scheme: light;
+}
+
+.cb-content .cb-hosted-field.is-focused,
+.cb-content .commerce2-paypal-frame.is-focused {
+	border-color: var(--cb-text);
+	outline: 3px solid var(--cb-text);
+	outline-offset: 2px;
+}
+
+.cb-content .cb-hosted-field.is-invalid {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .cb-hosted-field.is-invalid > .cb-label {
+	color: var(--cb-danger);
+}
+
+.cb-content .is-invalid > .commerce2-paypal-frame {
+	border-color: var(--cb-danger);
+}
+
+/* ---- Braintree's Drop-in (tmpl/braintree.php): its markup in our page, each input in a frame of Braintree's ---- */
+
+.cb-content .commerce2-braintree-dropin {
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-sheet,
+.cb-content .commerce2-braintree-dropin .braintree-option {
+	border-color: var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-sheet__header {
+	border-bottom-color: var(--cb-field-border);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-sheet__text,
+.cb-content .commerce2-braintree-dropin .braintree-form__label,
+.cb-content .commerce2-braintree-dropin .braintree-option__label {
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-form__descriptor,
+.cb-content .commerce2-braintree-dropin .braintree-placeholder {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-form__hosted-field {
+	border-color: var(--cb-field-border);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-surface);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-form__notice-of-collection {
+	clear: both;
+	padding-top: var(--cb-gap-xs);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-form__notice-of-collection a {
+	color: inherit;
+}
+
+.cb-content .commerce2-braintree-dropin .braintree-form__field-error,
+.cb-content .commerce2-braintree-dropin .braintree-sheet__error-text {
+	color: var(--cb-danger);
+}
+
+/* ---- Square's card form (tmpl/square.php): one frame of Square's, its look set by configbox/payments/squarecard ---- */
+
+.cb-content .commerce2-square-card {
+	min-height: 90px;
+	color: var(--cb-text);
+	/* Square's frame has no color-scheme of its own: under a dark page the browser would paint it an opaque white backdrop.
+	   Its colours come from the tokens (squarecard.js), so the frame stays see-through in both schemes. */
+	color-scheme: normal;
+}
+
+/* PostFinance: its methods, the fields of the chosen one under it */
+.cb-content .commerce2-postfinance-logo {
+	flex: none;
+	width: auto;
+	max-width: 56px;
+	height: 28px;
+	object-fit: contain;
+}
+
+.cb-content .commerce2-postfinance-fields {
+	padding-top: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-postfinance-fields[hidden],
+.cb-content .commerce2-postfinance-fields.is-empty {
+	display: none;
+}
+
+.cb-content .commerce2-postfinance-fields iframe {
+	display: block;
+}
+
+/* ---- Apple Pay: the amount and Apple's button; data-state says what is shown ----------------------------- */
+
+.cb-content .commerce2-applepay,
+.cb-content .commerce2-applepay-pay {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-applepay p {
+	margin: 0;
+}
+
+.cb-content .commerce2-applepay-amount {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .commerce2-applepay-amount > strong {
+	font-family: var(--cb-font-display);
+	font-size: calc(2.25 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+
+/* Mollie: Apple's button in place of ours */
+.cb-content .commerce2-pay-button[hidden] {
+	display: none;
+}
+
+/* Apple's own element, where it comes from Apple's script and not from Stripe */
+.cb-content .commerce2-applepay-button > apple-pay-button {
+	--apple-pay-button-width: 100%;
+	--apple-pay-button-height: 55px;
+	--apple-pay-button-border-radius: var(--cb-radius-control);
+	--apple-pay-button-padding: 0;
+	--apple-pay-button-box-sizing: border-box;
+	display: block;
+}
+
+/* The button's place is kept while it loads */
+.cb-content .commerce2-applepay-button {
+	min-height: 55px;
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .commerce2-applepay[data-state="loading"] .commerce2-applepay-button {
+	background: var(--cb-field-border);
+	opacity: .5;
+	animation: commerce2-paypal-loading 1.2s ease-in-out infinite alternate;
+}
+
+.cb-content .commerce2-applepay[data-state="busy"] .commerce2-applepay-button {
+	opacity: .5;
+	pointer-events: none;
+}
+
+.cb-content .commerce2-applepay:not([data-state="busy"]) .commerce2-applepay-busy,
+.cb-content .commerce2-applepay[data-state="busy"] .commerce2-applepay-how,
+.cb-content .commerce2-applepay:not([data-state="unavailable"]) .commerce2-applepay-unavailable,
+.cb-content .commerce2-applepay[data-state="unavailable"] > :not(.commerce2-applepay-unavailable) {
+	display: none;
+}
+
+.cb-content .commerce2-applepay-unavailable {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-applepay-unavailable-title {
+	margin: 0;
+	font-size: var(--cb-text-base);
+	font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .commerce2-applepay[data-state="loading"] .commerce2-applepay-button {
+		animation: none;
+	}
+}
+
+/* Nexi Checkout: Nexi's frame has its own Pay button, the page's is not needed */
+.cb-content .commerce2-card-form.has-provider-button .commerce2-pay-button {
+	display: none;
+}
+
+.cb-content .commerce2-nexi-checkout {
+	min-height: 120px;
+}
+
+/* TWINT (tmpl/worldlinetwint.php): before Pay a line, after it the QR code and the code to type in, and the wait */
+.cb-content .commerce2-twint-step[hidden],
+.cb-content .commerce2-twint-qr-image[hidden],
+.cb-content .commerce2-twint-renew[hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-twint-start {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-twint-start .cb-hint {
+	margin: 0;
+}
+
+.cb-content .commerce2-twint-mark {
+	flex: none;
+	padding: var(--cb-gap-2xs) var(--cb-gap-sm);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-text);
+	color: var(--cb-surface);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.cb-content .commerce2-twint-code {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--cb-gap-md) var(--cb-gap-lg);
+	align-items: start;
+}
+
+.cb-content .commerce2-twint-qr {
+	margin: 0;
+	padding: var(--cb-gap-sm);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-inner);
+	/* A QR code is read on white, also in a dark page */
+	background: #fff;
+}
+
+.cb-content .commerce2-twint-qr-image {
+	display: block;
+	width: 200px;
+	height: 200px;
+	image-rendering: pixelated;
+}
+
+.cb-content .commerce2-twint-steps {
+	margin: 0 0 var(--cb-gap-md);
+	padding-inline-start: 1.25em;
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-twint-token-label {
+	margin: 0;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-twint-token {
+	margin: var(--cb-gap-2xs) 0 0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: var(--cb-title-lg);
+	font-weight: 600;
+	letter-spacing: 0.12em;
+	color: var(--cb-text);
+	user-select: all;
+}
+
+.cb-content .commerce2-twint-status {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-sm);
+	margin: 0;
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-twint-status .cb-payment-state-icon {
+	flex: none;
+	width: 24px;
+	height: 24px;
+}
+
+.cb-content .commerce2-twint.is-expired .commerce2-twint-status .cb-payment-state-icon,
+.cb-content .commerce2-twint.is-expired .commerce2-twint-qr {
+	display: none;
+}
+
+.cb-content .commerce2-twint-renew {
+	grid-column: 1 / -1;
+	justify-self: start;
+}
+
+/* On a phone the code to type in comes first: the QR code is for a second device */
+@media (max-width: 575.98px) {
+	.cb-content .commerce2-twint-code {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cb-content .commerce2-twint-instructions {
+		order: -1;
+	}
+	.cb-content .commerce2-twint-qr {
+		justify-self: center;
+	}
+}
+
 /* ---- A message about the payment: declined, not started ---------------------------------------------- */
 
 .cb-content .cb-payment-message {
@@ -236,6 +652,101 @@
 	flex-wrap: wrap;
 	gap: var(--cb-gap-sm);
 	margin-top: var(--cb-gap-xs);
+}
+
+/* ---- Redsys's card fields (inSite) ------------------------------------------------------------------ *
+ * Each field is a frame of Redsys, as tall as its row. Redsys's own pay button is a frame too: it has to be there for
+ * the page's "Pay" to press it, and is never seen. */
+
+.cb-content .commerce2-redsys-input iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+.cb-content .commerce2-redsys-pay {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.cb-content .commerce2-redsys-card.is-invalid .cb-hosted-field {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .commerce2-redsys-field-error:empty {
+	display: none;
+}
+
+/* The bank's page: room for its whole form (EMV 3DS asks for a full-page window) */
+.cb-content .commerce2-3ds-container .commerce2-redsys-challenge {
+	min-height: 600px;
+}
+
+/* ---- PayU's Secure Form (tmpl/payu.php) ------------------------------------------------------------- *
+ * Each field is a frame of PayU's, as tall as its row; the bank's check opens in .commerce2-bank-check. */
+
+.cb-content .commerce2-payu-input iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	/* PayU's pages declare no colour scheme: in a dark page the browser would paint them white. The same scheme on the frame
+	 * keeps them transparent, and the text takes the page's colours (configbox/payments/payusecureform). */
+	color-scheme: light;
+}
+
+.cb-content .commerce2-payu-card.is-invalid .cb-hosted-field {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .commerce2-payu-field-error:empty {
+	display: none;
+}
+
+.cb-content .commerce2-3ds-container .commerce2-payu-challenge {
+	min-height: 600px;
+}
+
+/* ---- Saferpay Fields (tmpl/saferpayfields.php) ------------------------------------------------------ *
+ * Saferpay puts its frame in place of each #fields-* element: as tall as the row. The bank's check opens in
+ * .commerce2-bank-check. */
+
+.cb-content .commerce2-saferpay-card .cb-hosted-field > iframe,
+.cb-content .commerce2-saferpay-input {
+	display: block;
+	width: 100%;
+	height: 32px;
+	min-height: 32px;
+	border: 0;
+	/* Saferpay's pages declare no colour scheme: the same one on the frame keeps them transparent in a dark page, and
+	 * the text takes the page's colours (configbox/payments/saferpayfields) */
+	color-scheme: light;
+}
+
+.cb-content .commerce2-saferpay-card.is-invalid .cb-hosted-field.is-invalid {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .commerce2-saferpay-field-error:empty {
+	display: none;
+}
+
+.cb-content .commerce2-3ds-container .commerce2-saferpay-challenge {
+	display: block;
+	width: 100%;
+	min-height: 600px;
+	border: 0;
+}
+
+/* ---- Authorize.net (tmpl/authorizenetcard.php): the page's own card fields and the postcode ---------------- */
+
+.cb-content .commerce2-authorizenet-postcode {
+	margin-top: var(--cb-gap-sm);
 }
 
 /* ---- The bank's check ------------------------------------------------------------------------------- *
@@ -442,4 +953,18 @@
 	.cb-content .cb-payment-actions > .cb-btn {
 		width: 100%;
 	}
+}
+
+/* Klarna's frame has no ground of its own and always draws dark text: a light one in dark mode too */
+.commerce2-klarna-widget {
+	margin-block: .75rem;
+	padding: .5rem;
+	border-radius: var(--cb-radius-control);
+	background: #fff;
+	color-scheme: light;
+}
+
+.commerce2-klarna-widget:empty {
+	margin-block: 0;
+	padding: 0;
 }

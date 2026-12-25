@@ -317,6 +317,9 @@ class ConfigboxDocumentCurrency {
 			$db->query();
 		}
 
+		// A rate of several taxes (GST + PST ...): each tax on its own, rounded to the cent (ConfigboxTaxRates::taxOn())
+		self::retaxSeparately($t['line'], $where);
+
 		$db->setQuery("UPDATE `".$t['config']."` SET `price_net` = ROUND(`price_net` * ".$factor.", 4)
 			WHERE `line_id` IN (SELECT `id` FROM `".$t['line']."` WHERE ".$where.")");
 		$db->query();
@@ -325,6 +328,49 @@ class ConfigboxDocumentCurrency {
 			SET r.`taxable_amount` = l.`line_total_net`, r.`tax_amount` = l.`tax_amount`
 			WHERE l.".str_replace('`id`', 'l.`id`', $where));
 		$db->query();
+	}
+
+	/**
+	 * The tax of the lines whose rate is made of several taxes, each tax on its own (ConfigboxTaxRates::taxOn()) - the
+	 * SQL in scaleLines() took rate x net for all of them. Their price layers likewise.
+	 *
+	 * @param string $lineTable
+	 * @param string $where     the lines' condition
+	 */
+	protected static function retaxSeparately($lineTable, $where) {
+
+		if (!ConfigboxUpdateHelper::tableFieldExists($lineTable, 'tax_components')) {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT * FROM `".$lineTable."` WHERE ".$where." AND `tax_amount` <> 0 AND `tax_components` IS NOT NULL");
+
+		foreach ((array) $db->loadObjectList() as $line) {
+
+			$components = ConfigboxTaxRates::decode($line->tax_components);
+			if (!ConfigboxTaxRates::roundsSeparately($line->tax_rate, $components)) {
+				continue;
+			}
+
+			$sets = array('`tax_amount` = :tax');
+			$params = array('id' => (int) $line->id, 'tax' => ConfigboxTaxRates::taxOn($line->line_total_net, $line->tax_rate, $components));
+
+			foreach (array('list', 'approver', 'partner') as $layer) {
+				$net = isset($line->{$layer.'_line_net'}) ? $line->{$layer.'_line_net'} : null;
+				if ($net === null || $net === '' || (float) $line->{$layer.'_tax_amount'} == 0.0) {
+					continue;
+				}
+				$tax = ConfigboxTaxRates::taxOn($net, $line->tax_rate, $components);
+				$sets[] = '`'.$layer.'_tax_amount` = :'.$layer.'Tax';
+				$sets[] = '`'.$layer.'_line_gross` = :'.$layer.'Gross';
+				$params[$layer.'Tax'] = $tax;
+				$params[$layer.'Gross'] = round((float) $net + $tax, 4);
+			}
+
+			$db->setPreparedQuery("UPDATE `".$lineTable."` SET ".implode(', ', $sets)." WHERE `id` = :id", $params);
+			$db->query();
+		}
 	}
 
 	/**

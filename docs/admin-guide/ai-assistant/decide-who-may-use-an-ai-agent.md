@@ -73,7 +73,7 @@ at all - their sales partner works for them.
    row **AI agent use**. Left empty, the people under **Every kind** are told. See
    [Decide approvals](../commerce/decide-approvals.md).
 
-![The Customers' AI Assistants settings with the choices per kind of customer](img/agent-access-settings.jpeg)
+![The Customers' AI Assistants settings with the choices per kind of customer](img/agent-access-settings.webp)
 
 ## Say otherwise for a customer group, a company or a sales partner
 
@@ -112,7 +112,7 @@ able to do, and what for. The one who decides gets an e-mail, and the customer a
 3. Write a **message to the customer** if you want to. It goes into the e-mail.
 4. Choose **Approve** or **Decline**.
 
-![A request to use an AI agent in the Account requests list](img/agent-access-request.jpeg)
+![A request to use an AI agent in the Account requests list](img/agent-access-request.webp)
 
 **Approve** sets the customer's own **AI agent use** to *Always allowed*. The customer gets an e-mail with the steps to connect their agent.
 **Decline** leaves the account as it was; the customer reads your message and can send a new request
@@ -138,7 +138,7 @@ Under the field the whole chain is listed, for example:
 
 *Result: allowed (decided by: Company "Muster GmbH").*
 
-![The field AI agent use on the customer form, with the chain of levels](img/agent-access-customer-field.jpeg)
+![The field AI agent use on the customer form, with the chain of levels](img/agent-access-customer-field.webp)
 
 The customer list can be filtered by this field.
 

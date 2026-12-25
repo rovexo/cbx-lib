@@ -23,7 +23,7 @@ defined('CB_VALID_ENTRY') or die();
 class ConfigboxAddressWords {
 
 	/** Read as a page only where no menu item has led to ConfigBox (/component/configbox/cart) */
-	const PAGE_WORDS = array('productlist', 'cart', 'checkout', 'terms', 'refundpolicy', 'user', 'userorder');
+	const PAGE_WORDS = array('productlist', 'cart', 'checkout', 'terms', 'refundpolicy', 'privacypolicy', 'withdrawalform', 'deliveryinfo', 'accessibilitystatement', 'imprint', 'user', 'userorder');
 
 	/** Read under every menu item, with the order's id behind it (/thank-you/123) */
 	const PAYMENT_OUTCOME_WORDS = array('thank-you', 'payment-pending', 'payment-failed');

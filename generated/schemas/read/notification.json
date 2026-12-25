@@ -28,7 +28,10 @@
     "properties": {
         "body": {
             "description": "Customer body — Body of the message sent to the customer. Accepts HTML and placeholders.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "send_customer": {
                     "in": [
@@ -44,7 +47,10 @@
         },
         "bodymanager": {
             "description": "Manager body — Body of the copy sent to the store's managers.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "send_manager": {
                     "in": [
@@ -99,7 +105,10 @@
         },
         "subject": {
             "description": "Customer subject — Subject line of the message sent to the customer.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "send_customer": {
                     "in": [
@@ -115,7 +124,10 @@
         },
         "subjectmanager": {
             "description": "Manager subject — Subject line of the copy sent to the store's managers.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "send_manager": {
                     "in": [

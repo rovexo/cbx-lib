@@ -32,7 +32,7 @@ their own below the line — they are callers of the ones above it:
 - **The back-office assistant** runs the back-office MCP tools in-process
   (`ConfigboxMcpHelper::executeTool()`, the same registry, scope gate and add-on check as an MCP
   client) as the administrator at the panel (`ConfigboxMcpBackOfficeHelper::setActingUser()`). It
-  adds only `show_screen` (moves the admin's browser, writes nothing) and `attach_uploaded_image`
+  adds only `show_screen` (moves the admin's browser, writes nothing) and `attach_uploaded_file`
   (an upload, stored through the entity pipeline). See [the authoring assistant](com_configbox_authoring_assistant.md).
 - **The chat advisor** changes a configuration or a cart through the storefront's own controller tasks
   (`ConfigboxCliHelper::runTask()` within the visitor's request), so it gets exactly what the visitor's
@@ -95,6 +95,7 @@ by every API path alike:
 | A classic payment's state | `ConfigboxPaymentService::applyOutcome()` | the Payments screen, webhooks, polling, `cbx_change_payment` |
 | Selection, cart, checkout | the runtime controller tasks | the storefront, the chat advisor and storefront MCP (`runTask`) |
 | A calculation body | `ConfigboxCalculationAuthoringHelper::write()` | REST `body`, `cbx_set_calculation` — the one writer of a calculation as a whole |
+| A generated image or 3D model | `ConfigboxVisualization` | the configurator, cart and checkout, the runtime API, the chat advisor and storefront MCP, `POST /v1/visualizations/{renderer}`, "Make an image" on the forms |
 
 `ConfigboxApiResourceActions` passes the acting back-office user on (`$byUserId`, 0 for a token), so a
 person acting through the assistant is asked the person's permissions exactly as on the screen.
@@ -201,6 +202,7 @@ which writes the committed artifacts, from which the API description is assemble
         ├── generated/records/read|write/*.php   PHP record stubs (IDE hover)
         ├── generated/schemas/read|write/         JSON Schema 2020-12, one per entity
         ├── generated/schemas/resources/          JSON Schema of the Commerce resources
+        ├── generated/schemas/visualization/      JSON Schema of what an image endpoint gets and answers
         └── generated/js/records.d.ts, resources.d.ts   TypeScript declarations
                     │
         ConfigboxOpenApiHelper  (inlines the schemas)

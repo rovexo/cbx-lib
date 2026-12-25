@@ -4,21 +4,20 @@ description: "The classic checkout for designers: address, delivery, payment and
 
 # Classic checkout
 
-The checkout of stores without Commerce (and of Commerce stores in evaluation that keep the classic
-buttons). It opens under the cart's lines on the same page, in numbered sections, and ends on the
+The checkout of stores without Commerce. It opens under the cart's lines on the same page, in numbered sections, and ends on the
 payment result page. US-4.1 to US-4.9.
 
 | | |
 |---|---|
 | **Views** | `checkout` with `checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `checkoutpspbridge`; `customerform`; `record` (the order summary); `paymentresult` |
-| **Reached from** | **Checkout** in the [cart's summary](cart.md#the-ways-out) (`cart-exits-classic`, `cart-exits-eval`); **Back to checkout** on the [payment result page](#the-payment-result-page) |
+| **Reached from** | **Checkout** in the [cart's summary](cart.md#the-ways-out) (`cart-exits-classic`); **Back to checkout** on the [payment result page](#the-payment-result-page) |
 | **Leads to** | The payment provider's page, then the [payment result page](#the-payment-result-page); from there the [order page](classic-quotes-and-account.md#the-classic-account) (`userorder`) or the [product list](product-list.md). Back returns to the [cart](cart.md). |
 | **Exists when** | The customer group has **Enable checkout**, and the classic cart buttons are shown. Not on Magento. |
 | **Look** | The sections are in the storefront design (`storefront.css`, `checkout.css`). The customer form is in the storefront design too (`customerform.css`). The order record is older Bootstrap markup that `checkout.css` dresses in the tokens. The payment result page is in the storefront design (`payment.css`). |
 | **Templates** | `views/checkout/tmpl/default.php` (+ `default_agreements`, `default_orderbuttons`, `modals`); sections `views/checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `checkoutpspbridge` (each `tmpl/default.php`); `views/customerform/tmpl/default.php` (+ `login`, `address_fields`, `address_rows`, `store_fields`, `admin_only_fields`, `user_only_fields`, `hidden_user_fields`); `views/record/tmpl/default.php`; `views/paymentresult/tmpl/payments.php` (legacy: `default.php`) |
 | **Root element** | `div.cb-content.kenedo-view.view-checkout[data-url-*-view]` > `.cb-checkout-sections` > `.cb-card.cb-section.cb-checkout-section` (`.cb-section-head`, `.cb-section-number`, `.cb-section-title`), `.wrapper-order-address`, `.wrapper-delivery-options`, `.wrapper-payment-options`, `.wrapper-order-record`, `.cb-checkout-review`; options `.cb-options` > `.cb-option`; order button `.trigger-place-order` |
 | **Styles** | Checkout: `assets/css/storefront.css`, `assets/css/checkout.css`, jQuery UI CSS; customer form: `tom-select.bootstrap5.css`, `assets/css/customerform.css`; record: none of its own; payment result: `storefront.css`, `assets/css/payment.css` |
-| **Scripts** | Checkout once: `configbox/checkout::initCheckoutPage` (`assets/javascript/checkout.js`), `configbox/ga::initEcCheckoutPage` (GA on); customer form: once `configbox/customerform::initCustomerForm`, each `...::initCustomerFormEach`; record: `configbox/orderrecord::initOrderRecord`; payment result: `configbox/paymentResult::initOnce` |
+| **Scripts** | Checkout once: `configbox/checkout::initCheckoutPage` (`assets/javascript/checkout.js`); customer form: once `configbox/customerform::initCustomerForm`, each `...::initCustomerFormEach`; record: `configbox/orderrecord::initOrderRecord`; payment result: `configbox/paymentResult::initOnce`. Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
 | **Requests** | Loaded into the cart by `controller=cart&task=checkoutCart`; XHR to `controller=checkout`: `storeOrderAddress`, `storeDeliveryOption`, `storePaymentOption`, `placeOrder`; sections reloaded with `output_mode=view_only` from `view=checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `record`, `checkoutpspbridge`; result: `view=paymentresult&order_id=<id>` (`outcome`) |
 | **Data** | `$this->orderRecord` (`ConfigboxOrderData` from `ConfigboxModelOrderrecord::getOrderRecord()`) on the checkout, each section and the payment result page; the delivery and payment options (`ConfigboxDeliveryMethodData[]`, `ConfigboxPaymentmethodData[]`); the customer form's `$this->customerData` (`ConfigboxUserData`); the payment result's `$this->payment` (a row of `#__configbox_payments`). See [Data](#data) |
 | **Texts** | `CHECKOUT_*` (`CHECKOUT_SECTION_DELIVERY`, `CHECKOUT_ADDRESS_USE` ...), `TEXT_ORDER_BUTTON`, and English text as the key (`KText::_('Review your order')`); override in `language_overrides/<tag>/overrides.ini` |
@@ -44,7 +43,7 @@ The wording of this screen, text by text: [Default texts](texts/classic-checkout
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
-![The classic checkout under the cart lines: section 1 "Your address" with the customer form (billing address, "Same as billing" for delivery), and section 2 "Review your order" with the order record and "Order and pay". The picture still shows the earlier address form; the text on this page describes the new one.](img/checkout-classic-1440.jpeg)
+![The classic checkout under the cart lines: section 1 "Your address" with the customer form (billing address, "Same as billing" for delivery), and section 2 "Review your order" with the order record and "Order and pay". The picture still shows the earlier address form; the text on this page describes the new one.](img/checkout-classic-1440.webp)
 
 *The classic checkout under the cart lines · wide screen, 1440 px*
 
@@ -114,7 +113,7 @@ design their in-between states.
 
 | Direction | Screen | When |
 |---|---|---|
-| From | [Cart](cart.md#the-ways-out), **Checkout** | `cart-exits-classic`, `cart-exits-eval`, where the customer group has **Enable checkout** |
+| From | [Cart](cart.md#the-ways-out), **Checkout** | `cart-exits-classic`, where the customer group has **Enable checkout** |
 | From | [Cart](cart.md#states-and-messages), resumed checkout | **Back to checkout** on a failed, cancelled or expired payment: the cart page opens the checkout again by itself |
 | From | [Cart](cart.md#interactions), browser history | Forward after Back, or a reload while the checkout is open |
 | To | The payment provider's page | A provider that takes the payment on its own page; it returns to the payment result page |
@@ -229,7 +228,7 @@ function customPropertyDefinitionsCustomers() {
 | `no-shipping` | **Disable Shipping** | No delivery section |
 | `choose-delivery` / `choose-payment` | More than one option for the customer's country, weight and group | A list; with one option it is left out and that option is used |
 | `agree-terms` / `agree-refund` | **Explicit agreement to terms**, **Explicit agreement to refund policy** | Check rows that must be ticked |
-| `review` | Always | The order record, with the configuration code when **Print the configuration code on quotes, orders and invoices** is on, and the SKU column with **Show SKU in checkout record** |
+| `review` | Always | The order record, with the configuration code when **Show the configuration code to customers** is on, and the SKU column with **Show SKU in checkout record** |
 | `psp-bridge` | The payment provider needs a step on the page | The provider's own fields or redirect |
 
 ## The payment result page
@@ -412,7 +411,7 @@ The override paths per platform are in [Overriding views and templates](../com_c
 | **Show SKU in checkout record** | Settings › Checkout | SKU column |
 | **Default Country**, **Preselect newsletter opt-in**, **Show delivery address fields by default**, **Show recurring customer login** | Settings › Checkout | The customer form |
 | **Customer fields** | Settings › Customer fields | Fields shown and required |
-| **Print the configuration code on quotes, orders and invoices** | Settings | Configuration code |
+| **Show the configuration code to customers** | Settings | Configuration code |
 | Terms, refund policy, bank details | Store information | The texts and transfer details |
 | **Dispatch Time** | Product | "Ready for dispatch in %s working days." |
 

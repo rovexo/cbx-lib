@@ -2,8 +2,9 @@
 defined('CB_VALID_ENTRY') or die();
 /**
  * The frame of every HTML e-mail the store sends: the logo (or the store's name) on top, the content,
- * and the store's address, contact and company details at the bottom - all from Store information,
- * each line only when it is filled in.
+ * and the company's legal name (ConfigboxStoreHelper::getLegalName()), address, contact and company details at the bottom - all from Store information,
+ * each line only when it is filled in - with the links to the store's terms, privacy policy and withdrawal policy
+ * where it wrote them (the seller identity the order confirmation needs, in every mail).
  *
  * Built for mail clients, not browsers: nested tables, inline styles, 600px wide, no external
  * stylesheet, no web fonts. The style block only adds what clients that read it can use - the narrow
@@ -39,15 +40,33 @@ if (trim((string) $shop->shopfax) !== '') {
 	$contactLines[] = array(KText::_('Fax'), $shop->shopfax, '');
 }
 
+// The seller's identity as the law asks for it: who manages the company, its register entry (court and number, as
+// the store entered it), its VAT ID - in that order, one line
 $legalLines = array();
 if (trim((string) $shop->shopowner) !== '') {
-	$legalLines[] = array(KText::_('Company Owner'), $shop->shopowner);
-}
-if (trim((string) $shop->shopuid) !== '') {
-	$legalLines[] = array(KText::_('VAT IN'), $shop->shopuid);
+	$legalLines[] = array(KText::_('SELLER_MANAGING_DIRECTOR', 'Managing director'), $shop->shopowner);
 }
 if (trim((string) $shop->shopcomreg) !== '') {
-	$legalLines[] = array(KText::_('Commercial Register ID'), $shop->shopcomreg);
+	$legalLines[] = array(KText::_('SELLER_COMPANY_REGISTER', 'Company register'), $shop->shopcomreg);
+}
+if (trim((string) $shop->shopuid) !== '') {
+	$legalLines[] = array(KText::_('ORDER_MAIL_SELLER_VAT', 'VAT ID'), $shop->shopuid);
+}
+
+// The store's terms, privacy policy and withdrawal policy, where it has their pages (ConfigboxLegalAcceptance) and the
+// mail is not about a business order (no withdrawal policy there); the imprint in every mail, where the store wrote one
+$legalLinks = array();
+$legalPageUrls = ConfigboxLegalAcceptance::getPageUrls(true);
+foreach (array(
+	'terms'      => KText::_('LEGAL_LINK_TERMS', 'Terms and conditions'),
+	'privacy'    => KText::_('LEGAL_LINK_PRIVACY', 'Privacy policy'),
+	'withdrawal' => KText::_('LABEL_SHOPDATA_WITHDRAWALPOLICY', 'Withdrawal policy'),
+	'imprint'    => KText::_('LEGAL_LINK_IMPRINT', 'Imprint'),
+) as $legalKey => $legalTitle) {
+	// A business order's mails leave out the withdrawal policy ($this->legalLinkKeys); the imprint is about the seller, never left out
+	if (!empty($legalPageUrls[$legalKey]) && ($this->legalLinkKeys === null || $legalKey === 'imprint' || in_array($legalKey, $this->legalLinkKeys, true))) {
+		$legalLinks[] = array($legalTitle, $legalPageUrls[$legalKey]);
+	}
 }
 if (trim((string) $shop->shoplegalvenue) !== '') {
 	$legalLines[] = array(KText::_('Legal Venue'), $shop->shoplegalvenue);
@@ -114,7 +133,8 @@ $font = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 
 				<tr>
 					<td class="cbx-mail-foot cbx-mail-pad email-footer" bgcolor="#FFFFFF" style="background:#FFFFFF;padding:20px 32px 22px 32px;border-top:1px solid #D5D8CF;font-family:<?php echo $font;?>;font-size:12px;line-height:1.55;color:#454C57;">
-						<div class="shop-name" style="font-weight:bold;color:#12161C;"><?php echo hsc($shop->shopname);?></div>
+						<?php // The seller as the law names it: the company's legal name (Store information, Company name), else the shop name ?>
+						<div class="shop-name" style="font-weight:bold;color:#12161C;"><?php echo hsc(ConfigboxStoreHelper::getLegalName($shop));?></div>
 						<?php if ($addressLines) { ?>
 							<div class="address"><?php echo hsc(implode(' · ', $addressLines));?></div>
 						<?php } ?>
@@ -126,6 +146,11 @@ $font = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 						<?php if ($legalLines) { ?>
 							<div class="legal" style="margin-top:6px;">
 								<?php foreach ($legalLines as $i => $line) { ?><?php echo ($i ? ' · ' : '');?><span style="white-space:nowrap;"><span class="key"><?php echo hsc($line[0]);?>:</span> <?php echo hsc($line[1]);?></span><?php } ?>
+							</div>
+						<?php } ?>
+						<?php if ($legalLinks) { ?>
+							<div class="legal-links" style="margin-top:6px;">
+								<?php foreach ($legalLinks as $i => $link) { ?><?php echo ($i ? ' · ' : '');?><a href="<?php echo hsc($link[1]);?>" style="color:#12161C;text-decoration:underline;"><?php echo hsc($link[0]);?></a><?php } ?>
 							</div>
 						<?php } ?>
 					</td>

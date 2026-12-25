@@ -61,23 +61,16 @@ class ConfigboxCommerce2Settings {
 	}
 
 	/**
-	 * Whether the cart offers the classic flow's buttons (Save cart, Request quote, Checkout) besides the
-	 * Commerce 2 one. Off: there is no Commerce 2, so yes. Live: no - the store has switched over. Eval: the
-	 * store's choice (key `classic_cart_buttons`, default yes, set on the Commerce 2 switch screen), so a
-	 * store can try the new checkout on its own - and a demo shows one way to check out, not two.
+	 * Whether the cart offers the classic flow's buttons (Save cart, Request quote, Checkout). Only with Commerce
+	 * off: with Commerce on (evaluation or live) the cart offers Commerce's checkout and quote request in their
+	 * place - a customer sees one way to check out, never the classic one beside a "preview" of the new one
+	 * (decided 23 December 2026, after a fresh store showed four buttons). The former evaluation setting
+	 * `classic_cart_buttons` is no longer read.
 	 *
 	 * @return bool
 	 */
 	public static function showsClassicCartButtons() {
-
-		switch (self::getMode()) {
-			case 'live':
-				return false;
-			case 'eval':
-				return self::get('classic_cart_buttons', '1') !== '0';
-			default:
-				return true;
-		}
+		return self::getMode() === 'off';
 	}
 
 	/**

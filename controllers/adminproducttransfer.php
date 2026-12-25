@@ -439,7 +439,8 @@ class ConfigboxControllerAdminproducttransfer extends KenedoController {
 				$mode,
 				$productIds,
 				$validation['resolvedReferences'],
-				$validation['reassignIds']
+				$validation['reassignIds'],
+				self::getRequestedOptions()['isHidden']
 			);
 
 		}
@@ -540,6 +541,7 @@ class ConfigboxControllerAdminproducttransfer extends KenedoController {
 
 		return array(
 			'reassignConflictingIds' => (bool)KRequest::getInt('reassign_conflicting_ids', 0),
+			'isHidden' => KRequest::getInt('is_hidden', 0) === 1 && ConfigboxBuilderSession::mayBuild(ConfigboxBackOfficeAccounts::getCurrentUserId()),
 		);
 
 	}

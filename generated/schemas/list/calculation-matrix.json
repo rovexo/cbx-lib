@@ -1,0 +1,26 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/calculation-matrix.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a calculation-matrix list (GET /v1/calculation-matrix) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        }
+    },
+    "required": [
+        "id"
+    ],
+    "title": "calculation-matrix list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "calculation-matrix",
+        "primaryKey": "id"
+    }
+}

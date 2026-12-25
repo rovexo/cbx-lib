@@ -11,9 +11,11 @@ description: A chat advisor on your configurator pages that explains the product
 
 > **Add-on:** The AI assistant and its insights are part of the add-on **AI agents, procurement and API**. Without it their screens are hidden and their data is kept. See [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 
-The AI product assistant is a chat panel on your configurator pages and on the cart. Visitors ask
+The AI product assistant is a chat panel on your configurator pages, on the cart, in the checkout and on the quote request. Visitors ask
 questions in their own words — and their own language — and the assistant answers from your
-product data, makes selections for them, and guides them to a finished configuration.
+product data, makes selections for them, and guides them to a finished configuration. In the checkout and on the quote
+request it fills in the form from what they write ([permissions](set-up-the-assistant.md#permissions)); on Magento the
+checkout is Magento's own, without the assistant.
 
 It opens from one button that floats in a corner of the page; which corner is your choice, in the setting
 **Corner of the product advisor**. When the assistant links to a page of the shop and the visitor opens it, the conversation is open there
@@ -31,6 +33,11 @@ It is off until you configure it; see [Set up the assistant](set-up-the-assistan
 >   looks after customers and orders while you watch.
 > - **[Connect your own AI assistant](connect-your-own-ai-assistant.md)** — Claude, Claude Code or
 >   any tool that speaks MCP does the same work through your store's MCP server.
+>   Your own Claude app can also work in the back office **with your account's rights and without a key**, while your screen
+>   follows along: **[Work from your own Claude app](work-from-your-own-claude-app.md)** (from CBX 4.1.0).
+>
+> From CBX 4.1.0 the menu **AI Assistant** has a page for each assistant - **Backend assistant**, **Product builder assistant**,
+> **Shop assistant** - that checks whether everything is ready and shows how to connect and use it.
 >
 > And any question about CBX gets an answer from an AI that has read the whole documentation:
 > **[Get answers with AI](get-answers-with-ai.md)**. All of them read the same thing — your
@@ -65,6 +72,9 @@ files the gap on [the wishlist](work-the-wishlist.md) so your team learns what i
   the visitor can configure a second that differs, or reopen a line for editing — the same things
   the buttons on the cart page do, and only if you allow it. It reads the basket first, so a visitor
   with several lines can talk about any of them, not just the one they came from.
+- **Help through the checkout and the quote request**: fill in the contact details, the addresses and the payment method
+  from what the visitor writes, say what is missing, and send a quote request after the visitor said yes. Only if you
+  allow it.
 
 When a visitor with more than one line says something that fits several of them, the assistant does
 not pick for them: it puts one button per line on screen and lets them tap the one they meant.
@@ -82,6 +92,7 @@ not pick for them: it puts one button per line on screen and lets them tap the o
   can see which one is at stake.
 - It never touches a line that is not in the cart in front of it: not another shopper's, and not
   one of the same visitor's own older carts. Once a cart has become an order it can only be read.
+- It never accepts your terms and never places an order: the visitor ticks the box and presses the button.
 
 ## What running it involves
 
@@ -89,15 +100,15 @@ not pick for them: it puts one button per line on screen and lets them tap the o
   providers are available; see [Choose your AI provider](choose-your-ai-provider.md). You pay the
   provider per message, in the range of cents; a rate limit per visitor keeps spend bounded. The key never leaves your
   server.
-- **A scheduled script** if you use the conversation journal — it writes the per-conversation
+- **A scheduled script** if you keep the conversations — it writes the per-conversation
   reviews and enforces the retention period. See
   [Schedule the recurring scripts](../getting-started/schedule-the-recurring-scripts.md).
 
 ## Where you see what it did
 
-Every conversation is recorded in the [conversation journal](read-the-conversation-journal.md):
+Every conversation is recorded in the [list of conversations](read-the-conversation-journal.md):
 what the visitor asked, what the assistant answered, every selection it made and why it took each
-action. The [wishlist](work-the-wishlist.md) collects what your store was missing,
+action. What is said in the checkout and on the quote request is not recorded. The [wishlist](work-the-wishlist.md) collects what your store was missing,
 [Recommendations](send-recommendations-to-your-team.md) turns all of it into work for your
 people — handed out by a supervisor or taken by each group's people, with deadlines, notes and a
 status, see [Decide who acts on recommendations](decide-who-acts-on-recommendations.md) and

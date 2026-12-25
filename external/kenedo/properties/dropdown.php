@@ -20,8 +20,20 @@ defined('CB_VALID_ENTRY') or die();
  * not offered, but a record that has one shows it as its current value, keeps it on save, and lists, the API and
  * the schemas still know it - nothing is switched to another value behind anybody's back. A store's own property
  * customization can offer one again by moving it back into `choices`/`items`.
+ *
+ * `placeholder` (text): on a form for a NEW record with no value and no `default`, a first option with this text and
+ * the value '' - so the browser does not preselect the first choice. With `required` the save then asks for a choice.
  */
 class KenedoPropertyDropdown extends KenedoProperty {
+
+	/**
+	 * The type's template places `helpText` itself.
+	 * @return bool
+	 */
+	protected function rendersHelpTextItself() {
+		return true;
+	}
+
 
 	function getStyleSheetUrls() {
 		return array(KenedoPlatform::p()->getUrlAssets().'/css/properties/dropdown.css');
@@ -51,6 +63,24 @@ class KenedoPropertyDropdown extends KenedoProperty {
 	protected function getRetiredChoices() {
 		$retired = $this->getPropertyDefinition('retiredChoices', array());
 		return is_array($retired) ? array_diff_key($retired, $this->getChoices()) : array();
+	}
+
+	/**
+	 * The chosen label as escaped text - labels can be names employees typed (a modelClass-driven
+	 * dropdown lists records). A badge is HTML that escapes its label itself
+	 * (KenedoViewHelper::getBadgeHtml()), and a `listValue` callback draws its own HTML; both stay as
+	 * they are.
+	 */
+	function getCellContentInListingTable($record) {
+
+		$badges = $this->getPropertyDefinition('badges');
+		$value = isset($record->{$this->propertyName}) ? $record->{$this->propertyName} : '';
+
+		if (is_array($badges) && isset($badges[$value])) {
+			return parent::getCellContentInListingTable($record);
+		}
+
+		return $this->getTextCellContent($record);
 	}
 
 	/**

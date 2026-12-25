@@ -114,7 +114,11 @@ class ConfigboxBomHelper {
 
 		$selections = ConfigboxConfiguration::getInstance((int) $positionId)->getSelections();
 
-		return self::resolve((int) $position['prod_id'], $selections, max(1, (int) $position['quantity']));
+		$quantity = max(1, (int) $position['quantity']);
+		// A code that is given out once stands with the cart line; any other is worked out in resolve()
+		$code = ConfigboxConfigurationCodes::peek((int) $positionId, (int) $position['prod_id'], $selections, $quantity);
+
+		return self::resolve((int) $position['prod_id'], $selections, $quantity, ($code !== '') ? $code : null);
 
 	}
 
@@ -124,6 +128,8 @@ class ConfigboxBomHelper {
 	 * @param int $productId
 	 * @param string[] $selections question id => selection, as ConfigboxConfiguration::getSelections() gives it
 	 * @param int $positionQuantity How many configured units the line is for
+	 * @param string|null $configurationCode The order line's code ('' for none); null to have it made here, where the
+	 *                                       product's generator can (ConfigboxConfigurationCodes::forSelections())
 	 * @return array {
 	 *     productId: int, revision: int, status: string, positionQuantity: int,
 	 *     lines: array[]     one per part that applies - see makeLine(),
@@ -135,13 +141,13 @@ class ConfigboxBomHelper {
 	 *     finishedItem: array|null the line flagged as the finished product, when one applies
 	 * }
 	 */
-	public static function resolve($productId, array $selections, $positionQuantity = 1) {
+	public static function resolve($productId, array $selections, $positionQuantity = 1, $configurationCode = null) {
 
 		$productId = (int) $productId;
 		$positionQuantity = max(1, (int) $positionQuantity);
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `bom_status`, `bom_revision`, `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = ".$productId);
+		$db->setQuery("SELECT `bom_status`, `bom_revision` FROM `#__configbox_products` WHERE `id` = ".$productId);
 		$product = $db->loadAssoc();
 
 		$result = array(
@@ -164,12 +170,16 @@ class ConfigboxBomHelper {
 		$attributesByRow = self::loadAttributes($productId);
 		$today = KenedoTimeHelper::getNormalizedTime('now', 'Y-m-d');
 
-		// The configuration code: the product's pattern filled from the selections. Never a key -
-		// an attribute every line carries, so it reaches production and the ERP with the parts.
-		if ($product && trim((string) $product['configuration_code_pattern']) !== '') {
+		// The configuration code (ConfigboxConfigurationCodes): the order line's own, else what the product's
+		// generator says to these selections. Never a key - an attribute every line carries, so it reaches
+		// production and the ERP with the parts.
+		if ($product && $configurationCode !== null) {
+			$result['configurationCode'] = (string) $configurationCode;
+		}
+		elseif ($product) {
 
-			$code = self::fillPattern($product['configuration_code_pattern'], $productId, $selections);
-			$result['configurationCode'] = $code['number'];
+			$code = ConfigboxConfigurationCodes::forSelections($productId, $selections, $positionQuantity);
+			$result['configurationCode'] = $code['code'];
 
 			if ($code['problem'] !== '') {
 				$result['problems'][] = KText::sprintf('The configuration code could not be built - %s', $code['problem']);
@@ -653,52 +663,6 @@ class ConfigboxBomHelper {
 	 * @param string[] $selections
 	 * @return array {number: string, problem: string}
 	 */
-	/**
-	 * The configuration code of a cart position: the product's code pattern filled from what was chosen.
-	 * Frozen with the Commerce 2 quote/order line (Commerce2Freeze) and with the legacy order position
-	 * (ConfigboxModelOrderrecord), so a code on a document keeps meaning what it meant when the
-	 * document was made.
-	 *
-	 * @param object $position A cart position as getCartDetails() hands it (id, prod_id, productData, selections)
-	 * @return string|null null for a product without a pattern, or when the code cannot be built.
-	 */
-	public static function configurationCodeOfCartPosition($position) {
-
-		$pattern = isset($position->productData->configuration_code_pattern) ? trim((string) $position->productData->configuration_code_pattern) : '';
-
-		if ($pattern === '') {
-			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = ".(int) $position->prod_id);
-			$pattern = trim((string) $db->loadResult());
-		}
-
-		if ($pattern === '') {
-			return null;
-		}
-
-		$selections = array();
-
-		if (!empty($position->selections)) {
-			foreach ($position->selections as $selection) {
-				$selections[(int) $selection->questionId] = $selection->selection;
-			}
-		}
-
-		try {
-			$code = self::fillPattern($pattern, (int) $position->prod_id, $selections);
-		}
-		catch (Exception $e) {
-			KLog::log('Configuration code for cart position '.(int) $position->id.' failed: '.$e->getMessage(), 'error');
-			return null;
-		}
-
-		if ($code['problem'] !== '' || $code['number'] === '') {
-			return null;
-		}
-
-		return mb_substr((string) $code['number'], 0, 255);
-	}
-
 	public static function fillPattern($pattern, $productId, array $selections) {
 
 		$pattern = trim((string) $pattern);
@@ -1517,7 +1481,7 @@ class ConfigboxBomHelper {
 
 		$keys = array('order_id' => (int) $orderId, 'position_id' => (int) $orderPositionId);
 
-		return self::freezeLines('#__cbcheckout_order_bom_lines', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity));
+		return self::freezeLines('#__cbcheckout_order_bom_lines', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity), (string) ConfigboxConfigurationCodes::getDocumentColumns($cartPosition)['configuration_code']);
 
 	}
 
@@ -1538,7 +1502,7 @@ class ConfigboxBomHelper {
 
 		$keys = array('order_id' => (int) $orderId, 'line_id' => (int) $lineId);
 
-		return self::freezeLines('#__cbx_order_line_bom', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity));
+		return self::freezeLines('#__cbx_order_line_bom', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity), (string) ConfigboxConfigurationCodes::getDocumentColumns($cartPosition)['configuration_code']);
 
 	}
 
@@ -1548,12 +1512,13 @@ class ConfigboxBomHelper {
 	 * @param int $productId
 	 * @param int $cartPositionId
 	 * @param int $quantity
+	 * @param string $configurationCode The line's, '' for none
 	 * @return int
 	 */
-	protected static function freezeLines($table, array $keys, $productId, $cartPositionId, $quantity) {
+	protected static function freezeLines($table, array $keys, $productId, $cartPositionId, $quantity, $configurationCode) {
 		return self::freezeSelections($table, $keys, $productId, function () use ($cartPositionId) {
 			return ConfigboxConfiguration::getInstance($cartPositionId)->getSelections();
-		}, $quantity, '');
+		}, $quantity, '', $configurationCode);
 	}
 
 	/**
@@ -1597,7 +1562,7 @@ class ConfigboxBomHelper {
 
 		foreach ($orderIds as $orderId) {
 
-			$db->setPreparedQuery("SELECT `id`, `product_id`, `quantity` FROM `#__cbx_order_line` WHERE `order_id` = :id ORDER BY `ordering`", array('id' => (int) $orderId));
+			$db->setPreparedQuery("SELECT `id`, `product_id`, `quantity`, `configuration_code` FROM `#__cbx_order_line` WHERE `order_id` = :id ORDER BY `ordering`", array('id' => (int) $orderId));
 			$lines = $db->loadObjectList() ?: array();
 
 			foreach ($lines as $line) {
@@ -1613,13 +1578,37 @@ class ConfigboxBomHelper {
 						$selections[(int) $config->question_id] = (string) $config->value;
 					}
 					return $selections;
-				}, max(1, (int) $line->quantity), $marker);
+				}, max(1, (int) $line->quantity), $marker, (string) $line->configuration_code);
 			}
 
 			$orders++;
 		}
 
 		return array('orders' => $orders, 'lines' => $written);
+	}
+
+	/**
+	 * Writes the configuration code into the frozen materials of an order line whose code was made later
+	 * (ConfigboxConfigurationCodes::makeAgainForLine()).
+	 *
+	 * @param int $lineId
+	 * @param string $code
+	 */
+	public static function setCodeOfFrozenMaterials($lineId, $code) {
+
+		if (!ConfigboxUpdateHelper::tableExists('#__cbx_order_line_bom')) {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `id`, `attributes` FROM `#__cbx_order_line_bom` WHERE `line_id` = :line", array('line' => (int) $lineId));
+
+		foreach ($db->loadObjectList() ?: array() as $row) {
+			$attributes = self::decodeAttributes($row->attributes);
+			$attributes['configuration_code'] = (string) $code;
+			$db->setPreparedQuery("UPDATE `#__cbx_order_line_bom` SET `attributes` = :attributes WHERE `id` = :id", array('attributes' => json_encode($attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $row->id));
+			$db->query();
+		}
 	}
 
 	/**
@@ -1631,9 +1620,10 @@ class ConfigboxBomHelper {
 	 * @param callable $selectionsOf Answers the selections (question id => answer id or value)
 	 * @param int $quantity
 	 * @param string $reasonPrefix '' when frozen at order time; else what says it was resolved later
+	 * @param string $configurationCode The line's, '' for none
 	 * @return int
 	 */
-	protected static function freezeSelections($table, array $keys, $productId, $selectionsOf, $quantity, $reasonPrefix) {
+	protected static function freezeSelections($table, array $keys, $productId, $selectionsOf, $quantity, $reasonPrefix, $configurationCode = '') {
 
 		$cartPositionId = isset($keys['line_id']) ? (int) $keys['line_id'] : (isset($keys['position_id']) ? (int) $keys['position_id'] : 0);
 
@@ -1652,7 +1642,7 @@ class ConfigboxBomHelper {
 		try {
 
 			$selections = call_user_func($selectionsOf);
-			$resolution = self::resolve($productId, $selections, $quantity);
+			$resolution = self::resolve($productId, $selections, $quantity, $configurationCode);
 
 			$ordering = 0;
 
@@ -2012,7 +2002,7 @@ class ConfigboxBomHelper {
 		$update = new stdClass();
 		$update->id = (int) $lineId;
 		$update->is_manual = 1;
-		$update->edited_by = KenedoPlatform::p()->getUserId() ?: NULL;
+		$update->edited_by = ConfigboxBackOfficeAccounts::getCurrentUserId() ?: NULL;
 		$update->edited_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 
 		if ($quantity !== null) {
@@ -2072,7 +2062,7 @@ class ConfigboxBomHelper {
 		$row->unit_weight = ($part->weight === null || $part->weight === '') ? NULL : (float) $part->weight;
 		$row->unit_cost = ($part->unit_cost === null || $part->unit_cost === '') ? NULL : (float) $part->unit_cost;
 		$row->is_manual = 1;
-		$row->edited_by = KenedoPlatform::p()->getUserId() ?: NULL;
+		$row->edited_by = ConfigboxBackOfficeAccounts::getCurrentUserId() ?: NULL;
 		$row->edited_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 		$row->reason = KText::_('Added by hand');
 
@@ -2269,6 +2259,20 @@ class ConfigboxBomHelper {
 
 	}
 
+	/** @var bool See pauseReferences() */
+	protected static $isReferencesPaused = false;
+
+	/**
+	 * For work that changes many materials rows at once, like a product import: checking the references after each one
+	 * takes long and reports a half-finished list as wrong. Whoever pauses runs them afterwards.
+	 *
+	 * @param bool $isPaused
+	 * @return void
+	 */
+	public static function pauseReferences($isPaused) {
+		self::$isReferencesPaused = (bool) $isPaused;
+	}
+
 	/**
 	 * Called from the row and group models after a change. Wrapped, because a failing regression
 	 * run is a log line and a red badge, never a refused save.
@@ -2278,7 +2282,7 @@ class ConfigboxBomHelper {
 	 */
 	public static function runReferencesAfterChange($productId) {
 
-		if (!$productId || KenedoModel::isBeingDeleted('products', $productId)) {
+		if (!$productId || self::$isReferencesPaused || KenedoModel::isBeingDeleted('products', $productId)) {
 			return;
 		}
 
@@ -3123,9 +3127,10 @@ class ConfigboxBomHelper {
 			}
 
 			// The product's configuration code pattern reads the same placeholders.
-			$db->setPreparedQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = :product AND `configuration_code_pattern` LIKE :placeholder", array('product' => $productId, 'placeholder' => '%{'.$internalName.'}%'));
+			$db->setPreparedQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = :product AND `configuration_code_generator` = 'pattern' AND `configuration_code_pattern` LIKE :placeholder", array('product' => $productId, 'placeholder' => '%{'.$internalName.'}%'));
 
-			if ($db->loadResult()) {
+			// Not where the whole product goes: its pattern goes with it
+			if ($db->loadResult() && !KenedoModel::isBeingDeleted('products', $productId)) {
 				$uses[] = KText::sprintf('the configuration code pattern of product %s', $productId);
 			}
 

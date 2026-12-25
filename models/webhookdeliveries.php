@@ -219,6 +219,7 @@ class ConfigboxModelWebhookDeliveries extends KenedoModel {
 		);
 
 		$propDefs['payload'] = array(
+			'readNullable' => true,
 			'name'=>'payload', 'dataType' => 'mediumtext',
 			'label'=>KText::_('Payload'),
 			'type'=>'json',

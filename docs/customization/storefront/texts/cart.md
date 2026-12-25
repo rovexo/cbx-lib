@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Cart': every text 
 
 # Default texts: Cart
 
-127 of the texts CBX ships, for the screen [Cart](../cart.md).
+151 of the texts CBX ships, for the screen [Cart](../cart.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -12,6 +12,18 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 
 | Key | English | Longest |
 |---|---|---|
+| `AI_GREETING_CHECKOUT` | `Hi! I can fill in this page for you or explain what it asks for. How can I help?` | `Bună ziua! Pot completa această pagină pentru dumneavoastră sau vă pot explica ce se cere. Cu ce vă pot ajuta?` (Romanian) |
+| `AI_GREETING_QUOTE_REQUEST` | `Hi! I can fill in the quote request for you or explain what it asks for. How can I help?` | `Bonjour! Je peux remplir la demande de soumission pour vous ou expliquer ce qui est demandé. Comment puis-je vous aider?` (French (Canada)) |
+| `AI_NOTICE_AGREE` | `I agree` | `Jeg accepterer` (Danish) |
+| `AI_NOTICE_AGREE_FIRST` | `Please agree first` | `Vă rugăm să fiți de acord mai întâi` (Romanian) |
+| `AI_NOTICE_CHECKOUT_DATA` | `You can give it your contact and address details to fill in this page. Please do not enter passwords or payment details.` | `Vous pouvez lui donner vos coordonnées et votre adresse pour remplir cette page. Veuillez ne pas saisir de mots de passe ni d’informations de paiement.` (French (Canada)) |
+| `AI_NOTICE_NO_PERSONAL_DATA` | `Please do not enter personal data such as your address or payment details.` | `Veuillez ne pas saisir de données personnelles telles que votre adresse ou vos informations de paiement.` (French (Canada)) |
+| `AI_NOTICE_PRIVACY_LINK` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
+| `AI_NOTICE_SHORT_ASSISTANT` | `AI assistant` | `Yapay zekâ asistanı` (Turkish) |
+| `AI_NOTICE_SHORT_PROVIDER` | `processed by %s` | `przetwarzane przez: %s` (Polish) |
+| `AI_NOTICE_TEXT` | `You are chatting with an AI assistant, not a person. What you write is processed by an AI service.` | `Bir kişiyle değil, bir yapay zekâ asistanıyla sohbet ediyorsunuz. Yazdıklarınız bir yapay zekâ hizmeti tarafından işlenir.` (Turkish) |
+| `AI_NOTICE_TEXT_PROVIDER` | `You are chatting with an AI assistant, not a person. What you write is processed by %s.` | `Sie chatten mit einem KI-Assistenten, nicht mit einem Menschen. Was Sie schreiben, wird von %s verarbeitet.` (German) |
+| `AI_QUOTE_NOT_SENT` | `The request was not sent.` | `Die Anfrage wurde nicht gesendet.` (German) |
 | `BUYING_NEITHER_ALLOWED` | `Your account can't order or request quotes online. Please contact us.` | `С Вашей учетной записи нельзя оформлять заказы и запрашивать коммерческие предложения онлайн. Свяжитесь с нами.` (Russian) |
 | `BUYING_NEITHER_ALLOWED_GUEST` | `You can't order or request quotes online without signing in. Please contact us if you have no account.` | `Без входа в учетную запись нельзя оформлять заказы и запрашивать коммерческие предложения онлайн. Свяжитесь с нами, если у Вас нет учетной записи.` (Russian) |
 | `CART_ACTIONS_LABEL` | `Cart actions` | `Handlinger for handlekurven` (Norwegian) |
@@ -33,16 +45,16 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CART_PHONEBAR_CHECKOUT` | `Checkout` | `Finalizează comanda` (Romanian) |
 | `CART_QUANTITY_RANGE` | `Enter a whole number between 1 and %s.` | `Geben Sie eine ganze Zahl zwischen 1 und %s ein.` (German) |
 | `CART_REQUEST_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
-| `CART_REQUEST_QUOTE_PREVIEW` | `New quote request (preview)` | `Nueva solicitud de presupuesto (vista previa)` (Spanish) |
 | `CART_SAVE_FOR_LATER` | `Save cart for later` | `Enregistrer le panier pour plus tard` (French (Canada)) |
 | `CART_SUBTOTAL` | `Subtotal` | `Промежуточный итог` (Russian) |
 | `CART_SUMMARY_TITLE` | `Summary` | `Sammanfattning` (Swedish) |
+| `CHECKOUT_ISSUE_CHANGE` | `Change this answer so that you can order` | `Cambiar esta respuesta para hacer el pedido` (Spanish) |
+| `CHECKOUT_ISSUES_INTRO` | `Something in your cart can no longer be ordered as it is. Please change it first.` | `Ceva din coșul dumneavoastră nu mai poate fi comandat așa cum este. Vă rugăm să modificați mai întâi.` (Romanian) |
 | `COMMERCE2_CUSTOMER_SIGN_IN_FIRST` | `Please sign in to get to your customer area.` | `Bitte melden Sie sich an, um in Ihren Kundenbereich zu gelangen.` (German) |
 | `COMMERCE2_GUEST_PRICES_CHANGED` | `You are signed in. The total now follows the prices and taxes of your customer account.` | `Вы вошли в систему. Итоговая сумма теперь рассчитана по ценам и налогам Вашей учетной записи клиента.` (Russian) |
 | `COMMERCE2_PARTNER_ACCOUNT_SIGN_IN` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `COMMERCE2_QUOTE_REQUEST_NOT_FOR_GROUP` | `Your account cannot request quotes online. Please contact us.` | `Ваша учетная запись не может запрашивать коммерческие предложения онлайн. Свяжитесь с нами.` (Russian) |
 | `COMMERCE2_STORE_EXIT_CTA` | `Checkout / request a quote` | `Finalizar compra / solicitar presupuesto` (Spanish) |
-| `COMMERCE2_STORE_EXIT_PREVIEW` | `New checkout (preview)` | `Novo checkout (pré-visualização)` (Portuguese) |
 | `COMMERCE2_STORE_EXIT_SELF_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
 | `COMMERCE2_STORE_TOTAL_TAX` | `Tax total` | `Total de impuestos` (Spanish) |
 | `DIALOG_ERROR_TITLE` | `That did not work` | `Cela n’a pas fonctionné` (French (Canada)) |
@@ -72,6 +84,16 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `SAVED_CART_NOT_FOUND` | `This saved cart is not there any more.` | `Diesen gespeicherten Warenkorb gibt es nicht mehr.` (German) |
 | `SAVED_CART_NOTHING_LEFT` | `Nothing of this saved cart can be ordered any more.` | `Aus diesem gespeicherten Warenkorb kann nichts mehr bestellt werden.` (German) |
 | `SAVED_CART_OPENED` | `Your saved cart is open. Prices are those of today.` | `Ihr gespeicherter Warenkorb ist geöffnet. Es gelten die heutigen Preise.` (German) |
+| `TAX_NAMED_INCL` | `Incl. %s` | `Tartalmazza: %s` (Hungarian) |
+| `TAX_NAMED_PLUS` | `Plus %s` | `Acresce %s` (Portuguese) |
+| `VAT_ID_NOTICE_BAD_INPUT_TEXT` | `This is not the form of a VAT ID of its country, so we charge VAT. A VAT ID begins with the country code, for example DE123456789.` | `Detta har inte formen av ett momsregistreringsnummer i landet, så vi debiterar moms. Ett momsregistreringsnummer börjar med landskoden, till exempel DE123456789.` (Swedish) |
+| `VAT_ID_NOTICE_CHECK_ADDRESS` | `Check the number in your billing address.` | `Controlla il numero nel tuo indirizzo di fatturazione.` (Italian) |
+| `VAT_ID_NOTICE_CONFIRMED_TITLE` | `VAT ID %s confirmed` | `Номер плательщика НДС %s подтверждён` (Russian) |
+| `VAT_ID_NOTICE_REJECTED_TEXT` | `The EU register says this number is not valid, so we charge VAT.` | `Selon le registre de l'UE, ce numéro n'est pas valide ; nous facturons donc la TVA.` (French) |
+| `VAT_ID_NOTICE_REJECTED_TITLE` | `We could not confirm VAT ID %s` | `Нам не удалось подтвердить номер плательщика НДС %s` (Russian) |
+| `VAT_ID_NOTICE_UNAVAILABLE_ACCEPTED_TEXT` | `The EU's VAT check service is not answering. The order is VAT-free on condition that your number is confirmed; we check it again shortly.` | `O serviço de verificação de IVA da UE não está respondendo. O pedido fica isento de IVA com a condição de que seu número seja confirmado; vamos verificá-lo novamente em breve.` (Portuguese (Brazil)) |
+| `VAT_ID_NOTICE_UNAVAILABLE_TEXT` | `The EU's VAT check service is not answering. We charge VAT for now; once your number is confirmed we refund the VAT.` | `Le service de vérification de TVA de l'UE ne répond pas. Nous facturons la TVA pour l'instant ; dès que votre numéro est confirmé, nous vous la remboursons.` (French) |
+| `VAT_ID_NOTICE_UNAVAILABLE_TITLE` | `We could not check your VAT ID just now` | `Нам не удалось проверить Ваш номер плательщика НДС прямо сейчас` (Russian) |
 | the English text | `A system error occurred during order record creation. Please try again later.` | `Une erreur système est survenue lors de la création de l'enregistrement de commande. Veuillez réessayer plus tard.` (French (Canada)) |
 | the English text | `A system error occurred. Please try again later.` | `Ein Systemfehler ist aufgetreten. Bitte versuchen Sie es später erneut.` (German) |
 | the English text | `An empty cart cannot be saved.` | `Ein leerer Warenkorb kann nicht gespeichert werden.` (German) |

@@ -113,7 +113,7 @@ class ConfigboxPdfPage {
 
 		// Each column: a heading, then its lines as [label, value]
 		$columns = array(
-			array((string) $shopData->shopname, array(
+			array(ConfigboxStoreHelper::getLegalName($shopData), array(
 				array('', $shopData->shopaddress1),
 				array('', $shopData->shopaddress2),
 				array('', trim($shopData->shopzipcode.' '.$shopData->shopcity)),
@@ -126,9 +126,9 @@ class ConfigboxPdfPage {
 				array('', $website),
 			)),
 			array(KText::_('PDF_FOOTER_COMPANY', 'Company'), array(
-				array('', $shopData->shopowner),
+				array(KText::_('SELLER_MANAGING_DIRECTOR', 'Managing director'), $shopData->shopowner),
+				array(KText::_('SELLER_COMPANY_REGISTER', 'Company register'), $shopData->shopcomreg),
 				array(KText::_('VAT IN'), $shopData->shopuid),
-				array('', $shopData->shopcomreg),
 				array(KText::_('Legal Venue'), $shopData->shoplegalvenue),
 			)),
 			array(KText::_('PDF_FOOTER_BANK', 'Bank details'), array(

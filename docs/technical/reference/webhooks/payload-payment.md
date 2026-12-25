@@ -2,13 +2,15 @@
 
 # Webhook payload: `payment`
 
-What `resource` holds in the events about a payment - as `GET /v1/commerce/payments/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a payment - as `GET /cbx-api/v1/commerce/payments/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 One payment attempt against a Commerce order, as the payment provider reported it. Written by the payment service only.
 
-Events that carry it:
+## Events that carry it
 
-- [`payment.status_changed`](orders-and-payments.md#payment-status-changed) - A payment changed status
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`payment.status_changed`](orders-and-payments.md#payment-status-changed) | A payment changed status | `status` | - |
 
 ## Fields
 
@@ -27,28 +29,34 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`payment.status_changed`](orders-and-payments.md#payment-status-changed), with made-up but consistent values:
 
 ```json
 {
     "event": "payment.status_changed",
-    "id": "payment.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "payment.status_changed:3307:paid",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "payment",
-    "resourceId": 42,
+    "resourceId": 3307,
     "resource": {
-        "id": 42,
-        "orderId": 42,
-        "providerKey": "providerKey",
-        "providerId": 42,
-        "status": "initiated",
-        "amount": "amount",
-        "currency": "currency",
-        "transactionId": "transactionId",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 3307,
+        "orderId": 2051,
+        "providerKey": "stripe",
+        "providerId": 2,
+        "status": "paid",
+        "amount": "3360.00",
+        "currency": "EUR",
+        "transactionId": "pi_3QexampleA1b2C3",
+        "createdAt": "2026-11-24T09:12:40Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "initiated",
+            "to": "paid"
+        }
     }
 }
 ```

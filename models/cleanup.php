@@ -21,13 +21,19 @@ class ConfigboxModelCleanup extends KenedoModel {
 				$this->markExpiredQuotes();
 				$this->settleProvisionalOrders();
 				$this->deleteExpiredLabels();
+				$this->pruneConfigurationLinks();
 				$this->sweepOrphanedUploads();
 				$this->deleteExpiredAssistantConversations();
 				$this->pruneAgentLog();
+				$this->pruneStaffAudit();
+				$this->pruneTrackingEvents();
 				$this->prunePhoneAssumptions();
+				$this->pruneLogFiles();
+				$this->pruneVisualizations();
 				$this->pruneOauth();
 				$this->syncPartSources();
 				$this->deliverWebhooks();
+				$this->recheckVatIds();
 
 			}
 			catch (Exception $e) {
@@ -49,6 +55,13 @@ class ConfigboxModelCleanup extends KenedoModel {
 	 *
 	 * @see ConfigboxWebhookHelper::deliverDue()
 	 */
+	/**
+	 * Generated product images nobody has needed since (ConfigboxVisualization::KEEP_DAYS). Orders have their own copies.
+	 */
+	protected function pruneVisualizations() {
+		ConfigboxVisualization::prune();
+	}
+
 	/**
 	 * Quotes past their validity get the status expired (Commerce2QuoteService::markExpiredQuotes()).
 	 */
@@ -84,6 +97,25 @@ class ConfigboxModelCleanup extends KenedoModel {
 		}
 		catch (Exception $e) {
 			KLog::log('Settling the orders that wait for their payment failed: '.$e->getMessage(), 'error');
+		}
+	}
+
+	/**
+	 * VAT IDs VIES did not answer for when a quote or order was made are asked about again - the floor under the
+	 * scheduled job configbox:vatids:recheck (ConfigboxVatIdValidation::recheckPending()).
+	 */
+	protected function recheckVatIds() {
+		if (ConfigboxUpdateHelper::tableExists('#__cbx_vat_id_check') == false || !ConfigboxTaxTreatment::storeAppliesEuRules()) {
+			return;
+		}
+		try {
+			$report = ConfigboxVatIdValidation::recheckPending(20, ConfigboxScheduledJobsHelper::TRIGGER_MAINTENANCE);
+			if ($report['checked']) {
+				KLog::log('VAT IDs: '.$report['checked'].' asked about again for '.$report['documents'].' document(s): '.$report['valid'].' valid, '.$report['invalid'].' invalid, '.$report['unavailable'].' still without an answer.', 'cleanup');
+			}
+		}
+		catch (Exception $e) {
+			KLog::log('Checking VAT IDs again failed: '.$e->getMessage(), 'error');
 		}
 	}
 
@@ -135,6 +167,17 @@ class ConfigboxModelCleanup extends KenedoModel {
 	}
 
 	/**
+	 * Short links whose time is up let go of their selections. Before the upload sweep, so that their files go with it.
+	 * The floor under the scheduled job configbox:configurationlinks:prune (ConfigboxConfigurationLinks::prune()).
+	 */
+	protected function pruneConfigurationLinks() {
+		$report = ConfigboxConfigurationLinks::prune(ConfigboxScheduledJobsHelper::TRIGGER_MAINTENANCE);
+		if ($report['expired'] || $report['removed']) {
+			KLog::log('Configuration links: '.$report['expired'].' short link(s) expired, '.$report['removed'].' long-expired one(s) removed.', 'cleanup');
+		}
+	}
+
+	/**
 	 * Removes the upload files no stored selection names any more - the ones the position hooks could
 	 * not reach (a configuration never finished keeps its selections in the session only, which
 	 * expires), and everything older installs accumulated before the hooks existed. Runs AFTER the
@@ -151,7 +194,7 @@ class ConfigboxModelCleanup extends KenedoModel {
 			return;
 		}
 
-		$report = $uploadType::sweepOrphanedFiles();
+		$report = $uploadType::sweepOrphanedFiles(ConfigboxConfigurationLinks::getUploadGraceSeconds($uploadType::SWEEP_MIN_AGE_SECONDS));
 
 		KLog::log('Upload sweep of '.$report['dir'].': '.$report['scanned'].' file(s), '.$report['referenced'].' referenced, '
 			.$report['removed'].' orphan(s) removed ('.$report['bytes'].' bytes), '.$report['kept_young'].' younger than the grace period left alone.', 'cleanup');
@@ -188,6 +231,44 @@ class ConfigboxModelCleanup extends KenedoModel {
 				.$report['expiredDetail'].' of the finest level older than '.$report['detailDays'].' days); '.$report['remaining'].' kept.', 'cleanup');
 		}
 
+	}
+
+	/**
+	 * Removes put-aside log files older than "Keep log files for (days)" (Settings, Data protection). The file
+	 * being written is never removed; a file is put aside when it reaches the size limit (KLog::rotateIfTooBig()).
+	 */
+	protected function pruneLogFiles() {
+		$removed = KLog::removeRotatedFiles();
+		if ($removed) {
+			KLog::log('Log files: removed '.count($removed).' put-aside file(s) older than '.KLog::getLimits()['retentionDays'].' days: '.implode(', ', $removed).'.', 'cleanup');
+		}
+	}
+
+	/**
+	 * Removes staff activity entries older than "Keep staff activity for (days)" (Settings, Data protection). Nothing
+	 * while it is 0, the default.
+	 *
+	 * @see ConfigboxStaffAudit::prune()
+	 */
+	protected function pruneStaffAudit() {
+		$removed = ConfigboxStaffAudit::prune();
+		if ($removed) {
+			KLog::log('Staff activity: removed '.$removed.' entries older than '.(int) CbSettings::getInstance()->get('staff_audit_retention_days', 0).' days.', 'cleanup');
+		}
+	}
+
+	/**
+	 * Sends the tracking events that still wait (the floor under the scheduled job) and removes the ones older than the
+	 * store keeps them.
+	 */
+	protected function pruneTrackingEvents() {
+		if (ConfigboxTracking::isEnabled() && ConfigboxTracking::getGa4Sender() === 'server') {
+			ConfigboxTracking::sendQueued(200, ConfigboxScheduledJobsHelper::TRIGGER_MAINTENANCE);
+		}
+		$removed = ConfigboxTracking::prune();
+		if ($removed) {
+			KLog::log('Conversion tracking: removed '.$removed.' events.', 'cleanup');
+		}
 	}
 
 	/** What phone numbers looked like before their country code was assumed is kept for a while only. */

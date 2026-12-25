@@ -148,6 +148,16 @@ interface InterfaceKenedoPlatform {
 	 * @return bool|null null when the platform has no such setting (it always routes)
 	 */
 	public function isUrlRewritingOn();
+
+	/**
+	 * The name the host knows the shop by - what the setup assistant proposes as the store's name while Store
+	 * information has none (Joomla: Global Configuration > Site Name; WordPress: Settings > General > Site Title;
+	 * Magento: Store Information > Store Name, else the store view's name).
+	 *
+	 * @return string '' when the host has none
+	 */
+	public function getSiteName();
+
 	public function getMailerFromName();
 	public function getMailerFromEmail();
 	public function getTmpPath();
@@ -797,7 +807,9 @@ interface InterfaceKenedoPlatform {
 	public function setStorefrontMenuItemsVisible(array $page, $visible);
 
 	/**
-	 * Adds a menu item for a page to the storefront's main menu of a language.
+	 * Adds a menu item for a page to the storefront's main menu of a language. A page with 'menu' => 'legal' (a legal
+	 * text's page) goes into a menu in the footer where the platform has one (Joomla: a menu module in the position
+	 * "footer", made with the title 'menuTitle' where there is none); elsewhere into the main menu.
 	 *
 	 * @param array  $page        As for storefrontMenuItemExists()
 	 * @param string $languageTag

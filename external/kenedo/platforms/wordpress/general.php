@@ -520,6 +520,16 @@ class KenedoPlatformWordpress implements InterfaceKenedoPlatform {
 		return in_array($name, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true) ? $name : 'UTC';
 	}
 
+	/**
+	 * The website's name (Settings > General > Site Title) - what the setup assistant proposes as the store's name
+	 * while Store information has none (InterfaceKenedoPlatform::getSiteName()).
+	 *
+	 * @return string
+	 */
+	public function getSiteName() {
+		return trim(html_entity_decode((string) get_bloginfo('name'), ENT_QUOTES, 'UTF-8'));
+	}
+
 	//TODO: Test
 	public function getMailerFromName() {
 		return get_bloginfo('name');
@@ -879,6 +889,18 @@ public function autoload($className, $classPath) {
 		return $this->keepHttps(get_site_url());
 	}
 
+	/**
+	 * The one address of this installation, which the licence belongs to (ConfigboxLicense::getClaimedSiteUrl()):
+	 * the site's address. A website that answers on more than one name - a domain per language, a second name in
+	 * front of a proxy - names its own here with the filter `configbox_installation_url` (string $url), so every
+	 * name keeps the one identity instead of the licence following whichever name was asked last.
+	 *
+	 * @return string
+	 */
+	public function getInstallationUrl() {
+		return (string) apply_filters('configbox_installation_url', $this->getUrlBase());
+	}
+
 	public function getUrlBaseAssets() {
 		return $this->getUrlBase();
 	}
@@ -1060,12 +1082,62 @@ public function autoload($className, $classPath) {
 	}
 
 	public function isLoggedIn() {
-		return is_user_logged_in();
+		return ($this->actingUserId !== 0 || is_user_logged_in());
 	}
 
 	public function getUserId() {
-		$user = wp_get_current_user();
-		return $user->ID;
+		return $this->getCurrentUserId();
+	}
+
+	/** @var int The account this request works as, 0 for whoever is signed in - see actAsUser() */
+	protected $actingUserId = 0;
+
+	/**
+	 * Lets the rest of this request work as an account that is not signed in here. Nothing reaches the session or a
+	 * cookie, and WordPress's own current user (wp_set_current_user()) is left as it is: the next request is the
+	 * visitor's again, and WordPress itself never takes this request for the administrator's. Optional for a
+	 * platform; the caller has checked that the request may do it (ConfigboxBuilderSession::actAsAdministrator()).
+	 * Available from CBX 4.1.0.
+	 *
+	 * @param int $userId 0 for whoever is signed in
+	 */
+	public function actAsUser($userId) {
+		$this->actingUserId = (int) $userId;
+	}
+
+	/**
+	 * The account this request works as: the one actAsUser() named, else WordPress's signed-in user (0 for a visitor).
+	 *
+	 * @return int
+	 */
+	protected function getCurrentUserId() {
+		if ($this->actingUserId) {
+			return $this->actingUserId;
+		}
+		return function_exists('get_current_user_id') ? (int) get_current_user_id() : 0;
+	}
+
+	/**
+	 * @return WP_User|false The account this request works as (see getCurrentUserId())
+	 */
+	protected function getCurrentUser() {
+		if ($this->actingUserId) {
+			return get_user_by('id', $this->actingUserId);
+		}
+		return wp_get_current_user();
+	}
+
+	/**
+	 * current_user_can() for the account this request works as.
+	 *
+	 * @param string $capability
+	 * @return bool
+	 */
+	protected function currentUserCan($capability) {
+		if ($this->actingUserId) {
+			return user_can($this->actingUserId, $capability);
+		}
+		return current_user_can($capability);
 	}
 
 	/**
@@ -1075,7 +1147,7 @@ public function autoload($className, $classPath) {
 	public function getUserName($userId = NULL) {
 
 		if ($userId === NULL) {
-			$user = wp_get_current_user();
+			$user = $this->getCurrentUser();
 		}
 		else {
 			$user = get_user_by('id', $userId);
@@ -1090,13 +1162,24 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
+	 * The website's own privacy policy page (Settings > Privacy), absolute - '' when none is chosen or it is not
+	 * published. Optional for a platform (ConfigboxPrivacyLinks asks with method_exists()); the setting
+	 * privacy_policy_source decides whether ConfigBox links here, to its own page or to an address of its own.
+	 *
+	 * @return string
+	 */
+	public function getPrivacyPolicyUrl() {
+		return function_exists('get_privacy_policy_url') ? (string) get_privacy_policy_url() : '';
+	}
+
+	/**
 	 * @param int|null $userId Platform user ID (empty to use current user's)
 	 * @return string|null
 	 */
 	public function getUserFullName($userId = NULL) {
 
 		if ($userId === NULL) {
-			$user = wp_get_current_user();
+			$user = $this->getCurrentUser();
 		}
 		else {
 			$user = get_user_by('id', $userId);
@@ -1117,7 +1200,7 @@ public function autoload($className, $classPath) {
 	public function getUserPasswordEncoded($userId = NULL) {
 
 		if ($userId === NULL) {
-			$user = wp_get_current_user();
+			$user = $this->getCurrentUser();
 		}
 		else {
 			$user = get_user_by('id', $userId);
@@ -1177,7 +1260,7 @@ public function autoload($className, $classPath) {
 	 */
 	public function getUserOwnTimezoneName($userId = NULL) {
 
-		$userId = ($userId === NULL) ? (int) get_current_user_id() : (int) $userId;
+		$userId = ($userId === NULL) ? $this->getCurrentUserId() : (int) $userId;
 
 		if (!$userId) {
 			return '';
@@ -1272,7 +1355,11 @@ public function autoload($className, $classPath) {
 	}
 
 	public function isAuthorized($task,$userId = NULL, $minGroupId = NULL) {
-		return current_user_can('edit_pages');
+		// A named account is asked about as such: callers pass the account the request works as.
+		if ($userId !== NULL && (int) $userId !== 0) {
+			return user_can((int) $userId, 'edit_pages');
+		}
+		return $this->currentUserCan('edit_pages');
 	}
 
 	public function platformUserIsSuperUser($platformUserId) {
@@ -1658,16 +1745,31 @@ public function autoload($className, $classPath) {
 
 			case 'configuratorpage':
 				$postId = ConfigboxWordpressHelper::getPostIdForLink('cb_page', 'cb_page_id', $query['page_id'], $languageTag);
+				// A record that is not public (a draft of the storefront builder, CBX 4.1.0) has a draft post, which WordPress does
+				// not serve: ConfigBox's own address instead, where ConfigboxDraftVisibility decides who sees it
+				if (!$postId || get_post_status($postId) !== 'publish') {
+					break;
+				}
 				$url = get_post_permalink($postId);
 				return $url;
 
 			case 'productlist':
 				$postId = ConfigboxWordpressHelper::getPostIdForLink('cb_product_list', 'cb_list_id', $query['list_id'], $languageTag);
+				// A record that is not public (a draft of the storefront builder, CBX 4.1.0) has a draft post, which WordPress does
+				// not serve: ConfigBox's own address instead, where ConfigboxDraftVisibility decides who sees it
+				if (!$postId || get_post_status($postId) !== 'publish') {
+					break;
+				}
 				$url = get_post_permalink($postId);
 				return $url;
 
 			case 'product':
 				$postId = ConfigboxWordpressHelper::getPostIdForLink('cb_product', 'cb_product_id', $query['prod_id'], $languageTag);
+				// A record that is not public (a draft of the storefront builder, CBX 4.1.0) has a draft post, which WordPress does
+				// not serve: ConfigBox's own address instead, where ConfigboxDraftVisibility decides who sees it
+				if (!$postId || get_post_status($postId) !== 'publish') {
+					break;
+				}
 				$url = get_post_permalink($postId);
 				return $url;
 
@@ -1799,22 +1901,32 @@ public function autoload($className, $classPath) {
 			return $url;
 		}
 		else {
-			// page and action are wp-admin's routing. On the storefront initialize() derives them from
-			// controller/view/task, so a link carries them only where the derived one would differ (a link
-			// with both view and controller and a task: initialize() would take the view's name).
-			$derivedPage = !empty($query['view']) ? $query['view'] : (!empty($query['controller']) ? $query['controller'] : '');
-			if (isset($query['page']) && $query['page'] === $derivedPage) {
-				unset($query['page']);
-			}
-			if (isset($query['action']) && $query['action'] === $derivedPage.'.'.(!empty($query['task']) ? $query['task'] : 'display')) {
-				unset($query['action']);
-			}
-			$home = $this->getHomeUrlInLanguage($languageTag);
-			$sep = strstr($home, '?') ? '&' : '?';
-			// The site root with its slash: https://example.com/?option=... (not example.com?option=...)
-			$url = (strstr($home, '?') ? $home : $home.'/').$sep.http_build_query($query);
-			return $url;
+			return $this->getStorefrontQueryUrl($query, $languageTag);
 		}
+	}
+
+	/**
+	 * A storefront link as a query string on the home address of its language: https://example.com/en/?option=...
+	 *
+	 * @param array $query The link's parameters, with page and action as getRoute() derived them
+	 * @param string $languageTag
+	 * @return string
+	 */
+	protected function getStorefrontQueryUrl($query, $languageTag) {
+		// page and action are wp-admin's routing. On the storefront initialize() derives them from
+		// controller/view/task, so a link carries them only where the derived one would differ (a link
+		// with both view and controller and a task: initialize() would take the view's name).
+		$derivedPage = !empty($query['view']) ? $query['view'] : (!empty($query['controller']) ? $query['controller'] : '');
+		if (isset($query['page']) && $query['page'] === $derivedPage) {
+			unset($query['page']);
+		}
+		if (isset($query['action']) && $query['action'] === $derivedPage.'.'.(!empty($query['task']) ? $query['task'] : 'display')) {
+			unset($query['action']);
+		}
+		$home = $this->getHomeUrlInLanguage($languageTag);
+		$sep = strstr($home, '?') ? '&' : '?';
+		// The site root with its slash: https://example.com/?option=... (not example.com?option=...)
+		return (strstr($home, '?') ? $home : $home.'/').$sep.http_build_query($query);
 	}
 
 	public function getEndpointUrl($controllerName, $taskName, $encode = false) {
@@ -1863,7 +1975,7 @@ public function autoload($className, $classPath) {
 	 * @return bool
 	 */
 	public function userCanEditPlatformUsers() {
-		return (current_user_can('edit_users') && current_user_can('promote_users'));
+		return ($this->currentUserCan('edit_users') && $this->currentUserCan('promote_users'));
 	}
 
 	public function getPlatformUserEditUrl($platformUserId) {
@@ -2166,8 +2278,9 @@ public function autoload($className, $classPath) {
 	 * A storefront address built from anywhere - wp-admin, WP-CLI, WP-Cron - for the mails that carry
 	 * one (an invitation's link). Optional, not on the interface: ConfigboxInvitationHelper asks for it
 	 * with method_exists(). getRoute() builds the storefront's addresses from the site's home URL in any
-	 * context, so this is getRoute() in the language asked for; an answer that points into wp-admin is
-	 * refused (''), and the caller then builds the plain address.
+	 * context that has an address of its own (products, lists, the cart, the partner area), so this is
+	 * getRoute() in the language asked for. A link without one comes back from getRoute() in wp-admin as
+	 * a back-office address: here it gets the storefront's query string on its language's home instead.
 	 *
 	 * @param string $link        A storefront link before routing (index.php?option=com_configbox&view=...)
 	 * @param string $languageTag The reader's language, '' for the site's
@@ -2183,8 +2296,23 @@ public function autoload($className, $classPath) {
 
 		$routed = (string) $this->getRoute($link, false);
 
-		if ($routed === '' || strpos($routed, '/wp-admin/') !== false) {
-			return '';
+		// In wp-admin a link without an address of its own (a legal page, a view by query string) comes back as a
+		// back-office address: the storefront has it as a query string on its language's home
+		if (strpos($routed, '/wp-admin/') !== false) {
+			$parts = parse_url($link);
+			parse_str(isset($parts['query']) ? $parts['query'] : '', $query);
+			$languageTag = !empty($query['lang']) ? $query['lang'] : $this->getLanguageTag();
+			if (empty($query['option'])) {
+				return '';
+			}
+			// The language's home names the language already, as in a link made on the storefront (getShareableRoute())
+			unset($query['lang']);
+			return $this->getStorefrontQueryUrl($query, $languageTag);
+		}
+
+		// The same for a query-string link built on the console or by WP-Cron
+		if (strpos($routed, '?option=com_configbox') !== false) {
+			$routed = remove_query_arg('lang', $routed);
 		}
 
 		return $routed;
@@ -2199,10 +2327,10 @@ public function autoload($className, $classPath) {
 	 * @return int
 	 */
 	public function getBackOfficeUserId() {
-		if (!function_exists('is_user_logged_in') || !is_user_logged_in() || !current_user_can('edit_pages')) {
+		if (!function_exists('user_can') || !$this->getCurrentUserId() || !$this->currentUserCan('edit_pages')) {
 			return 0;
 		}
-		return (int) get_current_user_id();
+		return $this->getCurrentUserId();
 	}
 
 	/**
@@ -2265,7 +2393,7 @@ public function autoload($className, $classPath) {
 	 */
 	public function canBackOfficeUser($capability, $backOfficeUserId = NULL) {
 
-		$userId = ($backOfficeUserId === NULL) ? (int) get_current_user_id() : (int) $backOfficeUserId;
+		$userId = ($backOfficeUserId === NULL) ? $this->getCurrentUserId() : (int) $backOfficeUserId;
 
 		if (!$userId || !user_can($userId, 'edit_pages')) {
 			return false;
@@ -2468,7 +2596,7 @@ public function autoload($className, $classPath) {
 	 */
 	public function canPlatformUser($capability, $platformUserId = NULL) {
 
-		$userId = ($platformUserId === NULL) ? (int) get_current_user_id() : (int) $platformUserId;
+		$userId = ($platformUserId === NULL) ? $this->getCurrentUserId() : (int) $platformUserId;
 
 		if (!$userId) {
 			return false;
@@ -2769,9 +2897,10 @@ public function autoload($className, $classPath) {
 
 		foreach ($this->getStorefrontMenuLanguages() as $languageTag) {
 			$targets = array_merge($targets, $this->getStorefrontMenuItemTargets($page, $languageTag));
-			$navigation = $this->getStorefrontNavigation($languageTag);
-			if ($navigation) {
-				$navigations[$navigation['type'].':'.$navigation['id']] = $navigation;
+			foreach (array($this->getStorefrontNavigation($languageTag), $this->getFooterNavigation($languageTag, false)) as $navigation) {
+				if ($navigation) {
+					$navigations[$navigation['type'].':'.$navigation['id']] = $navigation;
+				}
 			}
 		}
 
@@ -2925,6 +3054,14 @@ public function autoload($className, $classPath) {
 
 	public function storefrontMenuItemExists(array $page, $languageTag) {
 
+		// A legal page is there when the footer's navigation has it, or the header's (where earlier versions put it)
+		if (self::isLegalMenuPage($page)) {
+			$footer = $this->getFooterNavigation($languageTag, false);
+			if ($footer && $this->navigationLeadsTo($footer, $page, $languageTag)) {
+				return true;
+			}
+		}
+
 		$navigation = $this->getStorefrontNavigation($languageTag);
 
 		if (!$navigation) {
@@ -2962,13 +3099,16 @@ public function autoload($className, $classPath) {
 
 	public function createStorefrontMenuItem(array $page, $languageTag, $title) {
 
-		$navigation = $this->getStorefrontNavigation($languageTag);
+		$navigation = self::isLegalMenuPage($page) ? $this->getFooterNavigation($languageTag, true) : null;
+		if (!$navigation) {
+			$navigation = $this->getStorefrontNavigation($languageTag);
+		}
 
 		if (!$navigation) {
 			return array('ok' => false, 'message' => 'The theme shows no navigation ConfigBox can add to.');
 		}
 
-		if ($this->storefrontMenuItemExists($page, $languageTag)) {
+		if ($this->storefrontMenuItemExists($page, $languageTag) || $this->navigationLeadsTo($navigation, $page, $languageTag)) {
 			return array('ok' => true, 'message' => '');
 		}
 
@@ -2998,6 +3138,17 @@ public function autoload($className, $classPath) {
 			// their backslashes without wp_slash().
 			$post = get_post($navigation['id']);
 			$content = rtrim($post->post_content);
+
+			// The footer's legal navigation: the link goes inside its block (the template part holds the whole footer)
+			if (!empty($navigation['inline'])) {
+				$found = $this->findLegalNavigationBlock($content);
+				if (!$found) {
+					return array('ok' => false, 'message' => 'The footer\'s legal navigation was not found.');
+				}
+				$content = substr($content, 0, $found['start']).$block."\n".substr($content, $found['start']);
+				$updated = wp_update_post(wp_slash(array('ID' => $post->ID, 'post_content' => $content)), true);
+				return is_wp_error($updated) ? array('ok' => false, 'message' => $updated->get_error_message()) : array('ok' => true, 'message' => '');
+			}
 
 			// Log in / Log out stays the last entry: a page goes before it.
 			if (!$isSession && preg_match('/\n?<!-- wp:loginout\b(?:(?!-->).)*-->$/s', $content, $match)) {
@@ -3066,7 +3217,7 @@ public function autoload($className, $classPath) {
 	 */
 	public function showsSetupMenuAudience($audienceClass) {
 
-		$userId = (int) get_current_user_id();
+		$userId = $this->getCurrentUserId();
 
 		switch ($audienceClass) {
 			case 'cbx-audience-all':
@@ -3134,7 +3285,19 @@ public function autoload($className, $classPath) {
 			return null;
 		}
 
-		// Polylang keeps a language's menu at "<location>___<slug>" (the default language at the location itself).
+		$location = $this->getMenuLocationOfLanguage($location, $languageTag);
+
+		return !empty($locations[$location]) ? array('type' => 'classic', 'id' => (int) $locations[$location]) : null;
+	}
+
+	/**
+	 * Polylang keeps a language's menu at "<location>___<slug>" (the default language at the location itself).
+	 *
+	 * @param string $location
+	 * @param string $languageTag
+	 * @return string
+	 */
+	protected function getMenuLocationOfLanguage($location, $languageTag) {
 		if (function_exists('pll_languages_list') && function_exists('pll_default_language')) {
 			foreach ((array) pll_languages_list(array('fields' => '')) as $language) {
 				if (str_replace('_', '-', substr((string) $language->locale, 0, 5)) === $languageTag && $language->slug !== pll_default_language()) {
@@ -3142,8 +3305,194 @@ public function autoload($className, $classPath) {
 				}
 			}
 		}
+		return $location;
+	}
 
-		return !empty($locations[$location]) ? array('type' => 'classic', 'id' => (int) $locations[$location]) : null;
+	/**
+	 * The class of the navigation block ConfigBox writes into a block theme's footer for the legal pages. Its links are written
+	 * in the block itself, not in a wp_navigation post: a header navigation without a "ref" shows WordPress's newest
+	 * wp_navigation post (Twenty Twenty-Five's does), so a new one would take over the header.
+	 */
+	const LEGAL_NAVIGATION_CLASS = 'cbx-legal-navigation';
+
+	/**
+	 * @param array $page ConfigboxSetupMenu::getPages() entry
+	 * @return bool Whether it is one of the pages that go into the footer (the legal texts, 'menu' => 'legal')
+	 */
+	protected static function isLegalMenuPage(array $page) {
+		return isset($page['menu']) && $page['menu'] === 'legal';
+	}
+
+	/**
+	 * @param array  $navigation getStorefrontNavigation() / getFooterNavigation()
+	 * @param array  $page
+	 * @param string $languageTag
+	 * @return bool Whether one of its entries leads to the page
+	 */
+	protected function navigationLeadsTo(array $navigation, array $page, $languageTag) {
+		$targets = $this->getStorefrontMenuItemTargets($page, $languageTag);
+		$contents = $this->getStorefrontNavigationContents($navigation);
+		foreach ($contents['urls'] as $url) {
+			if (in_array($this->normaliseMenuUrl($url), $targets, true)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The footer's navigation, where the legal pages go (Joomla: a menu in the template position "footer"). WordPress
+	 * has no footer menu as such, so:
+	 *
+	 * - a block theme: ConfigBox's navigation block in the footer (LEGAL_NAVIGATION_CLASS, its links written in the block),
+	 *   else a saved navigation (wp_navigation post) the footer template part refers to - the owner's. A footer with
+	 *   neither (Twenty Twenty-Five's writes its navigations in place): with $create, ConfigBox appends its navigation block
+	 *   at the end of the footer - the footer the owner edited stays as it is, apart from that.
+	 * - a classic theme: the menu at a registered location named "footer" (or containing it), per language with
+	 *   Polylang; with $create, a menu "Legal" is made and put there when the location has none.
+	 *
+	 * null when the theme has no footer to add to: the legal pages then go into the header's navigation, as before.
+	 *
+	 * @param string $languageTag
+	 * @param bool   $create Make the navigation where the footer has none (only when an entry is added)
+	 * @return array|null type block|classic, id
+	 */
+	protected function getFooterNavigation($languageTag, $create) {
+		return wp_is_block_theme() ? $this->getFooterNavigationBlock($create) : $this->getFooterNavigationClassic($languageTag, $create);
+	}
+
+	/**
+	 * @param bool $create
+	 * @return array|null
+	 */
+	protected function getFooterNavigationBlock($create) {
+
+		$footer = function_exists('get_block_template') ? get_block_template(get_stylesheet().'//footer', 'wp_template_part') : null;
+
+		if (!$footer) {
+			return null;
+		}
+
+		$content = (string) $footer->content;
+
+		// ConfigBox's legal navigation, written in the footer (type block, inline: the footer's template part post)
+		if (!empty($footer->wp_id) && $this->findLegalNavigationBlock($content)) {
+			return array('type' => 'block', 'id' => (int) $footer->wp_id, 'inline' => true);
+		}
+
+		// Else a saved navigation the footer refers to (the owner's)
+		$refs = array();
+		$walk = function (array $blocks) use (&$walk, &$refs) {
+			foreach ($blocks as $block) {
+				if ($block['blockName'] === 'core/navigation' && !empty($block['attrs']['ref']) && get_post_status((int) $block['attrs']['ref']) === 'publish') {
+					$refs[] = (int) $block['attrs']['ref'];
+				}
+				if (!empty($block['innerBlocks'])) {
+					$walk($block['innerBlocks']);
+				}
+			}
+		};
+		$walk(parse_blocks($content));
+
+		if ($refs) {
+			return array('type' => 'block', 'id' => $refs[0]);
+		}
+
+		if (!$create) {
+			return null;
+		}
+
+		// None: an empty navigation block is appended to the end of the footer the site shows (the owner's edited one, else the
+		// theme's, then saved as the site's own). Nothing else in the footer changes. Its first link follows at once
+		// (createStorefrontMenuItem()) - an empty navigation block would show WordPress's fallback menu.
+		$block = '<!-- wp:navigation '.wp_json_encode(array('overlayMenu' => 'never', 'className' => self::LEGAL_NAVIGATION_CLASS), JSON_UNESCAPED_SLASHES).' -->'."\n".'<!-- /wp:navigation -->';
+		$content = rtrim($content)."\n".$block;
+
+		if (!empty($footer->wp_id)) {
+			$saved = wp_update_post(wp_slash(array('ID' => (int) $footer->wp_id, 'post_content' => $content)), true);
+		}
+		else {
+			$saved = wp_insert_post(wp_slash(array(
+				'post_type' => 'wp_template_part',
+				'post_status' => 'publish',
+				'post_name' => 'footer',
+				'post_title' => (string) $footer->title,
+				'post_content' => $content,
+			)), true);
+			if (!is_wp_error($saved) && $saved) {
+				wp_set_post_terms($saved, array(get_stylesheet()), 'wp_theme');
+				wp_set_post_terms($saved, array('footer'), 'wp_template_part_area');
+			}
+		}
+
+		if (is_wp_error($saved) || !$saved) {
+			return null;
+		}
+
+		return array('type' => 'block', 'id' => (int) $saved, 'inline' => true);
+	}
+
+	/**
+	 * @param string $content Blocks
+	 * @return array|null start: where the legal navigation's closing comment begins (links go before it)
+	 */
+	protected function findLegalNavigationBlock($content) {
+		if (!preg_match('/<!-- wp:navigation \{[^>]*"className":"[^"]*\b'.self::LEGAL_NAVIGATION_CLASS.'\b[^"]*"[^>]*?(\/)?-->/', $content, $open, PREG_OFFSET_CAPTURE)) {
+			return null;
+		}
+		if (!empty($open[1][0])) {
+			return null;
+		}
+		$close = strpos($content, '<!-- /wp:navigation -->', $open[0][1] + strlen($open[0][0]));
+		return ($close === false) ? null : array('start' => $close);
+	}
+
+	/**
+	 * @param string $languageTag
+	 * @param bool   $create
+	 * @return array|null
+	 */
+	protected function getFooterNavigationClassic($languageTag, $create) {
+
+		$registered = array_keys(get_registered_nav_menus());
+		$location = in_array('footer', $registered, true) ? 'footer' : '';
+
+		if ($location === '') {
+			foreach ($registered as $candidate) {
+				if (stripos((string) $candidate, 'footer') !== false) {
+					$location = (string) $candidate;
+					break;
+				}
+			}
+		}
+
+		if ($location === '') {
+			return null;
+		}
+
+		$location = $this->getMenuLocationOfLanguage($location, $languageTag);
+		$locations = get_nav_menu_locations();
+
+		if (!empty($locations[$location])) {
+			return array('type' => 'classic', 'id' => (int) $locations[$location]);
+		}
+
+		if (!$create) {
+			return null;
+		}
+
+		$name = KText::_('SETUP_MENU_LEGAL_NAVIGATION', 'Legal');
+		$menu = wp_get_nav_menu_object($name);
+		$menuId = $menu ? (int) $menu->term_id : wp_create_nav_menu($name);
+
+		if (is_wp_error($menuId) || !$menuId) {
+			return null;
+		}
+
+		$locations[$location] = (int) $menuId;
+		set_theme_mod('nav_menu_locations', $locations);
+
+		return array('type' => 'classic', 'id' => (int) $menuId);
 	}
 
 	/**

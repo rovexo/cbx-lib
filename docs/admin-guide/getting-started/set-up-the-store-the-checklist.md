@@ -15,11 +15,12 @@ items make the store easier to run. Each item says what is wrong and why it matt
 fixes it with one click or opens the setting. An item you do not want can be **ignored**. The
 card only checks what applies to your store - so first say who you sell to.
 
-**The setup assistant goes through the same items step by step.** **Open the setup assistant** (or
-**Run the setup assistant again**) at the top of the card asks what your store will use and takes
-you through what those features need - see [Set up the store](run-the-setup-wizard.md). Items whose
-step you skipped there carry **Skipped in the setup assistant**; **Set it up in the assistant** on
-an item opens its step. The quickest way to clear the items about **who decides requests** and **who
+**The card is the setup assistant's list of steps.** It reads the assistant's states and groups them the
+same way as its end screen: **Needed for selling**, **Can wait**, and **Show what is done**. Each item is
+shown under the step it belongs to; **Finish in the assistant** opens that step, and **Continue setup**
+(or **Open the setup assistant**) at the top of the card the next open one - see
+[Set up the store](run-the-setup-wizard.md). Items whose step you set up later carry **Skipped in the
+setup assistant**. The card is amber while the store cannot sell yet. The quickest way to clear the items about **who decides requests** and **who
 prices quotes**: in the assistant you can choose yourself or any account of the back office, and it
 puts that account into **Store approvers** or **Quote pricing** for you - here, the settings offer
 only people who may do it already. **Decide later** there leaves the item on this card.
@@ -131,8 +132,8 @@ gets a *Menu Item Alias* of it with the access level **Guest**. A site whose men
 open to everybody gets the item listed as missing - pressing the button moves it into the hidden
 menu and puts the alias in its place.
 
-> **Platform note:** the groups and the menu items are set up on Joomla. On WordPress and Magento
-> the card leaves them out for now.
+> **Platform note:** the groups and the menu items are set up on Joomla and WordPress. On WordPress the groups are
+> user roles, and the menu items go into the site's navigation. On Magento 2 the card leaves them out.
 
 ## 3. Ignore what you do not want
 

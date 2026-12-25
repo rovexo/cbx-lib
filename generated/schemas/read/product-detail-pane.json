@@ -18,7 +18,10 @@
     "properties": {
         "content": {
             "description": "Content — Rich text shown in the pane. Accepts HTML.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 94,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",

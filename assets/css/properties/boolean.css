@@ -69,3 +69,29 @@
 .cb-content .property-type-boolean .property-body input:checked+label:before {
 	content:'\f14a';
 }
+
+/* A boolean with worded choices ('choiceLabels'): two plain radio buttons, one under the other. The switch's rule above
+ * hides every input of the field, so the radios are shown again here. */
+.cb-content .property-type-boolean .cb-boolean-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.cb-content .property-type-boolean .cb-boolean-choices .form-check {
+	margin: 0;
+}
+
+.cb-content .property-type-boolean .property-body .cb-boolean-choices .form-check-input {
+	position: static;
+	float: left;
+	width: 1em;
+	height: 1em;
+	margin: 0.25em 0 0 -1.5em;
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.cb-content .property-type-boolean .property-body .cb-boolean-choices .form-check-label::before {
+	content: none;
+}

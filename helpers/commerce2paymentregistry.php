@@ -78,6 +78,13 @@ class Commerce2PaymentProviderRegistry {
 
 		$folder = self::getProviderFolder($key);
 		$file = $folder.'/provider.php';
+		// No folder at all: not a CBX provider - an order the host's checkout took keeps the host's payment code
+		// (Magento's `checkmo`, a WooCommerce gateway), and agent and PunchOut orders on such a host ask with it.
+		// Nothing is wrong there, so nothing is logged as an error. A folder without provider.php is a broken one.
+		if (!is_dir($folder)) {
+			KLog::log('"'.$key.'" is not a Commerce 2 payment provider (no folder) - a payment method of the host, most likely.', 'debug');
+			return null;
+		}
 		if (!is_file($file)) {
 			KLog::log('Commerce 2 payment provider "'.$key.'" has no provider.php ("'.$file.'").', 'error');
 			return null;

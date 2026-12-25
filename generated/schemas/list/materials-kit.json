@@ -1,0 +1,51 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/materials-kit.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a materials-kit list (GET /v1/materials-kit) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — What the bundle is. A product transfer matches a kit by this name on the target install.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(200) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "default": "",
+            "description": "Note — A remark for the people maintaining the kit.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position in the kits list.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "note",
+        "ordering"
+    ],
+    "title": "materials-kit list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-kit",
+        "primaryKey": "id"
+    }
+}

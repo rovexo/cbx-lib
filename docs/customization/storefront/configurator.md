@@ -11,7 +11,7 @@ US-2.1 to US-2.11.
 | | |
 |---|---|
 | **View** | `configuratorpage` (templates `default`, `block_configurator`, `block_overview`, `block_visualization`, `navigation`, `pricebar`, `dialogs`, `agenthandoff`, `pagenotfound`; `magento` on Magento). A configurator page can name its own template. |
-| **Parts from other views** | `question_*` (one per question type, sharing `question`), `blockpricing` (the overview), `blocknavigation` (steps), `blockvisualization` (the picture), `finishbuttons`, `chatadvisor`, `productdetailpanes` |
+| **Parts from other views** | `question_*` (one per question type, sharing `question`), `blockpricing` (the overview), `blocknavigation` (steps), `blockvisualization` (the composite picture), `generatedvisualization` (a generated image or 3D model), `finishbuttons`, `chatadvisor`, `productdetailpanes` |
 | **Reached from** | **Configure** on the [product list](product-list.md#interactions) or [product page](product-page.md#interactions), **Buy** there when an answer is missing, **Change** and **Copy** on a [cart](cart.md#interactions) line, an AI assistant's hand-off link, a link or menu item |
 | **Leads to** | The [cart](cart.md) (**Add to cart**), or the [quote page](quote-and-order.md#the-quote) inside the [sales partner area's Quotes tab](partner-area.md#quotes) (the "Add to a quote" dialog); a guest's **Add to a quote** first opens the [sign-in](classic-quotes-and-account.md#sign-in) dialog: see [How it connects](#how-it-connects) |
 | **Exists when** | Always. With **Configurator for signed-in customers only**, a guest gets the sign-in page instead. |
@@ -19,7 +19,7 @@ US-2.1 to US-2.11.
 | **Templates** | `views/configuratorpage/tmpl/default.php` (loops the page layout; a page's **Template** field names another file in `templates/configuratorpage/`), blocks `block_configurator.php`, `block_overview.php`, `block_visualization.php`, plus `navigation.php`, `pricebar.php`, `dialogs.php`, `agenthandoff.php`, `pagenotfound.php` (HTTP 410), `magento.php`; view class `views/configuratorpage/view.html.php` |
 | **Root element** | `div.cb-content.kenedo-view.view-configuratorpage[lang][data-product-id][data-page-id][data-cart-position-id]` plus the page's own **CSS classes**; layout row and columns `.cb-layout-*`; script hooks `.cb-configurator-main`, `#cb-configurator-summary.wrapper-selections`, `.wrapper-visualization .visualization`, `.cb-pricebar`, `#configurator-data` |
 | **Styles** | `assets/css/storefront.css` (tokens, `cb-*` components), `assets/css/configurator.css` (layout, overview, price bar), jQuery UI CSS; the advisor brings `chatadvisor.css` |
-| **Scripts** | Once: `configbox/configurator::initConfiguratorPage` (`assets/javascript/configurator.js`), `configbox/stickytop::init`, `configbox/disclosure::initOnce`, `configbox/commerce2quotedialog::initQuoteDialog` (quotes offered), `configbox/ga::initEcConfiguratorPage`; each: `configbox/configurator::initConfiguratorPageEach`, with the advisor `configbox/chatadvisor::initPanel`. Ready marker `.questions-init-done` |
+| **Scripts** | Once: `configbox/configurator::initConfiguratorPage` (`assets/javascript/configurator.js`), `configbox/stickytop::init`, `configbox/disclosure::initOnce`, `configbox/commerce2quotedialog::initQuoteDialog` (quotes offered); each: `configbox/configurator::initConfiguratorPageEach`, with the advisor `configbox/chatadvisor::initPanel`. Ready marker `.questions-init-done`. Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
 | **Requests** | Page: `option=com_configbox&view=configuratorpage&prod_id=<id>&page_id=<id>`; XHR to `controller=configuratorpage`: `makeSelection`, `getPageHtml` (page switch), `getMissingSelectionsPage`, `getMissingSelectionsProduct`, `addConfigurationToCart`; quote dialog: `controller=commerce2partner&task=getQuoteDialog`, `putConfigurationInQuote` |
 | **Data** | `$this->product` and `$this->page` (product and page records), `$this->questions` (`ConfigboxQuestion` objects, which are question records) with each question's HTML in `$this->questionsHtml`, the missing answers, and `$this->configuratorDataJson` for the scripts; in a question template `$this->question` and `$this->answers` (`ConfigboxAnswerPresentation[]`). See [Data](#data) |
 | **Texts** | `CONFIGURATOR_*`, `PRICEBAR_*`, `DIALOG_*`, `AGENT_HANDOFF_*`, `NEXT_PAGE_NAMED`, `PAGE_STILL_LOADING`, `PRICES_ON_REQUEST_NOTE`, `COMMERCE2_PARTNER_QUOTE_DIALOG_*` (the quote dialog). Many of these have their English only as the default in the template, not in `language/en-GB/frontend.ini`; the other languages' `frontend.ini` carry them. Override in `language_overrides/<tag>/overrides.ini` either way. The advisor's texts are English text used as the key (`KText::_('Product advisor')`). |
@@ -31,7 +31,7 @@ about the store. If nobody answers, use the defaults in brackets.
 
 1. Which **Configurator page layout** does the product use? *(picture and overview left)*
 2. One page or several, and steps as **tabs** or as **Back and Next**? *(several, tabs)*
-3. Is there a picture, and which kind: layered answer pictures, a 3D view or the product's picture?
+3. Is there a picture, and which kind: layered answer pictures or the product's picture?
    *(layered pictures)*
 4. Which **question types** does the product have, how many answers does the longest question have, and
    do answers have pictures? *(picture tiles, a dropdown, a number field)*
@@ -46,11 +46,11 @@ The wording of this screen, text by text: [Default texts](texts/configurator.md)
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
-![The configurator in the standard layout: the picture left, the questions as text tiles with prices right (the chosen tile has a check), the overview card under the picture, the sticky price bar with the amount, "net · incl. tax", Add to a quote and Add to cart, and the product advisor's round button in the bottom-right corner.](img/configurator-1440.jpeg)
+![The configurator in the standard layout: the picture left, the questions as text tiles with prices right (the chosen tile has a check), the overview card under the picture, the sticky price bar with the amount, "net · incl. tax", Add to a quote and Add to cart, and the product advisor's round button in the bottom-right corner.](img/configurator-1440.webp)
 
 *The configurator in the standard layout · wide screen, 1440 px*
 
-![The configurator on a phone: picture, the question as one column of tiles, the price bar with the amount, "net · View selections", Add to cart and, docked at its end, the advisor's round button.](img/configurator-390.jpeg)
+![The configurator on a phone: picture, the question as one column of tiles, the price bar with the amount, "net · View selections", Add to cart and, docked at its end, the advisor's round button.](img/configurator-390.webp)
 
 *The configurator · phone, 390 px wide*
 
@@ -115,6 +115,7 @@ Each type is a view of its own, `question_<type>`, sharing the frame from `quest
 | `question_colorpicker` | A swatch button (read as "Change colour") and a hex field; an eyedropper "Pick a colour from the screen" where the browser has one |
 | `question_ralcolorpicker` | A tile that opens a dialog with colour groups as chips and swatches (`cb-swatch`) |
 | `question_upload` | A drop zone "Drop a file here or choose one", a progress bar, the file as a tile with an × button (read as "Remove the file") |
+| `question_calculatedinfo` | (From CBX 4.1) No control: a card without a border (`.cb-question-info`) with the store's text, calculated values and the weight in it. Labels are muted; each value stands out (`.cb-display-value`), its unit after it (`.cb-display-unit`); a two-column table lines the values up on the right. The values change with every selection and are dimmed until the new ones arrive (`aria-busy`). "–" stands for a value there is none for. Greyed out by a rule, the card is dashed |
 
 Each answer tile can carry a price (`cb-tile-aside`, with a was-price and a recurring price), and an
 availability ("Not available", "Available on %s"). A question or answer that a rule switches off is
@@ -219,6 +220,15 @@ part of the screen.
 | The browser's Back / Forward | Switches to that history entry's page in place, without the missing-answers check | Skeleton as above | As a step tab | Same |
 | A click before the scripts are ready | Held: the step, button or finish button is busy until the page is ready, then the last click is carried out | Busy state | After 10 s without scripts a link is followed as a plain link | Same |
 
+**The automatic scroll.** Wherever the page scrolls by itself - to a step, to the first missing
+answer, to the overview, to a question the assistant points at - it travels eased at both ends and
+slowly enough to follow: 450 ms plus 0.6 ms per pixel, at most 1,400 ms. The shopper's own wheel,
+touch or keys stop it at once; with *reduce motion* set in the system it jumps. Set the timing in
+`custom.css` on `:root` with `--cb-scroll-duration-base`, `--cb-scroll-duration-per-px` and
+`--cb-scroll-duration-max` (a 0 maximum makes every scroll a jump); they are read once per page load.
+Scripts scroll the same way with `configurator.smoothScrollTo(top)` (`configbox/configurator`), and
+`cbScrollEnd` is triggered on the document, with the position, when a scroll arrives.
+
 **Answering the questions**
 
 | Control | What happens | Feedback | Afterwards | Phone |
@@ -237,7 +247,7 @@ part of the screen.
 | The RAL tile | Opens a dialog "Change RAL colour" with group chips and swatches | Pointing at or focusing a swatch names it under the swatches | A click on a swatch shows it on the tile, closes the dialog and stores it. **Close**, Esc or a click outside close it; the focus returns to the tile. | Same |
 | The upload zone | A click opens the file chooser; a file can also be dropped on it | The zone is highlighted while a file is dragged over. A bar with the file name and "n %" while it uploads. Before sending: "Choose one file only.", "This file type is not accepted. Accepted types: %s.", "This file is larger than %s MB. Choose a smaller one."; afterwards on failure "The file could not be uploaded. Please try again." | The file as a tile with a check and its name | Same |
 | The file tile's × (read as "Remove the file") | Removes the file and stores an empty answer at once | None, no confirmation | The drop zone is back | Same |
-| The picture | Not a control: no click or zoom. Layered pictures switch the answer's layer at once, before the server answers; a removed answer's layer fades out in 0.2 s. A 3D view gets the new values of its questions after each answer. | None | **Keep my selection** puts the earlier layer back | Same |
+| The picture | Not a control: no click or zoom. Layered pictures switch the answer's layer at once, before the server answers; a removed answer's layer fades out in 0.2 s. | None | **Keep my selection** puts the earlier layer back | Same |
 | The (i) button (read as "About %s") | Opens the description as a popover or a dialog, as **How should the description be displayed?** says | `aria-expanded` on the popover's button | A popover closes on a second click, a click elsewhere or Esc (the focus returns to the button); a dialog closes with **Close** | 44px tap area on touch screens |
 
 Every answer goes into one queue, so requests never overlap; typed and dragged values wait 0.4 s
@@ -326,7 +336,7 @@ focus on **OK** and gives it back where it was; the quote dialog does not give t
 | `steps-buttons` | More than one page and **Show page navigation with next and previous buttons** | Back, and Next with the next page's name; on phones also the step count "Step %s of %s" |
 | `steps-single` | One page | No step navigation |
 | `block-on-missing` | **Block Navigation if selections are missing.** | Going forward (Next, or a later step) first checks the current page; with answers missing, the shopper stays and the questions say so. Next and Add to cart are dimmed to 45 % while answers are missing, but stay pressable. Adding to the cart or a quote always checks the whole product, with or without this setting. |
-| `visual-composite` / `visual-picture` | **What type of visualization do you want to use?** | Layered answer images; the product's picture |
+| `visual-composite` / `visual-picture` | **What type of visualization do you want to use?** | Layered answer images; the product's picture. **Generated image** (from CBX 4.1.0): an image or 3D model made of the selections, see [visualization renderers](../com_configbox_visualization_renderers.md) |
 | `prices-*` | [Price state](../../functional/com_configbox_storefront_screens.md#12-price-state-shown-on-request-or-hidden), plus the product's **Show Prices** | Price bar: the total (net with the gross beside it for B2B, gross with "incl. tax" for B2C) and the shipping time; with prices on request the note; hidden: nothing. Answer tiles show prices only while prices are shown. |
 | `finish-*` | [The finish buttons](#the-finish-buttons) | The buttons in the bar |
 | `advisor` | **Enable the configurator advisor** (AI licence) | The floating [advisor button](#the-product-advisor) and its chat window |
@@ -429,8 +439,9 @@ Each part can be overridden alone, in `data/customization/templates/chatadvisor/
 
 | Part | Keep | Reads from `$this` |
 |---|---|---|
-| `toggle.php`: the floating button | `.chatadvisor-toggle`, `disabled`; put its text in `.chatadvisor-toggle-label` beside an icon: it is hidden where it has no room | nothing needed; `getSurface()` is `configurator`, `cart` or `productlist` (also the product page and the website's pages) |
+| `toggle.php`: the floating button | `.chatadvisor-toggle`, `disabled`; put its text in `.chatadvisor-toggle-label` beside an icon: it is hidden where it has no room | nothing needed; `getSurface()` is `configurator`, `cart`, `productlist` (also the product page and the website's pages), `checkout` or `quoterequest` |
 | `header.php`: title, move, expand, close | `.chatadvisor-side`, `.chatadvisor-expand` with their `data-label-*`, `.chatadvisor-close`; each can be left out | nothing |
+| `notice.php`: that it is an AI, who processes the messages, the privacy policy, the "I agree" step | `.chatadvisor-notice-agree` on the button when `asksForConsent()`; texts are the keys `AI_NOTICE_*` (also changeable in `overrides.ini`). Leaving the notice out is your decision under the EU AI Act (Art. 50) and the GDPR - keep what it says | `getProviderName()`, `getPrivacyPolicyUrl()` ('' = no link), `asksForConsent()` |
 | `form.php`: input and send button | `.chatadvisor-form`, `.chatadvisor-input`, `.chatadvisor-send` | nothing |
 | `default.php`: the whole panel | `.chatadvisor-panel` with its `data-chatadvisor-*` attributes, `.chatadvisor-window`, `.chatadvisor-messages` | `getSurface()`, `hasBinding()`, `getCartPositionId()`, `getProductId()`, `getCartLines()`, `getPageContext()`, `getGreeting()` |
 
@@ -457,6 +468,16 @@ Each part can be overridden alone, in `data/customization/templates/chatadvisor/
 - **Events**, with `event.detail`: `cbChatAdvisorToggle` `{open, surface}` (bubbling, from the panel) when the window
   opens, closes or arrives open with the page; `cbChatAdvisorHandover` `{productId, cartPositionId, url}` on
   `document` when the product finder brought the visitor to a configurator.
+- **The "I agree" step** (setting *Ask visitors to agree before the first message*): the panel carries
+  `data-chatadvisor-ask-consent="1"`; input and send button stay off until `.chatadvisor-notice-agree` is clicked,
+  which stores `localStorage.cbChatAdvisorConsent = '1'`, adds `is-consent-given` to the panel and fires the bubbling
+  `cbChatAdvisorConsentGiven` from it. Until then the input shows its `data-placeholder-consent` ("Please agree
+  first"); afterwards the full notice (`.chatadvisor-notice-full`) gives way to the one-line reminder
+  `.chatadvisor-notice-short` (CSS on `is-consent-given`). Every message then carries `consent=1`; the endpoint refuses one without it
+  (`errorCode` `CONSENT_REQUIRED`). To take the agreement from your own cookie banner instead, answer
+  `onConfigboxChatAdvisorConsent(&$missing, $surface)` (server) and set the localStorage key from the banner's
+  callback (browser). The privacy policy link comes from `ConfigboxPrivacyLinks::getPrivacyPolicyUrl()`
+  (setting, then the store's own page, then `onConfigboxGetPrivacyPolicyUrl(&$url)`).
 - **Who gets it, and what it knows and does:** `onConfigboxChatAdvisorIsAvailable`,
   [information sources](../com_configbox_product_information_sources.md), [tools](../com_configbox_custom_tools.md).
 - **A page of your own:** `KenedoView::getView('ConfigboxViewChatadvisor')->setSurface('productlist')->setPageContext('…')->renderView()`;
@@ -562,6 +583,7 @@ in its type's view class.
 | `blockpricing` | `showPages`, `showQuestions`, `showPrices`, `showQuestionPrices`, `showTaxes`, `showDelivery`, `showPayment`, `expandPages`, `mode`, `canSeePricing`, `showPricesOnRequest` | What the overview shows; `b2b` (net prices) or `b2c` | the product's price overview fields (`pm_regular_*`, `pm_recurring_*`, `pm_show_delivery_options`, `pm_show_payment_options`), the store's `disable_delivery`, `ConfigboxPrices::showNetPrices()`, `ConfigboxConfiguratorApiHelper` | Booleans, an int and a string |
 | `blocknavigation` (steps) | `pages`, `pageId` | The product's published pages, in order; the current one | `ConfigboxModelConfiguratorPage::getPages()` | `page` records plus `url`, as `page` above |
 | `blockvisualization` (picture) | `visualizationSlots`, `urlBaseImage` | Every picture the composite can hold, per question and answer (`type`, `css_classes`; an answer's also `css_id`, `visualization_image` as a URL, `selected`); the base picture | `ConfigboxProductImageHelper::getVisualizationImageSlots()`, the product's `visualization_base_image_href` | Plain objects (rows of the visualization query plus those keys); string |
+| `generatedvisualization` (generated image) | `picture`, `imageUrl`, `isGenerated`, `product`, `cartPositionId` | The kept image, or `pending` until `configbox/visualization` has it made; the address to show first; whether that is a generated one | `ConfigboxVisualization::getForPosition()` | Object with `state`, `imageUrl`, `modelUrl`; string; boolean; the `product` record; int |
 | `finishbuttons` | `showCart`, `showQuote`, `quoteNeedsLogin`, `cartClasses`, `quoteClasses` | Which finish buttons show and their classes | `ConfigboxCommerce2Partner::getConfiguratorFinishOptions()` | Booleans and strings |
 | `chatadvisor` | `surface`, `cartPositionId`, `productId`, `cartLines`, `toggleInPage`, `pageContext` (protected) | Which page the panel sits on, the cart line and product a conversation binds to, every cart line's product, whether the page has its own open button, what the host page says about itself. The conversation itself is loaded by `assets/javascript/chatadvisor.js` | the view class | Strings, ints, an array of ints keyed by cart line id, a boolean; no records |
 
@@ -602,6 +624,7 @@ Where a coding agent looks:
 | Overview | `views/blockpricing/tmpl/default.php`, `footer.php` | `.pricing-total-gross`, `.pricing-total-net`, `.cb-summary-price`, `.cb-disclosure-row` |
 | Steps | `views/blocknavigation/tmpl/default.php` | `.block-navigation .cb-steps .cb-step.trigger-switch-page` |
 | Picture | `views/blockvisualization/tmpl/default.php` | `.visualization-frame`, `.base-image` |
+| Generated image or 3D model | `views/generatedvisualization/tmpl/default.php`, part `status.php` | `.cb-visualization`, `-stage`, `-image`, `-model`, `-status`, `-busy`, `-note` |
 | Finish buttons | `views/finishbuttons/tmpl/default.php` with the parts `quotebutton.php` and `cartbutton.php` (place with `$this->getFinishButtonsHtml()`) | `.trigger-add-to-cart`, `.trigger-add-to-quote` (keep them); `.cb-finish-blocked` (the sentence), `.trigger-finish-sign-in`, the `<template class="cb-finish-after-sign-in">` with the buttons a sign-in may bring. A quote button of your own anywhere on the page: the attribute `data-cb-add-to-quote`; the event `cbFinishButtonsUpdated` says after a sign-in what applies ([details](../../technical/com_configbox_partner_area_and_quote_from_configurator.md#on-the-hosts-own-product-page-magento)) |
 | Advisor | `views/chatadvisor/tmpl/default.php` with the parts `toggle.php`, `header.php`, `form.php`: [Customizing the advisor](#customizing-the-advisor) | `.chatadvisor-panel`, `.chatadvisor-messages`, `.chatadvisor-toggle` |
 
@@ -609,7 +632,7 @@ Where a coding agent looks:
 - jQuery events a script can listen to with `cbj(document).on(...)` (page-wide ones are fired on `document`, per-question ones on the question's div and bubble up): `cbSelectionChange`, `cbPricingChange`, `cbPageSwitchStart` / `cbPageSwitchEnd`, `cbQuestionActivation` / `cbQuestionDeactivation`, `cbAnswerActivation` / `cbAnswerDeactivation`, `cbValidationChange`, `cbRequiredPageSelectionsMade` / `...Missing`, `cbRequiredProductSelectionsMade` / `...Missing`, `cbSelectionRequestFailed` (question id and answer: an answer could not be saved, or a newer one took its place). What the question then says comes from the texts `CONFIGURATOR_ANSWER_NOT_SAVED` and `CONFIGURATOR_ANSWER_RELOAD_NEEDED` (`overrides.ini`); it is shown through `cbValidationMessageShown` like every message on a question. A finish button of your own calls `configurator.prepareToFinish()` first, which refuses while an answer is not saved. A flow that hides questions answers `cbQuestionRevealRequest`.
 - On a page switch the script wraps the view in `.configurator-page-wrapper` and replaces its content with `getPageHtml`, then fires `cbViewInjected`.
 - Hooks the scripts need, keep them in an override: `.trigger-switch-page` with `data-page-id` and a real `href` (steps, Back, Next, the bar's Next), `.cb-page-nav-next` (dimmed by Block Navigation), `.trigger-add-to-cart` / `.trigger-add-to-quote` with `data-needs-login` for a guest, `.cb-pricebar-summary-link` and `#cb-configurator-summary`, `.chatadvisor-toggle` with `aria-controls="chatadvisor-window"`, `.cb-configurator-main` and `.cb-page-skeleton` (the loading state), `[data-page-announcement]`. The dialogs are `<template id="cb-dialog-rule-change">` and `<template id="cb-dialog-error">` in `dialogs.php`; the quote dialog is `views/commerce2partner/tmpl/quotedialog.php` (`assets/javascript/commerce2quotedialog.js`).
-- **The quote dialog's parts.** `quotedialog.php` (the dialog: title, the open quotes with their search, **A new quote**, the buttons; reads `dialogQuotes`, `dialogQuotesCut`, `dialogShowsPrices`, `dialogAsksCustomer`, `dialogAsksReference`) renders `quotedialog_customer.php` (a partner's "Who is the quote for?"; reads `dialogCustomerSelectHtml`, `dialogHasCustomers`) or `quotedialog_reference.php` (a direct customer's reference and note; reads nothing) with `renderView()`, so each can be overridden alone in `data/customization/templates/commerce2partner/`. The data comes from `ConfigboxViewCommerce2Partner::prepareQuoteDialog()`: at most 200 open quotes (`DIALOG_QUOTES_MAX`; `dialogQuotesCut` adds "Your newest %s open quotes are listed."), more than ten get the search field. The customer select prints 50 customers and asks the server for more as the person types (`ConfigboxCustomerSelectHelper`, `PRINT_MAX`, `SEARCH_MAX`). The script reads, and an override keeps: `.commerce2-quote-dialog`, `.commerce2-quote-dialog-form`, `-quotes`, `-choice`, `-title`, `-search`, `-selected-label`, `-no-match`, `-new-fields`, `-customer-name`, `-error`, `.button-commerce2-quote-dialog-submit`, and the field names `quote_id`, `customer_id`, `customer_name`, `customer_reference`, `buyer_note`. While a search is on, the chosen row that is no match carries `.is-kept-selected` and `.commerce2-quote-dialog-selected-label` shows; the customer select sits in `span.cb-select.commerce2-quote-dialog-customer-select` with the arrow icon. After a quote was made the page goes on to the quote, with no DOM event first; the only event of the module is `cbFinishButtonsUpdated` after a sign-in, described above.
+- **The quote dialog's parts.** `quotedialog.php` (the dialog: title, the open quotes with their search, **A new quote**, the buttons; reads `dialogQuotes`, `dialogQuotesCut`, `dialogShowsPrices`, `dialogAsksCustomer`, `dialogAsksReference`) renders `quotedialog_customer.php` (a partner's "Who is the quote for?"; reads `dialogCustomerSelectHtml`, `dialogHasCustomers`) or `quotedialog_reference.php` (a direct customer's reference and note; reads nothing) with `renderView()`, so each can be overridden alone in `data/customization/templates/commerce2partner/`. The data comes from `ConfigboxViewCommerce2Partner::prepareQuoteDialog()`: at most 200 open quotes (`DIALOG_QUOTES_MAX`; `dialogQuotesCut` adds "Your newest %s open quotes are listed."), more than ten get the search field. The customer select prints 50 customers and asks the server for more as the person types (`ConfigboxCustomerSelectHelper`, `PRINT_MAX`, `SEARCH_MAX`); its first option "Choose a customer" (value `''`, `data-placeholder`) labels the empty field and is no row of the list - `configbox/tomselect` makes any other `''` option with a label a real choice ("None"), so a select of a store's own marks its prompt `data-placeholder` the same way. The script reads, and an override keeps: `.commerce2-quote-dialog`, `.commerce2-quote-dialog-form`, `-quotes`, `-choice`, `-title`, `-search`, `-selected-label`, `-no-match`, `-new-fields`, `-customer-name`, `-error`, `.button-commerce2-quote-dialog-submit`, and the field names `quote_id`, `customer_id`, `customer_name`, `customer_reference`, `buyer_note`. While a search is on, the chosen row that is no match carries `.is-kept-selected` and `.commerce2-quote-dialog-selected-label` shows; the customer select sits in `span.cb-select.commerce2-quote-dialog-customer-select` with the arrow icon. After a quote was made the page goes on to the quote, with no DOM event first; the only event of the module is `cbFinishButtonsUpdated` after a sign-in, described above.
 
 The override paths per platform are in [Overriding views and templates](../com_configbox_overriding_views_and_templates.md); scripts in [Assets and AMD](../com_configbox_assets_and_amd.md).
 
@@ -639,6 +662,7 @@ buttons show have their own settings. A store's own `pricebar.php` reads the thr
 | **Show product detail panes in configurator pages** | Product | Panes |
 | Price overview settings (above) | Product, Settings › Selection overview | The overview |
 | **Dispatch Time** | Product | "Ships in %s days" |
+| **Links to a configuration** (address bar, two buttons, days) | Settings › Configurator | `getConfigurationLinksHtml()` in the overview, see [Links to a configuration](../com_configbox_configuration_links.md) |
 | Question and answer settings (title and description display, while disabled, availability) | Question, answer | The question's frame |
 | **Turn on sales partners**, a partner's **May place orders** and **Pricing** | Settings, company record | The finish buttons |
 | **Configurator for signed-in customers only** | Settings › Configurator | Sign-in page for guests |

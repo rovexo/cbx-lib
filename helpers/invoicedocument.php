@@ -240,6 +240,8 @@ class ConfigboxInvoiceDocument {
 				'taxNote' => $taxExempt ? (string) $treatment->note : '',
 				'customerVatId' => ($treatment->buyerVatId !== '') ? (string) $treatment->buyerVatId : (string) $address->vat_number,
 				'sellerVatId' => (string) $treatment->sellerVatId,
+				// The VIES check of the customer's VAT ID (ConfigboxVatIdValidation): status, checkedAt, ref - null for none
+				'vatIdCheck' => !empty($treatment->vatIdCheck) ? array('status' => (string) $treatment->vatIdCheck->status, 'checkedAt' => (string) $treatment->vatIdCheck->checkedAt, 'ref' => (string) $treatment->vatIdCheck->ref) : null,
 			),
 		);
 	}

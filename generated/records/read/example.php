@@ -26,7 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/example.json.
  *
- * @property string  $description              Description — Explanatory text shown with the example. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $description              Description — Explanatory text shown with the example. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $description_de_DE        derived; de-DE text of `description`
  * @property string  $description_en_US        derived; en-US text of `description`
  * @property int     $id                       ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]

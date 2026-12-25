@@ -120,6 +120,9 @@ position `0`. Those are never genuinely unknown.
 **A foreign key with `ON DELETE SET NULL` cannot be NOT NULL.** That is a constraint, not a
 preference — the database will write NULL into it.
 
+`nullable` is the column and the storing policy. Whether a **read** can serve NULL is a separate
+question with more answers (a side table, a translatable, old rows) - `readNullable`, §17.
+
 ---
 
 ## 4. `unique` and `copySuffix` (string type)
@@ -240,6 +243,10 @@ So a drift row is a question — *which side is wrong?* — and it is answered c
 
 `--schema-drift` never writes. It does not "fix" a definition from the database and it does not
 alter a column — it only tells you the two disagree. Deciding which one moves is yours.
+
+A column that allows NULL while the definition keeps `nullable` off on purpose (the NOT NULL storing
+policy - an absent value is stored as `''`) is no drift once the definition says `'readNullable' =>
+true` (§17): its NULLs are then described, and the row disappears from the report.
 
 ### It should read zero
 
@@ -537,3 +544,71 @@ shows: `../customization/storefront/classic-checkout.md`, "Your own fields in th
 Read on the model `reviews` only. `'askInReviewForm' => true` makes the storefront's review form ask for the field,
 `'showInReview' => true` prints it with each review. Both are off unless set, because the form is open to anybody:
 `../customization/storefront/product-page.md`, *Customize the reviews*.
+
+---
+
+## 17. `readNullable`, `readType`, `openChoices` — what a read serves, where the definition alone does not say
+
+Three keys that change **the description only** - the read schema (`generated/schemas/read`, `.../list`),
+the record stubs, the TypeScript types and the OpenAPI document. Nothing about storing, validating or
+the values on the wire changes with them.
+
+### `readNullable`
+
+```php
+'readNullable' => true,   // the column allows NULL and old rows hold it; storing stays NOT NULL-style
+```
+
+`KenedoProperty::getReadNullable()` decides whether a read can hand the field over as NULL, and the
+schemas say `["string", "null"]` (`string | null`, `?string`) where it can. Without the key it is true
+when:
+
+- the field is `nullable` (§3),
+- the field is `storeExternally`: the value comes from a side table by LEFT JOIN, so every record
+  without a side row (the ones the field does not apply to, the ones older than the field) reads NULL,
+- the field is a **translatable** that is optional, or required only where its `appliesWhen` holds or
+  on some platforms: its plain key is NULL when there is no text in the requested language. (The
+  `<field>_<languageTag>` keys are `''` when empty, never NULL.)
+
+Declare `'readNullable' => true` for a column that allows NULL while `nullable` stays off - the column
+holds NULLs from before, but a new or cleared value is still stored as `''`. `--schema-drift` (§8)
+lists every such column that is not declared yet. `'readNullable' => false` claims the opposite and
+should be rare.
+
+### `readType`
+
+For a field with `loadValue` (§13): the JSON type the callable answers in, when it is not the one its
+type suggests. A `number` field's value is described as a number; `customer_webhooks_max` hands it
+over as a string (`"5"`) and says `'readType' => 'string'`. One of `string`, `integer`, `number`.
+A boolean whose callable answers `0`/`1` as an int (tax class `tax2_enabled`) says `'readType' => 'integer'`.
+The read schema, the PHP record stubs and the TypeScript types all follow it.
+
+### `openChoices`
+
+```php
+'openChoices' => true,   // chat-event.event_type: the choices are the advisor's; other parts write more
+```
+
+For a `dropdown` or `radio` whose `choices` are what the form offers but not every value a record can
+hold. The read schema then lists them under `x-configbox-known-values` instead of an `enum`, so a
+client does not refuse a record with another value. Writes are not affected.
+
+### What the generator does without any key
+
+- **Choices arrive in the column's type.** A choice field on a `varchar` column serves `"1"` and is
+  described with `"enum": ["0", "1"]`; the same choices on an `int` column serve `1` and are described
+  with `[0, 1]` (`KenedoModel::castRecordValues()` casts by column). An optional choice field on a
+  NOT NULL text column also admits `""` - that is what storing an absent or cleared value leaves.
+- **A rule** (`type => rule`) is read in the authoring form, not the stored string: the read schema
+  says `anyOf: [null, RuleAuthoring, RuleAuthoringRaw]`, with the vocabulary in its `$defs`
+  (`ConfigboxRuleAuthoringHelper::getReadSchemaDefinitions()`).
+
+
+## 18. `apiAppliesWhen` — the condition the artifacts state, where the form's is picked at run time
+
+The generated schemas, record stubs and TypeScript types state a field's `appliesWhen`, and they are committed:
+they must come out the same on every site. A form condition chosen from the store's saved settings breaks that -
+`settings.oss_registered_since` hangs on `oss_mode` while a store has not set the One-Stop Shop up and on the Yes/No
+`oss_registered` once it has, and a site in the other state generated different files. `apiAppliesWhen` names the
+condition as the stored data says it (`array('oss_mode' => 'registered')`, true in both states); the form and the
+runtime keep `appliesWhen`. Nothing else reads it (`ConfigboxTypeGenerator::getApiAppliesWhen()`).

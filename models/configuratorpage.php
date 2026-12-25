@@ -6,6 +6,12 @@ class ConfigboxModelConfiguratorPage extends KenedoModel {
 	protected $memoPages = array();
 	protected $memoProductPages = array();
 
+	/** Forgets the pages read so far - for a request that changes them, or what it may see of them. */
+	public function forgetMemoizedData() {
+		$this->memoPages = array();
+		$this->memoProductPages = array();
+	}
+
 	/**
 	 * @param int $pageId
 	 * @return ConfigboxPageData
@@ -22,7 +28,7 @@ class ConfigboxModelConfiguratorPage extends KenedoModel {
 		if (empty($this->memoPages[$pageId])) {
 
 			$model = KenedoModel::getModel('ConfigboxModelPages');
-			$page = $model->getRecord($pageId);
+			$page = ConfigboxDraftVisibility::present('page', $model->getRecord($pageId));
 
 			$this->augmentPage($page);
 
@@ -55,8 +61,14 @@ class ConfigboxModelConfiguratorPage extends KenedoModel {
 				'pages.product_id' => $productId,
 				'pages.published'  => 1,
 			);
+
+			// The builder's drafts are not published: read all, keep what it sees
+			if (ConfigboxDraftVisibility::isOn()) {
+				unset($filters['pages.published']);
+			}
+
 			$ordering = array('propertyName'=>'ordering', 'direction'=>'ASC');
-			$pages = $model->getRecords($filters, array(), $ordering);
+			$pages = array_values(ConfigboxDraftVisibility::filterVisible('page', $model->getRecords($filters, array(), $ordering)));
 
 			foreach($pages as $page) {
 				$this->augmentPage($page);

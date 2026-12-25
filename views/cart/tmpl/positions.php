@@ -67,6 +67,8 @@ $commerce = $this->commerceFigures;
 					<?php } ?>
 				</div>
 
+				<div class="cb-cart-line-code" data-cart-swap="code-<?php echo intval($position->id);?>"><?php echo ConfigboxSelectionList::renderCode($position->configurationCode ?? '');?></div>
+
 				<?php if (count($chips)) { ?>
 					<ul class="cb-cart-chips">
 						<?php foreach ($chips as $selection) { ?>
@@ -74,6 +76,13 @@ $commerce = $this->commerceFigures;
 						<?php } ?>
 					</ul>
 				<?php } ?>
+
+				<?php
+				if (!empty($this->checkoutIssues[$positionId])) {
+					$this->lineIssues = $this->checkoutIssues[$positionId];
+					$this->renderView('lineissues');
+				}
+				?>
 
 				<?php if (count($selections) || $showsLinePrices) { ?>
 					<button type="button" class="cb-disclosure cb-cart-details-toggle" aria-expanded="false" aria-controls="<?php echo $detailsId;?>"><?php echo $showsLinePrices ? KText::_('CART_ALL_SELECTIONS', 'All selections and prices') : KText::_('Your Selections');?></button>

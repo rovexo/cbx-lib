@@ -21,7 +21,7 @@ arrive **unpublished**, and nothing shows on the storefront until you activate i
 
 1. Go to **Reviews**:
 
-   ![The Reviews list](./img/reviews.jpeg)
+   ![The Reviews list](./img/reviews.webp)
 
 2. Unpublished rows are the queue. Open one to read the **name**, star **rating**, **comment**,
    **product** and **language**.

@@ -1,0 +1,259 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/tax-exemption.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one tax-exemption record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "certificate_number": {
+            "description": "Certificate number — The number of the exemption certificate; documents print it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created — When the exemption was entered (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "customer_id": {
+            "description": "Customer — The customer (customer id) the exemption belongs to; null for an exemption of a customer group.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer.json"
+            }
+        },
+        "customer_id_display_value": {
+            "description": "Display name of the customer record that `customer_id` points at. Read-only and joined; NULL when the reference is unset. Write `customer_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "customer_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "customer_company": {
+            "description": "Column carried onto the record by the `customer_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "customer_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "customer_email": {
+            "description": "Column carried onto the record by the `customer_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "customer_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "exemption_type": {
+            "default": "resale",
+            "description": "Kind — Why the customer is exempt: `resale`, `government`, `nonprofit`, `diplomatic`, `manufacturing`, `agricultural`, `other` - or a kind a store adds (event onConfigboxGetTaxExemptionTypes).",
+            "enum": [
+                "agricultural",
+                "diplomatic",
+                "government",
+                "manufacturing",
+                "nonprofit",
+                "other",
+                "resale"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "expires_on": {
+            "description": "Expires on — The last day (Y-m-d) it counts; null for no end.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "group_id": {
+            "description": "Customer group — The customer group whose customers are exempt; null for an exemption of one customer.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer-group",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
+            }
+        },
+        "group_id_display_value": {
+            "description": "Display name of the customer-group record that `group_id` points at. Read-only and joined; NULL when the reference is unset. Write `group_id` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "group_id",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "join",
+            "x-configbox-storage": "derived"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "issuing_region": {
+            "description": "Issued by — The state or province (or authority) that issued the certificate.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "description": "Internal note — For the store only; never printed.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether the exemption counts at all.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "reason": {
+            "description": "Reason — The legal reason, free text.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "scope_countries": {
+            "description": "Countries — ISO country codes, comma-separated, of the deliveries it covers; empty for all.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "codelist"
+        },
+        "scope_states": {
+            "description": "States or provinces — ISO 3166-2 subdivision codes, comma-separated (US-TX, CA-BC); empty for every state of the countries.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "codelist"
+        },
+        "scope_taxes": {
+            "default": "all",
+            "description": "Exempt from — `all` - no tax at all; `secondary` - only the second tax of a rate (PST, QST ...), the first is charged.",
+            "enum": [
+                "all",
+                "secondary"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "updated_at": {
+            "description": "Changed — When it was last changed (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_from": {
+            "description": "Valid from — The first day (Y-m-d) it counts; null for no start.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "certificate_number",
+        "created_at",
+        "customer_company",
+        "customer_email",
+        "customer_id",
+        "customer_id_display_value",
+        "exemption_type",
+        "expires_on",
+        "group_id",
+        "group_id_display_value",
+        "id",
+        "issuing_region",
+        "note",
+        "published",
+        "reason",
+        "scope_countries",
+        "scope_states",
+        "scope_taxes",
+        "updated_at",
+        "valid_from"
+    ],
+    "title": "tax-exemption",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-exemption",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

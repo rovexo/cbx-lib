@@ -17,7 +17,10 @@
         },
         "description": {
             "description": "Description — Longer text about the part, for the people reading a materials list.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"

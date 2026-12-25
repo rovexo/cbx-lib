@@ -78,8 +78,9 @@
             "default": "0",
             "description": "Tax display mode — In B2B mode, prices in the configuration are displayed net and price overviews are displayed in the form net plus tax is gross. In B2C, no net prices are shown and the included tax is displayed along with the gross price.",
             "enum": [
-                0,
-                1
+                "",
+                "0",
+                "1"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -321,6 +322,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -333,6 +335,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -345,6 +348,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -357,6 +361,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -369,6 +374,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -416,6 +422,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -428,6 +435,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -440,6 +448,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -452,6 +461,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -464,6 +474,7 @@
             "default": "percentage",
             "description": "Discount Type",
             "enum": [
+                "",
                 "amount",
                 "percentage"
             ],
@@ -599,7 +610,10 @@
         },
         "title_discount_1": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 80,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -608,7 +622,10 @@
         },
         "title_discount_2": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 81,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -617,7 +634,10 @@
         },
         "title_discount_3": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 82,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -626,7 +646,10 @@
         },
         "title_discount_4": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 83,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -635,7 +658,10 @@
         },
         "title_discount_5": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 84,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -644,7 +670,10 @@
         },
         "title_discount_recurring_1": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 85,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -653,7 +682,10 @@
         },
         "title_discount_recurring_2": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 86,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -662,7 +694,10 @@
         },
         "title_discount_recurring_3": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 87,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -671,7 +706,10 @@
         },
         "title_discount_recurring_4": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 88,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -680,12 +718,26 @@
         },
         "title_discount_recurring_5": {
             "description": "Title",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 89,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
+        },
+        "tracking_name": {
+            "default": "",
+            "description": "Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(36) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         }
     },
     "required": [
@@ -756,7 +808,8 @@
         "title_discount_recurring_2",
         "title_discount_recurring_3",
         "title_discount_recurring_4",
-        "title_discount_recurring_5"
+        "title_discount_recurring_5",
+        "tracking_name"
     ],
     "title": "customer-group",
     "type": "object",

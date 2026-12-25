@@ -29,7 +29,20 @@ class ConfigboxControllerAdminassistant extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'stopTurn' => KenedoController::GUARD_FORM,
+			'undoTurn' => KenedoController::GUARD_FORM,
+			'connectProvider' => KenedoController::GUARD_FORM,
 		);
+	}
+
+	/**
+	 * The builder on the storefront talks to this controller too: there the administrator is the one the builder was
+	 * opened for (ConfigboxBuilderSession), not somebody signed in to the website.
+	 *
+	 * @param string $task
+	 * @return bool
+	 */
+	public function isAuthorized($task = '') {
+		return ConfigboxBuilderSession::actAsAdministrator() || parent::isAuthorized($task);
 	}
 
 	protected function getDefaultModel() {
@@ -79,10 +92,17 @@ class ConfigboxControllerAdminassistant extends KenedoController {
 				ignore_user_abort(true);
 			}
 
+			ConfigboxBuilderAssistant::setPlace((array) json_decode(KRequest::getString('place', '[]'), true));
+
+			// The screen the admin is looking at, as the panel read it (ConfigboxAdminAssistantScreen::setContext())
+			$context = json_decode(KRequest::getVar('context', '', 'METHOD', 'raw'), true);
+
 			$result = ConfigboxAdminAssistantHelper::handleMessage(
 				$messages,
 				KRequest::getString('reference', ''),
-				KRequest::getKeyword('screen', '')
+				KRequest::getKeyword('screen', ''),
+				is_array($context) ? $context : array(),
+				KRequest::getString('model', '')
 			);
 
 			// ConfigboxApiResponse, not ConfigboxJsonResponse, and the difference is not cosmetic:
@@ -94,6 +114,17 @@ class ConfigboxControllerAdminassistant extends KenedoController {
 			ConfigboxApiResponse::ok($result)->send();
 
 		}
+		catch (ConfigboxAiProviderException $e) {
+
+			// The provider did not answer or refused the key: the panel shows a card of its own for each, with
+			// "Try again", "Ask <another provider> instead" or a field for a new key (part errors)
+			$failure = ConfigboxAdminAssistantHelper::describeFailure($e, KRequest::getString('model', ''));
+
+			ConfigboxApiResponse::serverError($failure['kind'] === 'key' ? 'ASSISTANT_KEY_REFUSED' : 'ASSISTANT_PROVIDER_DOWN', $e->getMessage())
+				->setExtension('assistant', $failure)
+				->send();
+
+		}
 		catch (Exception $e) {
 
 			KLog::logException($e);
@@ -102,6 +133,61 @@ class ConfigboxControllerAdminassistant extends KenedoController {
 
 		}
 
+	}
+
+	/**
+	 * Connects an AI provider from the panel (no key yet, or a key that was refused). Parameters: provider, key.
+	 * Answers 422 with the provider's words when the key does not work.
+	 */
+	function connectProvider() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		try {
+			ConfigboxAdminAssistantHelper::connectProvider(KRequest::getKeyword('provider', ''), trim((string) KRequest::getVar('key', '', 'METHOD', 'raw')));
+			ConfigboxApiResponse::ok(array('modelLabel' => ConfigboxAdminAssistantHelper::getModelLabel()))->send();
+		}
+		catch (KenedoValidationException $e) {
+			$this->sendValidationFailure($e);
+		}
+		catch (Exception $e) {
+			ConfigboxApiResponse::forbidden('NOT_PERMITTED', $e->getMessage())->send();
+		}
+
+	}
+
+	/**
+	 * "Undo all" of the panel's "What I changed". Parameters: reference, turnId.
+	 */
+	function undoTurn() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		try {
+			ConfigboxApiResponse::ok(ConfigboxAdminAssistantHelper::undoTurn(KRequest::getString('reference', ''), KRequest::getInt('turnId', 0)))->send();
+		}
+		catch (Exception $e) {
+			ConfigboxApiResponse::conflict('UNDO_FAILED', $e->getMessage())->send();
+		}
+
+	}
+
+	/**
+	 * A link that opens the builder on the storefront for this administrator, once (ConfigboxBuilderSession).
+	 * Optional parameter `productId`: the product to open.
+	 */
+	function createBuilderLink() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$userId = ConfigboxBackOfficeAccounts::getCurrentUserId();
+
+		if (!ConfigboxBuilderSession::mayBuild($userId)) {
+			ConfigboxApiResponse::forbidden('BUILDER_NOT_AVAILABLE', KText::_('The authoring assistant is not switched on for this store. Switch it on in the store settings, under AI.'))->send();
+			return;
+		}
+
+		ConfigboxApiResponse::created(array('url' => ConfigboxBuilderSession::createLink($userId, KRequest::getInt('productId', 0))))->send();
 	}
 
 	/**
@@ -300,6 +386,10 @@ class ConfigboxControllerAdminassistant extends KenedoController {
 			ConfigboxApiResponse::ok(array(
 				'events'    => ConfigboxAdminAssistantHelper::getEvents($reference, KRequest::getInt('sinceId', 0)),
 				'running'   => $turn['running'],
+				'now'       => $turn['now'],
+				'elapsedMs' => $turn['elapsedMs'],
+				'durationMs' => $turn['durationMs'],
+				'turnId'    => $turn['turnId'],
 				'reply'     => $turn['reply'],
 				'replyHtml' => $turn['replyHtml'],
 			))->send();

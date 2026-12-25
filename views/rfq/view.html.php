@@ -46,6 +46,14 @@ class ConfigboxViewRfq extends KenedoView {
 		return $urls;
 	}
 
+	function getTrackingData() {
+		$cart = $this->cartId ? KenedoModel::getModel('ConfigboxModelCart')->getCartDetails((int) $this->cartId) : null;
+		if (!$cart || empty($cart->positions)) {
+			return array();
+		}
+		return array('events' => array(array('name' => 'quote_request_start', 'params' => ConfigboxTracking::getCartParams($cart), 'once' => 'quote_request_start-cart-'.(int) $this->cartId)));
+	}
+
 	function getJsInitCallsOnce() {
 
 		$calls = parent::getJsInitCallsOnce();

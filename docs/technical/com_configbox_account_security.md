@@ -33,14 +33,19 @@ of ConfigBox's own.
 | Settings | Settings > **Sign-in security** (`models/config.php`, group `signin_security_start`, positions 860-865, section *Customers and sales partners*; `signin_second_step_partner` hides while sales partners are off), kept in the Commerce key/value store (`ConfigboxCommerce2SettingsFields`) |
 | Tables (migrations `3.8.146`, `3.8.147`) | `#__configbox_signin_security`, `#__configbox_signin_security_resets`, `#__configbox_signin_factor_use`; the own store's `#__configbox_signin_factors` |
 | Rate limits | `helpers/ratelimit.php`: `signin` (per address), `signin_second_step` (per account) |
+| Lock after wrong passwords | `helpers/signinlockout.php` (`ConfigboxSignInLockout`), table `#__configbox_signin_lockouts` (migration `3.8.551`), settings in Settings > **Customer sign-in**, customer record card `views/admincustomer/tmpl/signinlock.php` (task `admincustomers.unlockSignIn`) |
 | Tests | `tests/specs/frontend/account-security.spec.ts` (ACCSEC-01..08, Joomla), `tests/specs/api/account-security-own-store.spec.ts` (OWNSTORE-01..05, the own store), testautomation task `accountSecurity` |
 
 ## What a platform implements
 
 Every method is in the interface, so every platform has it. `getAccountSecuritySupport()` decides
-whether ConfigBox shows anything at all: with both answers `false` the section, the tab, the settings
+whether ConfigBox shows the security parts: with both answers `false` the security sections, the settings
 group, the customer card, the passkey button and the second step are all absent, and signing in is
-exactly what it was.
+exactly what it was. The Account page itself stays - tab **Account** in the areas, link **Your account**
+(`ACCOUNT_PLAIN_TITLE`) on the account page - with the password and **Your data** (the data download of the
+privacy tools), because every customer must be able to reach their data.
+`ConfigboxAccountSecurity::isAccountPageOffered()` decides that (always `true`; a customization can override the
+helper), `isAvailable()` the security parts; the view has `$this->securityAvailable` for templates.
 
 A factor is described as an array - never with a secret:
 
@@ -92,7 +97,9 @@ A factor is described as an array - never with a secret:
   passwordless login does.
 - **Factors ConfigBox cannot check** (Joomla's e-mail code, WebAuthn-as-MFA, YubiKey) are listed as
   `other`; the sign-in card offers "Use another way to confirm", which signs into Joomla without
-  confirming the step, so Joomla's captive page asks for it.
+  confirming the step, so Joomla's captive page asks for it. An account with no factor ConfigBox can check
+  (only `elsewhere` in `secondStep.methods`) gets no code field: the second panel opens on **Continue to
+  confirm** (`.cb-login-second-continue`, lead `LOGIN_SECOND_STEP_LEAD_ELSEWHERE`), which does the same.
 - Back-office sign-in is untouched: Joomla's administrator login applies Joomla's own MFA rules.
 
 ### WordPress, Magento 2, standalone: ConfigBox's own factor store
@@ -266,7 +273,9 @@ test harness of the store (testautomation `accountSecurity`, `op=ownStore`, buil
 ### Sign-in (ConfigBox's sign-in page and the modal)
 
 1. `user/loginUser` → `ConfigboxLoginHelper::attemptSignIn()`: rate limit `signin` per address,
-   password check (ConfigBox account, else the platform's by username).
+   the lock per account (`SIGNIN_LOCKED` while it lasts - the password is not checked), password check
+   (ConfigBox account, else the platform's by username); a wrong one is counted toward the lock, a
+   right one clears the count.
 2. No second step needed: `completeSignIn()` (platform login, ConfigBox session user, cart merge) →
    answer with `redirect` - or the account security prompt (`getAfterSignInUrl()`).
 3. Second step needed: nothing is signed in yet. The pending sign-in is in ConfigBox's session
@@ -334,6 +343,51 @@ sales partner, then a member of a company account, else personal. Regional sales
 the people of their own partners only when the store switches on **Regional sales managers may >
 Reset the second sign-in step** (`manager_may_security_reset`, off by default -
 `ConfigboxCommerce2ManagerScope::SWITCH_DEFAULTS`).
+
+## Locking an account after wrong passwords
+
+The rate limit `signin` counts per address and is generous (300 tries in 10 minutes - offices share an
+address), so slow guessing, or guessing from many addresses, is not stopped by it. `ConfigboxSignInLockout`
+counts the wrong passwords **per account** on top of it:
+
+- **The numbers** (system variables, on the Settings screen under **Customer sign-in**, with `apiTitle` /
+  `apiDescription` for the API): `signin_lockout_attempts` - wrong passwords that lock (default **10**,
+  `0` switches the lock off); `signin_lockout_window_minutes` - within how long (default **15**);
+  `signin_lockout_minutes` - how long the lock lasts (default **15**). Generous on purpose: a customer who
+  mistypes a few times never meets it.
+- **What is counted:** every password ConfigBox checks to sign somebody in - `user/loginUser` (the
+  sign-in page and modal) and `oauth/login` (an AI agent's sign-in card), both through `attemptSignIn()`.
+  Not counted: passkeys, the codes of the second step (their own limit, `signin_second_step`), and the
+  current password the Account security section asks for from somebody signed in already. The platform's
+  own login page (Joomla's `com_users`, `wp-login.php`, Magento's customer login) is the platform's and
+  follows its own rules.
+- **Per account:** the count is kept under `account:<platform user id>`, so the e-mail address and the
+  login name of one account count together. Something typed that names no account is counted under
+  `login:<sha256 of the lower-cased text>` and locked the same way: an unknown address gets exactly the
+  answers a real one gets (401 `LOGIN_FAILED`, then 429 `ACCOUNT_LOCKED`), so nobody learns which
+  addresses have an account. The address itself is not stored.
+- **While locked** the right password is refused too, with "Too many wrong passwords for this account,
+  so it is locked for a while. Please try again later, or reset your password." (`LOGIN_ACCOUNT_LOCKED`).
+  The attempts during a lock are not counted and do not lengthen it; after it the full number of tries is
+  there again. Signing in with a passkey still works.
+- **Ending it early:** a right password clears the count. A new password - "Forgot your password" with
+  the code from the e-mail, the Account security section, anything through
+  `ConfigboxUserHelper::changeUserPassword()` - ends the lock; the password reset itself is not locked.
+  Staff see the lock (or the wrong passwords counted lately) on the customer record, card **Wrong
+  passwords**, and lift it with **Unlock now** (`admincustomers.unlockSignIn`, POST with the form token).
+- **Events:** `onConfigboxSignInLocked($platformUserId, $cbUserId, $lockedUntil, $failures)` when an
+  account is locked (`''` and `0` for an address without an account; `$lockedUntil` UTC), and
+  `onConfigboxSignInUnlocked($platformUserId, $cbUserId, $how)` when a lock or count is lifted early
+  (`$how` `staff` or `password`). See the [event catalog](../customization/com_configbox_events_and_observers.md).
+  A lock is also written to the `configbox` log as a warning.
+- **The card** is the template part `signinlock` of the customer record
+  (`views/admincustomer/tmpl/signinlock.php`), overridable like every part; its texts are `SIGNIN_LOCK_ADMIN_*`.
+- **Table** `#__configbox_signin_lockouts`: `subject`, `platform_user_id`, `failures`,
+  `first_failure_at`, `last_failure_at`, `locked_at`, `locked_until` (UTC). Rows without a lock whose
+  last wrong password is two days old are pruned on the way.
+
+Pinned by the journey G12 (`tests/journeys/specs/g12-an-attack-through-the-back-office.spec.ts`, the
+sign-in test).
 
 ## Staff reset
 

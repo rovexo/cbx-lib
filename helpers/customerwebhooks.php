@@ -143,7 +143,7 @@ class ConfigboxCustomerWebhooks {
 
 			ConfigboxWebhookEvents::ORDER_CREATED => array('group' => $orders, 'partner' => false,
 				'label' => KText::_('CWH_EVT_ORDER_CREATED', 'An order was placed'),
-				'text'  => KText::_('CWH_EVT_ORDER_CREATED_TEXT', 'From an accepted or approved quote.')),
+				'text'  => KText::_('CWH_EVT_ORDER_CREATED_TEXT', 'From the checkout, or from an accepted or approved quote.')),
 			ConfigboxWebhookEvents::ORDER_STATUS_CHANGED => array('group' => $orders, 'partner' => false,
 				'label' => KText::_('CWH_EVT_ORDER_STATUS_CHANGED', 'An order was confirmed, shipped, completed or cancelled'),
 				'text'  => KText::_('CWH_EVT_ORDER_STATUS_CHANGED_TEXT', 'The status before and after are with it.')),

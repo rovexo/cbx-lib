@@ -139,6 +139,9 @@ Every supported extension point, the directory it lives in, how it resolves, and
 | Let rules compare, and formulas read, something about a **question** of your type | `question_types/ConfigboxQuestion<Type>.php` | Declared by the type: `getRuleFields()` / `getCalcFields()` / `getFieldValue()` (`ConfigboxQuestion.php:797` onwards) | `ConfigboxQuestionField` objects | `com_configbox_custom_question_types.md` §3 |
 | Add a rule condition about something that is **not** a question (stock, weekday, external data) | `rule_condition_types/CustomCondition<Type>.php` | New types only: both folders are included, and `ConfigboxCondition<Type>` resolves before `CustomCondition<Type>`, so a stock type cannot be shadowed (`ConfigboxCondition.php:34-95`) | class `CustomCondition<Type>` | `com_configbox_custom_rule_conditions.md` |
 | Add a formula term about something that is not a question | `calc_term_types/CustomCalcTerm<Type>.php` | New types only, same resolution as conditions (`ConfigboxCalcTerm.php:34-96`) | class `CustomCalcTerm<Type>` | `com_configbox_custom_calc_term_types.md` |
+| Make a product's **configuration code** your own way, or let another system give it out | `configuration_code_generators/<key>.php` | New generators only: the component's `classes/configuration_code_generators/` and `none` cannot be taken. Settings are fields `csetting_<key>_<name>`. See `com_configbox_configuration_codes.md` |
+| Let another service say **where a visitor is** | `geolocation_providers/<key>.php` | New providers only: the component's `classes/geolocation_providers/` cannot be shadowed, `onConfigboxGeolocationProviders` can remove or replace one | class `CustomGeolocationProvider<Key>`; settings are fields `gsetting_<key>_<name>` | `com_configbox_geolocation_providers.md` |
+| Draw an **image or a 3D model** of each configuration (from CBX 4.1.0) | `visualization_renderers/<key>.php` | New renderers only: the component's `classes/visualization_renderers/` and `store` cannot be taken, `onConfigboxVisualizationRenderers` can remove or replace one | class `CustomVisualizationRenderer<Key>`; settings are fields `vsetting_<key>_<name>` | `com_configbox_visualization_renderers.md` |
 | Add a **materials row kind** — an algorithm deciding which parts a row needs (a run in segments, a stair per step) | `bom_row_kinds/<key>.php` | New kinds only: the component's `classes/bom_row_kinds/` resolves first, a shipped key cannot be shadowed (`ConfigboxBomRowKindRegistry.php`) | class `CustomBomRowKind<Key>` | `com_configbox_custom_bom_row_kinds.md` |
 | React to a domain event | `custom_observers/<File>.php` (+ DB connector) | Registration, before/after core (`KenedoObserver.php:29-62`) | class `Observer<File>` | `com_configbox_events_and_observers.md` |
 | Add your screens to the back-office menu, or remove / reorder core entries | `custom_observers/<File>.php` (+ DB connector) | By-reference event on the menu definition (`helpers/adminmenu.php`) | method `onConfigboxGetAdminMenu(&$sections)` | `com_configbox_admin_menu.md` |
@@ -234,6 +237,9 @@ data/customization/                       ← getDirCustomization(); gitignored,
   question_types/ConfigboxQuestion<Type>.php ← custom question type class, incl. its rule/calc fields
   rule_condition_types/CustomCondition<Type>.php ← rule condition type for a non-question source
   calc_term_types/CustomCalcTerm<Type>.php ← calc term type for a non-question source
+  configuration_code_generators/<key>.php ← configuration codes (CustomConfigurationCodeGenerator<Key>)
+  geolocation_providers/<key>.php ← geolocation services (CustomGeolocationProvider<Key>)
+  visualization_renderers/<key>.php ← images and 3D models (CustomVisualizationRenderer<Key>)
   bom_row_kinds/<key>.php                 ← materials row kind (CustomBomRowKind<Key>)
   custom_observers/<File>.php             ← event observers (registered via DB connectors)
   psp_connectors/<name>/                  ← payment connectors
@@ -313,7 +319,8 @@ Suggested path through this folder:
 4. `com_configbox_overriding_controllers_and_models.md` — change behavior.
 5. `com_configbox_events_and_observers.md` — react to events (the safest injection point).
 6. The domain/integration guides — `com_configbox_custom_rule_conditions.md`,
-   `com_configbox_custom_bom_row_kinds.md`, `com_configbox_payment_connectors.md`.
+   `com_configbox_custom_bom_row_kinds.md`, `com_configbox_configuration_codes.md`, `com_configbox_configuration_links.md`, `com_configbox_geolocation_providers.md`, `com_configbox_visualization_renderers.md`,
+   `com_configbox_payment_connectors.md`.
 7. `com_configbox_assets_and_amd.md`, `com_configbox_language_overrides.md` — presentation polish.
 8. `com_configbox_system_overrides_and_boot_hooks.md` — last-resort framework overrides.
 

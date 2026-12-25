@@ -80,7 +80,7 @@ class ConfigboxOpenApiHelper {
 				'title' => 'Customers and parties',
 				'description' => 'Who buys. A party is the general actor (a person or a company); a customer is a '
 					.'party that can log in; addresses and relationships hang off parties.',
-				'entities' => array('customer', 'party', 'party-relationship', 'company', 'sales-partner-product', 'product-group-rate', 'sales-partner-territory', 'regional-sales-manager', 'address', 'salutation'),
+				'entities' => array('customer', 'party', 'party-relationship', 'company', 'sales-partner-product', 'product-group-rate', 'sales-partner-territory', 'regional-sales-manager', 'address', 'salutation', 'tax-exemption'),
 			),
 			'orders' => array(
 				'title' => 'Orders and quotes',
@@ -98,7 +98,7 @@ class ConfigboxOpenApiHelper {
 					.'the MCP server keeps this group read-only.',
 				'entities' => array('currency', 'tax-class', 'shipper', 'shipping-method', 'payment-method',
 					'payment-provider', 'connector', 'notification', 'review', 'example', 'settings', 'store',
-					'customer-group'),
+					'customer-group', 'eu-vat-rate'),
 			),
 			'geography' => array(
 				'title' => 'Geography',
@@ -319,6 +319,10 @@ class ConfigboxOpenApiHelper {
 			$tags[] = array('name' => $group['title'], 'description' => $group['description']);
 		}
 
+		$tags[] = array('name' => 'Visualizations', 'description' => 'Pictures and 3D models of a configuration. '
+			.'Both ways use the same shapes: what this store sends to an image endpoint (the webhook '
+			.'`visualizationRequest`), and what its own renderers take from other programs.');
+
 		$tags[] = array('name' => 'Commerce', 'description' => 'Quotes, orders, payments, companies and their people, '
 			.'requests, invitations and territories - each in ONE canonical representation (the `<Type>Resource` '
 			.'schemas), the same one webhooks carry as `resource`. Writes go through the services the back office '
@@ -358,10 +362,11 @@ class ConfigboxOpenApiHelper {
 			),
 			'schemas' => array_merge(
 				self::buildEnvelopeSchemas(),
+				// Read, Write and ListRow per entity, from the committed generated/schemas/{read,write,list}.
 				self::inlineEntitySchemas(),
-				self::buildListRowSchemas(),
 				self::buildResourceSchemas(),
 				self::buildMaterialsSchemas(),
+				ConfigboxVisualizationSchemas::getComponents(),
 				ConfigboxRuntimeApiCatalog::getSchemas()
 			),
 			'parameters' => self::buildCommonParameters(),
@@ -387,7 +392,7 @@ class ConfigboxOpenApiHelper {
 		$dir = KenedoPlatform::p()->getComponentDir('com_configbox').'/generated/schemas';
 
 		foreach (ConfigboxEntityApiHelper::getEntityNames() as $entity) {
-			foreach (array('read' => 'Read', 'write' => 'Write') as $kind => $suffix) {
+			foreach (array('read' => 'Read', 'write' => 'Write', 'list' => 'ListRow') as $kind => $suffix) {
 
 				$file = $dir.'/'.$kind.'/'.$entity.'.json';
 
@@ -401,9 +406,20 @@ class ConfigboxOpenApiHelper {
 					continue;
 				}
 
-				unset($schema['$id'], $schema['$schema']);
+				// A schema's own definitions (the rule vocabulary) become components of their own -
+				// the same names in every entity schema that carries them, so they are listed once -
+				// and its `#/$defs/X` pointers follow them there, as with the resource schemas.
+				if (isset($schema['$defs'])) {
+					foreach ($schema['$defs'] as $defName => $definition) {
+						$schemas[$defName] = self::pointDefsAtComponents($definition);
+					}
+				}
 
-				$schemas[self::getSchemaName($entity, $suffix)] = self::nameActiveLanguages($schema);
+				unset($schema['$id'], $schema['$schema'], $schema['$defs']);
+				$schema = self::pointDefsAtComponents($schema);
+
+				// A list row carries no per-language keys - only a single read does.
+				$schemas[self::getSchemaName($entity, $suffix)] = ($kind === 'list') ? $schema : self::nameActiveLanguages($schema);
 			}
 		}
 
@@ -477,94 +493,6 @@ class ConfigboxOpenApiHelper {
 		ksort($schema['properties']);
 
 		return $schema;
-	}
-
-	/**
-	 * The shape of ONE ROW of a collection read, per entity.
-	 *
-	 * WHY THIS IS NOT JUST THE READ SCHEMA. A list does not return full records - it returns the
-	 * entity's LISTING columns, because a full record carries every joined and derived column and that
-	 * is a lot of bytes for a caller deciding what to read next. Referencing `ProductRead` here would
-	 * promise 98 fields where seven arrive.
-	 *
-	 * So it was left as an unspecified `object`, which was worse: the collection read is the first call
-	 * anyone makes and it documented nothing at all. This picks the listing columns out of the read
-	 * schema, using the SAME source the runtime uses - `getPropertiesForListing()` plus the table key -
-	 * so the schema and the response cannot disagree about which columns arrive.
-	 *
-	 * A rule-typed listing column is described as the authoring form rather than the stored string,
-	 * because that is what the list actually returns (ConfigboxEntityApiHelper decodes rules on the
-	 * list path too, precisely so one field does not have two shapes).
-	 *
-	 * @return array<string, array>
-	 */
-	protected static function buildListRowSchemas() {
-
-		$schemas = array();
-		$read = self::inlineEntitySchemas();
-
-		foreach (ConfigboxEntityApiHelper::getEntityModels() as $entity => $model) {
-
-			$readName = self::getSchemaName($entity, 'Read');
-
-			if (!isset($read[$readName]['properties'])) {
-				continue;
-			}
-
-			$properties = array();
-			$fields = array();
-
-			foreach ($model->getPropertiesForListing() as $property) {
-				$fields[$property->propertyName] = $property->getType();
-			}
-
-			$key = $model->getTableKey();
-
-			if (!array_key_exists($key, $fields)) {
-				$fields = array_merge(array($key => 'id'), $fields);
-			}
-
-			foreach ($fields as $name => $type) {
-
-				if ($type === 'rule') {
-					$properties[$name] = array(
-						'description' => 'The rule in its nested authoring form, or null when there is none. '
-							.'Decoded on the list path too, so this field never arrives as the stored token stream.',
-						'type' => array('object', 'null'),
-						// The authoring vocabulary is the store's (condition types are pluggable), so the
-						// map is open; these are the keys every rule is built from.
-						'properties' => array(
-							'all' => array('type' => 'array', 'items' => array('type' => 'object', 'additionalProperties' => true), 'description' => 'Every item must hold.'),
-							'any' => array('type' => 'array', 'items' => array('type' => 'object', 'additionalProperties' => true), 'description' => 'At least one item must hold.'),
-							'not' => array('type' => 'object', 'additionalProperties' => true, 'description' => 'The item must not hold.'),
-							'question' => array('type' => 'integer', 'description' => 'A single condition: the question it reads.'),
-							'operator' => array('type' => 'string', 'description' => 'A single condition: the comparison.'),
-							'value' => array('description' => 'A single condition: what it compares against.', 'type' => array('string', 'number', 'integer', 'boolean', 'null')),
-						),
-						'additionalProperties' => true,
-					);
-					continue;
-				}
-
-				if (isset($read[$readName]['properties'][$name])) {
-					$properties[$name] = $read[$readName]['properties'][$name];
-				}
-			}
-
-			if (!count($properties)) {
-				continue;
-			}
-
-			$schemas[self::getSchemaName($entity, 'ListRow')] = array(
-				'type' => 'object',
-				'title' => self::getSchemaName($entity, 'ListRow'),
-				'description' => 'One row of a '.self::getEntityLabel($entity).' collection read - the listing '
-					.'columns only. Read a single record for every field.',
-				'properties' => $properties,
-			);
-		}
-
-		return $schemas;
 	}
 
 	/**
@@ -773,6 +701,10 @@ class ConfigboxOpenApiHelper {
 			$paths[$path] = $operations;
 		}
 
+		foreach (self::buildVisualizationPaths() as $path => $operations) {
+			$paths[$path] = $operations;
+		}
+
 		foreach (self::buildCommercePaths() as $path => $operations) {
 			$paths[$path] = $operations;
 		}
@@ -948,12 +880,12 @@ class ConfigboxOpenApiHelper {
 			'revision' => array('type' => 'integer', 'description' => 'The list\'s revision at the time.'),
 			'status' => array('type' => 'string', 'description' => 'draft or active - only an active list is frozen onto orders.'),
 			'positionQuantity' => array('type' => 'integer', 'description' => 'How many of the configured product the line quantities are for (1 unless a quantity was given).'),
-			'configurationCode' => array('type' => 'string', 'description' => 'The product\'s code pattern filled from the selections, or empty.'),
+			'configurationCode' => array('type' => 'string', 'description' => 'The configuration code the product\'s generator makes of the selections; empty when it has none, or it is made only for a cart line or a document.'),
 			'lines' => array('type' => 'array', 'items' => $line, 'description' => 'What the product needs, one entry per row that applied, in list order.'),
 			'skipped' => array('type' => 'array', 'description' => 'The rows that gave nothing for these selections, and why.',
 				'items' => array('$ref' => '#/components/schemas/MaterialsSkipped')),
 			'problems' => array('type' => 'array', 'items' => array('type' => 'string'),
-				'description' => 'Product-level problems: the code pattern, a group\'s condition, a group\'s promise.'),
+				'description' => 'Product-level problems: the configuration code, a group\'s condition, a group\'s promise.'),
 			'flattened' => array('type' => 'array', 'items' => array('$ref' => '#/components/schemas/MaterialsPurchasingLine'),
 				'description' => 'The purchasing view: identical parts summed.'),
 			'cutList' => array('type' => 'array', 'items' => $line, 'description' => 'The lines that are cut to size, for the workshop. Empty when none is.'),
@@ -1788,7 +1720,97 @@ class ConfigboxOpenApiHelper {
 			));
 		}
 
+		$webhooks['visualizationRequest'] = array('post' => array(
+			'tags' => array('Visualizations'),
+			'summary' => 'A picture of a configuration is needed',
+			'description' => 'What CBX posts to the image endpoint named in Settings or on a product (visualization "Generated image"), '
+				.'when a customer looks at a configuration that has no picture yet. This is a question, not a notice: the answer is the picture. '
+				.'Answer within the timeout of the settings (10 seconds unless changed), with the bare file or with JSON.'
+				."\n\nWith a secret in the settings the request carries `X-CBX-Signature` (`t=<unix>,v1=<HMAC-SHA256 of \"<t>.<raw body>\" with the secret>`), "
+				.'as webhooks do; with an authorization in the settings it is sent as the `Authorization` header.'
+				."\n\nCBX keeps the picture and asks again for the same selections only after about 30 days, or when the endpoint\'s settings change. "
+				.'After a failure that is no fault of the selections (no answer, 5xx, 429, 401, 403, 404) it waits 30 seconds before it asks again.',
+			'operationId' => 'webhookVisualizationRequest',
+			'requestBody' => array('required' => true, 'content' => array('application/json' => array(
+				'schema' => array('$ref' => '#/components/schemas/VisualizationRequest'),
+				'example' => ConfigboxVisualizationSchemas::getExampleRequest(),
+			))),
+			'responses' => array(
+				'200' => array('description' => 'The picture, the 3D model, or JSON with one or both.', 'content' => self::getVisualizationContent()),
+				'204' => array('description' => 'There is no picture of this configuration. The shop shows the product image.'),
+				'422' => array('description' => 'The selections cannot be drawn. The shop shows the product image and does not ask again for them at once.'),
+			),
+		));
+
 		return $webhooks;
+	}
+
+	/**
+	 * What an answer with a picture may be, by content type - of an image endpoint and of this store's own.
+	 *
+	 * @return array[]
+	 */
+	protected static function getVisualizationContent() {
+
+		$content = array('application/json' => array('schema' => array('$ref' => '#/components/schemas/VisualizationResponse')));
+
+		foreach (array('image/png', 'image/jpeg', 'image/webp', 'model/gltf-binary') as $type) {
+			$content[$type] = array('schema' => array('type' => 'string', 'format' => 'binary', 'description' => 'The file itself.'));
+		}
+
+		return $content;
+	}
+
+	/**
+	 * This store's own renderers, for other programs. Served by ConfigboxControllerApiv1::handleVisualizations()
+	 * under `catalog:read`.
+	 *
+	 * @return array<string, array>
+	 */
+	protected static function buildVisualizationPaths() {
+		return array(
+			'/v1/visualizations' => array('get' => array(
+				'tags' => array('Visualizations'),
+				'summary' => 'List the renderers of this store',
+				'description' => 'The renderers in the store\'s customization folder (`visualization_renderers/`) that take requests from outside. Needs `catalog:read`.',
+				'operationId' => 'listVisualizationRenderers',
+				'responses' => array(
+					'200' => self::jsonResponse('The renderers.', self::envelope(array(
+						'type' => 'object',
+						'required' => array('renderers'),
+						'properties' => array('renderers' => array('type' => 'array', 'items' => array(
+							'type' => 'object',
+							'required' => array('key', 'label', 'url'),
+							'properties' => array(
+								'key' => array('type' => 'string', 'description' => 'The renderer\'s key, for the path.'),
+								'label' => array('type' => 'string', 'description' => 'Its name in the back office.'),
+								'url' => array('type' => 'string', 'format' => 'uri', 'description' => 'Where to post a request.'),
+							),
+						), 'description' => 'Empty when the store has none.')),
+					))),
+				) + self::failureResponses(),
+			)),
+			'/v1/visualizations/{renderer}' => array('post' => array(
+				'tags' => array('Visualizations'),
+				'summary' => 'Make a picture or a 3D model',
+				'description' => 'Runs one of the store\'s renderers on the selections in the body and answers with what it makes. Nothing is kept. '
+					.'The request and the answer have the shapes CBX uses with an image endpoint, so another CBX store can name this address as its endpoint, with the API key as its authorization. '
+					.'The renderer\'s settings are those of the product where it uses this renderer, else those in Settings.'
+					."\n\nThe answer follows `Accept`: `image/*` gives the bare picture, `model/gltf-binary` the bare GLB file, everything else JSON with both in base64, without the `data` envelope. Needs `catalog:read`.",
+				'operationId' => 'makeVisualization',
+				'parameters' => array(array('name' => 'renderer', 'in' => 'path', 'required' => true,
+					'description' => 'The renderer\'s key.', 'schema' => array('type' => 'string'))),
+				'requestBody' => array('required' => true, 'content' => array('application/json' => array(
+					'schema' => array('$ref' => '#/components/schemas/VisualizationRequest'),
+					'example' => ConfigboxVisualizationSchemas::getExampleRequest(),
+				))),
+				'responses' => array(
+					'200' => array('description' => 'What the renderer made.', 'content' => self::getVisualizationContent()),
+					'204' => array('description' => 'The renderer has no picture of these selections.'),
+					'503' => self::problemResponse('The renderer cannot work at the moment, for instance because a program it needs does not answer. Try again later.'),
+				) + self::failureResponses(true),
+			)),
+		);
 	}
 
 	/**
@@ -1881,6 +1903,7 @@ class ConfigboxOpenApiHelper {
 								'entity' => array('type' => 'string', 'description' => 'The entity name, as in the URL.'),
 								'collectionUrl' => array('type' => 'string', 'format' => 'uri', 'description' => 'The list and create URL.'),
 								'readSchema' => array('type' => 'string', 'format' => 'uri', 'description' => 'The JSON Schema of a record as read.'),
+								'listSchema' => array('type' => 'string', 'format' => 'uri', 'description' => 'The JSON Schema of one row of the list - the key and the listing columns.'),
 								'writeSchema' => array('type' => 'string', 'format' => 'uri', 'description' => 'The JSON Schema of what a create or change accepts.'),
 							))),
 						'commerce' => array('type' => 'string', 'format' => 'uri', 'description' => 'The commerce resource index (GET /v1/commerce).'),
@@ -2142,14 +2165,14 @@ class ConfigboxOpenApiHelper {
 			'tags' => array('Discovery'),
 			'summary' => 'One entity JSON Schema',
 			'description' => 'The committed schema, served from disk at the path its own `$id` implies. `read` '
-				.'describes what a GET returns; `write` describes what a POST or PATCH may send. Every one of these '
+				.'describes what a GET of one record returns, `list` one row of a list GET; `write` describes what a POST or PATCH may send. Every one of these '
 				.'is also inlined into this document under `components/schemas`. Public: no API key needed.',
 			'operationId' => 'getEntitySchema',
 			'security' => array(),
 			'parameters' => array(
 				array('name' => 'kind', 'in' => 'path', 'required' => true,
 					'description' => 'Which direction the schema describes.',
-					'schema' => array('type' => 'string', 'enum' => array('read', 'write'))),
+					'schema' => array('type' => 'string', 'enum' => array('read', 'list', 'write'))),
 				array('name' => 'entity', 'in' => 'path', 'required' => true,
 					'description' => 'The entity name.',
 					'schema' => array('type' => 'string', 'enum' => ConfigboxEntityApiHelper::getEntityNames())),

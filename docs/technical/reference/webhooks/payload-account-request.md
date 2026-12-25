@@ -2,14 +2,16 @@
 
 # Webhook payload: `account-request`
 
-What `resource` holds in the events about a account request - as `GET /v1/commerce/account-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a account request - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A person's request for a company account: to become a sales partner, or to buy as a company (requestType). Pending until the store approves or declines it; approved, the person belongs to companyId.
 
-Events that carry it:
+## Events that carry it
 
-- [`account_request.created`](requests-and-invitations.md#account-request-created) - Somebody asked for a sales partner or company account
-- [`account_request.decided`](requests-and-invitations.md#account-request-decided) - A request for an account was approved or declined
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`account_request.created`](requests-and-invitations.md#account-request-created) | Somebody asked for a sales partner or company account | - | - |
+| [`account_request.decided`](requests-and-invitations.md#account-request-decided) | A request for an account was approved or declined | `status` | - |
 
 ## Fields
 
@@ -38,39 +40,42 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`account_request.created`](requests-and-invitations.md#account-request-created), with made-up but consistent values:
 
 ```json
 {
     "event": "account_request.created",
-    "id": "account_request.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "account_request.created:77:2026-11-24 10:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "account-request",
-    "resourceId": 42,
+    "resourceId": 77,
     "resource": {
-        "id": 42,
-        "requestType": "sales_partner",
+        "id": 77,
+        "requestType": "direct_customer",
         "status": "pending",
         "person": {
-            "id": 42,
+            "id": 311,
             "kind": "person",
-            "name": "name",
-            "email": "buyer@example.com",
-            "phone": "phone",
-            "taxId": "taxId",
-            "companyId": 42
+            "name": "Alex Example",
+            "email": "alex@buyer.example.com",
+            "phone": "+43 1 2345678",
+            "taxId": null,
+            "companyId": 58
         },
-        "companyAsTyped": "companyAsTyped",
-        "companyInfo": {},
-        "companyId": 42,
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "companyAsTyped": "Example Workshops Ltd",
+        "companyInfo": {
+            "taxId": "ATU12345678",
+            "website": "https://buyer.example.com"
+        },
+        "companyId": null,
+        "decisionNote": null,
+        "decidedById": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```

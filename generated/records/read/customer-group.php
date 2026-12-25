@@ -84,35 +84,36 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $quotation_email                  Quote PDF attachment in notification — You need to have a notification for the status Quotation Sent. You can manage notifications at Order Management -> Notifications. [varchar(1) NOT NULL; logical: boolean]
  * @property ?string $quote_pricing_mode               Prices in quotes — How the quotes of this customer group get their prices: `inherit` - the store setting `quote_pricing_mode`; `auto` - calculated and shown at once; `on_request` - the customer sees no prices in the shop and in the quote until staff set and release them, and cannot order straight from the cart. Decided in this order: a group that may not see prices (`enable_see_pricing` off) is always on request; then a sales partner company's own `pricing_mode`; then this; then the store setting. [varchar(16) NULL; logical: enum]
  * @property string  $title                            Name. [varchar(255) NOT NULL; form-required]
- * @property string  $title_discount_1                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_1                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_1_de_DE           derived; de-DE text of `title_discount_1`
  * @property string  $title_discount_1_en_US           derived; en-US text of `title_discount_1`
- * @property string  $title_discount_2                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_2                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_2_de_DE           derived; de-DE text of `title_discount_2`
  * @property string  $title_discount_2_en_US           derived; en-US text of `title_discount_2`
- * @property string  $title_discount_3                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_3                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_3_de_DE           derived; de-DE text of `title_discount_3`
  * @property string  $title_discount_3_en_US           derived; en-US text of `title_discount_3`
- * @property string  $title_discount_4                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_4                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_4_de_DE           derived; de-DE text of `title_discount_4`
  * @property string  $title_discount_4_en_US           derived; en-US text of `title_discount_4`
- * @property string  $title_discount_5                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_5                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_5_de_DE           derived; de-DE text of `title_discount_5`
  * @property string  $title_discount_5_en_US           derived; en-US text of `title_discount_5`
- * @property string  $title_discount_recurring_1       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_recurring_1       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_1_de_DE derived; de-DE text of `title_discount_recurring_1`
  * @property string  $title_discount_recurring_1_en_US derived; en-US text of `title_discount_recurring_1`
- * @property string  $title_discount_recurring_2       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_recurring_2       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_2_de_DE derived; de-DE text of `title_discount_recurring_2`
  * @property string  $title_discount_recurring_2_en_US derived; en-US text of `title_discount_recurring_2`
- * @property string  $title_discount_recurring_3       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_recurring_3       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_3_de_DE derived; de-DE text of `title_discount_recurring_3`
  * @property string  $title_discount_recurring_3_en_US derived; en-US text of `title_discount_recurring_3`
- * @property string  $title_discount_recurring_4       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_recurring_4       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_4_de_DE derived; de-DE text of `title_discount_recurring_4`
  * @property string  $title_discount_recurring_4_en_US derived; en-US text of `title_discount_recurring_4`
- * @property string  $title_discount_recurring_5       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $title_discount_recurring_5       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_5_de_DE derived; de-DE text of `title_discount_recurring_5`
  * @property string  $title_discount_recurring_5_en_US derived; en-US text of `title_discount_recurring_5`
+ * @property ?string $tracking_name                    Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title. [varchar(36) NULL]
  */
 class ConfigboxRecordCustomerGroup extends stdClass {}

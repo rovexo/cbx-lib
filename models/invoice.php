@@ -68,19 +68,11 @@ class ConfigboxModelInvoice extends KenedoModel {
 	}
 
 	/**
-	 * @return int The next serial for the current prefix: one above the highest, at least the start
-	 * number of the settings.
+	 * @return int The next serial for the current prefix: one above the highest of the classic and the Commerce
+	 * invoices (one series, ConfigboxCommerceInvoice::nextSerial()), at least the start number of the settings.
 	 */
 	function getNextInvoiceSerial() {
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("
-			SELECT MAX(`invoice_number_serial`)
-			FROM `#__cbcheckout_order_invoices`
-			WHERE `invoice_number_prefix` = :prefix", array('prefix' => $this->getInvoicePrefix()));
-		$maxNumber = intval($db->loadResult());
-
-		return max($maxNumber + 1, (int) CbSettings::getInstance()->get('invoice_number_start'));
+		return ConfigboxCommerceInvoice::nextSerial($this->getInvoicePrefix());
 	}
 
 	/**

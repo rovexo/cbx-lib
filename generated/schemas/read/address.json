@@ -138,6 +138,7 @@
         "tax_id_type": {
             "description": "Tax ID type — Which scheme `tax_id` belongs to.",
             "enum": [
+                "",
                 "au_abn",
                 "ca_gst",
                 "ch_vat",

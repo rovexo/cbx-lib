@@ -2,16 +2,18 @@
 
 # Webhook payload: `checkout-order`
 
-What `resource` holds in the events about a checkout order (classic) - as `GET /v1/commerce/checkout-orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a checkout order (classic) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An order of the classic checkout (the one in use while Commerce is off): status, customer addresses, positions and net total.
 
-Events that carry it:
+## Events that carry it
 
-- [`materials.pushed`](materials.md#materials-pushed) - An order was handed to the ERP
-- [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) - A classic checkout order changed status
-- [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) - A classic checkout order was paid
-- [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed) - A classic checkout payment changed state
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`materials.pushed`](materials.md#materials-pushed) | An order was handed to the ERP | - | `push.id`, `push.status`, `push.erpDocumentId`, `push.message`, `push.sourceId`, `push.sourceTitle`, `push.trigger`, `push.idempotencyKey` |
+| [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) | A classic checkout order changed status | - | `status`, `statusTitle` |
+| [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) | A classic checkout order was paid | - | `payment` |
+| [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed) | A classic checkout payment changed state | - | `payment`, `fromState`, `toState` |
 
 ## Fields
 
@@ -64,68 +66,80 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`materials.pushed`](materials.md#materials-pushed), with made-up but consistent values:
 
 ```json
 {
     "event": "materials.pushed",
-    "id": "materials.pushed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "materials.pushed:1188:581",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "checkout-order",
-    "resourceId": 42,
+    "resourceId": 1188,
     "resource": {
-        "id": 42,
-        "status": 1,
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "comment": "comment",
-        "storeId": 42,
-        "customerId": 42,
-        "currency": "currency",
+        "id": 1188,
+        "status": 4,
+        "paid": false,
+        "paidAt": null,
+        "comment": "Delivery to the side entrance, please.",
+        "storeId": 1,
+        "customerId": 311,
+        "currency": "EUR",
         "customer": {
             "billing": {
-                "company": "company",
-                "firstName": "firstName",
-                "lastName": "lastName",
-                "line1": "line1",
-                "line2": "line2",
-                "postalCode": "postalCode",
-                "city": "city",
-                "countryCode": "countryCode",
-                "email": "buyer@example.com",
-                "phone": "phone"
+                "company": "Example Workshops Ltd",
+                "firstName": "Alex",
+                "lastName": "Example",
+                "line1": "Sample Street 12",
+                "line2": "",
+                "postalCode": "1010",
+                "city": "Vienna",
+                "countryCode": "AT",
+                "email": "alex@buyer.example.com",
+                "phone": "+43 1 2345678"
             },
             "shipping": {
-                "company": "company",
-                "firstName": "firstName",
-                "lastName": "lastName",
-                "line1": "line1",
-                "line2": "line2",
-                "postalCode": "postalCode",
-                "city": "city",
-                "countryCode": "countryCode",
-                "email": "buyer@example.com",
-                "phone": "phone"
+                "company": "Example Workshops Ltd",
+                "firstName": "Alex",
+                "lastName": "Example",
+                "line1": "Sample Street 12",
+                "line2": "",
+                "postalCode": "1010",
+                "city": "Vienna",
+                "countryCode": "AT",
+                "email": "alex@buyer.example.com",
+                "phone": "+43 1 2345678"
             },
-            "vatNumber": "vatNumber",
-            "language": "language"
+            "vatNumber": "ATU12345678",
+            "language": "en-GB"
         },
         "positions": [
             {
-                "id": 42,
-                "productId": 42,
-                "productTitle": "productTitle",
-                "sku": "sku",
-                "quantity": 1,
-                "priceNet": "priceNet",
-                "lineNet": "lineNet",
-                "weight": 12.5
+                "id": 2240,
+                "productId": 7,
+                "productTitle": "Workbench",
+                "sku": "WB-1400",
+                "quantity": 2,
+                "priceNet": "1400.00",
+                "lineNet": "2800.00",
+                "weight": 77
             }
         ],
-        "totalNet": "totalNet",
-        "createdAt": "2026-01-31T09:30:00Z"
+        "totalNet": "2800.00",
+        "createdAt": "2026-11-24T09:10:12Z"
+    },
+    "context": {
+        "push": {
+            "id": 581,
+            "status": "ok",
+            "erpDocumentId": "SO-104233",
+            "message": "Sales order created.",
+            "sourceId": 3,
+            "sourceTitle": "ERP item master (CSV)",
+            "trigger": "status",
+            "idempotencyKey": "cbx-order-1188-push-3"
+        }
     }
 }
 ```

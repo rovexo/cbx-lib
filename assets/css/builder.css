@@ -1,0 +1,542 @@
+/* The builder on the storefront (views/builder, configbox/builder): the bar, the assistant's panel, and "Point at it".
+ * The bar is in the shop's look. The PANEL is not: it is the back office's tool, in the administrator's light or dark
+ * scheme (data-cb-scheme on .cb-assistant), with the back office's tokens from builder-panel-scheme.css (generated
+ * from admin-theme.css) and a reset in adminassistant.css that keeps the shop template's own styles out of it. */
+
+:root {
+	--cb-builder-bar-height: 68px;
+}
+
+@media (max-width: 767.98px) {
+	:root {
+		--cb-builder-bar-height: 56px;
+	}
+}
+
+[data-cb-builder] {
+	--cbaa-width: 380px;
+	--cb-accent: var(--cb-primary);
+	--cb-body-bg: var(--cb-surface);
+	--cb-border-strong: var(--cb-field-border);
+	--cb-border-subtle: var(--cb-border);
+	--cb-brand: var(--cb-primary);
+	--cb-brand-contrast: var(--cb-text-inverse);
+	--cb-primary-contrast: var(--cb-text-inverse);   /* the user's bubble: dark text on the pale dark-scheme teal */
+	--cb-danger-bg: color-mix(in srgb, var(--cb-danger) 10%, var(--cb-surface));
+	--cb-info: var(--cb-primary);
+	--cb-info-bg: color-mix(in srgb, var(--cb-primary) 10%, var(--cb-surface));
+	--cb-input-bg: var(--cb-surface);
+	--cb-input-border: var(--cb-field-border);
+	--cb-input-focus-border: var(--cb-primary);
+	--cb-input-text: var(--cb-text);
+	--cb-link: var(--cb-text);
+	--cb-link-hover: var(--cb-primary);
+	--cb-overlay: transparent;
+	--cb-primary-hover: var(--cb-primary);
+	--cb-primary-hover-border: var(--cb-primary);
+	--cb-success: var(--cb-primary);
+	--cb-surface-2: var(--cb-ground);
+	--cb-surface-3: var(--cb-border);
+	--cb-text-faint: var(--cb-text-muted);
+	--cb-text-strong: var(--cb-text);
+	--cb-ai-bg: color-mix(in srgb, var(--cb-ai, #6941c6) 7%, var(--cb-surface));
+	--cb-ai-border: color-mix(in srgb, var(--cb-ai, #6941c6) 30%, var(--cb-surface));
+}
+
+/* ---- Making room ------------------------------------------------------------------------------ */
+
+body.cb-builder-on {
+	padding-top: var(--cb-builder-bar-height);
+}
+
+body.cb-builder-on.cb-assistant-open {
+	padding-right: 0;
+}
+
+@media (min-width: 992px) {
+	body.cb-builder-on.cb-assistant-open {
+		padding-right: 380px;
+	}
+}
+
+/* Joomla's "back to top" button stands in the corner that is the panel's now */
+body.cb-builder-on.cb-assistant-open .back-to-top-link {
+	display: none;
+}
+
+/* WordPress's toolbar (body.admin-bar) stays above the page for a signed-in administrator; WordPress moves the page down
+ * by its height itself, so only what is fixed here follows. Under 601px the toolbar scrolls away with the page: the bar
+ * stays below where it was, rather than under the toolbar at the top. */
+body.admin-bar.cb-builder-on .cb-builder-bar {
+	top: var(--wp-admin--admin-bar--height, 32px);
+}
+
+/* Beside the page only from 992px; below it the panel is a sheet at the bottom */
+@media (min-width: 992px) {
+	body.admin-bar [data-cb-builder] .cb-assistant-window {
+		top: calc(var(--cb-builder-bar-height) + var(--wp-admin--admin-bar--height, 32px));
+	}
+}
+
+
+/* ---- The bar ---------------------------------------------------------------------------------- */
+
+/* Dark in both schemes: it is not a part of the shop */
+.cb-builder-bar {
+	position: fixed;
+	inset: 0 0 auto;
+	z-index: 1035;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-lg);
+	height: var(--cb-builder-bar-height);
+	padding: 0 var(--cb-gap-lg);
+	background: #12161C;
+	color: #F3F4EF;
+	color-scheme: dark;
+	font: 600 var(--cb-text-md)/1.3 var(--cb-font-text);
+}
+
+.cb-builder-bar-state,
+.cb-builder-bar-actions,
+.cb-builder-modes {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-lg);
+	min-width: 0;
+}
+
+.cb-builder-bar-title {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cb-builder-badge {
+	flex: none;
+	padding: 5px 13px;
+	border: 2px solid currentColor;
+	border-radius: var(--cb-radius-pill);
+	font-size: var(--cb-text-xs);
+	white-space: nowrap;
+}
+
+.cb-builder-modes {
+	gap: 0;
+	padding: 2px;
+	border: 2px solid #4A525E;
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .cb-builder-mode,
+.cb-content .cb-builder-plain {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-lg);
+	border: 0;
+	border-radius: calc(var(--cb-radius-control) - 4px);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.cb-content .cb-builder-mode[aria-pressed="true"] {
+	background: #F3F4EF;
+	color: #12161C;
+}
+
+.cb-content .cb-builder-plain:hover,
+.cb-content .cb-builder-mode[aria-pressed="false"]:hover {
+	background: #2A313B;
+}
+
+.cb-content .cb-builder-bar :focus-visible {
+	outline: 3px solid #F3F4EF;
+	outline-offset: 2px;
+}
+
+.cb-content .cb-builder-bar .cb-btn {
+	min-height: var(--cb-target);
+	background: #0E5A5E;
+	border-color: #0E5A5E;
+	color: #FFFFFF;
+}
+
+.cb-content a.cb-builder-plain,
+.cb-content a.cb-builder-plain:hover {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The tab "View as a visitor" opens: one line above the shop, which scrolls away with it */
+.cb-content .cb-builder-preview {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0 var(--cb-gap-lg);
+	padding: 0 var(--cb-gap-lg);
+	background: #12161C;
+	color: #F3F4EF;
+	color-scheme: dark;
+	font: 600 var(--cb-text-md)/1.3 var(--cb-font-text);
+}
+
+.cb-content .cb-builder-preview .cb-builder-plain {
+	text-decoration: underline;
+}
+
+.cb-content .cb-builder-preview :focus-visible {
+	outline: 3px solid #F3F4EF;
+	outline-offset: 2px;
+}
+
+.cb-content .cb-builder-plain.cb-builder-close {
+	padding: 0 12px;
+}
+
+.cb-builder-plain.is-busy,
+.cb-builder-bar .cb-btn.is-busy {
+	opacity: .6;
+	cursor: progress;
+}
+
+.cb-content .cb-builder-bar a.cb-btn {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
+}
+
+.cb-content .cb-builder-changes {
+	margin-bottom: var(--cb-gap-lg);
+}
+
+/* ---- The panel ------------------------------------------------------------------------------- */
+
+[data-cb-builder] .cb-assistant-window {
+	top: var(--cb-builder-bar-height);
+}
+
+[data-cb-builder] .cb-assistant-is-open .cb-assistant-window {
+	box-shadow: none;
+}
+
+/* The page always follows here: it is what is being built */
+[data-cb-builder] .cb-assistant-follow {
+	display: none;
+}
+
+/* The pointed-at chip above the input is the panel's own (.cb-assistant-context-chip in adminassistant.css) */
+
+/* ---- New, and pointed at ---------------------------------------------------------------------- */
+
+.cb-content .cb-builder-new {
+	display: inline-block;
+	margin-left: var(--cb-gap-xs);
+	padding: 3px 12px;
+	border: 2px solid var(--cb-primary);
+	border-radius: var(--cb-radius-pill);
+	font-size: var(--cb-text-xs);
+	font-weight: 600;
+	vertical-align: middle;
+}
+
+.cb-builder-pointing .view-configuratorpage .question,
+.cb-builder-pointing .cb-configurator-title,
+.cb-builder-pointing [id^="cb-product-"] {
+	cursor: crosshair;
+}
+
+.cb-builder-pointing .view-configuratorpage .question *,
+.cb-builder-pointing [id^="cb-product-"] * {
+	cursor: inherit;
+}
+
+.cb-builder-pointing .view-configuratorpage .question:hover,
+.cb-builder-pointing [id^="cb-product-"]:hover {
+	outline: 2px dashed var(--cb-field-border);
+	outline-offset: 10px;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .cb-builder-pointed,
+.cb-builder-pointing .cb-content .cb-builder-pointed:hover {
+	outline: 3px solid var(--cb-primary);
+	outline-offset: 10px;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .answer.cb-builder-pointed,
+.cb-builder-pointing .cb-content .answer.cb-builder-pointed:hover {
+	outline-offset: 4px;
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-builder-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-xs);
+	margin-top: var(--cb-gap-md);
+}
+
+.cb-content .cb-builder-toolbar .cb-btn {
+	min-height: var(--cb-target);
+	padding: 0 var(--cb-gap-lg);
+	font-size: var(--cb-text-sm);
+	cursor: pointer;
+}
+
+.cb-content .cb-builder-toolbar .cb-builder-delete {
+	border-color: var(--cb-danger);
+	color: var(--cb-danger);
+}
+
+/* ---- Buying, before it is released ------------------------------------------------------------ */
+
+/* The buttons stay where a visitor will find them, and say by their frame that they do not work yet */
+.cb-builder-unreleased .cb-content .cb-pricebar-finish > .cb-btn {
+	border: 2px dashed var(--cb-field-border);
+	background: transparent;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-builder-unreleased-note {
+	align-self: center;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+/* ---- The release dialog ----------------------------------------------------------------------- */
+
+.cb-builder-release-lead {
+	margin: var(--cb-gap-2xs) 0 0;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-builder-release-heading {
+	margin: 0 0 var(--cb-gap-xs);
+	font: 600 var(--cb-text-base)/1.3 var(--cb-font-display);
+}
+
+.cb-content .cb-builder-checks {
+	margin: 0 0 var(--cb-gap-xl);
+	padding: 0;
+	list-style: none;
+}
+
+.cb-builder-check {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-md) 0;
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-builder-check > div {
+	flex: 1;
+}
+
+.cb-builder-check > .cb-icon {
+	flex: none;
+	margin-top: 2px;
+}
+
+.cb-builder-check[data-cb-builder-check="blocked"] > .cb-icon {
+	color: var(--cb-danger);
+}
+
+.cb-content .cb-builder-check p {
+	margin: 2px 0 0;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-builder-lists-items {
+	max-height: 260px;
+	overflow-y: auto;
+}
+
+.cb-content .cb-builder-list {
+	display: flex;
+	margin: 0;
+	color: var(--cb-text);
+	align-items: center;
+	gap: var(--cb-gap-md);
+	min-height: var(--cb-target);
+}
+
+.cb-content .cb-builder-list[hidden] {
+	display: none;
+}
+
+.cb-content .cb-builder-list input {
+	flex: none;
+	margin: 0;
+	width: 20px;
+	height: 20px;
+	accent-color: var(--cb-primary);
+}
+
+/* Beside another window: longer languages need the room the badge's second half takes */
+@media (max-width: 1199.98px) {
+
+	.cb-builder-badge-more {
+		display: none;
+	}
+
+	.cb-builder-bar,
+	.cb-builder-bar-state,
+	.cb-builder-bar-actions {
+		gap: var(--cb-gap-xs);
+	}
+}
+
+/* ---- Phone ------------------------------------------------------------------------------------ */
+
+@media (max-width: 991.98px) {
+
+	.cb-builder-badge-more,
+	.cb-builder-mode span {
+		display: none;
+	}
+
+	.cb-builder-bar-actions,
+	.cb-builder-bar-state {
+		gap: var(--cb-gap-xs);
+	}
+
+	/* A sheet over the lower part: what changes stays in sight above it */
+	[data-cb-builder] .cb-assistant-window {
+		top: auto;
+		left: 0;
+		width: auto;
+		max-width: none;
+		height: 50vh;
+		border-left: 0;
+		border-top: 1px solid var(--cb-border);
+		border-radius: calc(0.75 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+		box-shadow: 0 -0.5rem 2rem var(--cb-ai-shadow, rgba(16, 24, 40, 0.18));
+		transform: translateY(100%);
+	}
+
+	[data-cb-builder] .cb-assistant-is-open .cb-assistant-window {
+		transform: translateY(0);
+	}
+
+	body.cb-builder-on.cb-assistant-open {
+		padding-bottom: 50vh;
+	}
+
+	/* The grip on the sheet's top edge: a click or a drag down folds it to one line, still live */
+	[data-cb-builder] .cb-assistant-grip {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 1.25rem;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: grab;
+		touch-action: none;
+		flex: 0 0 auto;
+	}
+
+	[data-cb-builder] .cb-assistant-grip-bar {
+		width: 2.5rem;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--cb-border-strong, var(--cb-border));
+	}
+
+	[data-cb-builder] .cb-assistant-grip:focus-visible {
+		outline: var(--cb-focus-ring, 2px solid var(--cb-primary));
+		outline-offset: -2px;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked .cb-assistant-window {
+		height: auto;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked :is(.cb-assistant-body, .cb-assistant-composer, .cb-assistant-footer, .cb-assistant-history, .cb-assistant-restart) {
+		display: none;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked .cb-assistant-header {
+		border-bottom: 0;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked .cb-assistant-heading {
+		cursor: pointer;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked.cb-assistant-peek-live .cb-assistant-peek-now {
+		display: block;
+		overflow: hidden;
+		font-size: var(--cbaa-fs-xs);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	[data-cb-builder] .cb-assistant-peeked.cb-assistant-peek-live .cb-assistant-sees {
+		display: none;
+	}
+
+	body.cb-builder-on.cb-assistant-open:has(.cb-assistant-peeked) {
+		padding-bottom: 5rem;
+	}
+}
+
+@media (max-width: 575.98px) {
+
+	/* A phone: three quarters of the height */
+	[data-cb-builder] .cb-assistant-window {
+		height: 75vh;
+	}
+
+	body.cb-builder-on.cb-assistant-open {
+		padding-bottom: 75vh;
+	}
+
+	body.cb-builder-on.cb-assistant-open:has(.cb-assistant-peeked) {
+		padding-bottom: 5rem;
+	}
+
+	.cb-builder-bar {
+		padding: 0 var(--cb-gap-xs);
+	}
+
+	/* The bar has room for one button. The assistant starts a working copy as well. */
+	.cb-content .cb-builder-bar .cb-builder-visitor-view.cb-builder-plain,
+	.cb-content .cb-builder-bar .cb-builder-start-copy,
+	.cb-content .cb-builder-bar .cb-builder-discard-copy {
+		display: none;
+	}
+
+	/* Pointing needs a cursor's precision and the room of a wider bar */
+	.cb-builder-modes,
+	.cb-builder-unreleased-note {
+		display: none;
+	}
+
+	.cb-content .cb-builder-bar .cb-btn {
+		padding: 0 var(--cb-gap-lg);
+	}
+
+	.cb-builder-bar-state {
+		flex: 1;
+	}
+}
+
+/* In the footer, which does not scroll: it is seen however long the dialog is */
+.cb-builder-release-dialog .cb-builder-release-error {
+	flex: 1 1 100%;
+	margin: 0 0 .5rem;
+}

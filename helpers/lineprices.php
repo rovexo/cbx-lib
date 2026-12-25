@@ -561,7 +561,9 @@ class ConfigboxLinePrices {
 			return 0.0;
 		}
 
-		return round((float) $net * (float) $line->tax_rate / 100, 4);
+		// A rate of several taxes (GST + PST): each on its own, rounded to the cent (ConfigboxTaxRates::taxOn())
+		$components = isset($line->tax_components) ? ConfigboxTaxRates::decode($line->tax_components) : null;
+		return ConfigboxTaxRates::taxOn($net, $line->tax_rate, $components, 4);
 	}
 
 	/**
@@ -983,7 +985,7 @@ class ConfigboxLinePrices {
 
 		$taxes = array();
 		foreach ($copy['taxes'] as $tax) {
-			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => number_format($tax['rate'], 2, '.', ''), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
+			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => Commerce2QuoteService::rateDecimal($tax['rate']), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
 		}
 
 		$docCopy = clone $doc;
@@ -1056,7 +1058,7 @@ class ConfigboxLinePrices {
 
 		$taxes = array();
 		foreach ($copy['taxes'] as $tax) {
-			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => number_format($tax['rate'], 2, '.', ''), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
+			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => Commerce2QuoteService::rateDecimal($tax['rate']), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
 		}
 
 		$projection['totals'] = array(

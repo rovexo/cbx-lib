@@ -65,7 +65,7 @@ All screens except the product itself are under **CBX → Materials**.
 Repeat for every part in your table. For the Workbench that is the foot, the two profiles, the
 three worktops and the four parts of the drawer set.
 
-![The parts catalogue](img/parts-list.jpeg)
+![The parts catalogue](img/parts-list.webp)
 
 **Many parts? Import them instead.** If your ERP can export a CSV file, add a **part source**
 under **CBX → Materials → Part sources**: pick the adapter **CSV file**, enter the **File path,
@@ -74,7 +74,7 @@ save, click **Test the connection**, then **Import every part now**. Parts you t
 earlier are kept and taken over by the import when the numbers match. Details, and the other
 ways to connect an ERP: [Keep the parts catalogue in sync](keep-the-parts-catalogue-in-sync.md).
 
-![A CSV part source](img/part-source-csv.jpeg)
+![A CSV part source](img/part-source-csv.webp)
 
 ## Step 2 - Bundle parts into a kit, if you need one
 
@@ -94,12 +94,12 @@ Skip this step if no parts of yours travel as a bundle. You can add kits later.
    group. It holds three lists: **Groups**, **Rows** and **Reference configurations**. A brand-new
    product has to be saved once before they appear.
 
-   ![The Materials list group on the product](img/product-materials-group.jpeg)
+   ![The Materials list group on the product](img/product-materials-group.webp)
 
 2. Click **Add** above **Rows**. The form reads like your table - **Which part**, **How much**,
    **When**.
 
-   ![A row of the materials list](img/row-fixed-part.jpeg)
+   ![A row of the materials list](img/row-fixed-part.webp)
 
 3. **The simplest row - a part that is always needed.** Leave **Which part** at **A fixed part**,
    pick the **Part** (`LF-M10`), leave **How much** at **A quantity**, enter **Quantity** `4`.
@@ -156,7 +156,7 @@ built from the answers' SKUs. You do not need them for a first list. They are in
 1. Go to **CBX → Materials → Materials preview**, pick the product and click **Load**.
 2. Choose answers the way a customer would and click **Show the materials**.
 
-   ![The materials preview](img/preview.jpeg)
+   ![The materials preview](img/preview.webp)
 
 3. Read the lines against your table. Each line shows the part, the quantity **Per unit**, the
    total **Quantity**, the **Cut**, and **Why** it is there - *The row always applies*, or the
@@ -182,7 +182,7 @@ configuration and quietly breaks another.
 2. Save a handful, not one: the most common order, and one for each either-or choice (steel and
    aluminium, each surface, two drawers and four).
 
-![Reference configurations on the preview](img/references.jpeg)
+![Reference configurations on the preview](img/references.webp)
 
 The **Reference configurations** list - here and on the product - shows the **Last result** of
 each one:
@@ -199,7 +199,7 @@ each one:
 Go to **CBX → Materials → Materials check** and click your product. The check lists what the
 preview cannot show you, because it looks at every configuration at once.
 
-![The materials check](img/check.jpeg)
+![The materials check](img/check.webp)
 
 The findings you will meet first, and what they mean:
 
@@ -233,7 +233,7 @@ complete in the preview and gives every order nothing.
   **Materials**: one line per part for each position, with the quantity, the cut and why the line
   is there.
 
-  ![The Materials section of an order](img/order-materials.jpeg)
+  ![The Materials section of an order](img/order-materials.webp)
 
 - **Hand it on from there:** **Purchasing list CSV** (every part summed over the order),
   **All lines CSV**, **Cut list CSV** (only the cut pieces) and **Production sheet PDF** (a

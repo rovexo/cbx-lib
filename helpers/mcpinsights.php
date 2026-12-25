@@ -47,6 +47,21 @@ class ConfigboxMcpInsightsHelper {
 	const CHANGES = array('create', 'status', 'assign', 'deadline', 'note', 'vendor-revise', 'vendor-send', 'vendor-keep');
 
 	/**
+	 * How an agent takes recommendations from the list to done in one go. The one wording for every
+	 * client: the MCP server's instructions, cbx_describe_recommendations and the back-office panel's
+	 * briefing carry it.
+	 *
+	 * @return string
+	 */
+	public static function getWorkLoop() {
+		return '1. cbx_list_recommendations gives the open ones, the most benefit for the effort first.'
+			.' 2. cbx_get_recommendation for each: the evidence is the substance, and cbx_get_conversation reads the conversation behind a quote. Look at the catalog or setting it is about as it is now - it may be fixed already.'
+			.' 3. Tell the person what you would change for each one and get their yes, for one or for several at once. Say which you cannot do: work outside your scopes, for a developer, or for the software vendor.'
+			.' 4. cbx_change_recommendation to in_progress, make the change with the catalog and settings tools, and check the result (cbx_verify_product for a product).'
+			.' 5. cbx_change_recommendation with a note saying what was changed, then status completed - or ready_for_review where youMay.setStatuses of cbx_get_recommendation does not offer completed. Leave open what is not done, with a note saying what is missing. Status changes can e-mail the people concerned: say so before the first one.';
+	}
+
+	/**
 	 * @return array<string, array>
 	 */
 	public static function getTools() {
@@ -553,6 +568,7 @@ class ConfigboxMcpInsightsHelper {
 					array('status' => 'completed', 'label' => ConfigboxRecommendationWorkflow::getStatusLabel('completed'), 'means' => 'Done. New evidence of the same problem reopens it.'),
 					array('status' => 'dismissed', 'label' => ConfigboxRecommendationWorkflow::getStatusLabel('dismissed'), 'means' => 'Decided against, with a reason. Never reopened by new evidence.'),
 				),
+				'howToWorkThem' => self::getWorkLoop(),
 				'groups'     => $groups,
 				'routing'    => array(
 					'mode'           => ConfigboxRecommendationWorkflow::isSupervised() ? 'supervised' : 'direct',

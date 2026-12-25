@@ -1858,6 +1858,26 @@ class ConfigboxCalculationAuthoringHelper {
 					)),
 				),
 				array(
+					'meaning' => 'Formula: the days from the date in question 15 to the date in question 16. Dates are Unix timestamps in a formula: count with these functions, never with + and - (those work in seconds).',
+					'type'    => 'formula',
+					'body'    => array('terms' => array(
+						array('function' => 'ConfigboxDatesHelper::daysBetween', 'parameters' => array(
+							array(array('question' => 15)),
+							array(array('question' => 16)),
+						)),
+					)),
+				),
+				array(
+					'meaning' => 'Formula: a date - the date in question 15 plus the number of days in question 17. For a calendar question\'s earliest or latest date (calendar_calc_min, calendar_calc_max). For "days from today" use {"function": "ConfigboxDatesHelper::today", "parameters": []} as the first parameter. No date (0) while question 15 is not answered.',
+					'type'    => 'formula',
+					'body'    => array('terms' => array(
+						array('function' => 'ConfigboxDatesHelper::plusDays', 'parameters' => array(
+							array(array('question' => 15)),
+							array(array('question' => 17)),
+						)),
+					)),
+				),
+				array(
 					'meaning' => 'Matrix: rows from question 11 (a number the customer types), columns from question 12 (answers - so a column is an answer id), next-higher lookup. Optional: round (whole-number step, exact lookup only), multiplicator, quantityQuestion, multiplierCalculation. A key left out keeps what is stored; "cells": [] clears the cells.',
 					'type'    => 'matrix',
 					'body'    => array(

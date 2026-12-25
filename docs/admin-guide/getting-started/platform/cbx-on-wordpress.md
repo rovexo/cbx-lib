@@ -23,7 +23,7 @@ Magento, so this is the only WordPress-specific article you need.
 1. Open your site's address followed by `/wp-admin` and sign in with your WordPress
    username and password.
 
-   ![The WordPress login screen](../img/wordpress-admin-login.jpeg)
+   ![The WordPress login screen](../img/wordpress-admin-login.webp)
 
 2. In the left admin menu, click **CBX**. You land on the CBX **Dashboard**, and the CBX menu
    (Products, Commerce, Settings and the rest) opens in WordPress's own admin menu, under **CBX**.
@@ -71,6 +71,10 @@ with [Work the list and edit screens](../the-admin-screens.md), then build your 
 
 ## Good to know
 
+- **Protect the private folders on nginx, Caddy or IIS.** CBX keeps invoices, credit notes and the
+  store's own files in `wp-content/uploads/cb-customer-data/private` and `.../cb-store-data/private`.
+  Only Apache reads the `.htaccess` that keeps visitors out; other web servers need a rule of their
+  own - see [Protect the private folders](../protect-the-private-folders.md). The dashboard checks it.
 - **One login, one customer.** Your customers use their normal WordPress accounts; CBX
   picks the login up automatically — someone who fills a cart as a guest and then logs in keeps
   their cart.
@@ -91,7 +95,7 @@ with [Work the list and edit screens](../the-admin-screens.md), then build your 
 - **Running WooCommerce as well?** CBX does not feed the WooCommerce cart and checkout — it
   brings its own, and that is what this guide describes. The two can coexist on one site, but a
   configured CBX product goes through the CBX checkout. If you need it to reach
-  WooCommerce instead, talk to Rovexo before you plan your store.
+  WooCommerce instead, talk to CBCRV LLC, the licensor of CBX, before you plan your store.
 
 ## Troubleshooting
 

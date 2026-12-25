@@ -216,7 +216,8 @@ class ConfigboxModelAddress extends KenedoModel {
 			'tooltip' => KText::_('COMMERCE2_TOOLTIP_UPDATED_AT', 'When this record was last written. Maintained automatically - never send it.'),
 		);
 
-		// tax_id_validation_* : written by the (later) validation provider, not user-editable.
+		// tax_id_validation_* : the VIES check of tax_id, written by ConfigboxVatIdValidation::refreshAddress() after every
+		// store(), not user-editable.
 		// custom_fields : engine-owned JSON, no property.
 
 		return $propDefs;
@@ -268,6 +269,11 @@ class ConfigboxModelAddress extends KenedoModel {
 			$data->subdivision_code = strtoupper(trim($data->subdivision_code));
 		}
 
+		// An EU VAT ID typed without its country code gets the address's (Greece: EL) - the tax rules need the prefix
+		if (isset($data->tax_id) && trim((string) $data->tax_id) !== '' && !empty($data->country_code)) {
+			$data->tax_id = ConfigboxVatIdValidation::completeWithCountry($data->tax_id, $data->country_code);
+		}
+
 		ConfigboxCommerceHelper::stampTimestamps($data);
 
 		return parent::prepareForStorage($data);
@@ -288,6 +294,16 @@ class ConfigboxModelAddress extends KenedoModel {
 
 		if ($result && $stateId !== null) {
 			ConfigboxStorefrontCommerceHelper::setAddressRegion((int) $data->id, $stateId, 0);
+		}
+
+		// The VAT ID's VIES check, onto the address (a young enough stored answer is used again)
+		if ($result && !empty($data->id)) {
+			try {
+				ConfigboxVatIdValidation::refreshAddress((int) $data->id);
+			}
+			catch (Exception $e) {
+				KLog::log('VAT ID check of address '.(int) $data->id.' failed: '.$e->getMessage(), 'error');
+			}
 		}
 
 		return $result;

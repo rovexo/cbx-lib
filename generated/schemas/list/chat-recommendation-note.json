@@ -1,0 +1,73 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-recommendation-note.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-recommendation-note list (GET /v1/chat-recommendation-note) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "created_at": {
+            "description": "Created at — When the note was written.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "note": {
+            "description": "Note — The note text, as the team member wrote it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "recommendation_id": {
+            "description": "Recommendation — The recommendation this note discusses.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-recommendation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-recommendation.json"
+            }
+        },
+        "user_name": {
+            "default": "",
+            "description": "Author name — Display name of the author, denormalized so the thread survives account deletion.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "created_at",
+        "id",
+        "note",
+        "recommendation_id",
+        "user_name"
+    ],
+    "title": "chat-recommendation-note list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation-note",
+        "primaryKey": "id"
+    }
+}

@@ -265,8 +265,12 @@ class ConfigboxTypeGenerator {
 					'label' => $property->getApiTitle(),
 					'tooltip' => $property->getApiDescription(),
 					'adminLabel' => isset($definition['label']) ? (string)$definition['label'] : '',
-					'conditional' => !empty($definition['appliesWhen']),
-					'appliesWhen' => $this->normaliseAppliesWhen(isset($definition['appliesWhen']) ? $definition['appliesWhen'] : null),
+					// 'apiAppliesWhen' where the definition has one: the condition as the stored data
+					// states it, for a field whose form condition is picked from the store's saved
+					// settings (settings.oss_registered_since). A committed artifact must not change
+					// with a store's settings.
+					'conditional' => !empty($this->getApiAppliesWhen($definition)),
+					'appliesWhen' => $this->normaliseAppliesWhen($this->getApiAppliesWhen($definition)),
 					'propertyType' => $type,
 					'unwritableReason' => $property->getUnwritableReason(),
 					// A shape the property declares itself (@see KenedoProperty::getApiValueSchema),
@@ -275,6 +279,29 @@ class ConfigboxTypeGenerator {
 					'storage' => $property->getStorageKind(),
 					'dataType' => $property->getDataType(),
 					'nullable' => $property->getNullable(),
+					// Whether a READ can hand the value over as NULL - the column declaration above
+					// plus every other way a NULL arrives (a side table's LEFT JOIN, a translatable
+					// with no text, a NULL-able column kept on the NOT NULL storing policy).
+					// What the read schema, the record stubs and the TypeScript types say.
+					// @see KenedoProperty::getReadNullable()
+					'readNullable' => $property->getReadNullable(),
+					// A value put on the record by the definition's 'loadValue': it arrives as the
+					// callable returns it, not as mysqli hands a column over.
+					'valueCallbacks' => $property->usesValueCallbacks(),
+					// The JSON type a 'loadValue' callable answers in, where it is not the logical
+					// type's ('string' for a number handed over as "5"). Only read for such fields.
+					'readType' => isset($definition['readType']) ? (string) $definition['readType'] : null,
+					// Where the definition sits among the model's definitions: the listing keeps the
+					// LATER of two fields in one column slot, and the fields are sorted by name below.
+					'definitionOrder' => count($fields),
+					// The choices are what the form offers, not every value a record can hold
+					// (event types written by several subsystems): the read schema then lists them
+					// as known values instead of an enum. Writes are not affected.
+					'openChoices' => !empty($definition['openChoices']),
+					// Whether the entity API's list rows carry the field, and in which column slot -
+					// KenedoModel::getPropertiesForListing() keys by that slot, so a shared slot keeps
+					// only the later field, and the row schema must mirror that.
+					'listingPosition' => $property->isInListing() ? $property->getListingPosition() : null,
 					// The DECLARED requiredness, not $property->isRequired(). That accessor answers for
 					// the platform that is running - 'platforms' drops `required` where the field does
 					// not apply - so reading it here made the artifacts differ per host: generate on
@@ -324,6 +351,13 @@ class ConfigboxTypeGenerator {
 					// and its display value: a join's joined columns, taxclassrates' per-class
 					// rates. Baked from the live select list, so they follow the install.
 					'extraKeys' => count($extraKeys) ? $extraKeys : null,
+					// How a read casts those keys - the SAME map castRecordValues() applies
+					// (KenedoProperty::getSelectCasts): a joined id or int column arrives as an int,
+					// a decimal one as a float, every key not listed as the string mysqli hands over.
+					// A multiselect's ids, cast like the referenced key on its own model
+					// (KenedoPropertyMultiselect::getItemCast): 'int' for record ids, null for text keys.
+					'itemCast' => ($property instanceof KenedoPropertyMultiselect) ? $property->getItemCast() : null,
+					'extraKeyCasts' => count($extraKeys) ? array_intersect_key($property->getSelectCasts(), array_flip($extraKeys)) : array(),
 				);
 
 			}
@@ -394,17 +428,17 @@ class ConfigboxTypeGenerator {
 		// including '1'/'0' booleans, which are compared loosely all over the codebase.
 		$type = 'string';
 
-		// getAssignments() replaces a multiselect's value with the array of assigned ids - as
-		// strings, because nothing casts what mysqli hands over for a derived field.
+		// A multiselect's value is the array of assigned ids, cast like the referenced key
+		// (KenedoPropertyMultiselect::getItemCast): ints for record ids, strings for text keys.
 		if ($field['propertyType'] === 'multiselect') {
-			return 'string[]';
+			return $this->getMultiselectItemPhpType($field).'[]';
 		}
 
 		if ($field['valueSchema'] !== null) {
 			return 'array';
 		}
 
-		if ($field['storage'] === 'column') {
+		if ($field['storage'] === 'column' || ($field['valueCallbacks'] && $field['readType'] === null)) {
 			if ($field['logicalType'] === 'integer') {
 				$type = 'int';
 			}
@@ -412,8 +446,12 @@ class ConfigboxTypeGenerator {
 				$type = 'float';
 			}
 		}
+		// A 'loadValue' with a declared readType: what the read schema says (getReadJsonType())
+		elseif ($field['valueCallbacks'] && in_array($field['readType'], array('integer', 'number'), true)) {
+			$type = ($field['readType'] === 'integer') ? 'int' : 'float';
+		}
 
-		return ($field['nullable'] ? '?' : '').$type;
+		return ($field['readNullable'] ? '?' : '').$type;
 	}
 
 	/**
@@ -718,6 +756,19 @@ class ConfigboxTypeGenerator {
 
 		return 'string';
 
+	}
+
+	/**
+	 * The condition the artifacts describe: the definition's 'apiAppliesWhen' if it has one, else its 'appliesWhen'.
+	 *
+	 * @param array $definition
+	 * @return mixed the raw condition, null when there is none
+	 */
+	protected function getApiAppliesWhen(array $definition) {
+		if (array_key_exists('apiAppliesWhen', $definition)) {
+			return $definition['apiAppliesWhen'];
+		}
+		return isset($definition['appliesWhen']) ? $definition['appliesWhen'] : null;
 	}
 
 	/**
@@ -1434,7 +1485,7 @@ class ConfigboxTypeGenerator {
 			if ($field['extraKeys'] !== null) {
 				foreach ($field['extraKeys'] as $key) {
 					$width = max($width, strlen($key) + 1);
-					$typeWidth = max($typeWidth, strlen('?string'));
+					$typeWidth = max($typeWidth, strlen($this->getExtraKeyDocType($field, $key)));
 				}
 			}
 		}
@@ -1513,7 +1564,7 @@ class ConfigboxTypeGenerator {
 
 			if ($field['extraKeys'] !== null) {
 				foreach ($field['extraKeys'] as $key) {
-					$lines[] = rtrim(' * @property '.str_pad('?string', $typeWidth).' '.str_pad('$'.$key, $width).' '.$this->docText('derived; selected by the `'.$field['name'].'` property, uncast, NULL when its join finds nothing'));
+					$lines[] = rtrim(' * @property '.str_pad($this->getExtraKeyDocType($field, $key), $typeWidth).' '.str_pad('$'.$key, $width).' '.$this->docText('derived; selected by the `'.$field['name'].'` property, '.(($this->getExtraKeyJsonType($field, $key) === 'string') ? 'uncast' : 'cast like its source column').', NULL when its join finds nothing'));
 				}
 			}
 		}
@@ -1758,18 +1809,22 @@ class ConfigboxTypeGenerator {
 		$type = 'string';
 
 		if ($field['propertyType'] === 'multiselect') {
-			return 'string[]';
+			return (($this->getMultiselectItemJsonType($field) === 'string') ? 'string' : 'number').'[]';
 		}
 
 		if ($field['valueSchema'] !== null) {
 			return $this->tsTypeFromSchema($field['valueSchema']);
 		}
 
-		if ($field['storage'] === 'column' && in_array($field['logicalType'], array('integer', 'number'), true)) {
+		if (($field['storage'] === 'column' || ($field['valueCallbacks'] && $field['readType'] === null)) && in_array($field['logicalType'], array('integer', 'number'), true)) {
+			$type = 'number';
+		}
+		// A 'loadValue' with a declared readType: what the read schema says (getReadJsonType())
+		elseif ($field['valueCallbacks'] && in_array($field['readType'], array('integer', 'number'), true)) {
 			$type = 'number';
 		}
 
-		return $type.($field['nullable'] ? ' | null' : '');
+		return $type.($field['readNullable'] ? ' | null' : '');
 
 	}
 
@@ -1873,7 +1928,7 @@ class ConfigboxTypeGenerator {
 
 				if ($field['extraKeys'] !== null) {
 					foreach ($field['extraKeys'] as $key) {
-						$lines[] = "\t".$key.': string | null;';
+						$lines[] = "\t".$key.': '.(($this->getExtraKeyJsonType($field, $key) === 'string') ? 'string' : 'number').' | null;';
 					}
 				}
 
@@ -1903,8 +1958,8 @@ class ConfigboxTypeGenerator {
 
 	/**
 	 * Adds the schemas for one field's extraKeys - record keys its selects produce beyond its own
-	 * key and display value. Uncast (the cast map covers own columns only) and nullable (they
-	 * arrive via LEFT JOINs).
+	 * key and display value. Typed like their source column (@see getExtraKeyJsonType()) and
+	 * nullable (they arrive via LEFT JOINs).
 	 *
 	 * @param array $properties By reference: the schema's properties map
 	 * @param array $required By reference: the schema's required list
@@ -1918,27 +1973,94 @@ class ConfigboxTypeGenerator {
 		}
 
 		foreach ($field['extraKeys'] as $key) {
+			$jsonType = $this->getExtraKeyJsonType($field, $key);
 			$exSchema = array(
 				'readOnly' => true,
-				'type' => array('string', 'null'),
+				'type' => array($jsonType, 'null'),
 				'x-configbox-derived-from' => $name,
-				'x-configbox-logical-type' => 'string',
+				'x-configbox-logical-type' => $jsonType,
 				'x-configbox-property-type' => $field['propertyType'],
 				'x-configbox-storage' => 'derived',
 				// These are the widest and least self-explaining keys on a record - a `join` drags its
 				// joined columns along, recursively, so a name like
 				// `joinedby_question_id_to_questions_joinedby_page_id_to_pages_product_title` is a
-				// path, not a field. Saying which property put it there and that it is uncast is the
+				// path, not a field. Saying which property put it there and how it is typed is the
 				// difference between a reader guessing and a reader knowing.
 				'description' => $this->describeDerivedKey(
 					'Column carried onto the record by the `'.$name.'` property\'s join.',
-					'Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.'
+					($jsonType === 'string')
+						? 'Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.'
+						: 'Read-only, '.($jsonType === 'integer' ? 'an ' : 'a ').$jsonType.' like on the joined record\'s own read, and NULL when the join finds nothing.'
 				),
 			);
 			ksort($exSchema);
 			$properties[$key] = $exSchema;
 			$required[] = $key;
 		}
+
+	}
+
+	/**
+	 * The JSON type a read hands one of a field's extraKeys over in: 'integer' or 'number' where
+	 * castRecordValues() casts it (the joined column's own cast, KenedoProperty::getSelectCasts),
+	 * 'string' for everything else - text, varchar flags, joined display values.
+	 *
+	 * @param array  $field Field descriptor from collect()
+	 * @param string $key   One of $field['extraKeys']
+	 * @return string 'string', 'integer' or 'number'
+	 */
+	protected function getExtraKeyJsonType(array $field, $key) {
+
+		if (!isset($field['extraKeyCasts'][$key])) {
+			return 'string';
+		}
+
+		return ($field['extraKeyCasts'][$key] === 'int') ? 'integer' : 'number';
+
+	}
+
+	/**
+	 * The JSON type of a multiselect's items. @see KenedoPropertyMultiselect::getItemCast()
+	 *
+	 * @param array $field Field descriptor from collect()
+	 * @return string 'string', 'integer' or 'number'
+	 */
+	protected function getMultiselectItemJsonType(array $field) {
+
+		if ($field['itemCast'] === 'int') {
+			return 'integer';
+		}
+
+		return ($field['itemCast'] === 'float') ? 'number' : 'string';
+
+	}
+
+	/**
+	 * The PHP doc type of a multiselect's items. @see getMultiselectItemJsonType()
+	 *
+	 * @param array $field Field descriptor from collect()
+	 * @return string 'int', 'float' or 'string'
+	 */
+	protected function getMultiselectItemPhpType(array $field) {
+
+		$map = array('integer' => 'int', 'number' => 'float', 'string' => 'string');
+
+		return $map[$this->getMultiselectItemJsonType($field)];
+
+	}
+
+	/**
+	 * The PHP doc type of one of a field's extraKeys, nullable. @see getExtraKeyJsonType()
+	 *
+	 * @param array  $field Field descriptor from collect()
+	 * @param string $key   One of $field['extraKeys']
+	 * @return string '?int', '?float' or '?string'
+	 */
+	protected function getExtraKeyDocType(array $field, $key) {
+
+		$map = array('integer' => '?int', 'number' => '?float', 'string' => '?string');
+
+		return $map[$this->getExtraKeyJsonType($field, $key)];
 
 	}
 
@@ -1952,6 +2074,16 @@ class ConfigboxTypeGenerator {
 	 * @return string
 	 */
 	public function renderJsonSchema(array $entity) {
+		return json_encode($this->buildReadSchema($entity), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+	}
+
+	/**
+	 * The read schema of one entity, as an array. @see renderJsonSchema()
+	 *
+	 * @param array $entity Descriptor from collect()
+	 * @return array
+	 */
+	public function buildReadSchema(array $entity) {
 
 		$properties = array();
 		$required = array();
@@ -2003,38 +2135,31 @@ class ConfigboxTypeGenerator {
 				$schema['default'] = (string)$field['default'];
 			}
 
+			$jsonType = $this->getReadJsonType($field);
+
+			// The choices, in the type the value ARRIVES in. They used to be the value set's array
+			// keys as PHP left them - and PHP turns a numeric string key into an int, so a dropdown
+			// on a varchar column was described as `type: string, enum: [0, 1, 2]`, a schema no value
+			// satisfies: the record serves "1". The same choice keys on an int column do arrive as
+			// ints (castRecordValues), so the type follows the column, field by field.
 			if ($field['valueSet']) {
-				$values = $field['valueSet'];
-				if ($field['nullable']) {
-					$values[] = null;
+				$values = $this->getReadEnumValues($field, $jsonType);
+				if ($field['openChoices']) {
+					// Not every value a record holds is one the form offers: name the known ones,
+					// promise nothing about the rest.
+					$schema['x-configbox-known-values'] = $values;
 				}
-				$schema['enum'] = $values;
-			}
-
-			// Types follow what getRecord() actually returns since castRecordValues(): numeric
-			// columns are real ints and floats, everything else remains a string.
-			// THE SAME RULE castRecordValues() USES, not a parallel one. It casts by the COLUMN type
-			// (KenedoModel::getCastMap: int* to int, decimal/float/double to float), while this used to
-			// decide by the LOGICAL type - and the two disagree wherever a logical boolean sits on an
-			// int column. `published` is exactly that: `varchar(1)` on products, so it arrives a
-			// string, and `int` on questions, answers and currencies, so it arrives 1. The schema
-			// called all four `string` and was wrong about three of them.
-			$jsonType = 'string';
-			if ($field['storage'] === 'column') {
-				if (preg_match('/^(tinyint|smallint|mediumint|int|bigint)/i', (string) $field['dataType'])) {
-					$jsonType = 'integer';
-				}
-				elseif (preg_match('/^(decimal|float|double)/i', (string) $field['dataType'])) {
-					$jsonType = 'number';
+				else {
+					$schema['enum'] = $values;
 				}
 			}
 
-			// A multiselect is the one field whose VALUE is an array on every record:
-			// getAssignments() replaces it with the assigned ids - as strings, because nothing
-			// casts derived fields. Never null; no assignments is an empty array.
+			// A multiselect is the one field whose VALUE is an array on every record: the assigned
+			// ids, cast like the referenced key on its own model (numbers for record ids, strings
+			// for text keys like language tags). Never null; no assignments is an empty array.
 			if ($field['propertyType'] === 'multiselect') {
 				$schema['type'] = 'array';
-				$schema['items'] = array('type' => 'string');
+				$schema['items'] = array('type' => $this->getMultiselectItemJsonType($field));
 			}
 			elseif ($field['valueSchema'] !== null) {
 				$schema = array_merge($schema, $field['valueSchema']);
@@ -2055,11 +2180,27 @@ class ConfigboxTypeGenerator {
 			// ConfigboxOpenApiHelper names the live store's languages in the served document, which
 			// is the artifact that legitimately knows them.
 			elseif ($field['perLanguage']) {
-				$schema['type'] = 'string';
+				// NULL where the record has no text in the requested language - the plain key comes
+				// from a LEFT JOIN (@see KenedoPropertyTranslatable::getReadNullable()).
+				$schema['type'] = $field['readNullable'] ? array('string', 'null') : 'string';
 				$schema['x-configbox-translatable'] = true;
 			}
+			// A RULE IS READ IN THE AUTHORING FORM, not as the stored string: getOne() and the list
+			// both decode it (ConfigboxEntityApiHelper), so `{"all": [...]}` arrives where the column
+			// holds a token stream - and NULL where there is no rule. The vocabulary sits once in the
+			// document's $defs.
+			elseif ($field['propertyType'] === 'rule') {
+				$schema['anyOf'] = array(
+					array('type' => 'null'),
+					array('$ref' => '#/$defs/RuleAuthoring'),
+					array('$ref' => '#/$defs/RuleAuthoringRaw'),
+				);
+				$schema['description'] = (isset($schema['description']) ? rtrim($schema['description'], ' .').'. ' : '')
+					.'A read returns the rule in the nested authoring form (the form a write takes), null when there is none, '
+					.'or {"raw": ..., "reason": ...} when the stored rule cannot be put in that form - send that back unchanged to keep it.';
+			}
 			else {
-				$schema['type'] = $field['nullable'] ? array($jsonType, 'null') : $jsonType;
+				$schema['type'] = $field['readNullable'] ? array($jsonType, 'null') : $jsonType;
 			}
 
 			// Native keywords where they exist, x- keys where they do not. Exception-only markers
@@ -2229,6 +2370,14 @@ class ConfigboxTypeGenerator {
 		$document = array(
 			'$id' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'read/'.$entity['entity'].'.json',
 			'$schema' => 'https://json-schema.org/draft/2020-12/schema',
+		);
+
+		// The rule vocabulary, once per document that has a rule field.
+		if ($this->hasRuleField($entity)) {
+			$document['$defs'] = ConfigboxRuleAuthoringHelper::getReadSchemaDefinitions();
+		}
+
+		$document += array(
 			'additionalProperties' => false,
 			// One shape, and it is the record's own. The API used to reshape translatables on the way
 			// out (a language map, with the flat keys dropped), which meant this document and the
@@ -2254,7 +2403,184 @@ class ConfigboxTypeGenerator {
 			),
 		);
 
-		return json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+		return $document;
+
+	}
+
+	/**
+	 * The JSON type a read hands this field over in - the SAME RULE castRecordValues() USES, not a
+	 * parallel one. It casts by the COLUMN type (KenedoModel::getCastMap: int* to int,
+	 * decimal/float/double to float), and this used to decide by the LOGICAL type - the two disagree
+	 * wherever a logical boolean sits on an int column. `published` is exactly that: `varchar(1)` on
+	 * products, so it arrives a string, and `int` on questions, answers and currencies, so it arrives
+	 * 1. So one property type can arrive as an int on one entity and a string on another, and the
+	 * schema follows the column, field by field.
+	 *
+	 * Nothing casts a derived value, so it stays a string - except one a definition's 'loadValue'
+	 * puts on the record: that arrives as the callable returns it, and for a number that is a number.
+	 *
+	 * @param array $field Field descriptor from collect()
+	 * @return string 'string', 'integer' or 'number'
+	 */
+	protected function getReadJsonType(array $field) {
+
+		if ($field['storage'] === 'column') {
+			if (preg_match('/^(tinyint|smallint|mediumint|int|bigint)/i', (string) $field['dataType'])) {
+				return 'integer';
+			}
+			if (preg_match('/^(decimal|float|double)/i', (string) $field['dataType'])) {
+				return 'number';
+			}
+			return 'string';
+		}
+
+		if ($field['valueCallbacks'] && $field['readType'] !== null) {
+			return $field['readType'];
+		}
+
+		if ($field['valueCallbacks'] && in_array($field['logicalType'], array('integer', 'number'), true)) {
+			return $field['logicalType'];
+		}
+
+		return 'string';
+
+	}
+
+	/**
+	 * A field's choices as a read serves them: in the field's JSON type, with '' where a NOT NULL text
+	 * column can hold it and null where the read can be NULL.
+	 *
+	 * '' is a real stored value of an optional choice field on a NOT NULL text column: an absent or
+	 * cleared value is stored as the declared default or '' (KenedoModel's storing policy), and older
+	 * rows carry it too. A required field cannot be stored empty, so it does not get one.
+	 *
+	 * @param array  $field    Field descriptor from collect()
+	 * @param string $jsonType From getReadJsonType()
+	 * @return array
+	 */
+	protected function getReadEnumValues(array $field, $jsonType) {
+
+		$values = array();
+
+		foreach ($field['valueSet'] as $value) {
+			if ($jsonType === 'integer') {
+				$values[] = (int) $value;
+			}
+			elseif ($jsonType === 'number') {
+				$values[] = (float) $value;
+			}
+			else {
+				$values[] = (string) $value;
+			}
+		}
+
+		if ($jsonType === 'string' && !$field['nullable'] && !$field['formRequired'] && !in_array('', $values, true)) {
+			array_unshift($values, '');
+		}
+
+		if ($field['readNullable']) {
+			$values[] = null;
+		}
+
+		return $values;
+
+	}
+
+	/**
+	 * Whether any field of the entity holds a rule (and its read schema needs the vocabulary).
+	 *
+	 * @param array $entity Descriptor from collect()
+	 * @return bool
+	 */
+	protected function hasRuleField(array $entity) {
+		foreach ($entity['fields'] as $field) {
+			if ($field['onRecord'] && $field['propertyType'] === 'rule') {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The schema of ONE ROW of the entity API's list (GET /v1/<entity>), which is not a whole
+	 * record: ConfigboxEntityApiHelper::getManyForModel() projects every row down to the table key
+	 * and the LISTING columns (KenedoModel::getPropertiesForListing() - a field with a
+	 * 'positionList'), minus the sensitive ones and the admin-table-only ('layout') ones, with rules
+	 * decoded like on a single read. The per-language keys, display values and joined columns stay
+	 * off a row. Same selection here, from the same definitions, each field described exactly as in
+	 * the read schema.
+	 *
+	 * @param array $entity Descriptor from collect()
+	 * @return array|null Null when the entity has no row at all
+	 */
+	public function buildListSchema(array $entity) {
+
+		$read = $this->buildReadSchema($entity);
+
+		// Keyed by slot like getPropertiesForListing(): of two fields in one slot the later DEFINED wins
+		// (the fields here are sorted by name, so definition order is restored first).
+		$fields = $entity['fields'];
+		uasort($fields, function ($a, $b) { return $a['definitionOrder'] - $b['definitionOrder']; });
+
+		$bySlot = array();
+		foreach ($fields as $name => $field) {
+			if ($field['listingPosition'] !== null) {
+				$bySlot[(string) $field['listingPosition']] = $name;
+			}
+		}
+
+		$names = array($entity['key'] => true);
+		foreach ($bySlot as $name) {
+			$field = $entity['fields'][$name];
+			if ($field['sensitive'] || $field['storage'] === self::KIND_LAYOUT || !$field['onRecord']) {
+				continue;
+			}
+			$names[$name] = true;
+		}
+
+		$properties = array();
+		foreach (array_keys($names) as $name) {
+			if (isset($read['properties'][$name])) {
+				$properties[$name] = $read['properties'][$name];
+			}
+		}
+
+		if (!count($properties)) {
+			return null;
+		}
+
+		ksort($properties);
+		$required = array_keys($properties);
+		sort($required);
+
+		$document = array(
+			'$id' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'list/'.$entity['entity'].'.json',
+			'$schema' => 'https://json-schema.org/draft/2020-12/schema',
+		);
+
+		foreach ($properties as $property) {
+			if (isset($property['anyOf']) && isset($read['$defs'])) {
+				$document['$defs'] = $read['$defs'];
+				break;
+			}
+		}
+
+		$document += array(
+			'additionalProperties' => false,
+			'description' => 'One row of a '.$entity['entity'].' list (GET /v1/'.$entity['entity'].') - the record\'s key and its '
+				.'listing columns, each as a single read serves it. A row carries no per-language keys, display values or '
+				.'joined columns; read the record for every field.',
+			'properties' => $properties,
+			'required' => $required,
+			'title' => $entity['entity'].' list row',
+			'type' => 'object',
+			'x-configbox' => array(
+				'entity' => $entity['entity'],
+				'primaryKey' => $entity['key'],
+			),
+		);
+
+		return $document;
 
 	}
 
@@ -2278,6 +2604,10 @@ class ConfigboxTypeGenerator {
 			$files[$dir.'/records/read/'.$entity.'.php'] = $this->renderRecordClass($descriptor);
 			$files[$dir.'/records/write/'.$entity.'.php'] = $this->renderWriteClass($descriptor);
 			$files[$dir.'/schemas/read/'.$entity.'.json'] = $this->renderJsonSchema($descriptor);
+			$listSchema = $this->buildListSchema($descriptor);
+			if ($listSchema !== null) {
+				$files[$dir.'/schemas/list/'.$entity.'.json'] = json_encode($listSchema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+			}
 			$files[$dir.'/schemas/write/'.$entity.'.json'] = $this->renderWriteSchemaJson($descriptor);
 		}
 
@@ -2290,6 +2620,11 @@ class ConfigboxTypeGenerator {
 		}
 
 		$files[$dir.'/js/resources.d.ts'] = $this->renderJsResourceTypes();
+
+		// What an image endpoint gets and answers (Generated image)
+		foreach (ConfigboxVisualizationSchemas::getDocuments() as $name => $schema) {
+			$files[$dir.'/schemas/visualization/'.$name.'.json'] = json_encode($schema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+		}
 
 		ksort($files);
 
@@ -2316,7 +2651,7 @@ class ConfigboxTypeGenerator {
 		$written = array();
 		$removed = array();
 
-		foreach (array('records', 'records/read', 'records/write', 'schemas', 'schemas/read', 'schemas/write', 'schemas/resources', 'js') as $subDir) {
+		foreach (array('records', 'records/read', 'records/write', 'schemas', 'schemas/read', 'schemas/write', 'schemas/list', 'schemas/resources', 'schemas/visualization', 'js') as $subDir) {
 
 			$path = $dir.'/'.$subDir;
 
@@ -2390,7 +2725,7 @@ class ConfigboxTypeGenerator {
 
 		}
 
-		foreach (array('records', 'records/read', 'records/write', 'schemas', 'schemas/read', 'schemas/write', 'schemas/resources', 'js') as $subDir) {
+		foreach (array('records', 'records/read', 'records/write', 'schemas', 'schemas/read', 'schemas/write', 'schemas/list', 'schemas/resources', 'js') as $subDir) {
 			foreach (glob($dir.'/'.$subDir.'/*') as $existing) {
 				if (is_dir($existing)) {
 					continue;
@@ -2490,7 +2825,9 @@ class ConfigboxTypeGenerator {
 					$mismatches[] = $context + array('issue' => 'dataType', 'declared' => $field['dataType'], 'actual' => $actualType);
 				}
 
-				if ($field['nullable'] !== $actualNullable) {
+				// A NULL-able column kept on the NOT NULL storing policy is no mismatch once the
+				// definition says 'readNullable': the description admits the NULLs old rows hold.
+				if ($field['nullable'] !== $actualNullable && !($actualNullable && $field['readNullable'])) {
 					$mismatches[] = $context + array(
 						'issue' => 'nullable',
 						'declared' => $field['nullable'] ? 'NULL' : 'NOT NULL',

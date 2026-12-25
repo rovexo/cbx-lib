@@ -56,6 +56,30 @@ class ConfigboxProductTransferImportHelper {
 	const MODE_EXACT = 'exact';
 
 	/**
+	 * Models a package may name that this site does not have, without stopping the import: what needs one of
+	 * them is LEFT OUT instead - a record that cannot exist without it (a sales partner rate row for a customer
+	 * group), an entry of an override column (a price for that group). Customer groups are named by their title,
+	 * and a shop the product goes to has groups of its own; the product itself never depends on one.
+	 * Validation says so as a warning ("Customer group X not found ... skipped").
+	 *
+	 * @see isSkippableReference()
+	 */
+	const SKIPPABLE_REFERENCE_MODELS = array('ConfigboxModelCustomerGroups');
+
+	/**
+	 * Whether a reference to a record of this model that the site does not have only drops what needs it.
+	 *
+	 * @param string $modelClass As a package names it (compared case-insensitively)
+	 * @return bool
+	 */
+	public static function isSkippableReference($modelClass) {
+		return in_array(strtolower((string) $modelClass), array_map('strtolower', static::SKIPPABLE_REFERENCE_MODELS), true);
+	}
+
+	/** @var array The options of the import that is running. @see importProduct */
+	protected static $options = array('targetIds' => array(), 'uniqueSegments' => false);
+
+	/**
 	 * Imports one product from a package.
 	 *
 	 * Runs in a single transaction: a failure anywhere leaves the install exactly as it was.
@@ -65,14 +89,33 @@ class ConfigboxProductTransferImportHelper {
 	 * @param string $mode         self::MODE_NEW or self::MODE_EXACT
 	 * @param array  $resolvedReferences External references already resolved against this install,
 	 *                             as [model][sourceId] => targetId. @see ConfigboxProductTransferValidationHelper
-	 * @return array{productId:int, created:array, pruned:array}
+	 * @param array  $reassignIds  [model => ids] that get a new ID in exact mode
+	 * @param array  $options      `targetIds` ([model => [sourceId => targetId]], exact mode: write each record over the
+	 *                             one with that ID; a record without an entry gets a new ID), `isHidden` (store the
+	 *                             product unpublished, whatever the package says), `uniqueSegments` (exact mode: give
+	 *                             URL segments in use elsewhere another one), `removeCalculationIds` (exact mode:
+	 *                             delete these too, except those something still uses), `keepTaxClass` (true: no
+	 *                             fallback to the default tax class - a builder's working copy is the same product)
+	 * @return array{productId:int, created:array, pruned:array, taxClass:array} taxClass: state (kept, default, none,
+	 *                             n/a) and note (what the import result says about it, '' for kept and n/a) -
+	 *                             see applyDefaultTaxClass()
 	 * @throws KenedoValidationException|KenedoSystemException
 	 */
-	public static function importProduct(array $package, $filesBaseDir, $mode, array $resolvedReferences = array(), array $reassignIds = array()) {
+	public static function importProduct(array $package, $filesBaseDir, $mode, array $resolvedReferences = array(), array $reassignIds = array(), array $options = array()) {
 
 		if (!in_array($mode, array(self::MODE_NEW, self::MODE_EXACT), true)) {
 			throw KenedoSystemException::logged('Unknown product import mode "'.$mode.'".');
 		}
+
+		if (!empty($options['isHidden'])) {
+			$package['tree']['record']['published'] = '0';
+		}
+
+		$optionsBefore = self::$options;
+		self::$options = $options + array('targetIds' => array(), 'uniqueSegments' => false);
+
+		// The materials references are checked once, when everything is there
+		ConfigboxBomHelper::pauseReferences(true);
 
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
@@ -89,15 +132,6 @@ class ConfigboxProductTransferImportHelper {
 				.count($reassignIds).' model(s) with reassigned ids.');
 
 			$pruned = array();
-
-			if ($mode === self::MODE_EXACT) {
-				$pruned = self::pruneRecordsNotInPackage($package);
-
-				ConfigboxProductTransferHelper::trace('Product import: pruned '
-					.count($pruned['pages'] ?? array()).' page(s), '.count($pruned['questions'] ?? array())
-					.' question(s), '.count($pruned['answers'] ?? array()).' answer(s) this package does not contain.');
-			}
-
 			$created = array();
 
 			// PASS ONE - bring every record into existence and note what its ID became. The root of a
@@ -110,18 +144,37 @@ class ConfigboxProductTransferImportHelper {
 
 			// Calculations are not part of the record tree; they are created here so that pass two can
 			// re-aim the calculation references that questions, answers and formulas hold.
-			self::importCalculations($package, $mode, $created);
+			self::importCalculations($package, $mode, $created, $reassignIds);
 
 			// PASS TWO - now that everything exists, re-aim what points at it.
 			self::remapReferences($package, $created, $resolvedReferences);
 
+			// REMOVING COMES LAST. Until pass two is through, what stays can still point at what goes: a price
+			// table at the question that was its axis, a question at the page it was on. Those foreign keys
+			// refuse the deletion, so removing first failed on exactly the packages that changed such things.
+			if ($mode === self::MODE_EXACT) {
+				self::deleteUnusedCalculations(self::$options['removeCalculationIds'] ?? array());
+				$pruned = self::pruneRecordsNotInPackage($package, $productId, $created);
+
+				ConfigboxProductTransferHelper::trace('Product import: pruned '
+					.count($pruned['pages'] ?? array()).' page(s), '.count($pruned['questions'] ?? array())
+					.' question(s), '.count($pruned['answers'] ?? array()).' answer(s) and '
+					.count($pruned['others'] ?? array()).' other record(s) this package does not contain.');
+			}
+
 			ConfigboxProductTransferHelper::trace('Product import: pass two done - references re-aimed. Committing.');
+
+			// A product without a tax class is taxed at 0 % - while the back office and the buyer box speak of VAT
+			$taxClass = empty(self::$options['keepTaxClass']) ? self::applyDefaultTaxClass((int) $productId) : array('state' => 'kept', 'note' => '');
 
 			$db->commitTransaction();
 
 			// Calculations and matrices are cached per product, so an import that did not purge would
 			// be invisible to the configurator until something else happened to bump the generation.
 			ConfigboxCacheHelper::purgeCache();
+
+			ConfigboxBomHelper::pauseReferences(false);
+			ConfigboxBomHelper::runReferencesAfterChange($productId);
 
 			ConfigboxProductTransferHelper::trace('Product import: product '.($package['productId'] ?? '?')
 				.' committed as product '.$productId.' - '.self::describeCreated($created).'. Cache purged.');
@@ -130,6 +183,7 @@ class ConfigboxProductTransferImportHelper {
 				'productId' => $productId,
 				'created'   => $created,
 				'pruned'    => $pruned,
+				'taxClass'  => $taxClass,
 			);
 
 		}
@@ -161,7 +215,69 @@ class ConfigboxProductTransferImportHelper {
 			throw KenedoSystemException::fromException($e, $context);
 
 		}
+		finally {
+			self::$options = $optionsBefore;
+			ConfigboxBomHelper::pauseReferences(false);
+		}
 
+	}
+
+	/**
+	 * An imported product that has no tax class (the package had none, or named one this site lacks, and the reference
+	 * was cleared) gets the store's default tax class - the first of Tax classes, as the setup assistant's prices step
+	 * treats it. Without one it would be taxed at 0 % while the order and the buyer box say VAT is charged. Where the
+	 * site has no tax class at all the product stays without one, and the note says so.
+	 *
+	 * Not where products have no tax class of their own (Magento: the host's tax rules apply). Observer
+	 * onConfigboxImportDefaultTaxClass(&$taxClassId, $productId) may choose another class (0: leave it without).
+	 *
+	 * @param int $productId
+	 * @return array state (kept, default, none, n/a), note (for the import's result, '' for kept and n/a), taxClassId
+	 */
+	protected static function applyDefaultTaxClass($productId) {
+
+		$productModel = KenedoModel::getModel('ConfigboxModelProducts');
+		$properties = $productModel->getProperties();
+
+		if (!isset($properties['taxclass_id']) || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_products', 'taxclass_id')) {
+			return array('state' => 'n/a', 'note' => '', 'taxClassId' => 0);
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT p.`taxclass_id` FROM `#__configbox_products` AS p
+			JOIN `#__configbox_tax_classes` AS t ON t.`id` = p.`taxclass_id` WHERE p.`id` = :id", array('id' => (int) $productId));
+		$current = (int) $db->loadResult();
+
+		if ($current > 0) {
+			return array('state' => 'kept', 'note' => '', 'taxClassId' => $current);
+		}
+
+		// The first one, as the prices step and the tax class list order them
+		$taxClasses = array_values((array) KenedoModel::getModel('ConfigboxModelTaxClasses')->getRecords());
+		$taxClassId = $taxClasses ? (int) $taxClasses[0]->id : 0;
+
+		KenedoObserver::triggerEvent('onConfigboxImportDefaultTaxClass', array(&$taxClassId, (int) $productId));
+
+		if ($taxClassId <= 0) {
+			ConfigboxProductTransferHelper::logProblem('Product import: product '.(int) $productId.' has no tax class and this site has none to give it - it is taxed at 0 %.');
+			return array('state' => 'none', 'taxClassId' => 0,
+				'note' => KText::_('PRODUCT_IMPORT_NO_TAX_CLASS', 'No tax class: this site has none, so the product is sold without VAT (0 %). Create a tax class under Tax classes and assign it to the product.'));
+		}
+
+		$db->setPreparedQuery("UPDATE `#__configbox_products` SET `taxclass_id` = :class WHERE `id` = :id", array('class' => $taxClassId, 'id' => (int) $productId));
+		$db->query();
+
+		$title = '';
+		foreach ($taxClasses as $record) {
+			if ((int) $record->id === $taxClassId) {
+				$title = (string) $record->title;
+			}
+		}
+
+		ConfigboxProductTransferHelper::trace('Product import: product '.(int) $productId.' came without a tax class - it got the default tax class '.$taxClassId.'.');
+
+		return array('state' => 'default', 'taxClassId' => $taxClassId,
+			'note' => sprintf(KText::_('PRODUCT_IMPORT_DEFAULT_TAX_CLASS', 'No tax class came with the product, so it has the store’s default tax class “%s”. Change it on the product if it needs another one.'), ($title !== '') ? $title : '#'.$taxClassId));
 	}
 
 	/**
@@ -202,7 +318,7 @@ class ConfigboxProductTransferImportHelper {
 	 * @param array       $relation  The relation this node arrives through, AS THIS INSTALL DECLARES
 	 *                               IT: 'model' is the class the node must be of, 'foreignKey' the
 	 *                               property on it that points back at the parent (NULL at the root).
-	 * @return int The ID this record ended up with
+	 * @return int|null The ID this record ended up with; NULL when it was left out (a customer group this site lacks)
 	 * @throws KenedoValidationException|KenedoSystemException
 	 */
 	protected static function importNode(array $node, $mode, $filesBaseDir, array $resolvedReferences, $parentId, array &$created, array $reassignIds, array $relation) {
@@ -257,7 +373,21 @@ class ConfigboxProductTransferImportHelper {
 		// Re-aim the references this record holds that point OUT of the package, using what validation
 		// resolved against this install. References pointing INTO the package are left alone here -
 		// they are handled by the parent key below and by pass two.
-		self::applyResolvedReferences($data, $node, $model, $resolvedReferences);
+		$missing = self::applyResolvedReferences($data, $node, $model, $resolvedReferences);
+
+		// A record that cannot exist without something this site does not have (a sales partner rate for a
+		// customer group the shop lacks) is left out, with what hangs below it. Storing it anyway wrote NULL
+		// into a NOT NULL column and rolled back the whole product as "a system error". Never the root: the
+		// product itself is what the operator asked for.
+		if ($missing && $parentId !== NULL) {
+			foreach ($missing as $reference) {
+				ConfigboxProductTransferHelper::logProblem('Product import: left out '
+					.ConfigboxProductTransferHelper::getShortModelName($modelName).' '.$sourceId.' - it needs the '
+					.ConfigboxProductTransferHelper::getShortModelName($reference['model']).' "'.($reference['displayValue'] ?? '#'.$reference['id'])
+					.'", which this site does not have.');
+			}
+			return NULL;
+		}
 
 		// Calculation keys are left EMPTY here and filled in by pass two.
 		//
@@ -450,6 +580,25 @@ class ConfigboxProductTransferImportHelper {
 
 	}
 
+	/**
+	 * The ID a record is written to in exact mode: its own, or the one the import was told (`targetIds`).
+	 *
+	 * @param string $modelClass
+	 * @param int    $sourceId
+	 * @return int|null NULL for a new one
+	 */
+	protected static function getTargetId($modelClass, $sourceId) {
+
+		$targetIds = self::$options['targetIds'];
+
+		if (!$targetIds) {
+			return (int) $sourceId;
+		}
+
+		return isset($targetIds[$modelClass][$sourceId]) ? (int) $targetIds[$modelClass][$sourceId] : NULL;
+
+	}
+
 	protected static function storeRecord(KenedoModel $model, $data, $mode, $sourceId, array $reassignIds = array()) {
 
 		$tableKey = $model->getTableKey();
@@ -465,17 +614,16 @@ class ConfigboxProductTransferImportHelper {
 		// new id too, because importNode passes it down.
 		$reassigned = self::isReassigned($model, $sourceId, $reassignIds);
 
-		if ($mode === self::MODE_NEW || $reassigned) {
-			$data->{$tableKey} = NULL;
+		$targetId = ($mode === self::MODE_NEW || $reassigned) ? NULL : self::getTargetId(get_class($model), $sourceId);
+
+		$data->{$tableKey} = $targetId;
+
+		foreach ($model->getProperties() as $property) {
+			$property->keepOwnFileName($data, $targetId);
 		}
-		else {
 
-			$data->{$tableKey} = $sourceId;
-
-			if (!self::rowExists($model->getTableName(), $tableKey, $sourceId)) {
-				self::insertPlaceholderRow($model, $data, $sourceId);
-			}
-
+		if ($targetId !== NULL && !self::rowExists($model->getTableName(), $tableKey, $targetId)) {
+			self::insertPlaceholderRow($model, $data, $targetId);
 		}
 
 		// A URL segment already in use has to become a different one. store() applies no model-level
@@ -487,7 +635,7 @@ class ConfigboxProductTransferImportHelper {
 		// for another product, so a colliding segment is a naming detail to settle, not a reason to
 		// throw the import away. In 'exact' mode the product IS the one that holds the segment, so
 		// there is nothing to avoid.
-		if ($mode === self::MODE_NEW) {
+		if ($mode === self::MODE_NEW || self::$options['uniqueSegments']) {
 			self::makeUrlSegmentsUnique($model, $data);
 		}
 
@@ -545,7 +693,7 @@ class ConfigboxProductTransferImportHelper {
 			$candidate = $segment;
 			$suffix = 1;
 
-			while (self::urlSegmentTaken($langType, $language->tag, $candidate)) {
+			while (self::urlSegmentTaken($langType, $language->tag, $candidate, (int) ($data->{$model->getTableKey()} ?? 0))) {
 				$suffix++;
 				$candidate = $segment.'-'.$suffix;
 			}
@@ -564,15 +712,16 @@ class ConfigboxProductTransferImportHelper {
 	 * @param int    $langType
 	 * @param string $languageTag
 	 * @param string $segment
+	 * @param int    $ownId The record that wants it, 0 for a new one
 	 * @return bool
 	 */
-	protected static function urlSegmentTaken($langType, $languageTag, $segment) {
+	protected static function urlSegmentTaken($langType, $languageTag, $segment, $ownId = 0) {
 
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery(
-			"SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = :langType AND `language_tag` = :tag AND `text` = :segment",
-			array('langType' => (int)$langType, 'tag' => $languageTag, 'segment' => $segment)
+			"SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = :langType AND `language_tag` = :tag AND `text` = :segment AND `key` <> :ownId",
+			array('langType' => (int)$langType, 'tag' => $languageTag, 'segment' => $segment, 'ownId' => (int)$ownId)
 		);
 
 		return (int)$db->loadResult() > 0;
@@ -643,13 +792,18 @@ class ConfigboxProductTransferImportHelper {
 	 * the log - it cannot be emptied, and a required reference would have been a blocker at
 	 * validation rather than reaching here.
 	 *
+	 * Except a required reference to a model of SKIPPABLE_REFERENCE_MODELS: validation lets it through,
+	 * and it is handed back so that the record is left out.
+	 *
 	 * @param object      $data
 	 * @param array       $node
 	 * @param KenedoModel $model
 	 * @param array       $resolvedReferences
-	 * @return void
+	 * @return array[] The required references nothing here resolves that leave the record out (see above)
 	 */
 	protected static function applyResolvedReferences($data, array $node, KenedoModel $model, array $resolvedReferences) {
+
+		$missing = array();
 
 		foreach ($node['references'] ?? array() as $propertyName => $reference) {
 
@@ -701,6 +855,11 @@ class ConfigboxProductTransferImportHelper {
 
 			// Nothing on this site answers to that name. @see the note above for why the source's ID
 			// must not survive.
+			if (!empty($reference['required']) && self::isSkippableReference($referencedModel)) {
+				$missing[] = $reference;
+				continue;
+			}
+
 			$properties = $model->getProperties();
 			$property = $properties[$propertyName] ?? NULL;
 
@@ -714,6 +873,8 @@ class ConfigboxProductTransferImportHelper {
 			}
 
 		}
+
+		return $missing;
 
 	}
 
@@ -730,25 +891,32 @@ class ConfigboxProductTransferImportHelper {
 	 * @param array  $package
 	 * @param string $mode
 	 * @param array  $created
+	 * @param array  $reassignIds
 	 * @return void
 	 */
-	protected static function importCalculations(array $package, $mode, array &$created) {
+	protected static function importCalculations(array $package, $mode, array &$created, array $reassignIds = array()) {
 
 		$db = KenedoPlatform::getDb();
 
 		$productId = $created['ConfigboxModelProducts'][$package['productId']] ?? NULL;
 
-		// EXACT MODE CLEARS ALL OF THEM BEFORE RECREATING ANY. Calculations refer to each other - a price
-		// table multiplied by a quantity-discount matrix (calcmodel_id_multi), a matrix whose axis is a
-		// calculation - through real foreign keys. Deleting them one by one inside the loop tried to
-		// delete the discount while the price table that multiplies by it still existed, and the
-		// database refused ("Cannot delete or update a parent row ... calcmodel_id_multi"), rolling back
-		// every exact import of the control cabinet onto itself. Payloads first, then the calculations.
-		if ($mode === self::MODE_EXACT) {
-			self::deleteCalculations(array_map(function($calculation) {
-				return (int) $calculation['record']['id'];
-			}, $package['calculations']));
+		$model = KenedoModel::getModel('ConfigboxModelCalculations');
+		$targetIds = array();
+
+		foreach ($package['calculations'] as $calculation) {
+			$id = (int) $calculation['record']['id'];
+			$targetIds[$id] = ($mode === self::MODE_NEW || self::isReassigned($model, $id, $reassignIds)) ? NULL : self::getTargetId(get_class($model), $id);
 		}
+
+		// EXACT MODE CLEARS THE DEFINITIONS OF ALL OF THEM BEFORE WRITING ANY, because they refer to each
+		// other - a price table multiplied by a quantity-discount matrix, a matrix whose axis is a
+		// calculation - through real foreign keys.
+		//
+		// The rows of #__configbox_calculations themselves STAY and are written over, with the product they
+		// belong to left as it is. A question of another
+		// product may use the same calculation, and that key is ON DELETE SET NULL: deleting the row and
+		// putting it back took the other product's price away without a word.
+		self::deleteCalculationPayloads(array_filter($targetIds));
 
 		foreach ($package['calculations'] as $calculation) {
 
@@ -763,14 +931,14 @@ class ConfigboxProductTransferImportHelper {
 			// unowned rather than being adopted.
 			$row->product_id = !empty($calculation['record']['product_id']) ? $productId : NULL;
 
-			if ($mode === self::MODE_EXACT) {
-				$row->id = $sourceId;
+			$row->id = $targetIds[$sourceId];
+
+			if ($row->id !== NULL && self::rowExists('#__configbox_calculations', 'id', $row->id)) {
+				self::updateColumns('#__configbox_calculations', 'id', $row->id, array('name' => $row->name, 'type' => $row->type));
 			}
 			else {
-				$row->id = NULL;
+				$db->insertObject('#__configbox_calculations', $row, 'id');
 			}
-
-			$db->insertObject('#__configbox_calculations', $row, 'id');
 
 			$newId = (int)$row->id;
 
@@ -853,34 +1021,23 @@ class ConfigboxProductTransferImportHelper {
 	}
 
 	/**
-	 * Removes a calculation and its type-specific rows, for an exact-ID import taking over its ID.
-	 *
-	 * The type tables cascade on the calculations row, but the delete is spelled out anyway: the
-	 * cascade is a property of the schema as it stands today, and a silent no-op here would leave a
-	 * formula from the target attached to a matrix from the package.
-	 *
-	 * Takes a list because calculations refer to each other: every payload goes before any calculation
-	 * row, so a matrix naming another calculation of the package is gone before that one is deleted.
+	 * Removes the type-specific rows of calculations that an exact import is about to write again.
 	 *
 	 * @param int[] $calculationIds
 	 * @return void
 	 */
-	protected static function deleteCalculations(array $calculationIds) {
+	protected static function deleteCalculationPayloads(array $calculationIds) {
 
 		if (!$calculationIds) {
 			return;
 		}
 
 		$db = KenedoPlatform::getDb();
-		$ids = array('ids' => array_values(array_map('intval', $calculationIds)));
 
 		foreach (array('calculation_formulas', 'calculation_codes', 'calculation_matrices_data', 'calculation_matrices') as $table) {
-			$db->setPreparedQuery("DELETE FROM `#__configbox_".$table."` WHERE `id` IN (:ids)", $ids);
+			$db->setPreparedQuery("DELETE FROM `#__configbox_".$table."` WHERE `id` IN (:ids)", array('ids' => array_values(array_map('intval', $calculationIds))));
 			$db->query();
 		}
-
-		$db->setPreparedQuery("DELETE FROM `#__configbox_calculations` WHERE `id` IN (:ids)", $ids);
-		$db->query();
 
 	}
 
@@ -1302,12 +1459,17 @@ class ConfigboxProductTransferImportHelper {
 			if (!empty($override['group_id']) && isset($groupMap[$override['group_id']])) {
 				$override['group_id'] = $groupMap[$override['group_id']];
 			}
+			// A group this site does not have: the override is left out (validation said so). Kept, the
+			// source's ID would price the product for whichever group holds that ID here.
+			elseif (!empty($override['group_id'])) {
+				$override = NULL;
+			}
 
 		}
 
 		unset($override);
 
-		return json_encode($overrides);
+		return json_encode(array_values(array_filter($overrides, function($override) { return $override !== NULL; })));
 
 	}
 
@@ -1429,7 +1591,9 @@ class ConfigboxProductTransferImportHelper {
 	 * Removes the target product's records that the package does not contain.
 	 *
 	 * DEEP TO SHALLOW, and that ordering is required rather than tidy: questions reference their page
-	 * with a NO ACTION foreign key, so a page cannot go before its questions do.
+	 * with a NO ACTION foreign key, so a page cannot go before its questions do. What hangs off the
+	 * records through a list in their form (materials, media, detail panes) goes before all of them,
+	 * because a materials row may name a question.
 	 *
 	 * What may and may not be removed has already been decided - ConfigboxProductTransferValidationHelper
 	 * reports anything whose removal would take live cart data with it or be refused by a foreign key,
@@ -1437,19 +1601,19 @@ class ConfigboxProductTransferImportHelper {
 	 * because after the first delete the report no longer describes the install.
 	 *
 	 * @param array $package
-	 * @return array What was removed, per model
+	 * @param int   $productId The product as it is here
+	 * @param array $created   What pass one wrote, as [model => [sourceId => id here]]
+	 * @return array What was removed, per kind
 	 */
-	protected static function pruneRecordsNotInPackage(array $package) {
+	protected static function pruneRecordsNotInPackage(array $package, $productId, array $created) {
 
-		$db = KenedoPlatform::getDb();
+		$pruned = array('answers' => array(), 'questions' => array(), 'pages' => array(), 'others' => array());
 
-		$productId = (int)$package['productId'];
+		self::pruneChildEntries($package['tree'], $created, $pruned['others']);
 
-		$keepQuestions = $package['ownedIds']['ConfigboxModelQuestions'] ?? array();
-		$keepAnswers   = $package['ownedIds']['ConfigboxModelAnswers'] ?? array();
-		$keepPages     = $package['ownedIds']['ConfigboxModelPages'] ?? array();
-
-		$pruned = array('answers' => array(), 'questions' => array(), 'pages' => array());
+		$keep = function($modelClass) use ($created) {
+			return array_values($created[$modelClass] ?? array());
+		};
 
 		// Answers first - they hang off questions.
 		$pruned['answers'] = self::deleteRecordsNotIn(
@@ -1458,7 +1622,7 @@ class ConfigboxProductTransferImportHelper {
 				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keepAnswers,
+			$keep('ConfigboxModelAnswers'),
 			'#__configbox_answers'
 		);
 
@@ -1467,18 +1631,111 @@ class ConfigboxProductTransferImportHelper {
 				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keepQuestions,
+			$keep('ConfigboxModelQuestions'),
 			'#__configbox_questions'
 		);
 
 		$pruned['pages'] = self::deleteRecordsNotIn(
 			"SELECT pg.`id` FROM `#__configbox_pages` pg WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keepPages,
+			$keep('ConfigboxModelPages'),
 			'#__configbox_pages'
 		);
 
 		return $pruned;
+
+	}
+
+	/**
+	 * Deletes calculations, and leaves those that something still uses.
+	 *
+	 * @param int[] $ids
+	 * @return void
+	 */
+	protected static function deleteUnusedCalculations(array $ids) {
+
+		$model = KenedoModel::getModel('ConfigboxModelCalculations');
+
+		// Again as long as one goes: they can use each other
+		do {
+
+			$left = array();
+
+			foreach ($ids as $id) {
+				try {
+					$model->delete(array((int) $id));
+				}
+				catch (KenedoValidationException $e) {
+					$left[] = $id;
+				}
+			}
+
+			$isProgress = (count($left) < count($ids));
+			$ids = $left;
+
+		} while ($isProgress && $ids);
+
+	}
+
+	/**
+	 * Removes the records of a node's `childentries` lists that the package does not contain, deepest first.
+	 *
+	 * Only lists the package SAYS it carries (`childProperties`): one written before a list existed, or by a site
+	 * without that customization, knows nothing about them, and silence is not "there are none".
+	 *
+	 * @param array $node
+	 * @param array $created
+	 * @param int[] $pruned Collected
+	 * @return void
+	 */
+	protected static function pruneChildEntries(array $node, array $created, array &$pruned) {
+
+		foreach ($node['childRecords'] ?? array() as $childNode) {
+			self::pruneChildEntries($childNode, $created, $pruned);
+		}
+
+		foreach ($node['propertyChildEntries'] ?? array() as $entryNodes) {
+			foreach ($entryNodes as $entryNode) {
+				self::pruneChildEntries($entryNode, $created, $pruned);
+			}
+		}
+
+		$model = KenedoModel::getModel($node['modelName']);
+		$ownId = $created[$node['modelName']][(int) ($node['record'][$model->getTableKey()] ?? 0)] ?? NULL;
+
+		if ($ownId === NULL) {
+			return;
+		}
+
+		$properties = $model->getProperties();
+
+		// The later list first: a materials row names its group, and the groups' list stands before the rows'
+		foreach (array_reverse($node['childProperties'] ?? array()) as $propertyName) {
+
+			$relation = isset($properties[$propertyName]) ? $properties[$propertyName]->getTransferChildRelation() : NULL;
+
+			// Answers are counted and removed with the questions and pages, @see pruneRecordsNotInPackage
+			if ($relation === NULL || get_class(KenedoModel::getModel($relation['model'])) === get_class(KenedoModel::getModel('ConfigboxModelAnswers'))) {
+				continue;
+			}
+
+			$childModel = KenedoModel::getModel($relation['model']);
+			$childModel->forgetRecords();
+			$keepIds = array_values($created[get_class($childModel)] ?? array());
+			$childIds = array();
+
+			foreach ($childModel->getRecords(array($childModel->getCollectionFilterName($relation['foreignKey']) => $ownId)) as $record) {
+				$childIds[] = (int) $record->{$childModel->getTableKey()};
+			}
+
+			$gone = array_values(array_diff($childIds, $keepIds));
+
+			if ($gone) {
+				$childModel->delete($gone);
+				$pruned = array_merge($pruned, $gone);
+			}
+
+		}
 
 	}
 

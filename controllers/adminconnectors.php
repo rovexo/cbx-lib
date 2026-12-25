@@ -33,7 +33,7 @@ class ConfigboxControllerAdminconnectors extends KenedoController {
 
 	public function isAuthorized($task = '') {
 		if (!ConfigboxPermissionHelper::canEditConnectors()) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('This feature is only available to super administrators.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('This feature is only available to super administrators.'), 'error');
 			return false;
 		}
 		else {

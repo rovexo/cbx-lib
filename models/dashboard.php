@@ -143,6 +143,12 @@ class ConfigboxModelDashboard extends KenedoModel {
 			$tips[] = $tip;
 		}
 
+		// The private folders on a development host: information, not an alarm (ConfigboxPrivateFolders).
+		$privateFolders = ConfigboxPrivateFolders::getDashboardItem();
+		if ($privateFolders && !$privateFolders->isWarning) {
+			$tips[] = $privateFolders;
+		}
+
 		return $tips;
 	}
 
@@ -263,15 +269,8 @@ class ConfigboxModelDashboard extends KenedoModel {
 			$items[] = $warning;
 		}
 
-		if (class_exists('SoapClient') == false) {
-			$warning = new stdClass();
-			$warning->key = 'php-soap';
-			$warning->title = KText::_('PHP extension SOAP is not installed.');
-			$warning->problem = KText::_('The PHP extension SOAP is not installed. This extension is needed to validate VAT identification numbers.');
-			$warning->solution = KText::_('Ask your server administrator or hosting provider to install or enable SOAP.');
-			$warning->access = KText::_('Server administrator or hosting provider.');
-			$items[] = $warning;
-		}
+		// (Until 3.8.385 the VAT ID check needed PHP's SOAP extension. It asks VIES's REST API over curl now -
+		// its problems are in getIssues(): 'vat-id-service' and 'vat-id-unverified'.)
 
 		if(is_dir(KenedoPlatform::p()->getLogPath()) && is_writable(KenedoPlatform::p()->getLogPath()) == false) {
 			$warning = new stdClass();
@@ -434,6 +433,13 @@ class ConfigboxModelDashboard extends KenedoModel {
 			$warnings[] = $warning;
 		}
 
+		// The private folders (invoices, credit notes, the store's files) answer visitors: the web server ignores the
+		// .htaccess that should keep them out (nginx, Caddy, IIS). On a development host it is a tip instead (getPerformanceTips()).
+		$privateFolders = ConfigboxPrivateFolders::getDashboardItem();
+		if ($privateFolders && $privateFolders->isWarning) {
+			$warnings[] = $privateFolders;
+		}
+
 		$nonConforming = ConfigboxUpdateHelper::getNonConformingCharsetTables();
 		if (count($nonConforming)) {
 			$warning = new stdClass();
@@ -446,6 +452,64 @@ class ConfigboxModelDashboard extends KenedoModel {
 			$warning->fixLabel = KText::_('Open the character set fixer');
 			$warnings[] = $warning;
 		}
+
+		// The VAT ID check (ConfigboxVatIdValidation): VIES failing the last checks, and quotes and orders made with a
+		// VAT ID it did not confirm - VAT was charged on them (or left out, under the policy "accept and flag").
+		// Not while "VAT-free sales to businesses in other EU countries" is switched off (Settings, Legal and tax).
+		if (ConfigboxUpdateHelper::tableExists('#__cbx_vat_id_check') && ConfigboxComplianceRules::isFeatureOn('eu_b2b_exemption')) {
+
+			if (ConfigboxVatIdValidation::serviceLooksUnreachable()) {
+				$warning = new stdClass();
+				$warning->key = 'vat-id-service';
+				$warning->title = KText::_('VAT_ID_DASHBOARD_SERVICE_TITLE', 'The EU\'s VAT ID service VIES did not answer the last checks');
+				$warning->problem = KText::_('VAT_ID_DASHBOARD_SERVICE_PROBLEM', 'Customers\' VAT IDs cannot be confirmed at the moment. Orders that would be VAT-free deliveries to another EU country are charged VAT and marked "VAT ID not verified" until VIES answers again.');
+				$warning->solution = KText::_('VAT_ID_DASHBOARD_SERVICE_SOLUTION', 'Usually VIES or a member state\'s service is down for a while; the checks are repeated by the scheduled job. If it lasts, ask whoever runs the server whether it may connect to ec.europa.eu over HTTPS.');
+				$warning->access = KText::_('VAT_ID_DASHBOARD_SERVICE_ACCESS', 'Server administrator or hosting provider.');
+				$warnings[] = $warning;
+			}
+
+			$unverified = ConfigboxVatIdValidation::countUnverifiedDocuments();
+			$unverifiedTotal = array_sum($unverified);
+			if ($unverifiedTotal > 0) {
+				$warning = new stdClass();
+				$warning->key = 'vat-id-unverified';
+				$warning->title = sprintf(KText::_('VAT_ID_DASHBOARD_UNVERIFIED_TITLE', '%s quotes or orders of the last 30 days have a VAT ID that is not verified'), $unverifiedTotal);
+				$warning->problem = sprintf(KText::_('VAT_ID_DASHBOARD_UNVERIFIED_PROBLEM', 'They would be VAT-free deliveries to another EU country, but VIES did not confirm the customer\'s VAT ID when they were made: %s orders, %s quotes, %s classic orders.'), $unverified['order'], $unverified['quote'], $unverified['classic']);
+				$warning->solution = KText::_('VAT_ID_DASHBOARD_UNVERIFIED_SOLUTION', 'Open the order and press "Check the VAT ID again". If VIES confirms it later, decide whether to correct the invoice; if it stays invalid, VAT was charged rightly.');
+				$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+				if (ConfigboxCommerce2Settings::isEnabled() && $unverified['order'] > 0) {
+					$warning->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=salesorders');
+					$warning->fixLabel = KText::_('VAT_ID_DASHBOARD_UNVERIFIED_OPEN', 'Open the orders');
+				}
+				$warnings[] = $warning;
+			}
+
+		}
+
+		// The EUR 10,000 threshold for sales to consumers in other EU countries (ConfigboxOss): near it, or passed while
+		// the store is not registered for the One-Stop Shop - the VAT of the customer's country applies from then on.
+		if (ConfigboxTaxReport::isOffered() && ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_mode') && ConfigboxOss::getMode() !== ConfigboxOss::MODE_REGISTERED) {
+			$threshold = ConfigboxOss::thresholdStatus();
+			if ($threshold->exceeded || $threshold->warn) {
+				$warning = new stdClass();
+				$warning->key = $threshold->exceeded ? 'oss-threshold-exceeded' : 'oss-threshold-near';
+				$warning->title = $threshold->exceeded
+					? sprintf(KText::_('OSS_DASHBOARD_EXCEEDED_TITLE_AMOUNT', 'Your sales to consumers in other EU countries passed %s'), ConfigboxOss::getThresholdLabel())
+					: sprintf(KText::_('OSS_DASHBOARD_NEAR_TITLE_AMOUNT', 'Your sales to consumers in other EU countries reached %1$s %% of %2$s'), (int) floor($threshold->share * 100), ConfigboxOss::getThresholdLabel());
+				$warning->problem = sprintf(KText::_('OSS_DASHBOARD_PROBLEM', 'This year %1$s, last year %2$s. Once the threshold is passed, such sales are taxed at the VAT rate of the customer\'s country, and you declare them in the One-Stop Shop or register in that country.'),
+					ConfigboxOss::formatEuro($threshold->current), ConfigboxOss::formatEuro($threshold->previous));
+				$warning->solution = ($threshold->exceeded && ConfigboxOss::getMode() === ConfigboxOss::MODE_THRESHOLD)
+					? KText::_('OSS_DASHBOARD_SOLUTION_THRESHOLD', 'The shop charges the customer\'s VAT already (setting "Not registered"). Register for the One-Stop Shop with your tax office and set "Registered for the One-Stop Shop" in Settings.')
+					: KText::_('OSS_DASHBOARD_SOLUTION', 'Register for the One-Stop Shop with your tax office, then set "VAT on sales to consumers in other EU countries" in Settings - Quotes and prices. The VAT reports give you the figures for the quarterly return.');
+				$warning->access = KText::_('Anybody with administrator privileges in the Joomla backend.');
+				$warning->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=adminossreport');
+				$warning->fixLabel = KText::_('OSS_DASHBOARD_OPEN_REPORT', 'Open the VAT reports');
+				$warnings[] = $warning;
+			}
+		}
+
+		// Tax exemption certificates that expire soon or have expired: the dashboard's own cards (part taxexemptions,
+		// ConfigboxViewAdmindashboard::$taxExemptions), no longer issues here
 
 		// Materials lists whose reference configurations no longer pass, or whose rows point at
 		// obsolete parts: what an order would get has changed, and nobody may have looked yet.

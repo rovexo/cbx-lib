@@ -48,7 +48,7 @@ host's section. The E2E suite provokes it through the system variable `url_rewri
 
 An item is the Health list's shape plus `level` (`important` / `recommended`), `why`, `fixTask`,
 `ignored`. Only failing checks that apply are returned; ignored ones are returned too, flagged, and
-the template hides them behind "Show ignored". Keys (the order of `CHECKS`): `store-email`,
+the template hides them behind "Show ignored". Keys (the order of `CHECKS`): `store-email`, `store-website`,
 `notify-partner-requests`, `notify-company-requests`, `notify-agent`, `partner-order-pricing`,
 `document-currencies`, `preferred-currencies`, `approvals-permission`, `approvals-recipients`,
 `quote-pricers`, `ai-assistant-key`, `payment-methods`, `platform-groups`, `groups-backfill`,
@@ -64,6 +64,7 @@ order straight from the cart (`getOrderBlocker()`), only accept a quote once its
 | Key | Level | When | Fix |
 |---|---|---|---|
 | `store-email` | important | Email Sales under Store Information is empty | link: Store Information |
+| `store-website` | recommended | Shop Website under Store Information has another main domain than the shop's own address (`KenedoPlatform::getUrlBase()`; subdomains do not count, event `onConfigboxGetShopHosts` names more addresses). Not while the field is empty, nor on a development host that names a live one | link: Store Information |
 | `notify-partner-requests`, `notify-company-requests`, `notify-agent` | important | the kind applies and nobody who may decide it is told - its own row and the row `default` of `approval_recipients` (`ConfigboxApprovalRecipients::getDeciders()`); e-mail-only addresses do not count | link: Settings › Approvals |
 | `approvals-permission` | recommended | Commerce on, and no group holds `configbox.approvals` ("Decide approvals"; `isCapabilityGrantedToAnyGroup()`, a platform without that method is skipped) | link: the platform's permissions (`getPermissionsUrl()`, else com_config for com_configbox) |
 | `approvals-recipients` | recommended | Commerce on, and accounts on the approval lists or among the quote pricers are blocked or no longer on the site (3.8.285; before, the e-mail-only recipients were listed here) |
@@ -155,6 +156,18 @@ registered), items via `wp_update_nav_menu_item()`; with Polylang one menu per l
 block theme only (cbx-wordpress `tests/e2e/specs/setup-checklist.admin.spec.ts`); the classic-menu
 and Polylang branches have not run anywhere yet, and WPML is not handled (a WPML site gets its
 default language's menu only).
+The legal pages (`'menu' => 'legal'` in `ConfigboxSetupMenu::getPages()`) go into the **footer** instead
+(Joomla: a menu in the template position "footer"), `getFooterNavigation()`. Block theme: ConfigBox's own
+navigation block in the footer template part (class `cbx-legal-navigation`, its links written in the block),
+else a saved navigation the footer refers to (the owner's). A footer with neither (Twenty Twenty-Five writes
+its navigations in place) gets that block appended at its end - in the footer the site shows (the owner's
+edited one, else the theme's, saved as the site's own); nothing else in it changes, and a second run finds
+the block and adds nothing. Not a new `wp_navigation` post: a header navigation without a `ref` shows
+WordPress's newest one (Twenty Twenty-Five's does), so a new post would take over the header. Classic
+theme: the menu at the registered location `footer` (else the first whose name contains "footer"), per
+language with Polylang; a menu "Legal" is made and put there when the location has none. No footer to
+add to: the header, as before. A legal page already in the header (earlier versions) counts as present.
+Hiding (`setStorefrontMenuItemsVisible()`) covers both navigations. F15 (journeys) checks the footer.
 
 **Magento: decided, not supported.** `supportsPlatformGroupSetup()` and `getStorefrontMenuLanguages()`
 answer false / `[]`, so the checklist leaves both items out.

@@ -332,6 +332,56 @@ body.chatadvisor-resizing {
 	display: none;
 }
 
+/* ---- Notice: an AI, who processes it, the privacy policy, "I agree" (tmpl/notice.php) ------------- */
+
+.cb-content .chatadvisor-panel .chatadvisor-notice {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	padding: var(--cb-gap-xs) var(--cb-gap-lg);
+	border-bottom: 1px solid var(--cb-border);
+	background: color-mix(in srgb, var(--cb-text) 4%, transparent);
+	font-size: var(--cb-text-xs);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-notice-text {
+	flex: 1 1 16em;
+	margin: 0;
+	line-height: 1.4;
+}
+
+.cb-content .chatadvisor-panel .chatadvisor-notice-link {
+	color: var(--cb-primary);
+	text-decoration: underline;
+}
+
+.cb-content .chatadvisor-panel.is-consent-given .chatadvisor-notice-agree {
+	display: none;
+}
+
+/* Where the store asks for "I agree": once given, the full notice gives way to its one-line reminder
+   (board StorefrontPrivacy, "after agreeing"); before, the input's frame is dashed - it is off until then. */
+.cb-content .chatadvisor-panel .chatadvisor-notice-short,
+.cb-content .chatadvisor-panel[data-chatadvisor-ask-consent="1"].is-consent-given .chatadvisor-notice-full {
+	display: none;
+}
+
+.cb-content .chatadvisor-panel[data-chatadvisor-ask-consent="1"].is-consent-given .chatadvisor-notice-short {
+	display: block;
+}
+
+/* "I agree" sits under the text, not beside it */
+.cb-content .chatadvisor-panel[data-chatadvisor-ask-consent="1"] .chatadvisor-notice-full {
+	flex-basis: 100%;
+}
+
+.cb-content .chatadvisor-panel[data-chatadvisor-ask-consent="1"]:not(.is-consent-given) .chatadvisor-input {
+	border-style: dashed;
+}
+
 /* ---- Messages ----------------------------------------------------------------------------------- */
 
 .cb-content .chatadvisor-panel .chatadvisor-messages {

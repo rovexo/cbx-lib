@@ -17,11 +17,11 @@ stays short on purpose.
 
 1. Open your Magento admin address and sign in.
 
-   ![The Magento 2 admin sign-in screen](../../magento2/img/magento-admin-login.jpeg)
+   ![The Magento 2 admin sign-in screen](../../magento2/img/magento-admin-login.webp)
 
 2. In the left sidebar, choose **CBX → Dashboard**.
 
-   ![The Magento admin sidebar with the CBX menu open](../../magento2/img/magento-menu-configbox.jpeg)
+   ![The Magento admin sidebar with the CBX menu open](../../magento2/img/magento-menu-configbox.webp)
 
 From there the CBX screens are the same as on every other host.
 
@@ -34,6 +34,10 @@ From there the CBX screens are the same as on every other host.
   **Payments**, **Reviews**, **Store Information**, **Customer Fields** or **Notifications**, and
   **Settings** has no **Payment Methods**, **Shipping** or **Countries and regions** section. Those parts of
   the menu this section describes are deliberately absent, not broken.
+- **Protect the private folders on nginx.** CBX keeps the store's own files and documents in
+  `pub/media/rovexo/customer/private` and `pub/media/rovexo/store/private`. Magento's nginx
+  configuration ignores the `.htaccess` that keeps visitors out - add the rule from
+  [Protect the private folders](../protect-the-private-folders.md). The dashboard checks it.
 - **The setup wizard is shorter too:** it stops after the language settings, because taxes,
   store information and currencies are Magento's own settings.
 

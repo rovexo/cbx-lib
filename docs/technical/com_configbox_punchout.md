@@ -101,7 +101,7 @@ purchasing system** instead of the checkout. That posts one group of fields per 
 | `NEW_ITEM-DESCRIPTION[n]` | product title (40 characters) |
 | `NEW_ITEM-QUANTITY[n]`, `-UNIT[n]` | quantity; the product's order unit, `C62` (piece) by default |
 | `NEW_ITEM-PRICE[n]`, `-CURRENCY[n]`, `-PRICEUNIT[n]` | net unit price of the configured product |
-| `NEW_ITEM-VENDORMAT[n]` | the configuration code where the product has a code pattern, else the SKU, else `CBX-<product id>` (40 characters) |
+| `NEW_ITEM-VENDORMAT[n]` | the configuration code where the line has one, else the SKU, else `CBX-<product id>` (40 characters) |
 | `NEW_ITEM-EXT_PRODUCT_ID[n]` | the line's auxiliary id (`CBX-` + 20 hex characters, §4.1) |
 | `NEW_ITEM-LONGTEXT_n:132[]` | the answers, as "question: answer; ..." |
 | `NEW_ITEM-LEADTIME[n]`, `-MATGROUP[n]`, `-MANUFACTMAT[n]` | dispatch days, ECLASS code, manufacturer part number - when the product has them |

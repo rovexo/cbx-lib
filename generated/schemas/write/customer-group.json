@@ -539,6 +539,13 @@
             "x-configbox-langtype": 89,
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
+        },
+        "tracking_name": {
+            "default": "",
+            "description": "Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         }
     },
     "patternProperties": {
@@ -602,7 +609,9 @@
     "x-configbox": {
         "entity": "customer-group",
         "kind": "write",
-        "notWritable": [],
+        "notWritable": {
+            "tax_exemptions": "childentries — is a list of records of their own; store them through their own entity"
+        },
         "writtenBySiblingKeys": [],
         "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json",
         "readOnly": [

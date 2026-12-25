@@ -516,74 +516,113 @@
 	padding: var(--cb-gap-xl, 24px);
 }
 
-/* Under the e-mail field of a checkout or a quote request (part loginform_inplace): a quiet panel of the page */
+/* In another form's card (views/commerce2guestdetails part signin: "Your details" of a checkout, a quote request, the
+   dialog "Add to a quote"): the card laid flat into the page's card - no card in the card, no width of its own. The title
+   is the page card's. */
 
-.cb-login--inplace {
+.cb-login.cb-login--section {
 	max-width: none;
-	margin: var(--cb-gap-xs, 8px) 0 0;
+	margin: 0;
 }
 
-.cb-login--inplace .cb-login-card {
+.cb-login.cb-login--section .cb-login-card {
+	padding: 0;
 	border: 0;
-	border-radius: var(--cbl-radius-sm);
+	border-radius: 0;
 	box-shadow: none;
-	background: var(--cbl-surface-2);
-	padding: calc(1.25 * var(--cbx-rem, 1rem));
+	background: none;
 }
 
-.cb-login--inplace .cb-login-title {
-	font-size: calc(1.1 * var(--cbx-rem, 1rem));
+.cb-login.cb-login--section .cb-login-panel[hidden] {
+	display: none;
 }
 
 /* As far from its field as the labels of the form around it (.cb-content .cb-label has no margin) */
-.cb-login.cb-login--inplace .cb-label {
+.cb-login.cb-login--section .cb-label {
 	margin-bottom: calc(0.375 * var(--cbx-rem, 1rem));
 }
 
-.cb-login--inplace .cb-login-inplace-lead {
-	margin: 0 0 var(--cbx-rem, 1rem);
-}
-
-.cb-login--inplace .cb-login-inplace-links {
+/* Who signs in, on the second step */
+.cb-login .cb-login-second-account {
 	display: flex;
-	flex-wrap: wrap;
-	gap: calc(0.5 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
-	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
+	align-items: center;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+	margin: 0 0 calc(1.1 * var(--cbx-rem, 1rem));
+	padding: calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border-radius: var(--cbl-radius-sm);
+	background: var(--cbl-surface-2);
+	color: var(--cbl-text);
+	overflow-wrap: anywhere;
 }
 
-.cb-login--inplace .cb-login-inplace-links .btn-link {
-	width: auto;
-	min-height: 0;
-	padding: 0;
-	border: 0;
-	border-radius: 4px;
-	background: none;
+.cb-login .cb-login-second-account:has(.cb-login-second-account-name:empty) {
+	display: none;
+}
+
+/* The account's other ways of the second step: side by side, as secondary buttons */
+.cb-login.cb-login--section .cb-login-second-alternatives {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	align-items: stretch;
+	gap: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-login.cb-login--section .cb-login-second-alternatives .btn {
+	min-height: 48px;
+	padding: calc(0.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border: 1px solid var(--cbl-border-strong);
+	border-radius: var(--cbl-radius-sm);
+	background: var(--cbl-surface);
+	color: var(--cbl-text);
+	font-weight: 600;
+}
+
+.cb-login.cb-login--section .cb-login-second-alternatives .btn:hover {
+	border-color: var(--cbl-primary);
 	color: var(--cbl-primary);
-	font-size: calc(0.9 * var(--cbx-rem, 1rem));
-	font-weight: 500;
-	text-decoration: none;
+	background: var(--cbl-primary-soft);
 }
 
-.cb-login--inplace .cb-login-inplace-links .btn-link[hidden] {
+.cb-login.cb-login--section .cb-login-second-alternatives .btn:focus-visible {
+	outline: var(--cbl-focus);
+	outline-offset: 2px;
+}
+
+.cb-login.cb-login--section .cb-login-second-alternatives .btn[hidden] {
 	display: none;
 }
 
-.cb-login--inplace .cb-login-inplace-links .btn-link:hover {
-	background: none;
-	color: var(--cbl-primary-hover);
+.cb-login.cb-login--section .cb-login-second-help {
+	margin: var(--cbx-rem, 1rem) 0 0;
+}
+
+/* "Back to sign in" reads like "Continue as a guest" on the step before: the storefront's link (.cb-link), in the accent */
+.cb-login.cb-login--section .cb-login-second-back {
+	display: inline-flex;
+	margin: 0;
+	color: var(--cbl-primary);
+	font: 500 var(--cb-text-md)/1.2 var(--cb-font-text);
 	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 
-/* One field, and its message is at it: no line above that counts */
-.cb-login--inplace .cb-login-form:has(.form-control.is-invalid) .cb-login-summary {
-	display: none;
+.cb-login.cb-login--section .cb-login-second-back:hover {
+	color: var(--cbl-text);
+}
+
+/* The fields on the page card's own field surface, like the details around them - also where a host theme gives
+   .form-control another one (dark themes do), focused or not; the eye takes the same */
+.cb-login.cb-login--section .form-control,
+.cb-login.cb-login--section .form-control:focus,
+.cb-login.cb-login--section .cb-login-reveal {
+	background: var(--cbl-surface);
 }
 
 /* Phones */
 
 @media (max-width: 520px) {
 
-	/* The page only: in a dialog or under a field the card keeps its own distances */
+	/* The page only: in a dialog or in another card the card keeps its own distances */
 	.cb-login:not(.cb-login--modal, .cb-login--inplace) {
 		margin: var(--cbx-rem, 1rem) auto calc(2 * var(--cbx-rem, 1rem));
 	}

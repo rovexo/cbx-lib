@@ -620,11 +620,46 @@ class ConfigboxApprovalRecipients {
 		foreach ($users as $user) {
 			$user = (object) $user;
 			if (!empty($user->email)) {
-				$out[] = array('value' => (string) $user->id, 'text' => self::getAccountLabel($user));
+				// name, email and note besides value/text: the setup assistant's people picker shows them apart
+				$out[] = array('value' => (string) $user->id, 'text' => self::getAccountLabel($user), 'name' => trim((string) $user->name), 'email' => (string) $user->email,
+					'groups' => self::getAccountGroupsText($user->id),
+					'note' => ConfigboxBackOfficeAccounts::canOpenBackOffice($user->id) ? '' : KText::_('ACCOUNT_LIST_NO_BACKOFFICE', 'Cannot open the back office'));
 			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * @param int|string $platformUserId
+	 * @return string The website groups the account is in, by title ("Registered, Store approvers"); '' where the
+	 *                platform cannot say
+	 */
+	public static function getAccountGroupsText($platformUserId) {
+
+		static $titles = array();
+		$platform = KenedoPlatform::p();
+
+		if (!method_exists($platform, 'getPlatformGroupIdsOfUser')) {
+			return '';
+		}
+
+		$names = array();
+		try {
+			foreach ((array) $platform->getPlatformGroupIdsOfUser($platformUserId) as $groupId) {
+				if (!isset($titles[$groupId])) {
+					$titles[$groupId] = (string) $platform->getPlatformGroupTitle($groupId);
+				}
+				if ($titles[$groupId] !== '') {
+					$names[] = $titles[$groupId];
+				}
+			}
+		}
+		catch (Throwable $e) {
+			return '';
+		}
+
+		return implode(', ', $names);
 	}
 
 	/**

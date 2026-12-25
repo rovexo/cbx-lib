@@ -29,47 +29,38 @@ usual user name.
 
 The page shows **exactly what you may decide** - nothing that is somebody else's to decide.
 
-- The waiting items, **grouped by kind**, with how many wait. When more than one kind waits, tabs at
-  the top show **All** or one kind at a time.
-- For each item, its facts, each label with its value right next to it: **Requested on** (date and
-  time, in your language), **Requested by**, the details of the request, and **Their message** - what
-  the person wrote, in their own words. The amount is on the right where there is one. **Look at it
-  in full** opens the item itself; the page it opens has **Back to approvals** to bring you back.
-- When nothing waits, the page says **Nothing waits for your decision.**
+![The Approvals page: tabs with counts, one line per request, and an open request with the company to choose, Approve and Decline](./img/approvals-page.webp)
+
+- **Tabs** at the top: **All**, one for each kind that has something waiting, and **Decided**.
+- **One line per item**: who asked, what for, the amount where there is one, and how long ago. The oldest comes first.
+- **Click a line** to open it. You see the details and what the person wrote, in their own words, and decide right
+  there. **Look at it in full** opens the item itself; the page it opens has **Back to approvals** to bring you back.
+- When nothing waits, the page says **Nothing waits for your decision**.
 
 ## Approve or decline
 
-1. Read the item. To see more, use **Look at it in full**.
-2. For a request for a sales partner account or a company account, choose which company the person
-   joins: one that exists already, or **A new company** with the name from the request. Type a few
-   letters of the name to find a company quickly.
-3. If you like, write a **Message to the person who asked (optional)** - they get it with your
-   decision.
-4. Press **Approve** or **Decline**.
+1. Open the item and read it.
+2. For a request for an account, say which company the person belongs to: the one that sounds like theirs,
+   **A new company**, or another one - type a few letters of its name to find it.
+3. If you like, press **Add a message** and write a few words. They get them with your decision.
+4. Press **Approve**. For a new company the button says **Create the company and approve**: the company form opens,
+   filled in from the request. Check it, add what is missing, and confirm.
 
-The person who asked is told by e-mail. The item leaves the list.
+To say no, press **Decline**, write why if you like, and press **Decline the request**. **Back** takes you out again.
 
-**Quotes waiting for prices** have three buttons:
+The person who asked is told by e-mail, and the line says what happened.
+
+**Quotes waiting for prices** show their lines, and three buttons:
 
 - **Release prices to the customer** - the customer then sees the prices, valid until the date in
   **Valid until** (prefilled with the shop's usual validity).
-- **Return for changes** - the customer can change the quote and ask again.
-- **Decline** - final.
+- **Return for changes** - you say what they should change; the customer can change the quote and ask again.
+- **Decline** - you say why; this is final.
 
-To return or decline, write a **Message to the customer** first - it is needed.
-
-**Want to change something before you decide?** Open **Adjust before deciding** under the quote
-(the arrow shows whether it is open). There you can:
-
-- change the **Unit price, net** of any line - the list price stays next to it, and **Back to the
-  list price** undoes your change;
-- give a **Discount on the quote** in percent;
-- write an **Internal note** for the shop's people.
-
-**Apply** saves this without deciding - the customer still sees no prices. A price below the list
-price is allowed; the page warns you about it. Then set **Valid until** and release. The back office
-shows the same prices, with your name as the one who set them. **All quotes waiting for prices** at
-the top of the group opens the list of quotes.
+Before you release, you can change the **Unit price** of any line (the list price stays next to it), give a
+**Discount on the quote** in percent, and write an **Internal note** for the shop's people. **Save for later** keeps
+this without deciding - the customer still sees no prices. A price below the list price is allowed; the page warns you
+about it. The back office shows the same prices, with your name as the one who set them.
 
 ## Price quotes on the website
 
@@ -99,7 +90,7 @@ somebody else did, nothing is changed and you read:
 
 ## What was decided
 
-**Decided lately**, at the bottom of the page, lists the recent decisions: the kind, what it was,
+The tab **Decided** lists the recent decisions: the kind, what it was,
 **Approved** or **Declined**, by whom and when. A quote's name is a link to the quote. For an account
 or another request, people who also work in the back office get a link that opens the record there,
 in a new tab.

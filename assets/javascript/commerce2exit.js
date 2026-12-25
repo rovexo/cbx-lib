@@ -17,11 +17,13 @@
  *   meanwhile); without the script "Use this customer" sends it.
  * - A new customer's fields say what is missing or wrong under themselves (data-message-missing / -invalid), with
  *   configbox/fielderrors like the checkout's and the customer form's fields.
+ * - "I'm buying as" (configbox/buyertype) in the quote request: required before the request is sent; a new choice asks
+ *   for the figures again (a private person sees prices with VAT).
  * - What was pressed is busy until the next page opens, and nothing can be sent twice.
  * - "Add an address" / "Manage addresses" (.commerce2-add-address-link) lead to the customer area and back: what was
  *   typed into the reference and the note (data-keep-typed) is kept for the way (sessionStorage) and put back.
  */
-define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'configbox/fielderrors', 'configbox/guestdetails'], function(server, tomselect, disclosure, fielderrors, guestDetails) {
+define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'configbox/fielderrors', 'configbox/guestdetails', 'configbox/buyertype'], function(server, tomselect, disclosure, fielderrors, guestDetails, buyerType) {
 
 	"use strict";
 
@@ -295,6 +297,13 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'conf
 			const form = view.querySelector('.commerce2-exit-self form.commerce2-exit-form');
 			const selects = Array.from(form?.querySelectorAll(ADDRESS_SELECTS) ?? []);
 
+			// "I'm buying as": checked when the request is sent; the figures follow the choice
+			if (form) {
+				buyerType.initBlocks(form);
+				buyerType.bindForm(form);
+				form.addEventListener('cbBuyerTypeChanged', () => module.refreshSummary(view, form));
+			}
+
 			if (selects.length === 0) {
 				return;
 			}
@@ -458,9 +467,10 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/disclosure', 'conf
 
 			const params = {
 				output_mode: 'view_only',
-				shipping_address_id: form.querySelector('select[name="shipping_address_id"]').value,
-				billing_address_id: form.querySelector('select[name="billing_address_id"]').value,
+				shipping_address_id: form.querySelector('select[name="shipping_address_id"]')?.value ?? '0',
+				billing_address_id: form.querySelector('select[name="billing_address_id"]')?.value ?? '0',
 				same_as_billing: '0',
+				...buyerType.getParams(form),
 			};
 
 			const requestNumber = ++module.summaryRequests;

@@ -121,7 +121,12 @@ $listToolbarTitle = $this->getListToolbarTitle();
 // them. Only the TABLE scrolls - .cb-list also holds the filter row, and a scroll container there
 // would clip the filter dropdowns as they open.
 ?>
-<div class="cb-list-table-scroll">
+<?php
+// Without records a view may put its own empty state in place of the table (KenedoView::hideListTableWhenEmpty())
+$listIsFiltered = ($hasActiveFilter || $this->listFilterResetUrl !== '');
+$listTableHidden = (!$this->records && $this->hideListTableWhenEmpty($listIsFiltered));
+?>
+<div class="cb-list-table-scroll"<?php echo $listTableHidden ? ' hidden' : '';?>>
 
 <table class="table cb-list-table <?php echo (KenedoViewHelper::canSortItems($this->records, $this->properties, $this->orderingInfo)) ? 'cb-list--sortable' : 'cb-list--static';?>">
 
@@ -182,9 +187,10 @@ $listToolbarTitle = $this->getListToolbarTitle();
 
 <?php
 if (!$this->records) {
-	$isFiltered = ($hasActiveFilter || $this->listFilterResetUrl !== '');
-	echo KenedoViewHelper::getEmptyListHtml($isFiltered, $this->listFilterResetUrl);
+	echo $this->getListEmptyHtml($listIsFiltered, $this->listFilterResetUrl);
 }
+// A line under the table, above the pagination (KenedoView::getListFooterHtml(), part 'listfooter')
+echo $this->getListFooterHtml();
 ?>
 
 <?php if (trim($this->pagination)) { ?>

@@ -111,7 +111,8 @@ class ConfigboxPaymentService {
 
 	/**
 	 * The no-customer backstop (docs §6, invariant 9): re-ask every pollable provider about its
-	 * pending payments older than $minutes — the lost-return and undelivered-webhook recovery,
+	 * pending payments older than $minutes, and the Commerce checkout's providers about their open ones
+	 * (ConfigboxCommerce2Provisional::settleOpen()) — the lost-return and undelivered-webhook recovery,
 	 * runnable from cron via `configbox:payments:poll`. Outcomes go through applyOutcome like any
 	 * other channel; a payment whose provider cannot poll is skipped (its webhook or the admin
 	 * remains its path).
@@ -157,6 +158,14 @@ class ConfigboxPaymentService {
 			catch (Exception $e) {
 				KLog::log('Payments poll sweep: payment '.$row->id.' errored: '.$e->getMessage(), 'error', '', 'payments');
 			}
+		}
+
+		// The Commerce checkout's open payments: settled by their provider (ConfigboxCommerce2Provisional::settleOpen())
+		try {
+			$results = array_merge($results, ConfigboxCommerce2Provisional::settleOpen($minutes, $limit));
+		}
+		catch (Throwable $e) {
+			KLog::log('Payments poll sweep: the Commerce payments could not be checked: '.$e->getMessage(), 'error');
 		}
 
 		ConfigboxScheduledJobsHelper::recordFinish(ConfigboxScheduledJobsHelper::JOB_PAYMENTS_POLL, $trigger, $startedAt, 'done', array(

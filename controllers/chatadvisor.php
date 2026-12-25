@@ -38,6 +38,8 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 	 * Takes {cartPositionId, productId, messages[]} and answers {reply, stateChanged, addedToCart,
 	 * cartChanged, redirectUrl}. `messages` is the panel's conversation, newest last, the new
 	 * visitor message included - see ConfigboxChatAdvisorHelper::handleMessage() for shape and caps.
+	 * On the checkout and the quote request it takes {cartId, quoteId, way, pageState} in place of the position and the
+	 * product - see ConfigboxChatCheckoutHelper.
 	 */
 	function sendMessage() {
 
@@ -53,10 +55,22 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 				throw new Exception(KText::_('The chat advisor is not available on this site.'));
 			}
 
+			// "Ask visitors to agree before the first message": the panel sends consent=1 once the visitor
+			// clicked "I agree" in the notice. Without it nothing reaches the AI provider.
+			if ($this->consentIsMissing()) {
+				echo ConfigboxJsonResponse::makeOne()
+					->setSuccess(false)
+					->setCustomData('errorCode', 'CONSENT_REQUIRED')
+					->setFeedback(KText::_('AI_NOTICE_CONSENT_MISSING', 'Please agree to the note above the chat before sending a message.'))
+					->toJson();
+				return;
+			}
+
 			if (!$this->passesRateLimit()) {
 				throw new Exception(KText::_('You have sent a lot of messages in a short time. Please wait a bit before continuing the conversation.'));
 			}
 
+			$isCheckout = ConfigboxChatCheckoutHelper::isCheckoutSurface($surface);
 			$cartPositionId = KRequest::getInt('cartPositionId', 0);
 			$productId = KRequest::getInt('productId', 0);
 
@@ -64,7 +78,8 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 			// configuration, so it needs neither - and handleMessage() zeroes both for that surface
 			// regardless of what arrived. The binding requirement and the ownership check below are
 			// therefore asked only where they mean something.
-			if ($surface !== 'productlist') {
+			// The checkout and the quote request have a gate of their own (getPage(), below).
+			if ($surface !== 'productlist' && !$isCheckout) {
 
 				if (!$cartPositionId || !$productId) {
 					throw new Exception('Missing cartPositionId or productId.');
@@ -93,7 +108,14 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 			// the product finder, ignored by handleMessage() on the other surfaces.
 			$pageContext = KRequest::getString('pageContext', '');
 
-			$result = ConfigboxChatAdvisorHelper::handleMessage($cartPositionId, $productId, $messages, $pageUrl, $conversationRef, $surface, $pageContext);
+			if ($isCheckout) {
+				// Whose cart or quote it is and whether they may use the page is checked in getPage()
+				$page = ConfigboxChatCheckoutHelper::getPage($surface, KRequest::getInt('cartId', 0), KRequest::getInt('quoteId', 0), KRequest::getKeyword('way', ''));
+				$result = ConfigboxChatCheckoutHelper::handleCheckoutMessage($page, $messages, json_decode(KRequest::getString('pageState', '{}'), true), $conversationRef);
+			}
+			else {
+				$result = ConfigboxChatAdvisorHelper::handleMessage($cartPositionId, $productId, $messages, $pageUrl, $conversationRef, $surface, $pageContext);
+			}
 
 			echo ConfigboxJsonResponse::makeOne()
 				->setSuccess(true)
@@ -157,6 +179,23 @@ class ConfigboxControllerChatadvisor extends KenedoController {
 			->setCustomData('loader', ConfigboxViewHelper::getAmdLoaderJs(true))
 			->toJson();
 
+	}
+
+	/**
+	 * Whether the store wants the visitor's agreement before a message goes to the AI provider and this request
+	 * does not carry it (`consent=1`, sent by the panel after "I agree"). A store's observer may decide otherwise:
+	 * onConfigboxChatAdvisorConsent(&$missing, $surface) - e.g. to take the agreement from its own cookie banner.
+	 *
+	 * @return bool
+	 */
+	protected function consentIsMissing() {
+
+		$settings = ConfigboxChatAdvisorHelper::getSettings();
+		$missing = !empty($settings['askConsent']) && KRequest::getString('consent', '') !== '1';
+
+		KenedoObserver::triggerEvent('onConfigboxChatAdvisorConsent', array(&$missing, KRequest::getString('surface', 'configurator')));
+
+		return (bool) $missing;
 	}
 
 	/**

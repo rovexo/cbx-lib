@@ -273,6 +273,17 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	/** @var string The zone the person chose themselves, '' when it is decided by their address */
 	public $ownTimeZone = '';
 
+	/** @var string The Overview's card "You buy as" (ConfigboxViewCommerce2Buyertype), '' for none - tmpl/buyertype_card.php */
+	public $buyerTypeHtml = '';
+	/** @var string Target of that card's form */
+	public $urlSaveBuyerType = '';
+
+	/** @var string Target of the "Buyer reference for e-invoices" form (tmpl/buyer_reference_card.php) */
+	public $urlSaveBuyerReference = '';
+
+	/** @var string The person's own buyer reference (#__cbx_party.buyer_reference) */
+	public $ownBuyerReference = '';
+
 	/** @var string Target of the "Currency" form (commerce2customer/tmpl/currency_card.php) */
 	public $urlSaveCurrency = '';
 
@@ -340,6 +351,7 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-partner.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/accountsecurity.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/buyertype.css';
 		return $urls;
 	}
 
@@ -363,8 +375,12 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$calls[] = 'configbox/formmodal::initFormModals';
 		// The Account security tab (ConfigboxViewAccountsecurity's content).
 		$calls[] = 'configbox/accountSecurity::initSection';
+		// Its "Your data" part: Download my data (ConfigboxControllerPrivacy).
+		$calls[] = 'configbox/dataDownload::initEach';
 		// The company tab's "Edit company details" dialog.
 		$calls[] = 'configbox/commerce2companychange::initCompanyChangeDialog';
+		// The Overview's "You buy as": "Change", the company fields (configbox/buyertype)
+		$calls[] = 'configbox/buyertype::initBlocks';
 		return $calls;
 	}
 
@@ -578,6 +594,8 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 
 		if ($this->tab === 'overview') {
 
+			$this->prepareBuyerType();
+
 			// The currency prices are shown in, with the way to the card that changes it.
 			$this->currencyTile = ConfigboxDocumentCurrency::getTileState((int) ConfigboxUserHelper::getUserId());
 			$this->urlCurrencyCard = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink($this->currencyTab), false).'#commerce2-currency-form';
@@ -669,6 +687,35 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 	}
 
 	/** What the list parts read besides the rows (tmpl/list_quotes.php, list_orders.php). */
+	/**
+	 * The Overview's card "You buy as" (ConfigboxBuyerType). A fixed type (company account, sales partner, PunchOut)
+	 * shows its line only; a company account's member reads that the administrator manages the company's name and VAT ID.
+	 */
+	protected function prepareBuyerType() {
+
+		$this->buyerTypeHtml = '';
+		if (!$this->partyId || ConfigboxUpdateHelper::tableFieldExists('#__cbx_party', 'buyer_type') == false) {
+			return;
+		}
+
+		$buyer = ConfigboxBuyerType::resolve($this->partyId, null, 'account');
+		$this->urlSaveBuyerType = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('overview', array('act' => 'buyertype')), false);
+
+		$view = KenedoView::getView('ConfigboxViewCommerce2Buyertype');
+		$view->buyer = $buyer;
+		$view->context = 'account';
+		$view->idPrefix = 'account_buyer';
+		$view->showKnown = true;
+		$view->startOpen = false;
+		$view->urlSave = $this->urlSaveBuyerType;
+		if ($buyer->fixed) {
+			$view->fixedLine = ConfigboxBuyerType::getFixedLine($buyer, true);
+			$view->fixedNote = ConfigboxBuyerType::getFixedNote($buyer);
+		}
+		$view->prepareTemplateVars();
+		$this->buyerTypeHtml = $view->getViewOutput();
+	}
+
 	protected function prepareListParts() {
 
 		$this->listTotalLabel = $this->showsNet ? KText::_('COMMERCE2_STORE_TOTAL_NET') : KText::_('COMMERCE2_STORE_TOTAL_GROSS');
@@ -773,6 +820,10 @@ class ConfigboxViewCommerce2customer extends KenedoView {
 		$this->urlAddressReturn = ($this->addressReturnLink !== '') ? KLink::getRoute($this->addressReturnLink, false) : '';
 		$this->urlSaveTimeZone = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses', array('act' => 'timezone')), false);
 		$this->ownTimeZone = (string) ConfigboxUserHelper::getUser()->timezone;
+		$this->urlSaveBuyerReference = KLink::getRoute(ConfigboxCommerce2CustomerArea::getAreaLink('addresses', array('act' => 'buyerreference')), false);
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `buyer_reference` FROM `#__cbx_party` WHERE `id` = :id", array('id' => (int) $this->partyId));
+		$this->ownBuyerReference = (string) $db->loadResult();
 		if ($this->currencyTab === 'addresses') {
 			$this->prepareCurrency();
 		}

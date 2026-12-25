@@ -128,6 +128,10 @@ class ConfigboxControllerCheckout extends KenedoController {
 
 		$clientId = KRequest::getString('gaClientId');
 
+		// 1: the visitor granted statistics in the store's cookie banner (configbox/consent). 0: the store does
+		// not wait for consent - the id came without asking, which is what tracking_consent NULL says.
+		$consent = (KRequest::getInt('consent', 0) === 1) ? 1 : null;
+
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
 		$orderId = $orderModel->getId();
 
@@ -135,7 +139,7 @@ class ConfigboxControllerCheckout extends KenedoController {
 			throw new Exception('Trying to set GA client ID for an order that does not belong your account.');
 		}
 
-		$orderModel->storeGaClientId($orderId, $clientId);
+		$orderModel->storeGaClientId($orderId, $clientId, $consent);
 
 		echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->toJson();
 
@@ -407,9 +411,24 @@ class ConfigboxControllerCheckout extends KenedoController {
 		if (CbSettings::getInstance()->get('disable_delivery') == 0 && empty($orderRecord->delivery_id)) {
 			$response->errors[] = KText::_('Please choose a delivery method.');
 		}
+
+		// The agreements the store asks for, checked here too - the page's check alone is not enough
+		$agreeTerms = (CbSettings::getInstance()->get('explicit_agreement_terms') == 1);
+		$agreeRp = (CbSettings::getInstance()->get('explicit_agreement_rp') == 1);
+		if (($agreeTerms && KRequest::getInt('agreement_terms') !== 1) || ($agreeRp && KRequest::getInt('agreement_rp') !== 1)) {
+			$response->errors[] = KText::_('LEGAL_ACCEPT_MISSING_CLASSIC', 'Please agree to the terms and conditions and the withdrawal policy to place your order.');
+		}
 		
 		if (count($response->errors) == 0) {
 			$response->success = true;
+
+			// What the customer agreed to, with the version of the texts (ConfigboxLegalAcceptance)
+			try {
+				ConfigboxLegalAcceptance::record('classic_order', (int) $orderId, 0, ConfigboxLegalAcceptance::CHANNEL_CLASSIC, ($agreeTerms || $agreeRp));
+			}
+			catch (Exception $e) {
+				KLog::log('The agreements of order '.(int) $orderId.' could not be recorded: '.$e->getMessage(), 'error');
+			}
 
 			// Placing an order no longer makes it "Ordered" — nothing has been paid yet. It goes to
 			// AWAITING PAYMENT; settlement (or an admin) moves it on. The years-long behavior of

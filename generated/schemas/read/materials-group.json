@@ -1,6 +1,261 @@
 {
     "$id": "https://www.cbx-configurator.com/schemas/cbx/read/materials-group.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$defs": {
+        "RuleAuthoring": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/RuleAuthoringAll"
+                },
+                {
+                    "$ref": "#/$defs/RuleAuthoringAny"
+                },
+                {
+                    "$ref": "#/$defs/RuleAuthoringNot"
+                },
+                {
+                    "$ref": "#/$defs/RuleAuthoringCondition"
+                }
+            ],
+            "description": "A rule in the authoring form: {\"all\": […]} (AND), {\"any\": […]} (OR), {\"not\": …} (top level only) or a single condition."
+        },
+        "RuleAuthoringAll": {
+            "type": "object",
+            "description": "Every member must hold.",
+            "required": [
+                "all"
+            ],
+            "properties": {
+                "all": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/RuleAuthoring"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "RuleAuthoringAny": {
+            "type": "object",
+            "description": "At least one member must hold.",
+            "required": [
+                "any"
+            ],
+            "properties": {
+                "any": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/RuleAuthoring"
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "RuleAuthoringCondition": {
+            "oneOf": [
+                {
+                    "type": "object",
+                    "description": "ANY condition type by name, including custom ones this store added. The remaining keys are passed to that condition verbatim. Use this when the friendly forms below do not cover what you need; cbx_describe_rules lists the available type names.",
+                    "required": [
+                        "condition"
+                    ],
+                    "properties": {
+                        "condition": {
+                            "type": "string",
+                            "description": "Condition type name."
+                        }
+                    },
+                    "additionalProperties": true
+                },
+                {
+                    "type": "object",
+                    "description": "Compares a field of a question. The usual leaf: \"question 11 has answer 22 selected\". Each question lists its fields in cbx_describe_rules: `selected` (its answer or entry) plus its price, weight, custom fields and - for a composite type - its own members.",
+                    "required": [
+                        "question",
+                        "operator",
+                        "value"
+                    ],
+                    "properties": {
+                        "question": {
+                            "type": "integer",
+                            "description": "Question id. Must belong to the same product."
+                        },
+                        "field": {
+                            "type": "string",
+                            "default": "selected",
+                            "description": "A field the question declares (see cbx_describe_rules). Default: selected."
+                        },
+                        "answerId": {
+                            "type": "integer",
+                            "description": "Only for a field declared per answer (a quantity of one answer): the answer the field is about."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "enum": [
+                                "==",
+                                "!=",
+                                "<",
+                                "<=",
+                                ">",
+                                ">="
+                            ]
+                        },
+                        "value": {
+                            "description": "For `selected` on a question with answers, an ANSWER id of that question; for a choice field one of its choices; otherwise the number, date or text to compare with. Use null/\"\" for \"not answered\".",
+                            "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "description": "Compares a calculation's result.",
+                    "required": [
+                        "calculation",
+                        "operator",
+                        "value"
+                    ],
+                    "properties": {
+                        "calculation": {
+                            "type": "integer",
+                            "description": "Calculation id."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "enum": [
+                                "==",
+                                "!=",
+                                "<",
+                                "<=",
+                                ">",
+                                ">="
+                            ]
+                        },
+                        "value": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "description": "Compares the number of days from one date question to another: \"at least 14 days from question 11 to question 12\". Negative when the second date is earlier; not met while one of the dates is not picked.",
+                    "required": [
+                        "daysFrom",
+                        "daysTo",
+                        "operator",
+                        "value"
+                    ],
+                    "properties": {
+                        "daysFrom": {
+                            "type": [
+                                "integer",
+                                "string"
+                            ],
+                            "description": "Id of a date question of the same product, or \"today\"."
+                        },
+                        "daysTo": {
+                            "type": [
+                                "integer",
+                                "string"
+                            ],
+                            "description": "Id of a date question of the same product, or \"today\"."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "enum": [
+                                "==",
+                                "!=",
+                                "<",
+                                "<=",
+                                ">",
+                                ">="
+                            ]
+                        },
+                        "value": {
+                            "type": "number",
+                            "description": "The number of days to compare with."
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                {
+                    "type": "object",
+                    "description": "Compares the customer's group: which group it is (\"id\"), or a field of the group record.",
+                    "required": [
+                        "customerGroup",
+                        "operator",
+                        "value"
+                    ],
+                    "properties": {
+                        "customerGroup": {
+                            "type": "string",
+                            "description": "\"id\" to ask which customer group the customer is in, or a group field name (custom_1 to custom_4)."
+                        },
+                        "operator": {
+                            "type": "string",
+                            "enum": [
+                                "==",
+                                "!=",
+                                "<",
+                                "<=",
+                                ">",
+                                ">="
+                            ]
+                        },
+                        "value": {
+                            "description": "For \"id\" a customer group id, with == (is in the group) or != (is not) only; otherwise the number or text to compare the field with.",
+                            "type": [
+                                "string",
+                                "number",
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            ]
+        },
+        "RuleAuthoringNot": {
+            "type": "object",
+            "description": "Inverts the whole rule. TOP LEVEL ONLY.",
+            "required": [
+                "not"
+            ],
+            "properties": {
+                "not": {
+                    "$ref": "#/$defs/RuleAuthoring"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RuleAuthoringRaw": {
+            "type": "object",
+            "description": "A stored rule the authoring form cannot express (a custom condition, AND and OR mixed on one level), returned as stored. Send it back unchanged to keep it.",
+            "required": [
+                "raw"
+            ],
+            "properties": {
+                "raw": {
+                    "type": "string",
+                    "description": "The rule as the engine stores it."
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "Why it could not be put in the authoring form."
+                }
+            },
+            "additionalProperties": false
+        }
+    },
     "additionalProperties": false,
     "description": "Shape of one materials-group record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
     "patternProperties": [],
@@ -82,11 +337,18 @@
             "x-configbox-property-type": "published"
         },
         "rules": {
-            "description": "Condition — Condition over the configuration deciding whether this group's rows are considered. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available.",
-            "type": [
-                "string",
-                "null"
+            "anyOf": [
+                {
+                    "type": "null"
+                },
+                {
+                    "$ref": "#/$defs/RuleAuthoring"
+                },
+                {
+                    "$ref": "#/$defs/RuleAuthoringRaw"
+                }
             ],
+            "description": "Condition — Condition over the configuration deciding whether this group's rows are considered. Empty means always. Send the nested authoring form, not the stored token stream: `{\"all\": [{\"question\": 11, \"operator\": \"==\", \"value\": 22}]}`, with `any` and `not` available. A read returns the rule in the nested authoring form (the form a write takes), null when there is none, or {\"raw\": ..., \"reason\": ...} when the stored rule cannot be put in that form - send that back unchanged to keep it.",
             "x-configbox-datatype": "text NULL",
             "x-configbox-logical-type": "json",
             "x-configbox-property-type": "rule"

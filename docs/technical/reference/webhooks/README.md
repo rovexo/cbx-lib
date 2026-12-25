@@ -2,63 +2,117 @@
 
 # Webhooks
 
-When something happens in the store - a quote is priced, an order is paid, a company is approved - CBX sends a signed `POST` to the addresses that subscribed to that event. **51 events.** The store's own webhooks are set up under Webhooks in the back office or through the REST API (`webhooks:write`); customers and sales partners can set up their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), [customers' own webhooks](../../com_configbox_customer_webhooks.md).
+When something happens in the store - a quote is priced, an order is paid, a company is approved - CBX sends a signed `POST` to the addresses that subscribed to that event. **51 events.** The store's own webhooks are set up under Webhooks in the back office or through the REST API (`webhooks:write`); customers and sales partners can set up their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), [customers' own webhooks](../../com_configbox_customer_webhooks.md), and for store admins [Connect webhooks](../../../admin-guide/settings/connect-webhooks.md).
 
 ## The events
 
-| Event | When | Carries | Customers may subscribe |
-|---|---|---|---|
-| [`quote.requested`](quotes.md#quote-requested) | A quote was raised | [`quote`](payload-quote.md) | yes |
-| [`quote.prices_released`](quotes.md#quote-prices-released) | The prices of a quote were released | [`quote`](payload-quote.md) | yes |
-| [`quote.accepted`](quotes.md#quote-accepted) | A quote was accepted | [`quote`](payload-quote.md) | yes |
-| [`quote.approval_requested`](quotes.md#quote-approval-requested) | An order waits for a colleague's approval | [`quote`](payload-quote.md) | yes |
-| [`quote.approval_decided`](quotes.md#quote-approval-decided) | A colleague approved or declined an order | [`quote`](payload-quote.md) | yes |
-| [`quote.store_approval_requested`](quotes.md#quote-store-approval-requested) | An AI agent's order waits for the store | [`quote`](payload-quote.md) | yes |
-| [`quote.store_approval_decided`](quotes.md#quote-store-approval-decided) | The store approved or declined an AI agent's order | [`quote`](payload-quote.md) | yes |
-| [`quote.declined`](quotes.md#quote-declined) | The store declined a quote request | [`quote`](payload-quote.md) | yes |
-| [`quote.returned`](quotes.md#quote-returned) | The store returned a quote request for changes | [`quote`](payload-quote.md) | yes |
-| [`quote.expired`](quotes.md#quote-expired) | A quote expired | [`quote`](payload-quote.md) | yes |
-| [`quote.updated`](quotes.md#quote-updated) | A quote's reference, cost centre, note or prices changed | [`quote`](payload-quote.md) | yes |
-| [`quote.deal_stage_changed`](quotes.md#quote-deal-stage-changed) | A sales partner moved its deal to another stage | [`quote`](payload-quote.md) | sales partners |
-| [`quote.deal_won`](quotes.md#quote-deal-won) | A sales partner won its deal | [`quote`](payload-quote.md) | no |
-| [`quote.deal_lost`](quotes.md#quote-deal-lost) | A sales partner lost its deal | [`quote`](payload-quote.md) | no |
-| [`quote.deal_updated`](quotes.md#quote-deal-updated) | A sales partner changed its deal otherwise | [`quote`](payload-quote.md) | no |
-| [`order.created`](orders-and-payments.md#order-created) | An order was placed | [`order`](payload-order.md) | yes |
-| [`order.status_changed`](orders-and-payments.md#order-status-changed) | An order changed status | [`order`](payload-order.md) | yes |
-| [`order.paid`](orders-and-payments.md#order-paid) | An order was paid | [`order`](payload-order.md) | yes |
-| [`payment.status_changed`](orders-and-payments.md#payment-status-changed) | A payment changed status | [`payment`](payload-payment.md) | no |
-| [`company.created`](companies-and-their-people.md#company-created) | A company was added | [`company`](payload-company.md) | no |
-| [`company.updated`](companies-and-their-people.md#company-updated) | A company's details changed | [`company`](payload-company.md) | no |
-| [`company.status_changed`](companies-and-their-people.md#company-status-changed) | A company was suspended or made active again | [`company`](payload-company.md) | no |
-| [`member.added`](companies-and-their-people.md#member-added) | Somebody was added to a company | [`member`](payload-member.md) | no |
-| [`member.changed`](companies-and-their-people.md#member-changed) | A person's role or limits in a company changed | [`member`](payload-member.md) | no |
-| [`member.removed`](companies-and-their-people.md#member-removed) | Somebody was taken out of a company | [`member`](payload-member.md) | no |
-| [`account_request.created`](requests-and-invitations.md#account-request-created) | Somebody asked for a sales partner or company account | [`account-request`](payload-account-request.md) | no |
-| [`account_request.decided`](requests-and-invitations.md#account-request-decided) | A request for an account was approved or declined | [`account-request`](payload-account-request.md) | no |
-| [`agent_request.created`](requests-and-invitations.md#agent-request-created) | A customer asked to use an AI agent | [`agent-request`](payload-agent-request.md) | no |
-| [`agent_request.decided`](requests-and-invitations.md#agent-request-decided) | A request to use an AI agent was approved or declined | [`agent-request`](payload-agent-request.md) | no |
-| [`invitation.sent`](requests-and-invitations.md#invitation-sent) | Somebody was invited to an account | [`invitation`](payload-invitation.md) | no |
-| [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) | An invitation was accepted | [`invitation`](payload-invitation.md) | no |
-| [`invitation.withdrawn`](requests-and-invitations.md#invitation-withdrawn) | An invitation was withdrawn | [`invitation`](payload-invitation.md) | no |
-| [`territory.assigned`](territories.md#territory-assigned) | A sales partner got a territory | [`territory`](payload-territory.md) | no |
-| [`territory.unassigned`](territories.md#territory-unassigned) | A territory was taken from a sales partner | [`territory`](payload-territory.md) | no |
-| [`product.saved`](catalog.md#product-saved) | A product was saved | [`product`](payload-product.md) | no |
-| [`product.deleted`](catalog.md#product-deleted) | A product was deleted | [`product`](payload-product.md) | no |
-| [`materials.import_finished`](materials.md#materials-import-finished) | A parts import finished | [`part-source`](payload-part-source.md) | no |
-| [`materials.pushed`](materials.md#materials-pushed) | An order was handed to the ERP | [`checkout-order`](payload-checkout-order.md) | no |
-| [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) | A classic checkout order changed status | [`checkout-order`](payload-checkout-order.md) | no |
-| [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) | A classic checkout order was paid | [`checkout-order`](payload-checkout-order.md) | no |
-| [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed) | A classic checkout payment changed state | [`checkout-order`](payload-checkout-order.md) | no |
-| [`checkout_customer.registered`](classic-checkout.md#checkout-customer-registered) | A customer registered | [`customer`](payload-customer.md) | no |
-| [`machine_access.requested`](purchasing-and-erp-systems.md#machine-access-requested) | An access for a purchasing or ERP system was requested | [`machine-access`](payload-machine-access.md) | no |
-| [`machine_access.decided`](purchasing-and-erp-systems.md#machine-access-decided) | A request for a system access was approved or declined | [`machine-access`](payload-machine-access.md) | no |
-| [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) | A system access got its first secret and can be used | [`machine-access`](payload-machine-access.md) | no |
-| [`machine_access.secret_rotated`](purchasing-and-erp-systems.md#machine-access-secret-rotated) | A system access got a new secret | [`machine-access`](payload-machine-access.md) | no |
-| [`machine_access.revoked`](purchasing-and-erp-systems.md#machine-access-revoked) | A system access was ended | [`machine-access`](payload-machine-access.md) | no |
-| [`recommendation.created`](recommendations.md#recommendation-created) | A recommendation was added | [`chat-recommendation`](payload-chat-recommendation.md) | no |
-| [`recommendation.assigned`](recommendations.md#recommendation-assigned) | A recommendation was handed to somebody | [`chat-recommendation`](payload-chat-recommendation.md) | no |
-| [`recommendation.status_changed`](recommendations.md#recommendation-status-changed) | The status of a recommendation changed | [`chat-recommendation`](payload-chat-recommendation.md) | no |
-| [`webhook.test`](testing.md#webhook-test) | The test event | nothing | no |
+One row per event: what it means, the record it carries (`resource`, linked to its field table), whether the body has `changes` (fields of the record before and after) and `context` (what the event knows besides the record), and whether customers and sales partners can subscribe their own webhooks to it. The event's section says exactly when it fires and when not, what it is good for, every `changes` and `context` key, which other events come with it, and shows an example body.
+
+### [Quotes](quotes.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`quote.requested`](quotes.md#quote-requested) | A quote was raised | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.prices_released`](quotes.md#quote-prices-released) | The prices of a quote were released | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.accepted`](quotes.md#quote-accepted) | A quote was accepted | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.approval_requested`](quotes.md#quote-approval-requested) | An order waits for a colleague's approval | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.approval_decided`](quotes.md#quote-approval-decided) | A colleague approved or declined an order | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.store_approval_requested`](quotes.md#quote-store-approval-requested) | An AI agent's order waits for the store | [`quote`](payload-quote.md) | no | no | yes |
+| [`quote.store_approval_decided`](quotes.md#quote-store-approval-decided) | The store approved or declined an AI agent's order | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.declined`](quotes.md#quote-declined) | The store declined a quote request | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.returned`](quotes.md#quote-returned) | The store returned a quote request for changes | [`quote`](payload-quote.md) | no | yes | yes |
+| [`quote.expired`](quotes.md#quote-expired) | A quote expired | [`quote`](payload-quote.md) | yes | no | yes |
+| [`quote.updated`](quotes.md#quote-updated) | A quote's reference, cost centre, note or prices changed | [`quote`](payload-quote.md) | yes | no | yes |
+| [`quote.deal_stage_changed`](quotes.md#quote-deal-stage-changed) | A sales partner moved its deal to another stage | [`quote`](payload-quote.md) | yes | no | sales partners |
+| [`quote.deal_won`](quotes.md#quote-deal-won) | A sales partner won its deal | [`quote`](payload-quote.md) | yes | no | no |
+| [`quote.deal_lost`](quotes.md#quote-deal-lost) | A sales partner lost its deal | [`quote`](payload-quote.md) | yes | no | no |
+| [`quote.deal_updated`](quotes.md#quote-deal-updated) | A sales partner changed its deal otherwise | [`quote`](payload-quote.md) | yes | no | no |
+
+### [Orders and payments](orders-and-payments.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`order.created`](orders-and-payments.md#order-created) | An order was placed | [`order`](payload-order.md) | no | yes | yes |
+| [`order.status_changed`](orders-and-payments.md#order-status-changed) | An order changed status | [`order`](payload-order.md) | yes | no | yes |
+| [`order.paid`](orders-and-payments.md#order-paid) | An order was paid | [`order`](payload-order.md) | yes | yes | yes |
+| [`payment.status_changed`](orders-and-payments.md#payment-status-changed) | A payment changed status | [`payment`](payload-payment.md) | yes | no | no |
+
+### [Companies and their people](companies-and-their-people.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`company.created`](companies-and-their-people.md#company-created) | A company was added | [`company`](payload-company.md) | no | yes | no |
+| [`company.updated`](companies-and-their-people.md#company-updated) | A company's details changed | [`company`](payload-company.md) | yes | no | no |
+| [`company.status_changed`](companies-and-their-people.md#company-status-changed) | A company was suspended or made active again | [`company`](payload-company.md) | yes | yes | no |
+| [`member.added`](companies-and-their-people.md#member-added) | Somebody was added to a company | [`member`](payload-member.md) | no | yes | no |
+| [`member.changed`](companies-and-their-people.md#member-changed) | A person's role or limits in a company changed | [`member`](payload-member.md) | yes | yes | no |
+| [`member.removed`](companies-and-their-people.md#member-removed) | Somebody was taken out of a company | [`member`](payload-member.md) | no | yes | no |
+
+### [Requests and invitations](requests-and-invitations.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`account_request.created`](requests-and-invitations.md#account-request-created) | Somebody asked for a sales partner or company account | [`account-request`](payload-account-request.md) | no | no | no |
+| [`account_request.decided`](requests-and-invitations.md#account-request-decided) | A request for an account was approved or declined | [`account-request`](payload-account-request.md) | yes | no | no |
+| [`agent_request.created`](requests-and-invitations.md#agent-request-created) | A customer asked to use an AI agent | [`agent-request`](payload-agent-request.md) | no | no | no |
+| [`agent_request.decided`](requests-and-invitations.md#agent-request-decided) | A request to use an AI agent was approved or declined | [`agent-request`](payload-agent-request.md) | yes | yes | no |
+| [`invitation.sent`](requests-and-invitations.md#invitation-sent) | Somebody was invited to an account | [`invitation`](payload-invitation.md) | no | no | no |
+| [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) | An invitation was accepted | [`invitation`](payload-invitation.md) | no | no | no |
+| [`invitation.withdrawn`](requests-and-invitations.md#invitation-withdrawn) | An invitation was withdrawn | [`invitation`](payload-invitation.md) | no | no | no |
+
+### [Territories](territories.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`territory.assigned`](territories.md#territory-assigned) | A sales partner got a territory | [`territory`](payload-territory.md) | no | no | no |
+| [`territory.unassigned`](territories.md#territory-unassigned) | A territory was taken from a sales partner | [`territory`](payload-territory.md) | no | yes | no |
+
+### [Catalog](catalog.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`product.saved`](catalog.md#product-saved) | A product was saved | [`product`](payload-product.md) | no | no | no |
+| [`product.deleted`](catalog.md#product-deleted) | A product was deleted | [`product`](payload-product.md) | no | yes | no |
+
+### [Materials](materials.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`materials.import_finished`](materials.md#materials-import-finished) | A parts import finished | [`part-source`](payload-part-source.md) | no | yes | no |
+| [`materials.pushed`](materials.md#materials-pushed) | An order was handed to the ERP | [`checkout-order`](payload-checkout-order.md) | no | yes | no |
+
+### [Classic checkout](classic-checkout.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) | A classic checkout order changed status | [`checkout-order`](payload-checkout-order.md) | no | yes | no |
+| [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) | A classic checkout order was paid | [`checkout-order`](payload-checkout-order.md) | no | yes | no |
+| [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed) | A classic checkout payment changed state | [`checkout-order`](payload-checkout-order.md) | no | yes | no |
+| [`checkout_customer.registered`](classic-checkout.md#checkout-customer-registered) | A customer registered | [`customer`](payload-customer.md) | no | no | no |
+
+### [Purchasing and ERP systems](purchasing-and-erp-systems.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`machine_access.requested`](purchasing-and-erp-systems.md#machine-access-requested) | An access for a purchasing or ERP system was requested | [`machine-access`](payload-machine-access.md) | no | yes | no |
+| [`machine_access.decided`](purchasing-and-erp-systems.md#machine-access-decided) | A request for a system access was approved or declined | [`machine-access`](payload-machine-access.md) | no | yes | no |
+| [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) | A system access got its first secret and can be used | [`machine-access`](payload-machine-access.md) | no | yes | no |
+| [`machine_access.secret_rotated`](purchasing-and-erp-systems.md#machine-access-secret-rotated) | A system access got a new secret | [`machine-access`](payload-machine-access.md) | no | yes | no |
+| [`machine_access.revoked`](purchasing-and-erp-systems.md#machine-access-revoked) | A system access was ended | [`machine-access`](payload-machine-access.md) | no | yes | no |
+
+### [Recommendations](recommendations.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`recommendation.created`](recommendations.md#recommendation-created) | A recommendation was added | [`chat-recommendation`](payload-chat-recommendation.md) | no | yes | no |
+| [`recommendation.assigned`](recommendations.md#recommendation-assigned) | A recommendation was handed to somebody | [`chat-recommendation`](payload-chat-recommendation.md) | yes | yes | no |
+| [`recommendation.status_changed`](recommendations.md#recommendation-status-changed) | The status of a recommendation changed | [`chat-recommendation`](payload-chat-recommendation.md) | yes | yes | no |
+
+### [Testing](testing.md)
+
+| Event | What it means | Record | `changes` | `context` | Customers may subscribe |
+|---|---|---|---|---|---|
+| [`webhook.test`](testing.md#webhook-test) | The test event | none | no | yes | no |
 
 ## The delivery
 
@@ -78,7 +132,9 @@ Every delivery is one `POST` with a JSON body (`Content-Type: application/json`)
 | `context` | object | What the event knows and the resource does not (a decision note, the limit an order was above). For a deleted resource, `before` holds its last representation. Only when it applies. |
 | `materials` | any | With "Include the order's materials": the order-materials document on order events. Only when it applies. |
 
-`resource` is the resource **exactly as its REST `GET` returns it** at the moment of the event - the field tables are on the payload pages: [`account-request`](payload-account-request.md), [`agent-request`](payload-agent-request.md), [`chat-recommendation`](payload-chat-recommendation.md), [`checkout-order`](payload-checkout-order.md), [`company`](payload-company.md), [`customer`](payload-customer.md), [`invitation`](payload-invitation.md), [`machine-access`](payload-machine-access.md), [`member`](payload-member.md), [`order`](payload-order.md), [`part-source`](payload-part-source.md), [`payment`](payload-payment.md), [`product`](payload-product.md), [`quote`](payload-quote.md), [`territory`](payload-territory.md).
+`resource` is the resource **exactly as its REST `GET` returns it** at the moment of the event - the field tables are on the payload pages: [`account-request`](payload-account-request.md), [`agent-request`](payload-agent-request.md), [`chat-recommendation`](payload-chat-recommendation.md), [`checkout-order`](payload-checkout-order.md), [`company`](payload-company.md), [`customer`](payload-customer.md), [`invitation`](payload-invitation.md), [`machine-access`](payload-machine-access.md), [`member`](payload-member.md), [`order`](payload-order.md), [`part-source`](payload-part-source.md), [`payment`](payload-payment.md), [`product`](payload-product.md), [`quote`](payload-quote.md), [`territory`](payload-territory.md). The commerce resources (quotes, orders, payments, companies and their people, requests, invitations, territories, system accesses, classic checkout orders) are the [commerce API](../../com_configbox_commerce_api.md#the-resources)'s camelCase representations; products, part sources, customer accounts and recommendations are records of the [entity API](../../com_configbox_entity_api.md#2-the-endpoints), whose field names are the database's snake_case columns and whose times are `YYYY-MM-DD HH:MM:SS`.
+
+When a record was deleted (`member.removed`, `territory.unassigned`, `product.deleted`), `resource` is `null` and `context.before` holds the record as it was.
 
 ### Headers
 
@@ -178,9 +234,13 @@ def cbx_webhook():
 
 Answer with any `2xx` status, quickly - do the work after answering. Anything else (another status, a timeout, no connection) is a failed attempt, retried after 1 minute, 5 minutes, 30 minutes, 2 hours, 12 hours, 24 hours. After that the delivery is given up; it stays in the delivery log, where it can be sent again by hand. A webhook whose deliveries fail 10 times in a row is paused, and the store is told.
 
-A delivery can arrive more than once (a retry after your answer got lost) and events can arrive out of order. Key your handling on the envelope's `id`, which is the same for every attempt of one event, and compare `occurredAt` or the resource's `updatedAt` before overwriting newer data with older.
+A delivery can arrive more than once (a retry after your answer got lost) and events can arrive out of order. Key your handling on the envelope's `id`, which is the same for every attempt of one event, and compare `occurredAt` or the resource's `updatedAt` before overwriting newer data with older. One action often sends several events (a payment that settles an order sends `payment.status_changed`, `order.paid` and `order.status_changed`); each event's section names the ones that come with it, so subscribe to the one you act on.
 
-Webhooks are sent immediately when the event happens, or - set to *queued* - by the delivery pass, which the maintenance job runs and `configbox:webhooks:deliver` runs from cron ([CLI](../cli/webhooks-deliver.md)).
+Webhooks are sent immediately when the event happens, or - set to *queued* - by the delivery pass, which the maintenance job runs and `configbox:webhooks:deliver` runs from cron ([CLI](../cli/webhooks-deliver.md)). An event raised inside a database transaction is sent once the transaction is committed, and not at all when it is rolled back.
+
+### Licence
+
+Webhooks are part of the add-on AI agents, procurement and API (`ai`). `territory.*` also needs Sales partner portal (`portal`); `materials.*` also needs Bill of materials (`bom`). Without it the event is not sent at all - no delivery is made; the subscriptions are kept.
 
 ## Payload formats
 
@@ -192,11 +252,11 @@ The store's own webhooks have a **format** (`payload_format`):
 | `acp` | For AI agent platforms speaking the Agentic Commerce Protocol: only orders placed through an ACP checkout session, as `{"type": "order_create" or "order_update", "data": <ACP order>}`, signed with `Merchant-Signature: t=<unix>,v1=<hex HMAC-SHA256>` (same computation as above, with the key the platform gave the store), plus `Request-Id` and `Timestamp`. `order.created` becomes `order_create`; `order.status_changed`, `order.paid` and a refund (`payment.status_changed`) become `order_update`. |
 | `ucp` | For platforms speaking the Universal Commerce Protocol: only orders placed through a UCP checkout session, the full UCP order as the body, with `Webhook-Id`, `Webhook-Timestamp`, `UCP-Agent` (the store's profile) and an RFC 9421 HTTP message signature made with the store's UCP signing key (its public key is in the store's UCP profile). |
 
-Every other event is skipped for an `acp` or `ucp` webhook. A store webhook can also attach the order's materials (`materials` in the envelope) to classic-checkout order events.
+Every other event is skipped for an `acp` or `ucp` webhook. A store webhook can also attach the order's materials (`materials` in the envelope) to the events that carry a classic checkout order (`checkout-order`): [`materials.pushed`](materials.md#materials-pushed), [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed), [`checkout_order.paid`](classic-checkout.md#checkout-order-paid), [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed).
 
 ## Customers' and sales partners' own webhooks
 
-A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API (`/v1/my/webhooks`, scope `account:write`), up to 5 by default (the store can allow up to 50). They choose from **15 events** about their own quotes and orders (the column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:
+A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API (`/v1/my/webhooks`, scope `account:write`), up to 5 by default (the store can allow up to 50). They choose from **15 events** about their own quotes and orders (the last column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:
 
 - The address must be `https` on the public internet; it is checked on every attempt and the certificate is always verified.
 - Only the signed body and the standard headers are sent - no extra headers, no materials, always the `cbx` format.
@@ -205,4 +265,8 @@ A customer or a sales partner's person can set up webhooks of their own in the c
 
 ## The test event
 
-`webhook.test` carries no resource; its `context.message` says it is a test. Send it from the webhook's page, through the REST API, or with `configbox:webhooks:deliver --test=<id>`, to check that your endpoint is reachable and your signature check works.
+`webhook.test` carries no resource; its `context.message` says it is a test. Send it from the webhook's page or with `configbox:webhooks:deliver --test=<id>` (a customer's own webhook: from the customer area or `POST /cbx-api/v1/my/webhooks/{id}/test`), to check that your endpoint is reachable and your signature check works. See [its section](testing.md#webhook-test).
+
+## Your store's own events
+
+This reference lists the events CBX itself sends. A store's customization can add events of its own: an observer of `onConfigboxGetWebhookEvents(array &$events)` adds an entry per key - `group`, `label`, `carries` (when it fires) and `resource` (a resource type of the commerce or the entity API, or `null`) - and the store's code fires it with `ConfigboxWebhookEvents::emit(<key>, <id>, <changes>, <context>)`. An added event is offered on the webhook form, accepted by the REST API and listed in the `webhooks` section of the store's own OpenAPI document (`/cbx-api/v1/openapi.json`) - those are where a store's own events are documented, since they differ per store. How to write the observer: [events and observers](../../../customization/com_configbox_events_and_observers.md#webhook-events).

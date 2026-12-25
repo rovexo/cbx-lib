@@ -48,6 +48,9 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 				.on('change.producttransfer', '.view-adminproducttransfer .cb-pt-file-input', () => module.refreshFileSelection())
 				.on('click.producttransfer', '.view-adminproducttransfer .trigger-pt-check', () => module.checkPackage())
 				.on('click.producttransfer', '.view-adminproducttransfer .trigger-pt-start', () => module.startImport())
+				.on('click.producttransfer', '.view-adminproducttransfer .trigger-pt-open-builder', function() {
+					cbrequire(['configbox/adminassistant'], (assistant) => assistant.openBuilder(cbj(this), cbj(this).data('product-id')));
+				})
 				.on('click.producttransfer', '.view-adminproducttransfer .trigger-pt-cancel', () => module.resetImport())
 				.on('change.producttransfer', '.view-adminproducttransfer .cb-pt-ack', () => module.refreshStartButton())
 				.on('change.producttransfer', '.view-adminproducttransfer .trigger-pt-reassign', () => module.toggleReassign());
@@ -313,6 +316,8 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 			payload.append('task', 'checkPackage');
 			payload.append('output_mode', 'view_only');
 			payload.append('mode', module.getMode());
+			module.isHidden = cbj('.view-adminproducttransfer .cb-pt-is-hidden').prop('checked') === true;
+			payload.append('is_hidden', module.isHidden ? 1 : 0);
 
 			cbj.ajax({
 				url: server.endpointUrl(CONTROLLER, 'checkPackage'),
@@ -555,6 +560,9 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 			});
 		},
 
+		/** Whether the products stay hidden until they are released in the builder. As it was when the package was checked. */
+		isHidden: false,
+
 		/** Whether the operator asked for clashing records to be renumbered. Survives a re-check. */
 		reassignConflictingIds: false,
 
@@ -579,6 +587,7 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 				upload_token: review.data('uploadToken'),
 				package_name: review.data('packageName'),
 				mode: review.data('mode'),
+				is_hidden: module.isHidden ? 1 : 0,
 				reassign_conflicting_ids: module.reassignConflictingIds ? 1 : 0
 			}).then((response) => {
 
@@ -609,6 +618,7 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 				package_name: review.data('packageName'),
 				mode: review.data('mode'),
 				acknowledged: acknowledged,
+				is_hidden: module.isHidden ? 1 : 0,
 				reassign_conflicting_ids: module.reassignConflictingIds ? 1 : 0
 			}).then(
 				(response) => {
@@ -657,7 +667,7 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 
 					const payload = response.data || {};
 
-					module.paintResults(payload.results || []);
+					module.paintResults(payload.results || [], payload.isHidden === true);
 
 					return {
 						doneCount: payload.done || 0,
@@ -707,7 +717,7 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 		 * Re-rendered from the server's list each poll rather than appended to, so a retried step
 		 * cannot list the same product twice.
 		 */
-		paintResults: function(results) {
+		paintResults: function(results, isHidden) {
 
 			const list = cbj('.view-adminproducttransfer .cb-pt-steps').empty();
 
@@ -722,7 +732,18 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 					line += ' (' + prunedCount + ' record(s) removed)';
 				}
 
-				list.append(cbj('<li>', {'class': 'cb-pt-step-done'}).text(line));
+				const item = cbj('<li>', {'class': 'cb-pt-step-done'}).text(line);
+
+				// No tax class came with the product: the store's default one, or the warning that the site has none
+				if (result.taxNote) {
+					item.append(cbj('<div>', {'class': `small cb-pt-step-tax ${result.taxState === 'none' ? 'text-danger' : 'text-body-secondary'}`, 'data-tax-state': result.taxState ?? ''}).text(result.taxNote));
+				}
+
+				if (isHidden) {
+					item.append(' ', cbj('<button>', {'type': 'button', 'class': 'btn btn-sm btn-outline-secondary trigger-pt-open-builder', 'data-product-id': result.productId}).text(list.data('text-open-builder')));
+				}
+
+				list.append(item);
 
 			});
 

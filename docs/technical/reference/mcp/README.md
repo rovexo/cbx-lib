@@ -163,6 +163,7 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `customer` | Customer | `customers` | yes |
 | `customer-group` | Customer group | `store` | yes |
 | `deal-stage` | Deal stage | `orders` | no |
+| `eu-vat-rate` | EU VAT rate | `store` | yes |
 | `example` | Product example | `catalog` | yes |
 | `materials-change` | Materials change | `materials` | no |
 | `materials-group` | Materials group | `materials` | yes |
@@ -204,9 +205,12 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `settings` | Store setting | `store` | yes |
 | `shipper` | Shipper | `store` | yes |
 | `shipping-method` | Shipping method | `store` | yes |
+| `staff-activity` | Staff activity | `catalog` | no |
 | `state` | State | `store` | yes |
 | `store` | Store identity | `store` | yes |
 | `tax-class` | Tax class | `store` | yes |
+| `tax-exemption` | Tax exemption | `customers` | yes |
+| `tracking-event` | Tracking event | `catalog` | no |
 | `webhook` | Webhook | `store` | yes |
 | `webhook-delivery` | Webhook delivery | `store` | no |
 | `zone` | Zone | `store` | yes |

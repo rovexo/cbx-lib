@@ -40,7 +40,8 @@ Product            "Shirt Configurator"
   and its price (or weight, or an input's min/max bound) becomes computed instead of static.
   → [Pricing & calculations](../pricing/README.md)
 - **Visual preview** — per product you choose none or **Composite Image** (2D: a base image plus
-  one overlay layer per selected answer). → [Set up the visual preview](set-up-the-visual-preview.md)
+  one overlay layer per selected answer), → [Set up the visual preview](set-up-the-visual-preview.md),
+  or **Generated image** (from CBX 4.1.0: a program draws it, 3D too). → [Show generated images and 3D models](show-generated-images.md)
 - **Detail panes** — the tabbed info blocks on the product's detail page (specs, delivery info…).
 - **Product Lists** — the catalogs on your storefront; a product appears in the lists you tick on
   its form. → [Manage product lists](manage-product-lists.md)
@@ -51,7 +52,7 @@ The storefront side of everything above: a product list → a product detail pag
 configurator, stepping through your pages with a live price summary, a live preview, questions
 appearing and disappearing per your rules — then add-to-cart and checkout.
 
-![A product list on the storefront](./img/storefront-listing.jpeg)
+![A product list on the storefront](./img/storefront-listing.webp)
 
 ## The build workflow (and the reading order)
 

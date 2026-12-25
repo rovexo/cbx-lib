@@ -29,7 +29,7 @@ within the limits you set - and it stays when people come and go.
 3. Depending on the shop, the access is ready at once or after the shop approved it (you get an
    e-mail).
 
-![Asking for an access](./img/system-request-form.jpeg)
+![Asking for an access](./img/system-request-form.webp)
 
 Only an **administrator** of the company account can set systems up.
 
@@ -40,7 +40,7 @@ the token URL, the client ID, the scope, the MCP and REST addresses, and with Pu
 and the identity or user name. Each has a **Copy** button. **Check the setup** goes through everything
 a call needs and says what is missing.
 
-![The access with its check](./img/system-checked.jpeg)
+![The access with its check](./img/system-checked.webp)
 
 ### With PunchOut, the order comes back by itself
 
@@ -65,7 +65,7 @@ shop your **ANID**; there are no own credentials to enter.
 
 Under **How the system signs in** you choose what your system supports:
 
-![How the system signs in](./img/system-signin.jpeg)
+![How the system signs in](./img/system-signin.webp)
 
 | Method | For |
 |---|---|
@@ -81,7 +81,7 @@ Next to **New secret** you choose what happens to the old one: it stops at once 
 keeps working for 1 hour, 1 day, 3 days or 7 days while you change your system. The page then says
 until when the old one works. The same for the PunchOut secret.
 
-![Choosing how long the old secret works](./img/system-overlap.jpeg)
+![Choosing how long the old secret works](./img/system-overlap.webp)
 
 ## Limits, addresses, and what it did
 
@@ -92,6 +92,6 @@ until when the old one works. The same for the PunchOut secret.
 - The system is listed on your company tab as a **System**, with its limits and a **Manage** link.
 - The shop's agent activity log records what it does, under the access's name.
 
-![The system on the company tab](./img/system-company-systems.jpeg)
+![The system on the company tab](./img/system-company-systems.webp)
 
 **End access** stops it at once; its quotes and orders stay.

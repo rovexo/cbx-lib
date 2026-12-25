@@ -2,42 +2,48 @@
 
 # Webhook payload: `product`
 
-What `resource` holds in the events about a product - the `product` record as `GET /v1/product/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a product - the `product` record as `GET /cbx-api/v1/product/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/product/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints).
+
+This is a record of the entity API, not a commerce representation: its field names are the database columns (snake_case, unlike the camelCase of the commerce resources), and its times are `YYYY-MM-DD HH:MM:SS`, not ISO 8601.
 
 Shape of one product record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.
 
-Events that carry it:
+## Events that carry it
 
-- [`product.saved`](catalog.md#product-saved) - A product was saved
-- [`product.deleted`](catalog.md#product-deleted) - A product was deleted
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`product.saved`](catalog.md#product-saved) | A product was saved | - | - |
+| [`product.deleted`](catalog.md#product-deleted) | A product was deleted | - | `before` |
 
 ## Fields
 
 | Field | Type | Always present | Description |
 |---|---|---|---|
-| `ai_agent_advice` | string | yes | AI assistant advice — Free-text guidance for an AI assistant configuring this product, surfaced in the storefront MCP tools as `aiAdvice`. For what is specific to THIS product and not derivable from its questions and rules - a sensible order to ask in, which answers usually decide the rest, a constraint the rules cannot express, vocabulary a customer is likely to use. Empty for most products; the generic advice about how a configurator behaves is already given to assistants. |
+| `ai_agent_advice` | string or null | yes | AI assistant advice — Free-text guidance for an AI assistant configuring this product, surfaced in the storefront MCP tools as `aiAdvice`. For what is specific to THIS product and not derivable from its questions and rules - a sensible order to ask in, which answers usually decide the rest, a constraint the rules cannot express, vocabulary a customer is likely to use. Empty for most products; the generic advice about how a configurator behaves is already given to assistants. |
 | `baseprice` | number | yes | Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `baseprice_overrides` | string | yes | Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `[]` |
 | `baseprice_recurring` | number | yes | Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `baseprice_recurring_overrides` | string | yes | Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `[]` |
 | `baseweight` | number | yes | Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `bom_revision` | integer | yes | Materials list revision — Read-only. Incremented by every change to the product's rows, groups or references; frozen onto order lines. default `0` |
-| `bom_status` | string | yes | Materials list status — `draft` (the list is being built and is not frozen onto orders) or `active` (every order line of this product gets its resolved materials). one of `active`, `draft`; default `draft` |
+| `bom_status` | string | yes | Materials list status — `draft` (the list is being built and is not frozen onto orders) or `active` (every order line of this product gets its resolved materials). one of `""`, `active`, `draft`; default `draft` |
 | `brand` | string or null | yes | Brand — Brand or manufacturer name. |
-| `configuration_code_pattern` | string | yes | Configuration code pattern — A pattern with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line. default `` |
-| `custom_price_text` | string | yes | Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `custom_price_text_recurring` | string | yes | Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `description` | string | yes | Description — Rich text shown on the product's own page. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `configuration_code_generator` | string | yes | Configuration code generator — What makes the product's configuration code: `none`, `pattern` (from `configuration_code_pattern`), `automatic` (the product's SKU and the chosen answers' SKUs, joined by `csetting_automatic_separator`) or the key of a generator this store added in its customization folder. Its settings are written as fields `csetting_<generator>_<setting>`. Giving a product without a generator its first pattern sets `pattern`. default `none` |
+| `configuration_code_pattern` | string | yes | Configuration code pattern — For the generator `pattern`: a text with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. default `` |
+| `custom_price_text` | string or null | yes | Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `custom_price_text_recurring` | string or null | yes | Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `description` | string or null | yes | Description — Rich text shown on the product's own page. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `dispatch_time` | integer or null | yes | Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `0` |
 | `eclass_code` | string or null | yes | ECLASS code — Classification code in the ECLASS standard, e.g. 21-01-04-90. |
-| `enable_reviews` | string | yes | Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
+| `enable_reviews` | string | yes | Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `0`, `1`, `2`; default `2` |
 | `external_reviews_id` | string | yes | External reviews id — Identifier used by a third-party review provider to match this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `gallery_ratio` | string | yes | Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `1-1`, `16-9`, `3-2`, `4-3`; default `4-3` |
+| `gallery_ratio` | string | yes | Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `1-1`, `16-9`, `3-2`, `4-3`; default `4-3` |
 | `gtin` | string or null | yes | GTIN — Global Trade Item Number (EAN/UPC), 8 to 14 digits. Published in the catalogue and in the product page's structured data. |
 | `id` | integer | yes | ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. default `0` |
-| `label` | string | yes | URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `label` | string or null | yes | URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `layoutname` | string or null | yes | Layout — Template override used to render this product's configurator. Empty uses the store default. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `default` |
-| `longdescription` | string | yes | Long description — Secondary rich text for a product detail pane. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `longdescription` | string or null | yes | Long description — Secondary rich text for a product detail pane. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `made_to_spec` | integer | yes | Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
 | `mpn` | string or null | yes | Manufacturer part number — The manufacturer's own part number, where it differs from the SKU. |
 | `order_unit` | string or null | yes | Order unit — Unit of measure as a UN/ECE Recommendation 20 code (C62 = piece). Empty means piece. |
 | `page_layout` | object | yes | A preset by name, or "custom" with the arrangement per screen size. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `` |
@@ -45,45 +51,45 @@ Events that carry it:
 | `page_layout.desktop` | object | no | Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes. |
 | `page_layout.desktop.left` | integer | no | Width of the left column in the 12-column grid; the right column takes the rest. at least 3; at most 9 |
 | `page_layout.desktop.blocks` | array of object | no | Each block once; the order is the order within its place. |
-| `page_layout.desktop.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.desktop.blocks[].block` | string | yes | visualization: the product picture; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
 | `page_layout.desktop.blocks[].place` | string | yes | top: full width above the columns; left or right: a column. one of `top`, `left`, `right` |
 | `page_layout.desktop.blocks[].visible` | boolean | yes | Whether the block shows at this size. Always true for the configurator. |
 | `page_layout.tablet` | object | no | Desktop (from 992 px) or tablet (768-991 px): the width of the left column and where each block goes. |
 | `page_layout.tablet.left` | integer | no | Width of the left column in the 12-column grid; the right column takes the rest. at least 3; at most 9 |
 | `page_layout.tablet.blocks` | array of object | no | Each block once; the order is the order within its place. |
-| `page_layout.tablet.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.tablet.blocks[].block` | string | yes | visualization: the product picture; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
 | `page_layout.tablet.blocks[].place` | string | yes | top: full width above the columns; left or right: a column. one of `top`, `left`, `right` |
 | `page_layout.tablet.blocks[].visible` | boolean | yes | Whether the block shows at this size. Always true for the configurator. |
 | `page_layout.phone` | object | no | A phone (below 768 px) is one column: the order and what shows. |
 | `page_layout.phone.blocks` | array of object | no | Each block once, top to bottom. |
-| `page_layout.phone.blocks[].block` | string | yes | visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
+| `page_layout.phone.blocks[].block` | string | yes | visualization: the product picture; overview: the selections and prices; configurator: the questions. one of `visualization`, `overview`, `configurator` |
 | `page_layout.phone.blocks[].visible` | boolean | yes | Whether the block shows on a phone. Always true for the configurator. |
-| `page_nav_block_on_missing_selections` | string | yes | Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
-| `page_nav_cart_button_last_page_only` | string | yes | Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `0`, `1`, `2`; default `2` |
-| `page_nav_show_buttons` | string | yes | Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. one of `0`, `1`, `2`; default `2` |
-| `page_nav_show_tabs` | string | yes | Show page navigation using tabs — Choose yes to show page tabs above the page questions. one of `0`, `1`, `2`; default `2` |
+| `page_nav_block_on_missing_selections` | string | yes | Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `0`, `1`, `2`; default `2` |
+| `page_nav_cart_button_last_page_only` | string | yes | Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `0`, `1`, `2`; default `2` |
+| `page_nav_show_buttons` | string | yes | Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. one of `""`, `0`, `1`, `2`; default `2` |
+| `page_nav_show_tabs` | string | yes | Show page navigation using tabs — Choose yes to show page tabs above the page questions. one of `""`, `0`, `1`, `2`; default `2` |
 | `partner_commission_percent` | number or null | yes | Sales partner commission — Commission a sales partner earns on this product, as a percentage of its net value. Empty = the partner's or the store's percentage applies. A sales-partner-product row wins over this. |
 | `partner_overage_percent` | number or null | yes | Sales partner overage share — The share of the overage (what a partner sells for above the store's price) a sales partner keeps on this product, as a percentage. Empty = the partner's or the store's percentage applies. |
-| `pm_recurring_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`, `3`; default `3` |
-| `pm_recurring_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the recurring prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_prices` | string | yes | Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_questions` | string | yes | Show questions — Whether the overview of the recurring prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_recurring_show_taxes` | string | yes | Show taxes — Whether the overview of the recurring prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`, `3`; default `3` |
-| `pm_regular_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_prices` | string | yes | Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_questions` | string | yes | Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_regular_show_taxes` | string | yes | Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_show_delivery_options` | string | yes | Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_show_net_in_b2c` | string | yes | Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_show_payment_options` | string | yes | Show payment option — Whether the price overview shows the payment line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `0`, `1`, `2`; default `2` |
-| `pm_show_regular_first` | string | yes | Overview shown first — Which of the two selection overviews (one-off and recurring prices) comes first on configurator pages: 1 one-off, 0 recurring, 2 the shop-wide setting. Only relevant when `use_recurring_pricing` is set. one of `0`, `1`, `2`; default `2` |
-| `pricelabel` | string | yes | Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `pricelabel_recurring` | string | yes | Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `pm_recurring_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`, `3`; default `3` |
+| `pm_recurring_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the recurring prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_prices` | string | yes | Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_questions` | string | yes | Show questions — Whether the overview of the recurring prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_recurring_show_taxes` | string | yes | Show taxes — Whether the overview of the recurring prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_expand_categories` | string | yes | Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`, `3`; default `3` |
+| `pm_regular_show_categories` | string | yes | Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_show_overview` | string | yes | Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_show_prices` | string | yes | Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_show_questionprices` | string | yes | Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_show_questions` | string | yes | Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_regular_show_taxes` | string | yes | Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_show_delivery_options` | string | yes | Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_show_net_in_b2c` | string | yes | Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_show_payment_options` | string | yes | Show payment option — Whether the price overview shows the payment line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name. one of `""`, `0`, `1`, `2`; default `2` |
+| `pm_show_regular_first` | string | yes | Overview shown first — Which of the two selection overviews (one-off and recurring prices) comes first on configurator pages: 1 one-off, 0 recurring, 2 the shop-wide setting. Only relevant when `use_recurring_pricing` is set. one of `""`, `0`, `1`, `2`; default `2` |
+| `pricelabel` | string or null | yes | Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `pricelabel_recurring` | string or null | yes | Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `prod_image` | string | yes | Product image — Image shown in product lists and on the product page. Unrelated to the configurator visualisation - that uses `visualization_base_image`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `prod_image_href` | string | yes | Derived; URL of `prod_image`, '' when unset |
 | `prod_image_path` | string | yes | Derived; filesystem path of `prod_image`, '' when unset |
@@ -91,16 +97,16 @@ Events that carry it:
 | `product_custom_2` | string | yes | Custom field 2 — Free-text slot for integrations. Readable as `product_custom_2`. default `` |
 | `product_custom_3` | string | yes | Custom field 3 — Free-text slot for integrations. Readable as `product_custom_3`. default `` |
 | `product_custom_4` | string | yes | Custom field 4 — Free-text slot for integrations. Readable as `product_custom_4`. default `` |
-| `product_custom_5` | string | yes | Custom Field 5 — You can access this field with the key product_custom_5 |
-| `product_custom_6` | string | yes | Custom Field 6 — You can access this field with the key product_custom_6 |
+| `product_custom_5` | string or null | yes | Custom Field 5 — You can access this field with the key product_custom_5 |
+| `product_custom_6` | string or null | yes | Custom Field 6 — You can access this field with the key product_custom_6 |
 | `product_detail_panes_in_configurator_steps` | string | yes | Show product detail panes in configurator pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `0` |
 | `product_detail_panes_in_product_pages` | string | yes | Show product detail panes in product pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
-| `product_detail_panes_method` | string | yes | Product panes display method — Choose the way the product detail panes should be displayed. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `tabs`; default `tabs` |
-| `product_details_page_type` | string | yes | Details page — Which kind of product detail page is rendered before the configurator, if any. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `cms_page`, `configbox_page`, `none`; default `none` |
-| `product_details_url` | string | yes | Details URL — External URL used when the details page type points elsewhere. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
-| `product_list_ids` | array of string | yes | In which product lists do you want to show this product? — Manage product lists in the menu to the left. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `product_detail_panes_method` | string | yes | Product panes display method — Choose the way the product detail panes should be displayed. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `tabs`; default `tabs` |
+| `product_details_page_type` | string | yes | Details page — Which kind of product detail page is rendered before the configurator, if any. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. one of `""`, `cms_page`, `configbox_page`, `none`; default `none` |
+| `product_details_url` | string or null | yes | Details URL — External URL used when the details page type points elsewhere. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `product_list_ids` | array of integer | yes | In which product lists do you want to show this product? — Manage product lists in the menu to the left. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `published` | string | yes | Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
-| `recurring_interval` | string | yes | Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
+| `recurring_interval` | string or null | yes | Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `show_buy_as_shown` | string | yes | Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
 | `show_buy_button` | string | yes | Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `1` |
 | `show_product_details_button` | string | yes | Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `0` |
@@ -110,61 +116,72 @@ Events that carry it:
 | `taxclass_recurring_id` | integer or null | yes | Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `taxclass_recurring_id_display_value` | string or null | yes | Display name of the tax-class record that `taxclass_recurring_id` points at. Read-only and joined; NULL when the reference is unset. Write `taxclass_recurring_id` (the id), never this. |
 | `title` | string | yes | Title — The product name as customers read it, in listings, the configurator and summaries. |
+| `tracking_category` | string or null | yes | Tracking category — Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds. default `` |
+| `tracking_google_category` | string or null | yes | Google product category — Numeric ID of the Google product taxonomy. default `` |
+| `tracking_group_id` | string or null | yes | Item group ID — `item_group_id` in the Google and Meta catalogues. default `` |
+| `tracking_item_id` | string or null | yes | Tracking ID — `item_id` in GA4, `id` in the Google and Meta catalogues, `product_id` at Pinterest. 1-50 characters `A-Z a-z 0-9 - _`, unique. Generated from the title when empty. default `` |
+| `tracking_item_name` | string or null | yes | Tracking name — `item_name` in GA4. Taken from the title once, then independent of it. default `` |
+| `tracking_linkedin_id` | string or null | yes | LinkedIn conversion ID — ID of a LinkedIn conversion rule for this product. default `` |
 | `unspsc_code` | string or null | yes | UNSPSC code — Classification code in the UNSPSC standard, eight digits. |
 | `use_recurring_pricing` | string | yes | Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. default `0` |
 | `visualization_base_image` | string | yes | Base image — Bottom layer of a `composite` visualisation, over which the selected answers' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`. |
 | `visualization_base_image_href` | string | yes | Derived; URL of `visualization_base_image`, '' when unset |
 | `visualization_base_image_path` | string | yes | Derived; filesystem path of `visualization_base_image`, '' when unset |
-| `visualization_type` | string | yes | Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`. one of `composite`, `none`; default `none` |
+| `visualization_renderer` | string | yes | Visualization renderer — For the visualization type `generated`: what makes the image of the selections. `store` takes the renderer of the settings; `endpoint` posts the selections to a web address and shows what comes back; any other value is the key of a renderer this store added in its customization folder. A renderer's settings are written as fields `vsetting_<renderer>_<setting>`, for `endpoint`: `vsetting_endpoint_url`, `vsetting_endpoint_secret`, `vsetting_endpoint_authorization` and `vsetting_endpoint_timeout`. default `store` |
+| `visualization_type` | string | yes | Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections. one of `""`, `composite`, `generated`, `none`; default `none` |
 | `was_price` | number | yes | Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 | `was_price_recurring` | number | yes | Recurring reference price — Struck-through recurring price. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it. |
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`product.saved`](catalog.md#product-saved), with made-up but consistent values:
 
 ```json
 {
     "event": "product.saved",
-    "id": "product.saved:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "product.saved:7:1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "product",
-    "resourceId": 42,
+    "resourceId": 7,
     "resource": {
-        "ai_agent_advice": "ai_agent_advice",
-        "baseprice": 12.5,
+        "ai_agent_advice": "",
+        "baseprice": 1400,
         "baseprice_overrides": "[]",
-        "baseprice_recurring": 12.5,
+        "baseprice_recurring": 0,
         "baseprice_recurring_overrides": "[]",
-        "baseweight": 12.5,
-        "bom_revision": "0",
-        "bom_status": "draft",
-        "brand": "brand",
+        "baseweight": 38.5,
+        "bom_revision": 12,
+        "bom_status": "active",
+        "brand": "Example Works",
+        "configuration_code_generator": "none",
         "configuration_code_pattern": "",
-        "custom_price_text": "custom_price_text",
-        "custom_price_text_recurring": "custom_price_text_recurring",
-        "description": "description",
-        "dispatch_time": "0",
-        "eclass_code": "eclass_code",
+        "custom_price_text": "",
+        "custom_price_text_recurring": "",
+        "description": "A sturdy workbench, built to your measurements.",
+        "dispatch_time": 10,
+        "eclass_code": "",
         "enable_reviews": "2",
-        "external_reviews_id": "external_reviews_id",
+        "external_reviews_id": "",
         "gallery_ratio": "4-3",
-        "gtin": "gtin",
-        "id": "0",
-        "label": "label",
+        "gtin": "9001234567897",
+        "id": 7,
+        "label": "workbench",
         "layoutname": "default",
-        "longdescription": "longdescription",
-        "mpn": "mpn",
-        "order_unit": "order_unit",
-        "page_layout": "",
+        "longdescription": "<p>Steel or wooden frame, three surfaces, drawers on request.</p>",
+        "made_to_spec": 1,
+        "mpn": "EW-WB-1400",
+        "order_unit": "piece",
+        "page_layout": {
+            "preset": "default"
+        },
         "page_nav_block_on_missing_selections": "2",
         "page_nav_cart_button_last_page_only": "2",
         "page_nav_show_buttons": "2",
         "page_nav_show_tabs": "2",
-        "partner_commission_percent": 12.5,
-        "partner_overage_percent": 12.5,
+        "partner_commission_percent": null,
+        "partner_overage_percent": null,
         "pm_recurring_expand_categories": "3",
         "pm_recurring_show_categories": "2",
         "pm_recurring_show_overview": "2",
@@ -183,44 +200,51 @@ A whole delivery body with this resource (illustrative - built from the schema; 
         "pm_show_net_in_b2c": "2",
         "pm_show_payment_options": "2",
         "pm_show_regular_first": "2",
-        "pricelabel": "pricelabel",
-        "pricelabel_recurring": "pricelabel_recurring",
-        "prod_image": "prod_image",
-        "prod_image_href": "prod_image_href",
-        "prod_image_path": "prod_image_path",
+        "pricelabel": "Price",
+        "pricelabel_recurring": "",
+        "prod_image": "",
+        "prod_image_href": "",
+        "prod_image_path": "",
         "product_custom_1": "",
         "product_custom_2": "",
         "product_custom_3": "",
         "product_custom_4": "",
-        "product_custom_5": "product_custom_5",
-        "product_custom_6": "product_custom_6",
+        "product_custom_5": "",
+        "product_custom_6": "",
         "product_detail_panes_in_configurator_steps": "0",
         "product_detail_panes_in_product_pages": "1",
         "product_detail_panes_method": "tabs",
         "product_details_page_type": "none",
-        "product_details_url": "https://shop.example.com/example",
+        "product_details_url": "https://shop.example.com/en/workbench",
         "product_list_ids": [
-            "product_list_ids"
+            2
         ],
         "published": "1",
-        "recurring_interval": "recurring_interval",
+        "recurring_interval": "",
         "show_buy_as_shown": "1",
         "show_buy_button": "1",
         "show_product_details_button": "0",
-        "sku": "sku",
-        "taxclass_id": 42,
-        "taxclass_id_display_value": "taxclass_id_display_value",
-        "taxclass_recurring_id": 42,
-        "taxclass_recurring_id_display_value": "taxclass_recurring_id_display_value",
-        "title": "title",
-        "unspsc_code": "unspsc_code",
+        "sku": "WB-1400",
+        "taxclass_id": 1,
+        "taxclass_id_display_value": "Standard rate",
+        "taxclass_recurring_id": 1,
+        "taxclass_recurring_id_display_value": "Standard rate",
+        "title": "Workbench",
+        "tracking_category": "",
+        "tracking_google_category": "",
+        "tracking_group_id": "",
+        "tracking_item_id": "",
+        "tracking_item_name": "",
+        "tracking_linkedin_id": "",
+        "unspsc_code": "",
         "use_recurring_pricing": "0",
-        "visualization_base_image": "visualization_base_image",
-        "visualization_base_image_href": "visualization_base_image_href",
-        "visualization_base_image_path": "visualization_base_image_path",
+        "visualization_base_image": "",
+        "visualization_base_image_href": "",
+        "visualization_base_image_path": "",
+        "visualization_renderer": "store",
         "visualization_type": "none",
-        "was_price": 12.5,
-        "was_price_recurring": 12.5
+        "was_price": 0,
+        "was_price_recurring": 0
     }
 }
 ```

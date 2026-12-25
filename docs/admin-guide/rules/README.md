@@ -36,6 +36,8 @@ answer form.
   is *Oak*"). The everyday case.
 - **Results of calculations** — a computed number crosses a threshold ("Result of *Total span* is
   above 4") — this is how rules react to dimensions, weights and totals.
+- **Days between two dates** — how many days lie between two calendar questions, or between today and one
+  ("Days from *Delivery* to *Pick-up* is or above 14").
 - **Customer** — who is configuring: the customer's group itself ("Customer group is *Trade
   partners*" or "is not", the group picked from a dropdown) or one of the group's custom fields
   ("customer-group field *is_trade* is 1") — for trade-only options and segment-specific behavior.

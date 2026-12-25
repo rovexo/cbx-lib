@@ -51,6 +51,7 @@
             "default": "works_at",
             "description": "Relationship type — How the person relates to the organization, e.g. employee or authorised buyer.",
             "enum": [
+                "",
                 "contact_of",
                 "parent_of",
                 "works_at"

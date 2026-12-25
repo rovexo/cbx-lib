@@ -67,8 +67,18 @@ likewise moves the generated history up to today.)
 **VAT.** Every seeded document is taxed as the store taxes a customer at its address: the tax class's rate
 there, nothing on an export or an intra-EU delivery with a VAT ID. That holds for the documents written directly
 (the suite layer's, the generated history) since 2026-12-17; before, they all said 19 %. The definition's
-`taxRate` is only used for a product without a tax class. Documents that are there keep their figures until
+`taxRate` (20) is only used for a product without a tax class. Documents that are there keep their figures until
 `--reset`.
+
+**The demo store's VAT** (since 2026-12-25, the definition's `demo.tax`, written by the `store` section on a
+MARKED site only): Fjordholm is an Austrian shop registered for the EU One-Stop Shop. The store's first tax class
+- the one the demo products are in - charges Austria's 20 % and has the EU VAT rate category `standard`, so a
+consumer in another EU country pays that country's rate from the EU VAT rate table (Germany 19 %, France 20 %,
+Italy 22 %); a business with a VAT ID in another EU country pays none, an export none. The One-Stop Shop is
+switched on as "registered" only where it is off (a mode a dev site chose stays) and only where the platform
+offers it - not on Magento, whose own tax rules tax its orders. An unmarked site keeps its own rate. A site seeded
+before (19 %, no category) gets it with `CB_SAMPLE_DATA=1 ... --section=store`, then the documents again with
+`--section=history,documents --reset`.
 
 | Option | Meaning |
 |---|---|
@@ -116,12 +126,12 @@ A platform that wants the demo store - logo, address, contact, VAT ID, register,
 | Section | demo | suite | Found again by |
 |---|---|---|---|
 | `logo` | the store's logo alone (Store information > Logo; `store` includes it): the Fjordholm wordmark `sampledata/store/fjordholm-logo.png`, copied into the store's logo folder as `1-demo-<hash>.png` - when the store has no logo or still has an earlier demo logo, and **on a marked site also over a logo the store uploaded** (that file stays in the folder); on a site that is only forced, the store's own logo stays | — | the file name (`<store id>-demo-…`; an upload is named `<id>-<number>`) |
-| `store` | **the demo store, the same on every platform - "Fjordholm"**: the logo (as the `logo` section does, unless that runs too) and fictitious Austrian company details (Store information): Fjordholm, Hafenstraße 12, 4020 Linz, Austria; phone +43 732 000 000; `hello@fjordholm.example`; website `https://www.fjordholm.example`; VAT IN ATU12345675; owner Eva Leitner (the footer's label says the role, in the reader's language); Demo Bank Linz, holder Fjordholm GmbH, IBAN AT47 9999 9000 1234 5678, BIC DEMOATL1XXX (check digits valid, documentation-style numbers, nobody's). Empty fields are filled everywhere; **on a marked site the definition's `identity` fields are written over what they hold** (everything but the website: a console run without a host name falls back to it for mail links and the vendor relay's identity, so a dev site's own address belongs there). The commercial register number and the legal venue an earlier demo wrote ("FN 123456d, Landesgericht Linz", "Linz" - the definition's `retired`) are cleared where a field still holds exactly that value; the venue only together with that register number or in the Fjordholm store | — | the field (empty, or differing from the identity on a marked site) |
+| `store` | **the demo store, the same on every platform - "Fjordholm"**: the logo (as the `logo` section does, unless that runs too) and fictitious Austrian company details (Store information): Fjordholm, Hafenstraße 12, 4020 Linz, Austria; phone +43 732 000 000; `hello@fjordholm.example`; website `https://www.fjordholm.example`; VAT IN ATU12345675; owner Eva Leitner (the footer's label says the role, in the reader's language); Demo Bank Linz, holder Fjordholm GmbH, IBAN AT47 9999 9000 1234 5678, BIC DEMOATL1XXX (check digits valid, documentation-style numbers, nobody's). Empty fields are filled everywhere; **on a marked site the definition's `identity` fields are written over what they hold** (everything but the website: a console run without a host name falls back to it for mail links and the vendor relay's identity, so a dev site's own address belongs there). The commercial register number and the legal venue an earlier demo wrote ("FN 123456d, Landesgericht Linz", "Linz" - the definition's `retired`) are cleared where a field still holds exactly that value; the venue only together with that register number or in the Fjordholm store. **On a marked site also its VAT** (`demo.tax`, above): the first tax class at 20 % with the EU rate category `standard`, the One-Stop Shop registered where it is off | — | the field (empty, or differing from the identity on a marked site) |
 | `settings` | Commerce mode `eval`, sales territories on, commission 10 % / overage 50 % only while both are unset; the configuration code printed on documents (`show_configuration_code`) and product reviews on (`enable_reviews_products`), both written on every run; **the currencies** CHF (0.94), USD (1.08) and GBP (0.85) made where the store has no currency of that code (no CAD: the Canadian partner buys in USD) | Commerce mode `eval` | currency code |
 | `payments` | **the Commerce payment methods**, so the Commerce checkout of every dev site can be paid: "Card (sandbox)" (simulated card fields, test mode), "Pay on invoice", and Stripe in test mode (Payment Element on the page) - Stripe only where `CB_STRIPE_SECRET_KEY` (`sk_test_…`) and `CB_STRIPE_PUBLISHABLE_KEY` (`pk_test_…`) are in the environment of the command; the secret key is stored encrypted. A provider the store has a row of is left exactly as it is; not where the host runs checkout | — | provider key |
 | `groups` | Trade (quantity discounts) · Trade, quote only · Prices on request · Key account (10 % from the first euro) | E2E-Group Visible · Hidden · QuoteOnly | title |
 | `materials` | 22 parts, the kit "Drawer set", the CSV part source "ERP item master (CSV)" | — | part number, kit name, source title |
-| `catalog` | 6 product lists - Products, AI Challenge Lab and the four categories Workshop, Office, Home and garden, Industry (lists without a menu item: the tabs of Products, each at its own address) - and 18 products (below), each with its picture. Products features the garden house (CBX-DEMO-0020) and is the cart's continue-shopping list, where the store chose nothing itself | 2 products | SKU; a list by its title |
+| `catalog` | 6 product lists - Products, AI Challenge Lab and the four categories Workshop, Office, Home and garden, Industry (lists without a menu item: the tabs of Products, each at its own address) - and 21 products (below), each with its picture. Products features the garden house (CBX-DEMO-0020) and is the cart's continue-shopping list, where the store chose nothing itself | 2 products | SKU; a list by its title |
 | `reviews` | 16 product reviews in English and German by invented people: 12 on the Workbench (4.6 stars), 3 on the Tool cabinet, 1 on the Sign plate (no page of its own); the Conference table has none on purpose. One that is there keeps its date and whether it is approved | — | product and name |
 | `managers` | 4 regional sales managers: DACH, Western Europe, Nordics and Benelux, North America | 1 | e-mail address |
 | `companies` | 11 sales partners with 35 territories (country, state, province, canton or département; Bavaria twice on purpose), their VAT IDs and preferred currencies; 7 companies that buy for themselves (one for every way of taxing: Austria, Germany and France with a VAT ID, Switzerland, the USA); commission rates per product | 2 sales partners with 2 territories, 1 direct company | company name |
@@ -155,10 +165,20 @@ A platform that wants the demo store - logo, address, contact, VAT ID, register,
 | `CBX-DEMO-0021` | Control cabinet Ström | builder `showcase` | B2B, technical rendering with dimension callouts (material finish, door, type plate IP54/55/66, fan or cooling unit, roof cable entry, plinth); price table width x height (both answers, exact) per cabinet; stainless 1.4301/1.4404 (+55/85 %), quantity breaks for 5 and 10 cabinets (−6/−12 %) and express delivery (+15 %) as formulas on the table; IP66 only in stainless or with the gasketed door, window door and fan up to IP55, cooling unit from 800 mm, 400 V only for the cooler, UL 508A only at 115 V, no express with the cooler or 1.4404; lead times in the delivery answers |
 | `CBX-DEMO-0022` | Belt conveyor Flyt | builder `showcase` | B2B, technical rendering (legs per working height with its callout, frame, belt, gear motor size, inverter, side guides, e-stops); price table length x belt width (both answers, exact); stainless frame (+65 %) and express (+10 %) as formulas; food-grade PU only with stainless, inverter from 0.75 kW, 0.37 kW up to 4 m, CE documentation only with the e-stop, no express with stainless |
 | `CBX-DEMO-0023` | Service contract Vakt | builder `showcase` | B2B service, a tier diagram that fills in (response, term, visits, parts, monitoring, hotline, controller); price table machines (slider, next lower, times the number of machines) x response time; term discounts (−5/−10 %) and per-machine extras as formulas; spare parts from 3 years, remote monitoring with the networked controller, 24/7 hotline only with 4 h; prices per year |
+| `CBX-DEMO-0024` | Louvred pergola Lysning | builder `showcase-3d` | 3D, to measure: width 250-700, depth 200-450 and at most 25 m² of roof (the largest depth is a calculation on the width), height 220-300 cm; sliding glass up to 280 cm; louvres that open, sides, floor, LED, heater, lounge |
+| `CBX-DEMO-0025` | Fitted wardrobe Skrå | builder `showcase-3d` | 3D, to measure, under a sloping ceiling: width 80-500, high side 180-280, low side 50 up to the high side; as many compartments as the width allows (40-100 cm each); hanging needs the depth; doors that open |
+| `CBX-DEMO-0026` | Spiral staircase Virvel | builder `showcase-3d` | 3D, to measure: floor height 220-400 (gives the number of steps), diameter 120-240, turn as far as the steps allow; curved glass from 140 cm; any RAL colour |
 | `CAR` | Car | package | visualization images; in no list on purpose |
 | `LAB-EBIKE`, `LAB-ESPRESSO`, `LAB-CARPORT`, `LAB-PUMP`, `LAB-OFFICE` | the Challenge Lab products | packages | calculations, matrices and rules as the Challenge Lab pages describe them |
 | `CBX-E2E-FIXTURE` | E2E fixture product | package (suite) | what the suite's standing documents are made of |
 | `E2E-CASC-GH` | Cascade Greenhouse | package (suite) | the cascade specs' product |
+
+**The 3D products** (0024 to 0026) use the visualization *Generated image* with one renderer for all three,
+`sampledata/visualization_renderers/fjordholm_3d.php` and its folder `fjordholm/`: plain PHP that draws the 3D model (GLB) and the
+picture for the cart. The builder copies it into the store's `visualization_renderers/`, and each run brings that copy up to date, so
+the store keeps drawing where `sampledata/` is taken away after seeding. Textures and swatches come from `build/showcase-3d-art.php`.
+Where a new size makes another one impossible, the customer is asked and another one that is possible is taken, the default where it fits (`behavior_on_changes`,
+`behavior_on_inconsistency`).
 
 The showcase products' pictures (preview layers, swatches, product pictures) are drawn by
 `build/showcase-art.mjs` into `sampledata/images/<awning|sofa|gardenhouse|enclosure|conveyor|service>/`;
@@ -437,7 +457,8 @@ check in `tests/specs/cli/sample-data-seed.spec.ts` (cbx-joomla).
 ## Not in the set yet
 
 - WordPress's own five demo products (to be exported there and added as packages).
-- Notification templates, a webhook, AI conversations and recommendations.
+- Notification templates, a webhook, AI conversations and recommendations (Joomla: the outer repo's
+  `tools/setup-demo-conversations.php` and `tools/setup-demo-recommendations.php`).
 - The custom question types of the EFKA and Beta Calco customization sets.
 - Classic (pre-Commerce) orders and payments.
 - Anything of the features that were not on master when this was built (3.8.57, 3.8.58, 3.8.60).

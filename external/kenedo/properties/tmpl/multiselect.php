@@ -14,6 +14,11 @@ $selectedValues = $this->getAssignments($this->data->{$keyBase});
 $asCheckboxes = (bool) $this->getPropertyDefinition('asCheckboxes');
 $isBigList = $asCheckboxes && count($options) > 12;
 
+// Nothing ticked posts nothing; the marker makes that "none" rather than "unchanged" (KenedoProperty::getRequestMarkerName()).
+?>
+<input type="hidden" name="<?php echo hsc($this->getRequestMarkerName());?>" value="1" />
+<?php
+
 if ($isBigList) {
 	// Count only selections that still exist as options - an assignment pointing at a deleted
 	// record must not inflate the summary.

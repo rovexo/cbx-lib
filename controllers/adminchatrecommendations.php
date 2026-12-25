@@ -3,8 +3,12 @@ defined('CB_VALID_ENTRY') or die();
 
 /**
  * The Recommendations page: the recommendations from the conversations with the AI assistant as work
- * for people (3.8.290) - a list with filters, a detail with the evidence, the notes thread, the status
- * buttons, assignment and deadline, and the review of what goes to the software vendor.
+ * for people (3.8.290) - a list with filters, a page per recommendation with the evidence, the notes,
+ * the status, who has it and by when, and the review of what goes to the software vendor.
+ *
+ * EVERY SAVE is a request of its own that answers with the page as it is now (`detailHtml` or `listHtml`)
+ * or with what is wrong: `data.issues` (field name => message) marks the fields of the form it came from,
+ * `errors` is said on top of it. Nothing reloads (assets/javascript/adminChatRecommendations.js).
  *
  * WHO: whoever has recommendations on their list (ConfigboxRecommendationWorkflow::maySeeList() - the
  * supervisor, each group's people, assignees, Super Users and holders of "See all recommendations").
@@ -35,6 +39,9 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 			'vendorReviseAjax' => KenedoController::GUARD_FORM,
 			'vendorSendAjax'   => KenedoController::GUARD_FORM,
 			'vendorKeepAjax'   => KenedoController::GUARD_FORM,
+			'dismissSelectedAjax'    => KenedoController::GUARD_FORM,
+			'vendorSendSelectedAjax' => KenedoController::GUARD_FORM,
+			'vendorKeepSelectedAjax' => KenedoController::GUARD_FORM,
 			'composeAjax'      => KenedoController::GUARD_FORM,
 			'reconcileAjax'    => KenedoController::GUARD_FORM,
 		);
@@ -86,11 +93,13 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 	// ================================================================================================
 
 	/**
-	 * Answers a workflow task: the recommendation as the list and the detail show it now, or why not.
+	 * Answers a workflow task: the recommendation as its page shows it now, or why not.
 	 *
-	 * @param callable $work function(): object|array the changed row, or an array with 'rec' and more
+	 * @param callable $work function(): object|array the changed row, or an array with 'rec', 'message' (said
+	 *                       above the page) and more
+	 * @param string[] $fieldNames What the form calls a field, where that is not the workflow's name for it
 	 */
-	protected function answerWorkflow($work) {
+	protected function answerWorkflow($work, array $fieldNames = array()) {
 
 		try {
 
@@ -100,33 +109,45 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 			unset($extra['rec']);
 
 			$ok = !isset($extra['ok']) || $extra['ok'];
-			$view = $this->getDefaultView();
 
 			$this->sendJsonResponse(array(
 				'success' => $ok,
-				'data' => array_merge($extra, array(
+				'data' => array_merge(array('message' => KText::_('RECOMMENDATION_SAVED', 'Saved.')), $extra, array(
 					'id' => (int) $rec->id,
 					'status' => (string) $rec->status,
-					'rowHtml' => $view->renderRowFor((int) $rec->id),
-					'detailHtml' => $view->renderDetail((int) $rec->id),
+					'detailHtml' => $this->getDefaultView()->renderDetail((int) $rec->id),
 				)),
 				'errors' => $ok ? array() : array((string) $extra['message']),
 			));
 		}
 		catch (KenedoValidationException $e) {
-			$this->sendJsonResponse(array('success' => false, 'errors' => $e->getMessages() ?: array($e->getMessage())));
+
+			$issues = array();
+			foreach ($e->getMessagesByField() as $field => $message) {
+				$issues[isset($fieldNames[$field]) ? $fieldNames[$field] : $field] = $message;
+			}
+
+			// What names no field is said on top of the form.
+			$general = array();
+			foreach ($e->getIssues() as $issue) {
+				if ($issue['field'] === '') {
+					$general[] = $issue['message'];
+				}
+			}
+
+			$this->sendJsonResponse(array('success' => false, 'data' => array('issues' => (object) $issues), 'errors' => $general));
 		}
 		catch (KenedoNotFoundException $e) {
 			$this->sendJsonResponse(array('success' => false, 'errors' => array($e->getMessage())));
 		}
 		catch (Exception $e) {
 			KLog::logException($e);
-			$this->sendJsonResponse(array('success' => false, 'errors' => array(KText::_('RECOMMENDATION_TASK_FAILED', 'That did not work. Try again, or reload the page.'))));
+			$this->sendJsonResponse(array('success' => false, 'errors' => array(KText::_('RECOMMENDATION_SAVE_FAILED', 'That did not save. Your text is still here. Try again in a moment.'))));
 		}
 	}
 
 	/**
-	 * The detail of one recommendation, as HTML for the dialog.
+	 * One recommendation's page, as HTML - after something else changed it (the assistant worked on it).
 	 */
 	function detailAjax() {
 
@@ -139,6 +160,14 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 		}
 
 		$this->sendJsonResponse(array('success' => true, 'data' => array('id' => $id, 'detailHtml' => $this->getDefaultView()->renderDetail($id))));
+	}
+
+	/**
+	 * The tabs and the open tab's list with the filters of the request, as HTML - after a save that changes
+	 * the list (adding one, bringing analysed conversations in).
+	 */
+	function listAjax() {
+		$this->sendJsonResponse(array('success' => true, 'data' => array('listHtml' => $this->getDefaultView()->renderContent())));
 	}
 
 	/**
@@ -156,8 +185,13 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 	function assignAjax() {
 		$this->answerWorkflow(function() {
 			$deadline = KRequest::getVar('deadline', NULL);
-			return ConfigboxRecommendationWorkflow::assign(KRequest::getInt('recommendation_id', 0), KRequest::getInt('user_id', 0), ($deadline === NULL) ? null : (string) $deadline, KRequest::getString('note', ''));
-		});
+			// Somebody searched for goes before the people offered.
+			$userId = KRequest::getInt('user_other', 0) ?: KRequest::getInt('user_id', 0);
+			$rec = ConfigboxRecommendationWorkflow::assign(KRequest::getInt('recommendation_id', 0), $userId, ($deadline === NULL) ? null : (string) $deadline, KRequest::getString('note', ''));
+			return array('rec' => $rec, 'message' => ($rec->assigned_to_id !== null)
+				? sprintf(KText::_('RECOMMENDATION_SAVED_ASSIGNED', 'Saved. %s has it now.'), $rec->assigned_to_name)
+				: KText::_('RECOMMENDATION_SAVED', 'Saved.'));
+		}, array('assigned_to_id' => 'user_other'));
 	}
 
 	/**
@@ -176,7 +210,7 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 		$this->answerWorkflow(function() {
 			$id = KRequest::getInt('recommendation_id', 0);
 			ConfigboxRecommendationWorkflow::addNote($id, KRequest::getString('note', ''));
-			return ConfigboxRecommendationWorkflow::getRecommendation($id);
+			return array('rec' => ConfigboxRecommendationWorkflow::getRecommendation($id), 'message' => KText::_('RECOMMENDATION_SAVED_NOTE', 'Your note is saved.'));
 		});
 	}
 
@@ -185,7 +219,32 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 	 */
 	function createAjax() {
 		$this->answerWorkflow(function() {
-			return ConfigboxRecommendationWorkflow::create(array(
+
+			$model = $this->getDefaultModel();
+			$own = new stdClass();
+			$issues = array();
+
+			// The store's own fields (ConfigboxModelChatRecommendations::getStoreProperties()): checked first,
+			// so that nothing is added while one of them is wrong.
+			foreach ($model->getStoreProperties() as $name => $property) {
+				// Not in the form that was sent (a dialog of the store's own without it): left alone.
+				if (KRequest::getVar($name, null) === null) {
+					continue;
+				}
+				$property->getDataFromRequest($own);
+				try {
+					$property->check($own);
+				}
+				catch (KenedoValidationException $e) {
+					$issues[] = array('field' => $name, 'label' => '', 'message' => $e->getMessage());
+				}
+			}
+
+			if ($issues) {
+				throw new KenedoValidationException('', $issues);
+			}
+
+			$rec = ConfigboxRecommendationWorkflow::create(array(
 				'title'          => KRequest::getString('title', ''),
 				'body'           => KRequest::getString('body', ''),
 				'stakeholder'    => KRequest::getString('stakeholder', ''),
@@ -197,7 +256,15 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 				'assigned_to_id' => KRequest::getInt('user_id', 0),
 				'deadline'       => KRequest::getString('deadline', ''),
 			));
-		});
+
+			if (get_object_vars($own)) {
+				$own->id = (int) $rec->id;
+				$model->store($own);
+			}
+
+			return array('rec' => $rec, 'message' => sprintf(KText::_('RECOMMENDATION_SAVED_CREATED', 'Added: %s'), $rec->title),
+				'url' => $this->getDefaultView()->getRecommendationUrl((int) $rec->id));
+		}, array('assigned_to_id' => 'user_id'));
 	}
 
 	/**
@@ -206,23 +273,37 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 	 */
 	function vendorReviseAjax() {
 		$this->answerWorkflow(function() {
-			$data = array(
-				'title' => KRequest::getString('title', ''),
-				'body' => KRequest::getString('body', ''),
-				'quotes' => (array) KRequest::getArray('quote', array()),
-			);
-			if (KRequest::getVar('customer_question', NULL) !== NULL) {
-				$data['customer_question'] = KRequest::getString('customer_question', '');
-			}
-			return ConfigboxRecommendationWorkflow::reviseForVendor(KRequest::getInt('recommendation_id', 0), $data);
+			return ConfigboxRecommendationWorkflow::reviseForVendor(KRequest::getInt('recommendation_id', 0), $this->getVendorFormData());
 		});
 	}
 
 	/**
-	 * Sends it to the software vendor now, and answers with what the vendor's hub said.
+	 * @return array What the form "What the software vendor will get" posted
+	 */
+	protected function getVendorFormData() {
+
+		$data = array(
+			'title' => KRequest::getString('title', ''),
+			'body' => KRequest::getString('body', ''),
+			'quotes' => (array) KRequest::getArray('quote', array()),
+		);
+
+		if (KRequest::getVar('customer_question', NULL) !== NULL) {
+			$data['customer_question'] = KRequest::getString('customer_question', '');
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Sends it to the software vendor now, and answers with what the vendor's hub said. The text in the form
+	 * is saved first, so what leaves is what was read.
 	 */
 	function vendorSendAjax() {
 		$this->answerWorkflow(function() {
+			if (KRequest::getVar('title', NULL) !== NULL) {
+				ConfigboxRecommendationWorkflow::reviseForVendor(KRequest::getInt('recommendation_id', 0), $this->getVendorFormData());
+			}
 			return ConfigboxRecommendationWorkflow::sendToVendor(KRequest::getInt('recommendation_id', 0));
 		});
 	}
@@ -234,6 +315,94 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 		$this->answerWorkflow(function() {
 			return ConfigboxRecommendationWorkflow::keepFromVendor(KRequest::getInt('recommendation_id', 0), KRequest::getString('note', ''));
 		});
+	}
+
+	// ================================================================================================
+	// Several at once
+	// ================================================================================================
+
+	/** The most that one request works on. */
+	const MAX_SELECTED = 500;
+
+	/**
+	 * Answers a change to ticked recommendations: how many it was done for, and why not for the others.
+	 *
+	 * @param callable $work function(int[] $ids): array{done: int[], failed: array<int, string>}
+	 * @param string $one What is said for one
+	 * @param string $many What is said for several, with %s for the number
+	 */
+	protected function answerSelected($work, $one, $many) {
+
+		$ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', KRequest::getString('recommendation_ids', '')))))), 0, self::MAX_SELECTED);
+
+		if (!$ids) {
+			$this->sendJsonResponse(array('success' => false, 'errors' => array(KText::_('RECOMMENDATIONS_SELECTED_NONE', 'Tick at least one recommendation.'))));
+			return;
+		}
+
+		try {
+
+			$result = $work($ids);
+			$doneCount = count($result['done']);
+			$failed = array();
+
+			foreach ($result['failed'] as $id => $message) {
+				$rec = ConfigboxRecommendationWorkflow::getRecommendation($id);
+				$failed[] = array(
+					'id' => (int) $id,
+					'title' => ($rec && ConfigboxRecommendationWorkflow::maySee($rec)) ? (string) $rec->title : '#'.(int) $id,
+					'message' => (string) $message,
+				);
+			}
+
+			$this->sendJsonResponse(array(
+				'success' => ($doneCount > 0),
+				'data' => array(
+					'done' => $result['done'],
+					'failed' => $failed,
+					'message' => $doneCount ? (($doneCount === 1) ? $one : sprintf($many, $doneCount)) : '',
+					'failedMessage' => !$failed ? '' : ((count($failed) === 1)
+						? KText::_('RECOMMENDATIONS_SELECTED_FAILED_ONE', 'One is as it was:')
+						: sprintf(KText::_('RECOMMENDATIONS_SELECTED_FAILED_MANY', '%s are as they were:'), count($failed))),
+				),
+				// Mostly the same for all of them (the vendor does not answer): said once.
+				'errors' => $doneCount ? array() : array_values(array_unique(array_column($failed, 'message'))),
+			));
+		}
+		catch (KenedoValidationException $e) {
+			$this->sendJsonResponse(array('success' => false, 'data' => array('issues' => (object) $e->getMessagesByField()), 'errors' => array()));
+		}
+		catch (Exception $e) {
+			KLog::logException($e);
+			$this->sendJsonResponse(array('success' => false, 'errors' => array(KText::_('RECOMMENDATION_SAVE_FAILED', 'That did not save. Your text is still here. Try again in a moment.'))));
+		}
+	}
+
+	/**
+	 * Dismisses the ticked ones with one reason.
+	 */
+	function dismissSelectedAjax() {
+		$this->answerSelected(function(array $ids) {
+			return ConfigboxRecommendationWorkflow::dismissMany($ids, KRequest::getString('note', ''));
+		}, KText::_('RECOMMENDATIONS_DISMISSED_ONE', '1 recommendation dismissed.'), KText::_('RECOMMENDATIONS_DISMISSED_MANY', '%s recommendations dismissed.'));
+	}
+
+	/**
+	 * Sends the ticked ones to the software vendor.
+	 */
+	function vendorSendSelectedAjax() {
+		$this->answerSelected(function(array $ids) {
+			return ConfigboxRecommendationWorkflow::sendManyToVendor($ids);
+		}, KText::_('RECOMMENDATIONS_SENT_ONE', 'The software vendor received 1 recommendation.'), KText::_('RECOMMENDATIONS_SENT_MANY', 'The software vendor received %s recommendations.'));
+	}
+
+	/**
+	 * Keeps the ticked ones from the software vendor, with one reason.
+	 */
+	function vendorKeepSelectedAjax() {
+		$this->answerSelected(function(array $ids) {
+			return ConfigboxRecommendationWorkflow::dismissMany($ids, KRequest::getString('note', ''), true);
+		}, KText::_('RECOMMENDATIONS_KEPT_ONE', '1 recommendation stays here.'), KText::_('RECOMMENDATIONS_KEPT_MANY', '%s recommendations stay here.'));
 	}
 
 	// ================================================================================================
@@ -369,8 +538,10 @@ class ConfigboxControllerAdminchatrecommendations extends KenedoController {
 			ConfigboxRecommendationWorkflow::markVendorReviewDue();
 
 			$this->sendJsonResponse(array(
-				'success' => true,
-				'data' => $summary,
+				'success' => empty($summary['failed']) || !empty($summary['processed']),
+				'data' => $summary + array('message' => sprintf(KText::_('RECOMMENDATIONS_FOLDED_IN', 'Done. %1$s new recommendations, %2$s got another conversation, %3$s came back.'),
+					(int) $summary['opened'], (int) $summary['attached'], (int) $summary['regressed'])),
+				'errors' => (empty($summary['failed']) || !empty($summary['processed'])) ? array() : array(KText::_('RECOMMENDATIONS_FOLD_IN_FAILED', 'The conversations could not be brought in. Try again in a moment.')),
 			));
 
 		}

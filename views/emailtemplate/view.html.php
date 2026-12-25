@@ -48,6 +48,13 @@ class ConfigboxViewEmailtemplate extends KenedoView {
 	public $shopStateName;
 
 	/**
+	 * @var string[]|null Which of the store's legal pages the footer links (terms, privacy, withdrawal); null: every one
+	 *                    it has. A business order's mails pass terms and privacy only - there is no right of withdrawal
+	 *                    (ConfigboxMailHelper::frame(), ConfigboxCommerce2OrderMail::compose()).
+	 */
+	public $legalLinkKeys = null;
+
+	/**
 	 * @return NULL
 	 */
 	function getDefaultModel() {

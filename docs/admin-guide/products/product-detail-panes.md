@@ -25,13 +25,13 @@ can have several.
    brings up a **Filter by Heading** box, and shows each pane's **Heading** with a grip for the
    order:
 
-   ![The Product Detail Panes section of a product](img/detail-panes-list.jpeg)
+   ![The Product Detail Panes section of a product](img/detail-panes-list.webp)
 
 2. Click **Add** — the new pane belongs to this product — or click an existing pane's heading
    to edit it.
 3. Fill the **Product Detail Pane** form:
 
-   ![The detail-pane edit form](img/detail-pane-edit.jpeg)
+   ![The detail-pane edit form](img/detail-pane-edit.webp)
 
    - **Heading** — per language, required; the pane's title on the storefront.
    - **Heading Icon** — optional; **Upload a file** for a small decorative symbol beside the
@@ -45,7 +45,7 @@ can have several.
 The panes render on the product's detail page, below the product image and configure/buy
 buttons — here, a "Care & Materials" pane on the Shirt Configurator:
 
-![A detail pane on the storefront](img/storefront-detail-panes.jpeg)
+![A detail pane on the storefront](img/storefront-detail-panes.webp)
 
 ## Good to know
 

@@ -23,6 +23,11 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 	public $lines = array();
 	/** @var array[] the order's tax per rate, see $lines */
 	public $taxesByRate = array();
+	/**
+	 * @var bool "Your order" shows the prices without tax, as the checkout does: the customer group's B2B mode and the
+	 *           buyer type the order was placed with (ConfigboxPrices::groupShowsNet()). With tax for a private person.
+	 */
+	public $showNetPrices = false;
 	/** @var object the enabled provider row */
 	public $providerRow;
 	/** @var Commerce2PaymentProvider */
@@ -33,11 +38,26 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 	public $clientPayload;
 	/**
 	 * @var string What the page's script does: element (the client confirms) | tokenize (a token goes to the server) |
-	 *             stripe (Payment Element) | poll or anything else (no card, wait for the provider)
+	 *             stripe (Payment Element) | klarna (Klarna's widget) | paypal (PayPal's button and card fields) |
+	 *             form (the provider's own part and script, see $formPart) | poll or anything else (no card, wait for the
+	 *             provider)
 	 */
 	public $flow = '';
+	/**
+	 * @var string Flow "form": the template part with the provider's fields, from its client assets (config.part; the
+	 *             script is config.module, an AMD module with init(paymentPage)). '' for the page's own card fields
+	 */
+	public $formPart = '';
+	/** @var array[] Flow "form": the methods to choose from, {id, title, image}, where the provider offers several */
+	public $methods = array();
 	/** @var bool A card is entered on this page */
 	public $showCardForm = false;
+	/** @var bool The page has a form with "Pay": a card's, or a provider's widget that is no card form */
+	public $showPayForm = false;
+	/** @var bool A wallet pays with a button of its own (config.isWallet): no card is entered, the page has no "Pay" */
+	public $isWallet = false;
+	/** @var string The heading of that form: "Card details", or the payment method's name */
+	public $formTitle = '';
 	/** @var bool The card fields are the provider's own, so the card's data never passes through this page */
 	public $providerDrawsFields = false;
 	/** @var bool Payments are simulated with the provider's settings: the page tells the test card numbers */
@@ -119,6 +139,7 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 			$this->lines = $orderModel->getOrderLines($orderId);
 			$this->taxesByRate = Commerce2QuoteService::getTaxesByRate('order', (int) $orderId);
 		}
+		$this->showNetPrices = ConfigboxPrices::groupShowsNet(ConfigboxPermissionHelper::canGetB2BMode(), ConfigboxBuyerType::forDocument($this->order)->type);
 
 		$this->provider = Commerce2PaymentProviderRegistry::getProvider($this->order->payment_provider_key);
 		if (!$this->provider) {
@@ -134,6 +155,11 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 		if (!is_array($this->clientAssets)) {
 			$this->clientAssets = array();
 		}
+		// The provider works in a window of its own and answers this page: under "same-origin" (Joomla's default) the
+		// browser cuts the window off, and neither a payment nor a closed window is ever heard of
+		if (!empty($this->clientAssets['opensWindow'])) {
+			KenedoPlatform::p()->setResponseHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+		}
 		// Asked for, because a store's own provider may implement the interface without the base class
 		$this->isTestMode = method_exists($this->provider, 'isTestMode') && $this->provider->isTestMode($settings);
 
@@ -147,8 +173,17 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 
 		// From the provider's config, else from the attempt; a Stripe client secret speaks for itself
 		$this->flow = (string) (($this->clientAssets['config']['flow'] ?? '') ?: ($this->clientPayload['flow'] ?? '') ?: (isset($this->clientPayload['clientSecret']) ? 'stripe' : ''));
-		$this->showCardForm = in_array($this->flow, array('element', 'tokenize', 'stripe'), true);
-		$this->providerDrawsFields = ($this->flow === 'stripe');
+		// Back from the provider with the payment under way (the controller's handleReturn): wait for its word, no form
+		if (KRequest::getInt('waiting') === 1 && Commerce2PaymentService::hasOpenAttempt($this->order)) {
+			$this->flow = 'poll';
+		}
+		$this->isWallet = ($this->flow === 'form' && (!empty($this->clientAssets['config']['isWallet']) || !empty($this->clientPayload['isWallet'])));
+		$this->showCardForm = $this->isWallet === false && in_array($this->flow, array('element', 'tokenize', 'stripe', 'form', 'paypal', 'postfinance'), true);
+		$this->showPayForm = ($this->showCardForm || $this->isWallet || $this->flow === 'klarna');
+		$this->providerDrawsFields = in_array($this->flow, array('stripe', 'form', 'paypal', 'postfinance', 'klarna'), true);
+		$this->formPart = ($this->flow === 'form') ? preg_replace('/[^a-z0-9_]/', '', (string) ($this->clientAssets['config']['part'] ?? '')) : '';
+		$this->methods = (array) ($this->clientPayload['methods'] ?? array());
+		$this->formTitle = $this->getFormTitle();
 
 		$this->billingDetails = $this->getBillingDetails();
 
@@ -162,6 +197,70 @@ class ConfigboxViewCommerce2Payment extends KenedoView {
 		$this->orderTitle = $provisional ? KText::_('COMMERCE2_PAYMENT_YOUR_ORDER', 'Your order') : KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $this->order->order_number);
 		$this->urlConfirm = KLink::getRoute('index.php?option=com_configbox&controller=commerce2payment&task=confirm&order_id='.(int) $orderId.'&output_mode=view_only', false);
 		$this->urlStatus  = KLink::getRoute('index.php?option=com_configbox&controller=commerce2payment&task=status&order_id='.(int) $orderId.'&output_mode=view_only', false);
+	}
+
+	/**
+	 * @param object $line One of $this->lines
+	 * @return float What "Your order" shows for the line: its net, or with its tax ($this->showNetPrices)
+	 */
+	public function getLineAmount($line) {
+		return $this->showNetPrices ? (float) $line->line_total_net : (float) $line->line_total_net + (float) $line->tax_amount;
+	}
+
+	/**
+	 * @return float The lines before the order's discount, as "Your order" shows them (see getLineAmount())
+	 */
+	public function getSubtotal() {
+		if ($this->showNetPrices) {
+			return (float) $this->order->total_net + (float) $this->order->total_discount;
+		}
+		$sum = 0.0;
+		foreach ($this->lines as $line) {
+			$sum += $this->getLineAmount($line);
+		}
+		return $sum;
+	}
+
+	/**
+	 * @return float The order's discount as "Your order" shows it: net, or with the tax it takes off (the lines with
+	 *               tax less the order's total). 0 for an order without one.
+	 */
+	public function getDiscount() {
+		if ((float) $this->order->total_discount == 0.0) {
+			return 0.0;
+		}
+		return $this->showNetPrices ? (float) $this->order->total_discount : round($this->getSubtotal() - (float) $this->order->total_gross, 4);
+	}
+
+	/**
+	 * @param array $tax One of $this->taxesByRate
+	 * @return string "VAT 19%" under a net total, "incl. 19 % VAT" with prices that include it - as in the checkout
+	 */
+	public function getTaxLineLabel($tax) {
+		return Commerce2QuoteService::taxLineLabel($tax, $this->showNetPrices);
+	}
+
+	/**
+	 * @return string The heading of the form: what is entered here, or the payment method's name where nothing is
+	 */
+	protected function getFormTitle() {
+
+		// The provider's own frame lists its methods (PostFinance, Nexi: config.listsMethods): not only a card
+		if ($this->flow === 'postfinance' || !empty($this->clientAssets['config']['listsMethods'])) {
+			return KText::_('COMMERCE2_CHECKOUT_STEP_PAYMENT');
+		}
+		// A provider's own part names its form (TWINT: no card)
+		if ($this->flow === 'form' && !empty($this->clientAssets['config']['formTitle'])) {
+			return (string) $this->clientAssets['config']['formTitle'];
+		}
+		if (count($this->methods) > 1) {
+			return KText::_('COMMERCE2_PAYMENT_METHODS_TITLE', 'How would you like to pay?');
+		}
+		if ($this->showCardForm) {
+			return KText::_('COMMERCE2_PAYMENT_CARD_FORM_TITLE', 'Card details');
+		}
+
+		return KenedoModel::getModel('ConfigboxModelPaymentProvider')->getTitleForKey($this->order->payment_provider_key) ?: $this->provider->getTitle();
 	}
 
 	/**

@@ -10,6 +10,14 @@ changed"), see the retraining brief: [operators-what-changed.md](operators-what-
 > [the admin](../features/latest/admin-experience.md) in particular. That set is cut by *surface*
 > rather than by audience, so it is a different read, not a continuation of this one.
 
+> **Upgrading from CBX 3 to CBX 4 keeps your entire catalogue.** Products, pages, questions, answers, rules,
+> calculations, prices, pictures and translations are all migrated automatically during the update. You do not rebuild
+> anything. Customers, carts and orders stay, too.
+>
+> Not carried over: the settings of the ShapeDiver 3D viewer, which CBX 4 no longer has, and entries of the old
+> **Options** list that no question used. Custom code of your own is a
+> separate matter: it needs the [migration guide](README.md), which is your developer's job.
+
 ## Dark mode in the admin
 
 - The CBX backend now follows your Joomla admin **light / dark / auto** setting. If you switch the

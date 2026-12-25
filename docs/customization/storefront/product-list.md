@@ -17,7 +17,7 @@ product. US-1.1, US-1.4.
 | **Templates** | `views/productlist/tmpl/default.php` (the page), `filter.php` (the row of tabs), `notfound.php` (list missing, sent with HTTP 410); view class `views/productlist/view.html.php`. A list's **Template** field names another file in `templates/productlist/`. |
 | **Root element** | `div.cb-content.kenedo-view.view-productlist[data-cb-plist]`; parts `.cb-plist-head`, `.cb-plist-filter` (`.cb-chips`, the tabs), `.cb-plist-featured`, `.cb-plist-grid` > `.cb-plist-item` > `article.cb-product-card`, `.cb-plist-more`; swapped regions carry `data-cb-plist-region` |
 | **Styles** | `assets/css/storefront.css` (tokens and `cb-*` components), `assets/css/productlist.css`; `chatadvisor.css` when the product finder is on |
-| **Scripts** | Once: `configbox/productlist::initListPage` (`assets/javascript/productlist.js`), `configbox/cart::initLinkTasks` (Buy), `configbox/ga::initEcListPage` (GA e-commerce on); each: `configbox/chatadvisor::initPanel` (finder on) |
+| **Scripts** | Once: `configbox/productlist::initListPage` (`assets/javascript/productlist.js`), `configbox/cart::initLinkTasks` (Buy); each: `configbox/chatadvisor::initPanel` (finder on). Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
 | **Requests** | Page: the list's address (`view=productlist&list_id=<id>` through `KLink::getRoute()`; see [its address](#its-address)), with `cb_sort`, `cb_show`; sort and Show more refetch the page with `output_mode=view_only`, a tab fetches the other list's whole page; Buy: `controller=cart&task=addProductToCart&prod_id=<id>` (POST form, sent by XHR) |
 | **Data** | `$this->productList` (the list's record, from `ConfigboxModelLists`), `$this->products` and `$this->shownProducts` (product records from `ConfigboxCacheHelper::getProduct()`), with per-product arrays for the price, teaser, rating and addresses. See [Data](#data) |
 | **Texts** | `PRODUCTLIST_*` keys (e.g. `PRODUCTLIST_SORT_BY`) and `PRICES_ON_REQUEST_NOTE`. The English of the `PRODUCTLIST_*` keys is the default in the template, not in `language/en-GB/frontend.ini`; the other languages' `frontend.ini` carry them. The rating line uses English text as the key ("Write a review", "1 review") and `COUNT_REVIEWS`. Override in `language_overrides/<tag>/overrides.ini` |
@@ -44,11 +44,11 @@ The wording of this screen, text by text: [Default texts](texts/product-list.md)
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
-![The product list on a wide screen: title and Sort by, tabs with All chosen, the featured product as a wide card with picture, eyebrow, description, from-price and Configure, then the grid of product cards; the advisor's round button bottom right.](img/product-list-1440.jpeg)
+![The product list on a wide screen: title and Sort by, tabs with All chosen, the featured product as a wide card with picture, eyebrow, description, from-price and Configure, then the grid of product cards; the advisor's round button bottom right.](img/product-list-1440.webp)
 
 *The product list · wide screen, 1440 px*
 
-![The product list on a phone: title, Sort by, wrapping tabs and the featured card stacked; the back-to-top button and the advisor's round button at the right edge.](img/product-list-390.jpeg)
+![The product list on a phone: title, Sort by, wrapping tabs and the featured card stacked; the back-to-top button and the advisor's round button at the right edge.](img/product-list-390.webp)
 
 *The product list · phone, 390 px wide*
 
@@ -162,9 +162,9 @@ doc comment, so that file is the list of what a template can use.
 | On `$this` | What it holds | Comes from | Shape |
 |---|---|---|---|
 | `productList` | The list: title, description, template, sorting, featured product | `ConfigboxModelProductList::getProductList()`, which reads `ConfigboxModelLists::getRecord()` | The `product-list` record: `generated/records/read/product-list.php` (`ConfigboxRecordProductList`); the API schema is `generated/schemas/read/product-list.json` |
-| `products` | Every product of the list, in the list's own order; `description` already holds the HTML after content plugins | `ConfigboxModelProductList::getProductsForList()`, one `ConfigboxCacheHelper::getProduct()` each | The `product` record (`generated/records/read/product.php`, `ConfigboxRecordProduct`) plus what `ConfigboxCacheHelper::augmentProduct()` adds: prices and tax rates, `isConfigurable`, `firstPageId`, `prod_image_href`, `priceLabel`. `classes/datahelpers/ConfigboxProductData.php` lists the keys by hand |
+| `products` | Every product of the list, in the list's own order; `description` holds the HTML after content plugins only for the cards of this request (see below) | `ConfigboxModelProductList::getProductsForList()`, one `ConfigboxCacheHelper::getProduct()` each | The `product` record (`generated/records/read/product.php`, `ConfigboxRecordProduct`) plus what `ConfigboxCacheHelper::augmentProduct()` adds: prices and tax rates, `isConfigurable`, `firstPageId`, `prod_image_href`, `priceLabel`. `classes/datahelpers/ConfigboxProductData.php` lists the keys by hand |
 | `shownProducts`, `featuredProduct` | The cards of this request (filtered, sorted, cut to the page size); the product shown large above them, or `null` | the view class (`prepareBrowsing()`) | Products as in `products` |
-| `prices` | Per product: what stands where the price would be | `ConfigboxStorefrontCatalogHelper::getPriceDisplay()` | Arrays keyed by product id, each with `visible`, `figure`, `format`, `text`, `was`, `amount`, `recurring`, `recurringWas`, `recurringLabel` (described in that method's doc comment) |
+| `prices` | Per product of this request's cards (`shownProducts`, `featuredProduct`; every product while sorted by price): what stands where the price would be | `ConfigboxStorefrontCatalogHelper::getPriceDisplay()` | Arrays keyed by product id, each with `visible`, `figure`, `format`, `text`, `was`, `amount`, `recurring`, `recurringWas`, `recurringLabel` (described in that method's doc comment) |
 | `teasers` | Per product: the list description as plain text, the line under the card's title | `ConfigboxStorefrontCatalogHelper::plainText()` | Strings keyed by product id |
 | `productRatingAverages`, `productRatingCounts`, `productRatingStarHtml`, `productRatingCountHtml` | Per product: the average rating, the number of reviews, and both as ready HTML | `ConfigboxModelReviews::getRatingInfoList()`, `ConfigboxRatingsHelper` | Arrays keyed by product id (numbers and HTML strings) |
 | `categories`, `categoryId` | The filter chips (every other published list that holds products of this one), in the order the store chose, and the chosen one, 0 for all | the view class (`getCategories()`, protected: a view override can sort its own way), titles and `ordering` from `ConfigboxModelLists::getRecord()` | Plain arrays with `id`, `title`, `ordering`, `url`, `current`; an int |
@@ -173,6 +173,13 @@ doc comment, so that file is the list of what a template can use.
 | `urlsConfiguratorPage`, `urlsProductPage`, `urlsProductLink`, `urlsAddToCart`, `urlsBuy`, `urlsReviewsPage`, `urlShowMore`, `urlAllCategories`, `urlShowAllProducts` | The addresses of the cards' links and buttons, and of the browsing controls; `''` where a product has no such link | the view class (`KLink::getRoute()`) | Strings keyed by product id; strings |
 | `showPricing`, `showPricesOnRequest`, `canQuickEdit`, `useGaEnhancedTracking` | Whether prices show, whether the "Prices on request" note shows, quick edit, GA e-commerce | `ConfigboxConfiguratorApiHelper`, `ConfigboxPermissionHelper`, settings | Booleans |
 | `pageHeading`, `documentTitle`, `params` | The H1, the browser tab's title, the host page's parameters | the list's title, the host (a Joomla menu item) | Strings; `KStorage` |
+
+**Only the cards of this request are prepared.** The teaser, the price and the addresses (`teasers`, `prices`, `urls*`)
+exist for `shownProducts` and `featuredProduct`, not for every product of the list: a card's price runs the configurator
+once per product, and preparing a list of a thousand on every request made it take seconds. A template of a store's own
+that shows more products than those calls `$this->prepareCard($product)` for each of them first (protected, so a
+template's `$this` can call it). The price of a product is kept until the next cache clear, in the file cache, so that it
+outlasts APCu emptying itself when a large catalogue fills it (`ConfigboxCacheHelper::writeToCache()`'s `$durable`).
 
 The list and the products are property-driven models (`ConfigboxModelLists` and `ConfigboxModelProducts`
 define their properties, see [KenedoModel](../../technical/com_configbox_kenedo_model.md)), so their

@@ -84,7 +84,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 
 		// The card's three buttons: approve for one of the store's companies, create the company and
 		// approve, decline.
-		$decision = KRequest::getString('decision', '');
+		$decision = $this->readDecision();
 		$status = ($decision === 'reject') ? ConfigboxCommerce2Partner::STATUS_REJECTED : (in_array($decision, array('approve_existing', 'approve_new'), true) ? ConfigboxCommerce2Partner::STATUS_APPROVED : '');
 		// Decided on the account requests screen, that is where the next one waits.
 		$redirect = ConfigboxViewCompanies::getRequestsLink();
@@ -96,20 +96,30 @@ class ConfigboxControllerCompanies extends KenedoController {
 			}
 
 			$note = KRequest::getString('decision_note', '');
+			$companyData = ($decision === 'approve_new') ? $this->readCompanyForm(ConfigboxApprovals::TYPE_SALES_PARTNER, $employeeId) : null;
 
 			// The one approvals model decides (first decision wins, who may decide): this card is a shortcut to it.
 			$result = ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_SALES_PARTNER, $employeeId, ($status === ConfigboxCommerce2Partner::STATUS_APPROVED), $note, array(
 				'mode'                      => ($decision === 'approve_new') ? 'new' : 'existing',
-				'existing_partner_id'       => KRequest::getInt('existing_partner_id'),
-				'company_name'              => KRequest::getString('company_name', ''),
+				'existing_partner_id'       => $this->readChosenCompanyId(),
+				'company_name'              => KRequest::getString('company_name', (string) ($asked ? $asked->company_name : '')),
 				'regional_sales_manager_id' => KRequest::getInt('regional_sales_manager_id'),
+				'company_data'              => $companyData,
 			));
 			$employee = $result['record'];
 
 			if ($status === ConfigboxCommerce2Partner::STATUS_REJECTED) {
 
-				KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('COMMERCE2_PARTNER_REQUEST_DECLINED', 'The request of %s was declined.'), $employee->display_name), 'notice');
+				$this->decided(sprintf(KText::_('COMMERCE2_PARTNER_REQUEST_DECLINED', 'The request of %s was declined.'), $employee->display_name), $redirect);
+				return;
+			}
+			elseif ($companyData) {
 
+				// The company's form was filled in with the approval: nothing is left to complete.
+				$partner = ConfigboxCommerce2Company::getCompany((int) $result['companyId']);
+				$message = sprintf(KText::_('ACCOUNT_REQUEST_APPROVED_COMPANY_ADDED', '%1$s is approved and works for %2$s, which you just added.'), $employee->display_name, $partner->company_name);
+				$this->decided($message.$this->welcomeNote($employee), $redirect, (int) $partner->id);
+				return;
 			}
 			elseif ($decision === 'approve_new') {
 
@@ -117,21 +127,121 @@ class ConfigboxControllerCompanies extends KenedoController {
 
 				$message = sprintf(KText::_('COMMERCE2_PARTNER_APPROVED_NEW_COMPANY', '%1$s is approved and works for %2$s, which you just added. Complete the company here: partner code, prices, commission and territories.'), $employee->display_name, $partner->company_name);
 				$redirect = 'index.php?option=com_configbox&controller=companies&task=edit&id='.(int) $partner->id;
-				KenedoPlatform::p()->sendSystemMessage($message.$this->welcomeNote($employee), 'notice');
-
+				$this->decided($message.$this->welcomeNote($employee), $redirect, (int) $partner->id);
+				return;
 			}
 			else {
 
 				$message = sprintf(KText::_('COMMERCE2_PARTNER_APPROVED_FOR', '%1$s is approved and works for %2$s.'), $employee->display_name, $employee->partner_name);
-				KenedoPlatform::p()->sendSystemMessage($message.$this->welcomeNote($employee), 'notice');
+				$this->decided($message.$this->welcomeNote($employee), $redirect, (int) $result['companyId']);
+				return;
 			}
 
 		}
-		catch (KenedoValidationException $e) {
-			self::keepRefusal('employee-'.$employeeId, $e);
-		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			$this->refused('employee-'.$employeeId, $e, $redirect);
+		}
+	}
+
+	/**
+	 * The whole form of the company an account request asks for, filled in from the request - for the dialog the
+	 * Account requests screen opens for "A new company" (view companyrequestform). `employee_id` names the request.
+	 */
+	function companyForm() {
+
+		$request = ConfigboxCommerce2Partner::getEmployeeById(KRequest::getInt('employee_id'));
+		$type = $request ? ConfigboxCommerce2CustomerArea::getRequestTypeOf($request) : '';
+
+		$view = KenedoView::getView('ConfigboxViewCompanyrequestform');
+		$view->prepareFor($type, $request, KLink::getRoute('index.php?option=com_configbox&controller=companies&task=decide', false), array(
+			'employee_id' => $request ? (int) $request->id : 0,
+			'decision'    => 'approve_new',
+		));
+		$view->display();
+	}
+
+	/**
+	 * What was decided: `approve_existing`, `approve_new` or `reject`. The screen sends `approve` with the company
+	 * chosen in `company_choice` (match | new | other).
+	 *
+	 * @return string
+	 */
+	protected function readDecision() {
+
+		$decision = KRequest::getString('decision', '');
+
+		if ($decision !== 'approve') {
+			return $decision;
+		}
+
+		return (KRequest::getKeyword('company_choice', '') === 'new') ? 'approve_new' : 'approve_existing';
+	}
+
+	/** @return int The store's company the person is approved for */
+	protected function readChosenCompanyId() {
+		return (KRequest::getKeyword('company_choice', '') === 'match') ? KRequest::getInt('match_partner_id') : KRequest::getInt('existing_partner_id');
+	}
+
+	/**
+	 * @param string $type
+	 * @param int    $requestId
+	 * @return object|null The company as its form was filled in; null when the form was not part of the request
+	 */
+	protected function readCompanyForm($type, $requestId) {
+
+		if (KRequest::getInt('company_form', 0) !== 1) {
+			return null;
+		}
+
+		$request = ConfigboxApprovals::getRow($type, $requestId);
+
+		return $request ? ConfigboxCompanyFromRequest::readPosted($type, $request) : null;
+	}
+
+	/** @return bool Whether the Account requests screen sent the decision in the background (configbox/requestRows) */
+	protected function wantsJson() {
+		return (KRequest::getInt('ajax', 0) === 1);
+	}
+
+	/**
+	 * A decision that was taken: said on the row it was taken on, or after a page load at the top of $redirect.
+	 *
+	 * @param string $message
+	 * @param string $redirect  Before routing
+	 * @param int    $companyId The company the person belongs to now, 0 for none
+	 */
+	protected function decided($message, $redirect, $companyId = 0) {
+
+		if ($this->wantsJson()) {
+			$link = $companyId ? KLink::getRoute('index.php?option=com_configbox&controller=companies&task=edit&id='.(int) $companyId, false) : '';
+			$this->sendJsonResponse(ConfigboxXhrFormHelper::getDecidedAnswer($message, $link, KText::_('ACCOUNT_REQUEST_OPEN_COMPANY', 'Open the company')));
+			return;
+		}
+
+		KenedoPlatform::p()->sendSystemMessage($message, 'notice');
+		$this->setRedirect(KLink::getRoute($redirect, false));
+		$this->redirect();
+	}
+
+	/**
+	 * A decision the server refused: each problem at its field.
+	 *
+	 * @param string    $card     'employee-<id>', 'agent-<id>' or 'change-<id>'
+	 * @param Exception $e
+	 * @param string    $redirect Before routing
+	 */
+	protected function refused($card, $e, $redirect) {
+
+		if ($this->wantsJson()) {
+			$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage(), ($e instanceof KenedoValidationException) ? ConfigboxXhrFormHelper::getIssues($e) : array()));
+			return;
+		}
+
+		if ($e instanceof KenedoValidationException) {
+			self::keepRefusal($card, $e);
+		}
+		else {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute($redirect, false));
@@ -147,15 +257,13 @@ class ConfigboxControllerCompanies extends KenedoController {
 	 */
 	protected function decideCompanyRequest($requestId) {
 
-		$decision = KRequest::getString('decision', '');
+		$decision = $this->readDecision();
 		$type = KRequest::getKeyword('request_type', '');
 		$redirect = ConfigboxViewCompanies::getRequestsLink().($type !== '' ? '&request_type='.$type : '');
 
 		// Company accounts belong to no sales partner, so they are not a regional sales manager's.
 		if (ConfigboxCommerce2ManagerScope::isRestricted()) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CUSTOMER_DECIDE_NOT_YOURS', 'Requests for a company account are decided by the store.'));
-			$this->setRedirect(KLink::getRoute(ConfigboxViewCompanies::getRequestsLink(), false));
-			$this->redirect();
+			$this->refused('employee-'.(int) $requestId, new Exception(KText::_('COMMERCE2_CUSTOMER_DECIDE_NOT_YOURS', 'Requests for a company account are decided by the store.')), ConfigboxViewCompanies::getRequestsLink());
 			return;
 		}
 
@@ -169,9 +277,10 @@ class ConfigboxControllerCompanies extends KenedoController {
 
 			$result = ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_DIRECT_CUSTOMER, $requestId, ($decision !== 'reject'), $note, array(
 				'mode'                => ($decision === 'approve_new') ? 'new' : 'existing',
-				'existing_partner_id' => KRequest::getInt('existing_partner_id'),
-				'company_name'        => KRequest::getString('company_name', ''),
+				'existing_partner_id' => $this->readChosenCompanyId(),
+				'company_name'        => KRequest::getString('company_name', (string) ConfigboxCommerce2Partner::getEmployeeById($requestId)->company_name),
 				'customer_group_id'   => KRequest::getInt('customer_group_id'),
+				'company_data'        => ($decision === 'approve_new') ? $this->readCompanyForm(ConfigboxApprovals::TYPE_DIRECT_CUSTOMER, $requestId) : null,
 			));
 			$request = $result['record'];
 
@@ -195,20 +304,14 @@ class ConfigboxControllerCompanies extends KenedoController {
 			$mails = ConfigboxCommerce2CustomerMail::$dispatched;
 			$told = ($mails && !empty($mails[count($mails) - 1]['sent']));
 
-			KenedoPlatform::p()->sendSystemMessage($message.' '.($told
+			$this->decided($message.' '.($told
 				? KText::_('COMMERCE2_CUSTOMER_DECISION_MAILED', 'They were told by e-mail.')
-				: KText::_('COMMERCE2_CUSTOMER_DECISION_NOT_MAILED', 'The e-mail to them could not be sent - please tell them yourself.')), 'notice');
+				: KText::_('COMMERCE2_CUSTOMER_DECISION_NOT_MAILED', 'The e-mail to them could not be sent - please tell them yourself.')), $redirect, (int) $result['companyId']);
 
-		}
-		catch (KenedoValidationException $e) {
-			self::keepRefusal('employee-'.(int) $requestId, $e);
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			$this->refused('employee-'.(int) $requestId, $e, $redirect);
 		}
-
-		$this->setRedirect(KLink::getRoute($redirect, false));
-		$this->redirect();
 	}
 
 	/**
@@ -223,6 +326,9 @@ class ConfigboxControllerCompanies extends KenedoController {
 	function decideAgentRequest() {
 
 		$decision = KRequest::getString('decision', '');
+		// Back to the list as it was narrowed.
+		$type = KRequest::getKeyword('request_type', '');
+		$redirect = ConfigboxViewCompanies::getRequestsLink().($type !== '' ? '&request_type='.$type : '');
 
 		try {
 
@@ -237,21 +343,13 @@ class ConfigboxControllerCompanies extends KenedoController {
 			$result = ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_AGENT_USE, KRequest::getInt('agent_request'), ($decision === 'approve'), KRequest::getString('decision_note', ''));
 			$request = $result['record'];
 
-			KenedoPlatform::p()->sendSystemMessage(sprintf(($decision === 'approve')
+			$this->decided(sprintf(($decision === 'approve')
 				? KText::_('AGENT_REQUEST_APPROVED_MESSAGE', '%s can use an AI agent now. They were told by e-mail.')
-				: KText::_('AGENT_REQUEST_DECLINED_MESSAGE', 'The request of %s was declined. They were told by e-mail.'), $request->display_name), 'notice');
-		}
-		catch (KenedoValidationException $e) {
-			self::keepRefusal('agent-'.KRequest::getInt('agent_request'), $e);
+				: KText::_('AGENT_REQUEST_DECLINED_MESSAGE', 'The request of %s was declined. They were told by e-mail.'), $request->display_name), $redirect);
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			$this->refused('agent-'.KRequest::getInt('agent_request'), $e, $redirect);
 		}
-
-		// Back to the list as it was narrowed.
-		$type = KRequest::getKeyword('request_type', '');
-		$this->setRedirect(KLink::getRoute(ConfigboxViewCompanies::getRequestsLink().($type !== '' ? '&request_type='.$type : ''), false));
-		$this->redirect();
 	}
 
 	/**
@@ -266,7 +364,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 	/**
 	 * A refused decision goes back to its card instead of the top of the page: each problem is marked
 	 * at the field it belongs to and what was typed is there again (ConfigboxViewCompanies::
-	 * getRefusal(), configbox/accountRequests). A problem that belongs to no field stays the page's
+	 * getRefusal(), configbox/requestRows). A problem that belongs to no field stays the page's
 	 * message, as before.
 	 *
 	 * @param string $card 'employee-<id>' for an account request, 'agent-<id>' for a request to use an AI agent
@@ -277,7 +375,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 		$issues = $e->getMessagesByField();
 
 		if (!$issues) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			return;
 		}
 
@@ -285,6 +383,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 			'card'    => (string) $card,
 			'issues'  => $issues,
 			'values'  => array(
+				'company_choice'            => KRequest::getKeyword('company_choice', ''),
 				'company_name'              => KRequest::getString('company_name', ''),
 				'decision_note'             => KRequest::getString('decision_note', ''),
 				'existing_partner_id'       => KRequest::getInt('existing_partner_id'),
@@ -317,7 +416,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('COMMERCE2_COMPANY_CREATED_FOR_CUSTOMER', '%s was created from the customer\'s data, and the customer belongs to it. Complete it here.'), $company->company_name), 'notice');
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute($redirect, false));
@@ -387,7 +486,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 				ConfigboxApprovals::decide(ConfigboxApprovals::TYPE_COMPANY_CHANGE, $requestId, true, '', array('alreadySaved' => true));
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			}
 		}
 	}
@@ -416,7 +515,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 
 			// From the panel in the company's form (configbox/companyRecord): JSON, the form stays.
 			if (KRequest::getInt('ajax')) {
-				$this->sendJsonResponse(array('success' => true, 'message' => $message));
+				$this->sendJsonResponse(ConfigboxXhrFormHelper::getDecidedAnswer($message) + array('message' => $message));
 				return;
 			}
 
@@ -425,7 +524,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 		catch (KenedoValidationException $e) {
 
 			if (KRequest::getInt('ajax')) {
-				$this->sendJsonResponse(array('success' => false, 'message' => $e->getMessage()));
+				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage(), ConfigboxXhrFormHelper::getIssues($e)) + array('message' => $e->getMessage()));
 				return;
 			}
 
@@ -466,7 +565,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 				KRequest::getString('order_limit_net', ''),
 				KRequest::getString('order_limit_month_net', ''),
 				KRequest::getString('agents_allowed', ''),
-				(int) KenedoPlatform::p()->getUserId()
+				ConfigboxBackOfficeAccounts::getCurrentUserId()
 			);
 		}
 		catch (KenedoValidationException $e) {
@@ -514,10 +613,10 @@ class ConfigboxControllerCompanies extends KenedoController {
 					throw new KenedoValidationException(KText::_('COMMERCE2_COMPANY_NOT_FOUND', 'That company could not be found.'));
 				}
 				ConfigboxCommerce2PartnerTeam::setSuspended((int) $company->id, KRequest::getInt('person_party_id'), false, 0);
-				KLog::log('Back-office user '.(int) KenedoPlatform::p()->getUserId().' lifted the suspension of party '.KRequest::getInt('person_party_id').' at sales partner '.(int) $company->id.'.', 'info');
+				KLog::log('Back-office user '.ConfigboxBackOfficeAccounts::getCurrentUserId().' lifted the suspension of party '.KRequest::getInt('person_party_id').' at sales partner '.(int) $company->id.'.', 'info');
 			}
 			else {
-				ConfigboxCommerce2Mandate::liftSuspensionByStaff(KRequest::getInt('partner_id'), KRequest::getInt('person_party_id'), (int) KenedoPlatform::p()->getUserId());
+				ConfigboxCommerce2Mandate::liftSuspensionByStaff(KRequest::getInt('partner_id'), KRequest::getInt('person_party_id'), ConfigboxBackOfficeAccounts::getCurrentUserId());
 			}
 		}
 		catch (KenedoValidationException $e) {
@@ -554,7 +653,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 			return;
 		}
 
-		KLog::log('Back-office user '.(int) KenedoPlatform::p()->getUserId().' set the role of party '.KRequest::getInt('person_party_id').' at sales partner '.$companyId.' to '.KRequest::getKeyword('role', '').'.', 'info');
+		KLog::log('Back-office user '.ConfigboxBackOfficeAccounts::getCurrentUserId().' set the role of party '.KRequest::getInt('person_party_id').' at sales partner '.$companyId.' to '.KRequest::getKeyword('role', '').'.', 'info');
 
 		$this->sendJsonResponse(array('success' => true, 'message' => KText::_('PARTNER_TEAM_ROLE_SAVED', 'The role was saved.')));
 	}
@@ -724,7 +823,7 @@ class ConfigboxControllerCompanies extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message, $success ? 'notice' : NULL);
+		KenedoPlatform::p()->sendSystemMessage($message, $success ? 'notice' : 'error');
 		$this->redirectToRecord($partnerId);
 	}
 

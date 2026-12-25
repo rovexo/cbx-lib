@@ -144,15 +144,15 @@ classes beside their own); the Commerce 2 details column is `commerce2quotepdf/t
 
 ### The configuration code
 
-A product with a configuration code pattern (Product → Materials list) gives every order line a
-code such as `CT-OAK-ABS-BLK-900`, filled from the chosen answers' SKUs
-(`ConfigboxBomHelper::configurationCodeOfCartPosition()`). It is frozen with the line: Commerce 2 in
+A product with a code generator (Product → Configuration code) gives every order line a code such as
+`CT-OAK-ABS-BLK-900` (`ConfigboxConfigurationCodes`, helpers/configurationcodes.php; guide:
+[Configuration codes](../customization/com_configbox_configuration_codes.md)). It is frozen with the line: Commerce 2 in
 `#__cbx_quote_line` / `#__cbx_order_line.configuration_code`, the legacy checkout in
 `#__cbcheckout_order_positions.configuration_code` (since 3.8.70; older orders have none). The setting
-**Print the configuration code on quotes, orders and invoices** (`show_configuration_code`, Settings →
-Materials lists, off by default) prints it as "Configuration code: …" under the line's title on every
+**Show the configuration code to customers** (`show_configuration_code`, Settings → Quote and order pages, off by
+default) prints it as "Configuration code: …" under the line's title in the cart, on the quote and order pages, on every
 PDF and in the order overview and position blocks of the order mails (`record` and `position` views).
-The back-office order view always shows it.
+The back office always shows it, and says why where it could not be made.
 
 ### The issue date
 

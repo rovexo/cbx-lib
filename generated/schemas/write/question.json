@@ -29,6 +29,13 @@
             "default": 0,
             "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "boolean",
             "x-configbox-platforms": [
                 "joomla",
@@ -47,6 +54,11 @@
             ],
             "type": "string",
             "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                },
                 "rules": {
                     "any": true
                 }
@@ -62,6 +74,13 @@
                 "silent"
             ],
             "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
@@ -74,6 +93,13 @@
                 "replace_with_default"
             ],
             "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
@@ -173,6 +199,80 @@
                 "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
             }
         },
+        "calendar_blocks_checkout": {
+            "default": 1,
+            "description": "Stop checkout on outdated date — Whether a cart holding a date outside the minimum or maximum date by now is refused at checkout until the date is changed. Without a minimum or maximum date there is nothing to refuse. Unset means yes.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calendar"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "calendar_calc_max": {
+            "description": "Maximum date calculation — The calculation returning the latest selectable date, when `calendar_validation_type_max` is `calculated`. It must return a DATE - a formula of `ConfigboxDatesHelper::plusDays`, or another calendar question's date - not a number of days. While it returns no date (0, because a question it reads is not answered) there is no limit. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_max": {
+                    "in": [
+                        "calculated"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "calendar_calc_min": {
+            "description": "Minimum date calculation — The calculation returning the earliest selectable date, when `calendar_validation_type_min` is `calculated`. It must return a DATE - a formula of `ConfigboxDatesHelper::plusDays`, or another calendar question's date - not a number of days. While it returns no date (0, because a question it reads is not answered) there is no limit. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_min": {
+                    "in": [
+                        "calculated"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "calendar_date_max": {
+            "description": "Maximum date — The latest selectable date as YYYY-MM-DD, when `calendar_validation_type_max` is `date`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_max": {
+                    "in": [
+                        "date"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "calendar_date_min": {
+            "description": "Minimum date — The earliest selectable date as YYYY-MM-DD, when `calendar_validation_type_min` is `date`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "calendar_validation_type_min": {
+                    "in": [
+                        "date"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
         "calendar_days_max": {
             "description": "Maximum date offset — Days from today for the latest selectable date. 0 is today, 1 is tomorrow.",
             "type": "integer",
@@ -220,8 +320,10 @@
         },
         "calendar_validation_type_max": {
             "default": "none",
-            "description": "Maximum date mode — How the latest selectable date is determined. `days` counts forward from today by `calendar_days_max`; `none` sets no upper bound.",
+            "description": "Maximum date mode — How the latest date a customer may pick is determined. `days` counts from today by `calendar_days_max`, `date` is the fixed day in `calendar_date_max`, `calculated` the date `calendar_calc_max` returns; `none` sets no upper bound. The store refuses a date beyond it, whoever sends it.",
             "enum": [
+                "calculated",
+                "date",
                 "days",
                 "none"
             ],
@@ -238,8 +340,10 @@
         },
         "calendar_validation_type_min": {
             "default": "none",
-            "description": "Minimum date mode — How the earliest selectable date is determined. `days` counts forward from today by `calendar_days_min`; `none` sets no lower bound.",
+            "description": "Minimum date mode — How the earliest date a customer may pick is determined. `days` counts from today by `calendar_days_min`, `date` is the fixed day in `calendar_date_min`, `calculated` the date `calendar_calc_min` returns; `none` sets no lower bound. The store refuses a date beyond it, whoever sends it.",
             "enum": [
+                "calculated",
+                "date",
                 "days",
                 "none"
             ],
@@ -335,6 +439,309 @@
             "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
+        },
+        "info_calculation_1": {
+            "description": "Calculation 1 of the text — The calculation whose result `{result1}` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "info_calculation_2": {
+            "description": "Calculation 2 of the text — The calculation whose result `{result2}` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_1": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "info_calculation_3": {
+            "description": "Calculation 3 of the text — The calculation whose result `{result3}` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_2": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "info_calculation_4": {
+            "description": "Calculation 4 of the text — The calculation whose result `{result4}` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_3": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "info_calculation_5": {
+            "description": "Calculation 5 of the text — The calculation whose result `{result5}` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_4": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "info_decimals_1": {
+            "description": "Decimal places of {result1} — How many decimal places `{result1}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_1": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_decimals_2": {
+            "description": "Decimal places of {result2} — How many decimal places `{result2}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_2": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_decimals_3": {
+            "description": "Decimal places of {result3} — How many decimal places `{result3}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_3": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_decimals_4": {
+            "description": "Decimal places of {result4} — How many decimal places `{result4}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_4": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_decimals_5": {
+            "description": "Decimal places of {result5} — How many decimal places `{result5}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "info_calculation_5": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_decimals_weight": {
+            "description": "Decimal places of {weight} — How many decimal places `{weight}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "info_text": {
+            "description": "Text with placeholders — What a `calculatedinfo` question shows, as HTML. `{result1}` stands for the result of `info_calculation_1`, `{result2}` for `info_calculation_2` and so on, `{weight}` for the weight of one piece as configured, each followed by its unit (`info_unit_1` ..., `info_unit_weight`). The values follow every selection. A placeholder without its calculation is refused. Write one language per key, in the flat form `info_text_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 164,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_1": {
+            "description": "Unit of {result1} — The unit shown after the value of `{result1}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_1_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "info_calculation_1": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 165,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_2": {
+            "description": "Unit of {result2} — The unit shown after the value of `{result2}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_2_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "info_calculation_2": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 166,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_3": {
+            "description": "Unit of {result3} — The unit shown after the value of `{result3}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_3_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "info_calculation_3": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 167,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_4": {
+            "description": "Unit of {result4} — The unit shown after the value of `{result4}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_4_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "info_calculation_4": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 168,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_5": {
+            "description": "Unit of {result5} — The unit shown after the value of `{result5}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_5_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "info_calculation_5": {
+                    "any": true
+                },
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 169,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "info_unit_weight": {
+            "description": "Unit of {weight} — The unit shown after the value of `{weight}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. Write one language per key, in the flat form `info_unit_weight_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 170,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
         },
         "input_restriction": {
             "default": "plaintext",
@@ -491,8 +898,9 @@
         },
         "question_type": {
             "default": "textbox",
-            "description": "Input type — Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file. This list may be extended by installed CUSTOM types (their values come from the customization's views/question_* folders); a custom type declares its own selection semantics — read the question projection's `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others. Fixed once the question is saved: a saved question can only change to a type that reads the same kind of selection and declares the same fields - `radiobuttons`, `dropdown`, `images` and `checkbox` among themselves, `textbox`, `textarea` and `choices` among themselves, a custom type whatever its class declares - because the question's rules, formulas and settings are written against what its selection is. Any other change is refused; create a new question instead.",
+            "description": "Input type — Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file; `calculatedinfo` takes nothing, it shows `info_text` with calculated values in it. This list may be extended by installed CUSTOM types (their values come from the customization's views/question_* folders); a custom type declares its own selection semantics — read the question projection's `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others. Fixed once the question is saved: a saved question can only change to a type that reads the same kind of selection and declares the same fields - `radiobuttons`, `dropdown`, `images` and `checkbox` among themselves, `textbox`, `textarea` and `choices` among themselves, a custom type whatever its class declares - because the question's rules, formulas and settings are written against what its selection is. Any other change is refused; create a new question instead.",
             "enum": [
+                "calculatedinfo",
                 "calendar",
                 "checkbox",
                 "choices",
@@ -514,6 +922,13 @@
             "default": 0,
             "description": "Required — Whether the configuration can be completed while this question is unanswered. A required question that a rule has disabled does not block completion - only questions that currently apply do.",
             "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
@@ -567,6 +982,13 @@
             "default": 1,
             "description": "Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.",
             "type": "boolean",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "not": [
+                        "calculatedinfo"
+                    ]
+                }
+            },
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
@@ -724,6 +1146,41 @@
             "type": "string",
             "description": "One language of `description`, in the flat form an admin form posts. Equivalent to a key inside `description`, and takes precedence over it.",
             "x-configbox-derived-from": "description"
+        },
+        "^info_text_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_text`, in the flat form an admin form posts. Equivalent to a key inside `info_text`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_text"
+        },
+        "^info_unit_1_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_1`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_1`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_1"
+        },
+        "^info_unit_2_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_2`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_2`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_2"
+        },
+        "^info_unit_3_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_3`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_3`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_3"
+        },
+        "^info_unit_4_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_4`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_4`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_4"
+        },
+        "^info_unit_5_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_5`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_5`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_5"
+        },
+        "^info_unit_weight_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `info_unit_weight`, in the flat form an admin form posts. Equivalent to a key inside `info_unit_weight`, and takes precedence over it.",
+            "x-configbox-derived-from": "info_unit_weight"
         },
         "^question_custom_translatable_1_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",

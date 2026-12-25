@@ -53,6 +53,11 @@ Without `selectAliasOverride` the key is prefixed
 the key. A named property that does not exist on the referenced model is **logged and skipped**, not
 thrown — so a typo here shows up as a silently missing key, not an error.
 
+Every joined key arrives in the type the referenced model's own read serves the column in
+(`getSelectCasts()`, applied by `KenedoModel::castRecordValues()`): an id or other int column as an
+int, a decimal as a float, text and varchar flags as strings, NULL when the join finds nothing. The
+joined `*_display_value` is a label and always a string.
+
 ### `parent`
 
 `'parent' => 1` says the referenced model is this record's parent, and makes select and join building

@@ -722,7 +722,8 @@ class ConfigboxRecommendationWorkflow {
 	 *
 	 * @param array $filters status (a status, 'active' or 'all'), audience, assignee (user id, 'me',
 	 *                       'none'), overdue (bool), source ('ai', 'person'), review (bool: ready for
-	 *                       review), vendor ('pending')
+	 *                       review), vendor ('pending', 'sent', 'dismissed', 'all' for all of the
+	 *                       software vendor's, 'none' for all but those)
 	 * @param int|null $userId
 	 * @return object[] each with `evidenceCount`, `noteCount`, `quote` (the first visitor quote)
 	 */
@@ -783,8 +784,28 @@ class ConfigboxRecommendationWorkflow {
 			$where[] = ConfigboxAgentJournalHelper::getRecommendationCondition($filters['evidenceSource'], 'r.');
 		}
 
-		if (!empty($filters['vendor']) && $filters['vendor'] === self::VENDOR_PENDING) {
-			$where[] = "r.`stakeholder` = 'vendor' AND r.`vendor_review` = 'pending'";
+		// The software vendor's by where they stand (getVendorState()); 'none' leaves them out.
+		if (!empty($filters['vendor'])) {
+
+			$sent = "(r.`vendor_review` = 'sent' OR (r.`vendor_review` IS NULL AND r.`relayed_at` IS NOT NULL))";
+
+			switch ($filters['vendor']) {
+				case 'none':
+					$where[] = "r.`stakeholder` <> 'vendor'";
+					break;
+				case self::VENDOR_PENDING:
+					$where[] = "r.`stakeholder` = 'vendor' AND (r.`vendor_review` = 'pending' OR (r.`vendor_review` IS NULL AND r.`relayed_at` IS NULL)) AND r.`status` IN (:fVendorStatuses)";
+					$params['fVendorStatuses'] = self::ACTIVE_STATUSES;
+					break;
+				case self::VENDOR_SENT:
+					$where[] = "r.`stakeholder` = 'vendor' AND ".$sent;
+					break;
+				case self::VENDOR_DISMISSED:
+					$where[] = "r.`stakeholder` = 'vendor' AND r.`vendor_review` = 'dismissed'";
+					break;
+				default:
+					$where[] = "r.`stakeholder` = 'vendor'";
+			}
 		}
 
 		$db = KenedoPlatform::getDb();
@@ -955,6 +976,32 @@ class ConfigboxRecommendationWorkflow {
 	}
 
 	/**
+	 * Where a recommendation for the software vendor stands.
+	 *
+	 * @param object $rec
+	 * @return string VENDOR_PENDING, VENDOR_SENT, VENDOR_DISMISSED or '' for one that is no vendor's or was
+	 *                settled without them
+	 */
+	public static function getVendorState($rec) {
+
+		if ($rec->stakeholder !== self::AUDIENCE_VENDOR) {
+			return '';
+		}
+
+		$review = (string) $rec->vendor_review;
+
+		if ($review === self::VENDOR_DISMISSED || $review === self::VENDOR_SENT) {
+			return $review;
+		}
+
+		if ($review === '' && $rec->relayed_at !== null) {
+			return self::VENDOR_SENT;
+		}
+
+		return in_array((string) $rec->status, self::ACTIVE_STATUSES, true) ? self::VENDOR_PENDING : '';
+	}
+
+	/**
 	 * Marks the vendor recommendations that wait for review: new ones, while the automatic relay is
 	 * off. Called after each analysis sweep and when the list opens; cheap.
 	 */
@@ -1039,7 +1086,11 @@ class ConfigboxRecommendationWorkflow {
 		}
 
 		if ($status === self::STATUS_DISMISSED && $note === '' && $source !== 'reconciler') {
-			throw new KenedoValidationException(KText::_('RECOMMENDATION_DISMISS_NEEDS_REASON', 'Say why it is dismissed.'));
+			throw self::refuse('note', KText::_('RECOMMENDATION_DISMISS_NEEDS_REASON', 'Say why it is dismissed.'));
+		}
+
+		if ($source !== 'reconciler') {
+			self::checkChange('status', $rec, array('status' => $status, 'note' => $note));
 		}
 
 		$db = KenedoPlatform::getDb();
@@ -1100,9 +1151,15 @@ class ConfigboxRecommendationWorkflow {
 		if ($userId) {
 			$account = ConfigboxBackOfficeAccounts::getAccount($userId);
 			if (!$account || $account->blocked) {
-				throw new KenedoValidationException(KText::_('RECOMMENDATION_ASSIGN_UNKNOWN', 'That account does not exist or is blocked.'));
+				throw self::refuse('assigned_to_id', KText::_('RECOMMENDATION_ASSIGN_UNKNOWN', 'That account does not exist or is blocked.'));
 			}
 		}
+
+		// Everything is checked before the first write, or a wrong date would leave the person changed.
+		$problem = ($deadline !== null) ? self::getDeadlineProblem($deadline, (string) $rec->deadline) : '';
+
+		self::checkChange('assign', $rec, array('assigned_to_id' => $userId, 'deadline' => $deadline, 'note' => (string) $note),
+			($problem !== '') ? array(array('field' => 'deadline', 'label' => '', 'message' => $problem)) : array());
 
 		$db = KenedoPlatform::getDb();
 		$changed = false;
@@ -1149,9 +1206,68 @@ class ConfigboxRecommendationWorkflow {
 			throw new KenedoValidationException(KText::_('RECOMMENDATION_DEADLINE_NOT_YOURS', 'You cannot set the deadline of this recommendation.'));
 		}
 
+		self::checkChange('deadline', $rec, array('deadline' => (string) $deadline));
+
 		self::writeDeadline($rec, $deadline);
 
 		return self::getRecommendation($rec->id);
+	}
+
+	/**
+	 * A refusal that names the field it is about, so that the screen shows it there.
+	 *
+	 * @param string $field title, stakeholder, note, assigned_to_id, deadline
+	 * @param string $message
+	 * @return KenedoValidationException
+	 */
+	protected static function refuse($field, $message) {
+		return new KenedoValidationException($message, array(array('field' => $field, 'label' => '', 'message' => $message)));
+	}
+
+	/**
+	 * What is wrong with a deadline: it is no date, or a day that has passed. A deadline that stays as it is
+	 * may lie in the past - handing an overdue one to somebody else changes the person only.
+	 *
+	 * @param string $deadline Y-m-d, '' for none
+	 * @param string $current The deadline it has now
+	 * @return string '' when nothing is
+	 */
+	protected static function getDeadlineProblem($deadline, $current = '') {
+
+		$deadline = trim((string) $deadline);
+
+		if ($deadline === '' || $deadline === (string) $current) {
+			return '';
+		}
+
+		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $deadline, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+			return KText::_('RECOMMENDATION_DEADLINE_INVALID', 'Pick a date for the deadline.');
+		}
+
+		if ($deadline < self::today()) {
+			return KText::_('RECOMMENDATION_DEADLINE_PASSED', 'That day has passed. Pick a later one.');
+		}
+
+		return '';
+	}
+
+	/**
+	 * Asks the store's own code whether a change may be saved (event onConfigboxCheckRecommendationChange).
+	 * It adds to $issues: field, label, message.
+	 *
+	 * @param string $change status, assign, deadline, note, create, vendor-revise, vendor-send, vendor-keep
+	 * @param object|null $rec The recommendation before the change, null for a new one
+	 * @param array $data What is about to be saved
+	 * @param array[] $issues Problems found already
+	 * @throws KenedoValidationException
+	 */
+	protected static function checkChange($change, $rec, array $data, array $issues = array()) {
+
+		KenedoObserver::triggerEvent('onConfigboxCheckRecommendationChange', array(&$issues, $change, $rec, $data));
+
+		if ($issues) {
+			throw new KenedoValidationException('', $issues);
+		}
 	}
 
 	/**
@@ -1161,9 +1277,10 @@ class ConfigboxRecommendationWorkflow {
 	protected static function writeDeadline($rec, $deadline) {
 
 		$deadline = trim((string) $deadline);
+		$problem = self::getDeadlineProblem($deadline, (string) $rec->deadline);
 
-		if ($deadline !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $deadline)) {
-			throw new KenedoValidationException(KText::_('RECOMMENDATION_DEADLINE_INVALID', 'Pick a date for the deadline.'));
+		if ($problem !== '') {
+			throw self::refuse('deadline', $problem);
 		}
 
 		if ((string) $rec->deadline === $deadline) {
@@ -1196,8 +1313,10 @@ class ConfigboxRecommendationWorkflow {
 		$text = trim((string) $text);
 
 		if ($text === '') {
-			throw new KenedoValidationException(KText::_('RECOMMENDATION_NOTE_EMPTY', 'Write the note first.'));
+			throw self::refuse('note', KText::_('RECOMMENDATION_NOTE_EMPTY', 'Write the note first.'));
 		}
+
+		self::checkChange('note', $rec, array('note' => $text));
 
 		$userId = self::getCurrentUserId();
 		$db = KenedoPlatform::getDb();
@@ -1250,9 +1369,22 @@ class ConfigboxRecommendationWorkflow {
 			$issues[] = array('field' => 'stakeholder', 'label' => '', 'message' => KText::_('RECOMMENDATION_CREATE_AUDIENCE_NOT_YOURS', 'You can add recommendations for your own groups only.'));
 		}
 
-		if ($issues) {
-			throw new KenedoValidationException('', $issues);
+		// The person and the deadline, too, before anything is written: refused after the insert, the
+		// recommendation would be there and a second try would add it twice.
+		if (!empty($data['assigned_to_id'])) {
+			$account = ConfigboxBackOfficeAccounts::getAccount((int) $data['assigned_to_id']);
+			if (!$account || $account->blocked) {
+				$issues[] = array('field' => 'assigned_to_id', 'label' => '', 'message' => KText::_('RECOMMENDATION_ASSIGN_UNKNOWN', 'That account does not exist or is blocked.'));
+			}
 		}
+
+		$problem = self::getDeadlineProblem(isset($data['deadline']) ? (string) $data['deadline'] : '');
+
+		if ($problem !== '') {
+			$issues[] = array('field' => 'deadline', 'label' => '', 'message' => $problem);
+		}
+
+		self::checkChange('create', null, $data, $issues);
 
 		$effect = isset($data['effect']) ? max(1, min(5, (int) $data['effect'])) : 3;
 		$effort = isset($data['effort']) ? max(1, min(5, (int) $data['effort'])) : 3;
@@ -1529,18 +1661,36 @@ class ConfigboxRecommendationWorkflow {
 		$title = isset($data['title']) ? trim((string) $data['title']) : (string) $rec->title;
 
 		if ($title === '') {
-			throw new KenedoValidationException(KText::_('RECOMMENDATION_CREATE_TITLE_MISSING', 'Give it a title.'));
+			throw self::refuse('title', KText::_('RECOMMENDATION_CREATE_TITLE_MISSING', 'Give it a title.'));
 		}
 
-		$db->setPreparedQuery("
-		UPDATE `#__configbox_chat_recommendations` SET `title` = :t, `body` = :b, `customer_question` = :q, `updated_at` = :now WHERE `id` = :id", array(
-			't' => mb_substr($title, 0, 255),
-			'b' => isset($data['body']) ? ((trim((string) $data['body']) !== '') ? (string) $data['body'] : null) : $rec->body,
-			'q' => isset($data['customer_question']) ? ((trim((string) $data['customer_question']) !== '') ? mb_substr((string) $data['customer_question'], 0, 500) : null) : $rec->customer_question,
-			'now' => $now,
-			'id' => (int) $rec->id,
-		));
-		$db->query();
+		self::checkChange('vendor-revise', $rec, $data);
+
+		$texts = array(
+			'title' => mb_substr($title, 0, 255),
+			'body' => isset($data['body']) ? ((trim((string) $data['body']) !== '') ? (string) $data['body'] : null) : $rec->body,
+			'customer_question' => isset($data['customer_question']) ? ((trim((string) $data['customer_question']) !== '') ? mb_substr((string) $data['customer_question'], 0, 500) : null) : $rec->customer_question,
+		);
+
+		$textChanged = false;
+		foreach ($texts as $key => $value) {
+			// A browser sends line breaks its own way: no change.
+			if (trim(str_replace("\r\n", "\n", (string) $value)) !== trim(str_replace("\r\n", "\n", (string) $rec->$key))) {
+				$textChanged = true;
+			}
+		}
+
+		if ($textChanged) {
+			$db->setPreparedQuery("
+			UPDATE `#__configbox_chat_recommendations` SET `title` = :t, `body` = :b, `customer_question` = :q, `updated_at` = :now WHERE `id` = :id", array(
+				't' => $texts['title'],
+				'b' => $texts['body'],
+				'q' => $texts['customer_question'],
+				'now' => $now,
+				'id' => (int) $rec->id,
+			));
+			$db->query();
+		}
 
 		$changedQuotes = 0;
 
@@ -1568,6 +1718,16 @@ class ConfigboxRecommendationWorkflow {
 			}
 		}
 
+		// Saved without a change: nothing for the history.
+		if (!$textChanged && !$changedQuotes) {
+			return $rec;
+		}
+
+		if (!$textChanged) {
+			$db->setPreparedQuery("UPDATE `#__configbox_chat_recommendations` SET `updated_at` = :now WHERE `id` = :id", array('now' => $now, 'id' => (int) $rec->id));
+			$db->query();
+		}
+
 		self::addHistory($rec->id, 'edited', null, null, $changedQuotes ? sprintf(KText::_('RECOMMENDATION_HISTORY_QUOTES_EDITED', '%s visitor quotes changed or removed for the software vendor.'), $changedQuotes) : '');
 
 		return self::getRecommendation($rec->id);
@@ -1587,33 +1747,142 @@ class ConfigboxRecommendationWorkflow {
 			throw new KenedoValidationException(KText::_('RECOMMENDATION_VENDOR_NOT_YOURS', 'You cannot change what goes to the software vendor.'));
 		}
 
+		self::checkChange('vendor-send', $rec, array());
+
 		$result = ConfigboxRecommendationVendorSend::sendOne((int) $rec->id);
 
 		if ($result['ok']) {
-
-			$db = KenedoPlatform::getDb();
-			$userId = self::getCurrentUserId();
-			$now = KenedoTimeHelper::nowUtc();
-
-			// Completed here: the store's part is done once it reached the vendor. updated_at is left
-			// alone, so the relay does not count this change as one to send again.
-			$db->setPreparedQuery("
-			UPDATE `#__configbox_chat_recommendations` SET
-				`vendor_review` = 'sent', `vendor_reviewed_by_id` = :u, `vendor_reviewed_by_name` = :n, `vendor_reviewed_at` = :now,
-				`status` = 'completed', `status_changed_at` = :now2, `status_source` = 'admin'
-			WHERE `id` = :id", array('u' => $userId ?: null, 'n' => self::getUserName($userId), 'now' => $now, 'now2' => $now, 'id' => (int) $rec->id));
-			$db->query();
-
-			self::addHistory($rec->id, 'vendor_sent', null, ($result['hubId'] !== null) ? '#'.$result['hubId'] : null, '');
-
-			if ($rec->status !== self::STATUS_COMPLETED) {
-				self::addHistory($rec->id, 'status', $rec->status, self::STATUS_COMPLETED, '');
-			}
+			self::markSentToVendor($rec, $result['hubId']);
 		}
 
 		$result['rec'] = self::getRecommendation($rec->id);
 
 		return $result;
+	}
+
+	/**
+	 * Notes that one reached the software vendor. Completed here: the store's part is done with that.
+	 * `updated_at` is left alone, so the relay does not count this change as one to send again.
+	 *
+	 * @param object $rec As it was before
+	 * @param int|null $hubId The vendor's number for it
+	 */
+	protected static function markSentToVendor($rec, $hubId) {
+
+		$db = KenedoPlatform::getDb();
+		$userId = self::getCurrentUserId();
+		$now = KenedoTimeHelper::nowUtc();
+
+		$db->setPreparedQuery("
+		UPDATE `#__configbox_chat_recommendations` SET
+			`vendor_review` = 'sent', `vendor_reviewed_by_id` = :u, `vendor_reviewed_by_name` = :n, `vendor_reviewed_at` = :now,
+			`status` = 'completed', `status_changed_at` = :now2, `status_source` = 'admin'
+		WHERE `id` = :id", array('u' => $userId ?: null, 'n' => self::getUserName($userId), 'now' => $now, 'now2' => $now, 'id' => (int) $rec->id));
+		$db->query();
+
+		self::addHistory($rec->id, 'vendor_sent', null, ($hubId !== null) ? '#'.$hubId : null, '');
+
+		if ($rec->status !== self::STATUS_COMPLETED) {
+			self::addHistory($rec->id, 'status', $rec->status, self::STATUS_COMPLETED, '');
+		}
+	}
+
+	/**
+	 * Sends several to the software vendor - in as few requests as they fit in, not one each, so the limits
+	 * of the vendor's hub are not in the way (ConfigboxRecommendationVendorSend::sendMany()). Each is checked
+	 * and settled on its own: what is refused or could not be sent stays where it is.
+	 *
+	 * @param int[] $ids
+	 * @return array{done: int[], failed: array<int, string>} failed: id => why
+	 */
+	public static function sendManyToVendor(array $ids) {
+
+		$ready = array();
+		$result = array('done' => array(), 'failed' => array());
+
+		foreach ($ids as $id) {
+			try {
+				$rec = self::requireRecommendation($id);
+				if ($rec->stakeholder !== self::AUDIENCE_VENDOR || !self::mayManage($rec)) {
+					throw new KenedoValidationException(KText::_('RECOMMENDATION_VENDOR_NOT_YOURS', 'You cannot change what goes to the software vendor.'));
+				}
+				if (!self::awaitsVendorReview($rec)) {
+					throw new KenedoValidationException(KText::_('RECOMMENDATION_VENDOR_NOT_WAITING', 'It does not wait to be sent any more.'));
+				}
+				self::checkChange('vendor-send', $rec, array());
+				$ready[(int) $rec->id] = $rec;
+			}
+			catch (KenedoValidationException $e) {
+				$result['failed'][(int) $id] = self::getProblemText($e);
+			}
+			catch (KenedoNotFoundException $e) {
+				$result['failed'][(int) $id] = $e->getMessage();
+			}
+		}
+
+		if ($ready) {
+
+			$sending = ConfigboxRecommendationVendorSend::sendMany(array_keys($ready));
+
+			foreach ($sending['sent'] as $id => $hubId) {
+				self::markSentToVendor($ready[$id], $hubId);
+				$result['done'][] = $id;
+			}
+
+			$result['failed'] += $sending['failed'];
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Dismisses several with one reason - or keeps several from the software vendor. Each is checked on its own:
+	 * what may not be dismissed stays as it is.
+	 *
+	 * @param int[] $ids
+	 * @param string $reason
+	 * @param bool $fromVendor true: keepFromVendor(), false: the status dismissed
+	 * @return array{done: int[], failed: array<int, string>} failed: id => why
+	 * @throws KenedoValidationException without a reason
+	 */
+	public static function dismissMany(array $ids, $reason, $fromVendor = false) {
+
+		if (trim((string) $reason) === '') {
+			throw self::refuse('note', $fromVendor
+				? KText::_('RECOMMENDATION_KEEP_NEEDS_REASON', 'Say why it stays here.')
+				: KText::_('RECOMMENDATION_DISMISS_NEEDS_REASON', 'Say why it is dismissed.'));
+		}
+
+		$result = array('done' => array(), 'failed' => array());
+
+		foreach ($ids as $id) {
+			try {
+				if ($fromVendor) {
+					self::keepFromVendor($id, $reason);
+				}
+				else {
+					self::setStatus($id, self::STATUS_DISMISSED, $reason);
+				}
+				$result['done'][] = (int) $id;
+			}
+			catch (KenedoValidationException $e) {
+				$result['failed'][(int) $id] = self::getProblemText($e);
+			}
+			catch (KenedoNotFoundException $e) {
+				$result['failed'][(int) $id] = $e->getMessage();
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param KenedoValidationException $e
+	 * @return string What is wrong, in one line
+	 */
+	protected static function getProblemText(KenedoValidationException $e) {
+		$messages = array_filter(array_column($e->getIssues(), 'message'));
+		return $messages ? implode(' ', $messages) : $e->getMessage();
 	}
 
 	/**
@@ -1632,6 +1901,12 @@ class ConfigboxRecommendationWorkflow {
 		if ($rec->stakeholder !== self::AUDIENCE_VENDOR || !self::mayManage($rec)) {
 			throw new KenedoValidationException(KText::_('RECOMMENDATION_VENDOR_NOT_YOURS', 'You cannot change what goes to the software vendor.'));
 		}
+
+		if (trim((string) $reason) === '') {
+			throw self::refuse('note', KText::_('RECOMMENDATION_KEEP_NEEDS_REASON', 'Say why it stays here.'));
+		}
+
+		self::checkChange('vendor-keep', $rec, array('note' => (string) $reason));
 
 		$after = self::setStatus($rec->id, self::STATUS_DISMISSED, $reason, 'admin', true);
 

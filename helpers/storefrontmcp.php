@@ -467,7 +467,7 @@ class ConfigboxStorefrontMcpHelper {
 			// ---------------------------------------------------------------------------------------
 
 			'cbx_shop_set_cart_quantity' => array(
-				'summary'     => 'Change how many of one cart line the customer wants. Refused when the cart is no longer editable - it became a quote or an order; the refusal names it - or when this product takes its quantity from a question in the configuration - in that case reopen the line with cbx_shop_edit_cart_line and answer that question instead. Requires a customer-bound token.',
+				'summary'     => 'Change how many of one cart line the customer wants (where the shop keeps its own cart: of a configuration from cbx_shop_start_configuration, which cbx_shop_request_quote then quotes in that quantity). Refused when the cart is no longer editable - it became a quote or an order; the refusal names it - or when this product takes its quantity from a question in the configuration - in that case reopen the line with cbx_shop_edit_cart_line and answer that question instead. Requires a customer-bound token.',
 				'scope'       => $write,
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false),
 				'schema'      => array(
@@ -1139,15 +1139,22 @@ class ConfigboxStorefrontMcpHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT p.`cart_id`
+			SELECT p.`cart_id`, p.`finished`
 			FROM `#__configbox_cart_positions` AS p
 			INNER JOIN `#__configbox_carts` AS c ON c.`id` = p.`cart_id`
 			WHERE p.`id` = ? AND c.`user_id` = ?", array($positionId, (int) self::$userId));
-		$cartId = (int) $db->loadResult();
+		$row = $db->loadObject();
+		$cartId = $row ? (int) $row->cart_id : 0;
 
 		// Not this customer's line, or no line at all: the task says so in its own words.
 		if (!$cartId) {
 			return null;
+		}
+
+		// Where the shop keeps its own cart, a quantity is set on a configuration still being prepared for a quote. A finished
+		// one is in the shop's cart (or a quote): its quantity there is the shop's, which a change here would not reach.
+		if ($name === 'cbx_shop_set_cart_quantity' && (int) $row->finished === 1 && ConfigboxStorefrontCommerceHelper::getHostFacts()['ownsCart']) {
+			throw new KenedoValidationException('Configuration '.$positionId.' is finished: this shop keeps its cart in the shop system itself, where the customer changes its quantity. Set the quantity of a configuration you are preparing, before cbx_shop_request_quote (or use its quantity argument).');
 		}
 
 		$closure = Commerce2FreezeService::getCartClosure($cartId);
@@ -1584,7 +1591,7 @@ class ConfigboxStorefrontMcpHelper {
 				return 'A number'.$bounds.(isset($constraints['steps']) ? ', in steps of '.$constraints['steps'] : '').'.';
 
 			case 'calendar':
-				return 'A date as YYYY-MM-DD.';
+				return 'A date as YYYY-MM-DD'.$bounds.'.';
 
 			case 'colorpicker':
 				return 'A colour as #RRGGBB, e.g. #CC0000.';

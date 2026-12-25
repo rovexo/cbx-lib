@@ -40,7 +40,7 @@ that isn't there.
 You reach CBX through the **CBX** entry in the Magento admin sidebar. It opens the whole CBX menu,
 with your products in the first column:
 
-![The CBX entry in the Magento admin menu](img/magento-menu-configbox.jpeg)
+![The CBX entry in the Magento admin menu](img/magento-menu-configbox.webp)
 
 Because Magento owns the shop, the CBX menu on Magento leaves out the shop screens. Compared
 with this guide's [getting-started menu tour](../getting-started/README.md):
@@ -60,7 +60,7 @@ and nothing needs enabling. Two more things differ:
 - The **Commerce** group (quotes, orders, companies, sales partners, **All customers**) appears
   only while Commerce is switched on. On Magento it never lists **Payments**.
 
-![CBX's dashboard inside Magento's back office (CBX > Dashboard): the store at a glance, the activity of the last 12 weeks, the quotes and orders by status, and the trend](img/configbox-admin-dashboard.jpeg)
+![CBX's dashboard inside Magento's back office (CBX > Dashboard): the store at a glance, the activity of the last 12 weeks, the quotes and orders by status, and the trend](img/configbox-admin-dashboard.webp)
 
 ## Which parts of this guide apply to you
 
@@ -79,7 +79,7 @@ and nothing needs enabling. Two more things differ:
 When a customer configures a product and adds it to the cart, the Magento cart line shows the
 selected answers as the item's option value, priced at the CBX-calculated price.
 
-![A Magento cart line showing the configured answers under Configuration, at the CBX-calculated price](img/magento-cart-line.jpeg)
+![A Magento cart line showing the configured answers under Configuration, at the CBX-calculated price](img/magento-cart-line.webp)
 
 The Magento **order** carries the same selection summary plus the answer **SKUs** on the line
 item — that is what fulfilment works from. From cart onward, everything (checkout, order status,

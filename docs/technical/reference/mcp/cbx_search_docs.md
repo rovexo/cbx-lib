@@ -2,7 +2,7 @@
 
 # cbx_search_docs
 
-Search the documentation that ships with THIS installation - the admin guide (how to do things in the back office), the feature pages (what CBX can do and what for), the functional and technical references, the customer and customization guides. Answers with the best matching documents, an excerpt of each, and their names for cbx_read_doc. Use it before explaining how something works or advising how to solve a problem, and say which page your answer comes from. Read-only.
+Search the documentation that ships with THIS installation - the admin guide (how to do things in the back office), the feature pages (what CBX can do and what for), the functional and technical references, the customer and customization guides. Answers with the best matching documents, an excerpt of each, their names for cbx_read_doc, and their address on the public documentation website (url), to pass on to a developer. Use it before explaining how something works or advising how to solve a problem, and say which page your answer comes from. Read-only.
 
 | | |
 |---|---|

@@ -86,6 +86,17 @@ display name the two installs can agree on, and an unmatched one is reported rat
 Importing a product must not invent a tax class, because the rate is something the package cannot
 know is right.
 
+**A customer group the target lacks never stops an import** (`ConfigboxProductTransferImportHelper::
+SKIPPABLE_REFERENCE_MODELS`). The product does not depend on one; what does is left out - a price or
+calculation override for that group (dropped from the override column, never kept with the source's id)
+and a sales partner rate row (`partner_group_rates`), which cannot exist without its group. Validation
+says so as one warning per group: *Customer group "X" not found on this site. Prices and sales partner
+rates for it are skipped.* (`PT_FINDING_CUSTOMER_GROUP_MISSING`); the import logs each record it left out
+in `custom_product_transfer.log`. Until 2026-12-22 the rate row reached the database with an empty
+`group_id` and the whole product was rolled back as "a system error" - validation had reported only the
+override's warning and passed over the rate row's blocker, because it reports each missing record once
+and met the non-required reference first. Required references are now checked first.
+
 **3 · Not a reference at all.** A *pseudo join* stores an option's own string key — a template folder
 name, a connector name. Nothing to re-aim: it either exists on the target or it does not.
 
@@ -114,6 +125,22 @@ and the whole second pass cannot tell them apart. In `exact` mode the mapping is
 is deliberate rather than wasteful: there is no second, less-travelled branch to be wrong.
 
 The mode is chosen **at import time**, so one package can go either way.
+
+**Options** (the last argument, for code; no surface offers them singly):
+
+| Option | |
+|---|---|
+| `isHidden` | the product is stored unpublished, whatever the package says; the caller registers the draft |
+| `targetIds` | `exact` only: model class => (id in the package => id here). The storefront builder releases a working copy with it, over the ids of the original. From CBX 4.1.0 |
+| `uniqueSegments` | a taken SEF segment gets a number instead of stopping the import |
+| `removeCalculationIds` | calculations to delete at the end if nothing uses them any more |
+
+**A record's files are its own.** Before a picture or file is stored, `KenedoProperty::keepOwnFileName()` gives it the
+name it has at the target, or a free one: a copy never shares a file with its original. The replaced file is
+deleted after the commit, and never while another record names it.
+
+**In `exact` mode a calculation is updated in place** and keeps the product it belongs to here, so one that other products
+use as well survives. What the package lacks is deleted last, when nothing points at it any more.
 
 ### Two passes, because a rule on page 1 can name an answer on page 5
 
@@ -310,6 +337,10 @@ than 24 hours.
 Export goes as a **real form submission**, not XHR — the answer is a file download and XHR cannot hand
 the browser one.
 
+**Keep them hidden until I release them in the builder** (`is_hidden`; from CBX 4.1.0; shown to those who may use the storefront builder)
+imports as drafts, and a replacement of a public product as its working copy: see
+[the storefront builder](com_configbox_storefront_builder.md#6-hidden-imports).
+
 Import is a three-step conversation and **only the last step writes anything**: `checkPackage` reads
 and validates, the review step shows the findings and collects acknowledgements, `startImport` records
 the job, and `importNext` runs the loop.
@@ -484,6 +515,7 @@ contract — **0** every check passed, **1** a check failed, **2** the run could
 | The same package imported **twice** in `new` mode | Both land. The second product's URL segment is made unique (`…-2`), because `store()` applies no model-level validation and two products cannot share one URL. SKUs are left alone — they are not unique in this schema. |
 | A referenced record is **missing on the target** | Warning, acknowledgeable, and the field is **cleared** — never left holding the source's ID, which would point at whatever holds that number here. |
 | A **required** reference is missing | Blocker. Create the record first. |
+| A **customer group** is missing (required or not) | Warning; its overrides and sales partner rate rows are left out, the product imports. |
 | Package written by a **newer format version** | Blocker naming both versions. |
 | The file is **not a zip**, or a zip with **no manifest** | Refused as a validation error with a plain message, not a crash. |
 | `exact` onto an existing product, with an extra question a **live cart** references | Overwrite warned, cart data loss warned with the row count, both acknowledgeable; on proceed the question is pruned and the cart rows go with it, as the warning said. |

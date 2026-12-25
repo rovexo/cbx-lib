@@ -47,8 +47,9 @@ define(['cbj', 'kenedo', 'configbox/server'], function(cbj, kenedo, server) {
 
 						itemMetaData.parameters = [];
 
-						// Go into the function's parameter items (they got the same structure as regular terms)
-						cbj(item).find('.parameter').each(function() {
+						// Go into the function's parameter items (they got the same structure as regular terms).
+						// Its own parameters only: a function in a parameter has parameters of its own.
+						calcEditor.ownDescendants(item, '.parameter').each(function() {
 							var parameter = cbj(this);
 							// Get the items of the parameters..
 							var parameterItems = calcEditor.getCalcItems(parameter);
@@ -93,8 +94,9 @@ define(['cbj', 'kenedo', 'configbox/server'], function(cbj, kenedo, server) {
 				}
 			}
 
-			// Get all input values and add them to the meta data
-			cbj(item).find('.input').each(function() {
+			// Get all input values and add them to the meta data. The item's own inputs only: a function's
+			// parameters hold terms with inputs of their own (a number, a question's fallback value).
+			calcEditor.ownDescendants(item, '.input').each(function() {
 
 				// Replace localized decimal symbol and check if the number is valid
 				var input = cbj(this).val();
@@ -112,6 +114,19 @@ define(['cbj', 'kenedo', 'configbox/server'], function(cbj, kenedo, server) {
 
 			return returnData;
 
+		},
+
+		/**
+		 * The elements inside an item that belong to it, not to an item nested in it.
+		 * @param {jQuery} item
+		 * @param {string} selector
+		 * @returns {jQuery}
+		 */
+		ownDescendants: function(item, selector) {
+			const element = cbj(item).get(0);
+			return cbj(item).find(selector).filter(function() {
+				return cbj(this).parent().closest('.item').get(0) === element;
+			});
 		},
 
 		/**

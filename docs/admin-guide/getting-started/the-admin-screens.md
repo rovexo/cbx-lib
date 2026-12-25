@@ -17,7 +17,7 @@ Open any menu entry and you get a list. Lists also sit inside forms — the **Cu
 shown here is part of **Settings**, a question's answers are a list inside the question form —
 and they work the same way there:
 
-![A typical list screen — Currencies](./img/list-example.jpeg)
+![A typical list screen — Currencies](./img/list-example.webp)
 
 - **Open a record** by clicking its title link (here: *Euro*).
 - **Add** creates a new record; **Remove** deletes the ones you've ticked. Tick the box in the
@@ -34,7 +34,7 @@ and they work the same way there:
   left them open. While a filter is narrowing the list, the button is marked and that filter stays
   on screen — so a list that looks short always shows why.
 
-  ![A list with its filters opened by the Filters button](./img/list-filters.jpeg)
+  ![A list with its filters opened by the Filters button](./img/list-filters.webp)
 
 - **The ID column** shows a number only where the ID itself is the link that opens the record.
   Everywhere else, point at the record's link: the tooltip reads *ID 12*.
@@ -54,7 +54,7 @@ and they work the same way there:
 
 Opening or adding a record shows the edit form:
 
-![A typical edit form — a currency](./img/edit-example.jpeg)
+![A typical edit form — a currency](./img/edit-example.webp)
 
 - The buttons sit at the top right: **Save** (stay on the form), **Save and Close** (back to the
   list), **Cancel** (discard). **Help** opens the notes for the screen you are on. Nothing is

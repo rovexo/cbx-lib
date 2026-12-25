@@ -29,6 +29,9 @@ class ConfigboxDocsLibrary {
 	/** Characters of a document cbx_read_doc returns per call; longer documents are read in parts. */
 	const READ_CHUNK = 40000;
 
+	/** The public documentation website. Its pages are this same documentation, of the newest release. */
+	const WEBSITE = 'https://docs.cbx-configurator.com';
+
 	/**
 	 * @var array|null Memo of the search index, per process
 	 */
@@ -52,6 +55,38 @@ class ConfigboxDocsLibrary {
 			'customization' => array('label' => 'Customization guide', 'for' => 'How a developer adapts CBX to a store: templates, custom question types, observers.', 'dir' => $docs.'/customization'),
 			'platform'      => array('label' => 'Platform notes', 'for' => 'What differs on Joomla, WordPress and Magento.', 'dir' => $docs.'/platform'),
 		);
+
+	}
+
+	/**
+	 * A document's page on the documentation website, to give to somebody without access to the back office - a
+	 * developer, a coding agent.
+	 *
+	 * The website's rule (pipeline/lib/routes.mjs of the documentation site): a README is its folder's page, any other
+	 * file its name without ".md" and the prefix "com_configbox_".
+	 *
+	 * @param string $doc "<collection>/<path>.md"
+	 * @return string|null Null for an article the store's customization added or replaced: the website does not have it
+	 */
+	public static function getWebsiteUrl($doc) {
+
+		$file = self::resolveFile((string) $doc);
+		$docs = realpath(KenedoPlatform::p()->getComponentDir('com_configbox').'/docs');
+		$file = $file ? realpath($file) : false;
+
+		if (!$file || !$docs || strpos($file, $docs.DIRECTORY_SEPARATOR) !== 0) {
+			return null;
+		}
+
+		$path = str_replace(DIRECTORY_SEPARATOR, '/', substr($file, strlen($docs) + 1));
+		$folder = (strpos($path, '/') !== false) ? dirname($path).'/' : '';
+		$name = basename($path, '.md');
+
+		if (in_array(strtolower($name), array('readme', 'index'), true)) {
+			$name = '';
+		}
+
+		return self::WEBSITE.'/docs/'.$folder.preg_replace('/^com_configbox_/', '', $name);
 
 	}
 
@@ -168,6 +203,7 @@ class ConfigboxDocsLibrary {
 				'title'       => $entry['title'],
 				'description' => $entry['description'],
 				'excerpt'     => self::getExcerpt($entry['body'], $words),
+				'url'         => self::getWebsiteUrl($entry['id']),
 				'score'       => $result['score'],
 			);
 		}
@@ -214,6 +250,7 @@ class ConfigboxDocsLibrary {
 			'doc'        => (string) $doc,
 			'collection' => $collection,
 			'title'      => self::getTitle($md, $path),
+			'url'        => self::getWebsiteUrl((string) $doc),
 			'markdown'   => $part,
 			'length'     => $length,
 			'offset'     => $offset,

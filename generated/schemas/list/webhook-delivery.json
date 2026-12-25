@@ -1,0 +1,155 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/webhook-delivery.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a webhook-delivery list (GET /v1/webhook-delivery) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "attempts": {
+            "default": "0",
+            "description": "Attempts — How many times delivery was tried.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "created_at": {
+            "description": "Created at — When the event happened.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "event": {
+            "default": "",
+            "description": "Event — The event key.",
+            "enum": [
+                "",
+                "account_request.created",
+                "account_request.decided",
+                "agent_request.created",
+                "agent_request.decided",
+                "checkout_customer.registered",
+                "checkout_order.paid",
+                "checkout_order.status_changed",
+                "checkout_payment.state_changed",
+                "company.created",
+                "company.status_changed",
+                "company.updated",
+                "invitation.accepted",
+                "invitation.sent",
+                "invitation.withdrawn",
+                "machine_access.created",
+                "machine_access.decided",
+                "machine_access.requested",
+                "machine_access.revoked",
+                "machine_access.secret_rotated",
+                "materials.import_finished",
+                "materials.pushed",
+                "member.added",
+                "member.changed",
+                "member.removed",
+                "order.created",
+                "order.paid",
+                "order.status_changed",
+                "payment.status_changed",
+                "product.deleted",
+                "product.saved",
+                "quote.accepted",
+                "quote.approval_decided",
+                "quote.approval_requested",
+                "quote.deal_lost",
+                "quote.deal_stage_changed",
+                "quote.deal_updated",
+                "quote.deal_won",
+                "quote.declined",
+                "quote.expired",
+                "quote.prices_released",
+                "quote.requested",
+                "quote.returned",
+                "quote.store_approval_decided",
+                "quote.store_approval_requested",
+                "quote.updated",
+                "recommendation.assigned",
+                "recommendation.created",
+                "recommendation.status_changed",
+                "territory.assigned",
+                "territory.unassigned",
+                "webhook.test"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(60) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "next_attempt_at": {
+            "description": "Next attempt at — When the next retry is due, or empty.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "response_excerpt": {
+            "description": "Response excerpt — The start of the receiver's answer, or the transport error.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(500) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "response_status": {
+            "description": "Response status — The HTTP status the receiver answered on the last attempt, or empty when it did not answer.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "status": {
+            "default": "pending",
+            "description": "Status — `pending` (not yet attempted), `ok` (the receiver answered 2xx), `failed` (a retry is scheduled), `dead` (every retry failed).",
+            "enum": [
+                "",
+                "dead",
+                "failed",
+                "ok",
+                "pending"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        }
+    },
+    "required": [
+        "attempts",
+        "created_at",
+        "event",
+        "id",
+        "next_attempt_at",
+        "response_excerpt",
+        "response_status",
+        "status"
+    ],
+    "title": "webhook-delivery list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "webhook-delivery",
+        "primaryKey": "id"
+    }
+}

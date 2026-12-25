@@ -1,0 +1,77 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/part-sync-run.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a part-sync-run list (GET /v1/part-sync-run) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "message": {
+            "description": "Message — The counts of a finished run, or the error of a failed one.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "mode": {
+            "default": "full",
+            "description": "Mode — `full` (the whole catalogue, and what was not seen goes obsolete) or `incremental` (what changed since the last successful run).",
+            "enum": [
+                "",
+                "full",
+                "incremental"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "started_at": {
+            "description": "Started at — When the run started.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "status": {
+            "default": "running",
+            "description": "Status — `running`, `ok` or `failed`.",
+            "enum": [
+                "",
+                "failed",
+                "ok",
+                "running"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        }
+    },
+    "required": [
+        "id",
+        "message",
+        "mode",
+        "started_at",
+        "status"
+    ],
+    "title": "part-sync-run list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "part-sync-run",
+        "primaryKey": "id"
+    }
+}

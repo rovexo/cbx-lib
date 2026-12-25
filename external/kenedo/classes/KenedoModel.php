@@ -1563,7 +1563,15 @@ class KenedoModel {
 		// ConfigboxProductTransferHelper - here we only report. @see KenedoProperty::getExportReference
 		$exportData->references = [];
 
+		// The lists this record has, also the empty ones: an import that makes a product identical to the
+		// package has to tell "none" from "this package does not know about them".
+		$exportData->childProperties = [];
+
 		foreach ($properties as $property) {
+
+			if ($property->getTransferChildRelation() !== NULL) {
+				$exportData->childProperties[] = $property->propertyName;
+			}
 
 			$propertyChildEntries = $property->getPropertyChildTransferItems($record);
 
@@ -1633,16 +1641,19 @@ class KenedoModel {
 	protected $memoCastMap = null;
 
 	/**
-	 * Which of this model's own columns carry numeric values, and as what.
+	 * Which keys of this model's records carry numeric values, and as what.
 	 *
-	 * Built from the DECLARED column types, so the definitions stay the one source. Only int-ish and
+	 * Built from the DECLARED column types, so the definitions stay the one source
+	 * (@see KenedoProperty::getReadCast(), KenedoProperty::getSelectCasts()). The columns a join
+	 * carries over from its parent models (joinedby_*) are listed too, cast by the PARENT's column
+	 * type, so an id arrives as a number on every record that carries it. Only int-ish and
 	 * float-ish columns are listed - booleans deliberately stay '1'/'0' strings (the codebase
 	 * compares them loosely everywhere, and a real bool breaks every === '1'), and enums, datetimes
 	 * and JSON blobs are strings by nature.
 	 *
 	 * Metadata memo, not a record memo: derived from definitions, cannot go stale within a request.
 	 *
-	 * @return array<string,string> column name => 'int'|'float'
+	 * @return array<string,string> record key => 'int'|'float'
 	 */
 	protected function getCastMap() {
 
@@ -1650,21 +1661,10 @@ class KenedoModel {
 
 			$this->memoCastMap = array();
 
-			foreach ($this->getProperties() as $name => $property) {
-
-				if ($property->getStorageKind() !== 'column') {
-					continue;
-				}
-
-				$dataType = (string) $property->getDataType();
-
-				if (preg_match('/^(tinyint|smallint|mediumint|int|bigint)/i', $dataType)) {
-					$this->memoCastMap[$name] = 'int';
-				}
-				elseif (preg_match('/^(decimal|float|double)/i', $dataType)) {
-					$this->memoCastMap[$name] = 'float';
-				}
-
+			foreach ($this->getProperties() as $property) {
+				// The property's own column, plus for a join the parent columns it carries onto the
+				// record (joinedby_*, recursively) - each cast as the parent's own read casts it.
+				$this->memoCastMap = array_merge($this->memoCastMap, $property->getSelectCasts());
 			}
 
 		}
@@ -1843,6 +1843,15 @@ class KenedoModel {
 	 */
 	function normaliseLegacyCustomPropertyDefinitions($defs, $legacyBase) {
 		return $defs;
+	}
+
+	/**
+	 * Has the property definitions read again at their next use. For what adds properties while a request runs, such as a
+	 * renderer or a property customization that was just put into the customization folder.
+	 */
+	public function forgetProperties() {
+		$this->memoGetProperties = array();
+		$this->memoCastMap = null;
 	}
 
 	/**
@@ -2458,6 +2467,14 @@ class KenedoModel {
 						$columnReference = $displayProp->getTableAlias() . '.' . $displayProp->getTableColumnName();
 					} else {
 						$columnReference = $prop->getTableAlias() . '.' . $prop->getTableColumnName();
+
+						// 'sortExpression' (SQL, {column} is the property's column): for a list that shows something else than
+						// the column holds, a label or a title. Rows without a value come last, whichever way it sorts.
+						$sortExpression = (string) $prop->getPropertyDefinition('sortExpression', '');
+						if ($sortExpression !== '') {
+							$columnReference = '('.str_replace('{column}', $columnReference, $sortExpression).')';
+							$orderBys[] = $columnReference.' IS NULL';
+						}
 					}
 				}
 

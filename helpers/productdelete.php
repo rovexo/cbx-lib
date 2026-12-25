@@ -747,6 +747,11 @@ class ConfigboxProductDeleteHelper {
 			// reads the tables directly, so rows deleted here are already invisible to it.
 			KenedoModel::getModel('ConfigboxModelCalculations')->deleteTypeRows($plan['ConfigboxModelCalculations']);
 
+			// The materials rows read the product's questions and calculations, so they go before those.
+			// They would go with the product anyway (ON DELETE CASCADE), only too late.
+			$db->setPreparedQuery("DELETE FROM `#__configbox_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan['ConfigboxModelProducts']));
+			$db->query();
+
 			$deleted = array();
 
 			foreach (self::getLevels() as $modelClass => $level) {
@@ -835,6 +840,10 @@ class ConfigboxProductDeleteHelper {
 				$scope[$modelClass] = $calculationIds;
 			}
 		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan['ConfigboxModelProducts']));
+		$scope['ConfigboxModelBomItems'] = array_map('intval', (array) $db->loadResultList());
 
 		return $scope;
 

@@ -21,6 +21,11 @@ defined('CB_VALID_ENTRY') or die();
  * Values arrive as strings from a form post and as real ints and floats from the entity
  * API; validateData() accepts both, which is what the type unions state.
  *
+ * @property string          $buyer_company_name          Company name — The company a person buys for, given with buyer type `company`. Copied onto the billing address of new orders and quotes. Not the name of a company account (see companies).
+ * @property string          $buyer_reference             Buyer reference — EN 16931 BT-10: the reference the customer wants on its e-invoices; for German public-sector buyers the Leitweg-ID that XRechnung requires. An order can carry its own; empty here falls back to the customer's company.
+ * @property string          $buyer_type                  Buys as — What the customer said at checkout, in the quote request or in the customer area ("I'm buying as"): `private` (a consumer: prices with VAT, consumer rights such as withdrawal) or `company` (a business). Null: not chosen yet - asked at the next checkout. Company accounts, sales partners and PunchOut buyers are always treated as `company`, whatever this says. Changing it never changes orders or quotes already made; they keep their own `buyerType`.
+ * @property string          $buyer_type_changed_at       Buyer type set at — When `buyerType` was set last, UTC. Written by the store, never send it.
+ * @property string          $buyer_type_source           Buyer type set by — Where `buyerType` was set last: `checkout`, `quote_request`, `account` (customer area), `staff` (back office), `store` (a store's own code). Written by the store, never send it.
  * @property string          $created_at                  Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.
  * @property int|string|null $default_billing_address_id  Default billing address — Address pre-selected for invoicing. Documents keep their own address references, so changing this does not alter an order that already exists.
  * @property int|string|null $default_shipping_address_id Default delivery address — Address pre-selected for delivery. Documents keep their own address references.

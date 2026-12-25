@@ -9,7 +9,7 @@ defined('CB_VALID_ENTRY') or die();
 				<input type="checkbox" id="agreement-terms" name="agreement-terms" value="1" />
 				<span><?php echo KText::_('I have read and agree to the terms and conditions.');?></span>
 			</label>
-			<button type="button" class="cb-link cb-link-quiet trigger-show-terms" aria-haspopup="dialog"><?php echo KText::_('Terms and Conditions');?></button>
+			<button type="button" class="cb-link cb-link-quiet trigger-show-terms" aria-haspopup="dialog"><?php echo KText::_('Terms and conditions');?></button>
 		</div>
 	<?php } ?>
 

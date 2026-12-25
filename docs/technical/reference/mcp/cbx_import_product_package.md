@@ -18,6 +18,7 @@ Import a transfer package. Blockers always refuse. Warnings refuse UNLESS acknow
 | `path` | string | yes | Absolute path of the package on the server. |  |
 | `mode` | string | no | "new" (the default) adds the products with new ids; "exact" replaces the matching products, keeping the package ids and DELETING records the package lacks. Use the mode the package was checked in. | one of `new`, `exact` |
 | `new_ids` | boolean | no | For "exact": give clashing ids new ones rather than overwriting another product's records. |  |
+| `keep_hidden` | boolean | no | Import the products as work in progress of the product builder on the storefront: visitors do not see them until the administrator releases them there. With "exact", a product that is public here stays as it is and the package goes into its hidden working copy, which replaces it on release. Default false: visitors see what is published in the package at once. |  |
 | `acknowledge_warnings` | boolean | no | A human has read the warnings from cbx_check_product_package and agreed to them. |  |
 
 ## Output
@@ -28,6 +29,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 |---|---|---|---|
 | `mode` | string | yes | The mode imported in: exact or new. |
 | `imported` | any | yes | What was imported: the products and their ids here. |
+| `isHidden` | boolean | no | Whether the products are hidden until they are released in the product builder. |
 | `warningsAcknowledged` | array | no | The warning kinds the import went ahead despite. |
 
 ## Errors
@@ -70,6 +72,7 @@ Answer:
         "structuredContent": {
             "mode": "mode",
             "imported": null,
+            "isHidden": true,
             "warningsAcknowledged": [
                 null
             ]

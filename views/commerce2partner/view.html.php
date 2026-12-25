@@ -335,6 +335,8 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		$calls[] = 'configbox/formmodal::initFormModals';
 		// The Account security tab (ConfigboxViewAccountsecurity's content).
 		$calls[] = 'configbox/accountSecurity::initSection';
+		// Its "Your data" part: Download my data (ConfigboxControllerPrivacy).
+		$calls[] = 'configbox/dataDownload::initEach';
 		// The company tab's "Edit company details" dialog.
 		$calls[] = 'configbox/commerce2companychange::initCompanyChangeDialog';
 		return $calls;
@@ -1051,6 +1053,11 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 	public $dialogAsksReference = false;
 	/** @var string The dialog's "Your details" for a visitor (views/commerce2guestdetails), '' for somebody signed in */
 	public $dialogGuestDetailsHtml = '';
+	/** @var string the forms of the sign-in in the dialog's "Your details", printed after the dialog's form (views/commerce2guestdetails part 'signinforms') */
+	public $dialogGuestSignInFormsHtml = '';
+
+	/** @var string "I'm buying as" for a new quote of the buyer's own (views/commerce2buyertype), '' where a partner quotes */
+	public $dialogBuyerTypeHtml = '';
 	/** @var bool The company keeps customers already */
 	public $dialogHasCustomers = false;
 	/** @var string The select for one of them (ConfigboxCustomerSelectHelper) */
@@ -1077,7 +1084,31 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		}
 		else {
 			$this->dialogAsksReference = true;
+			$this->prepareDialogBuyerType($partyId);
 		}
+	}
+
+	/**
+	 * "I'm buying as" for a new quote of the buyer's own: the block of the checkout and the quote request
+	 * (ConfigboxViewCommerce2Buyertype, context quote_request), so a store's override of it covers the dialog too.
+	 * Not where somebody of a sales partner quotes for a customer - that is always a company.
+	 *
+	 * @param int $partyId 0 for a visitor
+	 */
+	protected function prepareDialogBuyerType($partyId) {
+		$this->dialogBuyerTypeHtml = '';
+		if (ConfigboxUpdateHelper::tableFieldExists('#__cbx_party', 'buyer_type') == false) {
+			return;
+		}
+		$buyer = ConfigboxBuyerType::resolve((int) $partyId, null, 'quote_request');
+		$view = KenedoView::getView('ConfigboxViewCommerce2Buyertype');
+		$view->buyer = $buyer;
+		$view->context = 'quote_request';
+		$view->idPrefix = 'dialog_buyer';
+		$view->showKnown = (!$buyer->fixed && $buyer->stored->type !== '');
+		$view->startOpen = false;
+		$view->prepareTemplateVars();
+		$this->dialogBuyerTypeHtml = $view->getViewOutput();
 	}
 
 	/**
@@ -1090,6 +1121,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 
 		$this->dialogQuotes = array();
 		$this->dialogAsksReference = true;
+		$this->prepareDialogBuyerType(0);
 
 		$details = KenedoView::getView('ConfigboxViewCommerce2Guestdetails');
 		$details->purpose = ConfigboxGuestAccount::PURPOSE_QUOTE;
@@ -1097,6 +1129,7 @@ class ConfigboxViewCommerce2Partner extends KenedoView {
 		$details->returnUrl = ConfigboxLoginHelper::toSafeReturnUrl($returnUrl);
 		$details->prepareTemplateVars();
 		$this->dialogGuestDetailsHtml = $details->getViewOutput();
+		$this->dialogGuestSignInFormsHtml = $details->getSignInFormsHtml();
 	}
 
 	/**

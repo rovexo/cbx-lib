@@ -21,7 +21,7 @@ you the menu you'll use for everything else in this guide.
 1. Open your site's **administrator area** in a browser. On a Joomla-hosted store that is your
    site's address followed by `/administrator`; on a WordPress-hosted store it is `/wp-admin`.
 
-   ![The administrator login screen](./img/admin-login.jpeg)
+   ![The administrator login screen](./img/admin-login.webp)
 
 2. Enter your **username** and **password** and sign in.
 3. Open the CBX area. On Joomla: **Components → CBX** — see
@@ -35,7 +35,7 @@ you the menu you'll use for everything else in this guide.
    Joomla's own sidebar, under **Components › CBX**; on Magento 2 it opens from the **CBX** entry of
    Magento's sidebar; on WordPress it is a column beside the screen:
 
-   ![The CBX dashboard, with the CBX menu on the left](./img/dashboard.jpeg)
+   ![The CBX dashboard, with the CBX menu on the left](./img/dashboard.webp)
 
 ## What the CBX menu contains
 
@@ -48,7 +48,7 @@ entries are left out (see Good to know). From top to bottom:
 | **Commerce** | Quotes · Orders · Payments · Companies · Invitations · Account requests · Sales territories · Regional sales managers · All customers · **Customer Fields** · **Reviews** — shown only while Commerce is switched on, and open from the start |
 | Daily work | **Orders** · **Customers** · **Payments** · **Reviews** — only while Commerce is off |
 | Set up once | **Customer Fields** · **Notifications** — only while Commerce is off |
-| **AI Assistant** | Conversation Journal (shown only to administrators who are allowed to read visitor conversations) · Recommendations (shown to whoever has recommendations to act on) · **Agent activity** |
+| **AI Assistant** | Conversations (shown only to administrators who are allowed to read visitor conversations) · Recommendations (shown to whoever has recommendations to act on) · **Agent activity** |
 | **Automation** | **API Keys** · **Webhooks** |
 | System | **Store Information** · **Settings** · **Help** |
 | **Legacy checkout** | **Orders** · **Customers** · **Notifications** of the checkout the store used before Commerce — only while Commerce is on, at the bottom |

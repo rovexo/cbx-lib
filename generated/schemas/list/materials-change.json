@@ -1,0 +1,79 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/materials-change.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a materials-change list (GET /v1/materials-change) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "action": {
+            "description": "Action — `create`, `update` or `delete`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(10) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "changed_at": {
+            "description": "Changed at — When the change was saved.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "record_id": {
+            "default": "0",
+            "description": "Record id — The changed record's id. Still recorded after the record is gone.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "record_type": {
+            "description": "Record type — `row`, `group`, `reference` or `product` (a change to the list's status or the product's configuration code).",
+            "type": "string",
+            "x-configbox-datatype": "varchar(30) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "revision": {
+            "default": "0",
+            "description": "Revision — The product's materials-list revision after this change.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "summary": {
+            "description": "Summary — One line saying what changed, in the admin's words.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(500) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "action",
+        "changed_at",
+        "id",
+        "record_id",
+        "record_type",
+        "revision",
+        "summary"
+    ],
+    "title": "materials-change list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-change",
+        "primaryKey": "id"
+    }
+}

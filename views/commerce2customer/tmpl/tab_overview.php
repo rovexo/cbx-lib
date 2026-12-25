@@ -46,6 +46,9 @@ defined('CB_VALID_ENTRY') or die();
 	<?php } ?>
 </section>
 
+<?php // "You buy as": a private person or a company (ConfigboxBuyerType) ?>
+<?php $this->renderView('buyertype_card'); ?>
+
 <section class="cb-card c2p-card commerce2-customer-latest-quotes">
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_PARTNER_LATEST_QUOTES', 'Latest quotes');?></h2>

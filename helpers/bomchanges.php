@@ -172,7 +172,7 @@ class ConfigboxBomChangesHelper {
 	}
 
 	/**
-	 * A change to the list's own settings on the product (status, code pattern).
+	 * A change to the list's own settings on the product (status, configuration code).
 	 *
 	 * @param int $productId
 	 * @param string $summary
@@ -273,7 +273,7 @@ class ConfigboxBomChangesHelper {
 		$line->summary = mb_substr($summary, 0, 500);
 		$line->before = count($before) ? json_encode($before) : NULL;
 		$line->after = count($after) ? json_encode($after) : NULL;
-		$line->user_id = KenedoPlatform::p()->getUserId() ?: NULL;
+		$line->user_id = ConfigboxBackOfficeAccounts::getCurrentUserId() ?: NULL;
 		$line->changed_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 
 		$db->insertObject('#__configbox_bom_changes', $line, 'id');

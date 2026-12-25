@@ -73,8 +73,9 @@ The root entity of a configurable product. Organized into sections:
   not buyable; returns "gone").
 
 ### Visualization
-- **Visualization type** — how the configured product is previewed: none or **composite image** (2D
-  layered images). Affects which visualization the configurator shows and
+- **Visualization type** — how the configured product is previewed: none, **composite image** (2D
+  layered images) or **generated image** (a program or a renderer of the store makes an image or a 3D model of
+  the selections; from CBX 4.1.0, `docs/technical/com_configbox_visualization_endpoint.md`). Affects which visualization the configurator shows and
   which per-answer visualization fields are relevant.
 - **Base image** — the bottom layer for 2D composite visualization.
 
@@ -172,8 +173,11 @@ The richest form — a single input/question on a page. What appears depends on 
   This is the master switch that determines which other sections below apply.
 
 ### Type-specific settings (shown only for the relevant types)
-- **Calendar**: first day of week, min/max validation type and min/max day offsets — constrain which
-  dates are selectable.
+- **Calendar**: first day of week, and an earliest and a latest date. Each limit is a number of **days from
+  today**, a **fixed date**, or **calculated**: a calculation that returns a date, so one date can depend on
+  other answers. The limits are shown under the field and hold for every way a date comes in, not only for
+  the calendar on the page. A calculated limit that has no date yet (a question it reads is not answered)
+  does not limit.
 - **Slider**: number of steps — the granularity of the slider.
 - **Choices**: the predefined choice list (for "choices + text field").
 - **Upload**: allowed file **extensions**, allowed **MIME types**, and **max size (MB)** — constrain
@@ -354,9 +358,8 @@ flowchart TD
   presentation config.
 - **Custom fields are fixed slots** (product 6, question 4+2, assignment 4, option 6). They're the
   flexible-attributes mechanism; a refactor likely replaces them with typed custom attributes.
-- **Visualization is one system** (2D image-layer stacking) switched on per product; the 3D
-  ShapeDiver alternative was removed in 3.8.372. A new kind would be worth modeling as a pluggable
-  visualization strategy.
+- **Visualization is switched on per product**: 2D image-layer stacking, or a generated image or 3D model whose
+  maker is pluggable (`ConfigboxVisualizationRenderer`, 3.8.780). The 3D ShapeDiver viewer was removed in 3.8.372.
 - **The question type drives which fields are relevant** (`appliesWhen`). Functionally each question
   type is a small sub-form; a refactor could make question types first-class plugins (they already are,
   technically — see the rule/calc extension pattern).

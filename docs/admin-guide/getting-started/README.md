@@ -23,7 +23,7 @@ how your storefront pages get built — so start by picking your platform.
 ## New here? Three steps
 
 1. **[Install CBX](install-cbx.md)** — what your server needs, the download, the licence key.
-2. **[Set up the store](run-the-setup-wizard.md)** — languages, taxes, store information, currency.
+2. **[Set up the store](run-the-setup-wizard.md)** — the setup assistant: your licence and business, languages, currencies and prices, then what your store will use.
 3. **[Build your first product](build-your-first-product.md)** — one small example from start to finish.
 
 Later: **[Update CBX](update-cbx.md)**.
@@ -47,10 +47,9 @@ Everything past the host article is the same on every platform:
 
 1. **[Log in and find CBX](log-in-and-find-cbx.md)** — where the admin area is and what the
    CBX menu contains.
-2. **[Set up the store](run-the-setup-wizard.md)** — the first steps (licence key, languages,
-   taxes, store information and currencies - expensive to change later), then the **setup
-   assistant**, which asks what your store will use and walks you through only the steps those
-   features need.
+2. **[Set up the store](run-the-setup-wizard.md)** — the **setup assistant**, one procedure in six
+   phases: your store (licence, business, languages, currencies and prices, what it will use), then
+   only the steps those features need. What is not required can wait on the dashboard.
 3. **[Work the list and edit screens](the-admin-screens.md)** — the shared conventions: searching
    and filtering, adding, editing, publish/unpublish, ordering, copying, and how translatable
    fields work.
@@ -77,9 +76,10 @@ Everything past the host article is the same on every platform:
 | **Orders**, **Customers**, **Payments**, **Reviews** | The store's checkout while Commerce is off: orders, customer records, payments received, review moderation | [Orders](../orders/README.md) |
 | **Store Information** | Your company identity — used on invoices, quotes and emails | [Keep your store information current](../settings/keep-store-information-current.md) |
 | **Customer Fields**, **Notifications** | Which customer fields appear in each flow; the status-triggered emails | [Tailor the customer fields](../settings/tailor-the-customer-fields.md), [Set up order emails](../orders/set-up-order-emails.md) |
-| **AI Assistant** | The **Conversation Journal**, the **Recommendations** and the **Agent activity** of AI assistants | [AI product assistant](../ai-assistant/README.md) |
+| **AI Assistant** | The **Conversations**, the **Recommendations** and the **Agent activity** of AI assistants | [AI product assistant](../ai-assistant/README.md) |
 | **Automation** | **API Keys** (access for other systems and assistants) and **Webhooks** (messages to other systems when something happens) | [Manage API keys](../settings/manage-api-tokens.md), [Connect webhooks](../settings/connect-webhooks.md) |
 | **Settings** | The global configuration screen, in eight sections — including the **Payment Methods**, **Shipping** and **Countries and regions** lists | [Tour the Settings sections](../settings/tour-the-settings-sections.md) |
+| **Conversion tracking** | What visitors did in your store, and the set-up of Google Analytics and Tag Manager | [Follow your conversions](../settings/follow-your-conversions.md) |
 | **Help** | This guide, inside the back office | — |
 | **Legacy checkout** | Only while Commerce is on: the **Orders**, **Customers** and **Notifications** of the checkout your store used before, folded at the bottom while you move over | [Orders](../orders/README.md) |
 

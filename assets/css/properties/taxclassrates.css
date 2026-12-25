@@ -40,3 +40,59 @@
 		padding-bottom: 0;
 	}
 }
+
+/* The tax's name and a second tax, folded under each class (ConfigboxTaxRates) */
+.cb-content .tax-class-rates .tax-class-rates-more td {
+	padding-top: 0;
+}
+
+/* The fold's toggle: a link-coloured line with the shared chevron (details.cb-fold, admin.css) */
+.cb-content .cb-tax-second {
+	border: 0;
+	background: none;
+}
+
+.cb-content .cb-tax-second > .cb-fold-summary {
+	display: inline-flex;
+	padding: 0;
+	font-size: 0.875em;
+	background: none;
+}
+
+/* Label and field side by side, one pair a row */
+.cb-content .cb-tax-second-fields {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 18rem);
+	align-items: center;
+	gap: 0.5rem 1rem;
+	padding: 0.5rem 0 0.75rem;
+}
+
+.cb-content .cb-tax-second-fields .input-group {
+	width: 8rem;
+}
+
+/* The second-tax hint: its own paragraph inside the rate hint */
+.cb-tax-second-hint { display: block; margin-top: 0.25rem; }
+
+/* "Second tax calculated on": two radio buttons, one under the other, as on the tax class form */
+.cb-content .cb-tax-second-fields .cb-tax-second-base {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+}
+
+.cb-content .cb-tax-second-fields .cb-tax-second-base .form-check {
+	margin: 0;
+}
+
+.cb-content .cb-tax-second-fields .cb-tax-second-base .form-check-input {
+	width: 1em;
+	min-width: 1em;
+	height: 1em;
+	flex: none;
+}
+
+.cb-content .cb-tax-second-fields .cb-tax-second-base-label {
+	align-self: start;
+}

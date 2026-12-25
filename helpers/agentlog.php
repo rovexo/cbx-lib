@@ -1592,6 +1592,14 @@ class ConfigboxAgentLogHelper {
 		$context = self::describeConnection(0, 0);
 		$context['connection_key'] = 'assistant:user:'.$userId;
 		$context['connection_name'] = KText::_('AI_BACKEND_ASSISTANT_TITLE', 'AI Backend Assistant');
+		$app = ConfigboxAssistantApp::getCurrent();
+
+		// The administrator's own app: a connection of its own, under the app's name
+		if ($app) {
+			$context['connection_key'] = 'assistant-app:'.(int) $app->id;
+			$context['connection_name'] = KText::sprintf(KText::_('ASSISTANT_APP_CONNECTION', '%s (own app)'), (string) $app->client_name);
+		}
+
 		$name = $userId ? trim((string) KenedoPlatform::p()->getUserFullName($userId)) : '';
 		$context['user_name'] = ($name !== '') ? $name : null;
 		$context['surface'] = self::SURFACE_ASSISTANT;

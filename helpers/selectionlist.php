@@ -296,6 +296,24 @@ class ConfigboxSelectionList {
 	}
 
 	/**
+	 * A line's configuration code as customers see it, under the product title in the cart and on quote and order pages
+	 * (view selectionlist, template code).
+	 *
+	 * @param string|null $code
+	 * @return string HTML; '' without a code, or while the setting `show_configuration_code` is off
+	 */
+	public static function renderCode($code) {
+
+		if ((string) $code === '' || CbSettings::getInstance()->get('show_configuration_code') != '1') {
+			return '';
+		}
+
+		$view = KenedoView::getView('ConfigboxViewSelectionlist');
+		$view->configurationCode = (string) $code;
+		return $view->getViewOutput('code');
+	}
+
+	/**
 	 * @param int[] $questionIds
 	 * @return int[] question id => page id, for the questions that still exist (page id 0 when the page is gone)
 	 */

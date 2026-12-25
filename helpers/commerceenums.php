@@ -242,6 +242,18 @@ class ConfigboxCommerceEnums {
 		);
 	}
 
+	/** The badge colour of each payment status in the back office's list (ConfigboxModelCommercePayment) */
+	public static function paymentStatusBadges() {
+		return array(
+			'initiated' => 'secondary',
+			'pending'   => 'warning',
+			'paid'      => 'success',
+			'failed'    => 'danger',
+			'cancelled' => 'secondary',
+			'refunded'  => 'info',
+		);
+	}
+
 	// --- Line tax -----------------------------------------------------------------------------------
 
 	/** cbx_*_line.tax_status — the per-line tax determination frozen at document creation. */

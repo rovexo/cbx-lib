@@ -153,6 +153,7 @@ class ConfigboxLicense {
 		'admincustomerwebhooks'   => self::ADDON_AI,
 		'agentactivity'           => self::ADDON_AI,
 		'adminassistant'          => self::ADDON_AI,
+		'adminassistantapp'       => self::ADDON_AI,
 		'adminchatconversations'  => self::ADDON_AI,
 		'adminchatinsights'       => self::ADDON_AI,
 		'adminchatrecommendations' => self::ADDON_AI,
@@ -663,6 +664,28 @@ class ConfigboxLicense {
 	}
 
 	/**
+	 * Whether no key has been checked yet: none entered, or entered and never answered by the licence server. An add-on
+	 * then "needs a licence" - "Not in your licence" is only for a checked key without it (getAddonMissingNote()).
+	 *
+	 * @return bool
+	 */
+	public static function isUnchecked() {
+		return self::getLicenseKey() === '' || self::getState() === 'unchecked';
+	}
+
+	/**
+	 * The short note beside an add-on the store cannot use: "Needs a licence" while no key is checked (isUnchecked()),
+	 * "Not in your licence" for a checked key without it.
+	 *
+	 * @return string
+	 */
+	public static function getAddonMissingNote() {
+		return self::isUnchecked()
+			? KText::_('LICENCE_NEEDS_LICENCE_SHORT', 'Needs a licence')
+			: KText::_('LICENCE_NOT_IN_LICENCE_SHORT', 'Not in your licence');
+	}
+
+	/**
 	 * Whether the licence could not be checked for more than a day (the notice of spec §10.5 shows).
 	 *
 	 * @return bool
@@ -882,6 +905,8 @@ class ConfigboxLicense {
 			self::ADDON_AI => 'automation',
 		);
 
+		$unchecked = self::isUnchecked();
+
 		foreach ($places as $addon => $sectionId) {
 
 			if (self::has($addon)) {
@@ -892,8 +917,10 @@ class ConfigboxLicense {
 				'title'      => self::getAddonName($addon),
 				'url'        => self::getLicenceScreenLink(),
 				'ajax'       => true,
-				'hint'       => str_replace('{addon}', self::getAddonName($addon), KText::_('LICENCE_NOTICE_NOT_LICENSED_TITLE', '{addon} is not part of your CBX licence')),
-				'note'       => array('LICENCE_NOT_IN_LICENCE_SHORT', 'Not in your licence'),
+				'hint'       => $unchecked
+					? str_replace('{addon}', self::getAddonName($addon), KText::_('LICENCE_NEEDS_LICENCE_HINT', '{addon} comes with a CBX licence that includes it. Enter your licence key to use it.'))
+					: str_replace('{addon}', self::getAddonName($addon), KText::_('LICENCE_NOTICE_NOT_LICENSED_TITLE', '{addon} is not part of your CBX licence')),
+				'note'       => $unchecked ? array('LICENCE_NEEDS_LICENCE_SHORT', 'Needs a licence') : array('LICENCE_NOT_IN_LICENCE_SHORT', 'Not in your licence'),
 				'muted'      => true,
 				'cssClasses' => 'cb-menu-item-off cb-menu-item-unlicensed cb-menu-item-unlicensed-'.$addon,
 			);
@@ -1041,6 +1068,10 @@ class ConfigboxLicense {
 				break;
 
 			case 'unchecked':
+				// No key at all: the health check says so ("No licence key is entered yet"), there is nothing to check
+				if (self::getLicenseKey() === '') {
+					break;
+				}
 				$notices[] = self::notice('unchecked', 'info',
 					KText::_('LICENCE_NOTICE_UNCHECKED_TITLE', 'Your licence has not been checked yet.'),
 					KText::_('LICENCE_NOTICE_UNCHECKED_TEXT', 'Add-ons switch on after the first check.'),

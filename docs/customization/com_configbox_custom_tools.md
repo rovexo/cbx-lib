@@ -96,7 +96,7 @@ class ObserverRentalTools {
 | `title` | no | Human-readable label; defaults to the name. Shown to the customer in their [assistant activity log](../features/latest/agentic-storefront.md), so write it as something they would recognise ("Added a configuration to a quote"). |
 | `writes` | no | `false` (default) = a read. `true` = it changes something: on MCP it then needs `storefront:write` **and** a customer-bound connection. |
 | `destructive`, `idempotent`, `openWorld` | no | MCP annotations — what a host asks the person about before sending the call. Default: not destructive, not idempotent, closed world. |
-| `surfaces` | no | Any of `configurator`, `cart`, `productlist`, `mcp`. Defaults to all four. |
+| `surfaces` | no | Any of `configurator`, `cart`, `productlist`, `mcp`, `checkout`, `quoterequest`. Defaults to the first four: the checkout and the quote request have to be named, because there is no configuration in hand there and what is said is personal. |
 | `requiresUser` | no | `true` withholds it from a guest, and over MCP from the shared public tier. |
 | `available` | no | A callable `available(array $context)` → bool, asked **per request**: your store's own rule about who may use it. See §6. |
 

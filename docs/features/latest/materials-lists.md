@@ -55,12 +55,12 @@ floor.
 · Magento 2: ships (same application), not separately verified.
 
 **Visuals:**
-- [A materials list row with a fixed part](../../admin-guide/materials/img/row-fixed-part.jpeg) — dark version too
-- [A grid: parts chosen by answer](../../admin-guide/materials/img/row-grid.jpeg) — dark version too
-- [The preview of a configuration's materials](../../admin-guide/materials/img/preview.jpeg) — dark version too
-- [The materials check](../../admin-guide/materials/img/check.jpeg) — dark version too
-- [An order's materials](../../admin-guide/materials/img/order-materials.jpeg) — dark version too
-- [The parts catalogue](../../admin-guide/materials/img/parts-list.jpeg) — dark version too
+- [A materials list row with a fixed part](../../admin-guide/materials/img/row-fixed-part.webp) — dark version too
+- [A grid: parts chosen by answer](../../admin-guide/materials/img/row-grid.webp) — dark version too
+- [The preview of a configuration's materials](../../admin-guide/materials/img/preview.webp) — dark version too
+- [The materials check](../../admin-guide/materials/img/check.webp) — dark version too
+- [An order's materials](../../admin-guide/materials/img/order-materials.webp) — dark version too
+- [The parts catalogue](../../admin-guide/materials/img/parts-list.webp) — dark version too
 
 ---
 

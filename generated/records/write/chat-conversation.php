@@ -27,6 +27,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $error_count         Errors — Failures raised while answering.
  * @property int|string      $finding_count       Check findings — How many things the store's own checks noticed in an AI agent's session (answers that do not add up, missing fields, signs of being lost). Zero for conversations with visitors.
  * @property int|string      $id                  Identifies the record on an update; empty or absent on a create.
+ * @property string          $in_cart_at          In the cart since — When the configuration the conversation is about entered the cart, whoever pressed the button (UTC). `added_to_cart` says that the assistant did it.
  * @property string          $lessons_learned     Analysis — Review written by the analysis pass over this conversation.
  * @property string          $lessons_learned_at  Analysed on — When the analysis pass last ran over this conversation.
  * @property string          $lessons_structured  Lessons learned, structured — The review as a JSON document: `{"version": 1, "summary": "…", "findings": {"<category>": [{"headline": "…", "detail": "…", "quote": "…"}]}}`. The categories are the recommendation stakeholders (`catalog`, `product-owner`, `developers`, `vendor`, `team`); a category without findings is absent, `quote` is the visitor's own words and absent when there are none. Null on conversations analysed before 3.8.51, which carry the prose in `lessons_learned` only.

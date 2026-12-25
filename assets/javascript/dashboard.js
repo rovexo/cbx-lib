@@ -3,15 +3,25 @@
  */
 define(['cbj', 'configbox/server'], function(cbj, server) {
 	"use strict";
+
+	/** Whether the queue's handlers are bound (they are delegated: once is enough) */
+	let queueBound = false;
 	/**
 	 * @exports configbox/dashboard
 	 */
-	var module = {
+	const module = {
 
 		initDashboard: function() {
 
 			// Update news and software update check
 			module.addDashboardInfo();
+
+			// The browser put the page back as it was left (Back button): what was done in between shows after a reload.
+			window.addEventListener('pageshow', (event) => {
+				if (event.persisted && document.querySelector('.view-admindashboard [data-cbr-panel]')) {
+					window.location.reload();
+				}
+			});
 
 			// Clicks on accordion toggles (in critical issues, health checks etc) toggle detail content
 			cbj(document).on('click', '.view-admindashboard .cb-dash-toggle .cb-dash-toggle-handle', function() {
@@ -28,6 +38,112 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 			module.initSetupChecks();
 
+			module.initQueue();
+
+		},
+
+		/**
+		 * "Waiting for you" (part queue), the assistant's box (part ask) and the folded figures - delegated, bound once,
+		 * so they work on a full page load and after the view is injected again.
+		 *
+		 * Event: cbx:dashboard-queue-filter (detail: {tab}) bubbles from .cb-dash-queue after a tab was chosen.
+		 */
+		initQueue: function() {
+
+			if (queueBound) {
+				return;
+			}
+			queueBound = true;
+
+			// A row with a detail opens and closes.
+			document.addEventListener('click', (event) => {
+				const toggle = event.target.closest('.view-admindashboard .cb-dash-queue-toggle');
+				if (!toggle) {
+					return;
+				}
+				const detail = document.getElementById(toggle.getAttribute('aria-controls'));
+				const open = toggle.getAttribute('aria-expanded') !== 'true';
+				toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+				toggle.closest('.cb-dash-queue-item')?.classList.toggle('is-open', open);
+				if (detail) {
+					detail.hidden = !open;
+				}
+			});
+
+			// The tabs: only the rows of one tab; a group with none left disappears.
+			document.addEventListener('click', (event) => {
+				const tab = event.target.closest('.view-admindashboard .cb-dash-queue-tab');
+				if (!tab) {
+					return;
+				}
+				const queue = tab.closest('.cb-dash-queue');
+				const key = tab.dataset.tab;
+				queue.querySelectorAll('.cb-dash-queue-tab').forEach((other) => {
+					other.setAttribute('aria-pressed', (other === tab) ? 'true' : 'false');
+				});
+				queue.querySelectorAll('.cb-dash-queue-item').forEach((item) => {
+					item.hidden = (key !== 'all' && item.dataset.tab !== key);
+				});
+				queue.querySelectorAll('.cb-dash-queue-group').forEach((group) => {
+					const shown = group.querySelectorAll('.cb-dash-queue-item:not([hidden])').length;
+					group.hidden = (shown === 0);
+					const count = group.querySelector('.cb-dash-queue-group-count');
+					if (count) {
+						count.textContent = String(shown);
+					}
+				});
+				queue.dispatchEvent(new CustomEvent('cbx:dashboard-queue-filter', {bubbles: true, detail: {tab: key}}));
+			});
+
+			// The assistant's box: the question goes to the assistant's panel and is answered there.
+			document.addEventListener('submit', (event) => {
+				const form = event.target.closest('.view-admindashboard .cb-dash-ask');
+				if (!form) {
+					return;
+				}
+				event.preventDefault();
+				const input = form.querySelector('.cb-dash-ask-input');
+				if (module.askAssistant(input.value)) {
+					input.value = '';
+				}
+			});
+
+			document.addEventListener('click', (event) => {
+				const suggestion = event.target.closest('.view-admindashboard .cb-dash-ask-suggestion');
+				if (suggestion) {
+					module.askAssistant(suggestion.dataset.ask || '');
+				}
+			});
+
+			// "All figures" beside the queue opens the folded Commerce panel.
+			document.addEventListener('click', (event) => {
+				const link = event.target.closest('.view-admindashboard .cb-dash-open-allfigures');
+				const target = document.getElementById('cb-dash-allfigures');
+				if (link && target) {
+					event.preventDefault();
+					target.open = true;
+					target.scrollIntoView({behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+				}
+			});
+
+		},
+
+		/**
+		 * Sends a question to the back-office assistant (its panel opens and answers).
+		 * @param {string} text
+		 * @returns {boolean} Whether there was a question to send
+		 */
+		askAssistant: function(text) {
+			const question = String(text || '').trim();
+			if (question === '') {
+				return false;
+			}
+			cbrequire(['configbox/adminassistant'], (assistant) => {
+				assistant.setHistoryOpen?.(false);
+				assistant.setOpen(true, true);
+				assistant.send(question);
+			});
+			return true;
 		},
 
 		/**
@@ -88,7 +204,7 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 		addDashboardInfo : function() {
 
-			var parameters = {
+			const parameters = {
 				'platform': server.config.platformName,
 				'lang': server.config.languageCode,
 				'version': cbj('.kenedo-view.view-admindashboard').data('configbox-version')

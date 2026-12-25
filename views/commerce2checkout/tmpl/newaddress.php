@@ -8,7 +8,8 @@ defined('CB_VALID_ENTRY') or die();
  * configbox/commerce2checkout), or the fields straight away for somebody with none saved. The hidden *_address_new
  * says which one the order gets (ConfigboxControllerCommerce2Checkout::getAddressChoice()). Required: what the server
  * asks for; each such field has its message line under it (cb-error-text, filled from data-message-missing). The
- * countries come from $this->countryList.
+ * countries come from $this->countryList; the store's country, or the visitor's with geolocation on,
+ * is chosen to start with ($this->newAddressCountryCode, $this->newAddressSubdivisionCode).
  */
 $group = $this->addressGroup;
 $prefix = $this->newAddressPrefix;
@@ -65,7 +66,7 @@ $error = function($id) {
 				<select class="cb-field commerce2-country-select" id="<?php echo $prefix;?>_country_code" name="<?php echo $prefix;?>_country_code" autocomplete="country" data-required="1" aria-required="true" aria-describedby="<?php echo $prefix;?>_country_code_error" data-message-missing="<?php echo hsc(KText::_('COMMERCE2_FIELD_COUNTRY_MISSING', 'Choose the country.'));?>" aria-controls="<?php echo $prefix;?>_subdivision_code">
 					<option value=""><?php echo KText::_('COMMERCE2_CHECKOUT_SELECT_COUNTRY');?></option>
 					<?php foreach ($this->countryList as $c) { ?>
-						<option value="<?php echo hsc($c['country_2_code']);?>"><?php echo hsc($c['country_name']);?></option>
+						<option value="<?php echo hsc($c['country_2_code']);?>"<?php echo (strtoupper((string) $c['country_2_code']) === $this->newAddressCountryCode) ? ' selected' : '';?>><?php echo hsc($c['country_name']);?></option>
 					<?php } ?>
 				</select>
 				<?php $error($prefix.'_country_code'); ?>
@@ -73,7 +74,7 @@ $error = function($id) {
 			<?php // Only for a country with states (configbox/commerce2checkout fills it from the form's data-subdivisions) ?>
 			<div class="commerce2-field commerce2-subdivision-field is-unused" inert="inert">
 				<label class="cb-label" for="<?php echo $prefix;?>_subdivision_code"><?php echo KText::_('COMMERCE2_ADDRESS_LABEL_STATE', 'State or province').$optional;?></label>
-				<select class="cb-field" id="<?php echo $prefix;?>_subdivision_code" name="<?php echo $prefix;?>_subdivision_code" autocomplete="address-level1" disabled="disabled">
+				<select class="cb-field" id="<?php echo $prefix;?>_subdivision_code" name="<?php echo $prefix;?>_subdivision_code" autocomplete="address-level1" disabled="disabled"<?php echo ($this->newAddressSubdivisionCode !== '') ? ' data-start-value="'.hsc($this->newAddressSubdivisionCode).'"' : '';?>>
 					<option value=""><?php echo KText::_('Select a state');?></option>
 				</select>
 			</div>

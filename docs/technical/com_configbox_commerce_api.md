@@ -267,7 +267,7 @@ Signature, headers, retries and pausing are unchanged (`com_configbox_webhooks.m
 | | `quote.deal_won` | the deal was won (marked, or the quote became an order) | `deal.status` |
 | | `quote.deal_lost` | the deal was lost | `deal.status`, `deal.lostReason` |
 | | `quote.deal_updated` | expected close date, probability, reopened | the changed `deal.*` fields |
-| Orders | `order.created` | an order was made (quote accepted, approved, placed by an agent) | `context.quoteId` |
+| Orders | `order.created` | an order was made - once per order: the checkout (paid online: once paid), an agent, a quote accepted or approved | `context.quoteId` (`null` from the cart) |
 | | `order.status_changed` | the order's status changed | `status` |
 | | `order.paid` | the order was marked paid (provider or by hand; by hand carries `context.markedByHand`) | `paid` (and `status` when a pending order became confirmed) |
 | Payments | `payment.status_changed` | a payment attempt changed status | `status` |

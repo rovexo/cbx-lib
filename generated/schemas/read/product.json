@@ -68,7 +68,10 @@
     "properties": {
         "ai_agent_advice": {
             "description": "AI assistant advice — Free-text guidance for an AI assistant configuring this product, surfaced in the storefront MCP tools as `aiAdvice`. For what is specific to THIS product and not derivable from its questions and rules - a sensible order to ask in, which answers usually decide the rest, a constraint the rules cannot express, vocabulary a customer is likely to use. Empty for most products; the generic advice about how a configurator behaves is already given to assistants.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -150,6 +153,7 @@
             "default": "draft",
             "description": "Materials list status — `draft` (the list is being built and is not frozen onto orders) or `active` (every order line of this product gets its resolved materials).",
             "enum": [
+                "",
                 "active",
                 "draft"
             ],
@@ -168,17 +172,46 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "configuration_code_generator": {
+            "default": "none",
+            "description": "Configuration code generator — What makes the product's configuration code: `none`, `pattern` (from `configuration_code_pattern`), `automatic` (the product's SKU and the chosen answers' SKUs, joined by `csetting_automatic_separator`) or the key of a generator this store added in its customization folder. Its settings are written as fields `csetting_<generator>_<setting>`. Giving a product without a generator its first pattern sets `pattern`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
         "configuration_code_pattern": {
             "default": "",
-            "description": "Configuration code pattern — A pattern with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line.",
+            "description": "Configuration code pattern — For the generator `pattern`: a text with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code.",
             "type": "string",
+            "x-configbox-applies-when": {
+                "configuration_code_generator": {
+                    "in": [
+                        "pattern"
+                    ]
+                }
+            },
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "configuration_code_settings": {
+            "description": "Configuration code settings — The settings of the chosen generator. Write-only: post them as `csetting_<generator>_<setting>` instead of this. Sensitive: accepted on writes, never returned by the API.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "writeOnly": true,
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "codegeneratorsettings"
+        },
         "custom_price_text": {
             "description": "Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 29,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -192,7 +225,10 @@
         },
         "custom_price_text_recurring": {
             "description": "Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 30,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -206,7 +242,10 @@
         },
         "description": {
             "description": "Description — Rich text shown on the product's own page. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 11,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -248,9 +287,10 @@
             "default": "2",
             "description": "Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -286,6 +326,7 @@
             "default": "4-3",
             "description": "Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "1-1",
                 "16-9",
                 "3-2",
@@ -322,7 +363,10 @@
         },
         "label": {
             "description": "URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 17,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -359,7 +403,10 @@
         },
         "longdescription": {
             "description": "Long description — Secondary rich text for a product detail pane. Accepts HTML. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "product_details_page_type": {
                     "in": [
@@ -377,6 +424,24 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
+        },
+        "made_to_spec": {
+            "default": "2",
+            "description": "Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "enum": [
+                0,
+                1,
+                2
+            ],
+            "type": "integer",
+            "x-configbox-datatype": "tinyint unsigned NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
         },
         "mpn": {
             "description": "Manufacturer part number — The manufacturer's own part number, where it differs from the SKU.",
@@ -438,7 +503,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -486,7 +551,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -528,7 +593,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "visible": {
                                         "type": "boolean",
@@ -561,9 +626,10 @@
             "default": "2",
             "description": "Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -582,9 +648,10 @@
             "default": "2",
             "description": "Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-applies-when": {
@@ -611,9 +678,10 @@
             "default": "2",
             "description": "Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -624,9 +692,10 @@
             "default": "2",
             "description": "Show page navigation using tabs — Choose yes to show page tabs above the page questions.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -657,10 +726,11 @@
             "default": "3",
             "description": "Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2,
-                3
+                "",
+                "0",
+                "1",
+                "2",
+                "3"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -671,9 +741,10 @@
             "default": "2",
             "description": "Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -684,9 +755,10 @@
             "default": "2",
             "description": "Show overview — Whether the configurator page shows the price overview of the recurring prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -697,9 +769,10 @@
             "default": "2",
             "description": "Show Prices — Whether customers see the recurring prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -710,9 +783,10 @@
             "default": "2",
             "description": "Show question prices — Whether customers see what each question and answer adds to the recurring price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -723,9 +797,10 @@
             "default": "2",
             "description": "Show questions — Whether the overview of the recurring prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -736,9 +811,10 @@
             "default": "2",
             "description": "Show taxes — Whether the overview of the recurring prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -749,10 +825,11 @@
             "default": "3",
             "description": "Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2,
-                3
+                "",
+                "0",
+                "1",
+                "2",
+                "3"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -763,9 +840,10 @@
             "default": "2",
             "description": "Show Configurator Pages — Whether the overview of the one-off (regular) prices groups its lines by configurator page. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -776,9 +854,10 @@
             "default": "2",
             "description": "Show overview — Whether the configurator page shows the price overview of the one-off (regular) prices at all. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -789,9 +868,10 @@
             "default": "2",
             "description": "Show Prices — Whether customers see the one-off (regular) prices of the product: on the product and configurator pages, in the cart, in the assistant and in the storefront API. Off: none of them names a figure and the cart has no total; the product can then be quoted, not ordered. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -802,9 +882,10 @@
             "default": "2",
             "description": "Show question prices — Whether customers see what each question and answer adds to the one-off (regular) price, and each configurator page's subtotal of it: in the overview, on the answers, in the cart and in the storefront API. Off: the product's price and total stay. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -815,9 +896,10 @@
             "default": "2",
             "description": "Show questions — Whether the overview of the one-off (regular) prices names the question of each selection. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -828,9 +910,10 @@
             "default": "2",
             "description": "Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -841,9 +924,10 @@
             "default": "2",
             "description": "Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -854,9 +938,10 @@
             "default": "2",
             "description": "Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -867,9 +952,10 @@
             "default": "2",
             "description": "Show payment option — Whether the price overview shows the payment line. This product's own choice: 1 = yes, 0 = no, 2 = follow the store's setting of the same name.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -880,9 +966,10 @@
             "default": "2",
             "description": "Overview shown first — Which of the two selection overviews (one-off and recurring prices) comes first on configurator pages: 1 one-off, 0 recurring, 2 the shop-wide setting. Only relevant when `use_recurring_pricing` is set.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-applies-when": {
@@ -898,7 +985,10 @@
         },
         "pricelabel": {
             "description": "Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "use_recurring_pricing": {
                     "in": [
@@ -919,7 +1009,10 @@
         },
         "pricelabel_recurring": {
             "description": "Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 31,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -995,7 +1088,10 @@
         },
         "product_custom_5": {
             "description": "Custom Field 5 — You can access this field with the key product_custom_5",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 52,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -1004,7 +1100,10 @@
         },
         "product_custom_6": {
             "description": "Custom Field 6 — You can access this field with the key product_custom_6",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 53,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -1048,6 +1147,7 @@
             "default": "tabs",
             "description": "Product panes display method — Choose the way the product detail panes should be displayed. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "tabs"
             ],
             "type": "string",
@@ -1064,6 +1164,7 @@
             "default": "none",
             "description": "Details page — Which kind of product detail page is rendered before the configurator, if any. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "cms_page",
                 "configbox_page",
                 "none"
@@ -1080,7 +1181,10 @@
         },
         "product_details_url": {
             "description": "Details URL — External URL used when the details page type points elsewhere. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-applies-when": {
                 "product_details_page_type": {
                     "in": [
@@ -1102,7 +1206,7 @@
         "product_list_ids": {
             "description": "In which product lists do you want to show this product? — Manage product lists in the menu to the left. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "items": {
-                "type": "string"
+                "type": "integer"
             },
             "type": "array",
             "x-configbox-logical-type": "integer",
@@ -1134,7 +1238,10 @@
         },
         "recurring_interval": {
             "description": "Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 25,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -1273,6 +1380,72 @@
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
         },
+        "tracking_category": {
+            "default": "",
+            "description": "Tracking category — Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(500) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_google_category": {
+            "default": "",
+            "description": "Google product category — Numeric ID of the Google product taxonomy.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_group_id": {
+            "default": "",
+            "description": "Item group ID — `item_group_id` in the Google and Meta catalogues.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_item_id": {
+            "default": "",
+            "description": "Tracking ID — `item_id` in GA4, `id` in the Google and Meta catalogues, `product_id` at Pinterest. 1-50 characters `A-Z a-z 0-9 - _`, unique. Generated from the title when empty.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_item_name": {
+            "default": "",
+            "description": "Tracking name — `item_name` in GA4. Taken from the title once, then independent of it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(100) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_linkedin_id": {
+            "default": "",
+            "description": "LinkedIn conversion ID — ID of a LinkedIn conversion rule for this product.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(32) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "unspsc_code": {
             "description": "UNSPSC code — Classification code in the UNSPSC standard, eight digits.",
             "type": [
@@ -1328,11 +1501,39 @@
             "x-configbox-property-type": "image",
             "x-configbox-storage": "derived"
         },
+        "visualization_renderer": {
+            "default": "store",
+            "description": "Visualization renderer — For the visualization type `generated`: what makes the image of the selections. `store` takes the renderer of the settings; `endpoint` posts the selections to a web address and shows what comes back; any other value is the key of a renderer this store added in its customization folder. A renderer's settings are written as fields `vsetting_<renderer>_<setting>`, for `endpoint`: `vsetting_endpoint_url`, `vsetting_endpoint_secret`, `vsetting_endpoint_authorization` and `vsetting_endpoint_timeout`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "visualization_type": {
+                    "in": [
+                        "generated"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
+        "visualization_settings": {
+            "description": "Visualization settings — The settings of the chosen renderer. Write-only: post them as `vsetting_<renderer>_<setting>` instead of this. Sensitive: accepted on writes, never returned by the API.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "writeOnly": true,
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "visualizationsettings"
+        },
         "visualization_type": {
             "default": "none",
-            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`.",
+            "description": "Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections.",
             "enum": [
+                "",
                 "composite",
+                "generated",
                 "none"
             ],
             "type": "string",
@@ -1375,6 +1576,7 @@
         "bom_revision",
         "bom_status",
         "brand",
+        "configuration_code_generator",
         "configuration_code_pattern",
         "custom_price_text",
         "custom_price_text_recurring",
@@ -1389,6 +1591,7 @@
         "label",
         "layoutname",
         "longdescription",
+        "made_to_spec",
         "mpn",
         "order_unit",
         "page_layout",
@@ -1444,11 +1647,18 @@
         "taxclass_recurring_id",
         "taxclass_recurring_id_display_value",
         "title",
+        "tracking_category",
+        "tracking_google_category",
+        "tracking_group_id",
+        "tracking_item_id",
+        "tracking_item_name",
+        "tracking_linkedin_id",
         "unspsc_code",
         "use_recurring_pricing",
         "visualization_base_image",
         "visualization_base_image_href",
         "visualization_base_image_path",
+        "visualization_renderer",
         "visualization_type",
         "was_price",
         "was_price_recurring"

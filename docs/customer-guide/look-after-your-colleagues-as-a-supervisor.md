@@ -40,7 +40,7 @@ Open the **Company** tab. **Accounts in this company** lists everybody with thei
 their role, when they last signed in and how many quotes and orders they raised. A suspended account
 says **Suspended**.
 
-![Accounts in this company, as a supervisor sees them](img/partner-colleagues-supervisor.png)
+![Accounts in this company, as a supervisor sees them](img/partner-colleagues-supervisor.webp)
 
 ## Invite a colleague
 

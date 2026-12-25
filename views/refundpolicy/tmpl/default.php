@@ -1,8 +1,18 @@
-<?php 
+<?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewRefundpolicy */
+/**
+ * The store's withdrawal policy: the head (part legalpage/head), the text ($this->refundPolicy) and "How to withdraw"
+ * (part 'howto').
+ *
+ * @var $this ConfigboxViewRefundpolicy
+ */
 ?>
 <div <?php echo $this->getViewAttributes();?>>
-	<h1 class="page-heading"><?php echo hsc(KText::_('Refund Policy'));?></h1>
-	<?php echo $this->refundPolicy;?>
+	<article class="cb-legal-page cb-legal-page-refundpolicy">
+		<?php $this->renderPartOf('legalpage', 'head'); ?>
+		<div class="cb-legal-text cb-legal-text-refundpolicy">
+			<?php echo $this->refundPolicy;?>
+		</div>
+		<?php $this->renderView('howto'); ?>
+	</article>
 </div>

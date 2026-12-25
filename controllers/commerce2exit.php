@@ -90,7 +90,11 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			}
 		}
 
-		$this->getDefaultView()->display();
+		$view = $this->getDefaultView();
+		$view->display();
+
+		// The assistant, where the store lets it help here
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('quoterequest', $view);
 	}
 
 	/**
@@ -164,7 +168,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			$authorPartyId = $isGuest ? 0 : ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
@@ -174,7 +178,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$cartId = KRequest::getInt('cart_id');
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 		if (!$cartId || $cartModel->cartBelongsToUser($cartId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CART_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CART_NOT_YOURS'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
@@ -208,7 +212,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		// Only an agent may bind, and only to a customer they own.
 		if (ConfigboxCommerce2Party::isAgent($ctx->authorPartyId) == false
 			|| ConfigboxCommerce2Party::agentOwnsCustomer($customerPartyId, $ctx->authorPartyId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_NOT_YOURS'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
@@ -230,14 +234,14 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		// Only a sales partner's people (and staff) keep customers - ConfigboxCommerce2Party::isAgent(). Before,
 		// any signed-in customer could create one here and was an "agent" from then on.
 		if (ConfigboxCommerce2Party::isAgent($ctx->authorPartyId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
 
 		$displayName = trim((string) KRequest::getString('customer_display_name', ''));
 		if ($displayName === '') {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_NAME_REQUIRED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_NAME_REQUIRED'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
@@ -249,13 +253,13 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			$customerPartyId = ConfigboxCommerce2Party::createCustomerForAgent($ctx->authorPartyId, $displayName, $email, $isAnon);
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 add-customer failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_ADD_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CUSTOMER_ADD_FAILED'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
@@ -297,9 +301,30 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 
 		if ($this->refuseQuoteRequest($ctx->cartId)) { return; }
 
+		// "I'm buying as" (ConfigboxBuyerType): asked in the request as in the checkout, frozen into the quote
+		$buyer = ConfigboxBuyerType::resolve($ctx->isGuest ? 0 : (int) $ctx->authorPartyId, ConfigboxBuyerType::getPosted(), 'quote_request');
+		$buyerIssues = ConfigboxBuyerType::getIssues($buyer);
+		if ($buyerIssues) {
+			if ($ctx->isGuest) {
+				ConfigboxGuestAccount::keepEntries();
+			}
+			KenedoPlatform::p()->sendSystemMessage(implode(' ', array_column($buyerIssues, 'message')), 'error');
+			$this->redirectToExit($ctx->cartId);
+			return;
+		}
+
 		if ($ctx->isGuest && $this->makeGuestAccount($ctx) === false) { return; }
 
-		$this->freezeAndGo($ctx->cartId, 'quote', $ctx->authorPartyId, $ctx->authorPartyId);
+		try {
+			ConfigboxBuyerType::storeForParty((int) $ctx->authorPartyId, $buyer, 'quote_request');
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxBuyerType::getRefusalMessage($e), 'error');
+			$this->redirectToExit($ctx->cartId);
+			return;
+		}
+
+		$this->freezeAndGo($ctx->cartId, 'quote', $ctx->authorPartyId, $ctx->authorPartyId, $buyer);
 	}
 
 	/**
@@ -342,7 +367,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		}
 
 		ConfigboxGuestAccount::keepEntries();
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToExit($ctx->cartId);
 		return false;
 	}
@@ -357,14 +382,14 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		if ($ctx === false) { return; }
 
 		if (ConfigboxCommerce2Party::isAgent($ctx->authorPartyId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_NOT_AN_AGENT'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
 
 		$customerPartyId = $this->getCartCustomerPartyId($ctx->cartId);
 		if (!$customerPartyId || ConfigboxCommerce2Party::agentOwnsCustomer($customerPartyId, $ctx->authorPartyId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_PICK_CUSTOMER_FIRST'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_PICK_CUSTOMER_FIRST'), 'error');
 			$this->redirectToExit($ctx->cartId);
 			return;
 		}
@@ -391,7 +416,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		if (ConfigboxCommerce2Settings::hostOwnsCheckout() == false) {
 			return false;
 		}
-		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_HOST_OWNS_CHECKOUT_QUOTE_ONLY', 'On this store an order is placed through the store\'s own cart: raise a quote here, and accept it to put it into the cart.'));
+		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_HOST_OWNS_CHECKOUT_QUOTE_ONLY', 'On this store an order is placed through the store\'s own cart: raise a quote here, and accept it to put it into the cart.'), 'warning');
 		$this->redirectToExit($cartId);
 		return true;
 	}
@@ -409,9 +434,17 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		$cart = KenedoModel::getModel('ConfigboxModelCart')->getCartDetails((int) $cartId);
 		$blocker = ConfigboxCommerce2DirectOrder::getBlocker($cart, (int) $partyId);
 		if ($blocker === '') {
-			return false;
+			// A date that is outside its limits by now: back to the cart, where it can be changed
+			$issues = ConfigboxCheckoutIssues::getForCart((int) $cartId);
+			if (count($issues) === 0) {
+				return false;
+			}
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxCheckoutIssues::getSentence($issues), 'error');
+			$this->setRedirect(ConfigboxConfiguratorApiHelper::getCartUrl((int) $cartId));
+			$this->redirect();
+			return true;
 		}
-		KenedoPlatform::p()->sendSystemMessage($blocker);
+		KenedoPlatform::p()->sendSystemMessage($blocker, 'warning');
 		$this->redirectToExit($cartId);
 		return true;
 	}
@@ -428,7 +461,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 		if ($blocker === '') {
 			return false;
 		}
-		KenedoPlatform::p()->sendSystemMessage($blocker);
+		KenedoPlatform::p()->sendSystemMessage($blocker, 'error');
 		$this->redirectToExit($cartId);
 		return true;
 	}
@@ -442,8 +475,10 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 	 * @param string $targetType 'quote' | 'order'
 	 * @param int    $authorPartyId
 	 * @param int    $customerPartyId
+	 * @param object|null $buyer "I'm buying as" (ConfigboxBuyerType::resolve()) for a request of the buyer's own; null:
+	 *                           the customer's kept or fixed buyer type
 	 */
-	protected function freezeAndGo($cartId, $targetType, $authorPartyId, $customerPartyId) {
+	protected function freezeAndGo($cartId, $targetType, $authorPartyId, $customerPartyId, $buyer = null) {
 
 		// A QUOTE goes through the quote service, which decides how it is priced (calculated at once, or
 		// a request the store releases) and checks the customer and the addresses itself.
@@ -458,6 +493,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 					'shippingAddressId' => KRequest::getInt('shipping_address_id'),
 					'customerReference' => KRequest::getString('customer_reference', ''),
 					'buyerNote'         => KRequest::getString('buyer_note', ''),
+					'buyer'             => $buyer,
 				));
 			}
 			catch (ConfigboxCommerceAlreadyOrdered $e) {
@@ -467,13 +503,13 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 				return;
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 				$this->redirectToExit($cartId);
 				return;
 			}
 			catch (Exception $e) {
 				KLog::log('Commerce 2 quote failed: '.$e->getMessage(), 'error');
-				KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'));
+				KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'), 'error');
 				$this->redirectToExit($cartId);
 				return;
 			}
@@ -491,7 +527,7 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			$shippingId = Commerce2QuoteService::usableAddressId(KRequest::getInt('shipping_address_id'), $authorPartyId, $customerPartyId);
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToExit($cartId);
 			return;
 		}
@@ -526,13 +562,13 @@ class ConfigboxControllerCommerce2Exit extends KenedoController {
 			return;
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToExit($cartId);
 			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 freeze failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'), 'error');
 			$this->redirectToExit($cartId);
 			return;
 		}

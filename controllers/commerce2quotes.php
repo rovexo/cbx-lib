@@ -281,7 +281,7 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 		$quoteId = KRequest::getInt('quote_id');
 
 		if (!$this->getDefaultModel()->getQuoteForParty($quoteId, $partyId)) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'), 'error');
 			$this->setRedirect($this->getListUrl());
 			$this->redirect();
 			return;
@@ -359,9 +359,66 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			$messages[] = KText::_('COMMERCE2_QUOTE_COPY_MISSING', 'Not copied').': '.implode('; ', $missing);
 		}
 
-		KenedoPlatform::p()->sendSystemMessage(implode(' ', $messages), $missing ? 'warning' : 'notice');
-		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+		// A host that keeps the cart itself (Magento) gets the copy into its own cart, and the customer goes
+		// there: ConfigBox's cart page plays no part on such a platform. Not for amending, whose cart has to
+		// stay ConfigBox's to remember the quote it amends - and not for a customer whose prices come with a
+		// quote: the host's cart cannot be ordered for them, so the copy stays in ConfigBox's cart, where they
+		// ask for the new quote (as after amending).
+		$platform = KenedoPlatform::p();
+		$target = KLink::getRoute('index.php?option=com_configbox&view=cart', false);
+		$pricesOnRequest = (Commerce2QuoteService::resolvePricingMode((int) $partyId, 0) !== 'auto');
+
+		if (!$amend && !$pricesOnRequest && $report['linesCopied'] > 0 && $platform->hostOwnsCart() && method_exists($platform, 'fillHostCart') && method_exists($platform, 'getHostCartUrl')) {
+			try {
+				if ($platform->fillHostCart((int) $report['cartId']) && (string) $platform->getHostCartUrl() !== '') {
+					$target = (string) $platform->getHostCartUrl();
+				}
+			}
+			catch (KenedoValidationException $e) {
+				// The host's cart takes finished configurations only, and the copy left out what is no longer sold: a
+				// line asks again (a required question now unanswered). The customer answers it in the configurator,
+				// whose add-to-cart is the host's (getConfiguratorPageUrl(): Magento's product page).
+				$open = $this->firstCopiedPosition($report);
+				if (!$open) {
+					$this->refuse($quoteId, $e->getMessage());
+					return;
+				}
+				KenedoModel::getModel('ConfigboxModelCartposition')->setId((int) $open->id);
+				KenedoModel::getModel('ConfigboxModelCartposition')->editPosition((int) $open->id, array('finished' => 0));
+				// In place of "copied into your cart" (the first message: at least one line was copied)
+				$messages[0] = sprintf(KText::_('COMMERCE2_QUOTE_COPIED_FINISH', 'Quote %s is copied. Please finish the configuration, then add it to your cart.'), $report['quoteNumber']).' '.$e->getMessage();
+				$target = (string) $platform->getConfiguratorPageUrl((int) $open->prod_id);
+			}
+			catch (Exception $e) {
+				KLog::log('Putting the copy of quote '.$quoteId.' into the host cart failed: '.$e->getMessage(), 'error');
+				$this->refuse($quoteId, KText::_('COMMERCE2_QUOTE_COPY_FAILED', 'The quote could not be put into a cart. Please try again.'));
+				return;
+			}
+		}
+
+		$platform->sendSystemMessage(implode(' ', $messages), $missing ? 'warning' : 'notice');
+		$this->setRedirect($target);
 		$this->redirect();
+	}
+
+	/**
+	 * The first line putIntoCart() copied, as a position: id, prod_id.
+	 *
+	 * @param array $report Commerce2QuoteService::copyToCart()'s
+	 * @return object|null
+	 */
+	protected function firstCopiedPosition(array $report) {
+		foreach ($report['lines'] as $line) {
+			if (!empty($line['cartPositionId'])) {
+				$db = KenedoPlatform::getDb();
+				$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = :id", array('id' => (int) $line['cartPositionId']));
+				$position = $db->loadObject();
+				if ($position) {
+					return $position;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -544,7 +601,7 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToQuote($quoteId);
 	}
 
@@ -556,7 +613,7 @@ class ConfigboxControllerCommerce2Quotes extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'));
+		KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'), 'error');
 		$this->setRedirect($this->getListUrl());
 		$this->redirect();
 	}

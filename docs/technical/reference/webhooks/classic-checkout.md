@@ -2,42 +2,85 @@
 
 # Webhook events: Classic checkout
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`checkout_order.status_changed`](#checkout-order-status-changed) | A classic checkout order changed status |
+| [`checkout_order.paid`](#checkout-order-paid) | A classic checkout order was paid |
+| [`checkout_payment.state_changed`](#checkout-payment-state-changed) | A classic checkout payment changed state |
+| [`checkout_customer.registered`](#checkout-customer-registered) | A customer registered |
 
 <a id="checkout-order-status-changed"></a>
 
 ## `checkout_order.status_changed`
 
-**A classic checkout order changed status.** At checkout and on every status change after. With the materials included, the frozen materials list rides along.
+An order of the classic checkout (the one in use while Commerce is off) changed status. The new status is in `context`; the previous one is not sent.
+
+**When it fires**
+
+- The customer goes to the checkout (1 In checkout) and places the order (15 Awaiting payment, or another status the payment method sets).
+- The payment settles (3 Paid) or the amount is wrong (9).
+- The back office: a new status on the order; the MCP tool `cbx_set_order_status`.
+- A quotation is requested or sent (14, 11).
+- Older payment connectors reporting.
+
+**When it does not fire**
+
+- Setting the same status again in the back office.
+
+**What it is good for.** Hand the order to an ERP or a shipping tool; with *Include the order's materials* the body carries the frozen materials list for production.
+
+**Good to know.** The classic order statuses are numbers: 1 In checkout, 2 Ordered, 3 Paid, 4 Confirmed, 5 Shipped, 6 Cancelled, 7 Refunded, 8 Saved, 9 Incorrect amount paid, 10 Paid in unsupported currency, 11 Quotation sent, 14 Quotation requested, 15 Awaiting payment; a store's connectors can add more. The MCP tool and a revisited quotation can send the same status again.
 
 | | |
 |---|---|
-| Carries | [`checkout-order`](payload-checkout-order.md) - as `GET /v1/commerce/checkout-orders/{id}` returns it |
+| Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `status`, `statusTitle` |
 | Customers may subscribe | no - store webhooks only |
-| Formats | `cbx` |
+| Formats | `cbx`; a store webhook set to include the materials gets the order's materials list as `materials` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-checkout-order.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | integer | The new status. |
+| `statusTitle` | string | Its name in the store's language; empty for an unknown status. |
+
+**Related events**
+
+- [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) - A settled payment sends `checkout_payment.state_changed`, this event (3 Paid) and `checkout_order.paid`.
+- [`materials.pushed`](materials.md#materials-pushed) - Comes in the same request when the status pushes the materials.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-checkout-order.md) shows it whole):
 
 ```json
 {
     "event": "checkout_order.status_changed",
-    "id": "checkout_order.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "checkout_order.status_changed:1188:2:1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "checkout-order",
-    "resourceId": 42,
+    "resourceId": 1188,
     "resource": {
-        "id": 42,
-        "status": 1,
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "comment": "comment",
-        "storeId": 42,
-        "customerId": 42,
-        "currency": "currency",
-        "totalNet": "totalNet",
-        "createdAt": "2026-01-31T09:30:00Z"
+        "id": 1188,
+        "status": 2,
+        "paid": false,
+        "paidAt": null,
+        "comment": "Delivery to the side entrance, please.",
+        "storeId": 1,
+        "customerId": 311,
+        "currency": "EUR",
+        "totalNet": "2800.00",
+        "createdAt": "2026-11-24T09:10:12Z"
+    },
+    "context": {
+        "status": 2,
+        "statusTitle": "Ordered"
     }
 }
 ```
@@ -46,36 +89,78 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `checkout_order.paid`
 
-**A classic checkout order was paid.** With the payment that settled it.
+An order of the classic checkout was paid. The payment that settled it is in `context.payment`.
+
+**When it fires**
+
+- The payment provider: the return from the payment page or its notification.
+- The back office: *Mark settled* or *Ask the provider* on the payment; the MCP tool `cbx_change_payment` (`settle`).
+- The check on open payments: `configbox:payments:poll`, the scheduled job, `cbx_poll_payments`.
+
+**When it does not fire**
+
+- Older payment connectors, and setting the status Paid by hand - those send `checkout_order.status_changed` only.
+
+**What it is good for.** Book the payment in accounting; release the order for production.
+
+**Good to know.** In this body `resource.paid` and `resource.paidAt` can still read `false` and `null`: rely on the event and `context.payment`.
 
 | | |
 |---|---|
-| Carries | [`checkout-order`](payload-checkout-order.md) - as `GET /v1/commerce/checkout-orders/{id}` returns it |
+| Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `payment` |
 | Customers may subscribe | no - store webhooks only |
-| Formats | `cbx` |
+| Formats | `cbx`; a store webhook set to include the materials gets the order's materials list as `materials` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-checkout-order.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `payment` | object | The payment: `id`, `orderId`, `provider`, `providerRef`, `state`, `amountMinor` (in cents), `currency`, `createdAt`, `updatedAt`. |
+
+**Related events**
+
+- [`checkout_payment.state_changed`](classic-checkout.md#checkout-payment-state-changed) - Comes first, with the payment's state `settled`.
+- [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) - Comes before it, with status 3 Paid.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-checkout-order.md) shows it whole):
 
 ```json
 {
     "event": "checkout_order.paid",
-    "id": "checkout_order.paid:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "checkout_order.paid:1188:640",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "checkout-order",
-    "resourceId": 42,
+    "resourceId": 1188,
     "resource": {
-        "id": 42,
-        "status": 1,
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "comment": "comment",
-        "storeId": 42,
-        "customerId": 42,
-        "currency": "currency",
-        "totalNet": "totalNet",
-        "createdAt": "2026-01-31T09:30:00Z"
+        "id": 1188,
+        "status": 3,
+        "paid": false,
+        "paidAt": null,
+        "comment": "Delivery to the side entrance, please.",
+        "storeId": 1,
+        "customerId": 311,
+        "currency": "EUR",
+        "totalNet": "2800.00",
+        "createdAt": "2026-11-24T09:10:12Z"
+    },
+    "context": {
+        "payment": {
+            "id": 640,
+            "orderId": 1188,
+            "provider": "stripe",
+            "providerRef": "pi_3QexampleA1b2C3",
+            "state": "settled",
+            "amountMinor": 336000,
+            "currency": "EUR",
+            "createdAt": "2026-11-24T09:12:40Z",
+            "updatedAt": "2026-11-24T09:15:02Z"
+        }
     }
 }
 ```
@@ -84,36 +169,79 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `checkout_payment.state_changed`
 
-**A classic checkout payment changed state.** The order, with the payment and its state before and after.
+A payment of the classic checkout changed state: `pending`, `settled`, `failed`, `canceled`, `expired` or `refunded`. The record is the order; the payment and its states are in `context`.
+
+**When it fires**
+
+- The payment is started (`created` to `pending`, or `failed`), the provider reports, the customer cancels on the payment page.
+- The back office: *Mark settled*, *Mark failed*, *Ask the provider*; the MCP tool `cbx_change_payment`; the check on open payments.
+
+**When it does not fire**
+
+- Creating the payment (state `created`).
+- A change to the same state, or a change the payment's life does not allow.
+
+**What it is good for.** Follow payments in accounting; act on failed ones.
 
 | | |
 |---|---|
-| Carries | [`checkout-order`](payload-checkout-order.md) - as `GET /v1/commerce/checkout-orders/{id}` returns it |
+| Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `payment`, `fromState`, `toState` |
 | Customers may subscribe | no - store webhooks only |
-| Formats | `cbx` |
+| Formats | `cbx`; a store webhook set to include the materials gets the order's materials list as `materials` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-checkout-order.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `payment` | object | The payment: `id`, `orderId`, `provider`, `providerRef`, `state`, `amountMinor` (in cents), `currency`, `createdAt`, `updatedAt`. |
+| `fromState` | string | The state before. |
+| `toState` | string | The state after. |
+
+**Related events**
+
+- [`checkout_order.paid`](classic-checkout.md#checkout-order-paid) - Follows for `settled`.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-checkout-order.md) shows it whole):
 
 ```json
 {
     "event": "checkout_payment.state_changed",
-    "id": "checkout_payment.state_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "checkout_payment.state_changed:1188:640:settled:1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "checkout-order",
-    "resourceId": 42,
+    "resourceId": 1188,
     "resource": {
-        "id": 42,
-        "status": 1,
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "comment": "comment",
-        "storeId": 42,
-        "customerId": 42,
-        "currency": "currency",
-        "totalNet": "totalNet",
-        "createdAt": "2026-01-31T09:30:00Z"
+        "id": 1188,
+        "status": 2,
+        "paid": false,
+        "paidAt": null,
+        "comment": "Delivery to the side entrance, please.",
+        "storeId": 1,
+        "customerId": 311,
+        "currency": "EUR",
+        "totalNet": "2800.00",
+        "createdAt": "2026-11-24T09:10:12Z"
+    },
+    "context": {
+        "payment": {
+            "id": 640,
+            "orderId": 1188,
+            "provider": "stripe",
+            "providerRef": "pi_3QexampleA1b2C3",
+            "state": "settled",
+            "amountMinor": 336000,
+            "currency": "EUR",
+            "createdAt": "2026-11-24T09:12:40Z",
+            "updatedAt": "2026-11-24T09:15:02Z"
+        },
+        "fromState": "pending",
+        "toState": "settled"
     }
 }
 ```
@@ -122,75 +250,91 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `checkout_customer.registered`
 
-**A customer registered.** The customer account as the API reads it.
+A customer account was made in a checkout or a quote request. The record is the customer as the entity API reads it.
+
+**When it fires**
+
+- The classic checkout's address step, or a classic quotation request.
+- Commerce: ordering as a guest, a guest's quote request, saving a cart as a guest.
+
+**When it does not fire**
+
+- The storefront's own registration form.
+- Applying as a sales partner or for a company account.
+
+**What it is good for.** Create the contact in a CRM or a newsletter tool (with the customer's consent).
 
 | | |
 |---|---|
-| Carries | [`customer`](payload-customer.md) - the `customer` record as `GET /v1/customer/{id}` returns it |
+| Record (`resource`) | [`customer`](payload-customer.md) - the `customer` record as `GET /cbx-api/v1/customer/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/customer/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-customer.md) has it whole):
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-customer.md) shows it whole):
 
 ```json
 {
     "event": "checkout_customer.registered",
-    "id": "checkout_customer.registered:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "checkout_customer.registered:311:registered",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "customer",
-    "resourceId": 42,
+    "resourceId": 311,
     "resource": {
         "agent_use": "inherit",
-        "billing_address_line_1": "",
+        "billing_address_line_1": "Sample Street 12",
         "billing_address_line_2": "",
-        "billing_city": "",
-        "billing_city_id": 42,
-        "billing_city_id_display_value": "billing_city_id_display_value",
-        "billing_company_name": "",
-        "billing_country_id": 42,
-        "billing_county_id": 42,
-        "billing_email": "",
-        "billing_first_name": "",
-        "billing_last_name": "",
-        "billing_phone": "",
-        "billing_postal_code": "",
-        "billing_salutation_id": 42,
-        "billing_salutation_id_display_value": "billing_salutation_id_display_value",
-        "billing_state_id": 42,
-        "created": "created",
+        "billing_city": "Vienna",
+        "billing_city_id": null,
+        "billing_city_id_display_value": null,
+        "billing_company_name": "Example Workshops Ltd",
+        "billing_country_id": 14,
+        "billing_county_id": null,
+        "billing_email": "alex@buyer.example.com",
+        "billing_first_name": "Alex",
+        "billing_last_name": "Example",
+        "billing_phone": "+43 1 2345678",
+        "billing_postal_code": "1010",
+        "billing_salutation_id": 1,
+        "billing_salutation_id_display_value": "Mx",
+        "billing_state_id": null,
+        "created": "2026-11-24 09:15:02",
         "custom_1": "",
         "custom_2": "",
         "custom_3": "",
         "custom_4": "",
-        "group_id": 42,
-        "group_id_display_value": "group_id_display_value",
-        "id": "0",
-        "is_temporary": "0",
-        "language_tag": "language_tag",
+        "group_id": 1,
+        "group_id_display_value": "Default Group",
+        "id": 311,
+        "is_temporary": 0,
+        "language_tag": "en-GB",
         "newsletter": "0",
-        "platform_user_id": "0",
-        "preferred_currency_id": 42,
-        "shipping_address_line_1": "",
+        "platform_user_id": 405,
+        "preferred_currency_id": null,
+        "shipping_address_line_1": "Sample Street 12",
         "shipping_address_line_2": "",
-        "shipping_city": "",
-        "shipping_city_id": 42,
-        "shipping_city_id_display_value": "shipping_city_id_display_value",
-        "shipping_company_name": "",
-        "shipping_country_id": 42,
-        "shipping_county_id": 42,
-        "shipping_email": "",
-        "shipping_first_name": "",
-        "shipping_last_name": "",
-        "shipping_phone": "",
-        "shipping_postal_code": "",
-        "shipping_salutation_id": 42,
-        "shipping_salutation_id_display_value": "shipping_salutation_id_display_value",
+        "shipping_city": "Vienna",
+        "shipping_city_id": null,
+        "shipping_city_id_display_value": null,
+        "shipping_company_name": "Example Workshops Ltd",
+        "shipping_country_id": 14,
+        "shipping_county_id": null,
+        "shipping_email": "alex@buyer.example.com",
+        "shipping_first_name": "Alex",
+        "shipping_last_name": "Example",
+        "shipping_phone": "+43 1 2345678",
+        "shipping_postal_code": "1010",
+        "shipping_salutation_id": 1,
+        "shipping_salutation_id_display_value": "Mx",
         "shipping_same_as_billing": "1",
-        "shipping_state_id": 42,
-        "timezone": "",
-        "vat_number": ""
+        "shipping_state_id": null,
+        "timezone": "Europe/Vienna",
+        "vat_number": "ATU12345678"
     }
 }
 ```

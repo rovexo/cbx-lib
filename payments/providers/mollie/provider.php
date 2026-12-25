@@ -84,6 +84,8 @@ class ConfigboxPaymentProviderMollie extends ConfigboxPaymentProvider {
 			),
 			'description' => KText::sprintf('PAYMENTS_ORDER_LINE_NAME', $ctx->orderNumber),
 			'redirectUrl' => $ctx->returnUrl,
+			// "Previous page" at Mollie leaves the payment open: only this address says that the customer left
+			'cancelUrl' => $ctx->cancelUrl,
 			'webhookUrl' => $ctx->webhookUrl,
 			'metadata' => array('cbx_payment_id' => (int) $ctx->paymentId, 'cbx_order_number' => $ctx->orderNumber),
 		);

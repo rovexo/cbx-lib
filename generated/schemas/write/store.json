@@ -4,6 +4,13 @@
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one store record. `required` applies to creation; an update may send any subset.",
     "properties": {
+        "accessibilitystatement": {
+            "description": "Accessibility statement — The store's accessibility statement, per language - its own page in the shop (view accessibilitystatement). Required of many shops selling to consumers in the EU (European Accessibility Act). Write one language per key, in the flat form `accessibilitystatement_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 171,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
         "country_id": {
             "description": "Country — Select the country from where sales in this store are made. This is used for VAT calculations.",
             "type": "integer",
@@ -14,6 +21,13 @@
                 "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
+        "deliveryinfo": {
+            "description": "Delivery information — Delivery costs, destinations and times, per language - its own page in the shop (view deliveryinfo), which the checkout links to. Write one language per key, in the flat form `deliveryinfo_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 162,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
         "id": {
             "default": 1,
             "description": "Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -21,8 +35,22 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "imprint": {
+            "description": "Imprint — The imprint (legal notice, \"Impressum\") per language - optional: most websites keep it in their own content. Written, it has its own page in the shop (view imprint), which the checkout and the e-mail footer link to; empty, no page and no link. Versioned like the legal texts (text key imprint). Write one language per key, in the flat form `imprint_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 172,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "privacypolicy": {
+            "description": "Privacy notice — The privacy notice, per language - its own page in the shop (view privacypolicy), which the checkout links to and AI agent platforms receive as the privacy policy link. Write one language per key, in the flat form `privacypolicy_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 160,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
         "refundpolicy": {
-            "description": "Refund policy — The refund policy, per language - its own page in the shop, which the checkout links to. Write one language per key, in the flat form `refundpolicy_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Withdrawal policy — The withdrawal (cancellation) policy, per language - formerly called the refund policy. Its own page in the shop (view refundpolicy), which the checkout links to and the order confirmation carries. Write one language per key, in the flat form `refundpolicy_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 35,
             "x-configbox-property-type": "translatable",
@@ -76,8 +104,14 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "shopcompanyname": {
+            "description": "Company name — The legal name of the company behind the store (for example \"Fjordholm Möbelbau GmbH\"), printed as the seller on invoices, order e-mails, documents and e-invoices. Empty means the shop name stands in for it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "shopcomreg": {
-            "description": "Commercial Register ID — The commercial register number, printed in the legal notice of documents.",
+            "description": "Company register — The register court and the company's number in the commercial register, printed in the seller details of mails and documents.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -88,6 +122,12 @@
             "x-configbox-langtype": 38,
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
+        },
+        "shopemailcopies": {
+            "description": "Address for the store's copies — Where the store's own copies of new orders, quote requests and withdrawals go. Empty means the sales e-mail address (shopemailsales) receives them.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         },
         "shopemailsales": {
             "description": "Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails.",
@@ -126,7 +166,7 @@
             "x-configbox-property-type": "string"
         },
         "shopowner": {
-            "description": "Company Owner — The name of the person who owns or represents the company, as printed in the legal notice of documents.",
+            "description": "Managing director — The name of the person who manages or represents the company, as printed in the seller details of mails and documents.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -142,6 +182,12 @@
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "phone"
+        },
+        "shoptaxregno": {
+            "description": "Tax registration number outside the EU — The store's registration number for a tax other than EU VAT (e.g. a Canadian GST/HST number). Invoices print it beside the first named tax: \"GST 5 % on … (GST no. …)\". Empty when the store has none.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         },
         "shopuid": {
             "description": "VAT IN — The store's VAT identification number, printed on invoices.",
@@ -172,14 +218,48 @@
             }
         },
         "tac": {
-            "description": "Terms and Conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept. Write one language per key, in the flat form `tac_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Terms and conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept. Write one language per key, in the flat form `tac_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 33,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "withdrawal_after": {
+            "description": "What happens after a withdrawal — Per language: what the customer reads when they withdraw on the order's page and after it (return instructions, refund). Empty: the standard wording (KText WITHDRAWAL_AFTER_DAYS with the deadlines of the store country's law, or WITHDRAWAL_AFTER_PROMPTLY where the country rules have none). Versioned like the legal texts (text key withdrawalafter). Write one language per key, in the flat form `withdrawal_after_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 163,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
+        "withdrawalform": {
+            "description": "Model withdrawal form — The model withdrawal form, per language. Empty: the statutory model form (EU Directive 2011/83/EU, Annex I(B)) with the store's name and address. Its own printable page (view withdrawalform) and part of the order confirmation. Write one language per key, in the flat form `withdrawalform_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 161,
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         }
     },
     "patternProperties": {
+        "^accessibilitystatement_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `accessibilitystatement`, in the flat form an admin form posts. Equivalent to a key inside `accessibilitystatement`, and takes precedence over it.",
+            "x-configbox-derived-from": "accessibilitystatement"
+        },
+        "^deliveryinfo_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `deliveryinfo`, in the flat form an admin form posts. Equivalent to a key inside `deliveryinfo`, and takes precedence over it.",
+            "x-configbox-derived-from": "deliveryinfo"
+        },
+        "^imprint_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `imprint`, in the flat form an admin form posts. Equivalent to a key inside `imprint`, and takes precedence over it.",
+            "x-configbox-derived-from": "imprint"
+        },
+        "^privacypolicy_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `privacypolicy`, in the flat form an admin form posts. Equivalent to a key inside `privacypolicy`, and takes precedence over it.",
+            "x-configbox-derived-from": "privacypolicy"
+        },
         "^refundpolicy_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
             "description": "One language of `refundpolicy`, in the flat form an admin form posts. Equivalent to a key inside `refundpolicy`, and takes precedence over it.",
@@ -194,6 +274,16 @@
             "type": "string",
             "description": "One language of `tac`, in the flat form an admin form posts. Equivalent to a key inside `tac`, and takes precedence over it.",
             "x-configbox-derived-from": "tac"
+        },
+        "^withdrawal_after_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `withdrawal_after`, in the flat form an admin form posts. Equivalent to a key inside `withdrawal_after`, and takes precedence over it.",
+            "x-configbox-derived-from": "withdrawal_after"
+        },
+        "^withdrawalform_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `withdrawalform`, in the flat form an admin form posts. Equivalent to a key inside `withdrawalform`, and takes precedence over it.",
+            "x-configbox-derived-from": "withdrawalform"
         }
     },
     "required": [

@@ -67,10 +67,10 @@ endpoint ships; the account-page controls belong to CBX's own customer account, 
 — check before promising them.
 
 **Visuals:**
-- [The sign-in step an assistant sends the customer to](../../admin-guide/ai-assistant/img/agent-sign-in.jpeg)
-- [The consent screen: what the assistant may do](../../admin-guide/ai-assistant/img/agent-consent.jpeg)
-- [Connected assistants on the customer's account page](../../admin-guide/ai-assistant/img/connected-assistants.jpeg)
-- [Agent activity, in plain words](../../admin-guide/ai-assistant/img/agent-activity.jpeg)
+- [The sign-in step an assistant sends the customer to](../../admin-guide/ai-assistant/img/agent-sign-in.webp)
+- [The consent screen: what the assistant may do](../../admin-guide/ai-assistant/img/agent-consent.webp)
+- [Connected assistants on the customer's account page](../../admin-guide/ai-assistant/img/connected-assistants.webp)
+- [Agent activity, in plain words](../../admin-guide/ai-assistant/img/agent-activity.webp)
 
 ---
 
@@ -223,7 +223,7 @@ decided by store staff or by the customer's regional sales manager.
 ## The store hears what went wrong for the agent
 
 An assistant's failed attempts are the most honest usability test a store gets. Each connection's
-day is kept as a session in the **conversation journal**, marked *AI agent*: every request, what
+day is kept as a session under **Conversations**, on a tab of its own: every request, what
 the store answered, what was refused and where it went in circles, with rule-based checks (a cart
 written to after it became a quote, for example) flagged before any model reads it. Before an
 assistant adds to the cart or asks for a quote, the store can ask it for **feedback** — was it

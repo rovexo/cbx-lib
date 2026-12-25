@@ -22,13 +22,13 @@ wrong because a combination cannot actually be built.
 - Only buildable combinations can be ordered: the rules run on every click and again on the server.
 - Pricing from simple surcharges to area pricing, price tables and formulas — set up in the admin, no
   developer needed.
-- A picture that follows the choices: layered 2D images.
+- A picture that follows the choices: layered 2D images, or, from CBX 4.1.0, an image or a 3D model drawn by a program.
 - Every order keeps the configuration exactly as it was chosen, ready for production.
 
 **Proof points:**
-- **Twelve question types ship with CBX**: radio buttons, dropdown, checkbox, clickable images, text
-  box, multi-line text, slider, calendar, colour picker, RAL colour picker, file upload, and choices
-  with a free-text field — plus custom types a developer can add.
+- **Thirteen question types ship with CBX**: radio buttons, dropdown, checkbox, clickable images, text
+  box, multi-line text, slider, calendar, colour picker, RAL colour picker, file upload, choices
+  with a free-text field, and a text with live calculated values such as the volume or the weight (that one from CBX 4.1) — plus custom types a developer can add.
   → [How a product fits together](../admin-guide/products/how-a-product-fits-together.md)
 - **Three ways to calculate a price**: a drag-and-drop formula, a typed code expression, or a price
   matrix (for example width × height) that can be pasted from a spreadsheet; calculations can feed
@@ -61,13 +61,13 @@ CBX is the configurator, Magento's own cart and checkout take the configured ite
 → [Platforms and languages](platforms-and-languages.md)
 
 **Visuals:**
-- [The configurator on the storefront](../admin-guide/products/img/storefront-configurator.jpeg)
-- [A product list on the storefront](../admin-guide/products/img/storefront-listing.jpeg)
-- [The product tree in the admin](../admin-guide/products/img/product-tree.jpeg) — dark version too
-- [The visual rule editor](../admin-guide/rules/img/rule-editor.jpeg) — dark version too
-- [A width × height price matrix](../admin-guide/pricing/img/calculation-matrix.jpeg) — dark version too
-- [A drag-and-drop area-price formula](../admin-guide/pricing/img/calculation-formula.jpeg) — dark version too
-- [Editing a product straight from the storefront](../admin-guide/products/img/storefront-editing.jpeg)
+- [The configurator on the storefront](../admin-guide/products/img/storefront-configurator.webp)
+- [A product list on the storefront](../admin-guide/products/img/storefront-listing.webp)
+- [The product tree in the admin](../admin-guide/products/img/product-tree.webp) — dark version too
+- [The visual rule editor](../admin-guide/rules/img/rule-editor.webp) — dark version too
+- [A width × height price matrix](../admin-guide/pricing/img/calculation-matrix.webp) — dark version too
+- [A drag-and-drop area-price formula](../admin-guide/pricing/img/calculation-formula.webp) — dark version too
+- [Editing a product straight from the storefront](../admin-guide/products/img/storefront-editing.webp)
 
 ---
 
@@ -122,6 +122,8 @@ opened and changed again — or into a quote.
   → [Evaluating CBX](../functional/com_configbox_evaluation.md#system-requirements)
 - The 2D preview needs one picture layer per answer.
   → [Set up the visual preview](../admin-guide/products/set-up-the-visual-preview.md)
+- From CBX 4.1.0 a program can draw each configuration instead, in 3D too. Somebody has to write or connect that program.
+  → [Show generated images and 3D models](../admin-guide/products/show-generated-images.md)
 
 ## Where to read more
 

@@ -1,0 +1,101 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/tax-exemption.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a tax-exemption list (GET /v1/tax-exemption) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "certificate_number": {
+            "description": "Certificate number — The number of the exemption certificate; documents print it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "customer_id": {
+            "description": "Customer — The customer (customer id) the exemption belongs to; null for an exemption of a customer group.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer.json"
+            }
+        },
+        "exemption_type": {
+            "default": "resale",
+            "description": "Kind — Why the customer is exempt: `resale`, `government`, `nonprofit`, `diplomatic`, `manufacturing`, `agricultural`, `other` - or a kind a store adds (event onConfigboxGetTaxExemptionTypes).",
+            "enum": [
+                "agricultural",
+                "diplomatic",
+                "government",
+                "manufacturing",
+                "nonprofit",
+                "other",
+                "resale"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "expires_on": {
+            "description": "Expires on — The last day (Y-m-d) it counts; null for no end.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether the exemption counts at all.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "scope_taxes": {
+            "default": "all",
+            "description": "Exempt from — `all` - no tax at all; `secondary` - only the second tax of a rate (PST, QST ...), the first is charged.",
+            "enum": [
+                "all",
+                "secondary"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        }
+    },
+    "required": [
+        "certificate_number",
+        "customer_id",
+        "exemption_type",
+        "expires_on",
+        "id",
+        "published",
+        "scope_taxes"
+    ],
+    "title": "tax-exemption list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-exemption",
+        "primaryKey": "id"
+    }
+}

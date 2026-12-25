@@ -131,7 +131,7 @@ class ConfigboxMcpAdminHelper {
 				'parameters'  => array(
 					'name'        => array('type' => 'string', 'description' => 'What the key is for, e.g. "ERP importer". Shown in the list.'),
 					'scopes'      => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Scopes as `<area>:<level>`, e.g. ["catalog:read", "orders:write"].'),
-					'preset'      => array('type' => 'string', 'enum' => array('author', 'fulfilment', 'production', 'insights', 'operator', 'everything'), 'description' => 'A preset to start from; `scopes` are added to it.'),
+					'preset'      => array('type' => 'string', 'enum' => array_keys(ConfigboxApiTokenHelper::getPresets()), 'description' => 'A preset to start from; `scopes` are added to it.'),
 					'expires'     => array('type' => 'string', 'description' => 'When it stops working, e.g. "2027-06-30" or "+90 days". Default: never.'),
 					'customer_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'Make a key that acts as this customer (storefront scopes only).'),
 					'order_limit' => array('type' => 'number', 'minimum' => 0, 'description' => 'With customer_id and storefront:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person.'),
@@ -424,12 +424,15 @@ class ConfigboxMcpAdminHelper {
 				});
 
 			case 'list_api_keys':
+				self::assertMayManageKeys();
 				return self::listApiKeys(isset($params['status']) ? (string) $params['status'] : 'active');
 
 			case 'create_api_key':
+				self::assertMayManageKeys();
 				return self::createApiKey($params);
 
 			case 'revoke_api_key':
+				self::assertMayManageKeys();
 				return self::refuseAsMessage(function () use ($params) {
 					return ConfigboxApiTokenHelper::revokeAsStore((int) $params['key_id'], ConfigboxMcpBackOfficeHelper::getActingUserId(), isset($params['reason']) ? (string) $params['reason'] : '');
 				});
@@ -457,6 +460,18 @@ class ConfigboxMcpAdminHelper {
 		}
 		catch (KenedoValidationException $e) {
 			throw new Exception($e->getMessage());
+		}
+	}
+
+	/**
+	 * An API key works on its own and can carry the right to change the settings. An assistant that acts for a person
+	 * gives none to somebody who may not change them.
+	 *
+	 * @throws Exception
+	 */
+	protected static function assertMayManageKeys() {
+		if (ConfigboxMcpBackOfficeHelper::forCurrentUser() && !ConfigboxBackOfficePermissions::canEditSettings()) {
+			throw new Exception('API keys are for those who may change the settings, and you may not - so I cannot work on them for you either.');
 		}
 	}
 
@@ -837,6 +852,9 @@ class ConfigboxMcpAdminHelper {
 			'rule_condition_types'         => array('label' => 'Rule condition types',     'means' => 'Custom conditions that are NOT about a question (a question type declares its own rule fields instead). Write one by name with {"condition": "<Name>", ...}; the extra keys it declares travel verbatim.'),
 			'calc_term_types'              => array('label' => 'Calculation term types',   'means' => 'Custom terms usable in formula calculations.'),
 			'bom_row_kinds'                => array('label' => 'Materials row kinds',      'means' => 'Custom kinds of materials-list row - an algorithm deciding which parts a row needs. Each is a value of a materials-row\'s "kind"; its settings are written as fields ksetting_<kind>_<setting>. materialsRowKinds lists them WITH their settings.'),
+			'configuration_code_generators' => array('label' => 'Configuration code generators', 'means' => 'Custom ways to make a product\'s configuration code. Each is a value of a product\'s "configuration_code_generator"; its settings are written as fields csetting_<generator>_<setting>. configurationCodeGenerators lists them WITH their settings.'),
+			'visualization_renderers'      => array('label' => 'Visualization renderers',  'means' => 'Custom ways to make an image or a 3D model of a configuration. Each is a value of "visualization_renderer" on a product and on the settings; its settings are written as fields vsetting_<renderer>_<setting>. visualizationRenderers lists them WITH their settings.'),
+			'geolocation_providers'        => array('label' => 'Geolocation providers',    'means' => 'Custom services that locate a visitor by IP address. Each is a value of the settings\' "geolocation_type"; its settings are written as fields gsetting_<service>_<setting>.'),
 			'properties'                   => array('label' => 'Property types',           'means' => 'Custom Kenedo property types. A field using one is likely reported under unsupportedFields by cbx_describe_entity.'),
 			'model_property_customization' => array('label' => 'Model property changes',   'means' => 'Fields ADDED TO or changed on stock models. These become real fields on the stock entities - cbx_describe_entity reports them like any other, so nothing extra is needed to read or write them.'),
 			'models'                       => array('label' => 'Custom models',            'means' => 'Whole models added by this store. One with an entity name appears in the entity list like a stock one.'),
@@ -933,6 +951,8 @@ class ConfigboxMcpAdminHelper {
 			'conditionTypes' => self::describeConditionTypes(),
 			'calcTermTypes'  => self::describeCalcTermTypes(),
 			'materialsRowKinds' => self::describeMaterialsRowKinds(),
+			'configurationCodeGenerators' => self::describeConfigurationCodeGenerators(),
+			'visualizationRenderers' => self::describeVisualizationRenderers(),
 
 			'seams' => $seams,
 
@@ -959,7 +979,7 @@ class ConfigboxMcpAdminHelper {
 	 * would eventually disagree with that dropdown, and the disagreement would surface as a type an
 	 * assistant could name and an admin could not select.
 	 *
-	 * Every type has a class: the stock twelve in the component's classes/question_types/, a site's own
+	 * Every type has a class: the stock ones in the component's classes/question_types/, a site's own
 	 * in the customization's question_types/. The class is named, and selfDescribing says whether it
 	 * states its own selection format (the stock ones inherit the generic description, which is fine
 	 * for an answer id or a plain value).
@@ -1133,6 +1153,89 @@ class ConfigboxMcpAdminHelper {
 	}
 
 	/**
+	 * What makes a product's configuration code, the shipped generators and the store's own, with their settings.
+	 *
+	 * @return array
+	 */
+	protected static function describeConfigurationCodeGenerators() {
+
+		$customDir = KenedoPlatform::p()->getDirCustomization() . '/configuration_code_generators';
+		$entries = array();
+
+		foreach (ConfigboxConfigurationCodeGeneratorRegistry::getGenerators() as $key => $generator) {
+			$entries[] = array(
+				'generator' => $key,
+				'label'     => $generator->getLabel(),
+				'class'     => get_class($generator),
+				'origin'    => is_file($customDir . '/' . $key . '.php') ? 'custom' : 'core',
+				'madeWith'  => $generator->getMoment(),
+				'settings'  => self::describeSettingFields('csetting_' . $key . '_', $generator->getConfigFields()),
+			);
+		}
+
+		return array(
+			'note'       => 'Values of a product\'s "configuration_code_generator" besides "none". "pattern" reads the product\'s configuration_code_pattern. madeWith: "cart" - the code is made when the item goes into the cart; "document" - only when it becomes a quote or order.',
+			'generators' => $entries,
+		);
+
+	}
+
+	/**
+	 * What makes generated product images, the shipped renderer and the store's own, with their settings.
+	 *
+	 * @return array
+	 */
+	protected static function describeVisualizationRenderers() {
+
+		$customDir = KenedoPlatform::p()->getDirCustomization() . '/visualization_renderers';
+		$entries = array();
+
+		foreach (ConfigboxVisualizationRendererRegistry::getRenderers() as $key => $renderer) {
+			$entries[] = array(
+				'renderer' => $key,
+				'label'    => $renderer->getLabel(),
+				'class'    => get_class($renderer),
+				'origin'   => is_file($customDir . '/' . $key . '.php') ? 'custom' : 'core',
+				'settings' => self::describeSettingFields('vsetting_' . $key . '_', $renderer->getConfigFields()),
+			);
+		}
+
+		return array(
+			'note'      => 'Values of "visualization_renderer", for products with visualization_type "generated". A product takes "store" (what the settings record says, the default) or one of these with settings of its own. "endpoint" sends the selections to a program at a web address; that program is the store\'s to provide. An answer\'s SKU and a question\'s internal name are what a renderer reads, so set them.',
+			'renderers' => $entries,
+		);
+
+	}
+
+	/**
+	 * @param string $prefix What the field names start with
+	 * @param array[] $fields getConfigFields() of a kind, generator or renderer
+	 * @return array[]
+	 */
+	protected static function describeSettingFields($prefix, array $fields) {
+
+		$settings = array();
+
+		foreach ($fields as $field) {
+			if (($field['type'] ?? '') === 'info') {
+				continue;
+			}
+			$settings[] = array(
+				'field'    => $prefix . $field['name'],
+				'label'    => (string) ($field['label'] ?? $field['name']),
+				'type'     => (string) ($field['type'] ?? 'text'),
+				'required' => !empty($field['required']),
+				'choices'  => isset($field['choices']) ? array_keys((array) $field['choices']) : array(),
+				'default'  => (string) ($field['default'] ?? ''),
+				'help'     => (string) ($field['helpText'] ?? $field['tooltip'] ?? ''),
+			);
+		}
+
+		return $settings;
+
+	}
+
+	/**
 	 * Materials row kinds beyond the four stock ones, WITH their settings - a kind declares its
 	 * fields the way a part source declares its own, so unlike a custom condition or term there is
 	 * something to describe.
@@ -1153,29 +1256,12 @@ class ConfigboxMcpAdminHelper {
 
 		foreach ($kinds as $key => $kind) {
 
-			$settings = array();
-
-			foreach ($kind->getConfigFields() as $field) {
-				if (($field['type'] ?? '') === 'info') {
-					continue;
-				}
-				$settings[] = array(
-					'field'    => 'ksetting_' . $key . '_' . $field['name'],
-					'label'    => (string) ($field['label'] ?? $field['name']),
-					'type'     => (string) ($field['type'] ?? 'text'),
-					'required' => !empty($field['required']),
-					'choices'  => isset($field['choices']) ? array_keys((array) $field['choices']) : array(),
-					'default'  => (string) ($field['default'] ?? ''),
-					'help'     => (string) ($field['helpText'] ?? ''),
-				);
-			}
-
 			$entries[] = array(
 				'kind'     => $key,
 				'label'    => $kind->getLabel(),
 				'class'    => get_class($kind),
 				'origin'   => is_file($customDir . '/' . $key . '.php') ? 'custom' : 'core',
-				'settings' => $settings,
+				'settings' => self::describeSettingFields('ksetting_' . $key . '_', $kind->getConfigFields()),
 			);
 
 		}

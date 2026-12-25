@@ -1,9 +1,16 @@
-<?php 
+<?php
 defined('CB_VALID_ENTRY') or die();
-/** @var $this ConfigboxViewTerms */
+/**
+ * The store's terms and conditions: the head (part legalpage/head) and the text ($this->terms).
+ *
+ * @var $this ConfigboxViewTerms
+ */
 ?>
-
 <div <?php echo $this->getViewAttributes();?>>
-	<h1 class="page-heading"><?php echo hsc(KText::_('Terms and Conditions'));?></h1>
-	<?php echo $this->terms;?>
+	<article class="cb-legal-page cb-legal-page-terms">
+		<?php $this->renderPartOf('legalpage', 'head'); ?>
+		<div class="cb-legal-text cb-legal-text-terms">
+			<?php echo $this->terms;?>
+		</div>
+	</article>
 </div>

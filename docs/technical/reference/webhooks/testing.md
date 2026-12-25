@@ -2,27 +2,52 @@
 
 # Webhook events: Testing
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`webhook.test`](#webhook-test) | The test event |
 
 <a id="webhook-test"></a>
 
 ## `webhook.test`
 
-**The test event.** Sent with the button on the webhook, to any URL whatever it subscribed to.
+A test, sent by hand to one webhook - nothing happened in the store.
+
+**When it fires**
+
+- The back office: **Send the test event** on the webhook's page.
+- The console: `configbox:webhooks:deliver --test=<webhook id>`.
+- For a customer's own webhook: the test button in the customer area, or `POST /cbx-api/v1/my/webhooks/{id}/test`.
+
+**When it does not fire**
+
+- By anything that happens in the store. It goes to the one webhook it was sent for, whatever events it subscribed to and even when it is paused, and it is sent at once.
+
+**What it is good for.** Check that your endpoint is reachable and that your signature check accepts the store's signature, before the first real event arrives. In Make, n8n or Zapier, it gives the scenario a body to map fields from - a real event of the kind you subscribed to is better for that.
 
 | | |
 |---|---|
-| Carries | no resource |
+| Record (`resource`) | none |
+| `changes` | none |
+| `context` | `message` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `message` | string | Says that this is the test event. |
+
+**Example body**:
 
 ```json
 {
     "event": "webhook.test",
-    "id": "webhook.test:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "test-7-1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": null,

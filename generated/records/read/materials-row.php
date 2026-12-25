@@ -57,7 +57,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?int    $part_id                                 Part — The part this row needs, by its catalogue id. Required for kind `part`, ignored otherwise. [int unsigned NULL; references part; applies when kind in [part]]
  * @property ?string $part_id_display_value                   derived; display value of the referenced record, NULL when unset
  * @property ?string $part_number                             derived; selected by the `part_id` property, uncast, NULL when its join finds nothing
- * @property ?string $part_pack_size                          derived; selected by the `part_id` property, uncast, NULL when its join finds nothing
+ * @property ?float  $part_pack_size                          derived; selected by the `part_id` property, cast like its source column, NULL when its join finds nothing
  * @property ?string $part_status                             derived; selected by the `part_id` property, uncast, NULL when its join finds nothing
  * @property ?string $part_title                              derived; selected by the `part_id` property, uncast, NULL when its join finds nothing
  * @property ?string $part_unit                               derived; selected by the `part_id` property, uncast, NULL when its join finds nothing

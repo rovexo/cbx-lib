@@ -48,7 +48,7 @@ class ConfigboxControllerSaveorder extends KenedoController {
 		$refusal = $this->getRefusal(KRequest::getInt('cart_id'));
 
 		if ($refusal !== '') {
-			KenedoPlatform::p()->sendSystemMessage($refusal);
+			KenedoPlatform::p()->sendSystemMessage($refusal, 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return;

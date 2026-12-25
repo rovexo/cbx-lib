@@ -32,6 +32,54 @@ class ConfigboxControllerAdminproducts extends KenedoController {
 	}
 
 	/**
+	 * A preview can ask another system (a configuration code generator of the store's own, an image endpoint), so it takes
+	 * the form token.
+	 *
+	 * @return string[]
+	 */
+	protected function getTaskGuards() {
+		return array(
+			'previewConfigurationCode' => KenedoController::GUARD_FORM,
+			'tryVisualization' => KenedoController::GUARD_FORM,
+		);
+	}
+
+	/**
+	 * The example code on the product form, from the values as they are typed (configbox/adminConfigurationCode).
+	 * Stores nothing.
+	 *
+	 * @see ConfigboxConfigurationCodes::makeExample()
+	 */
+	function previewConfigurationCode() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$generator = KRequest::getString('generator', '');
+		$settings = json_decode((string) KRequest::getVar('settings', ''), true);
+		$result = ConfigboxConfigurationCodes::makeExampleFromForm(KRequest::getInt('id'), $generator, KRequest::getString('pattern', ''), is_array($settings) ? $settings : array());
+
+		if ($result === null) {
+			ConfigboxApiResponse::notFound('PRODUCT_NOT_FOUND', KText::_('CONFIGURATION_CODE_PRODUCT_GONE', 'The product does not exist anymore.'))->send();
+			return;
+		}
+
+		ConfigboxApiResponse::ok($result)->send();
+	}
+
+	/**
+	 * "Try it" at the generated image on the product form (configbox/adminVisualization). Stores nothing.
+	 *
+	 * Request: id, renderer, settings (JSON: the renderer's settings as they are typed)
+	 * Answer: ConfigboxVisualization::tryOutForForm()
+	 */
+	function tryVisualization() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		ConfigboxVisualization::tryOutForForm(KRequest::getInt('id'), (string) KRequest::getKeyword('renderer', ''), (string) KRequest::getVar('settings', '', 'METHOD', 'raw'))->send();
+	}
+
+	/**
 	 * What deleting the selected products would take with them - the numbers the confirmation dialog
 	 * shows, and anything that would stop it.
 	 *

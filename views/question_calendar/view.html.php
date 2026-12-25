@@ -4,15 +4,29 @@ defined('CB_VALID_ENTRY') or die();
 class ConfigboxViewQuestion_Calendar extends ConfigboxViewQuestion {
 
 	/**
-	 * @var string The earliest date that can be chosen, formatted, when a number of days sets it
+	 * @var string The earliest date that can be chosen, formatted; empty when there is no limit (at the moment)
 	 */
 	public $earliestDate = '';
+
+	/**
+	 * @var string The latest date that can be chosen, formatted; empty when there is no limit (at the moment)
+	 */
+	public $latestDate = '';
 
 	function prepareTemplateVars() {
 		parent::prepareTemplateVars();
 
-		if ($this->question && $this->question->calendar_validation_type_min == 'days') {
-			$this->earliestDate = $this->question->getOutputValue(date('Y-m-d', strtotime('+'.intval($this->question->calendar_days_min).' days')));
+		if ($this->question) {
+
+			$minimum = $this->question->getMinimumValue();
+			$maximum = $this->question->getMaximumValue();
+
+			$this->earliestDate = ($minimum !== null) ? $this->question->getOutputValue($minimum) : '';
+			$this->latestDate = ($maximum !== null) ? $this->question->getOutputValue($maximum) : '';
+
+			// For the date picker. A calculated limit that changes comes with cbValidationChange
+			$this->questionDataAttributes .= ' data-min-date="'.hsc((string) $minimum).'" data-max-date="'.hsc((string) $maximum).'" ';
+
 		}
 
 		// Add the locale info to the calendar (will be used in question type JS)

@@ -1,0 +1,121 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/sales-order.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a sales-order list (GET /v1/sales-order) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "author_party_id": {
+            "description": "Raised by — The party that authored the order.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
+            }
+        },
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "customer_party_id": {
+            "description": "Customer — The party this order is for.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
+            }
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "order_number": {
+            "description": "Order number — Human-readable reference shown to the customer. Assigned on creation and unique per store.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(40) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "paid": {
+            "default": "0",
+            "description": "Paid — Whether payment has been settled in full. Setting it to true marks the order paid by hand exactly as the order screen's \"Mark paid\" does: a settled payment record, a pending order moved on to confirmed, order.paid sent.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "status": {
+            "default": "pending",
+            "description": "Status — Where the document stands in its lifecycle.",
+            "enum": [
+                "",
+                "cancelled",
+                "completed",
+                "confirmed",
+                "pending",
+                "shipped"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "total_gross": {
+            "default": "0",
+            "description": "Gross total — Net total plus tax total - what the customer pays. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "total_net": {
+            "default": "0",
+            "description": "Net total — Sum of the line totals before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "author_party_id",
+        "created_at",
+        "customer_party_id",
+        "id",
+        "order_number",
+        "paid",
+        "status",
+        "total_gross",
+        "total_net"
+    ],
+    "title": "sales-order list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "sales-order",
+        "primaryKey": "id"
+    }
+}

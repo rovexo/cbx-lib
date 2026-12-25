@@ -35,6 +35,5 @@ defined('CB_VALID_ENTRY') or die();
 
 	<div id="configurator-data" data-json="<?php echo hsc($this->configuratorDataJson);?>"></div>
 
-	<?php if ($this->useGaEnhancedTracking) $this->renderView('metadata'); ?>
 
 </div>

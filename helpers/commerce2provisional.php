@@ -12,7 +12,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * When a PAID outcome arrives - the return, the webhook, the on-page confirm or the status poll, whichever comes
  * first - Commerce2PaymentService::applyOutcome() promotes it (claim()): the next order number, `awaiting_payment`
- * = 0, created now. Then finishPromotion() closes the cart (when it is still what was paid for) and fires
+ * = 0, created now. Then finishPromotion() sends the webhook order.created (before applyOutcome()'s order.paid - the
+ * order did not exist before, so nothing announced it), closes the cart (when it is still what was paid for) and fires
  * onConfigboxCommerceOrderPlaced. A paid outcome ALWAYS promotes, also after a cancel: paid money never stays
  * without its order.
  *
@@ -242,10 +243,16 @@ class ConfigboxCommerce2Provisional {
 
 		$state = self::getState($order);
 
-		// A quote accepted in the checkout: the order is the quote's now, and the quote accepted
+		// A quote accepted in the checkout: the order is the quote's now, and the quote accepted (order.created with
+		// the quote goes out there - Commerce2ConvertService::linkPaidCopy())
 		if ($state['quoteId']) {
 			Commerce2QuoteService::finishPaidQuote((int) $orderId, $state['quoteId']);
 		}
+
+		// The order exists now: order.created, before the order.paid applyOutcome() sends next. For a cart's order;
+		// a quote's was announced just above (the call is a no-op then), unless its quote had become another order
+		// meanwhile and this one stands alone.
+		ConfigboxWebhookEvents::orderCreated((int) $orderId);
 
 		self::lock($order);
 
@@ -489,7 +496,7 @@ class ConfigboxCommerce2Provisional {
 	 * @param object $order A provisional cbx_order row
 	 * @return string paid | pending | failed | cancelled
 	 */
-	public static function reconcile($order) {
+	public static function reconcile($order, $settle = false) {
 
 		$provider = Commerce2PaymentProviderRegistry::getProvider((string) $order->payment_provider_key);
 		$ctx = $provider ? Commerce2PaymentService::contextForOrder($order) : null;
@@ -498,7 +505,7 @@ class ConfigboxCommerce2Provisional {
 		}
 
 		try {
-			$outcome = $provider->getPaymentStatus($ctx);
+			$outcome = ($settle && method_exists($provider, 'settleOpenPayment')) ? $provider->settleOpenPayment($ctx) : $provider->getPaymentStatus($ctx);
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce provisional order '.(int) $order->id.': the payment status could not be read: '.$e->getMessage(), 'error');
@@ -513,6 +520,39 @@ class ConfigboxCommerce2Provisional {
 		Commerce2PaymentService::applyOutcome((int) $order->id, $outcome, (string) $order->payment_provider_key, $ctx->paymentId ?: null);
 
 		return (string) $outcome->status;
+	}
+
+	/**
+	 * The job "Check on open payments" (ConfigboxScheduledJobsHelper::JOB_PAYMENTS_POLL, through
+	 * ConfigboxPaymentService::pollPending()): the open payments that have not changed for $minutes are settled by their
+	 * provider (settleOpenPayment()), which may take money the customer approved where nothing else would - PayPal's card
+	 * fields, whose approval no webhook reports. Only the job calls this, never a customer's request and never the
+	 * in-request cleanup.
+	 *
+	 * @param int $minutes Only payments unchanged for at least this long: the customer's own page goes first
+	 * @param int $limit At most this many payments per run
+	 * @return array[] one row per payment asked about: {id, order_id, provider, from, to}
+	 */
+	public static function settleOpen($minutes = 30, $limit = 50) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT o.*, p.`id` AS settle_payment_id, p.`status` AS settle_status FROM `#__cbx_order` AS o
+			JOIN `#__cbx_payment` AS p ON p.`id` = (SELECT MAX(l.`id`) FROM `#__cbx_payment` AS l WHERE l.`order_id` = o.`id`)
+			WHERE o.`awaiting_payment` = 1 AND p.`status` IN ('initiated', 'pending')
+			AND COALESCE(p.`updated_at`, p.`created_at`) <= :cutoff
+			ORDER BY p.`id` LIMIT ".(int) $limit,
+			array('cutoff' => KenedoTimeHelper::nowUtc('Y-m-d H:i:s', time() - max(0, (int) $minutes) * 60)));
+
+		$results = array();
+		foreach ($db->loadObjectList() ?: array() as $order) {
+			self::reconcile($order, true);
+			$db->setPreparedQuery("SELECT `status` FROM `#__cbx_payment` WHERE `id` = :id", array('id' => (int) $order->settle_payment_id));
+			$results[] = array(
+				'id' => (int) $order->settle_payment_id, 'order_id' => (int) $order->id, 'provider' => (string) $order->payment_provider_key,
+				'from' => (string) $order->settle_status, 'to' => (string) $db->loadResult(),
+			);
+		}
+		return $results;
 	}
 
 	/**

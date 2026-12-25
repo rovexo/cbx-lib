@@ -43,10 +43,14 @@ and so do the store-wide rules for quotes and sales partners.
    passkey after the password, and reset it for a customer who lost their phone.
 8. **[Choose where customers sign in](choose-the-sign-in-page.md)** — ConfigBox's own sign-in page or
    your website's, and what customers see on it.
+9. **[Locate visitors by IP address](locate-visitors-by-ip-address.md)** — choose a geolocation service (MaxMind, IPinfo,
+   IP2Location.io, Cloudflare), set it up in its portal, and upload or download MaxMind's database file.
+10. **[Follow your conversions](follow-your-conversions.md)** — report every step to the order to Google Tag
+    Manager and Analytics, set Google up from the store, and read the store's own list of events.
 
 ## The Settings screen
 
-![The Settings screen](./img/settings.jpeg)
+![The Settings screen](./img/settings.webp)
 
 One form, gathered into **eight sections**, each with a heading and one line saying what is in it.
 Inside a section the groups are folded - all but **Currencies, Taxes and Salutations** - and open
@@ -76,7 +80,7 @@ Your company identity: name, logo, address, contact details, bank account, VAT/r
 These feed the placeholders on **invoices, quotations, emails and legal pages** — keep them
 current; a wrong IBAN here ends up on real invoices.
 
-![Store Information](./img/store-information.jpeg)
+![Store Information](./img/store-information.webp)
 
 ## Customer Fields
 
@@ -85,7 +89,7 @@ Save Order, Profile** — you tick whether the field is **shown** and whether it
 This is how you require the VAT number at checkout but not in the profile, or hide the phone
 field from quotations entirely.
 
-![Customer Fields](./img/customer-fields.jpeg)
+![Customer Fields](./img/customer-fields.webp)
 
 ## Good to know
 

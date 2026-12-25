@@ -123,7 +123,7 @@ $systemIcons = array(
 						<ul class="cb-help-onpage-list"></ul>
 					</nav>
 
-					<article class="cb-help-article">
+					<article class="cb-help-article" data-article="<?php echo hsc($this->articlePath);?>">
 						<?php echo $this->article['html'];?>
 					</article>
 

@@ -52,7 +52,7 @@ sends the customer to a sign-in page, and takes it from there.
    password they use in your shop. If they do not have an account yet, they make one in the shop
    first.
 
-   ![The store's own sign-in card, naming the assistant that is asking](img/agent-sign-in.jpeg)
+   ![The store's own sign-in card, naming the assistant that is asking](img/agent-sign-in.webp)
 
 3. They see a short **consent screen**. It asks them to **give the assistant a name** (filled in
    with what the assistant calls itself) and to choose **what it may do** - one of four steps, each
@@ -71,7 +71,7 @@ sends the customer to a sign-in page, and takes it from there.
    Because the steps build on each other, a combination such as quoting without configuring cannot
    be chosen. With Commerce on, the customer can also set a limit per order on that screen.
 
-   ![The consent screen, naming what the assistant will be able to do](img/agent-consent.jpeg)
+   ![The consent screen, naming what the assistant will be able to do](img/agent-consent.webp)
 
 4. That is it. From then on the assistant can shop for them until they turn it off.
 
@@ -138,7 +138,7 @@ On their account page in your shop, each customer sees:
 An assistant is listed once, however often it renewed its access. Where the assistant named itself,
 the list says **Name given by the application itself**.
 
-![The customer's account page: connected assistants, what each has done, and a Turn off button](img/connected-assistants.jpeg)
+![The customer's account page: connected assistants, what each has done, and a Turn off button](img/connected-assistants.webp)
 
 You do not have to do anything for this; it is on their account page already.
 
@@ -160,7 +160,7 @@ it acts for, and what it is allowed to do.
 **CBX → Settings → Customers' AI Assistants (Agentic Storefront)**. Everything here ships set the way
 the feature already behaved, so you only need this section if you want to narrow something.
 
-![The Customers' AI Assistants settings group](img/agent-settings.jpeg)
+![The Customers' AI Assistants settings group](img/agent-settings.webp)
 
 | Setting | What it does |
 |---|---|

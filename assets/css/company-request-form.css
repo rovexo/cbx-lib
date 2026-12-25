@@ -1,0 +1,362 @@
+/* The company form in the dialog of "A new company" (view companyrequestform). It opens in the back office and in
+ * the storefront: every colour is a token both have, and the fields take the look of the side they are on. */
+
+.cb-company-request-modal .modal-content {
+	border: 0;
+	border-radius: 12px;
+	background: var(--cb-surface);
+	color: var(--cb-text);
+	overflow: clip;
+}
+
+.cb-company-request-modal .modal-content > .view-companyrequestform {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	background: transparent;
+}
+
+.cb-company-request-form {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	margin: 0;
+	font-size: calc(.9375 * var(--cbx-rem, 1rem));
+	line-height: 1.5;
+}
+
+.cb-company-request-form [hidden] {
+	display: none;
+}
+
+.cb-company-request-form .cb-company-request-head {
+	display: flex;
+	flex: none;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: calc(1 * var(--cbx-rem, 1rem));
+	padding: calc(1.5 * var(--cbx-rem, 1rem)) calc(1.75 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-company-request-form .cb-company-request-title {
+	margin: 0;
+	font-size: calc(1.5 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.cb-company-request-form .cb-company-request-lede,
+.cb-company-request-form .cb-company-request-group-notes,
+.cb-company-request-form .cb-company-request-hint,
+.cb-company-request-form .cb-company-request-told {
+	margin: 0;
+	font-size: calc(.875 * var(--cbx-rem, 1rem));
+	color: var(--cb-text-muted);
+}
+
+.cb-company-request-form .cb-company-request-close {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: calc(2.75 * var(--cbx-rem, 1rem));
+	height: calc(2.75 * var(--cbx-rem, 1rem));
+	margin: calc(-.5 * var(--cbx-rem, 1rem)) calc(-.75 * var(--cbx-rem, 1rem)) 0 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+}
+
+.cb-company-request-form .cb-company-request-close:hover {
+	background: color-mix(in srgb, var(--cb-text) 8%, transparent);
+}
+
+.cb-company-request-form .cb-company-request-close svg {
+	width: calc(1.25 * var(--cbx-rem, 1rem));
+	height: calc(1.25 * var(--cbx-rem, 1rem));
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+}
+
+.cb-company-request-form .cb-company-request-body {
+	position: relative; /* what is hidden from sight stays inside it */
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 0 calc(1.75 * var(--cbx-rem, 1rem));
+	overflow-y: auto;
+}
+
+.cb-company-request-form .cb-company-request-refusal {
+	margin-top: calc(1.25 * var(--cbx-rem, 1rem));
+	padding: calc(.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-danger, var(--bs-danger));
+	border-radius: 8px;
+	color: var(--cb-danger, var(--bs-danger));
+}
+
+.cb-company-request-form .cb-company-request-group {
+	padding: calc(1.5 * var(--cbx-rem, 1rem)) 0;
+}
+
+.cb-company-request-form .cb-company-request-group + .cb-company-request-group {
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-company-request-form .cb-company-request-group-title {
+	margin: 0 0 calc(1 * var(--cbx-rem, 1rem));
+	font-size: calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.cb-company-request-form .cb-company-request-group-notes {
+	max-width: calc(45 * var(--cbx-rem, 1rem));
+	margin: calc(-.5 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-company-request-form .cb-company-request-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: calc(1.125 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	align-items: start;
+}
+
+.cb-company-request-form .cb-company-request-field {
+	display: block;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.cb-company-request-form .cb-company-request-field.is-wide {
+	grid-column: 1 / -1;
+}
+
+.cb-company-request-form .cb-company-request-field.cb-no-counties {
+	display: none;
+}
+
+.cb-company-request-form .cb-company-request-label {
+	display: flex;
+	align-items: center;
+	gap: calc(.375 * var(--cbx-rem, 1rem));
+	min-height: calc(1.5 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(.25 * var(--cbx-rem, 1rem));
+	font-size: calc(.875 * var(--cbx-rem, 1rem));
+	font-weight: 500;
+}
+
+.cb-company-request-form .cb-company-request-required {
+	font-weight: 400;
+	color: var(--cb-text-muted);
+}
+
+.cb-company-request-form .cb-company-request-why {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(1.5 * var(--cbx-rem, 1rem));
+	height: calc(1.5 * var(--cbx-rem, 1rem));
+	padding: 0;
+	border: 1px solid var(--cb-border);
+	border-radius: 50%;
+	background: transparent;
+	color: var(--cb-text-muted);
+	font: inherit;
+	font-size: calc(.8125 * var(--cbx-rem, 1rem));
+	line-height: 1;
+}
+
+.cb-company-request-form .cb-company-request-why:is(:hover, [aria-expanded="true"]) {
+	border-color: currentColor;
+	color: var(--cb-text);
+}
+
+.cb-company-request-form .cb-company-request-hint {
+	margin-bottom: calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-company-request-form .cb-company-request-field .property-body {
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
+.cb-company-request-form .property-body :is(input:not([type="radio"], [type="checkbox"], [type="hidden"], [type="file"]), textarea, .ts-wrapper) {
+	max-width: none;
+}
+
+.cb-company-request-form .cb-company-request-field.cb-field {
+	float: none;
+	width: auto;
+}
+
+.cb-company-request-form .cb-company-request-field.cb-field .property-body {
+	float: none;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+}
+
+.cb-company-request-form .property-body > div:not(.cb-phone, .cb-help-text),
+.cb-company-request-form .property-body :is(.form-control, .form-select, .cb-phone, .ts-wrapper) {
+	width: 100%;
+	max-width: none;
+}
+
+.cb-company-request-form .property-body :is(.form-control, .form-select, .ts-control) {
+	min-height: calc(2.75 * var(--cbx-rem, 1rem));
+	border-color: var(--cb-field-border, var(--bs-border-color));
+}
+
+/* The searchable lists in the page's own colours, on light and dark paper */
+.cb-company-request-form .cb-company-request-field .ts-wrapper :is(.ts-control, .ts-control input, .ts-dropdown, .dropdown-input) {
+	background-color: var(--cb-surface, var(--bs-body-bg));
+	color: var(--cb-text, var(--bs-body-color));
+}
+
+.cb-company-request-form .cb-company-request-field .ts-wrapper .ts-dropdown {
+	border-color: var(--cb-border, var(--bs-border-color));
+}
+
+.cb-company-request-form .cb-company-request-field .ts-wrapper .ts-dropdown .active {
+	background-color: var(--cb-ground, var(--bs-tertiary-bg));
+	color: var(--cb-text, var(--bs-body-color));
+}
+
+/* On the storefront Tom Select's caret, or Bootstrap's on its frame, is a dark picture, unseen on dark paper: the storefront's own instead */
+.cb-approvals-view ~ .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *)),
+.cb-approvals-view .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *)),
+.cb-approvals-view ~ .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *)) .ts-control,
+.cb-approvals-view .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *)) .ts-control {
+	background-image: none;
+}
+
+.cb-approvals-view ~ .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *))::after,
+.cb-approvals-view .cb-company-request-modal .cb-company-request-field .ts-wrapper.single:not(:where(.cb-phone *))::after {
+	content: "";
+	position: absolute;
+	top: calc(1.375 * var(--cbx-rem, 1rem));
+	right: var(--cb-gap-lg);
+	z-index: 2;
+	width: var(--cb-icon);
+	height: var(--cb-icon);
+	background: currentColor;
+	-webkit-mask: var(--cb-select-chevron) center / contain no-repeat;
+	mask: var(--cb-select-chevron) center / contain no-repeat;
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+/* Yes and No side by side as one switch, on both sides alike */
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > :not(input, label) {
+	flex-basis: 100%;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > .radio-button-label {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: auto;
+	min-width: calc(4.5 * var(--cbx-rem, 1rem));
+	min-height: calc(2.75 * var(--cbx-rem, 1rem));
+	margin: 0;
+	padding: 0 calc(1 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-field-border, var(--bs-border-color));
+	border-radius: 0 8px 8px 0;
+	background: transparent;
+	color: inherit;
+	font-weight: 400;
+	cursor: pointer;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > input:first-of-type + .radio-button-label {
+	border-right: 0;
+	border-radius: 8px 0 0 8px;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > .radio-button-label::before,
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > input:checked + .radio-button-label::before {
+	content: none;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > input:checked + .radio-button-label {
+	border-color: var(--cb-primary, var(--bs-primary));
+	background: var(--cb-primary, var(--bs-primary));
+	color: var(--cb-primary-contrast, var(--cb-text-inverse, #fff));
+	font-weight: 600;
+}
+
+.cb-company-request-form .cb-company-request-field.property-type-boolean .property-body > input:focus-visible + .radio-button-label {
+	outline: 3px solid currentColor;
+	outline-offset: 2px;
+}
+
+.cb-company-request-form .cb-company-request-locked {
+	min-height: calc(2.75 * var(--cbx-rem, 1rem));
+	padding: calc(.625 * var(--cbx-rem, 1rem)) 0;
+}
+
+.cb-company-request-form .cb-company-request-foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(.625 * var(--cbx-rem, 1rem));
+	padding: calc(1 * var(--cbx-rem, 1rem)) calc(1.75 * var(--cbx-rem, 1rem));
+	border-top: 1px solid var(--cb-border);
+	background: var(--cb-surface);
+}
+
+.cb-company-request-form .cb-company-request-foot .btn {
+	min-height: calc(2.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-company-request-form .cb-company-request-told {
+	margin-left: auto;
+}
+
+@media (max-width: 767.98px) {
+
+	.cb-company-request-modal .modal-content {
+		border-radius: 0;
+	}
+
+	.cb-company-request-form .cb-company-request-head,
+	.cb-company-request-form .cb-company-request-foot {
+		padding-right: calc(1 * var(--cbx-rem, 1rem));
+		padding-left: calc(1 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-company-request-form .cb-company-request-body {
+		padding: 0 calc(1 * var(--cbx-rem, 1rem));
+	}
+
+	.cb-company-request-form .cb-company-request-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.cb-company-request-form .cb-company-request-foot .btn {
+		flex: 1 1 auto;
+	}
+
+	.cb-company-request-form .cb-company-request-told {
+		flex-basis: 100%;
+		margin-left: 0;
+	}
+}

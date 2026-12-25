@@ -170,6 +170,9 @@ class ConfigboxControllerM2configurator extends KenedoController {
 			$visualizationView->setPositionId($positionId);
 			echo $visualizationView->getHtml();
 		}
+		elseif (ConfigboxVisualization::isGenerated($product)) {
+			echo KenedoView::getView('ConfigboxViewGeneratedvisualization')->setPositionId($positionId)->getHtml();
+		}
 
 	}
 

@@ -81,7 +81,7 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 		if ($this->getFlow($ctx->settings) === ConfigboxPaymentFlow::ONSITE) {
 
 			$response = self::apiPost('/payment_intents', array(
-				'amount' => (string) $ctx->amountMinor,
+				'amount' => (string) self::toStripeAmount($ctx->amountMinor, $ctx->currency),
 				'currency' => strtolower($ctx->currency),
 				'automatic_payment_methods[enabled]' => 'true',
 				'metadata[cbx_payment_id]' => (string) $ctx->paymentId,
@@ -112,7 +112,7 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 			'metadata[cbx_payment_id]' => (string) $ctx->paymentId,
 			'line_items[0][quantity]' => '1',
 			'line_items[0][price_data][currency]' => strtolower($ctx->currency),
-			'line_items[0][price_data][unit_amount]' => (string) $ctx->amountMinor,
+			'line_items[0][price_data][unit_amount]' => (string) self::toStripeAmount($ctx->amountMinor, $ctx->currency),
 			'line_items[0][price_data][product_data][name]' => KText::sprintf('PAYMENTS_ORDER_LINE_NAME', $ctx->orderNumber),
 		), $secret);
 
@@ -136,7 +136,7 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 			}
 			if (($session['payment_status'] ?? '') === 'paid') {
 				return ConfigboxPaymentOutcome::report(ConfigboxPaymentState::SETTLED, $payment->provider_ref,
-					(int) ($session['amount_total'] ?? 0), strtoupper((string) ($session['currency'] ?? '')),
+					self::fromStripeAmount($session['amount_total'] ?? 0, $session['currency'] ?? ''), strtoupper((string) ($session['currency'] ?? '')),
 					'Stripe session paid', $session);
 			}
 			return ConfigboxPaymentOutcome::none('Stripe session status: '.($session['payment_status'] ?? '?'));
@@ -149,7 +149,7 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 			}
 			if (($intent['status'] ?? '') === 'succeeded') {
 				return ConfigboxPaymentOutcome::report(ConfigboxPaymentState::SETTLED, $payment->provider_ref,
-					(int) ($intent['amount'] ?? 0), strtoupper((string) ($intent['currency'] ?? '')),
+					self::fromStripeAmount($intent['amount'] ?? 0, $intent['currency'] ?? ''), strtoupper((string) ($intent['currency'] ?? '')),
 					'Stripe intent succeeded', $intent);
 			}
 			return ConfigboxPaymentOutcome::none('Stripe intent status: '.($intent['status'] ?? '?'));
@@ -187,15 +187,15 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 		$type = (string) ($event['type'] ?? '');
 		$object = $event['data']['object'] ?? array();
 
-		if ($type === 'checkout.session.completed' && ($object['payment_status'] ?? '') === 'paid') {
+		if (in_array($type, array('checkout.session.completed', 'checkout.session.async_payment_succeeded'), true) && ($object['payment_status'] ?? '') === 'paid') {
 			$outcome = ConfigboxPaymentOutcome::report(ConfigboxPaymentState::SETTLED, (string) $object['id'],
-				(int) ($object['amount_total'] ?? 0), strtoupper((string) ($object['currency'] ?? '')), $type, $object);
+				self::fromStripeAmount($object['amount_total'] ?? 0, $object['currency'] ?? ''), strtoupper((string) ($object['currency'] ?? '')), $type, $object);
 			return ConfigboxPaymentWebhookResult::resolved((string) $object['id'], 'stripe:'.$event['id'], $outcome, 'OK', $object);
 		}
 
 		if ($type === 'payment_intent.succeeded') {
 			$outcome = ConfigboxPaymentOutcome::report(ConfigboxPaymentState::SETTLED, (string) $object['id'],
-				(int) ($object['amount'] ?? 0), strtoupper((string) ($object['currency'] ?? '')), $type, $object);
+				self::fromStripeAmount($object['amount'] ?? 0, $object['currency'] ?? ''), strtoupper((string) ($object['currency'] ?? '')), $type, $object);
 			return ConfigboxPaymentWebhookResult::resolved((string) $object['id'], 'stripe:'.$event['id'], $outcome, 'OK', $object);
 		}
 
@@ -214,6 +214,18 @@ class ConfigboxPaymentProviderStripe extends ConfigboxPaymentProvider {
 		$ctx->paymentId = (int) $payment->id;
 		$ctx->settings = $settings;
 		return $this->verifyReturn($ctx, array());
+	}
+
+	/**
+	 * The store counts ISK without decimals, Stripe wants it in hundredths (docs.stripe.com/currencies, special cases):
+	 * 5000 ISK is 500000. Sent as 5000, the customer would pay 50 ISK.
+	 */
+	protected static function toStripeAmount($amountMinor, $currency) {
+		return (strtoupper((string) $currency) === 'ISK') ? (int) $amountMinor * 100 : (int) $amountMinor;
+	}
+
+	protected static function fromStripeAmount($amount, $currency) {
+		return (strtoupper((string) $currency) === 'ISK') ? (int) floor((int) $amount / 100) : (int) $amount;
 	}
 
 	protected static function apiPost($path, $params, $secret) {

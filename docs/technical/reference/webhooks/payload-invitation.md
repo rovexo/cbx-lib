@@ -2,15 +2,17 @@
 
 # Webhook payload: `invitation`
 
-What `resource` holds in the events about a invitation - as `GET /v1/commerce/invitations/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a invitation - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An invitation to an account in the shop - into a company with a role, or a plain customer account. Never carries the link or its token.
 
-Events that carry it:
+## Events that carry it
 
-- [`invitation.sent`](requests-and-invitations.md#invitation-sent) - Somebody was invited to an account
-- [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) - An invitation was accepted
-- [`invitation.withdrawn`](requests-and-invitations.md#invitation-withdrawn) - An invitation was withdrawn
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`invitation.sent`](requests-and-invitations.md#invitation-sent) | Somebody was invited to an account | - | - |
+| [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) | An invitation was accepted | - | - |
+| [`invitation.withdrawn`](requests-and-invitations.md#invitation-withdrawn) | An invitation was withdrawn | - | - |
 
 ## Fields
 
@@ -41,40 +43,40 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`invitation.sent`](requests-and-invitations.md#invitation-sent), with made-up but consistent values:
 
 ```json
 {
     "event": "invitation.sent",
-    "id": "invitation.sent:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "invitation.sent:905:0",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "invitation",
-    "resourceId": 42,
+    "resourceId": 905,
     "resource": {
-        "id": 42,
-        "email": "buyer@example.com",
-        "firstName": "firstName",
-        "lastName": "lastName",
-        "language": "language",
-        "kind": "kind",
-        "companyId": 42,
-        "role": "role",
-        "note": "note",
-        "status": "status",
-        "invitedById": 42,
-        "invitedByName": "invitedByName",
-        "timesSentAgain": 1,
-        "customerId": 42,
-        "existingAccount": true,
-        "sentAt": "2026-01-31T09:30:00Z",
-        "openedAt": "2026-01-31T09:30:00Z",
-        "expiresAt": "2026-01-31T09:30:00Z",
-        "acceptedAt": "2026-01-31T09:30:00Z",
-        "withdrawnAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 905,
+        "email": "robin@buyer.example.com",
+        "firstName": "Robin",
+        "lastName": "Sample",
+        "language": "en-GB",
+        "kind": "direct_customer",
+        "companyId": 58,
+        "role": "approver",
+        "note": "Robin approves the larger orders.",
+        "status": "sent",
+        "invitedById": 311,
+        "invitedByName": "Alex Example",
+        "timesSentAgain": 0,
+        "customerId": null,
+        "existingAccount": false,
+        "sentAt": "2026-11-24T09:15:02Z",
+        "openedAt": null,
+        "expiresAt": "2026-12-08T09:15:02Z",
+        "acceptedAt": null,
+        "withdrawnAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```

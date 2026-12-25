@@ -119,6 +119,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'positionForm'=>5900,
 			'apiTitle'=>'Required',
 			'apiDescription'=>'Whether the configuration can be completed while this question is unanswered. A required question that a rule has disabled does not block completion - only questions that currently apply do.',
+			'appliesWhen'=>array(
+				'question_type'=>'!calculatedinfo',
+			),
 		);
 
 		$propDefs['question_type'] = array (
@@ -142,11 +145,12 @@ class ConfigboxModelQuestions extends KenedoModel {
 				'images' => KText::_('As clickable images'),
 				'slider' => KText::_('As slider'),
 				'choices' => KText::_('As choices plus text field'),
+				'calculatedinfo' => KText::_('QUESTION_TYPE_CALCULATEDINFO', 'As text with calculated values, without an answer'),
 			),
 			'default'=>'textbox',
 			'positionForm'=>6000,
 			'apiTitle'=>'Input type',
-			'apiDescription'=>'Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file. This list may be extended by installed CUSTOM types (their values come from the customization\'s views/question_* folders); a custom type declares its own selection semantics — read the question projection\'s `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others.',
+			'apiDescription'=>'Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file; `calculatedinfo` takes nothing, it shows `info_text` with calculated values in it. This list may be extended by installed CUSTOM types (their values come from the customization\'s views/question_* folders); a custom type declares its own selection semantics — read the question projection\'s `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others.',
 		);
 
 		$customTypes = $this->getCustomQuestionTypes();
@@ -191,7 +195,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'type'=>'dropdown',
 			'choices'=>array(
 				'none' => KText::_('KTEXT_NO'),
-				'days' => KText::_('KTEXT_YES'),
+				'days' => KText::_('CALENDAR_LIMIT_DAYS', 'Yes, a number of days from today'),
+				'date' => KText::_('CALENDAR_LIMIT_DATE', 'Yes, a fixed date'),
+				'calculated' => KText::_('CALENDAR_LIMIT_CALCULATED', 'Yes, a calculated date'),
 			),
 			'default'=>'none',
 			'positionForm'=>6500,
@@ -199,7 +205,7 @@ class ConfigboxModelQuestions extends KenedoModel {
 				'question_type'=>array('calendar'),
 			),
 			'apiTitle'=>'Minimum date mode',
-			'apiDescription'=>'How the earliest selectable date is determined. `days` counts forward from today by `calendar_days_min`; `none` sets no lower bound.',
+			'apiDescription'=>'How the earliest date a customer may pick is determined. `days` counts from today by `calendar_days_min`, `date` is the fixed day in `calendar_date_min`, `calculated` the date `calendar_calc_min` returns; `none` sets no lower bound. The store refuses a date beyond it, whoever sends it.',
 		);
 
 		$propDefs['calendar_days_min'] = array (
@@ -216,13 +222,48 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'apiDescription'=>'Days from today for the earliest selectable date. 0 is today, 1 is tomorrow.',
 		);
 
+		$propDefs['calendar_date_min'] = array(
+			'name'=>'calendar_date_min', 'nullable' => true, 'dataType' => 'date',
+			'label'=>KText::_('CALENDAR_DATE_MIN', 'Earliest date'),
+			'type'=>'datetime',
+			'positionForm'=>6512,
+			'required'=>true,
+			'appliesWhen' => array(
+				'calendar_validation_type_min'=>'date',
+			),
+			'apiTitle'=>'Minimum date',
+			'apiDescription'=>'The earliest selectable date as YYYY-MM-DD, when `calendar_validation_type_min` is `date`.',
+		);
+
+		$propDefs['calendar_calc_min'] = array(
+			'name'=>'calendar_calc_min', 'nullable' => true,
+			'label'=>KText::_('CALENDAR_CALC_MIN', 'Calculation for the earliest date'),
+			'tooltip'=>KText::_('TOOLTIP_CALENDAR_CALC', 'The calculation has to return a date, not a number of days. In a formula use the functions Date plus days and Today, or the date of another calendar question. There is no limit as long as a date the calculation needs is not picked.'),
+			'type'=>'calculation',
+			'showLinks'=>true,
+			'propNameKey'=>'id',
+			'propNameDisplay'=>'name',
+			'defaultlabel'=>KText::_('No Calculation'),
+			'modelClass'=>'ConfigboxModelCalculations',
+			'modelMethod'=>'getRecords',
+			'positionForm'=>6514,
+			'required'=>true,
+			'appliesWhen' => array(
+				'calendar_validation_type_min'=>'calculated',
+			),
+			'apiTitle'=>'Minimum date calculation',
+			'apiDescription'=>'The calculation returning the earliest selectable date, when `calendar_validation_type_min` is `calculated`. It must return a DATE - a formula of `ConfigboxDatesHelper::plusDays`, or another calendar question\'s date - not a number of days. While it returns no date (0, because a question it reads is not answered) there is no limit.',
+		);
+
 		$propDefs['calendar_validation_type_max'] = array(
 			'name'=>'calendar_validation_type_max', 'nullable' => true,
 			'label'=>KText::_('FIELD_LABEL_QUESTION_CALENDAR_VALIDATION_TYPE_MAX'),
 			'type'=>'dropdown',
 			'choices'=>array(
 				'none' => KText::_('KTEXT_NO'),
-				'days' => KText::_('KTEXT_YES'),
+				'days' => KText::_('CALENDAR_LIMIT_DAYS', 'Yes, a number of days from today'),
+				'date' => KText::_('CALENDAR_LIMIT_DATE', 'Yes, a fixed date'),
+				'calculated' => KText::_('CALENDAR_LIMIT_CALCULATED', 'Yes, a calculated date'),
 			),
 			'default'=>'none',
 			'positionForm'=>6520,
@@ -230,7 +271,7 @@ class ConfigboxModelQuestions extends KenedoModel {
 				'question_type'=>array('calendar'),
 			),
 			'apiTitle'=>'Maximum date mode',
-			'apiDescription'=>'How the latest selectable date is determined. `days` counts forward from today by `calendar_days_max`; `none` sets no upper bound.',
+			'apiDescription'=>'How the latest date a customer may pick is determined. `days` counts from today by `calendar_days_max`, `date` is the fixed day in `calendar_date_max`, `calculated` the date `calendar_calc_max` returns; `none` sets no upper bound. The store refuses a date beyond it, whoever sends it.',
 		);
 
 		$propDefs['calendar_days_max'] = array (
@@ -245,6 +286,53 @@ class ConfigboxModelQuestions extends KenedoModel {
 			),
 			'apiTitle'=>'Maximum date offset',
 			'apiDescription'=>'Days from today for the latest selectable date. 0 is today, 1 is tomorrow.',
+		);
+
+		$propDefs['calendar_date_max'] = array(
+			'name'=>'calendar_date_max', 'nullable' => true, 'dataType' => 'date',
+			'label'=>KText::_('CALENDAR_DATE_MAX', 'Latest date'),
+			'type'=>'datetime',
+			'positionForm'=>6532,
+			'required'=>true,
+			'appliesWhen' => array(
+				'calendar_validation_type_max'=>'date',
+			),
+			'apiTitle'=>'Maximum date',
+			'apiDescription'=>'The latest selectable date as YYYY-MM-DD, when `calendar_validation_type_max` is `date`.',
+		);
+
+		$propDefs['calendar_calc_max'] = array(
+			'name'=>'calendar_calc_max', 'nullable' => true,
+			'label'=>KText::_('CALENDAR_CALC_MAX', 'Calculation for the latest date'),
+			'tooltip'=>KText::_('TOOLTIP_CALENDAR_CALC', 'The calculation has to return a date, not a number of days. In a formula use the functions Date plus days and Today, or the date of another calendar question. There is no limit as long as a date the calculation needs is not picked.'),
+			'type'=>'calculation',
+			'showLinks'=>true,
+			'propNameKey'=>'id',
+			'propNameDisplay'=>'name',
+			'defaultlabel'=>KText::_('No Calculation'),
+			'modelClass'=>'ConfigboxModelCalculations',
+			'modelMethod'=>'getRecords',
+			'positionForm'=>6534,
+			'required'=>true,
+			'appliesWhen' => array(
+				'calendar_validation_type_max'=>'calculated',
+			),
+			'apiTitle'=>'Maximum date calculation',
+			'apiDescription'=>'The calculation returning the latest selectable date, when `calendar_validation_type_max` is `calculated`. It must return a DATE - a formula of `ConfigboxDatesHelper::plusDays`, or another calendar question\'s date - not a number of days. While it returns no date (0, because a question it reads is not answered) there is no limit.',
+		);
+
+		$propDefs['calendar_blocks_checkout'] = array(
+			'name'=>'calendar_blocks_checkout', 'nullable' => true,
+			'label'=>KText::_('CALENDAR_BLOCKS_CHECKOUT', 'Stop the checkout when the date is no longer allowed?'),
+			'tooltip'=>KText::_('TOOLTIP_CALENDAR_BLOCKS_CHECKOUT', 'A cart can wait for weeks, and the date in it can fall outside the minimum or maximum date meanwhile. Yes: the cart says so, and it can be ordered only after the customer has changed the date. No: it can be ordered with that date.'),
+			'type'=>'boolean',
+			'default'=>1,
+			'positionForm'=>6540,
+			'appliesWhen' => array(
+				'question_type'=>array('calendar'),
+			),
+			'apiTitle'=>'Stop checkout on outdated date',
+			'apiDescription'=>'Whether a cart holding a date outside the minimum or maximum date by now is refused at checkout until the date is changed. Without a minimum or maximum date there is nothing to refuse. Unset means yes.',
 		);
 
 		$propDefs['slider_steps'] = array (
@@ -320,6 +408,8 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'type'=>'groupend',
 			'positionForm'=>9000,
 		);
+
+		$propDefs = array_merge($propDefs, $this->getCalculatedInfoDefinitions());
 
 		$propDefs['upload_extensions'] = array(
 			'name'=>'upload_extensions',
@@ -706,6 +796,7 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'default'=>'none',
 			'positionForm'=>32000,
 			'appliesWhen' => array(
+				'question_type'=>'!calculatedinfo',
 				'rules'=>array('*'),
 			),
 			'apiTitle'=>'On becoming applicable',
@@ -726,6 +817,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'positionForm'=>32500,
 			'apiTitle'=>'On selection becoming impossible',
 			'apiDescription'=>'What happens to an existing selection that a later choice has made invalid: `deselect` clears it, `replace_with_default` substitutes the default answer, `replace_with_any` substitutes the first available one. The result is reported in `autoChanges`.',
+			'appliesWhen'=>array(
+				'question_type'=>'!calculatedinfo',
+			),
 		);
 
 		$propDefs['behavior_on_changes'] = array (
@@ -742,6 +836,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 
 			'apiTitle'=>'On engine-driven change',
 			'apiDescription'=>'Whether the customer is asked to confirm when the engine changes this question\'s selection as a side effect of another choice. `silent` changes it and reports the change in `autoChanges`; `confirm` returns `needsConfirmation` and changes nothing until the call is repeated with `confirmed=1`.',
+			'appliesWhen'=>array(
+				'question_type'=>'!calculatedinfo',
+			),
 		);
 
 		$propDefs['rule_end'] = array(
@@ -1080,6 +1177,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'positionForm'=>57000,
 			'apiTitle'=>'Use as product title',
 			'apiDescription'=>'Whether the selected answer replaces the product name in cart lines, quotes and order confirmations.',
+			'appliesWhen'=>array(
+				'question_type'=>'!calculatedinfo',
+			),
 		);
 
 		$propDefs['show_in_overview'] = array(
@@ -1091,6 +1191,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'positionForm'=>58000,
 			'apiTitle'=>'Show in summaries',
 			'apiDescription'=>'Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.',
+			'appliesWhen'=>array(
+				'question_type'=>'!calculatedinfo',
+			),
 		);
 
 
@@ -1166,6 +1269,21 @@ class ConfigboxModelQuestions extends KenedoModel {
 			'positionList'=>2,
 			'positionForm'=>63000,
 		);
+
+		// A question type of the store's own without answers prices through the calculations, like the free-input
+		// stock types: docs/customization/com_configbox_custom_question_types.md, §2.6. Without this the question
+		// form never shows them for it, although the engine prices them for any type. A type whose answers price it
+		// (its selection is an answer id, as for the stock radio buttons) gets none, as the stock ones get none: a
+		// calculation on the question would price over its answers. The type's class says which it is.
+		$typesWithoutAnswers = array();
+		foreach (array_keys($customTypes) as $type) {
+			if (ConfigboxQuestion::typeIsPricedByAnswers($type) == false) {
+				$typesWithoutAnswers[] = $type;
+			}
+		}
+		foreach (array('calc_start', 'calcmodel', 'calcmodel_recurring', 'calcmodel_weight', 'calc_end') as $name) {
+			$propDefs[$name]['appliesWhen']['question_type'] = array_merge($propDefs[$name]['appliesWhen']['question_type'], $typesWithoutAnswers);
+		}
 
 		return $propDefs;
 
@@ -1301,6 +1419,77 @@ class ConfigboxModelQuestions extends KenedoModel {
 	}
 
 	/**
+	 * @param int $questionId
+	 * @return bool Whether the question is switched on in the database, whatever this request is shown
+	 */
+	protected function isStoredAsPublished($questionId) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `published` FROM `#__configbox_questions` WHERE `id` = ?", array((int) $questionId));
+		return ((string) $db->loadResult() !== '0');
+
+	}
+
+	/**
+	 * The date limits of a calendar question: a fixed limit is a date, and there is a day between the two.
+	 * A calculated limit is not checked, nor is a fixed earliest date with a latest one counted from today: that one
+	 * gets there. The other way round the days only get fewer, so none left is refused - unless the limits are stored
+	 * already: the season has ended since, and the question can still be edited.
+	 *
+	 * @param object $data
+	 * @throws KenedoValidationException
+	 */
+	protected function validateCalendarLimits($data) {
+
+		$types = array();
+
+		foreach (array('min', 'max') as $side) {
+
+			$types[$side] = $data->{'calendar_validation_type_'.$side} ?? 'none';
+			$date = $data->{'calendar_date_'.$side} ?? null;
+
+			if ($types[$side] === 'date' && ConfigboxDatesHelper::isDate($date) === false) {
+				throw $this->refuse('calendar_date_'.$side, KText::sprintf('"%s" is not a date.', is_scalar($date) ? $date : gettype($date)));
+			}
+
+		}
+
+		$contradict = false;
+
+		if ($types['min'] === 'date' && $types['max'] === 'date') {
+			$contradict = (ConfigboxDatesHelper::getDay($data->calendar_date_min) > ConfigboxDatesHelper::getDay($data->calendar_date_max));
+		}
+		elseif ($types['min'] === 'days' && $types['max'] === 'days') {
+			$contradict = ((int) $data->calendar_days_min > (int) $data->calendar_days_max);
+		}
+		elseif ($types['min'] === 'days' && $types['max'] === 'date') {
+			$earliest = ConfigboxDatesHelper::getDay(ConfigboxDatesHelper::plusDays(ConfigboxDatesHelper::today(), $data->calendar_days_min));
+			$contradict = ($earliest > ConfigboxDatesHelper::getDay($data->calendar_date_max) && $this->calendarLimitsChanged($data));
+		}
+
+		if ($contradict) {
+			$field = ($types['max'] === 'date') ? 'calendar_date_max' : 'calendar_days_max';
+			throw $this->refuse($field, KText::_('CALENDAR_LIMITS_CONTRADICT', 'The latest date is before the earliest date: no date could be picked.'));
+		}
+
+	}
+
+	/**
+	 * @param object $data A question with an earliest date in days from today and a fixed latest date
+	 * @return bool Whether the stored question has other limits (or there is none yet)
+	 */
+	protected function calendarLimitsChanged($data) {
+
+		$stored = empty($data->id) ? null : $this->getRecord($data->id);
+
+		return (!$stored
+			|| $stored->calendar_validation_type_min !== 'days'
+			|| $stored->calendar_validation_type_max !== 'date'
+			|| (int) $stored->calendar_days_min !== (int) $data->calendar_days_min
+			|| ConfigboxDatesHelper::getDay($stored->calendar_date_max) !== ConfigboxDatesHelper::getDay($data->calendar_date_max));
+
+	}
+
+	/**
 	 * THROWS on refusal, never returns false (exceptions conversion). Callers catch
 	 * KenedoValidationException; comparing the return value against false is dead code.
 	 *
@@ -1316,8 +1505,9 @@ class ConfigboxModelQuestions extends KenedoModel {
 		parent::validateData($data, $context);
 
 		// On updating a question and if the user tries to disable the question, check if question
-		// is used in rules or calculations
-		if ($data->id && isset($data->published) && $data->published == '0') {
+		// is used in rules or calculations. One that is off already (a draft of the storefront builder, say) is not
+		// being disabled: whatever names it now does so with it off.
+		if ($data->id && isset($data->published) && $data->published == '0' && $this->isStoredAsPublished($data->id)) {
 
 			$issues = $this->getDeletionOrDisablingIssues($data->id);
 
@@ -1335,6 +1525,10 @@ class ConfigboxModelQuestions extends KenedoModel {
 
 			}
 
+		}
+
+		if (isset($data->question_type) && $data->question_type == 'calendar') {
+			$this->validateCalendarLimits($data);
 		}
 
 		// perform validation checks on default value if is set
@@ -1411,6 +1605,10 @@ class ConfigboxModelQuestions extends KenedoModel {
 
 		}
 
+		if ($data->question_type == 'calculatedinfo') {
+			$this->checkCalculatedInfo($data);
+		}
+
 		if ($data->id) {
 
 			$db = KenedoPlatform::getDb();
@@ -1426,7 +1624,7 @@ class ConfigboxModelQuestions extends KenedoModel {
 				throw $this->refuse('question_type', KText::_('VALIDATION_FEEDBACK_QUESTION_BAD_ANSWERS_IMAGES'));
 			}
 
-			if (in_array($data->question_type, array('textbox', 'textarea', 'upload', 'slider', 'calendar', 'choices', 'colorpicker')) && $answerCount != 0) {
+			if (in_array($data->question_type, array('textbox', 'textarea', 'upload', 'slider', 'calendar', 'choices', 'colorpicker', 'calculatedinfo')) && $answerCount != 0) {
 				throw $this->refuse('question_type', KText::_('VALIDATION_FEEDBACK_QUESTION_BAD_ANSWERS_FREE'));
 			}
 
@@ -1439,6 +1637,182 @@ class ConfigboxModelQuestions extends KenedoModel {
 		}
 
 		return true;
+
+	}
+
+	/**
+	 * The fields of the type "Text with calculated values" (ConfigboxQuestionCalculatedinfo). Each next
+	 * calculation shows once the one before is chosen.
+	 *
+	 * @return array[]
+	 */
+	protected function getCalculatedInfoDefinitions() {
+
+		$propDefs = array();
+
+		$propDefs['info_start'] = array(
+			'name'=>'info_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('CALCULATEDINFO_GROUP', 'Text with calculated values'),
+			'notes'=>KText::_('CALCULATEDINFO_NOTES', 'Write {result1} in the text where the result of the first calculation should stand, {result2} for the second, and so on. {weight} stands for the current weight of the configured product. Customers see the values change as they choose. Example: Volume: {result1}'),
+			'showNotes'=>true,
+			'toggle'=>true,
+			'defaultState'=>'opened',
+			'positionForm'=>9100,
+			'appliesWhen'=>array(
+				'question_type'=>'calculatedinfo',
+			),
+		);
+
+		$propDefs['info_text'] = array(
+			'name'=>'info_text',
+			'label'=>KText::_('CALCULATEDINFO_TEXT', 'Text to show'),
+			'type'=>'translatable',
+			'langType'=>164,
+			'required'=>1,
+			'options'=>'USE_HTMLEDITOR ALLOW_HTML',
+			'positionForm'=>9200,
+			'appliesWhen'=>array(
+				'question_type'=>'calculatedinfo',
+			),
+			'apiTitle'=>'Text with placeholders',
+			'apiDescription'=>'What a `calculatedinfo` question shows, as HTML. `{result1}` stands for the result of `info_calculation_1`, `{result2}` for `info_calculation_2` and so on, `{weight}` for the weight of one piece as configured, each followed by its unit (`info_unit_1` ..., `info_unit_weight`). The values follow every selection. A placeholder without its calculation is refused.',
+		);
+
+		for ($i = 1; $i <= 5; $i++) {
+
+			$placeholder = '{result'.$i.'}';
+			$appliesWhen = array('question_type'=>'calculatedinfo');
+
+			if ($i > 1) {
+				$appliesWhen['info_calculation_'.($i - 1)] = array('*');
+			}
+
+			$propDefs['info_calculation_'.$i] = array(
+				'name'=>'info_calculation_'.$i,
+				'label'=>sprintf(KText::_('CALCULATEDINFO_CALCULATION', 'Calculation for %s'), $placeholder),
+				'type'=>'calculation',
+				'showLinks'=>true,
+				'propNameKey'=>'id',
+				'propNameDisplay'=>'name',
+				'defaultlabel'=>KText::_('No Calculation'),
+				'modelClass'=>'ConfigboxModelCalculations',
+				'modelMethod'=>'getRecords',
+				'positionForm'=>9200 + $i * 100,
+				'appliesWhen'=>$appliesWhen,
+				'apiTitle'=>'Calculation '.$i.' of the text',
+				'apiDescription'=>'The calculation whose result `'.$placeholder.'` in `info_text` stands for (`calculatedinfo` only). A result that gives away a price the customer may not see shows as a dash.',
+			);
+
+			$propDefs['info_unit_'.$i] = $this->getInfoUnitDefinition((string) $i, $placeholder, 164 + $i, 9225 + $i * 100, array(
+				'question_type'=>'calculatedinfo',
+				'info_calculation_'.$i=>array('*'),
+			));
+
+			$propDefs['info_decimals_'.$i] = $this->getInfoDecimalsDefinition((string) $i, $placeholder, 9250 + $i * 100, array(
+				'question_type'=>'calculatedinfo',
+				'info_calculation_'.$i=>array('*'),
+			));
+
+		}
+
+		$propDefs['info_unit_weight'] = $this->getInfoUnitDefinition('weight', '{weight}', 170, 9875, array(
+			'question_type'=>'calculatedinfo',
+		));
+
+		$propDefs['info_decimals_weight'] = $this->getInfoDecimalsDefinition('weight', '{weight}', 9900, array(
+			'question_type'=>'calculatedinfo',
+		));
+
+		$propDefs['info_end'] = array(
+			'name'=>'info_end',
+			'type'=>'groupend',
+			'positionForm'=>9950,
+		);
+
+		return $propDefs;
+
+	}
+
+	/**
+	 * @param string $suffix info_unit_<suffix>
+	 * @param string $placeholder
+	 * @param int $langType
+	 * @param int $position
+	 * @param array $appliesWhen
+	 * @return array
+	 */
+	protected function getInfoUnitDefinition($suffix, $placeholder, $langType, $position, $appliesWhen) {
+
+		return array(
+			'name'=>'info_unit_'.$suffix,
+			'label'=>sprintf(KText::_('CALCULATEDINFO_UNIT', 'Unit of %s'), $placeholder),
+			'type'=>'translatable',
+			'langType'=>$langType,
+			'required'=>false,
+			'positionForm'=>$position,
+			'appliesWhen'=>$appliesWhen,
+			'apiTitle'=>'Unit of '.$placeholder,
+			'apiDescription'=>'The unit shown after the value of `'.$placeholder.'`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone.',
+		);
+
+	}
+
+	/**
+	 * @param string $suffix info_decimals_<suffix>
+	 * @param string $placeholder
+	 * @param int $position
+	 * @param array $appliesWhen
+	 * @return array
+	 */
+	protected function getInfoDecimalsDefinition($suffix, $placeholder, $position, $appliesWhen) {
+
+		return array(
+			'name'=>'info_decimals_'.$suffix, 'dataType' => 'tinyint unsigned', 'nullable' => true, 'numberType' => 'integer',
+			'label'=>sprintf(KText::_('CALCULATEDINFO_DECIMALS', 'Decimal places of %s'), $placeholder),
+			'tooltip'=>KText::_('CALCULATEDINFO_DECIMALS_TOOLTIP', 'Leave it empty to show as many as the value needs, up to 4.'),
+			'type'=>'number',
+			'min'=>0,
+			'max'=>10,
+			'required'=>false,
+			'positionForm'=>$position,
+			'appliesWhen'=>$appliesWhen,
+			'apiTitle'=>'Decimal places of '.$placeholder,
+			'apiDescription'=>'How many decimal places `'.$placeholder.'` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.',
+		);
+
+	}
+
+	/**
+	 * Refuses a text with a placeholder like {result2} that has no calculation chosen for it: customers
+	 * would read the placeholder.
+	 *
+	 * @param object $data
+	 * @throws KenedoValidationException
+	 */
+	protected function checkCalculatedInfo($data) {
+
+		$properties = ConfigboxQuestionCalculatedinfo::getCalculationProperties();
+
+		foreach (KenedoLanguageHelper::getActiveLanguages() as $language) {
+
+			$key = KenedoLanguageHelper::getTranslationKey('info_text', $language->tag);
+
+			foreach (ConfigboxQuestionCalculatedinfo::getPlaceholders($data->$key ?? '') as $placeholder) {
+
+				if (!preg_match('/^result(\d+)$/', $placeholder, $match)) {
+					continue;
+				}
+
+				$property = $properties[(int) $match[1]] ?? '';
+
+				if ($property === '' || empty($data->$property)) {
+					throw $this->refuse('info_text', sprintf(KText::_('CALCULATEDINFO_PLACEHOLDER_WITHOUT_CALCULATION', 'The text uses %s, but no calculation is chosen for it.'), '{'.$placeholder.'}'));
+				}
+
+			}
+
+		}
 
 	}
 
@@ -1553,13 +1927,12 @@ class ConfigboxModelQuestions extends KenedoModel {
 
 
 
-		// Check calculation formulas if they use the question. The assignments map only holds PUBLISHED
-		// questions on published pages/products, so an unpublished or mid-creation question is
-		// legitimately absent - reading the key unguarded raises a warning, which is a fatal 500 on any
-		// install running warnings-as-exceptions. Read the current 'question_*' key, never the legacy
-		// alias, so the aliases can eventually be retired.
-		// (An absent question simply has no product to scan formulas for - the other checks below still run.)
-		$productId = ConfigboxAssignmentsHelper::getProductIdForQuestion($questionId);
+		// Check calculation formulas if they use the question. The product is read from the tables, not
+		// from ConfigboxAssignmentsHelper: that one only knows PUBLISHED questions on published pages and
+		// products, and a question of a product still being built would skip the scan and be deleted
+		// from under the formula that uses it.
+		// (A question without a page has no product to scan formulas for - the other checks below still run.)
+		$productId = $this->getProductIdOfQuestion($questionId);
 
 		if ($productId) {
 
@@ -1609,6 +1982,25 @@ class ConfigboxModelQuestions extends KenedoModel {
 		}
 
 		return $messages;
+
+	}
+
+	/**
+	 * The product a question belongs to, published or not.
+	 *
+	 * @param int $questionId
+	 * @return int 0 when the question or its page is gone
+	 */
+	protected function getProductIdOfQuestion($questionId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("
+			SELECT p.`product_id`
+			FROM `#__configbox_questions` AS q
+			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			WHERE q.`id` = :id", array('id' => (int) $questionId));
+
+		return (int) $db->loadResult();
 
 	}
 

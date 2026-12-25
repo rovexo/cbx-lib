@@ -198,8 +198,9 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 
 		// History back/forward: the page the entry was made for. The entry the visitor arrived on
 		// gets its page as well, or going back to it would change the URL and leave the page as it is.
-		if (configurator.getConfiguratorData('changeUrlsOnNav') === true && !(window.history.state && window.history.state.cbPageId)) {
-			window.history.replaceState({cbPageId: configurator.getPageId()}, '');
+		// (The page of a product that is not available has no configurator data, so the key may be missing.)
+		if (configurator.getConfiguratorData().changeUrlsOnNav === true && !(window.history.state && window.history.state.cbPageId)) {
+			window.history.replaceState({...window.history.state, cbPageId: configurator.getPageId()}, '');
 		}
 		window.addEventListener('popstate', function(event) {
 			const pageId = (event.state && event.state.cbPageId) ? parseInt(event.state.cbPageId) : 0;
@@ -229,7 +230,8 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 	 */
 	configurator.openPageFromHash = function() {
 		const hash = window.location.hash;
-		if (!hash || hash.length < 2) {
+		// A link to a configuration opens its page itself (configbox/configurationlinks)
+		if (!hash || hash.length < 2 || /(^#|--)cfg-/.test(hash)) {
 			return;
 		}
 		const step = Array.from(document.querySelectorAll('.view-configuratorpage .cb-step[data-page-id]')).find(function(link) {
@@ -331,11 +333,12 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 	};
 
 	/**
-	 * Marks the price bar busy while a selection round-trip is open.
+	 * Marks the price bar, and the figures a question shows, busy while a selection round-trip is open.
 	 */
 	configurator.updateBusyState = function() {
 		const busy = configurator.requestsInFlight > 0;
 		cbj('.cb-pricebar').toggleClass('is-busy', busy).find('.cb-pricebar-price').attr('aria-busy', String(busy));
+		cbj('.cb-question-info').attr('aria-busy', String(busy));
 	};
 
 	/**
@@ -1045,6 +1048,137 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 
 	};
 
+	/**
+	 * The timing of every automatic scroll on the configurator page, read once from three tokens a store
+	 * can set in custom.css on :root: --cb-scroll-duration-base (ms, default 450), --cb-scroll-duration-per-px
+	 * (ms per pixel of distance, default 0.6) and --cb-scroll-duration-max (ms, default 1400).
+	 *
+	 * @returns {{base: number, perPx: number, max: number}}
+	 */
+	configurator.getScrollTiming = function() {
+
+		if (configurator.scrollTiming) {
+			return configurator.scrollTiming;
+		}
+
+		const style = window.getComputedStyle(document.documentElement);
+		const read = function(name, fallback) {
+			const value = parseFloat(style.getPropertyValue(name));
+			return (isNaN(value) || value < 0) ? fallback : value;
+		};
+
+		configurator.scrollTiming = {
+			base: read('--cb-scroll-duration-base', 450),
+			perPx: read('--cb-scroll-duration-per-px', 0.6),
+			max: read('--cb-scroll-duration-max', 1400)
+		};
+
+		return configurator.scrollTiming;
+
+	};
+
+	/** The scroll configurator.smoothScrollTo() is running: its frame request and its listeners. */
+	configurator.runningScroll = null;
+
+	/**
+	 * Scrolls the window to a position, slowly enough to follow and eased at both ends (cubic ease-in-out),
+	 * so whoever watches sees the page travel and stays on it. All automatic scrolling of the configurator
+	 * page and the assistant goes through here, so it all feels the same.
+	 *
+	 * - The duration grows with the distance (configurator.getScrollTiming()).
+	 * - A new call takes over from where the page is now, with a fresh duration; a call for the position the
+	 *   running scroll is already heading to does nothing.
+	 * - The visitor's own wheel, touch or keys stop it at once: the page is theirs again.
+	 * - Asked for less motion (prefers-reduced-motion), it jumps.
+	 *
+	 * Triggers cbScrollEnd on the document when the position is reached (not when it was stopped).
+	 *
+	 * @param {number} top The scroll position to reach, in px from the top of the document
+	 */
+	configurator.smoothScrollTo = function(top) {
+
+		const target = Math.max(0, Math.round(top));
+		const running = configurator.runningScroll;
+
+		if (running && Math.abs(running.target - target) < 1) {
+			return;
+		}
+
+		configurator.stopSmoothScroll();
+
+		const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const from = window.scrollY;
+		const distance = target - from;
+
+		if (reduceMotion || Math.abs(distance) < 1) {
+			window.scrollTo({top: target, behavior: 'instant'});
+			return;
+		}
+
+		const timing = configurator.getScrollTiming();
+		const duration = Math.min(timing.max, timing.base + timing.perPx * Math.abs(distance));
+
+		// A store that set no duration gets the jump (and no division by zero on the first frame).
+		if (duration <= 0) {
+			window.scrollTo({top: target, behavior: 'instant'});
+			return;
+		}
+		const ease = function(t) {
+			return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+		};
+
+		const scroll = {target: target, frame: 0, start: null};
+
+		const stop = function() {
+			configurator.stopSmoothScroll();
+		};
+		scroll.listen = function(on) {
+			['wheel', 'touchstart', 'keydown'].forEach(function(type) {
+				if (on) {
+					window.addEventListener(type, stop, {passive: true});
+				}
+				else {
+					window.removeEventListener(type, stop);
+				}
+			});
+		};
+
+		const step = function(now) {
+			if (scroll.start === null) {
+				scroll.start = now;
+			}
+			const progress = Math.min(1, (now - scroll.start) / duration);
+			window.scrollTo({top: from + distance * ease(progress), behavior: 'instant'});
+
+			if (progress < 1) {
+				scroll.frame = window.requestAnimationFrame(step);
+				return;
+			}
+			configurator.stopSmoothScroll();
+			cbj(document).trigger('cbScrollEnd', [target]);
+		};
+
+		scroll.listen(true);
+		configurator.runningScroll = scroll;
+		scroll.frame = window.requestAnimationFrame(step);
+
+	};
+
+	/** Stops the scroll configurator.smoothScrollTo() is running, where the page is now. */
+	configurator.stopSmoothScroll = function() {
+
+		const running = configurator.runningScroll;
+
+		if (!running) {
+			return;
+		}
+
+		window.cancelAnimationFrame(running.frame);
+		running.listen(false);
+		configurator.runningScroll = null;
+
+	};
+
 	configurator.scrollToIfNeeded = function(selector) {
 
 		const element = document.querySelector(selector);
@@ -1067,10 +1201,7 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 			// page briefly shows blank space above the document.
 			const scrollPosition = Math.max(0, elementTop - headerHeight - padding);
 
-			window.scrollTo({
-				top: scrollPosition,
-				behavior: 'smooth'
-			});
+			configurator.smoothScrollTo(scrollPosition);
 		}
 
 	}
@@ -1200,18 +1331,41 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 	};
 
 	/**
+	 * The element a page switch exchanges the content of. It takes the page's view AND the dialogs printed after it
+	 * (ConfigboxViewConfiguratorpage echoes the dialogs part after its template), because the injected fragment brings
+	 * both: left outside, every page switch would add a second set of <template id="cb-dialog-…"> and break
+	 * getElementById and the aria references.
+	 *
+	 * @returns {HTMLElement|null}
+	 */
+	configurator.getPageWrapper = function() {
+		if (cbj('.configurator-page-wrapper').length === 0) {
+			const view = cbj('.kenedo-view.view-configuratorpage').first();
+			view.nextAll('template[id^="cb-dialog-"]').addBack().wrapAll('<div class="configurator-page-wrapper"></div>');
+		}
+		return document.querySelector('.configurator-page-wrapper');
+	};
+
+	/**
 	 * Refreshes the configurator page view, showing the page as requested by param pageId.
 	 *
 	 * @param {Number} pageId
 	 * @param {Function=} callback
+	 * @param {{quiet: boolean}=} options quiet: the page is only drawn again (the storefront builder does it after a
+	 *        change) - no fade, no scrolling, no announcement, and the focus stays where it is
 	 */
-	configurator.switchPage = function(pageId, callback) {
+	configurator.switchPage = function(pageId, callback, options) {
 
-		if (cbj('.configurator-page-wrapper').length === 0) {
-			cbj('.kenedo-view.view-configuratorpage').wrap('<div class="configurator-page-wrapper"></div>');
-		}
+		configurator.getPageWrapper();
 
 		cbj(document).trigger('cbPageSwitchStart', [pageId]);
+
+		// On the way up while the new page loads, not only once it is there
+		if (!options?.quiet && !configurator.noScroll) {
+			cbrequire(['configbox/pageloader'], function(pageloader) {
+				pageloader.scrollToPage();
+			});
+		}
 
 		// The server titles a page "<product> - <page>" (ConfigboxViewConfiguratorpage); the host may
 		// add its site name around it, so only that part is exchanged
@@ -1243,9 +1397,11 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 
 				// The new page fades in, is brought into view, announced and focused
 				const scroll = !configurator.noScroll;
-				cbrequire(['configbox/pageloader'], function(pageloader) {
-					pageloader.finish(scroll);
-				});
+				if (!options?.quiet) {
+					cbrequire(['configbox/pageloader'], function(pageloader) {
+						pageloader.finish(scroll);
+					});
+				}
 
 				// Waits for the new page's init calls to have RUN, not merely for main.js to have
 				// picked the view up. This polled `view-processed`, which is set before the init
@@ -2218,6 +2374,11 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 			configurator.processAutomaticSelections(data.configurationChanges);
 		}
 
+		// Figures the page's questions show
+		if (data.displayValues) {
+			configurator.processDisplayValues(data.displayValues);
+		}
+
 		// Update pricing
 		if (data.pricing) {
 			/**
@@ -2358,6 +2519,37 @@ define(['cbj', 'configbox/server', 'configbox/store'], function(cbj, server, sto
 			 * @event cbValidationChange
 			 */
 			configurator.getQuestionDiv(questionId).trigger('cbValidationChange', [questionId, validationValue]);
+		});
+
+	};
+
+	/**
+	 * Called by processServerResponse with the figures the page's questions show (PHP:
+	 * ConfigboxQuestion::getDisplayValues()). Writes each into the question's elements with
+	 * data-display-value="<key>" and tells the question about it.
+	 * @param {JsonResponses.configuratorUpdates.displayValues} displayValues - question id => {key: text}
+	 * @fires cbDisplayValuesChange
+	 */
+	configurator.processDisplayValues = function(displayValues) {
+
+		cbj.each(displayValues, function(questionId, values) {
+
+			const question = configurator.getQuestionDiv(questionId);
+
+			question.find('[data-display-value]').each(function() {
+				const value = values[this.getAttribute('data-display-value')];
+				if (typeof value !== 'undefined' && this.textContent !== value) {
+					this.textContent = value;
+				}
+			});
+
+			/**
+			 * @event cbDisplayValuesChange - On the question's wrapper, after its figures were written. Bubbles.
+			 * @property {int} questionId
+			 * @property {Object.<string, string>} values - key => text as the customer reads it
+			 */
+			question.trigger('cbDisplayValuesChange', [questionId, values]);
+
 		});
 
 	};

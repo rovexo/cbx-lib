@@ -106,8 +106,19 @@ Available term types (the building blocks):
   drop terms into):
   - **Round** — round a number (optionally to N decimal places).
   - **Lowest value (min)** / **Highest value (max)** — pick the smallest/largest of 2–4 values.
+  - **Days between** — the number of days from one date to another; 0 when one is not picked.
+  - **Date plus days** — the date that many days later (earlier with a negative number); no date when the
+    date is not picked. This is the one to use for a calendar question's earliest or latest date.
+  - **Today** — the current day in the store's time zone.
   - **Custom functions** — additional functions a developer has registered (see the technical doc);
     they appear under **Functions** in Other terms with named parameter slots.
+
+> **Dates in a formula.** "Date in …" of a calendar question is a point in time, so `Date in Delivery + 5` adds
+> five *seconds*. Use **Date plus days** and **Days between** instead of plus and minus.
+
+**Worked example with dates** — a rental fee of €12 a day: `Days between (Date in Delivery, Date in Pick-up) × 12`.
+The earliest pick-up, a number question's days after delivery: `Date plus days (Date in Delivery, Entry in Rental
+days)`, attached to *Pick-up* as its calculation for the earliest date.
 
 **Worked example** — price = (width × height in m²) × €65, rounded to 2 decimals, where width and
 height are slider questions:

@@ -80,8 +80,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 	/**
 	 * The DOM event for a window that was opened or closed, by the visitor or the script, or that arrived open with
-	 * the page. Dispatched on the panel, bubbling, with `detail.open` (boolean) and `detail.surface` ('configurator', 'cart' or
-	 * 'productlist').
+	 * the page. Dispatched on the panel, bubbling, with `detail.open` (boolean) and `detail.surface` ('configurator', 'cart',
+	 * 'productlist', 'checkout' or 'quoterequest').
 	 */
 	const TOGGLE_EVENT = 'cbChatAdvisorToggle';
 
@@ -108,6 +108,13 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	 * the lifetime and the matching rule are also in ConfigboxChatAdvisorHelper::getPageScript().
 	 */
 	const LINKS_KEY = 'cbChatAdvisorLinks';
+
+	/**
+	 * localStorage key: '1' once the visitor clicked "I agree" in the notice (the store's setting "Ask visitors to
+	 * agree before the first message", panel attribute data-chatadvisor-ask-consent). Per browser, for this site;
+	 * removing it asks again. Every message carries consent=1 while it is set - the endpoint refuses one without.
+	 */
+	const CONSENT_KEY = 'cbChatAdvisorConsent';
 
 	/** How long a new tab may take to arrive, in milliseconds. The record is removed after that. */
 	const LINK_LIFETIME = 60000;
@@ -200,6 +207,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		}
 
 		chatadvisor.bindHandlers();
+		chatadvisor.applyConsentState();
 		chatadvisor.syncToggles();
 		chatadvisor.trackViewport();
 
@@ -417,6 +425,13 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			chatadvisor.send();
 		});
 
+		// "I agree" in the notice (tmpl/notice.php): remembered, the input comes on, and the page hears it -
+		// `cbChatAdvisorConsentGiven` bubbles from the panel.
+		cbj(document).on('click', '.chatadvisor-notice-agree', function(event) {
+			event.preventDefault();
+			chatadvisor.giveConsent();
+		});
+
 		cbj(document).on('keydown', '.chatadvisor-input', function(event) {
 			if (event.key === 'Enter') {
 				event.preventDefault();
@@ -619,7 +634,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		}
 
 		const toggle = panel.querySelector('.chatadvisor-toggle');
-		const content = document.querySelector('.kenedo-view:is(.view-productlist, .view-product, .view-configuratorpage, .view-cart)') || document.querySelector('main');
+		const content = document.querySelector('.kenedo-view:is(.view-productlist, .view-product, .view-configuratorpage, .view-cart, .view-commerce2checkout, .view-commerce2exit)') || document.querySelector('main');
 
 		if (toggle && content) {
 
@@ -886,7 +901,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 	};
 
 	/**
-	 * 'configurator', 'cart' or 'productlist' - which page the panel is sitting on.
+	 * 'configurator', 'cart', 'productlist', 'checkout' or 'quoterequest' - which page the panel is sitting on.
 	 *
 	 * Whitelisted here as well as on the server. The server's copy is the one that decides what the
 	 * assistant may do; this one keeps the panel from posting a surface nobody serves, and falls back
@@ -896,8 +911,56 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 		const surface = cbj('.chatadvisor-panel').attr('data-chatadvisor-surface');
 
-		return (surface === 'cart' || surface === 'productlist') ? surface : 'configurator';
+		return ['cart', 'productlist', 'checkout', 'quoterequest'].includes(surface) ? surface : 'configurator';
 
+	};
+
+	/**
+	 * Whether the panel is on the checkout or the quote request. The assistant fills in a form there (chatadvisor.pageForm,
+	 * configbox/chatcheckout), and what is said is personal: such messages are marked `private` and not sent along from
+	 * any other page, where the conversation is written to the shop's journal.
+	 *
+	 * @returns {boolean}
+	 */
+	chatadvisor.isOnCheckout = function() {
+		return ['checkout', 'quoterequest'].includes(chatadvisor.getSurface());
+	};
+
+	/**
+	 * @param {string} role 'user' or 'assistant'
+	 * @param {string} content
+	 */
+	chatadvisor.addMessage = function(role, content) {
+		const message = {role: role, content: content};
+		if (chatadvisor.isOnCheckout()) {
+			message.private = true;
+		}
+		chatadvisor.messages.push(message);
+		chatadvisor.storeConversation();
+	};
+
+	/**
+	 * The conversation as the server gets it.
+	 *
+	 * @returns {Array<{role: string, content: string}>}
+	 */
+	chatadvisor.getMessagesToSend = function() {
+		const includesPrivate = chatadvisor.isOnCheckout();
+		return chatadvisor.messages
+			.filter((message) => includesPrivate || !message.private)
+			.map((message) => ({role: message.role, content: message.content}));
+	};
+
+	/**
+	 * A sentence of the page's own in the conversation: what kept something from happening.
+	 *
+	 * @param {string} text
+	 */
+	chatadvisor.sayProblem = function(text) {
+		if (text !== '') {
+			chatadvisor.addMessage('assistant', text);
+			chatadvisor.appendBubble('assistant', text);
+		}
 	};
 
 	/**
@@ -940,6 +1003,13 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// for a view that a list page does not have and arrive at the same zeroes by accident.
 		if (chatadvisor.getSurface() === 'productlist') {
 			return {cartPositionId: 0, productId: 0, pageId: 0};
+		}
+
+		// The checkout is about the whole cart. What the conversation was about before is kept, so it still belongs to its
+		// line when the visitor goes back.
+		if (chatadvisor.isOnCheckout()) {
+			const stored = chatadvisor.readStored();
+			return {cartPositionId: stored?.cartPositionId || 0, productId: stored?.productId || 0, pageId: 0};
 		}
 
 		const view = cbj('.kenedo-view.view-configuratorpage');
@@ -1611,6 +1681,12 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			return;
 		}
 
+		// The store asks for the visitor's agreement first: nothing is sent before "I agree".
+		if (chatadvisor.needsConsent()) {
+			document.querySelector('.chatadvisor-notice-agree')?.focus();
+			return;
+		}
+
 		const input = cbj('.chatadvisor-input');
 		const text = (typeof presetText === 'string' && presetText !== '')
 			? presetText.trim()
@@ -1622,8 +1698,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 		const context = chatadvisor.getContext();
 
-		chatadvisor.messages.push({role: 'user', content: text});
-		chatadvisor.storeConversation();
+		chatadvisor.addMessage('user', text);
 		chatadvisor.appendBubble('user', text);
 		input.val('');
 		chatadvisor.setBusy(true);
@@ -1638,10 +1713,20 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		// scheduled store at once and runs this when the selection queue is empty.
 		const post = function() {
 
+			// On the checkout and the quote request: which cart or quote, and the state of the form (never what is in it)
+			const panel = document.querySelector('.chatadvisor-panel');
+			const checkout = chatadvisor.isOnCheckout() ? {
+				cartId: panel.dataset.chatadvisorCartId,
+				quoteId: panel.dataset.chatadvisorQuoteId,
+				way: panel.dataset.chatadvisorWay,
+				pageState: JSON.stringify(chatadvisor.pageForm?.getState() ?? {}),
+			} : {};
+
 			server.makeRequest('chatadvisor', 'sendMessage', {
+				...checkout,
 				cartPositionId: context.cartPositionId,
 				productId: context.productId,
-				messages: JSON.stringify(chatadvisor.messages),
+				messages: JSON.stringify(chatadvisor.getMessagesToSend()),
 				pageUrl: window.location.href,
 				conversationRef: chatadvisor.conversationRef,
 				// Which page the visitor is on. The server withholds the configuration tools on the cart,
@@ -1649,6 +1734,8 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 				surface: chatadvisor.getSurface(),
 				// And what that page says about itself, where the host rendered any (product finder).
 				pageContext: chatadvisor.getPageContext(),
+				// The visitor clicked "I agree" (only asked for where the store wants it - see CONSENT_KEY).
+				consent: chatadvisor.hasConsent() ? '1' : '',
 			})
 				.done(function(response) {
 
@@ -1664,8 +1751,7 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 						chatadvisor.conversationRef = data.conversationRef;
 					}
 
-					chatadvisor.messages.push({role: 'assistant', content: data.reply});
-					chatadvisor.storeConversation();
+					chatadvisor.addMessage('assistant', data.reply);
 					chatadvisor.appendBubble('assistant', data.reply);
 
 					// Adding to the cart FINISHES the configuration, so the visitor goes to the cart -
@@ -1768,7 +1854,16 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 
 					chatadvisor.appendQuickReplies(Array.isArray(data.quickReplies) ? data.quickReplies : []);
 
-					chatadvisor.applyPageEffects(data.stateChanged === true, Array.isArray(data.uiCommands) ? data.uiCommands : []);
+					const uiCommands = Array.isArray(data.uiCommands) ? data.uiCommands : [];
+
+					if (chatadvisor.isOnCheckout()) {
+						chatadvisor.pageForm?.apply(uiCommands);
+						// A store's own tool may lead to another page
+						chatadvisor.applyPageEffects(false, uiCommands.filter((command) => command.command === 'openUrl'));
+						return;
+					}
+
+					chatadvisor.applyPageEffects(data.stateChanged === true, uiCommands);
 
 				})
 				.fail(function() {
@@ -1995,9 +2090,6 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		//     no counter, no cap, and nothing that keeps animating while the visitor tries to read.
 		let lastTarget = null;
 
-		// Asked for less motion: still correct the position, just do not animate getting there.
-		const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 		// Only as far as needed: a question in full view stays, one below comes up until it stands just above
 		// what covers the bottom, one above comes down until it stands just below what covers the top. A
 		// question taller than the strip between shows its beginning.
@@ -2032,7 +2124,9 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 			}
 
 			lastTarget = top;
-			window.scrollTo({top: top, behavior: reduceMotion ? 'instant' : 'smooth'});
+			// Eased and paced by the distance, so the visitor sees the page travel to the question
+			// (configurator.smoothScrollTo: reduced motion jumps, the visitor's own scrolling stops it).
+			configurator.smoothScrollTo(top);
 		};
 
 		const isWhereIntended = function() {
@@ -2139,11 +2233,66 @@ define(['cbj', 'configbox/server', 'configbox/configurator'], function(cbj, serv
 		chatadvisor.scrollToBottom(true);
 	};
 
+	/**
+	 * Whether the visitor agreed to the notice in this browser (localStorage, see CONSENT_KEY).
+	 * @returns {boolean}
+	 */
+	chatadvisor.hasConsent = function() {
+		try {
+			return window.localStorage.getItem(CONSENT_KEY) === '1' || chatadvisor.consentGiven === true;
+		}
+		catch (e) {
+			return chatadvisor.consentGiven === true;
+		}
+	};
+
+	/**
+	 * Whether the store asks for the agreement and the visitor has not given it yet.
+	 * @returns {boolean}
+	 */
+	chatadvisor.needsConsent = function() {
+		const panel = document.querySelector('.chatadvisor-panel');
+		return Boolean(panel && panel.dataset.chatadvisorAskConsent === '1' && !chatadvisor.hasConsent());
+	};
+
+	/**
+	 * Input and send button off while the agreement is missing; the panel gets `is-consent-given` once it is there.
+	 */
+	chatadvisor.applyConsentState = function() {
+		const needed = chatadvisor.needsConsent();
+		cbj('.chatadvisor-panel').toggleClass('is-consent-given', !needed);
+		// The input says why it is off: data-placeholder-consent while the agreement is missing (tmpl/form.php)
+		document.querySelectorAll('.chatadvisor-input[data-placeholder-consent]').forEach((input) => {
+			if (input.dataset.placeholderIdle === undefined) {
+				input.dataset.placeholderIdle = input.getAttribute('placeholder') ?? '';
+			}
+			input.setAttribute('placeholder', needed ? input.dataset.placeholderConsent : input.dataset.placeholderIdle);
+		});
+		cbj('.chatadvisor-input, .chatadvisor-send').prop('disabled', needed || chatadvisor.busy);
+	};
+
+	/**
+	 * The visitor clicked "I agree": remembered in the browser, the input comes on and takes the focus.
+	 */
+	chatadvisor.giveConsent = function() {
+		chatadvisor.consentGiven = true;
+		try {
+			window.localStorage.setItem(CONSENT_KEY, '1');
+		}
+		catch (e) {
+			// Storage refused (private mode): the agreement holds for this page only.
+		}
+		chatadvisor.applyConsentState();
+		const panel = document.querySelector('.chatadvisor-panel');
+		panel?.dispatchEvent(new CustomEvent('cbChatAdvisorConsentGiven', { bubbles: true }));
+		chatadvisor.focusInput();
+	};
+
 	chatadvisor.setBusy = function(busy) {
 
 		chatadvisor.busy = busy;
 		cbj('.chatadvisor-panel').toggleClass('chatadvisor-busy', busy);
-		cbj('.chatadvisor-input, .chatadvisor-send').prop('disabled', busy);
+		cbj('.chatadvisor-input, .chatadvisor-send').prop('disabled', busy || chatadvisor.needsConsent());
 
 		// Disabling the input took the cursor out of it
 		if (!busy) {

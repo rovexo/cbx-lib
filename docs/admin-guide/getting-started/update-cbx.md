@@ -11,7 +11,11 @@ description: Update CBX to a newer version on Joomla, WordPress or Magento 2 - b
 **What this does** — Installs a newer version of CBX over the one you have. Your products, prices,
 orders, settings and your own customizations stay. The **Dashboard** tells you when a newer version is out.
 
-> Coming from ConfigBox 3? Read [Migrating to 4.0](../../migration-to-cb4/README.md) first.
+> **Coming from ConfigBox 3? Your entire catalogue comes along.** Products, pages, questions, answers, rules,
+> calculations, prices, pictures and translations are all migrated automatically during the update, and your customers and
+> orders stay. You do not rebuild anything. Only the settings of the ShapeDiver 3D viewer and entries of the old
+> **Options** list that no question used are left behind. If your store has custom code, your developer should read
+> [Migrating to 4.0](../../migration-to-cb4/README.md) first.
 
 ## Before you start
 

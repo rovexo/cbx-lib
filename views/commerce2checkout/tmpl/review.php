@@ -10,7 +10,9 @@ defined('CB_VALID_ENTRY') or die();
  * section names. The
  * button says "Place order" or, for a method that pays online, "Pay" and the total ($this->placeOrderLabel,
  * $this->payLabelPattern with %s for the total, $this->figures->gross); busy it says $this->placingLabel or
- * $this->payingLabel.
+ * $this->payingLabel; the hidden order_button ([data-cb-order-button]) sends its words, kept in the acceptance record. Under the rows the lines ordered (part 'reviewline' each: quantity, delivery time, made to the
+ * customer's specification, the configuration folded). Above the button: part 'madetospec' (no right of withdrawal for products made to the customer's
+ * specification) and part 'legal' (the links to the store's texts and the box to accept them).
  */
 $this->sectionKey = 'review';
 $this->sectionNumber = 4;
@@ -44,7 +46,28 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_REVIEW');
 			</p>
 		<?php } ?>
 
-		<button type="submit" class="cb-btn cb-btn-primary cb-btn-lg cb-btn-block commerce2-place-order button-commerce2-place-order"
+		<?php
+		// What is ordered: each line with its delivery time and its configuration, folded (part 'reviewline')
+		if ($this->hasItems && !empty($this->cart->positions)) { ?>
+			<ul class="commerce2-review-lines">
+				<?php foreach ($this->cart->positions as $key => $position) {
+					$this->reviewPosition = $position;
+					$this->reviewPositionKey = $key;
+					$this->renderView('reviewline');
+				} ?>
+			</ul>
+		<?php } ?>
+
+		<?php
+		// Before the button: what the customer must know and accept (parts 'madetospec' and 'legal')
+		$this->renderView('madetospec');
+		$this->renderView('legal');
+		?>
+
+		<div class="commerce2-place-order-row">
+		<?php // The words on the button as the customer clicked it, for the acceptance record (ConfigboxLegalAcceptance::record()) ?>
+		<input type="hidden" name="order_button" value="<?php echo hsc($this->submitLabel);?>" data-cb-order-button>
+		<button type="submit" class="cb-btn cb-btn-primary cb-btn-lg commerce2-place-order button-commerce2-place-order"
 			data-label-place="<?php echo hsc($this->placeOrderLabel);?>"
 			data-label-pay="<?php echo hsc($this->payLabelPattern);?>"
 			data-busy-place="<?php echo hsc($this->placingLabel);?>"
@@ -52,5 +75,8 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_REVIEW');
 			<span class="cb-btn-label-idle"><?php echo hsc($this->submitLabel);?></span>
 			<span class="cb-btn-label-busy" data-label="<?php echo hsc($this->submitBusyLabel);?>"></span>
 		</button>
+		<?php // What the customer pays, beside the button; hidden where the button names the amount itself ("Pay € …") ?>
+		<span class="commerce2-place-order-total"<?php echo ($this->submitLabel !== $this->placeOrderLabel) ? ' hidden' : '';?>><?php echo hsc($this->getYouPayText());?></span>
+		</div>
 	</div>
 </section>

@@ -2,6 +2,8 @@
 class ConfigboxShopData {
 	var $id = 1;
 	var $shopname = '';
+	/** @var string The company's legal name, '' when the store did not give one (ConfigboxStoreHelper::getLegalName()) */
+	var $shopcompanyname = '';
 	var $shopwebsite = '';
 	var $shoplogo = '';
 	var $shopaddress1 = '';
@@ -18,6 +20,8 @@ class ConfigboxShopData {
 	var $shopphonesales = '';
 	var $shopphonesupport = '';
 	var $shopemailsales = '';
+	/** @var string Where the store's copies of new orders go, '' for shopemailsales */
+	var $shopemailcopies = '';
 	var $shopemailsupport = '';
 	var $shopfax = '';
 	var $shopbankname = '';
@@ -27,6 +31,8 @@ class ConfigboxShopData {
 	var $shopbic = '';
 	var $shopiban = '';
 	var $shopuid = '';
+	/** @var string The registration number for a tax outside the EU VAT (GST/HST ...), '' when the store has none */
+	var $shoptaxregno = '';
 	var $shopcomreg = '';
 	var $shopowner = '';
 	var $shoplegalvenue = '';
@@ -35,4 +41,9 @@ class ConfigboxShopData {
 	var $shoplogo_path = '';
 	var $tac = '';
 	var $refundpolicy = '';
+	var $privacypolicy = '';
+	var $withdrawalform = '';
+	var $deliveryinfo = '';
+	var $accessibilitystatement = '';
+	var $imprint = '';
 }

@@ -1,179 +1,384 @@
 /*
- * ConfigBox setup assistant (view adminsetupassistant).
+ * CBX setup assistant (view adminsetupassistant).
  * Declared by ConfigboxViewAdminsetupassistant::getStyleSheetUrls(); loads after admin.css.
- * Only --cb-* / --bs-* tokens, so light and dark both work.
+ * Only --cb-* / --bs-* tokens, so light and dark both work; sizes in calc(N * var(--cbx-rem, 1rem)).
  *
- * Layout: the progress list on the left (on top on narrow screens), the current step as a card.
+ * Layout: the header (store, counts, Ask the assistant, Close), the phase strip, then the steps on the left
+ * and the current step as a card. Under 900px the list folds into a button above the step.
+ * A store restyles any of it in custom.css: every rule here is one class deep under the view.
  */
 
+.view-adminsetupassistant {
+	--cb-sa-gap:calc(1.25 * var(--cbx-rem, 1rem));
+	--cb-sa-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	--cb-sa-done:var(--cb-success);
+	--cb-sa-open:var(--cb-border-strong);
+	--cb-sa-current:var(--cb-primary);
+}
+
 .view-adminsetupassistant .cb-sa {
-	display:grid;
-	grid-template-columns:minmax(220px, 290px) minmax(0, 1fr);
-	gap:24px;
-	align-items:start;
-	max-width:1180px;
-	margin:16px auto 32px;
+	max-width:calc(80 * var(--cbx-rem, 1rem));
+	margin:calc(1 * var(--cbx-rem, 1rem)) auto calc(2 * var(--cbx-rem, 1rem));
 }
 
-@media (max-width: 900px) {
-	.view-adminsetupassistant .cb-sa {
-		grid-template-columns:minmax(0, 1fr);
-	}
+/* Links carry no underline, neither at rest nor on hover (Martin): their colour marks them, hovering deepens it,
+   keyboard focus shows the focus ring. As light as the namespaced Bootstrap's ".cb-content a" it overrides (one class,
+   one element; :where adds nothing), so any rule of a part - or the store's custom.css - says otherwise. */
+.view-adminsetupassistant a:where(:not(.btn)),
+.view-adminsetupassistant .btn-link:where(:not(.cb-disclosure)) {
+	text-decoration:none;
 }
 
-/* ---- Progress ------------------------------------------------------------------------------ */
-
-.view-adminsetupassistant .cb-sa-progress {
-	background:var(--cb-surface);
-	border:var(--bs-border-width) solid var(--bs-border-color);
-	border-radius:8px;
-	padding:16px;
+.view-adminsetupassistant a:where(:not(.btn)):hover,
+.view-adminsetupassistant .btn-link:where(:not(.cb-disclosure)):hover {
+	color:var(--cb-link-hover, var(--cb-link));
 }
 
-.view-adminsetupassistant .cb-sa-progress-title {
-	margin:0 0 2px;
-	font-size:16px;
+/* ---- Header -------------------------------------------------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-header {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:flex-end;
+	justify-content:space-between;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-header-title {
+	margin:0;
+	font-size:calc(1.75 * var(--cbx-rem, 1rem));
 	font-weight:600;
 	color:var(--cb-text-strong);
 }
 
-.view-adminsetupassistant .cb-sa-progress-count {
-	margin:0 0 8px;
-	font-size:13px;
+.view-adminsetupassistant .cb-sa-header-count {
+	margin:calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
 	color:var(--cb-text-muted);
 }
 
-.view-adminsetupassistant .cb-sa-progress-bar {
-	height:6px;
-	border-radius:3px;
-	background:var(--cb-surface-3);
-	overflow:hidden;
-	margin-bottom:12px;
+.view-adminsetupassistant .cb-sa-count-required {
+	color:var(--cb-danger-text);
+	font-weight:600;
 }
 
-.view-adminsetupassistant .cb-sa-progress-bar > span {
-	display:block;
-	height:100%;
-	background:var(--cb-primary);
-}
-
-.view-adminsetupassistant .cb-sa-first-steps {
-	font-size:13px;
-	color:var(--cb-text-muted);
-	margin:0 0 10px;
-	padding-bottom:10px;
-	border-bottom:1px solid var(--cb-border-subtle);
-}
-
-.view-adminsetupassistant .cb-sa-first-steps .fa-check-circle {
+.view-adminsetupassistant .cb-sa-count-ready {
 	color:var(--cb-success);
+	font-weight:600;
 }
 
-.view-adminsetupassistant .cb-sa-first-steps .fa-exclamation-circle {
-	color:var(--cb-warning);
+.view-adminsetupassistant .cb-sa-header-actions {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
 }
 
-.view-adminsetupassistant .cb-sa-steps {
+/* ---- Phase strip --------------------------------------------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-phases-list {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(8 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
 	list-style:none;
-	margin:0;
+	margin:0 0 var(--cb-sa-gap);
 	padding:0;
 }
 
-.view-adminsetupassistant .cb-sa-steps-item a {
-	display:grid;
-	grid-template-columns:24px minmax(0, 1fr);
-	column-gap:8px;
-	row-gap:2px;
-	padding:7px 8px;
-	border-radius:6px;
+.view-adminsetupassistant .cb-sa-phase-link {
+	display:flex;
+	flex-direction:column;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	height:100%;
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	background:var(--cb-surface);
 	color:var(--cb-text);
 	text-decoration:none;
 }
 
-.view-adminsetupassistant .cb-sa-steps-item a:hover {
-	background:var(--cb-surface-2);
-}
-
-.view-adminsetupassistant .cb-sa-steps-item a:focus-visible {
-	outline:none;
-	box-shadow:var(--cb-shadow-focus);
-}
-
-.view-adminsetupassistant .cb-sa-steps-item.is-current a {
-	background:var(--cb-primary-soft);
+.view-adminsetupassistant .cb-sa-phase-link:hover {
+	border-color:var(--cb-border-strong);
 	color:var(--cb-text-strong);
-	font-weight:600;
 }
 
-.view-adminsetupassistant .cb-sa-steps-number {
-	grid-row:span 2;
-	width:24px;
-	height:24px;
-	border-radius:50%;
-	border:1px solid var(--cb-border-strong);
+.view-adminsetupassistant .cb-sa-phase-link:focus-visible {
+	outline:none;
+	box-shadow:var(--cb-focus-ring);
+}
+
+.view-adminsetupassistant .cb-sa-phase.is-current .cb-sa-phase-link {
+	border-color:var(--cb-sa-current);
+	box-shadow:0 0 0 1px var(--cb-sa-current);
+}
+
+.view-adminsetupassistant .cb-sa-phase-head {
 	display:flex;
 	align-items:center;
-	justify-content:center;
-	font-size:12px;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-phase-count {
+	font-size:var(--cb-text-sm);
 	color:var(--cb-text-muted);
+	margin-top:auto;
+}
+
+.view-adminsetupassistant .cb-sa-phase.is-done .cb-sa-phase-count::after {
+	content:"\f00c";
+	font-family:"Font Awesome 5 Free", "Font Awesome 6 Free";
+	font-weight:900;
+	margin-inline-start:calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-sa-done);
+}
+
+.view-adminsetupassistant .cb-sa-phase-bars {
+	display:flex;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-phase-bar {
+	flex:1;
+	height:calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.125 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-3);
+}
+
+.view-adminsetupassistant .cb-sa-phase-bar--done {
+	background:var(--cb-sa-done);
+}
+
+.view-adminsetupassistant .cb-sa-phase-bar--current {
+	background:var(--cb-sa-current);
+}
+
+.view-adminsetupassistant .cb-sa-phase-bar--todo {
+	background:var(--cb-warning);
+}
+
+.view-adminsetupassistant .cb-sa-phase-bar--skipped {
+	background:var(--cb-border-strong);
+}
+
+/* ---- Layout: the list and the step --------------------------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-layout {
+	display:grid;
+	grid-template-columns:minmax(calc(14 * var(--cbx-rem, 1rem)), calc(17.5 * var(--cbx-rem, 1rem))) minmax(0, 1fr);
+	gap:var(--cb-sa-gap);
+	align-items:start;
+}
+
+@media (max-width: 900px) {
+	.view-adminsetupassistant .cb-sa-layout {
+		grid-template-columns:minmax(0, 1fr);
+	}
+}
+
+/* ---- The step list ------------------------------------------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-progress {
+	padding:calc(0.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
 	background:var(--cb-surface);
+	position:sticky;
+	top:calc(1 * var(--cbx-rem, 1rem));
 }
 
-.view-adminsetupassistant .cb-sa-steps-item.is-current .cb-sa-steps-number {
-	border-color:var(--cb-primary);
-	background:var(--cb-primary);
-	color:var(--cb-text-inverse);
+.view-adminsetupassistant .cb-sa-progress-toggle {
+	display:none;
+	width:100%;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
 }
 
-.view-adminsetupassistant .cb-sa-steps-item[data-step-state="done"]:not(.is-current) .cb-sa-steps-number {
-	border-color:var(--cb-success);
-	color:var(--cb-success);
+.view-adminsetupassistant .cb-sa-progress-toggle-icon {
+	margin-inline-start:auto;
+	transition:transform 0.15s ease;
+}
+
+.view-adminsetupassistant .cb-sa-progress.is-open .cb-sa-progress-toggle-icon {
+	transform:rotate(180deg);
+}
+
+@media (max-width: 900px) {
+	.view-adminsetupassistant .cb-sa-progress {
+		position:static;
+	}
+
+	.view-adminsetupassistant .cb-sa-progress-toggle {
+		display:flex;
+	}
+
+	.view-adminsetupassistant .cb-sa-progress:not(.is-open) .cb-sa-progress-phases {
+		display:none;
+	}
+
+	.view-adminsetupassistant .cb-sa-progress.is-open .cb-sa-progress-phases {
+		margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	}
+}
+
+.view-adminsetupassistant .cb-sa-list-phase-toggle {
+	display:flex;
+	align-items:center;
+	width:100%;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-list-phase-count {
+	margin-inline-start:auto;
+	font-weight:400;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-steps {
+	list-style:none;
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	padding:0;
+}
+
+.view-adminsetupassistant .cb-sa-steps-link {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-text);
+	text-decoration:none;
+}
+
+.view-adminsetupassistant .cb-sa-steps-link:hover {
+	background:var(--cb-surface-2);
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-steps-link:focus-visible {
+	outline:none;
+	box-shadow:var(--cb-focus-ring);
+}
+
+.view-adminsetupassistant .cb-sa-steps-item.is-current .cb-sa-steps-link {
+	background:var(--cb-info-bg);
+	color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-steps-text {
+	display:flex;
+	flex-direction:column;
+	min-width:0;
 }
 
 .view-adminsetupassistant .cb-sa-steps-title {
-	font-size:14px;
 	line-height:1.3;
 }
 
+.view-adminsetupassistant .cb-sa-steps-item.is-current .cb-sa-steps-title {
+	font-weight:600;
+}
+
 .view-adminsetupassistant .cb-sa-steps-state {
-	justify-self:start;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+/* The small badges: sized by --cbx-rem like the rest, not by Bootstrap's .75em of the text around them - under
+   Magento's 10px root that em came to 9.75-10.5px. */
+.view-adminsetupassistant .cb-sa-pill-required,
+.view-adminsetupassistant .cb-sa-feature-tag,
+.view-adminsetupassistant .cb-sa-role-choice {
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-pill-required {
+	margin-inline-start:auto;
+	background:var(--cb-danger-bg);
+	color:var(--cb-danger-text);
+	font-weight:600;
+}
+
+/* The round mark of a step: done (filled tick), here (a ring with a dot), missing (amber), open (a ring). */
+.view-adminsetupassistant .cb-sa-steps-mark {
+	flex:none;
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	width:calc(1.25 * var(--cbx-rem, 1rem));
+	height:calc(1.25 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.0625 * var(--cbx-rem, 1rem));
+	border:2px solid var(--cb-sa-open);
+	border-radius:50%;
+	font-size:calc(0.625 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-inverse);
+}
+
+.view-adminsetupassistant .cb-sa-steps-mark--done {
+	border-color:var(--cb-sa-done);
+	background:var(--cb-sa-done);
+}
+
+.view-adminsetupassistant .cb-sa-steps-mark--todo {
+	border-color:var(--cb-warning);
+}
+
+.view-adminsetupassistant .cb-sa-steps-mark--required {
+	border-color:var(--cb-danger);
+}
+
+.view-adminsetupassistant .cb-sa-steps-mark--skipped {
+	border-style:dashed;
+}
+
+.view-adminsetupassistant .cb-sa-steps-item.is-current .cb-sa-steps-mark:not(.cb-sa-steps-mark--done) {
+	border-color:var(--cb-sa-current);
+	box-shadow:inset 0 0 0 calc(0.1875 * var(--cbx-rem, 1rem)) var(--cb-surface), inset 0 0 0 calc(1 * var(--cbx-rem, 1rem)) var(--cb-sa-current);
 }
 
 /* ---- State badges -------------------------------------------------------------------------- */
 
 .view-adminsetupassistant .cb-sa-badge {
-	display:inline-flex;
-	align-items:center;
-	gap:4px;
-	font-size:12px;
-	font-weight:500;
-	line-height:1.4;
-	padding:1px 8px;
-	border-radius:999px;
+	font-weight:600;
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
 	border:1px solid transparent;
-	white-space:nowrap;
+	white-space:normal;
+	text-align:start;
 }
 
-.view-adminsetupassistant .cb-sa-badge--done {
-	background:var(--cb-success-soft);
+.view-adminsetupassistant .cb-sa-badge--done,
+.view-adminsetupassistant .cb-sa-badge--fromshop {
+	background:var(--cb-success-bg);
 	color:var(--cb-success);
 	border-color:var(--cb-success);
 }
 
 .view-adminsetupassistant .cb-sa-badge--todo {
-	background:var(--bs-warning-bg-subtle);
-	color:var(--bs-warning-text-emphasis);
-	border-color:var(--bs-warning-border-subtle);
+	background:var(--cb-warning-bg);
+	color:var(--cb-warning-text);
+	border-color:var(--cb-warning-border);
 }
 
-.view-adminsetupassistant .cb-sa-badge--skipped {
-	background:var(--cb-surface-3);
-	color:var(--cb-text-muted);
-	border-color:var(--cb-border);
+.view-adminsetupassistant .cb-sa-badge--required {
+	background:var(--cb-danger-bg);
+	color:var(--cb-danger-text);
+	border-color:var(--cb-danger);
 }
 
-.view-adminsetupassistant .cb-sa-badge--review {
-	background:transparent;
+.view-adminsetupassistant .cb-sa-badge--new {
+	background:var(--cb-info-bg);
+	color:var(--cb-link);
+	border-color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-badge--skipped,
+.view-adminsetupassistant .cb-sa-badge--open {
+	background:var(--cb-surface-2);
 	color:var(--cb-text-muted);
 	border-color:var(--cb-border);
 }
@@ -182,23 +387,54 @@
 
 .view-adminsetupassistant .cb-sa-step {
 	background:var(--cb-surface);
-	border:var(--bs-border-width) solid var(--bs-border-color);
-	border-radius:8px;
-	padding:22px 26px;
+	border-color:var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	color:var(--cb-text);
 }
 
-.view-adminsetupassistant .cb-sa-step-header {
+.view-adminsetupassistant .cb-sa-step > .card-body {
+	padding:calc(1.375 * var(--cbx-rem, 1rem)) calc(1.625 * var(--cbx-rem, 1rem));
+}
+
+/* The next step comes in from the side after a save (setupAssistant.js: .cb-sa-step--enter). */
+.view-adminsetupassistant .cb-sa-step--enter {
+	animation:cb-sa-enter 0.22s ease-out;
+}
+
+@keyframes cb-sa-enter {
+	from {
+		opacity:0;
+		transform:translateX(calc(1.5 * var(--cbx-rem, 1rem)));
+	}
+	to {
+		opacity:1;
+		transform:none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.view-adminsetupassistant .cb-sa-step--enter {
+		animation:none;
+	}
+}
+
+.view-adminsetupassistant .cb-sa-step-where {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-step-titlebar {
 	display:flex;
-	align-items:center;
 	flex-wrap:wrap;
-	gap:12px;
-	margin-bottom:8px;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
 }
 
 .view-adminsetupassistant .cb-sa-step-title {
 	margin:0;
-	font-size:22px;
-	font-weight:600;
+	font-size:calc(1.5 * var(--cbx-rem, 1rem));
+	font-weight:500;
 	color:var(--cb-text-strong);
 }
 
@@ -207,83 +443,1183 @@
 }
 
 .view-adminsetupassistant .cb-sa-step-intro {
-	color:var(--cb-text-muted);
 	max-width:70ch;
-	margin-bottom:18px;
-}
-
-/* For somebody new: what the step is for, what skipping means, Read more, and the words it uses.
- * A Bootstrap card; the words behind a .cb-disclosure (general.css draws the chevron). */
-.view-adminsetupassistant .cb-sa-explain {
-	max-width:70ch;
-	margin-bottom:calc(1.125 * var(--cbx-rem, 1rem));
-	background:var(--cb-surface-2);
-	border-color:var(--cb-border-subtle);
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
 	color:var(--cb-text);
 }
 
-.view-adminsetupassistant .cb-sa-explain .card-body {
-	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
+/* "More about this" and "Ask the assistant about this": quiet links under the purpose line. */
+.view-adminsetupassistant .cb-sa-more {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-more-links {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-more-links .btn-link {
+	width:auto;
+	padding:0;
+	text-decoration:none;
+	color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-more-links .btn-link:hover {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+.view-adminsetupassistant .cb-sa-explain {
+	max-width:70ch;
+	margin-top:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border-subtle);
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
 }
 
 .view-adminsetupassistant .cb-sa-explain p {
-	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
 }
 
-.view-adminsetupassistant .cb-sa-explain p:last-child {
+.view-adminsetupassistant .cb-sa-explain > :last-child {
 	margin-bottom:0;
 }
 
-.view-adminsetupassistant .cb-sa-explain strong {
-	color:var(--cb-text-strong);
-}
-
-.cb-content.view-adminsetupassistant .cb-sa-explain .cb-sa-terms-wrap {
-	border-top:1px solid var(--cb-border-subtle);
-}
-
-.cb-content.view-adminsetupassistant .cb-sa-explain .cb-disclosure {
-	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
-	color:var(--cb-text);
-}
-
-.cb-content.view-adminsetupassistant .cb-sa-explain .cb-disclosure-hint {
-	white-space:normal;
-	text-align:end;
-}
-
-.cb-content.view-adminsetupassistant .cb-sa-terms {
-	margin:0;
-	padding:0 calc(0.875 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) calc(1.75 * var(--cbx-rem, 1rem));
+.view-adminsetupassistant .cb-sa-terms {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
 }
 
 .view-adminsetupassistant .cb-sa-term + .cb-sa-term {
 	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
 }
 
-.cb-content.view-adminsetupassistant .cb-sa-term dt {
+.view-adminsetupassistant .cb-sa-term dt {
 	font-weight:600;
 	color:var(--cb-text-strong);
 }
 
-.cb-content.view-adminsetupassistant .cb-sa-term dd {
+.view-adminsetupassistant .cb-sa-term dd {
 	margin:0;
 	color:var(--cb-text-muted);
 }
 
-/* The first step's note on the on-screen help. */
-.view-adminsetupassistant .cb-sa-help-note {
-	max-width:760px;
-	margin:0 0 calc(1 * var(--cbx-rem, 1rem));
+/* A refused save: the summary links to the fields. */
+.view-adminsetupassistant .cb-sa-validation {
+	max-width:70ch;
 }
 
-.view-adminsetupassistant .cb-sa-help-note p {
+.view-adminsetupassistant .cb-sa-validation:focus {
+	outline:none;
+}
+
+.view-adminsetupassistant .cb-sa-validation-title {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-validation-list {
+	margin:0;
+	padding-inline-start:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+/* Inner panels of a step (legal texts, providers, currencies, connected key). */
+.view-adminsetupassistant .cb-sa-card {
+	background:var(--cb-surface);
+	border-color:var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-card-title {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-card-text {
+	margin:0;
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-success {
+	display:flex;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	align-items:flex-start;
+	padding:calc(0.875 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-success);
+	border-radius:var(--cb-sa-radius);
+	background:var(--cb-success-bg);
+}
+
+.view-adminsetupassistant .cb-sa-success > .fa {
+	color:var(--cb-success);
+	font-size:calc(1.25 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.125 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-success-title {
+	margin:0;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-success-text {
+	margin:0;
+	color:var(--cb-text);
+}
+
+/* Sections folded under a step's main fields: a framed part ("Address and VAT ID – needed for invoices", style box)
+   or one line that opens it ("Send the copies to another address", style link). */
+.view-adminsetupassistant .cb-sa-section {
+	max-width:calc(47.5 * var(--cbx-rem, 1rem));
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border-subtle);
+}
+
+.view-adminsetupassistant .cb-sa-fields--columns ~ .cb-sa-section {
+	max-width:none;
+}
+
+.view-adminsetupassistant .cb-sa-section--box {
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-radius, calc(0.375 * var(--cbx-rem, 1rem)));
+	padding:0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-section--link {
+	margin-top:0;
+	border-top:0;
+}
+
+.view-adminsetupassistant .cb-sa-section--link .cb-sa-section-toggle {
+	width:auto;
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) 0;
+	color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-section--link .cb-sa-section-title {
+	font-weight:400;
+}
+
+.view-adminsetupassistant .cb-sa-section--link .cb-sa-section-body,
+.view-adminsetupassistant .cb-sa-section--box .cb-sa-section-body {
+	padding-inline-start:0;
+}
+
+.view-adminsetupassistant .cb-sa-section-toggle {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:baseline;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	width:100%;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) 0;
+	text-align:start;
+	text-decoration:none;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-section-title {
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-section-hint {
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-section-body {
+	padding:0 0 calc(0.25 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+/* ---- Fields -------------------------------------------------------------------------------- */
+
+/* The Settings form lays fields out in two columns (.cb-field: 50%); a step has one. */
+.view-adminsetupassistant .cb-sa-field.cb-field {
+	width:auto;
+}
+
+.view-adminsetupassistant .cb-sa-field {
+	max-width:calc(47.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1.125 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-field[hidden] {
+	display:none;
+}
+
+.view-adminsetupassistant .cb-sa-field--own-help .property-body .cb-field-help {
+	display:none;
+}
+
+.view-adminsetupassistant .cb-sa-field .property-label {
+	margin-bottom:calc(0.25 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-field-help {
+	max-width:70ch;
+	margin-top:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-field-error {
+	margin-top:calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	color:var(--cb-danger-text);
+}
+
+.view-adminsetupassistant .cb-sa-field-error:empty {
+	display:none;
+}
+
+/* A field the store needs reads like any other (no star, no red) until a save refuses it. */
+.view-adminsetupassistant .cb-sa-field.cb-field.required .property-label {
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-field.cb-field.required .property-label::after {
+	content:none;
+}
+
+/* A field with an error: its label or legend turns red with it - on the page, in a dialog, a row of the roles */
+.view-adminsetupassistant .cb-sa-field.cb-field.has-error .property-label,
+.view-adminsetupassistant .cb-sa-field.has-error > label,
+.view-adminsetupassistant .has-error > .form-label,
+.view-adminsetupassistant .has-error > legend,
+.view-adminsetupassistant .has-error > .cb-sa-role-title {
+	color:var(--cb-danger-text);
+}
+
+/* A step of columns (Your business): two, or three for the address; a wide field takes the row, newrow starts one. */
+.view-adminsetupassistant .cb-sa-fields--columns {
+	display:grid;
+	grid-template-columns:repeat(2, minmax(0, 1fr));
+	gap:0 calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-fields--3 {
+	grid-template-columns:minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.25fr);
+}
+
+.view-adminsetupassistant .cb-sa-fields--columns > .cb-sa-field {
+	max-width:none;
+}
+
+.view-adminsetupassistant .cb-sa-fields--columns > .cb-sa-field--wide {
+	grid-column:1 / -1;
+}
+
+.view-adminsetupassistant .cb-sa-fields--columns > .cb-sa-field--newrow {
+	grid-column-start:1;
+}
+
+@media (max-width: 47.99rem) {
+
+	.view-adminsetupassistant .cb-sa-fields--columns,
+	.view-adminsetupassistant .cb-sa-fields--3 {
+		grid-template-columns:minmax(0, 1fr);
+	}
+}
+
+/* Under a field: "Found on your site", what VIES said. */
+.view-adminsetupassistant .cb-sa-field-found,
+.view-adminsetupassistant .cb-sa-vatid-result {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+}
+
+.view-adminsetupassistant .cb-sa-field-found,
+.view-adminsetupassistant .cb-sa-vatid-result--success {
+	color:var(--cb-success-text);
+}
+
+.view-adminsetupassistant .cb-sa-vatid-result--danger {
+	color:var(--cb-danger-text);
+}
+
+.view-adminsetupassistant .cb-sa-vatid-result--warning {
+	color:var(--cb-warning-text);
+}
+
+.view-adminsetupassistant .cb-sa-field.has-error .form-control,
+.view-adminsetupassistant .cb-sa-field.has-error .form-select,
+.view-adminsetupassistant .cb-sa-field.has-error .ts-control {
+	border-color:var(--cb-danger);
+}
+
+/* Choice cards: the providers (Your AI helper), what will you use (features), price display. */
+.view-adminsetupassistant .cb-sa-cards,
+.view-adminsetupassistant .cb-sa-features {
+	display:grid;
+	grid-template-columns:repeat(auto-fill, minmax(calc(15 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.875 * var(--cbx-rem, 1rem));
+	padding:0;
+	border:0;
+	min-width:0;
+}
+
+.view-adminsetupassistant .cb-sa-card-choice,
+.view-adminsetupassistant .cb-sa-feature {
+	position:relative;
+	display:block;
+	margin:0;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) calc(2.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	background:var(--cb-surface);
+	cursor:pointer;
+}
+
+.view-adminsetupassistant .cb-sa-card-choice:hover,
+.view-adminsetupassistant .cb-sa-feature:hover {
+	border-color:var(--cb-border-strong);
+}
+
+.view-adminsetupassistant .cb-sa-card-choice:has(.form-check-input:checked),
+.view-adminsetupassistant .cb-sa-feature:has(.form-check-input:checked) {
+	border-color:var(--cb-primary);
+	background:var(--cb-info-bg);
+}
+
+.view-adminsetupassistant .cb-sa-card-choice:has(.form-check-input:focus-visible),
+.view-adminsetupassistant .cb-sa-feature:has(.form-check-input:focus-visible) {
+	box-shadow:var(--cb-focus-ring);
+}
+
+.view-adminsetupassistant .cb-sa-card-choice .form-check-input,
+.view-adminsetupassistant .cb-sa-feature .form-check-input {
+	position:absolute;
+	inset-inline-start:calc(0.875 * var(--cbx-rem, 1rem));
+	top:calc(0.9375 * var(--cbx-rem, 1rem));
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-card-choice input[type=radio].form-check-input {
+	width:1em;
+	border:var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.view-adminsetupassistant .cb-sa-feature .form-check-label {
+	display:block;
+	cursor:pointer;
+}
+
+.view-adminsetupassistant .cb-sa-card-choice-title,
+.view-adminsetupassistant .cb-sa-feature-title {
+	display:block;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-card-choice-text,
+.view-adminsetupassistant .cb-sa-card-choice-sub,
+.view-adminsetupassistant .cb-sa-feature-text,
+.view-adminsetupassistant .cb-sa-feature-brings {
+	display:block;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-feature-head {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-feature-brings {
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-feature-tag {
+	background:var(--cb-surface-3);
+	color:var(--cb-text-muted);
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-feature-unlicensed {
+	cursor:default;
+	background:var(--cb-surface-2);
+}
+
+.view-adminsetupassistant .cb-sa-feature-links {
+	display:block;
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+}
+
+/* ---- Your AI helper ------------------------------------------------------------------------ */
+
+.view-adminsetupassistant .cb-sa-ai-more {
+	padding:0;
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	text-decoration:none;
+}
+
+.view-adminsetupassistant .cb-sa-ai-check-row {
+	display:flex;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-ai-result {
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+}
+
+.view-adminsetupassistant .cb-sa-ai-result.is-ok {
+	color:var(--cb-success);
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-ai-note {
+	max-width:70ch;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-ai-does {
+	max-width:calc(47.5 * var(--cbx-rem, 1rem));
+	margin-top:calc(1.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.875 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border:1px dashed var(--cb-border-strong);
+	border-radius:var(--cb-sa-radius);
+	background:var(--cb-surface-2);
+}
+
+.view-adminsetupassistant .cb-sa-ai-does-title {
 	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
 }
 
-.view-adminsetupassistant .cb-sa-help-note p:last-child {
-	margin-bottom:0;
+.view-adminsetupassistant .cb-sa-ai-does ul {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	padding-inline-start:calc(1.25 * var(--cbx-rem, 1rem));
 }
+
+.view-adminsetupassistant .cb-sa-ai-does-note {
+	margin:0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+/* ---- Your licence / Languages, currencies and prices --------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-licence-input {
+	max-width:calc(30 * var(--cbx-rem, 1rem));
+	font-family:var(--bs-font-monospace);
+}
+
+.view-adminsetupassistant .cb-sa-legend {
+	margin-bottom:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-prices fieldset {
+	max-width:calc(47.5 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(1.25 * var(--cbx-rem, 1rem));
+	padding:0;
+	border:0;
+	min-width:0;
+}
+
+.view-adminsetupassistant .cb-sa-currencies {
+	width:100%;
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-currencies.is-empty thead {
+	display:none;
+}
+
+.view-adminsetupassistant .cb-sa-currencies th {
+	font-size:var(--cb-text-sm);
+	font-weight:600;
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-currencies td,
+.view-adminsetupassistant .cb-sa-currencies th {
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem)) 0;
+	vertical-align:middle;
+}
+
+.view-adminsetupassistant .cb-sa-currency-rate {
+	max-width:calc(9 * var(--cbx-rem, 1rem));
+}
+
+/* ---- Footer: Back · Set up later · Save and continue --------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-nav {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	padding:calc(0.875 * var(--cbx-rem, 1rem)) calc(1.625 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	border-top:1px solid var(--cb-border-subtle);
+}
+
+.view-adminsetupassistant .cb-sa-nav-spacer {
+	flex:1;
+}
+
+.view-adminsetupassistant .cb-sa-saved {
+	color:var(--cb-success);
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-nav[aria-busy="true"] .cb-sa-back,
+.view-adminsetupassistant .cb-sa-nav[aria-busy="true"] .cb-sa-skip {
+	pointer-events:none;
+	opacity:0.6;
+}
+
+.view-adminsetupassistant .cb-sa-error {
+	margin:calc(1 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+.view-adminsetupassistant .cb-sa-busy {
+	display:none;
+}
+
+.view-adminsetupassistant .is-busy .cb-sa-idle {
+	display:none;
+}
+
+.view-adminsetupassistant .is-busy .cb-sa-busy {
+	display:inline;
+}
+
+/* The toast after a save: at the bottom, goes by itself. */
+.view-adminsetupassistant .cb-sa-toast-region {
+	position:fixed;
+	inset-inline-end:calc(1.5 * var(--cbx-rem, 1rem));
+	bottom:calc(1.5 * var(--cbx-rem, 1rem));
+	z-index:1080;
+	display:flex;
+	flex-direction:column;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-toast {
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border-radius:var(--cb-sa-radius);
+	background:var(--cb-text-strong);
+	color:var(--cb-surface);
+	box-shadow:var(--cb-shadow);
+	transition:opacity 0.3s ease;
+}
+
+.view-adminsetupassistant .cb-sa-toast .fa {
+	color:var(--cb-success);
+}
+
+.view-adminsetupassistant .cb-sa-toast.is-leaving {
+	opacity:0;
+}
+
+/* ---- Welcome, upgrade welcome, overview ---------------------------------------------------- */
+
+/* The welcomes and the overview stand on the page itself, full width: their hero and cards are the surfaces, not the
+   view's own card (the admin frame's selector needs the extra class to be outweighed) */
+.configbox-ajax-target > .view-adminsetupassistant.kenedo-view:is([data-mode="first"], [data-mode="upgrade"], [data-mode="overview"]) {
+	padding:0;
+	border:0;
+	box-shadow:none;
+	background:transparent;
+}
+
+.view-adminsetupassistant .cb-sa-hero {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr);
+	gap:calc(1.5 * var(--cbx-rem, 1rem));
+	align-items:center;
+	padding:calc(2.75 * var(--cbx-rem, 1rem)) calc(3 * var(--cbx-rem, 1rem)) calc(2.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.625 * var(--cbx-rem, 1rem));
+	background:linear-gradient(135deg, var(--cb-hero-from), var(--cb-hero-to));
+	color:var(--cb-hero-text);
+}
+
+@media (min-width: 1100px) {
+	.view-adminsetupassistant .cb-sa-hero {
+		grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+@media (min-width: 1400px) {
+	.view-adminsetupassistant .cb-sa-hero {
+		grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr);
+	}
+}
+
+.view-adminsetupassistant .cb-sa-hero-text {
+	display:flex;
+	flex-direction:column;
+	align-items:flex-start;
+	gap:calc(1.125 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-hero-pill {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.875 * var(--cbx-rem, 1rem));
+	background:var(--cb-hero-pill);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-hero-title {
+	margin:0;
+	font-size:calc(2.75 * var(--cbx-rem, 1rem));
+	line-height:1.05;
+	font-weight:600;
+	color:var(--cb-hero-text);
+}
+
+.view-adminsetupassistant .cb-sa-hero-lead {
+	margin:0;
+	max-width:calc(32.5 * var(--cbx-rem, 1rem));
+	font-size:calc(1.1875 * var(--cbx-rem, 1rem));
+	line-height:1.45;
+	color:var(--cb-hero-muted);
+}
+
+.view-adminsetupassistant .cb-sa-hero-actions {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-hero-btn,
+.view-adminsetupassistant .cb-sa-hero-btn-outline {
+	min-height:calc(3 * var(--cbx-rem, 1rem));
+	padding:0 calc(1.5 * var(--cbx-rem, 1rem));
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-hero-btn {
+	font-weight:600;
+	background:var(--cb-hero-text);
+	border:1px solid var(--cb-hero-text);
+	color:var(--cb-hero-to);
+}
+
+.view-adminsetupassistant .cb-sa-hero-btn:hover,
+.view-adminsetupassistant .cb-sa-hero-btn:focus-visible {
+	background:var(--cb-hero-muted);
+	color:var(--cb-hero-to);
+}
+
+.view-adminsetupassistant .cb-sa-hero-btn-outline {
+	background:transparent;
+	border:1px solid var(--cb-hero-line);
+	color:var(--cb-hero-text);
+}
+
+.view-adminsetupassistant .cb-sa-hero-btn-outline:hover,
+.view-adminsetupassistant .cb-sa-hero-btn-outline:focus-visible {
+	background:var(--cb-hero-pill);
+	border-color:var(--cb-hero-text);
+	color:var(--cb-hero-text);
+}
+
+.view-adminsetupassistant .cb-sa-hero-note {
+	margin:0;
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+	color:var(--cb-hero-muted);
+}
+
+/* The phases as a winding path (part welcome_path). */
+.view-adminsetupassistant .cb-sa-hero-path-svg {
+	display:block;
+	width:100%;
+	min-width:calc(26 * var(--cbx-rem, 1rem));
+	max-width:calc(38 * var(--cbx-rem, 1rem));
+	height:auto;
+	overflow:visible;
+}
+
+.view-adminsetupassistant .cb-sa-path-line {
+	fill:none;
+	stroke:var(--cb-hero-muted);
+	stroke-width:3;
+	stroke-dasharray:2 8;
+	stroke-linecap:round;
+}
+
+.view-adminsetupassistant .cb-sa-path-node circle {
+	fill:var(--cb-hero-to);
+	stroke:var(--cb-hero-text);
+	stroke-width:2;
+}
+
+.view-adminsetupassistant .cb-sa-path-icon,
+.view-adminsetupassistant .cb-sa-path-icon circle {
+	fill:none;
+	stroke:var(--cb-hero-text);
+	stroke-width:1.8;
+	stroke-linecap:round;
+	stroke-linejoin:round;
+}
+
+.view-adminsetupassistant .cb-sa-path-node--first > circle {
+	fill:var(--cb-hero-text);
+}
+
+.view-adminsetupassistant .cb-sa-path-node--first .cb-sa-path-icon,
+.view-adminsetupassistant .cb-sa-path-node--first .cb-sa-path-icon circle {
+	stroke:var(--cb-hero-from);
+}
+
+.view-adminsetupassistant .cb-sa-path-label {
+	fill:var(--cb-hero-text);
+	font-weight:600;
+	stroke:var(--cb-hero-from);
+	stroke-width:5;
+	paint-order:stroke;
+	stroke-linejoin:round;
+}
+
+/* The upgrade welcome: one card - the head, then the two lists side by side. */
+.view-adminsetupassistant .cb-sa-upgrade > .card-body {
+	display:flex;
+	flex-direction:column;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	padding:calc(2 * var(--cbx-rem, 1rem)) calc(2.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-heading {
+	margin:0;
+	font-size:calc(2.125 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	line-height:1.15;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-lead {
+	margin:0;
+	max-width:calc(45 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-head {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-columns {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-note {
+	margin:calc(1 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-list .cb-sa-steps-mark {
+	width:calc(1.25 * var(--cbx-rem, 1rem));
+	height:calc(1.25 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-title a {
+	color:inherit;
+	text-decoration:none;
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-title a:hover,
+.view-adminsetupassistant .cb-sa-upgrade-title a:focus-visible {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+.view-adminsetupassistant .cb-sa-steps-mark--todo {
+	color:var(--cb-warning-text);
+}
+
+.view-adminsetupassistant .cb-sa-hero-installed {
+	margin:0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+/* The welcome's four cards: an icon in a tinted square, a title, two lines. */
+.view-adminsetupassistant .cb-sa-ico {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	width:calc(2.25 * var(--cbx-rem, 1rem));
+	height:calc(2.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	background:var(--cb-info-bg);
+	color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-info-card .cb-sa-card-title {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-welcome-cards,
+.view-adminsetupassistant .cb-sa-next-cards {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(11.5 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* The welcome's four cards: one row on a desktop, two by two below it, one column on a phone */
+.view-adminsetupassistant .cb-sa-welcome-cards {
+	grid-template-columns:minmax(0, 1fr);
+}
+
+@media (min-width: 600px) {
+	.view-adminsetupassistant .cb-sa-welcome-cards {
+		grid-template-columns:repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1200px) {
+	.view-adminsetupassistant .cb-sa-welcome-cards {
+		grid-template-columns:repeat(4, minmax(0, 1fr));
+	}
+}
+
+.view-adminsetupassistant .cb-sa-welcome-cards .cb-sa-card-title .fa,
+.view-adminsetupassistant .cb-sa-overview-phase .cb-sa-card-title .fa,
+.view-adminsetupassistant .cb-sa-next-cards .cb-sa-card-title .fa {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	width:calc(2.25 * var(--cbx-rem, 1rem));
+	height:calc(2.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	background:var(--cb-info-bg);
+	color:var(--cb-link);
+}
+
+.view-adminsetupassistant .cb-sa-card-list {
+	margin:0;
+	padding-inline-start:calc(1.25 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-columns,
+.view-adminsetupassistant .cb-sa-completion-lists {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(20 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-list,
+.view-adminsetupassistant .cb-sa-overview-steps,
+.view-adminsetupassistant .cb-sa-summary {
+	list-style:none;
+	margin:0;
+	padding:0;
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-list > li,
+.view-adminsetupassistant .cb-sa-overview-steps > li,
+.view-adminsetupassistant .cb-sa-summary > li {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) 0;
+	border-bottom:1px solid var(--cb-border-subtle);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-list > li > a,
+.view-adminsetupassistant .cb-sa-overview-steps .btn,
+.view-adminsetupassistant .cb-sa-summary .btn {
+	margin-inline-start:auto;
+	white-space:nowrap;
+}
+
+.view-adminsetupassistant .cb-sa-steps-state--todo {
+	color:var(--cb-warning-text);
+}
+
+.view-adminsetupassistant .cb-sa-steps-state--required {
+	color:var(--cb-danger-text);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-title,
+.view-adminsetupassistant .cb-sa-overview-step-title,
+.view-adminsetupassistant .cb-sa-summary-text {
+	display:block;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-upgrade-summary,
+.view-adminsetupassistant .cb-sa-summary-missing {
+	display:block;
+	font-size:var(--cb-text-sm);
+	font-weight:400;
+	color:var(--cb-text-muted);
+}
+
+/* The overview: a ring with the share done, a card per phase. */
+.view-adminsetupassistant .cb-sa-overview-head {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-overview-head .cb-sa-header-actions {
+	margin-inline-start:auto;
+}
+
+.view-adminsetupassistant .cb-sa-overview-head .cb-ring {
+	width:calc(4 * var(--cbx-rem, 1rem));
+	height:calc(4 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-overview-phases {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(18 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* The end screen (Ready to sell): a big state, two lists side by side, the first product. */
+.view-adminsetupassistant .cb-sa-completion-head {
+	display:flex;
+	align-items:center;
+	gap:calc(1.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-completion-mark {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	flex:none;
+	width:calc(5.5 * var(--cbx-rem, 1rem));
+	height:calc(5.5 * var(--cbx-rem, 1rem));
+	border-radius:50%;
+	font-size:calc(2.5 * var(--cbx-rem, 1rem));
+}
+
+/* Ready: the calm, deep green check of the board (the success badges' green, white check on it) */
+.view-adminsetupassistant .cb-sa-completion-mark.is-ready {
+	background:rgb(var(--cb-badge-success-rgb));
+	color:var(--cb-hero-text);
+}
+
+.view-adminsetupassistant .cb-sa-completion-mark.is-almost {
+	border:calc(0.25 * var(--cbx-rem, 1rem)) solid var(--cb-warning);
+	color:var(--cb-warning-text);
+}
+
+.view-adminsetupassistant .cb-sa-completion-title {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(2 * var(--cbx-rem, 1rem));
+	font-weight:500;
+	line-height:1.2;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-completion-lead {
+	margin:0;
+	font-size:calc(1.125 * var(--cbx-rem, 1rem));
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-completion-lists {
+	grid-template-columns:repeat(auto-fit, minmax(calc(15 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-completion-list-title {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-completion .cb-sa-summary-text {
+	font-weight:400;
+}
+
+.view-adminsetupassistant .cb-sa-completion .cb-sa-summary-text > a {
+	color:var(--cb-text-strong);
+	text-decoration:none;
+}
+
+.view-adminsetupassistant .cb-sa-completion .cb-sa-summary-text > a:hover {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+.view-adminsetupassistant .cb-sa-completion .cb-sa-steps-mark--skipped {
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-completion .cb-sa-steps-mark--todo {
+	color:var(--cb-warning-text);
+}
+
+.view-adminsetupassistant .cb-sa-completion-note {
+	margin:calc(1 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-show-everything {
+	width:auto;
+	padding-inline:0;
+}
+
+.view-adminsetupassistant .cb-sa-next-steps {
+	margin-top:calc(1.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-next-cards {
+	margin-top:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-next-card {
+	display:flex;
+	flex-direction:column;
+	align-items:flex-start;
+	padding:calc(1.25 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-radius, calc(0.375 * var(--cbx-rem, 1rem)));
+	background:var(--cb-surface);
+}
+
+.view-adminsetupassistant .cb-sa-next-card-title {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-next-card-text {
+	margin:0 0 calc(0.75 * var(--cbx-rem, 1rem));
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-next-card .btn {
+	margin-top:auto;
+}
+
+.view-adminsetupassistant .cb-sa-next-card-error {
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+}
+
+.view-adminsetupassistant .cb-sa-next-help {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	color:var(--cb-text-muted);
+}
+
+/* The upgrade title keeps the version with its name (a no-break space) and balances its lines */
+.view-adminsetupassistant .cb-sa-completion-title {
+	text-wrap:balance;
+}
+
+/* ---- Side panel and dialogs (outside the view wrapper) -------------------------------------- */
+
+/* The side panel is a modal docked at the right edge (setupAssistant.js openPanel). */
+.cb-sa-panel .cb-sa-panel-dialog,
+.configbox-modals .modal.cb-sa-panel>.cb-sa-panel-dialog {
+	width:min(calc(46 * var(--cbx-rem, 1rem)), 92vw);
+	max-width:none;
+	height:100%;
+	margin:0 0 0 auto;
+}
+
+/* ... and pads their content: the panel's header and body bring their own. */
+.view-admin .configbox-modals .modal.cb-sa-panel .modal-content {
+	padding:0;
+}
+
+.view-admin .configbox-modals .modal.cb-sa-panel .modal-header {
+	padding:calc(0.875 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-admin .configbox-modals .modal.cb-sa-panel .modal-body {
+	padding:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+/* The back office sizes its dialogs (admin.css, .view-admin .configbox-modals .modal>.modal-dialog): the panel is not one. */
+@media (min-width:768px) {
+	.view-admin .configbox-modals .modal.cb-sa-panel>.cb-sa-panel-dialog {
+		width:min(calc(46 * var(--cbx-rem, 1rem)), 92vw);
+		max-width:none;
+	}
+}
+
+.cb-sa-panel .cb-sa-panel-dialog .modal-content {
+	height:100%;
+	border-radius:0;
+	background:var(--cb-body-bg);
+	color:var(--cb-text);
+}
+
+.cb-sa-panel.fade .cb-sa-panel-dialog {
+	transform:translateX(100%);
+	transition:transform 0.2s ease-out;
+}
+
+.cb-sa-panel.show .cb-sa-panel-dialog {
+	transform:none;
+}
+
+.cb-sa-panel .modal-header {
+	border-bottom:1px solid var(--cb-border);
+	background:var(--cb-surface);
+}
+
+.cb-sa-panel-loading {
+	padding:calc(2 * var(--cbx-rem, 1rem));
+	text-align:center;
+	color:var(--cb-text-muted);
+}
+
+[data-bs-theme="dark"] .cb-sa-panel .btn-close,
+[data-bs-theme="dark"] .cb-sa-leave-dialog .btn-close {
+	filter:invert(1) grayscale(100%) brightness(200%);
+}
+
+/* ---- Step parts kept from before: methods, what is missing, accounts, partners, roles, jobs ---- */
 
 /* Payment and shipping methods, purchasing systems, what comes next: cards with a small heading. */
 .view-adminsetupassistant .cb-sa-methods {
@@ -452,21 +1788,25 @@
 .view-adminsetupassistant .cb-sa-assign-fields {
 	display:flex;
 	flex-wrap:wrap;
-	align-items:flex-start;
-	gap:12px 16px;
+	align-items:flex-end;
+	gap:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
 }
 
 .view-adminsetupassistant .cb-sa-assign-field {
-	flex:1 1 220px;
-	min-width:0;
-	max-width:320px;
+	flex:0 1 auto;
+	min-width:calc(9 * var(--cbx-rem, 1rem));
+	max-width:calc(16 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-assign-new {
+	padding-bottom:calc(0.25 * var(--cbx-rem, 1rem));
 }
 
 .cb-content.view-adminsetupassistant .cb-sa-assign-field .form-label {
 	display:block;
-	font-size:13px;
-	margin-bottom:4px;
-	color:var(--cb-text);
+	font-weight:600;
+	margin-bottom:calc(0.25 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-strong);
 }
 
 .view-adminsetupassistant .cb-sa-assign-field .invalid-feedback {
@@ -482,12 +1822,11 @@
 
 .view-adminsetupassistant .cb-sa-manage-groups:hover,
 .view-adminsetupassistant .cb-sa-manage-groups:focus-visible {
-	text-decoration:underline;
+	color:var(--cb-link-hover, var(--cb-link));
 }
 
 .view-adminsetupassistant .cb-sa-assign-action {
-	align-self:flex-start;
-	padding-top:23px;
+	align-self:flex-end;
 }
 
 .view-adminsetupassistant .cb-sa-assign-result ul {
@@ -532,8 +1871,11 @@
 }
 
 /* Fixed shares, so the table fits the step's card instead of scrolling sideways. */
-.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(3) { width:42%; }
-.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(2) { width:24%; }
+/* Account, Registered, Company and country, Website group, Prices: the account gets the room */
+.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(5) { width:26%; }
+.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(4) { width:16%; }
+.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(3) { width:20%; }
+.view-adminsetupassistant .cb-sa-accounts-table th:nth-last-child(2) { width:19%; }
 
 .view-adminsetupassistant .cb-sa-accounts-table td {
 	overflow-wrap:break-word;
@@ -598,7 +1940,7 @@
 
 .view-adminsetupassistant .cb-sa-partner-edit:hover,
 .view-adminsetupassistant .cb-sa-partner-edit:focus-visible {
-	text-decoration:underline;
+	color:var(--cb-link-hover, var(--cb-link));
 }
 
 .view-adminsetupassistant .cb-sa-partner-why {
@@ -617,103 +1959,12 @@
 	padding-left:18px;
 }
 
-/* ---- Features ------------------------------------------------------------------------------ */
-
-.view-adminsetupassistant .cb-sa-features {
-	display:grid;
-	grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
-	gap:10px;
-	margin-bottom:14px;
-}
-
-.view-adminsetupassistant .cb-sa-feature {
-	position:relative;
-	margin:0;
-	padding:12px 14px 12px 40px;
-	border:1px solid var(--cb-border);
-	border-radius:8px;
-	background:var(--cb-surface);
-}
-
-.view-adminsetupassistant .cb-sa-feature:has(.form-check-input:checked) {
-	border-color:var(--cb-primary);
-	background:var(--cb-primary-soft);
-}
-
-.view-adminsetupassistant .cb-sa-feature .form-check-input {
-	position:absolute;
-	left:14px;
-	top:15px;
-	margin:0;
-}
-
-.view-adminsetupassistant .cb-sa-feature .form-check-label {
-	display:block;
-	cursor:pointer;
-}
-
-.view-adminsetupassistant .cb-sa-feature-title {
-	display:block;
-	font-weight:600;
-	color:var(--cb-text-strong);
-}
-
-.view-adminsetupassistant .cb-sa-feature-text {
-	display:block;
-	font-size:13px;
-	color:var(--cb-text-muted);
-}
-
-/* ---- Fields -------------------------------------------------------------------------------- */
-
-/* The Settings form lays fields out in two columns (.cb-field: 50%); a step has one. */
-.cb-content.view-adminsetupassistant .cb-sa-field.cb-field {
-	width:auto;
-}
-
-.view-adminsetupassistant fieldset.cb-sa-features {
-	border:0;
-	padding:0;
-	min-width:0;
-}
-
-.view-adminsetupassistant .cb-sa-field {
-	margin-bottom:18px;
-	max-width:760px;
-}
-
-/* A field shown only for some values of another one (setupAssistant.js: showDependentFields). */
-.cb-content.view-adminsetupassistant .cb-sa-field[hidden] {
-	display:none;
-}
-
-/* The step says it in its own words (ConfigboxViewAdminsetupassistant::$fieldHelps). */
-.view-adminsetupassistant .cb-sa-field--own-help .property-body .cb-field-help {
-	display:none;
-}
-
-.view-adminsetupassistant .cb-sa-field .property-label {
-	font-weight:600;
-	margin-bottom:4px;
-	color:var(--cb-text-strong);
-}
-
-.view-adminsetupassistant .cb-sa-field-help {
-	margin-top:4px;
-	max-width:70ch;
-}
-
-.view-adminsetupassistant .cb-sa-field.has-error .form-control,
-.view-adminsetupassistant .cb-sa-field.has-error .form-select {
-	border-color:var(--cb-danger);
-}
-
 /* ---- Roles (who decides requests, who prices quotes) ------------------------------------------- */
 
 .view-adminsetupassistant fieldset.cb-sa-role {
 	border:0;
 	padding:0;
-	margin:0 0 22px;
+	margin:0;
 	min-width:0;
 	max-width:760px;
 }
@@ -803,7 +2054,7 @@
 
 .view-adminsetupassistant .cb-sa-role-kinds-toggle:hover,
 .view-adminsetupassistant .cb-sa-role-kinds-toggle:focus-visible {
-	text-decoration:underline;
+	color:var(--cb-link-hover, var(--cb-link));
 }
 
 .view-adminsetupassistant .cb-sa-role-kinds-chevron {
@@ -816,38 +2067,56 @@
 	transform:rotate(90deg);
 }
 
-.view-adminsetupassistant .cb-sa-role-kinds-body {
-	padding:8px 0 0 18px;
-	border-left:2px solid var(--cb-border-subtle);
-	margin-left:6px;
-}
-
-.cb-content.view-adminsetupassistant .cb-sa-role-kind .property-label {
-	display:block;
-}
-
-.view-adminsetupassistant .cb-sa-role-kind .form-select {
-	max-width:460px;
-}
-
-/* ---- Starting data note (first step) ------------------------------------------------------- */
-
-/* Below the features: a side note, not the step's question. */
-.view-adminsetupassistant .cb-sa-starting-data {
-	max-width:760px;
-	margin:calc(1 * var(--cbx-rem, 1rem)) 0 0;
-}
-
-.view-adminsetupassistant .cb-sa-starting-data-text {
-	margin:0 0 6px;
-}
-
-.view-adminsetupassistant .cb-sa-starting-data-links {
-	margin:0;
-	padding-left:20px;
-}
-
 /* ---- Scheduled jobs ------------------------------------------------------------------------ */
+
+.view-adminsetupassistant .cb-sa-job-when {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-job-copy {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-job-command {
+	flex:1 1 auto;
+	min-width:0;
+	overflow-wrap:anywhere;
+}
+
+.view-adminsetupassistant .cb-sa-job-copy .cb-sa-copy {
+	flex:none;
+}
+
+/* How to add them (part jobs_howto): a button, the plain words under it */
+.view-adminsetupassistant .cb-sa-jobs-howto-box {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0;
+}
+
+.view-adminsetupassistant .cb-sa-jobs-howto-toggle {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-jobs-howto-chevron {
+	transition:transform 0.15s ease;
+}
+
+.view-adminsetupassistant .cb-sa-jobs-howto-toggle[aria-expanded="true"] .cb-sa-jobs-howto-chevron {
+	transform:rotate(180deg);
+}
+
+.view-adminsetupassistant .cb-sa-jobs-howto {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(1 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+}
 
 .view-adminsetupassistant .cb-sa-jobs {
 	list-style:none;
@@ -883,95 +2152,16 @@
 }
 
 .view-adminsetupassistant .cb-sa-job-line {
-	display:flex;
-	align-items:center;
-	gap:10px;
+	display:block;
 }
 
-.view-adminsetupassistant .cb-sa-job-line code {
-	flex:1;
-	min-width:0;
-	overflow-x:auto;
-	white-space:pre;
-	padding:6px 10px;
-	border-radius:6px;
+.view-adminsetupassistant .cb-sa-job-line .cb-sa-job-command {
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
 	background:var(--cb-surface-2);
 	color:var(--cb-text);
 	border:1px solid var(--cb-border-subtle);
-	font-size:12px;
-}
-
-/* ---- Links, summary ------------------------------------------------------------------------ */
-
-.view-adminsetupassistant .cb-sa-links {
-	list-style:none;
-	display:flex;
-	flex-wrap:wrap;
-	gap:8px;
-	margin:14px 0 0;
-	padding:0;
-}
-
-.view-adminsetupassistant .cb-sa-summary {
-	list-style:none;
-	margin:0;
-	padding:0;
-}
-
-.view-adminsetupassistant .cb-sa-summary > li {
-	padding:8px 0;
-	border-bottom:1px solid var(--cb-border-subtle);
-}
-
-.view-adminsetupassistant .cb-sa-summary > li > .cb-sa-badge {
-	min-width:120px;
-	margin-right:10px;
-}
-
-.view-adminsetupassistant .cb-sa-summary ul {
-	margin:4px 0 0 140px;
-	padding-left:16px;
-	font-size:13px;
-	color:var(--cb-text-muted);
-}
-
-/* ---- Buttons ------------------------------------------------------------------------------- */
-
-.view-adminsetupassistant .cb-sa-error {
-	margin-top:16px;
-}
-
-.view-adminsetupassistant .cb-sa-nav {
-	display:flex;
-	align-items:center;
-	flex-wrap:wrap;
-	gap:10px;
-	margin-top:24px;
-	padding-top:16px;
-	border-top:1px solid var(--cb-border-subtle);
-}
-
-/* "Skip this step": a quiet text button, never underlined. */
-.view-adminsetupassistant .cb-sa-skip,
-.view-adminsetupassistant .cb-sa-skip:hover,
-.view-adminsetupassistant .cb-sa-skip:focus {
-	text-decoration:none;
-}
-
-.view-adminsetupassistant .cb-sa-nav-spacer {
-	flex:1;
-}
-
-.view-adminsetupassistant .cb-sa-busy {
-	display:none;
-}
-
-.view-adminsetupassistant .is-busy .cb-sa-idle {
-	display:none;
-}
-
-.view-adminsetupassistant .is-busy .cb-sa-busy {
-	display:inline;
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
 }
 
 /* The dialogs sit outside the view wrapper: their close cross follows the page's dark scheme. */
@@ -1000,4 +2190,1021 @@
 
 .cb-sa-partner-fix-modal .cb-sa-fix-list > li + li {
 	margin-top:4px;
+}
+
+/* ---- Your country and the law ---------------------------------------------------------------- */
+
+/* The country comes from Your business, with Change. */
+.view-adminsetupassistant .cb-sa-country-from-label {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-country-from-line {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-country-name {
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-strong);
+}
+
+/* Your choice and Built in, folded behind one line. */
+.view-adminsetupassistant .cb-sa-result-fold {
+	padding-inline:0;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-result-fold-hint {
+	font-weight:400;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+/* A feature the law requires, switched off. */
+.view-adminsetupassistant .cb-sa-result-warning {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-warning-text);
+}
+
+/* ---- Licence --------------------------------------------------------------------------------- */
+
+.view-adminsetupassistant .cb-sa-success-note {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-licence-stored {
+	max-width:calc(30 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-licence-stored .property-label {
+	margin-bottom:calc(0.375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-licence-stored-line {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-licence-stored-value {
+	flex:1 1 auto;
+	color:var(--cb-text-muted);
+	background:var(--cb-surface-2, var(--cb-surface));
+}
+
+/* ---- Legal texts: the table and the editor dialog ------------------------------------------ */
+
+.view-adminsetupassistant .cb-sa-legal {
+	margin-bottom:calc(1.5 * var(--cbx-rem, 1rem));
+	padding:calc(1 * var(--cbx-rem, 1rem)) calc(1.125 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+}
+
+.view-adminsetupassistant .cb-sa-legal-heading {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-legal-list {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.view-adminsetupassistant .cb-sa-legal-row {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr) auto;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) 0;
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-legal-name {
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-legal-detail {
+	margin-inline-start:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-legal-page-link {
+	margin-inline-start:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	white-space:nowrap;
+}
+
+.view-adminsetupassistant .cb-sa-legal-page-link .fa {
+	font-size:0.85em;
+}
+
+.view-adminsetupassistant .cb-sa-legal-action {
+	text-align:end;
+}
+
+.view-adminsetupassistant .cb-sa-legal-action .fa {
+	margin-inline-end:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+@media (max-width: 40rem) {
+	.view-adminsetupassistant .cb-sa-legal-row {
+		grid-template-columns:minmax(0, 1fr) auto;
+	}
+	.view-adminsetupassistant .cb-sa-legal-state {
+		grid-row:2;
+	}
+}
+
+.cb-sa-legal-dialog .modal-content {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-tabs {
+	margin-bottom:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-tabs .badge {
+	margin-inline-start:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-grid {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) calc(15 * var(--cbx-rem, 1rem));
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	align-items:start;
+}
+
+@media (max-width: 48rem) {
+	.cb-sa-legal-dialog .cb-sa-legal-grid {
+		grid-template-columns:minmax(0, 1fr);
+	}
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-toolbar {
+	display:flex;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-tool {
+	min-width:calc(2 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-editor {
+	min-height:calc(16 * var(--cbx-rem, 1rem));
+	max-height:calc(26 * var(--cbx-rem, 1rem));
+	overflow:auto;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	background:var(--cb-input-bg, var(--cb-surface));
+	color:var(--cb-text);
+	border:1px solid var(--cb-border-strong, var(--cb-border));
+	border-radius:var(--cb-sa-radius);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-editor:focus {
+	outline:2px solid var(--cb-focus, var(--cb-link));
+	outline-offset:1px;
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-editor h3 {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-editor h3:first-child {
+	margin-top:0;
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-editor mark {
+	background:var(--cb-warning-bg);
+	color:var(--cb-warning-text);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-version,
+.cb-sa-legal-dialog .cb-sa-legal-note {
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-note {
+	margin:0 0 calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-card {
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-card-title {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:calc(0.9375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-template-text {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-insert-list {
+	display:flex;
+	flex-direction:column;
+	align-items:flex-start;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+/* An outlined button in a narrow side column: it keeps its padding and wraps instead of running past its border
+   (the dialog narrows when the assistant panel opens beside it) */
+.cb-sa-legal-dialog .cb-sa-legal-draft {
+	max-width:100%;
+	padding-inline:calc(0.75 * var(--cbx-rem, 1rem));
+	white-space:normal;
+	text-align:start;
+}
+
+.cb-sa-legal-dialog .cb-sa-legal-busy-hide[hidden],
+.cb-sa-legal-dialog .cb-sa-legal-loading[hidden] {
+	display:none;
+}
+
+/* A choice field as radio buttons with hints (step fieldChoices, part field_choices) */
+.view-adminsetupassistant .cb-sa-option {
+	margin-bottom:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-option .form-check-input {
+	float:left;
+	width:1em;
+	height:1em;
+	margin:0.25em 0 0 -1.5em;
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	accent-color:var(--cb-primary);
+}
+
+.view-adminsetupassistant .cb-sa-option-hint {
+	margin-top:0;
+}
+
+/* The legal-text dialog keeps the step's spacing and button colours */
+.cb-sa-legal-dialog .modal-body {
+	padding:calc(1 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-legal-dialog .modal-dialog {
+	margin-top:calc(1.75 * var(--cbx-rem, 1rem));
+}
+
+/* A Yes/No as a switch with its label beside it (step fieldSwitches, part field_switch) */
+.view-adminsetupassistant .cb-sa-switch .form-switch {
+	display:block;
+	padding-inline-start:calc(3 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-switch .form-switch .form-check-input {
+	float:left;
+	width:2em;
+	height:1em;
+	margin:0.25em 0 0 calc(-3 * var(--cbx-rem, 1rem));
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	background-color:var(--cb-input-bg);
+	cursor:pointer;
+}
+
+/* Every switch of the assistant when off - also a setting never stored (NULL), which the parts draw as off: the knob
+   sits on the left in the muted text colour. The theme's own knob is a 25 % grey that, on the input ground, left an
+   empty pill that read as "not decided yet". A gradient, not the theme's SVG, so the token follows light and dark. */
+.view-adminsetupassistant .form-switch .form-check-input:not(:checked) {
+	background-image:radial-gradient(ellipse 18% 36% at 25% 50%, var(--cb-text-muted) 92%, transparent 100%);
+	border-color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-switch .form-switch .form-check-input:checked {
+	background-color:var(--cb-primary);
+	border-color:var(--cb-primary);
+}
+
+.view-adminsetupassistant .cb-sa-switch .cb-sa-switch-label {
+	font-weight:600;
+	color:var(--cb-text-strong);
+	cursor:pointer;
+}
+
+.view-adminsetupassistant .cb-sa-switch .cb-sa-pill-required {
+	margin-inline-start:calc(0.5 * var(--cbx-rem, 1rem));
+	vertical-align:text-bottom;
+}
+
+.view-adminsetupassistant .cb-sa-switch .cb-sa-switch-hint {
+	margin-top:calc(0.125 * var(--cbx-rem, 1rem));
+}
+
+/* The private folders: the warning, and the help that opens under it */
+.view-adminsetupassistant .cb-sa-folders-box {
+	margin-top:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-folders-box .cb-sa-folders {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	border-top:1px solid var(--cb-border);
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-folders-how {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin-inline-start:auto;
+}
+
+.view-adminsetupassistant .cb-sa-folders-how-chevron {
+	transition:transform 0.15s ease;
+}
+
+.view-adminsetupassistant .cb-sa-folders-how[aria-expanded="true"] .cb-sa-folders-how-chevron {
+	transform:rotate(180deg);
+}
+
+.view-adminsetupassistant .cb-sa-folders-help {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(1 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-folders-help-title {
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-folders-code {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-folders-code pre {
+	flex:1 1 auto;
+	margin:0;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	background:var(--cb-input-bg);
+	color:var(--cb-text);
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+	white-space:pre-wrap;
+	font-size:var(--cb-text-sm);
+}
+
+/* Who handles what: one compact row per role (part role) and the people picker (part role_picker) */
+.view-adminsetupassistant .cb-sa-role-row {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) auto;
+	gap:calc(1 * var(--cbx-rem, 1rem));
+	align-items:center;
+	padding:calc(1 * var(--cbx-rem, 1rem)) 0;
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-role-row > .cb-sa-field-error {
+	grid-column:1 / -1;
+}
+
+.view-adminsetupassistant .cb-sa-role-row .cb-sa-role-title {
+	float:none;
+	width:auto;
+	margin:0;
+	padding:0;
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-role-desc {
+	margin:calc(0.125 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-role-holders {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-chip {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	padding:calc(0.125 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem)) calc(0.125 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(1 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text);
+}
+
+.cb-sa-avatar {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	flex:none;
+	width:calc(1.5 * var(--cbx-rem, 1rem));
+	height:calc(1.5 * var(--cbx-rem, 1rem));
+	border-radius:50%;
+	background:var(--cb-info-bg);
+	color:var(--cb-link);
+	font-size:calc(0.6875 * var(--cbx-rem, 1rem));
+	font-weight:700;
+}
+
+.view-adminsetupassistant .cb-sa-role-change .fa {
+	margin-inline-end:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-picker .modal-content {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+}
+
+.cb-sa-picker .cb-sa-option .form-check-input {
+	float:left;
+	width:1em;
+	height:1em;
+	margin:0.25em 0 0 -1.5em;
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	accent-color:var(--cb-primary);
+}
+
+.cb-sa-picker .cb-sa-option-hint {
+	margin-top:0;
+}
+
+.cb-sa-picker .cb-sa-option[hidden] {
+	display:none;
+}
+
+.cb-sa-picker .cb-sa-picker-search-box {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-link);
+	border-radius:var(--cb-sa-radius, calc(0.5 * var(--cbx-rem, 1rem)));
+	background:var(--cb-input-bg);
+}
+
+.cb-sa-picker .cb-sa-picker-search {
+	flex:1 1 auto;
+	border:0;
+	box-shadow:none;
+	background:transparent;
+	padding-inline:0;
+}
+
+/* A row that takes several people: the ones ticked, above the search */
+.cb-sa-picker .cb-sa-picker-chosen {
+	margin-top:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-picker .cb-sa-picker-chosen-label {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+	font-weight:600;
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-picker .cb-sa-picker-chosen-list {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-sa-picker .cb-sa-picker-chosen-chip {
+	padding-inline-end:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-picker .cb-sa-picker-unchoose {
+	width:calc(0.5 * var(--cbx-rem, 1rem));
+	height:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.25 * var(--cbx-rem, 1rem));
+	background-size:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+[data-bs-theme="dark"] .cb-sa-picker .cb-sa-picker-unchoose {
+	filter:invert(1) grayscale(100%) brightness(200%);
+}
+
+.cb-sa-picker .cb-sa-picker-count {
+	flex:none;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-picker .cb-sa-picker-results {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-sa-picker .cb-sa-picker-result {
+	display:flex;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+}
+
+.cb-sa-picker .cb-sa-picker-result .form-check-input {
+	flex:none;
+	width:1em;
+	height:1em;
+	margin:0;
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	accent-color:var(--cb-primary);
+}
+
+.cb-sa-picker .cb-sa-picker-result-label {
+	display:flex;
+	align-items:center;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	cursor:pointer;
+}
+
+.cb-sa-picker .cb-sa-picker-result .cb-sa-avatar {
+	width:calc(2 * var(--cbx-rem, 1rem));
+	height:calc(2 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-picker .cb-sa-picker-email {
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-picker .cb-sa-picker-result-note {
+	display:block;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-picker .cb-sa-picker-empty {
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	color:var(--cb-text-muted);
+}
+
+.cb-sa-picker .cb-sa-picker-note {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 0;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius, calc(0.5 * var(--cbx-rem, 1rem)));
+	background:var(--cb-info-bg);
+	color:var(--cb-text);
+}
+
+/* The dialogs a step opens over itself (people picker, legal texts, address, groups) and the leave dialog sit in the
+ * page, not in the back office's .configbox-modals, so they take the same spacing here */
+.view-adminsetupassistant .cb-sa-step .modal-header,
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-header {
+	padding:calc(1 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-step .modal-title,
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-title {
+	font-weight:500;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-step .modal-body,
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-body {
+	padding:calc(1 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-body > :last-child {
+	margin-bottom:0;
+}
+
+.view-adminsetupassistant .cb-sa-step .modal-footer,
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-footer {
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-step .modal-footer > *,
+.view-adminsetupassistant .cb-sa-leave-dialog .modal-footer > * {
+	margin:0;
+}
+
+/* A role's kinds with people of their own: label left, list right, one line each */
+.view-adminsetupassistant .cb-sa-role-kinds-body {
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+}
+
+/* Who prices requested quotes, as a switch in the quote pricers' row (part role_pricers_mode) */
+.view-adminsetupassistant .cb-sa-role-mode {
+	margin:calc(0.25 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	padding-bottom:0;
+	border:0;
+}
+
+.view-adminsetupassistant .cb-sa-role-mode .form-text {
+	margin:0;
+}
+
+/* A kind of request or a recommendations' group: the same row as a role's, smaller - its name, who holds it, Change */
+.view-adminsetupassistant .cb-sa-role-kind {
+	grid-template-columns:minmax(0, 1fr) auto;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) 0;
+}
+
+.view-adminsetupassistant .cb-sa-role-kind .cb-sa-role-main {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.25 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-role-row.cb-sa-role-kind .cb-sa-role-title {
+	min-width:calc(11 * var(--cbx-rem, 1rem));
+	font-weight:400;
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-role-kind:last-child {
+	border-bottom:0;
+}
+
+.view-adminsetupassistant .cb-sa-role-kind > .cb-sa-field-error {
+	grid-column:1 / -1;
+}
+
+.view-adminsetupassistant .cb-sa-picker .cb-sa-picker-search,
+.view-adminsetupassistant .cb-sa-picker .cb-sa-picker-search:focus {
+	border:0;
+	outline:0;
+	box-shadow:none;
+	background:transparent;
+}
+
+.view-adminsetupassistant .cb-sa-picker .cb-sa-picker-search-box:focus-within {
+	box-shadow:var(--cb-focus-ring);
+}
+
+/* A step dialog's rows: what a field is for on the left, the field on the right (groups_dialog) */
+.view-adminsetupassistant .cb-sa-dialog-row {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
+	gap:calc(0.25 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	align-items:center;
+	margin-bottom:calc(0.625 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-dialog-row .form-label {
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-dialog-row .cb-sa-field-error {
+	grid-column:2;
+}
+
+.view-adminsetupassistant .cb-sa-dialog .cb-sa-dialog-field {
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-dialog fieldset.cb-sa-dialog-field {
+	border:0;
+	padding:0;
+	min-width:0;
+}
+
+.view-adminsetupassistant .cb-sa-dialog legend.form-label {
+	float:none;
+	width:auto;
+	padding:0;
+	font-size:inherit;
+	font-weight:600;
+	margin-bottom:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-dialog .form-label {
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-dialog .has-error .form-label {
+	color:var(--cb-danger-text);
+}
+
+.view-adminsetupassistant .cb-sa-dialog .has-error .form-control {
+	border-color:var(--cb-danger);
+}
+
+.view-adminsetupassistant .cb-sa-dialog .cb-sa-option .form-check-input {
+	float:left;
+	width:1em;
+	height:1em;
+	margin:0.25em 0 0 -1.5em;
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	accent-color:var(--cb-primary);
+}
+
+.view-adminsetupassistant .cb-sa-unit-input {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-unit-input .form-control {
+	max-width:calc(6 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-unit {
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-accounts-table .cb-sa-account-last-visit {
+	display:block;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+/* The prices column reads like the website group column beside it */
+.view-adminsetupassistant .cb-sa-accounts-table .cb-sa-account-customer-group {
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-groups + .cb-sa-accounts {
+	margin-top:calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* Sales partners: the switches span both columns; the partners who cannot order (part partners_fix) */
+.view-adminsetupassistant .cb-sa-fields--columns > .cb-sa-switch {
+	grid-column:1 / -1;
+}
+
+.view-adminsetupassistant .cb-sa-partners-fix {
+	margin-top:calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-partners-fix-title {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.view-adminsetupassistant .cb-sa-partners-fix-text {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-partners-fix .cb-sa-partner-edit {
+	padding:0;
+	vertical-align:baseline;
+	color:var(--cb-link);
+}
+
+.cb-sa-partner-fix-dialog {
+	--bs-modal-width:calc(38 * var(--cbx-rem, 1rem));
+}
+
+/* The step's dialogs: Joomla's modal button rule paints from Bootstrap's own --bs-btn-* (its blue), so the primary
+ * button takes the back office's colours through them */
+.view-adminsetupassistant .modal .btn-primary {
+	--bs-btn-color:var(--cb-primary-contrast);
+	--bs-btn-bg:var(--cb-primary);
+	--bs-btn-border-color:var(--cb-primary-border);
+	--bs-btn-hover-color:var(--cb-primary-contrast);
+	--bs-btn-hover-bg:var(--cb-primary-hover);
+	--bs-btn-hover-border-color:var(--cb-primary-hover-border);
+	--bs-btn-disabled-color:var(--cb-primary-contrast);
+	--bs-btn-disabled-bg:var(--cb-primary);
+	--bs-btn-disabled-border-color:var(--cb-primary-border);
+}
+
+.view-adminsetupassistant .cb-sa-dialog .has-error .form-control,
+.view-adminsetupassistant .cb-sa-dialog .has-error .form-control:focus {
+	border-color:var(--cb-danger);
+}
+
+/* Placeholders as large as what is typed, and plainly not a value */
+.view-adminsetupassistant .form-control::placeholder {
+	font-style:normal;
+	font-size:inherit;
+	color:var(--cb-text-muted);
+	opacity:0.75;
+}
+
+/* An AI provider's key (part field_key) */
+.view-adminsetupassistant .cb-sa-key-stored,
+.view-adminsetupassistant .cb-sa-key-entry {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	max-width:calc(34 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-key-stored-text {
+	flex:1 1 auto;
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-radius-control);
+	background:var(--cb-surface-2);
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-key-stored-text .fa {
+	margin-inline-end:calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-key-entry .form-control {
+	flex:1 1 auto;
+}
+
+.view-adminsetupassistant .cb-sa-key-entry .btn {
+	flex:none;
+}
+
+.view-adminsetupassistant .cb-sa-key.has-error .form-control {
+	border-color:var(--cb-danger);
+}
+
+.view-adminsetupassistant .cb-sa-key-result {
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cb-text-sm);
+}
+
+.view-adminsetupassistant .cb-sa-key-result:empty {
+	display:none;
+}
+
+.view-adminsetupassistant .cb-sa-key-result.is-ok {
+	color:var(--cb-success-text);
+}
+
+.view-adminsetupassistant .cb-sa-key-result.is-refused {
+	color:var(--cb-danger-text);
+}
+
+.view-adminsetupassistant .cb-sa-key-note,
+.view-adminsetupassistant .cb-sa-key-get {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+/* Customers' AI agents: one table (part agents_table) */
+.view-adminsetupassistant .cb-sa-agents {
+	margin-bottom:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-agents-table {
+	--bs-table-bg:transparent;
+	--bs-table-color:var(--cb-text);
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-agents-table th,
+.view-adminsetupassistant .cb-sa-agents-table td {
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+	vertical-align:middle;
+}
+
+.view-adminsetupassistant .cb-sa-agents-table thead th {
+	font-size:var(--cb-text-sm);
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-agents-table tbody th {
+	font-weight:400;
+}
+
+.view-adminsetupassistant .cb-sa-agents-table .cb-sa-agents-mode {
+	text-align:center;
+	width:calc(8 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-agents-table .form-check-input {
+	float:none;
+	margin:0;
+	width:1em;
+	height:1em;
+	border:var(--bs-border-width) solid var(--cb-border-strong);
+	accent-color:var(--cb-primary);
+}
+
+.view-adminsetupassistant .cb-sa-agents-row.has-error th {
+	color:var(--cb-danger-text);
+}
+
+/* Purchasing systems (parts procurement, procurement_dialog) */
+.view-adminsetupassistant .cb-sa-punchout > .btn {
+	margin-bottom:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-punchout-list {
+	margin:0 0 calc(1 * var(--cbx-rem, 1rem));
+	padding:0;
+	list-style:none;
+}
+
+.view-adminsetupassistant .cb-sa-punchout-list li {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:baseline;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-punchout-list .fa {
+	color:var(--cb-success);
+}
+
+.view-adminsetupassistant .cb-sa-punchout-detail {
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-punchout-endpoints {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.view-adminsetupassistant .cb-sa-punchout-endpoint {
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-punchout-endpoint .form-label {
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-copy-row {
+	display:flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-copy-row .form-control {
+	flex:1 1 auto;
+	background:var(--cb-surface-2);
+}
+
+.view-adminsetupassistant .cb-sa-copy-row .btn {
+	flex:none;
+}
+
+.view-adminsetupassistant .cb-sa-mono {
+	font-family:var(--bs-font-monospace);
+	font-size:var(--cb-text-sm);
+}
+
+/* What fixes a missing thing ("Fill it in", "Write them", a panel's fix): a small button on a line of its own,
+   so it reads as an action on this page, not as a link away */
+.view-adminsetupassistant .cb-sa-open-action {
+	display:flex;
+	width:fit-content;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
 }

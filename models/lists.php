@@ -156,6 +156,60 @@ class ConfigboxModelLists extends KenedoModel {
 			'positionForm'=>70000,
 		);
 
+		$propDefs['tracking_start'] = array(
+			'name'=>'tracking_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('TRACKING_SETTINGS_GROUP', 'Conversion tracking'),
+			'notes'=>KText::_('TRACKING_LIST_NOTES', 'How this list appears in your reports. These stay as they are when you change the title.'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>81000,
+		);
+
+		$propDefs['tracking_list_id'] = array(
+			'name'=>'tracking_list_id', 'dataType'=>'varchar(50)', 'nullable'=>true,
+			// A copy starts without one (copy())
+			'unique'=>true, 'maxLength'=>50,
+			'label'=>KText::_('TRACKING_LIST_ID_LABEL', 'Tracking ID'),
+			'tooltip'=>KText::_('TRACKING_LIST_ID_TOOLTIP', 'The list\'s ID in your reports. Up to 50 letters, digits, dashes and underscores. Leave it empty to get one made from the title.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>82000,
+			'apiTitle'=>'Tracking ID',
+			'apiDescription'=>'`item_list_id` in GA4. Generated from the title when empty.',
+		);
+
+		$propDefs['tracking_list_name'] = array(
+			'name'=>'tracking_list_name', 'dataType'=>'varchar(100)', 'nullable'=>true, 'maxLength'=>100,
+			'label'=>KText::_('TRACKING_LIST_NAME_LABEL', 'Tracking name'),
+			'tooltip'=>KText::_('TRACKING_LIST_NAME_TOOLTIP', 'The name in your reports. It does not change with the title.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>83000,
+			'apiTitle'=>'Tracking name',
+			'apiDescription'=>'`item_list_name` in GA4.',
+		);
+
+		$propDefs['tracking_category'] = array(
+			'name'=>'tracking_category', 'dataType'=>'varchar(500)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_CATEGORY_LABEL', 'Category'),
+			'tooltip'=>KText::_('TRACKING_CATEGORY_TOOLTIP', 'For products of this list that have no category of their own, for example Furniture > Tables.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>84000,
+			'apiTitle'=>'Tracking category',
+			'apiDescription'=>'Category path for products without one of their own.',
+		);
+
+		$propDefs['tracking_end'] = array(
+			'name'=>'tracking_end',
+			'type'=>'groupend',
+			'positionForm'=>89000,
+		);
+
 		$propDefs['assignments_group'] = array(
 			'name'=>'assignments_group',
 			'type'=>'groupstart',
@@ -250,6 +304,12 @@ class ConfigboxModelLists extends KenedoModel {
 
 	function prepareForStorage($data) {
 
+		foreach (array('tracking_list_id', 'tracking_list_name', 'tracking_category') as $identifier) {
+			if (property_exists($data, $identifier) && trim((string) $data->$identifier) === '') {
+				$data->$identifier = null;
+			}
+		}
+
 		if ($this->hasUrlSegments()) {
 
 			$typedTags = ConfigboxUrlSegmentHelper::getTypedLanguageTags($data);
@@ -274,6 +334,42 @@ class ConfigboxModelLists extends KenedoModel {
 		}
 
 		return parent::store($data);
+	}
+
+	function validateData($data, $context = '') {
+
+		$response = parent::validateData($data, $context);
+		if ($response === false) {
+			return false;
+		}
+
+		$failure = null;
+		foreach (ConfigboxTrackingIdentifiers::getIssues($data) as $field => $message) {
+			$issue = $this->refuse($field, $message);
+			if ($failure === null) {
+				$failure = $issue;
+			}
+			else {
+				$failure->absorb($issue);
+			}
+		}
+		if ($failure !== null) {
+			throw $failure;
+		}
+
+		return true;
+	}
+
+	function afterStore($id, $wasInsert) {
+		ConfigboxTrackingIdentifiers::fillEmpty('list', (int) $id);
+		return parent::afterStore($id, $wasInsert);
+	}
+
+	/** A copy is another list: it gets a Tracking ID and name from its own title when it is first saved. */
+	function copy($data) {
+		$data = clone $data;
+		$data->tracking_list_id = $data->tracking_list_name = null;
+		return parent::copy($data);
 	}
 
 	/**

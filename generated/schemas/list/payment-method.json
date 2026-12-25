@@ -1,0 +1,98 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/payment-method.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a payment-method list (GET /v1/payment-method) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "connector_name": {
+            "default": "",
+            "description": "Legacy connector — Choose from one of the installed payment classes. After saving you will see additional specific settings at the bottom of the form.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "provider": {
+                    "in": [
+                        ""
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(100) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "provider": {
+            "default": "",
+            "description": "Payment provider — Registry key of the new-style payment provider this method is bound to (the discovered providers, e.g. stripe or demopay), or empty for legacy connector methods. A method must not carry both a provider and a connector_name.",
+            "enum": [
+                "",
+                "adyen",
+                "authorizenet",
+                "demopay",
+                "klarna",
+                "mollie",
+                "nexi",
+                "paypal",
+                "payu",
+                "postfinance",
+                "saferpay",
+                "square",
+                "stripe",
+                "swissqrbill",
+                "trustly"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Name — The payment option as customers read it at checkout.",
+            "type": "string",
+            "x-configbox-langtype": 46,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "connector_name",
+        "id",
+        "ordering",
+        "provider",
+        "published",
+        "title"
+    ],
+    "title": "payment-method list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment-method",
+        "primaryKey": "id"
+    }
+}

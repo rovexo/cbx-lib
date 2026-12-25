@@ -56,6 +56,10 @@ have not tried it yet, **Try free for 4 weeks**. Its settings groups are replace
 says the same. In the setup assistant the feature shows the tag **Not in your licence** instead of
 a checkbox.
 
+Before a licence key is entered, or before it was checked for the first time, the same places say
+**Needs a licence** instead: nothing says yet what your licence holds. Orders work without a licence;
+only the add-ons wait for it.
+
 Your shop's visitors never see any of this: for them the feature is simply not there, as if you had
 switched it off.
 

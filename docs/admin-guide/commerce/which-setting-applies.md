@@ -75,8 +75,7 @@ under the field what is in effect - including when the company's customer group 
 
 **Prices on request close the cart, not the quote.** A sales partner whose quotes end up with *Manual
 pricing* - by any of the places above - cannot order straight from the cart, whatever its *May
-place orders* says: the configurator offers no *Add to cart* - also while Commerce is on trial with the
-classic cart buttons on, which offer neither their checkout nor saving such a cart -, the product page says
+place orders* says: the configurator offers no *Add to cart*, the product page says
 *Ask for a quote as shown*, and a checkout or an AI agent's order
 from the cart is refused with *Your prices come with a quote, so this cart cannot be ordered directly. Request a
 quote – once the store has released its prices, you can accept it.* It requests a quote, you release the prices, and it accepts the quote

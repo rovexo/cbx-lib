@@ -57,6 +57,8 @@ $lastUsed = function($factor) {
 	<div class="cb-notice cb-notice-danger cb-account-security-error" role="alert" hidden></div>
 
 	<?php // ------------------------------------------------------------------------------ overview ?>
+	<?php // Without an authenticator app or passkeys on this platform: password and "Your data" only ?>
+	<?php if ($this->securityAvailable) { ?>
 	<section class="cb-card c2p-card cb-account-security-overview">
 		<div class="cb-account-security-state">
 			<?php if ($isProtected) { ?>
@@ -68,6 +70,7 @@ $lastUsed = function($factor) {
 			<?php } ?>
 		</div>
 	</section>
+	<?php } ?>
 
 	<?php // ---------------------------------------------------------------------- authenticator app ?>
 	<?php if ($this->supportsSecondFactor) { ?>
@@ -248,6 +251,11 @@ $lastUsed = function($factor) {
 		<?php } ?>
 	</section>
 
+	<?php // ------------------------------------------------------------------------------- your data (GDPR) ?>
+	<?php $this->renderView('yourdata'); ?>
+
+	<?php if ($this->securityAvailable) { ?>
 	<p class="c2p-muted cb-account-security-lost"><?php echo KText::_('ACCOUNT_SECURITY_LOST_ACCESS', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account, and you set it up again.');?></p>
+	<?php } ?>
 
 </div>

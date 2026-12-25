@@ -20,11 +20,11 @@ in wp-admin; a customer who signs in there lands in the shop.
 
 Open **Settings**, unfold **Customer sign-in** and pick the **Sign-in page**. Press **Save**.
 
-![Settings > Customer sign-in](./img/settings-sign-in.jpeg)
+![Settings > Customer sign-in](./img/settings-sign-in.webp)
 
 ## ConfigBox's sign-in page
 
-![ConfigBox's sign-in page](./img/sign-in-page.jpeg)
+![ConfigBox's sign-in page](./img/sign-in-page.webp)
 
 - Customers sign in with their **e-mail address**. Accounts made through the store use the address
   as username; an older website account whose username differs gets in with that username too,

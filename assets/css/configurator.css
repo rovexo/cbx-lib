@@ -130,6 +130,11 @@
 		object-fit: contain;
 	}
 
+	.cb-content .cb-layout-wide-tablet > .cb-configurator-visual .cb-visualization-model {
+		height: clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem)));
+		aspect-ratio: auto;
+	}
+
 	.cb-content .cb-layout-wide-tablet > .cb-configurator-main .cb-page-nav {
 		justify-content: flex-start;
 	}
@@ -153,6 +158,11 @@
 		margin: 0 auto;
 		border-radius: var(--cb-radius-panel);
 		object-fit: contain;
+	}
+
+	.cb-content .cb-layout-wide-desktop > .cb-configurator-visual .cb-visualization-model {
+		height: clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem)));
+		aspect-ratio: auto;
 	}
 
 	/* The questions across the page: Back and Next stay with them at the start of the line, as the
@@ -448,6 +458,96 @@
 
 .cb-content .question-description > :last-child {
 	margin-bottom: 0;
+}
+
+/* A text with calculated values (question_calculatedinfo): the paper of the overview, without a border,
+ * so that it does not read as a tile to press. The store writes the text: paragraphs, lists, tables. */
+.cb-content .cb-question-info {
+	padding: calc(1.25 * var(--cbx-rem, 1rem)) var(--cb-gap-xl);
+	border-radius: var(--cb-radius-panel);
+	background: var(--cb-surface);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-md);
+	line-height: 1.5;
+	overflow-wrap: break-word;
+}
+
+/* No error slot (validation_feedback.php) follows this one: its line and gap are added here, so the next
+ * question is as far away as after any other */
+.cb-content .question.type-calculatedinfo {
+	padding-bottom: calc(var(--cb-gap-xs) + 1.4 * var(--cb-text-sm));
+}
+
+.cb-content .cb-question-info:empty {
+	display: none;
+}
+
+.cb-content .cb-question-info :where(p, ul, ol, table) {
+	margin: 0 0 var(--cb-gap-xs);
+}
+
+.cb-content .cb-question-info > :last-child {
+	margin-bottom: 0;
+}
+
+.cb-content .cb-question-info :where(h1, h2, h3, h4, h5, h6, strong, b) {
+	color: var(--cb-text);
+}
+
+.cb-content .cb-question-info .cb-display-value {
+	color: var(--cb-text);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Values being worked out again: they stay in place, dimmed, until the new ones arrive */
+.cb-content .cb-question-info[aria-busy="true"] .cb-display-value {
+	opacity: .5;
+	transition: opacity .15s ease-in;
+}
+
+/* A table: labels on the left, values lined up on the right, as in the overview */
+.cb-content .cb-question-info table {
+	width: 100%;
+	border: 0;
+	border-collapse: collapse;
+}
+
+.cb-content .cb-question-info :is(th, td) {
+	padding: calc(0.4375 * var(--cbx-rem, 1rem)) 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-weight: 400;
+	text-align: left;
+	vertical-align: baseline;
+}
+
+.cb-content .cb-question-info :is(th, td) + td {
+	padding-left: var(--cb-gap-lg);
+	color: var(--cb-text);
+	text-align: right;
+}
+
+.cb-content .cb-question-info tr:first-child > * {
+	padding-top: 0;
+}
+
+.cb-content .cb-question-info tr:last-child > * {
+	padding-bottom: 0;
+}
+
+/* Switched off by its rule and greyed out: dashed and flat, like a tile */
+.cb-content .question.non-applying-question.grey-out-non-applying .cb-question-info {
+	background: none;
+	box-shadow: none;
+	outline: var(--cb-line-width) dashed var(--cb-border);
+	outline-offset: calc(-1 * var(--cb-line-width));
+}
+
+.cb-content .question.non-applying-question.grey-out-non-applying .cb-question-info .cb-display-value {
+	color: inherit;
+	font-weight: 400;
 }
 
 .cb-content .question-decoration {
@@ -1550,6 +1650,106 @@
 	max-width: none;
 }
 
+/* ---- Visualization (generated image or 3D model, configbox/visualization) ---------------------- */
+
+.cb-content .cb-visualization {
+	position: relative;
+}
+
+.cb-content .cb-visualization-image {
+	display: block;
+	width: 100%;
+}
+
+.cb-content .cb-visualization-image[hidden] {
+	display: none;
+}
+
+/* The viewer has no size of its own; its loading bar is left out, .cb-visualization-busy says that something is coming */
+.cb-content .cb-visualization-model {
+	--progress-bar-height: 0px;
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+}
+
+/* Beside the questions, a generated image is there to watch while choosing: it is no higher than a part of the screen
+ * and stays in view itself, while the overview below it scrolls away behind it. (A sticky area with both in it would
+ * hardly stay: it is often as long as the questions.) The space around it is the page's ground, so nothing shows
+ * between it and the host's header. Another height: --cb-visualization-height. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+	.cb-content .cb-layout-tablet-split:not(.cb-layout-tablet-flat) > .cb-layout-sticky:has(.cb-visualization) {
+		position: static;
+		align-self: stretch;
+	}
+
+	.cb-content .cb-layout-tablet-split:not(.cb-layout-tablet-flat) > .cb-layout-sticky > .cb-layout-block:has(.cb-visualization) {
+		position: sticky;
+		top: calc(var(--cb-sticky-at) - var(--cb-gap-lg));
+		z-index: 1;
+		margin: calc(-1 * var(--cb-gap-lg)) 0;
+		padding-top: var(--cb-gap-lg);
+		padding-bottom: var(--cb-gap-lg);
+		background: var(--cb-ground);
+	}
+
+	.cb-content .cb-layout-tablet-split .cb-visualization-image,
+	.cb-content .cb-layout-tablet-split .cb-visualization-model {
+		height: var(--cb-visualization-height, clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem))));
+		aspect-ratio: auto;
+		object-fit: contain;
+	}
+}
+
+@media (min-width: 992px) {
+	.cb-content .cb-layout-desktop-split > .cb-layout-sticky:has(.cb-visualization) {
+		position: static;
+		align-self: stretch;
+	}
+
+	.cb-content .cb-layout-desktop-split > .cb-layout-sticky > .cb-layout-block:has(.cb-visualization) {
+		position: sticky;
+		top: calc(var(--cb-sticky-at) - var(--cb-gap-lg));
+		z-index: 1;
+		margin: calc(-1 * var(--cb-gap-lg)) 0;
+		padding-top: var(--cb-gap-lg);
+		padding-bottom: var(--cb-gap-lg);
+		background: var(--cb-ground);
+	}
+
+	.cb-content .cb-layout-desktop-split .cb-visualization-image,
+	.cb-content .cb-layout-desktop-split .cb-visualization-model {
+		height: var(--cb-visualization-height, clamp(calc(15 * var(--cbx-rem, 1rem)), 40vh, calc(26.25 * var(--cbx-rem, 1rem))));
+		aspect-ratio: auto;
+		object-fit: contain;
+	}
+}
+
+.cb-content .cb-visualization-status {
+	position: absolute;
+	bottom: var(--cb-gap-md);
+	left: var(--cb-gap-md);
+	right: var(--cb-gap-md);
+	pointer-events: none;
+}
+
+.cb-content .cb-visualization-busy,
+.cb-content .cb-visualization-note {
+	display: inline-block;
+	padding: calc(.25 * var(--cbx-rem, 1rem)) calc(.625 * var(--cbx-rem, 1rem));
+	color: var(--cb-text, #222);
+	font-size: calc(.8125 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface, #fff);
+	border-radius: var(--cb-radius-panel);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
+}
+
+.cb-content .cb-visualization-busy[hidden],
+.cb-content .cb-visualization-note[hidden] {
+	display: none;
+}
+
 /* ---- Selections overview ---------------------------------------------------------------------- */
 
 .cb-content .cb-summary-head {
@@ -1622,6 +1822,134 @@
 
 .cb-content .cb-configurator-summary .cb-prices-on-request {
 	margin-top: var(--cb-gap-lg);
+}
+
+/* ---- "Share this configuration" (configurationlinks.php) and the note of an opened link ---------- */
+
+.cb-content .cb-configuration-links {
+	container: cb-configuration-links / inline-size;
+	margin-top: var(--cb-gap-lg);
+}
+
+.cb-content .cb-configurator-summary .cb-configuration-links {
+	padding-top: var(--cb-gap-lg);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .cb-configuration-links-title {
+	margin: 0 0 var(--cb-gap-2xs);
+	font-size: calc(1.0625 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-configuration-links-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-md);
+}
+
+/* The labels share one place, so the button keeps its size when it turns busy or says "Link copied" */
+.cb-content .cb-configuration-links-button {
+	display: inline-grid;
+	place-items: center;
+}
+
+.cb-content .cb-configuration-links-button > .cb-btn-label-idle,
+.cb-content .cb-configuration-links-button > .cb-btn-label-copied {
+	display: inline-flex;
+	grid-area: 1 / 1;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cb-configuration-links-button > .cb-btn-label-copied,
+.cb-content .cb-configuration-links-button.is-copied > .cb-btn-label-idle {
+	visibility: hidden;
+}
+
+.cb-content .cb-configuration-links-button.is-copied > .cb-btn-label-copied {
+	visibility: visible;
+}
+
+.cb-content .cb-configuration-links-button.is-copied {
+	border-color: var(--cb-primary);
+	color: var(--cb-primary);
+}
+
+@container cb-configuration-links (max-width: 22rem) {
+	.cb-content .cb-configuration-links-button {
+		flex: 1 1 100%;
+	}
+}
+
+.cb-content .cb-configuration-links-status {
+	margin: var(--cb-gap-sm) 0 0;
+}
+
+.cb-content .cb-configuration-links-status:empty {
+	display: none;
+}
+
+.cb-content .cb-configuration-links-status.is-error {
+	color: var(--cb-danger);
+}
+
+/* For screen readers only */
+.cb-content .cb-configuration-links-announcement {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.cb-content .cb-configuration-link-notice {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-sm);
+	margin-bottom: var(--cb-gap-lg);
+	padding-right: var(--cb-gap-xs);
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-primary);
+	background: var(--cb-surface);
+}
+
+.cb-content .cb-configuration-link-notice:empty {
+	display: none;
+}
+
+.cb-content .cb-configuration-link-notice > .cb-icon {
+	flex: none;
+	color: var(--cb-primary);
+}
+
+.cb-content .cb-configuration-link-notice-body {
+	flex: 1;
+	min-width: 0;
+}
+
+.cb-content .cb-configuration-link-notice-body p,
+.cb-content .cb-configuration-link-notice-body ul {
+	margin: var(--cb-gap-2xs) 0 0;
+}
+
+.cb-content .cb-configuration-link-notice-body ul {
+	padding-left: 1.25rem;
+	list-style: disc;
+}
+
+.cb-content .cb-configuration-link-notice-body .cb-link {
+	padding-block: var(--cb-gap-2xs);
+	text-align: left;
+}
+
+.cb-content .cb-configuration-link-notice-body li {
+	padding-block: var(--cb-gap-2xs);
+}
+
+/* The round button is taller than the note's first line */
+.cb-content .cb-configuration-link-notice > .cb-icon-btn {
+	margin-block: calc(var(--cb-gap-xs) * -1);
 }
 
 /* A narrow overview (a tablet's side column, a small phone) - by its own width, so in any layout:

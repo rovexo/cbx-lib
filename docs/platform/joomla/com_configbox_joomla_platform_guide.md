@@ -194,6 +194,14 @@ included — is shown in Joomla's sidebar under **Components › CBX**, instead 
 own beside the content. The sidebar is wider on CBX screens to make room for the tree. The current
 screen is highlighted and its group is open on load.
 
+On a CBX screen the **CBX** entry is one of Atum's parent entries, built in the browser with the markup
+`mod_menu` writes for a component with a submenu (`li.parent.mm-active`, `a.has-arrow`,
+`ul.mm-collapse.collapse-level-2.mm-show`), before Joomla's deferred `admin-menu.js` sets up MetisMenu. So it
+has Atum's arrow and folds like Banners or Contacts; the CBX menu goes into that list once MetisMenu is
+done, so its own groups are not taken for submenus. The script is in `views/admin/tmpl/default.php`, which a
+store can override like any view template. No `#__menu` rows are involved: the menu stays the one built
+from `ConfigboxAdminMenuHelper::getMenuSections()` (permissions, licence, customization). Pinned by journey J01.
+
 | | |
 |---|---|
 | Switch | **System › Plugins › System - ConfigBox › ConfigBox menu in the admin sidebar** (plugin parameter `admin_sidebar_menu`) |

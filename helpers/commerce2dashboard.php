@@ -78,6 +78,23 @@ class ConfigboxCommerce2Dashboard {
 		return !empty($group->b2b_mode);
 	}
 
+	/** @var object|null getPanelOnce()'s panel */
+	protected static $panelOnce = null;
+
+	/**
+	 * getPanel(), worked out once per request - the dashboard's queue, its figures and the Commerce panel read the same.
+	 *
+	 * @return object
+	 */
+	public static function getPanelOnce() {
+
+		if (self::$panelOnce === null) {
+			self::$panelOnce = self::getPanel();
+		}
+
+		return self::$panelOnce;
+	}
+
 	/**
 	 * Everything the panel shows, for the current user.
 	 *

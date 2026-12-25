@@ -1,0 +1,131 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/read/eu-vat-rate.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Shape of one eu-vat-rate record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
+    "patternProperties": [],
+    "properties": {
+        "category": {
+            "description": "Rate category — Which of the country's rates: `standard`, `reduced`, `reduced_low` (the lower of two reduced rates), `super_reduced`, `zero` or `parking`. Tax classes name one (their EU rate category).",
+            "enum": [
+                "parking",
+                "reduced",
+                "reduced_low",
+                "standard",
+                "super_reduced",
+                "zero"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "country_code": {
+            "description": "Country — The member state, as its ISO 3166 code (GR for Greece).",
+            "enum": [
+                "AT",
+                "BE",
+                "BG",
+                "CY",
+                "CZ",
+                "DE",
+                "DK",
+                "EE",
+                "ES",
+                "FI",
+                "FR",
+                "GR",
+                "HR",
+                "HU",
+                "IE",
+                "IT",
+                "LT",
+                "LU",
+                "LV",
+                "MT",
+                "NL",
+                "PL",
+                "PT",
+                "RO",
+                "SE",
+                "SI",
+                "SK"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_seed": {
+            "default": "0",
+            "description": "Supplied with ConfigBox — Whether updates keep the row up to date (true) or the store changed it (false). Writing a row makes it the store's.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "note": {
+            "description": "Note — What the rate applies to (basic foods, a region of its own ...).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "rate": {
+            "description": "Rate — The rate in percent.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "source": {
+            "description": "Source — Where the rate comes from, with the day it was read.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "valid_from": {
+            "description": "Valid from — The day (Y-m-d) the rate takes effect; the latest row on or before a day is the rate of that day.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "required": [
+        "category",
+        "country_code",
+        "id",
+        "is_seed",
+        "note",
+        "rate",
+        "source",
+        "valid_from"
+    ],
+    "title": "eu-vat-rate",
+    "type": "object",
+    "x-configbox": {
+        "entity": "eu-vat-rate",
+        "origin": "stock",
+        "primaryKey": "id"
+    }
+}

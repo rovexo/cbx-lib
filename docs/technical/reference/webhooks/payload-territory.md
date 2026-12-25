@@ -2,14 +2,16 @@
 
 # Webhook payload: `territory`
 
-What `resource` holds in the events about a territory - as `GET /v1/commerce/territories/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a territory - as `GET /cbx-api/v1/commerce/territories/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 Where a sales partner sells: a country, or one region of it. Two partners may hold the same territory.
 
-Events that carry it:
+## Events that carry it
 
-- [`territory.assigned`](territories.md#territory-assigned) - A sales partner got a territory
-- [`territory.unassigned`](territories.md#territory-unassigned) - A territory was taken from a sales partner
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`territory.assigned`](territories.md#territory-assigned) | A sales partner got a territory | - | - |
+| [`territory.unassigned`](territories.md#territory-unassigned) | A territory was taken from a sales partner | - | `before` |
 
 ## Fields
 
@@ -24,24 +26,24 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`territory.assigned`](territories.md#territory-assigned), with made-up but consistent values:
 
 ```json
 {
     "event": "territory.assigned",
-    "id": "territory.assigned:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "territory.assigned:64:assigned",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "territory",
-    "resourceId": 42,
+    "resourceId": 64,
     "resource": {
-        "id": 42,
-        "salesPartnerId": 42,
-        "countryCode": "countryCode",
-        "regionCode": "regionCode",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 64,
+        "salesPartnerId": 33,
+        "countryCode": "AT",
+        "regionCode": "AT-3",
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```

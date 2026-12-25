@@ -62,6 +62,11 @@ class ConfigboxControllerOauth extends KenedoController {
 		$this->sendJson(ConfigboxOauthHelper::buildPrMetadata());
 	}
 
+	/** The same for the back office, where Claude looks before anybody signs in: /.well-known/oauth-protected-resource/cbx-api/backoffice/mcp */
+	public function backOfficePrMetadata() {
+		$this->sendJson(ConfigboxAssistantApp::getMetadata());
+	}
+
 	// ------------------------------------------------------------------------------------------------
 	// authorize (GET, browser)
 	// ------------------------------------------------------------------------------------------------
@@ -148,6 +153,11 @@ class ConfigboxControllerOauth extends KenedoController {
 
 		if ($result === ConfigboxLoginHelper::SIGNIN_LIMITED) {
 			$this->renderLogin($requestId, $request, KText::_('LOGIN_TOO_MANY_ATTEMPTS', 'Too many sign-in attempts. Please wait a few minutes and try again.'));
+			return;
+		}
+
+		if ($result === ConfigboxLoginHelper::SIGNIN_LOCKED) {
+			$this->renderLogin($requestId, $request, ConfigboxSignInLockout::getLockedMessage());
 			return;
 		}
 
@@ -294,6 +304,19 @@ class ConfigboxControllerOauth extends KenedoController {
 			$this->redirectError($redirectUri, 'invalid_request', 'PKCE with code_challenge_method=S256 is required.', $state);
 			return null;
 		}
+
+		// An administrator's own app for the back office: the back office signs them in and asks (ConfigboxAssistantApp).
+		if (ConfigboxAssistantApp::isResource($resource)) {
+			$this->continueInBackOffice(array(
+				'client_id'      => $clientId,
+				'client_name'    => ConfigboxOauthHelper::sanitiseClientName($client->client_name),
+				'redirect_uri'   => $redirectUri,
+				'code_challenge' => $challenge,
+				'state'          => $state,
+			));
+			return null;
+		}
+
 		if (!ConfigboxOauthHelper::validateResource($resource)) {
 			$this->redirectError($redirectUri, 'invalid_target', 'The resource must be this store\'s MCP endpoint: '.ConfigboxOauthHelper::getResourceUri(), $state);
 			return null;
@@ -318,6 +341,30 @@ class ConfigboxControllerOauth extends KenedoController {
 			'resource'       => $resource,
 			'nonce'          => ConfigboxApiTokenHelper::randomUrlToken(16),
 		);
+	}
+
+	/**
+	 * Sends the administrator to the back office with a checked request. Its own sign-in applies there, with whatever
+	 * second step the platform has.
+	 *
+	 * @param array $request
+	 * @return void
+	 */
+	protected function continueInBackOffice(array $request) {
+
+		if (ConfigboxAssistantApp::isAllowed() == false) {
+			$this->renderError(KText::_('ASSISTANT_APP_OFF', 'This store does not let apps connect to its back office. An administrator can switch it on in the settings, under “Administrators\' own Claude apps”.'));
+			return;
+		}
+
+		if (ConfigboxAssistantApp::mayReturnTo($request['redirect_uri']) == false) {
+			$this->renderError(KText::_('ASSISTANT_APP_HOST_REFUSED', 'This app wants to send you to a website that is not one of Claude\'s. The connection was refused.'));
+			return;
+		}
+
+		$secret = ConfigboxAssistantApp::keepRequest($request);
+
+		KenedoPlatform::p()->redirect(ConfigboxApprovals::getBackOfficeUrl('index.php?option=com_configbox&controller=adminassistantapp&request='.rawurlencode($secret)));
 	}
 
 	// ------------------------------------------------------------------------------------------------
@@ -456,6 +503,15 @@ class ConfigboxControllerOauth extends KenedoController {
 			}
 
 			if ($grantType === 'authorization_code') {
+
+				if (strpos(KRequest::getString('code', ''), ConfigboxAssistantApp::CODE_PREFIX) === 0) {
+					$this->sendJson(ConfigboxAssistantApp::redeemCode(
+						KRequest::getString('code', ''), $clientId,
+						KRequest::getString('redirect_uri', ''), KRequest::getString('code_verifier', '')
+					), 200, true);
+					return;
+				}
+
 				$row = ConfigboxOauthHelper::redeemCode(
 					KRequest::getString('code', ''), $clientId,
 					KRequest::getString('redirect_uri', ''), KRequest::getString('code_verifier', '')
@@ -465,6 +521,12 @@ class ConfigboxControllerOauth extends KenedoController {
 			}
 
 			if ($grantType === 'refresh_token') {
+
+				if (strpos(KRequest::getString('refresh_token', ''), ConfigboxAssistantApp::REFRESH_PREFIX) === 0) {
+					$this->sendJson(ConfigboxAssistantApp::redeemRefresh(KRequest::getString('refresh_token', ''), $clientId), 200, true);
+					return;
+				}
+
 				$this->sendJson(ConfigboxOauthHelper::redeemRefresh(KRequest::getString('refresh_token', ''), $clientId), 200, true);
 				return;
 			}

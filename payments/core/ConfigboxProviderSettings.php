@@ -92,7 +92,7 @@ class ConfigboxProviderSettings {
 				if (!in_array($value, $allowed, true)) {
 					$storedValue = (string) $stored->get($name, '');
 					$fallback = in_array($storedValue, $allowed, true) ? $storedValue : (string) ($field['default'] ?? '');
-					KLog::log('Provider settings: value "'.$value.'" for '.$providerKey.'.'.$name
+					KLog::log('Provider settings: value "'.$value.'" for '.$name
 						.' is not among the declared choices - stored "'.$fallback.'" instead', 'warning', '', 'payments');
 					$value = $fallback;
 				}

@@ -50,7 +50,7 @@ something changed — or someone copies orders into the ERP by hand.
 where CBX's own Commerce runs).
 
 **Visuals:**
-- [The webhook form: URL, events, test button](../../admin-guide/settings/img/webhook-form.jpeg) — dark version too
+- [The webhook form: URL, events, test button](../../admin-guide/settings/img/webhook-form.webp) — dark version too
 
 **What it is for.** An ERP, a CRM, a shipping tool, a spreadsheet, an integration platform (Make,
 n8n, Zapier, Synesty) - anything that should react to the store without polling it and without a

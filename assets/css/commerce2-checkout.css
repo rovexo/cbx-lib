@@ -290,13 +290,65 @@
 }
 
 .cb-content .commerce2-summary-item-title {
+	min-width: 0;
 	font-weight: 600;
+	/* A long product name wraps in its own column - never under the price */
+	overflow-wrap: anywhere;
 }
 
 .cb-content .commerce2-summary-item-price,
 .cb-content .commerce2-summary-line dd {
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
+}
+
+/* A line with its picture (part summarylines with showLineDetails: the cart beside the cart-exit cards). The picture keeps
+ * its box from the start; layered visualizations stack in it. The box has no ground of its own: a square picture would
+ * stand between two bars in it. Here and not in commerce2-exit.css, so every screen that shows the summary has it */
+.cb-content .commerce2-summary-item-pictured {
+	grid-template-columns: calc(4.5 * var(--cbx-rem, 1rem)) auto minmax(0, 1fr) auto;
+}
+
+.cb-content .commerce2-summary-item-picture {
+	position: relative;
+	grid-row: 1 / span 2;
+	align-self: start;
+	aspect-ratio: 4 / 3;
+	margin-right: var(--cb-gap-2xs);
+	overflow: hidden;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .commerce2-summary-item-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: contain;
+}
+
+/* A plain picture in its own proportions, so its own corners are the round ones */
+.cb-content .commerce2-summary-item-picture > img {
+	position: absolute;
+	inset: 0;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 100%;
+	margin: auto;
+	border-radius: var(--cb-radius-inner);
+}
+
+.cb-content .commerce2-summary-item-picture .visualization-frame,
+.cb-content .commerce2-summary-item-picture .base-image,
+.cb-content .commerce2-summary-item-picture .visualization-image {
+	position: absolute;
+	inset: 0;
+}
+
+.cb-content .commerce2-summary-item-pictured .commerce2-summary-item-selections {
+	grid-column: 2 / -1;
+	align-self: start;
 }
 
 .cb-content .commerce2-summary-figures {
@@ -398,7 +450,7 @@
 
 	.cb-content .commerce2-summary-toggle:focus-visible {
 		outline: var(--cb-focus-ring);
-		outline-offset: 2px;
+		outline-offset: var(--cb-focus-offset);
 	}
 
 	/* The summary opens below the toggle: a chevron before the label, turned while it is open */
@@ -518,4 +570,467 @@
 	.cb-content .commerce2-subdivision-field.is-unused {
 		display: none;
 	}
+}
+
+/* ---- Pre-contract information and the legal layer (parts reviewline, summarylines, delivery, madetospec, legal,
+ *      legallinks, legaldialog; order page part withdrawal). Hooks: .commerce2-review-line(-*), .commerce2-review-config,
+ *      .commerce2-summary-delivery, .commerce2-made-to-spec, .commerce2-legal, .commerce2-summary-legal, .cb-legal-dialog,
+ *      .commerce2-withdrawal ------------------------------------------------------------------------------------ */
+
+/* Under the title, never in the quantity's column: an auto column would grow to the selections' width and squeeze
+ * the title to nothing, under the price */
+.cb-content .commerce2-summary-item-selections,
+.cb-content .commerce2-summary-item-dispatch {
+	grid-column: 2 / -1;
+	font-size: var(--cb-text-sm);
+	line-height: 1.4;
+	color: var(--cb-text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* The review's lines: picture, title and price, facts, the made-to-spec mark, the folded configuration */
+.cb-content .commerce2-review-lines {
+	margin: var(--cb-gap-lg) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .commerce2-review-line {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-md) 0;
+	border-bottom: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-review-line-pictured {
+	grid-template-columns: calc(5.5 * var(--cbx-rem, 1rem)) minmax(0, 1fr);
+}
+
+.cb-content .commerce2-review-line-picture img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+}
+
+/* A layered visualization (ConfigboxProductImageHelper: .visualization-frame with .base-image and .visualization-image
+ * layers) stacks in one box; its layers have no ground of their own, or each would cover the ones under it */
+.cb-content .commerce2-review-line-picture .visualization-frame {
+	position: relative;
+	aspect-ratio: 4 / 3;
+	overflow: hidden;
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+}
+
+.cb-content .commerce2-review-line-picture .base-image,
+.cb-content .commerce2-review-line-picture .visualization-image {
+	position: absolute;
+	inset: 0;
+}
+
+.cb-content .commerce2-review-line-picture .visualization-frame img {
+	height: 100%;
+	object-fit: contain;
+	border-radius: 0;
+	background: none;
+}
+
+.cb-content .commerce2-review-line-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
+}
+
+.cb-content .commerce2-review-line-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-review-line-title {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.cb-content .commerce2-review-line-price {
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .commerce2-review-line-facts,
+.cb-content .commerce2-review-line-mark {
+	margin: 0;
+}
+
+.cb-content .commerce2-review-config {
+	margin-top: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-review-config-toggle {
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+}
+
+.cb-content .commerce2-review-config-list {
+	display: grid;
+	grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+	gap: var(--cb-gap-2xs) var(--cb-gap-lg);
+	margin: var(--cb-gap-xs) 0 0;
+	padding-left: var(--cb-gap-xl);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .commerce2-review-config-list[hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-review-config-list dt {
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+
+.cb-content .commerce2-review-config-list dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* The summary's delivery row and its note */
+.cb-content .commerce2-summary-delivery {
+	flex-wrap: wrap;
+}
+
+.cb-content .commerce2-summary-line .commerce2-summary-delivery-note {
+	flex-basis: 100%;
+	white-space: normal;
+	font-size: var(--cb-text-sm);
+}
+
+/* A tax-exempt customer's line: "Tax exempt", the certificate and until when it is valid under it */
+.cb-content .commerce2-summary-tax-exempt {
+	flex-wrap: wrap;
+}
+
+.cb-content .commerce2-summary-line .commerce2-summary-exemption {
+	flex-basis: 100%;
+	white-space: normal;
+	font-size: var(--cb-text-sm);
+}
+
+/* The made-to-spec notice: an icon, its title, the sentence and the link to the withdrawal policy */
+.cb-content .commerce2-made-to-spec {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-made-to-spec-icon {
+	display: inline-flex;
+	flex: none;
+	margin-top: calc(0.125 * var(--cbx-rem, 1rem));
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-made-to-spec-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .commerce2-made-to-spec-text {
+	margin: 0;
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+}
+
+/* The box to accept the texts, its links in its wording */
+.cb-content .commerce2-legal {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	margin: var(--cb-gap-lg) 0;
+}
+
+.cb-content .commerce2-legal-accept .cb-check {
+	align-items: flex-start;
+}
+
+.cb-content .commerce2-legal-accept-text [hidden] {
+	display: none;
+}
+
+.cb-content .commerce2-legal-required {
+	margin-left: var(--cb-gap-2xs);
+}
+
+/* "Legal" under the order summary */
+.cb-content .commerce2-summary-legal {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin-top: var(--cb-gap-md);
+	padding-top: var(--cb-gap-md);
+	border-top: 1px solid var(--cb-border);
+}
+
+.cb-content .commerce2-summary-legal-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .commerce2-summary-legal-list [hidden] {
+	display: none;
+}
+
+/* A legal text's dialog: the title with its version date, the text scrolling inside */
+.cb-content .cb-legal-dialog .modal-header {
+	align-items: flex-start;
+}
+
+.cb-content .cb-legal-dialog-head {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .cb-legal-dialog-version {
+	margin: 0;
+}
+
+.cb-content .cb-legal-dialog-text :is(h1, h2, h3, h4) {
+	margin: var(--cb-gap-md) 0 var(--cb-gap-2xs);
+	font-size: var(--cb-text-md);
+	font-weight: 600;
+	line-height: 1.3;
+	color: var(--cb-text);
+}
+
+.cb-content .cb-legal-dialog-text > :first-child {
+	margin-top: 0;
+}
+
+.cb-content .cb-legal-dialog .modal-footer {
+	justify-content: flex-start;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-withdrawal {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--cb-gap-sm);
+	margin-top: var(--cb-gap-lg);
+}
+
+.cb-content .commerce2-withdrawal p {
+	margin: 0;
+}
+
+.cb-content .commerce2-withdrawal-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-sm);
+	width: 100%;
+}
+
+.cb-content .commerce2-withdrawal-statement textarea {
+	width: 100%;
+}
+
+.cb-content .commerce2-withdrawal-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-withdrawal-title {
+	margin: 0;
+}
+
+.cb-content .commerce2-withdrawal-return {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.cb-content .commerce2-withdrawal-return-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--cb-text);
+}
+
+.cb-content .commerce2-withdrawal-return-line {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-withdrawal-return-price {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The period has ended: the button stays where it was, dashed and disabled, with the date under it */
+.cb-content .commerce2-withdrawal-unavailable:disabled {
+	border-style: dashed;
+	color: var(--cb-text-muted);
+	cursor: not-allowed;
+}
+
+.cb-content .commerce2-withdrawal-done {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-withdrawal-done-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+}
+
+/* ---- The VAT ID notice in the summary (the cart's part summary_vatid) ---- */
+
+.cb-content .commerce2-summary-figures .cb-vat-id-notice {
+	margin-top: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-summary-figures .cb-vat-id-notice-rejected {
+	background: var(--cb-surface);
+	color: var(--cb-text-muted);
+}
+
+/* Its icon beside title and text, as in the cart (cart.css, which the checkout does not load) */
+.cb-content .commerce2-summary-figures .cb-vat-id-notice {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-sm);
+}
+
+.cb-content .commerce2-summary-figures .cb-vat-id-notice-icon {
+	flex: none;
+	display: inline-flex;
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-summary-figures .cb-vat-id-notice-rejected .cb-vat-id-notice-icon {
+	color: var(--cb-danger);
+}
+
+.cb-content .commerce2-summary-figures .cb-vat-id-notice-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
+}
+
+/* ---- What the customer pays, under the order button's words ---- */
+
+/* The order button and, beside it, what the customer pays; under it where the column is narrow */
+.cb-content .commerce2-place-order-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+}
+
+/* The button is no full-width cb-btn-block any more, but its label must still wrap on a phone rather than run out of
+ * both sides ("Zahlungspflichtig bestellen · 12.879,40 €" at 320 px, C2NA-06) */
+.cb-content .commerce2-place-order-row .commerce2-place-order {
+	flex: 0 1 auto;
+	min-width: min(100%, calc(20 * var(--cbx-rem, 1rem)));
+	max-width: 100%;
+	padding-block: var(--cb-gap-xs);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.cb-content .commerce2-place-order-total {
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .commerce2-place-order-total[hidden] {
+	display: none;
+}
+
+/* ---- "What happens next" after a withdrawal (part commerce2order/withdrawalafter) ---- */
+
+.cb-content .commerce2-withdrawal-after {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin: var(--cb-gap-sm) 0;
+	font-size: var(--cb-text-sm);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .commerce2-withdrawal-after-title {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .commerce2-withdrawal-after-text > :last-child {
+	margin-bottom: 0;
+}
+
+/* ---- The made-to-spec badge under a line's title on the order page ---- */
+
+.cb-content .commerce2-line .commerce2-made-to-spec-badge {
+	display: flex;
+	width: fit-content;
+	margin: var(--cb-gap-2xs) 0;
+}
+
+/* When the line left or leaves: "Shipped on …" or "Ships in … days", under its title */
+.cb-content .commerce2-line .commerce2-line-delivery {
+	display: block;
+	margin-top: var(--cb-gap-2xs);
+}
+
+/* A jump to a section or a field (the error summary's links, the browser's own scrolling to a focused field) stops
+   below the site's sticky header instead of under it - "Bill to" was hidden behind it. */
+.cb-content .commerce2-section,
+.cb-content .commerce2-checkout-view :is(input, select, textarea, .cb-error-summary) {
+	scroll-margin-top: calc(var(--cb-host-header-height, 0px) + var(--cb-gap-lg));
+}
+
+/* ---- "Signed in as" above the saved addresses (part signedin) --------------------------------------------------- */
+
+.cb-content .commerce2-signed-in-as {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--cb-gap-xs) var(--cb-gap-lg);
+	padding: var(--cb-gap-sm) var(--cb-gap-lg);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+}
+
+.cb-content .commerce2-signed-in-as-who {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 var(--cb-gap-sm);
+	min-width: 0;
+	margin: 0;
+	color: var(--cb-text-muted);
+	overflow-wrap: anywhere;
+}
+
+.cb-content .commerce2-signed-in-as-who strong {
+	color: var(--cb-text);
+	font-weight: 600;
 }

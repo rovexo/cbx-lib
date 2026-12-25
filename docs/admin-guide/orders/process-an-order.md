@@ -25,14 +25,14 @@ move it through its statuses (which sends the emails), and generate the paperwor
    **Filter**. Then click the order's **Display** link.
 2. Read the order:
 
-   ![An order's detail screen](./img/order-detail.jpeg)
+   ![An order's detail screen](./img/order-detail.webp)
 
    - **Ordered Products** — each position with quantity and price. A position that has
      selections, a description or a picture carries a **Details** button: it opens a dialog with
      the product's picture, its **Product SKU** and the selections, exactly as the customer made
      them.
 
-     ![The Details dialog of an order position: picture, SKU and selections](./img/order-line-details.jpeg)
+     ![The Details dialog of an order position: picture, SKU and selections](./img/order-line-details.webp)
 
    - Below the positions: the subtotal, the **delivery** method and cost, the **payment method**
      and any surcharge, and the **total including tax**. Tax notes (e.g. the reverse-charge line

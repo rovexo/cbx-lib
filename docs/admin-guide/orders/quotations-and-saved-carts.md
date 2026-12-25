@@ -48,18 +48,16 @@ out, and its quotation is never sent automatically. With Commerce off:
 The classic quotation has no field for another price. To quote one of your own, switch Commerce on: its quotes
 are priced by hand (below), and with Commerce on the cart of such a customer leads there by itself.
 
-With Commerce switched to **live** (Settings, Commerce switch) the cart leads to Commerce only: its own
+With Commerce switched on - **eval** or **live** (Settings, Commerce switch) - the cart leads to Commerce only: its own
 **Checkout** and **Request a quote** stand in place of the classic ones, each only where the customer group
 allows it, with **Save cart for later** and, for visitors, **Sign in** below. Nobody needs an account to order or to ask
-for a quote; CBX makes one on the way. With the switch on **eval** the cart shows the classic buttons first and Commerce's
-as **New checkout (preview)** and **New quote request (preview)**, unless you chose **Offer only the Commerce 2
-button** on the same screen.
+for a quote; CBX makes one on the way. The classic buttons are offered only with Commerce off.
 
 ## Finding them in the back office
 
 Open **Orders** in the CBX menu. Quotations and saved carts sit in the same list as orders:
 
-![The Orders list showing Saved and Quotation-sent rows](img/quotations-saved-carts.jpeg)
+![The Orders list showing Saved and Quotation-sent rows](img/quotations-saved-carts.webp)
 
 The list shows **ID**, **Order** (its **Display** link), **Customer**, **Status** and **Time
 Created**. The row of buttons above it says what you are looking at:
@@ -91,7 +89,7 @@ A store that has Commerce switched on keeps quotes as records of their own, unde
 the employees of a sales partner and the members of a company account raise them on the
 storefront.
 
-![The Quotes list of Commerce](img/commerce-quotes.jpeg)
+![The Quotes list of Commerce](img/commerce-quotes.webp)
 
 **The line above the list** says how new quotes are handled, and - while quotes wait for you -
 how many are **waiting for prices**. The two settings behind it apply to every new quote and are
@@ -129,7 +127,7 @@ quote.
 
 **The quote** opens with a summary and, below it, the form:
 
-![A quote raised by a sales partner, with what the partner earns](img/commerce-quote.jpeg)
+![A quote raised by a sales partner, with what the partner earns](img/commerce-quote.webp)
 
 - The summary names who it was **Raised by** - for a sales partner's employee, the partner
   company is named with them - and the **Customer**. Where a partner chose not to say, it reads

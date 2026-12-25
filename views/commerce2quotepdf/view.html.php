@@ -13,7 +13,8 @@ defined('CB_VALID_ENTRY') or die();
  *   partner.php  a quote a sales partner raised for one of its customers
  *   customer.php the partner's copy for its customer
  *   order.php    an order confirmation
- *   invoice.php  the invoice of a classic-checkout order (fed by ConfigboxInvoiceDocument)
+ *   invoice.php  the invoice of a classic-checkout order (fed by ConfigboxInvoiceDocument) or of a Commerce order
+ *                (fed by ConfigboxCommerceInvoice - `invoice.kind` is 'commerce')
  *   head.php, meta.php, lines.php  the parts they share (styles and letterhead; the base data; the lines)
  *
  * Override any of them in the customization folder as templates/commerce2quotepdf/<name>.php.
@@ -56,7 +57,7 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	public $pdfDocument;
 
 	/**
-	 * @var bool Whether each line shows its configuration code (the product's code pattern filled from
+	 * @var bool Whether each line shows its configuration code (made by the product's generator for
 	 * the selections, frozen with the line) - the store setting `show_configuration_code`
 	 */
 	public $showConfigurationCode = false;
@@ -91,7 +92,8 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 
 	/**
 	 * @var array[] The tax per rate, highest rate first: ['rate' => float, 'taxable' => float,
-	 * 'tax' => float]. From the lines' frozen rates and amounts, never from the current tax settings.
+	 * 'tax' => float, 'name' => string, 'kind' => primary|secondary, and on an invoice maybe 'registration' => "GST no. …"].
+	 * From the lines' frozen rates and amounts, never from the current tax settings.
 	 */
 	public $taxRates = array();
 
@@ -108,9 +110,11 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	public $orderRecord;
 
 	/**
-	 * @var array What only an invoice has (invoice layout only): number, date, deliveryDate, orderId,
+	 * @var array What only an invoice has (invoice layout only): kind ('commerce' for a Commerce order), number, date,
+	 * deliveryDate, orderId, orderNumber (Commerce), buyerReference (Commerce),
 	 * orderDate, customerNumber, paymentMethod, paidOn, dueDate, taxExempt ('' | 'intra-eu' | 'export'),
-	 * taxNote (ConfigboxTaxTreatment's note, '' for none), customerVatId, sellerVatId. See
+	 * taxNote (ConfigboxTaxTreatment's note, '' for none), customerVatId, sellerVatId, vatIdCheck (status,
+	 * checkedAt, ref of the VIES check - null for none). See
 	 * ConfigboxInvoiceDocument::asDocument().
 	 */
 	public $invoice = array();
@@ -137,8 +141,8 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 		$this->pdfDocument = KenedoView::getView('ConfigboxViewPdfdocument')->setStore($storeId);
 
 		$this->showPrices = isset($this->quote['totals']);
-		$this->selectionGroups = $this->getSelectionGroups();
 		$this->invoice = isset($this->quote['invoice']) ? $this->quote['invoice'] : array();
+		$this->selectionGroups = $this->getSelectionGroups();
 
 		// Times on the document are the customer's (the partner's own copy: the partner reading it), with the zone named
 		$customerEmail = !empty($this->quote['customer']['email']) ? (string) $this->quote['customer']['email'] : '';
@@ -155,6 +159,7 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 		$this->b2b = $this->isB2b();
 		// A tax-exempt invoice states why instead of a 0% tax row
 		$this->taxRates = ($this->showPrices && empty($this->invoice['taxExempt'])) ? $this->getTaxRates() : array();
+		$this->addTaxRegistration();
 		if (!empty($this->quote['quoteId']) && in_array($this->layout, array('default', 'partner', 'order'), true)) {
 			$this->taxTreatment = ($this->layout === 'order')
 				? ConfigboxTaxTreatment::forSalesOrder((int) $this->quote['quoteId'])
@@ -249,7 +254,10 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	 * @return array[] line id => groups
 	 */
 	protected function getSelectionGroups() {
-		if ($this->layout === 'invoice' || empty($this->quote['lines'])) {
+		// A classic order's invoice lists the selections as its order record has them; a Commerce order's invoice reads
+		// the order's lines like the order confirmation
+		$commerceInvoice = ($this->layout === 'invoice' && isset($this->invoice['kind']) && $this->invoice['kind'] === 'commerce');
+		if (($this->layout === 'invoice' && !$commerceInvoice) || empty($this->quote['lines'])) {
 			return array();
 		}
 		$lineIds = array();
@@ -261,7 +269,7 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 		if (!$lineIds) {
 			return array();
 		}
-		$table = ($this->layout === 'order') ? '#__cbx_order_line_config' : '#__cbx_quote_line_config';
+		$table = ($this->layout === 'order' || $commerceInvoice) ? '#__cbx_order_line_config' : '#__cbx_quote_line_config';
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT * FROM `".$table."` WHERE `line_id` IN (:ids) ORDER BY `line_id`, `ordering`, `id`", array('ids' => $lineIds));
 		$configsByLine = array();
@@ -303,7 +311,61 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 
 		$group = $groupId ? ConfigboxUserHelper::getGroupData((int) $groupId) : null;
 
+		// "I'm buying as": a private person saw prices with VAT at the checkout, in any group - their documents say the same
+		if ($this->getDocumentBuyerType() === ConfigboxBuyerType::TYPE_PRIVATE) {
+			return false;
+		}
+
 		return $group ? (bool) $group->b2b_mode : true;
+	}
+
+	/**
+	 * The buyer type recorded on this document (ConfigboxBuyerType): the order's for an order or a Commerce invoice, the
+	 * quote's otherwise.
+	 *
+	 * @return string private | company | '' (not recorded)
+	 */
+	protected function getDocumentBuyerType() {
+
+		$commerceInvoice = ($this->layout === 'invoice' && isset($this->quote['invoice']['kind']) && $this->quote['invoice']['kind'] === 'commerce');
+		if ($commerceInvoice) {
+			$table = '#__cbx_order';
+			$id = (int) ($this->quote['invoice']['orderId'] ?? 0);
+		}
+		else {
+			$table = ($this->layout === 'order') ? '#__cbx_order' : '#__cbx_quote';
+			$id = ($this->layout === 'invoice') ? 0 : (int) ($this->quote['quoteId'] ?? 0);
+		}
+
+		if (!$id || !ConfigboxUpdateHelper::tableFieldExists($table, 'buyer_type')) {
+			return '';
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `buyer_type` FROM `".$table."` WHERE `id` = :id", array('id' => $id));
+		return ConfigboxBuyerType::normalize($db->loadResult());
+	}
+
+	/**
+	 * An invoice names the store's registration number for a tax other than EU VAT (Store information, shoptaxregno)
+	 * beside the first tax with a name of its own: "GST 5 % on 2,380.00 (GST no. 123456789 RT0001)" - in
+	 * $this->taxRates[]['registration'], which part 'lines' prints. Nothing when the store has no number, on other
+	 * documents, and where the taxes carry no name (EU VAT: the VAT ID is in the footer).
+	 */
+	protected function addTaxRegistration() {
+
+		$number = trim((string) ($this->shopData->shoptaxregno ?? ''));
+		if ($number === '' || $this->layout !== 'invoice') {
+			return;
+		}
+
+		foreach ($this->taxRates as $index => $taxRate) {
+			if (!empty($taxRate['name']) && (!isset($taxRate['kind']) || $taxRate['kind'] !== 'secondary')) {
+				// %1$s the tax's name (GST, HST ...), %2$s the number
+				$this->taxRates[$index]['registration'] = sprintf(KText::_('COMMERCE2_PDF_TAX_REGISTRATION', '%1$s no. %2$s'), $taxRate['name'], $number);
+				return;
+			}
+		}
 	}
 
 	/**
@@ -319,10 +381,17 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 		// A quote or an order: the tax per rate it carries - the frozen rate rows, the figures its page
 		// and the API show. The invoice (from a classic order) adds its lines up below.
 		if (isset($this->quote['totals']['taxes']) && is_array($this->quote['totals']['taxes'])) {
+			$named = false;
 			foreach ($this->quote['totals']['taxes'] as $tax) {
-				$rates[] = array('rate' => (float) $tax['rate'], 'taxable' => (float) $tax['taxable'], 'tax' => (float) $tax['amount']);
+				// A tax with a name of its own (GST, PST ...: ConfigboxTaxRates) prints it; '' for the usual one
+				$name = (isset($tax['name']) && !Commerce2QuoteService::isDefaultTaxName($tax['name'])) ? (string) $tax['name'] : '';
+				$named = $named || ($name !== '') || isset($tax['kind']) && $tax['kind'] === 'secondary';
+				$rates[] = array('rate' => (float) $tax['rate'], 'taxable' => (float) $tax['taxable'], 'tax' => (float) $tax['amount'], 'name' => $name, 'kind' => isset($tax['kind']) ? (string) $tax['kind'] : 'primary');
 			}
-			usort($rates, function ($a, $b) { return ($b['rate'] <=> $a['rate']); });
+			// Two taxes of one place stay in their order (GST, then PST)
+			if (!$named) {
+				usort($rates, function ($a, $b) { return ($b['rate'] <=> $a['rate']); });
+			}
 			return $rates;
 		}
 
@@ -455,6 +524,24 @@ class ConfigboxViewCommerce2Quotepdf extends KenedoView {
 	 * @param string $time
 	 * @return string
 	 */
+	/**
+	 * The line a VAT-free document prints under the buyer's VAT ID: that VIES confirmed it, when, and the consultation
+	 * number - '' when the ID was not confirmed or no check was recorded (ConfigboxVatIdValidation).
+	 *
+	 * @param string $status    The check's status (valid, ...)
+	 * @param string $checkedAt UTC
+	 * @param string $ref       The consultation number, '' for none
+	 * @return string
+	 */
+	function vatIdProofLine($status, $checkedAt, $ref) {
+		if ($status !== ConfigboxVatIdValidation::STATUS_VALID || (string) $checkedAt === '') {
+			return '';
+		}
+		return ((string) $ref !== '')
+			? sprintf(KText::_('VAT_ID_DOCUMENT_CONFIRMED_REF', 'VAT ID confirmed by VIES on %1$s, consultation number %2$s'), $this->documentDate($checkedAt), $ref)
+			: sprintf(KText::_('VAT_ID_DOCUMENT_CONFIRMED', 'VAT ID confirmed by VIES on %s'), $this->documentDate($checkedAt));
+	}
+
 	function documentDate($time) {
 		return ($time === '' || $time === null) ? '' : KenedoTimeHelper::getFormattedIn($time, 'date', $this->documentTimeZone);
 	}

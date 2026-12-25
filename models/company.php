@@ -153,6 +153,11 @@ class ConfigboxModelCompany extends KenedoModel {
 			array('section' => 'company', 'input' => 'text', 'width' => 6, 'default' => 'hidden'),
 			'Registration number', 'The company\'s number in its commercial register.');
 
+		$propDefs['buyer_reference'] = self::profileField('buyer_reference', KText::_('BUYER_REFERENCE_LABEL', 'Buyer reference (Leitweg-ID)'), 1560,
+			array('section' => 'company', 'input' => 'text', 'width' => 6, 'default' => 'optional'),
+			'Buyer reference', 'EN 16931 BT-10: the reference the company wants on its e-invoices; for German public-sector buyers the Leitweg-ID that XRechnung requires. An order can carry its own.');
+		$propDefs['buyer_reference']['tooltip'] = KText::_('BUYER_REFERENCE_COMPANY_TOOLTIP', 'The reference this company wants on its e-invoices - for German public authorities the Leitweg-ID. Printed on its invoices and written into XRechnung and Peppol e-invoices.');
+
 		$propDefs['sales_region'] = self::profileField('sales_region', KText::_('COMMERCE2_PARTNER_FIELD_REGION', 'Where do you sell'), 1600,
 			array('section' => 'about', 'input' => 'text', 'width' => 12, 'default' => 'hidden'),
 			'Sales region', 'The region or market the company sells in.');
@@ -1230,7 +1235,8 @@ class ConfigboxModelCompany extends KenedoModel {
 			if ($newStatus !== '' && $newStatus !== $oldStatus) {
 				// The message is for a company that is paused; one that is active again has none.
 				$note = ($newStatus === ConfigboxCommerce2Partner::STATUS_SUSPENDED) ? $postedNote : '';
-				ConfigboxCommerce2Partner::setStatus((int) $data->id, $newStatus, $note, (int) KenedoPlatform::p()->getUserId());
+				// The back-office user (on Magento an admin user; the storefront's customer is nobody there)
+				ConfigboxCommerce2Partner::setStatus((int) $data->id, $newStatus, $note, (int) ConfigboxBackOfficeAccounts::getCurrentUserId());
 			}
 			else {
 				// The group may have changed: the company's employees follow.
@@ -1243,7 +1249,9 @@ class ConfigboxModelCompany extends KenedoModel {
 		}
 
 		if ($before === null) {
-			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::COMPANY_CREATED, (int) $data->id, array(), array(), 'created');
+			// Made by approving an account request: the event names it.
+			$requestId = ConfigboxCompanyFromRequest::getCurrentRequestId();
+			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::COMPANY_CREATED, (int) $data->id, array(), $requestId ? array('accountRequestId' => $requestId) : array(), 'created');
 		}
 		else {
 			// The status has its own event (setStatus() fired it); the rest is company.updated.

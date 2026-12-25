@@ -79,10 +79,15 @@ defined('CB_VALID_ENTRY') or die();
 					// Moves the CBX menu into Joomla's admin sidebar, under the active CBX entry of
 					// Components. Nothing happens when there is no such entry (another admin template, a
 					// custom admin menu): the menu then stays in this column.
-					// The column goes right away, so the page does not draw it first; the move itself
-					// waits for DOMContentLoaded - after Joomla's deferred admin-menu.js has set up
+					// Right away, while the page is still being read, the CBX entry becomes one of Atum's
+					// open parent entries - the markup mod_menu writes for an active component with a
+					// submenu (Banners): li.parent.mm-active, a.has-arrow, an empty
+					// ul.mm-collapse.collapse-level-2.mm-show. Joomla's deferred admin-menu.js then sets
+					// it up with the others: its MetisMenu folds it with Atum's own caret, animation and
+					// aria-expanded. The menu itself goes into that list only on DOMContentLoaded - after
 					// MetisMenu, which would otherwise take the menu's nested lists for its own submenus
 					// (collapsing them and hijacking their first links).
+					// The column goes right away too, so the page does not draw it first.
 					// Styles: css/hosts/joomla-admin-atum-sidebar.css.
 					(() => {
 						const view = document.currentScript.closest('.view-admin');
@@ -91,11 +96,22 @@ defined('CB_VALID_ENTRY') or die();
 						if (!view || !menu || !link) {
 							return;
 						}
+						const entry = link.parentElement;
 						view.classList.add('cb-menu-in-host-sidebar');
+						entry.classList.add('parent', 'mm-active', 'cb-host-sidebar-item');
+						link.classList.remove('no-dropdown', 'mm-active');
+						link.classList.add('has-arrow');
+						link.removeAttribute('aria-current');
+						const list = document.createElement('ul');
+						list.id = 'menu-cbx';
+						list.className = 'mm-collapse collapse-level-2 mm-show cb-host-sidebar-list';
+						const holder = document.createElement('li');
+						holder.className = 'cb-host-sidebar-holder';
+						list.appendChild(holder);
+						entry.appendChild(list);
 						document.addEventListener('DOMContentLoaded', () => {
-							link.parentElement.classList.add('cb-host-sidebar-item');
 							menu.classList.add('cb-host-sidebar-menu');
-							link.parentElement.appendChild(menu);
+							holder.appendChild(menu);
 							link.closest('#wrapper, body').classList.add('cb-has-host-sidebar-menu');
 						});
 					})();
@@ -120,7 +136,7 @@ defined('CB_VALID_ENTRY') or die();
 	      // admin while it works, and a panel inside the swapped area would destroy its own
 	      // conversation - and the request producing it - on the first step it took. Renders nothing
 	      // at all when the assistant is switched off or has no key.
-	      if (ConfigboxAdminAssistantHelper::isConfigured()) {
+	      if (ConfigboxAdminAssistantHelper::isOffered()) {
 		      KenedoView::getView('ConfigboxViewAdminassistant')->display();
 	      } ?>
 

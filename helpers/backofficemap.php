@@ -101,6 +101,78 @@ class ConfigboxBackOfficeMap {
 	 */
 	protected static $screens = array();
 
+	/** The controller name getAddressForm() builds its sample address with. */
+	const ADDRESS_PROBE = 'cbxaddressprobe';
+
+	/**
+	 * How this platform writes a back-office address, so that the browser can read one - the assistant's panel tells a
+	 * link into the back office from one out of it, and reads the screen, the record and the field a link points at
+	 * (assets/javascript/backofficeaddress.js).
+	 *
+	 * Learnt from the platform itself rather than written down per platform: a sample link goes through
+	 * ConfigboxApprovals::getBackOfficeUrl() - the same call that makes every link of cbx_backoffice_link - and where the
+	 * sample's controller lands says the form:
+	 *
+	 *   query  the parameters are the query string: Joomla's administrator/index.php?option=com_configbox&controller=…,
+	 *          WordPress's wp-admin/admin.php?page=…&controller=…
+	 *   path   they are pairs of path segments after a base: Magento's admin/configbox/admin/index/controller/…/key/…/
+	 *
+	 * @return array{style: string, base: string, screenKeys: string[], required: array<string, string>}|null
+	 *   base: the address the parameters follow (no query string); screenKeys: the parameters that name the screen, in
+	 *   the order read; required: parameters a back-office address carries with this value when it carries them at all.
+	 *   Null when the platform builds no back-office address (the browser then reads its own page's address).
+	 */
+	public static function getAddressForm() {
+
+		$url = (string) ConfigboxApprovals::getBackOfficeUrl('index.php?option=com_configbox&controller='.self::ADDRESS_PROBE);
+
+		$parts = ($url === '') ? false : parse_url($url);
+
+		if (!$parts || empty($parts['path'])) {
+			return null;
+		}
+
+		$query = array();
+		parse_str(isset($parts['query']) ? $parts['query'] : '', $query);
+
+		$origin = (isset($parts['scheme'], $parts['host'])) ? $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '') : '';
+
+		$screenKeys = array();
+		$required = array();
+
+		foreach ($query as $key => $value) {
+			if (!is_string($value)) {
+				continue;
+			}
+			if ($value === self::ADDRESS_PROBE) {
+				$screenKeys[] = (string) $key;
+			}
+			else {
+				$required[(string) $key] = $value;
+			}
+		}
+
+		if ($screenKeys) {
+			return array('style' => 'query', 'base' => $origin.$parts['path'], 'screenKeys' => $screenKeys, 'required' => $required);
+		}
+
+		// Path style: the base ends where the first of the sample's parameters begins
+		$path = $parts['path'];
+		$cut = strpos($path, '/controller/'.self::ADDRESS_PROBE);
+
+		if ($cut === false) {
+			return null;
+		}
+
+		$optionAt = strpos($path, '/option/com_configbox');
+		if ($optionAt !== false && $optionAt < $cut) {
+			$cut = $optionAt;
+		}
+
+		return array('style' => 'path', 'base' => $origin.substr($path, 0, $cut).'/', 'screenKeys' => array('controller'), 'required' => array('option' => 'com_configbox'));
+
+	}
+
 	/**
 	 * Every screen, keyed by its id (the controller name, or the menu item's id for a menu entry that
 	 * is a link of its own).
@@ -539,7 +611,7 @@ class ConfigboxBackOfficeMap {
 
 		$map = array();
 
-		foreach (ConfigboxMcpHelper::getEntities() as $entity => $info) {
+		foreach (ConfigboxMcpHelper::getAllEntities() as $entity => $info) {
 
 			if (isset(self::ENTITY_CONTROLLERS[$entity])) {
 				$map[$entity] = self::ENTITY_CONTROLLERS[$entity];

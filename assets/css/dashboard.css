@@ -34,20 +34,8 @@
 
 .view-admindashboard .cb-dash-card-more {
 	font-size:12px;
+	color:var(--cb-link-text);
 	text-decoration:none;
-}
-
-.view-admindashboard .cb-dash-requests-waiting {
-	border-color:var(--bs-warning-border-subtle);
-}
-
-.view-admindashboard .cb-dash-requests-count {
-	margin-left:6px;
-	vertical-align:middle;
-}
-
-.view-admindashboard .cb-dash-requests-table td {
-	vertical-align:middle;
 }
 
 .view-admindashboard .cb-dash-empty {
@@ -105,11 +93,11 @@
 }
 
 .view-admindashboard .cb-dash-kpi-delta--up {
-	color:var(--cb-success);
+	color:var(--cb-success-text);
 }
 
 .view-admindashboard .cb-dash-kpi-delta--down {
-	color:var(--cb-danger);
+	color:var(--cb-danger-text);
 }
 
 /* The trend block spans the full pulse card width beneath the KPI row. Grouped bars per ISO week:
@@ -335,6 +323,7 @@
 	font-weight:600;
 	color:var(--cb-text-strong);
 	display:flex;
+	flex-wrap:wrap;
 	align-items:baseline;
 	gap:8px;
 }
@@ -409,15 +398,10 @@
 
 /* ---- Store setup (the checklist; items share the Health markup) ------------------------------ */
 
-.view-admindashboard .cb-dash-setup-count {
-	margin-left:6px;
-	font-size:11px;
-	vertical-align:middle;
-}
-
 .view-admindashboard .cb-dash-setup-level,
-.view-admindashboard .cb-dash-setup-ignored-badge {
-	font-size:10px;
+.view-admindashboard .cb-dash-setup-ignored-badge,
+.view-admindashboard .cb-dash-setup-skipped-badge {
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
 	font-weight:600;
 	align-self:center;
 }
@@ -604,6 +588,7 @@
 }
 
 .view-admindashboard .cb-dash-news-target a {
+	color:var(--cb-link-text);
 	text-decoration:none;
 }
 
@@ -1247,13 +1232,890 @@
 
 /* Store setup: the way into the setup assistant (ConfigboxSetupAssistant). */
 .view-admindashboard .cb-dash-setup-assistant {
-	margin:0 0 12px;
+	margin:0 0 0 auto;
 }
 
-/* In a narrow column (a phone, a tablet beside the open sidebar) the lists of the latest documents
-   and of the account requests scroll sideways in their card instead of pushing the page wider than
-   the screen. */
-.view-admindashboard .cb-c2dash-recent,
-.view-admindashboard .cb-dash-requests {
+/* The card reads the setup assistant's states: a mark, the status, the groups of steps. Amber while the store cannot
+   sell yet. */
+.view-admindashboard .cb-dash-setup--not-ready {
+	border-color:var(--cb-warning-border);
+}
+
+.view-admindashboard .cb-dash-setup-header {
+	align-items:center;
+	flex-wrap:wrap;
+}
+
+.view-admindashboard .cb-dash-setup-heading {
+	min-width:0;
+}
+
+.view-admindashboard .cb-dash-setup-status {
+	margin:0;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-setup--not-ready .cb-dash-setup-status {
+	color:var(--cb-danger-text);
+	font-weight:600;
+}
+
+.view-admindashboard .cb-dash-setup-group-title {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight:700;
+	letter-spacing:0.06em;
+	text-transform:uppercase;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-setup-steps {
+	list-style:none;
+	margin:0;
+	padding:0;
+}
+
+.view-admindashboard .cb-dash-setup-step + .cb-dash-setup-step {
+	border-top:1px solid var(--cb-border-subtle);
+}
+
+/* The Store setup card, as in the setup assistant: links in a colour of their own need no underline; hovering or
+   focusing one underlines it (the step rows show their hover as a fill). Lowest weight (:where). */
+.view-admindashboard :where(.cb-dash-setup) a:where(:not(.btn)),
+.view-admindashboard :where(.cb-dash-setup) .btn-link:where(:not(.cb-disclosure)) {
+	text-decoration:none;
+}
+
+.view-admindashboard :where(.cb-dash-setup) a:where(:not(.btn, .cb-dash-setup-step-link)):hover,
+.view-admindashboard :where(.cb-dash-setup) a:where(:not(.btn, .cb-dash-setup-step-link)):focus-visible,
+.view-admindashboard :where(.cb-dash-setup) .btn-link:where(:not(.cb-disclosure)):hover,
+.view-admindashboard :where(.cb-dash-setup) .btn-link:where(:not(.cb-disclosure)):focus-visible {
+	text-decoration:underline;
+}
+
+.view-admindashboard .cb-dash-setup-step-link {
+	display:flex;
+	align-items:center;
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-text);
+	text-decoration:none;
+}
+
+.view-admindashboard .cb-dash-setup-step-link:hover {
+	background:var(--cb-surface-2);
+	color:var(--cb-text-strong);
+}
+
+.view-admindashboard .cb-dash-setup-step-link:focus-visible {
+	outline:none;
+	box-shadow:var(--cb-focus-ring);
+}
+
+.view-admindashboard .cb-dash-setup-step-text {
+	flex:1;
+	min-width:0;
+}
+
+.view-admindashboard .cb-dash-setup-step-title {
+	font-weight:600;
+}
+
+.view-admindashboard .cb-dash-setup-step-state {
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-setup-step-chevron {
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-setup-step-mark {
+	flex:none;
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	width:calc(1.125 * var(--cbx-rem, 1rem));
+	height:calc(1.125 * var(--cbx-rem, 1rem));
+	border:2px solid var(--cb-border-strong);
+	border-radius:50%;
+	font-size:calc(0.5625 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-inverse);
+}
+
+.view-admindashboard .cb-dash-setup-step-mark--done {
+	border-color:var(--cb-success);
+	background:var(--cb-success);
+}
+
+.view-admindashboard .cb-dash-setup-step-mark--todo {
+	border-color:var(--cb-warning);
+}
+
+.view-admindashboard .cb-dash-setup-step-mark--required {
+	border-color:var(--cb-danger);
+}
+
+.view-admindashboard .cb-dash-setup-step-mark--skipped {
+	border-style:dashed;
+}
+
+.view-admindashboard .cb-dash-setup-step > .cb-dash-setup-list {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem)) calc(1.75 * var(--cbx-rem, 1rem));
+}
+
+.view-admindashboard .cb-dash-setup-done-toggle {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	text-decoration:none;
+}
+
+/* In a narrow column (a phone, a tablet beside the open sidebar) the list of the latest documents
+   scrolls sideways in its card instead of pushing the page wider than the screen. */
+.view-admindashboard .cb-c2dash-recent {
 	overflow-x:auto;
+}
+
+/* EU sales to consumers - the EUR 10,000 threshold of the One-Stop Shop (part ossthreshold) */
+.view-admindashboard .cb-dash-oss-body {
+	padding: 0 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+/* The bar: a <progress> drawn like Bootstrap's .progress - blue below 80 %, yellow from 80 %, red once passed */
+.view-admindashboard .cb-dash-oss {
+	--cb-dash-oss-bar: var(--bs-primary);
+}
+
+.view-admindashboard .cb-dash-oss-warning {
+	--cb-dash-oss-bar: var(--bs-warning);
+}
+
+.view-admindashboard .cb-dash-oss-danger {
+	--cb-dash-oss-bar: var(--bs-danger);
+}
+
+.view-admindashboard .cb-dash-oss-progress {
+	display: block;
+	width: 100%;
+	height: calc(0.5 * var(--cbx-rem, 1rem));
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem));
+	border: 0;
+	border-radius: 999px;
+	overflow: hidden;
+	appearance: none;
+	background: var(--bs-secondary-bg);
+	color: var(--cb-dash-oss-bar);
+}
+
+.view-admindashboard .cb-dash-oss-progress::-webkit-progress-bar {
+	background: var(--bs-secondary-bg);
+}
+
+.view-admindashboard .cb-dash-oss-progress::-webkit-progress-value {
+	background: var(--cb-dash-oss-bar);
+	border-radius: 999px;
+}
+
+.view-admindashboard .cb-dash-oss-progress::-moz-progress-bar {
+	background: var(--cb-dash-oss-bar);
+	border-radius: 999px;
+}
+
+.view-admindashboard .cb-dash-oss-figures {
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+.view-admindashboard .cb-dash-oss-amount {
+	font-size: calc(1.5 * var(--cbx-rem, 1rem));
+	font-weight: 500;
+}
+
+.view-admindashboard .cb-dash-oss-state,
+.view-admindashboard .cb-dash-oss-previous {
+	margin: 0;
+	color: var(--bs-secondary-color);
+}
+
+.view-admindashboard .cb-dash-oss-previous {
+	margin-top: calc(0.25 * var(--cbx-rem, 1rem));
+	font-size: calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.view-admindashboard .cb-dash-oss-state-title {
+	color: var(--bs-danger-text-emphasis);
+	font-weight: 600;
+}
+
+/* =============================================================================================== */
+/* The dashboard of 2026-12: what waits for you, how business goes, how the store is.             */
+/* Parts greeting, ask, queue, queue_item, queue_*, figures, status (views/admindashboard/tmpl).   */
+/* =============================================================================================== */
+
+.view-admindashboard {
+	--cb-dash-critical: var(--cb-danger);
+	--cb-dash-warning: var(--cb-warning);
+	--cb-dash-info: var(--cb-link);
+	--cb-dash-ok: var(--cb-success);
+	--cb-dash-partner: var(--cb-chart-1);
+	--cb-dash-own: var(--cb-chart-2);
+}
+
+/* ---- Greeting and the assistant's box ------------------------------------------------------ */
+
+.view-admindashboard .cb-dash-hero {
+	background:var(--cb-hero-from);
+	color:var(--cb-hero-text);
+	border-radius:12px;
+	padding:24px 28px;
+	margin-bottom:20px;
+}
+
+.view-admindashboard .cb-dash-hero-title {
+	margin:0;
+	font-size:26px;
+	line-height:1.25;
+	font-weight:600;
+	color:var(--cb-hero-text);
+}
+
+.view-admindashboard .cb-dash-hero-summary {
+	margin:6px 0 0;
+	color:var(--cb-hero-muted);
+	max-width:760px;
+}
+
+.view-admindashboard .cb-dash-ask {
+	display:flex;
+	flex-wrap:wrap;
+	gap:8px;
+	margin-top:18px;
+}
+
+.view-admindashboard .cb-dash-ask-input {
+	flex:1 1 320px;
+	min-height:46px;
+	background:var(--cb-hero-pill);
+	border-color:var(--cb-hero-line);
+	color:var(--cb-hero-text);
+}
+
+.view-admindashboard .cb-dash-ask-input::placeholder {
+	color:var(--cb-hero-muted);
+}
+
+.view-admindashboard .cb-dash-ask-input:focus {
+	background:var(--cb-hero-pill);
+	color:var(--cb-hero-text);
+	border-color:var(--cb-hero-text);
+}
+
+.view-admindashboard .cb-dash-ask-send {
+	min-height:46px;
+	background:var(--cb-hero-text);
+	border-color:var(--cb-hero-text);
+	color:var(--cb-hero-to);
+	font-weight:600;
+}
+
+.view-admindashboard .cb-dash-ask-send:hover,
+.view-admindashboard .cb-dash-ask-send:focus-visible {
+	background:var(--cb-hero-muted);
+	color:var(--cb-hero-to);
+}
+
+.view-admindashboard .cb-dash-ask-suggestions {
+	list-style:none;
+	display:flex;
+	flex-wrap:wrap;
+	gap:8px;
+	margin:12px 0 0;
+	padding:0;
+}
+
+.view-admindashboard .cb-dash-ask-suggestion {
+	border:1px solid var(--cb-hero-line);
+	color:var(--cb-hero-text);
+	border-radius:16px;
+	background:transparent;
+}
+
+.view-admindashboard .cb-dash-ask-suggestion:hover,
+.view-admindashboard .cb-dash-ask-suggestion:focus-visible {
+	background:var(--cb-hero-pill);
+	color:var(--cb-hero-text);
+	border-color:var(--cb-hero-text);
+}
+
+/* ---- Layout -------------------------------------------------------------------------------- */
+
+.view-admindashboard .cb-dash-layout {
+	display:grid;
+	grid-template-columns:minmax(0, 1.65fr) minmax(0, 1fr);
+	gap:20px;
+	align-items:start;
+}
+
+/* The columns follow the room the dashboard has, not the window: the assistant's panel beside it, or a
+   narrow admin sidebar, take width away without the window changing. */
+/* Only around the columns: a size container contains fixed-position children, and the document windows
+   the Commerce panel opens must stay over the whole screen. */
+.view-admindashboard .cb-dash-body {
+	container:cb-dash / inline-size;
+}
+
+.view-admindashboard .cb-dash-side {
+	container:cb-dash-side / inline-size;
+}
+
+@container cb-dash (max-width: 1000px) {
+	.view-admindashboard .cb-dash-layout {
+		grid-template-columns:minmax(0, 1fr);
+	}
+}
+
+/* A narrow figures column: one figure per line rather than amounts broken over two */
+@container cb-dash-side (max-width: 360px) {
+	.view-admindashboard .cb-dash-kpis {
+		grid-template-columns:minmax(0, 1fr);
+	}
+}
+
+/* ---- The queue ----------------------------------------------------------------------------- */
+
+.view-admindashboard .cb-dash-queue {
+	padding:0;
+	overflow:hidden;
+}
+
+.view-admindashboard .cb-dash-queue-header {
+	display:flex;
+	flex-wrap:wrap;
+	gap:12px;
+	align-items:center;
+	padding:18px 20px 14px;
+}
+
+.view-admindashboard .cb-dash-queue-heading {
+	flex:1 1 auto;
+}
+
+.view-admindashboard .cb-dash-queue .cb-dash-card-title {
+	font-size:18px;
+}
+
+.view-admindashboard .cb-dash-queue-scope {
+	margin:2px 0 0;
+	font-size:12px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-tabs {
+	display:flex;
+	flex-wrap:wrap;
+	gap:6px;
+}
+
+.view-admindashboard .cb-dash-queue-tab {
+	min-height:32px;
+	padding:0 12px;
+	border-radius:16px;
+	border:var(--bs-border-width) solid var(--cb-border);
+	background:transparent;
+	color:var(--cb-text);
+	font-size:13px;
+	cursor:pointer;
+}
+
+.view-admindashboard .cb-dash-queue-tab:hover {
+	border-color:var(--cb-link);
+}
+
+.view-admindashboard .cb-dash-queue-tab[aria-pressed="true"] {
+	background:var(--cb-text-strong);
+	border-color:var(--cb-text-strong);
+	color:var(--cb-surface);
+	font-weight:600;
+}
+
+.view-admindashboard .cb-dash-queue-tab-count {
+	opacity:.75;
+}
+
+.view-admindashboard .cb-dash-queue-group-title {
+	margin:0;
+	padding:7px 20px;
+	font-size:11px;
+	font-weight:600;
+	letter-spacing:.06em;
+	text-transform:uppercase;
+	color:var(--cb-text-muted);
+	background:var(--cb-surface-2);
+	border-top:var(--bs-border-width) solid var(--cb-border-subtle);
+}
+
+.view-admindashboard .cb-dash-queue-list {
+	list-style:none;
+	margin:0;
+	padding:0;
+}
+
+.view-admindashboard .cb-dash-queue-list > .cb-dash-queue-item {
+	padding:0;
+	border-top:var(--bs-border-width) solid var(--cb-border-subtle);
+}
+
+.view-admindashboard .cb-dash-queue-item[hidden],
+.view-admindashboard .cb-dash-queue-group[hidden] {
+	display:none;
+}
+
+.view-admindashboard .cb-dash-queue-row {
+	display:grid;
+	grid-template-columns:10px minmax(0, 1fr) auto;
+	gap:4px 14px;
+	align-items:center;
+	padding:12px 20px;
+}
+
+.view-admindashboard .cb-dash-queue-item:hover > .cb-dash-queue-row {
+	background:var(--cb-surface-2);
+}
+
+.view-admindashboard .cb-dash-queue-dot {
+	width:10px;
+	height:10px;
+	border-radius:50%;
+	background:var(--cb-dash-info);
+	align-self:start;
+	margin-top:5px;
+}
+
+.view-admindashboard .cb-dash-queue-item--critical .cb-dash-queue-dot { background:var(--cb-dash-critical); }
+.view-admindashboard .cb-dash-queue-item--warning .cb-dash-queue-dot { background:var(--cb-dash-warning); }
+
+.view-admindashboard .cb-dash-queue-meta {
+	margin:0;
+	font-size:12px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-label {
+	font-weight:600;
+	color:var(--cb-text);
+}
+
+.view-admindashboard .cb-dash-queue-item-title {
+	margin:2px 0 0;
+	font-size:14px;
+	font-weight:500;
+	color:var(--cb-text-strong);
+	line-height:1.4;
+}
+
+.view-admindashboard .cb-dash-queue-toggle {
+	display:inline-flex;
+	align-items:baseline;
+	gap:6px;
+	padding:0;
+	border:0;
+	background:none;
+	color:inherit;
+	font:inherit;
+	text-align:left;
+	cursor:pointer;
+}
+
+.view-admindashboard .cb-dash-queue-toggle:hover .cb-dash-queue-title-text,
+.view-admindashboard .cb-dash-queue-toggle:focus-visible .cb-dash-queue-title-text {
+	text-decoration:underline;
+}
+
+.view-admindashboard .cb-dash-chevron {
+	font-size:11px;
+	color:var(--cb-text-muted);
+	transition:transform .15s ease;
+}
+
+.view-admindashboard .cb-dash-queue-toggle[aria-expanded="true"] .cb-dash-chevron,
+.view-admindashboard details[open] > summary .cb-dash-chevron {
+	transform:rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.view-admindashboard .cb-dash-chevron {
+		transition:none;
+	}
+}
+
+.view-admindashboard .cb-dash-queue-count {
+	background:var(--cb-surface-3);
+	color:var(--cb-text-strong);
+	font-weight:600;
+}
+
+.view-admindashboard .cb-dash-queue-sub {
+	margin:0;
+	font-size:13px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-action {
+	white-space:nowrap;
+}
+
+.view-admindashboard .cb-dash-queue-detail {
+	padding:0 20px 14px 44px;
+}
+
+.view-admindashboard .cb-dash-queue-detail[hidden] {
+	display:none;
+}
+
+/* A detail that is a card of its own (setup, recommendations) loses its frame inside the row */
+.view-admindashboard .cb-dash-queue-detail > .cb-dash-card,
+.view-admindashboard .cb-dash-queue-detail > [data-cbr-panel] {
+	border:0;
+	padding:0;
+	margin:0;
+	background:transparent;
+}
+
+.view-admindashboard .cb-dash-queue-detail .cb-dash-setup-header {
+	display:none;
+}
+
+.view-admindashboard .cb-dash-queue-detail .cb-dash-issue-details h5 {
+	margin:10px 0 2px;
+	font-size:12px;
+	font-weight:600;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-sublist {
+	list-style:none;
+	margin:0;
+	padding:0;
+	border:var(--bs-border-width) solid var(--cb-border-subtle);
+	border-radius:8px;
+}
+
+.view-admindashboard .cb-dash-queue-subitem {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) auto auto;
+	gap:4px 12px;
+	align-items:center;
+	padding:8px 12px;
+	border-top:var(--bs-border-width) solid var(--cb-border-subtle);
+	font-size:13px;
+}
+
+.view-admindashboard .cb-dash-queue-subitem-text {
+	display:flex;
+	flex-direction:column;
+	min-width:0;
+}
+
+.view-admindashboard .cb-dash-queue-subitem:first-child {
+	border-top:0;
+}
+
+.view-admindashboard .cb-dash-queue-subitem-title {
+	font-weight:500;
+	color:var(--cb-text-strong);
+}
+
+.view-admindashboard .cb-dash-queue-subitem-sub {
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-subitem-meta {
+	color:var(--cb-text-muted);
+	font-size:12px;
+}
+
+.view-admindashboard .cb-dash-queue-empty {
+	margin:0;
+	padding:28px 20px;
+	border-top:var(--bs-border-width) solid var(--cb-border-subtle);
+	text-align:center;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-queue-empty .fa {
+	color:var(--cb-dash-ok);
+}
+
+@container cb-dash (max-width: 700px) {
+	.view-admindashboard .cb-dash-queue-subitem {
+		grid-template-columns:minmax(0, 1fr) auto;
+	}
+	.view-admindashboard .cb-dash-queue-subitem-meta {
+		grid-column:1;
+	}
+	.view-admindashboard .cb-dash-queue-row {
+		grid-template-columns:10px minmax(0, 1fr);
+	}
+	.view-admindashboard .cb-dash-queue-action {
+		grid-column:2;
+		justify-self:start;
+	}
+	.view-admindashboard .cb-dash-queue-detail {
+		padding-left:20px;
+	}
+}
+
+/* The headline sits above the container: it goes by the window */
+@media (max-width: 700px) {
+	.view-admindashboard .cb-dash-hero {
+		padding:20px;
+	}
+	.view-admindashboard .cb-dash-hero-title {
+		font-size:21px;
+	}
+}
+
+/* ---- All figures (the Commerce panel, folded) ---------------------------------------------- */
+
+.view-admindashboard .cb-dash-allfigures {
+	margin-bottom:16px;
+}
+
+.view-admindashboard .cb-dash-allfigures-summary,
+.view-admindashboard .cb-dash-fold > summary {
+	list-style:none;
+	display:inline-flex;
+	align-items:center;
+	gap:8px;
+	min-height:36px;
+	cursor:pointer;
+	color:var(--cb-link-text);
+	font-weight:500;
+}
+
+.view-admindashboard .cb-dash-allfigures-summary::-webkit-details-marker,
+.view-admindashboard .cb-dash-fold > summary::-webkit-details-marker {
+	display:none;
+}
+
+.view-admindashboard .cb-dash-allfigures-summary:hover,
+.view-admindashboard .cb-dash-fold > summary:hover {
+	color:var(--cb-link-hover);
+	text-decoration:underline;
+}
+
+/* ---- Figures ------------------------------------------------------------------------------- */
+
+.view-admindashboard .cb-dash-kpis {
+	display:grid;
+	grid-template-columns:repeat(2, minmax(0, 1fr));
+	gap:10px;
+}
+
+.view-admindashboard .cb-dash-kpi {
+	border:var(--bs-border-width) solid var(--cb-border-subtle);
+	border-radius:8px;
+	padding:10px 12px;
+}
+
+.view-admindashboard .cb-dash-kpi-label {
+	margin:0;
+	font-size:12px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-kpi-value {
+	margin:2px 0 0;
+	font-size:22px;
+	line-height:1.2;
+	font-weight:600;
+	color:var(--cb-text-strong);
+	white-space:nowrap;
+}
+
+.view-admindashboard .cb-dash-kpi-change {
+	margin:2px 0 0;
+	font-size:12px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard [data-trend="down"] > .cb-dash-kpi-change { color:var(--cb-danger-text); }
+.view-admindashboard [data-trend="up"] > .cb-dash-kpi-change { color:var(--cb-success-text); }
+
+.view-admindashboard .cb-dash-kpi-spark {
+	display:block;
+	width:100%;
+	height:28px;
+	margin-top:6px;
+}
+
+.view-admindashboard .cb-dash-kpi-spark polyline {
+	fill:none;
+	stroke:var(--cb-chart-1);
+	stroke-width:2;
+	stroke-linejoin:round;
+	stroke-linecap:round;
+	vector-effect:non-scaling-stroke;
+}
+
+.view-admindashboard .cb-dash-figures-basis {
+	margin:10px 0 0;
+	font-size:12px;
+	color:var(--cb-text-muted);
+}
+
+.view-admindashboard .cb-dash-stage-list {
+	list-style:none;
+	margin:0;
+	padding:0;
+	display:flex;
+	flex-direction:column;
+	gap:10px;
+}
+
+.view-admindashboard .cb-dash-stage-link {
+	display:flex;
+	gap:8px;
+	font-size:13px;
+	color:var(--cb-text);
+	text-decoration:none;
+}
+
+.view-admindashboard .cb-dash-stage-link:hover .cb-dash-stage-label {
+	text-decoration:underline;
+}
+
+.view-admindashboard .cb-dash-stage-label { flex:1; }
+.view-admindashboard .cb-dash-stage-count { font-weight:600; color:var(--cb-text-strong); }
+.view-admindashboard .cb-dash-stage-value { min-width:88px; text-align:right; color:var(--cb-text-muted); }
+
+.view-admindashboard .cb-dash-stage-track {
+	display:block;
+	height:6px;
+	margin-top:4px;
+	border-radius:3px;
+	background:var(--cb-surface-3);
+}
+
+.view-admindashboard .cb-dash-stage-bar {
+	display:block;
+	height:6px;
+	border-radius:3px;
+	background:var(--cb-dash-info);
+}
+
+.view-admindashboard .cb-dash-stage--critical .cb-dash-stage-bar { background:var(--cb-dash-critical); }
+.view-admindashboard .cb-dash-stage--warning .cb-dash-stage-bar { background:var(--cb-dash-warning); }
+
+.view-admindashboard .cb-dash-split-bar {
+	display:block;
+	height:12px;
+	border-radius:6px;
+	overflow:hidden;
+	background:var(--cb-dash-own);
+	margin-bottom:12px;
+}
+
+.view-admindashboard .cb-dash-split-partner {
+	display:block;
+	height:12px;
+	background:var(--cb-dash-partner);
+}
+
+.view-admindashboard .cb-dash-split-parts {
+	display:grid;
+	grid-template-columns:repeat(2, minmax(0, 1fr));
+	gap:12px;
+}
+
+.view-admindashboard .cb-dash-split-key {
+	display:inline-block;
+	width:8px;
+	height:8px;
+	border-radius:2px;
+	margin-right:6px;
+	background:var(--cb-dash-partner);
+}
+
+.view-admindashboard .cb-dash-split-part--own .cb-dash-split-key {
+	background:var(--cb-dash-own);
+}
+
+/* ---- Your store (status line) -------------------------------------------------------------- */
+
+.view-admindashboard .cb-dash-store {
+	margin-top:8px;
+	padding-top:16px;
+	border-top:var(--bs-border-width) solid var(--cb-border-subtle);
+}
+
+.view-admindashboard .cb-dash-store-title {
+	margin:0 0 8px;
+	font-size:14px;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-admindashboard .cb-dash-store-chips {
+	list-style:none;
+	display:flex;
+	flex-wrap:wrap;
+	gap:8px;
+	margin:0;
+	padding:0;
+}
+
+.view-admindashboard .cb-dash-store-chip,
+.view-admindashboard .cb-dash-store-chip.cb-dash-license {
+	display:inline-flex;
+	align-items:center;
+	gap:6px;
+	min-height:34px;
+	margin:0;
+	padding:0 14px;
+	border:var(--bs-border-width) solid var(--cb-border);
+	border-radius:17px;
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	font-size:13px;
+	text-decoration:none;
+}
+
+.view-admindashboard a.cb-dash-store-chip:hover {
+	border-color:var(--cb-link);
+	color:var(--cb-text-strong);
+}
+
+.view-admindashboard .cb-dash-store-dot {
+	width:8px;
+	height:8px;
+	border-radius:50%;
+	background:var(--cb-dash-info);
+}
+
+.view-admindashboard .cb-dash-store-chip--ok .cb-dash-store-dot { background:var(--cb-dash-ok); }
+.view-admindashboard .cb-dash-store-chip--warning .cb-dash-store-dot { background:var(--cb-dash-warning); }
+.view-admindashboard .cb-dash-store-chip--critical .cb-dash-store-dot { background:var(--cb-dash-critical); }
+
+.view-admindashboard .cb-dash-store .cb-dash-update {
+	margin-top:10px;
+	font-size:13px;
+}
+
+.view-admindashboard .cb-dash-folds {
+	display:flex;
+	flex-direction:column;
+	gap:4px;
+	margin-top:6px;
+}
+
+.view-admindashboard .cb-dash-fold .cb-dash-meters {
+	margin-top:6px;
+	padding-top:0;
+	border-top:0;
+	max-width:640px;
+}
+
+.view-admindashboard .cb-dash-fold .cb-dash-news-target {
+	max-width:860px;
 }

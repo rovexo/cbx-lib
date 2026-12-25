@@ -32,10 +32,13 @@ class Commerce2ConvertService {
 	 * @param int         $quoteId
 	 * @param bool        $provisional
 	 * @param object|null $treatment ConfigboxTaxTreatment's answer for the order's addresses; null: the quote's tax
+	 * @param array       $orderFields What the caller knows of the order already (a host's payment method:
+	 *                                 payment_provider_key), written before order.created goes out so the webhook says it.
+	 *                                 Only these columns: payment_provider_key, host_order_ref.
 	 * @return int the new order id
 	 * @throws Exception if the quote is missing, already converted, or a write fails (rolled back)
 	 */
-	public static function convert($quoteId, $provisional = false, $treatment = null) {
+	public static function convert($quoteId, $provisional = false, $treatment = null, array $orderFields = array()) {
 
 		$quoteId = (int) $quoteId;
 		$db = KenedoPlatform::getDb();
@@ -61,6 +64,9 @@ class Commerce2ConvertService {
 			$order = self::orderFromQuote($quote, $provisional);
 			$db->insertObject('#__cbx_order', $order, 'id');
 			$orderId = (int) $order->id;
+
+			// What the customer accepted when the quote was ordered (an order that waited for an approval) goes with it
+			ConfigboxLegalAcceptance::copyToOrder($quoteId, $orderId);
 
 			// --- 2. Clone lines parent-first, building a quote-line-id -> order-line-id map -------------
 			$lineIdMap = array();
@@ -123,6 +129,11 @@ class Commerce2ConvertService {
 			$orderUpdate = new stdClass();
 			$orderUpdate->id = $orderId;
 			$orderUpdate->origin_quote_id = $quoteId;
+			foreach (array('payment_provider_key' => 64, 'host_order_ref' => 64) as $field => $length) {
+				if (isset($orderFields[$field]) && (string) $orderFields[$field] !== '') {
+					$orderUpdate->$field = mb_substr((string) $orderFields[$field], 0, $length);
+				}
+			}
 			$db->updateObject('#__cbx_order', $orderUpdate, 'id');
 
 			$quoteUpdate = new stdClass();
@@ -135,7 +146,7 @@ class Commerce2ConvertService {
 			$db->commitTransaction();
 
 			// After the commit (or, inside an outer transaction, its delivery waits for that commit).
-			ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_CREATED, $orderId, array(), array('quoteId' => $quoteId), 'created');
+			ConfigboxWebhookEvents::orderCreated($orderId, $quoteId);
 
 			// A sales partner's quote that became an order: its customer bought - the partner's deal is won,
 			// whoever accepted it (the partner, its customer, an approver, the store, an assistant).
@@ -182,7 +193,7 @@ class Commerce2ConvertService {
 		$db->query();
 		ConfigboxCommerceTouch::quote((int) $quoteId);
 
-		ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_CREATED, (int) $orderId, array(), array('quoteId' => (int) $quoteId), 'created');
+		ConfigboxWebhookEvents::orderCreated((int) $orderId, (int) $quoteId);
 		Commerce2DealService::markWonOnConversion((int) $quoteId);
 
 		return true;
@@ -231,6 +242,22 @@ class Commerce2ConvertService {
 		$order->total_discount = $quote->total_discount;
 		$order->tax_breakdown = isset($quote->tax_breakdown) ? $quote->tax_breakdown : null;
 		$order->tax_treatment = isset($quote->tax_treatment) ? $quote->tax_treatment : null;
+		// Who buys, as the quote was requested ("I'm buying as", ConfigboxBuyerType) - no switch when it is accepted
+		if (!empty($quote->buyer_type) && ConfigboxUpdateHelper::tableFieldExists('#__cbx_order', 'buyer_type')) {
+			$order->buyer_type = $quote->buyer_type;
+			$order->buyer_type_source = 'quote';
+		}
+		// The VAT ID check the quote was taxed with (ConfigboxVatIdValidation)
+		foreach (array('vat_id_check_id', 'vat_id_check_status', 'vat_id_check_ref', 'vat_id_checked_at') as $column) {
+			$order->$column = isset($quote->$column) ? $quote->$column : null;
+		}
+		$order->vat_id_not_verified = !empty($quote->vat_id_not_verified) ? 1 : 0;
+		// Where it was taxed, the One-Stop Shop, the exemption (3.8.406 / 3.8.407)
+		foreach (array('taxation_country', 'delivery_country', 'oss_scheme', 'eur_rate', 'tax_exemption_id', 'tax_exemption_ref') as $column) {
+			if (property_exists($quote, $column)) {
+				$order->$column = $quote->$column;
+			}
+		}
 		$order->commission_pct = isset($quote->commission_pct) ? $quote->commission_pct : null;
 		// What the sales partner earns travels with the document; the lines carry theirs (copyRow).
 		$order->sales_partner_id = isset($quote->sales_partner_id) ? $quote->sales_partner_id : null;
@@ -258,6 +285,9 @@ class Commerce2ConvertService {
 			$order->store_approval_note = $quote->store_approval_note;
 			$order->store_approval_decided_at = $quote->store_approval_decided_at;
 			$order->store_approval_decided_by_user_id = $quote->store_approval_decided_by_user_id;
+			if (isset($quote->store_approval_decided_in_back_office) && ConfigboxUpdateHelper::tableFieldExists('#__cbx_order', 'store_approval_decided_in_back_office')) {
+				$order->store_approval_decided_in_back_office = $quote->store_approval_decided_in_back_office;
+			}
 		}
 
 		$order->created_at = $now;

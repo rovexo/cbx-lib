@@ -2,7 +2,7 @@
 
 # cbx_attach_image
 
-Put an image on a record from a URL - a product's picture, an answer's option image or picker image, whatever image field the entity has. The server downloads it, checks what the BYTES really are, and then checks that against the TARGET FIELD'S OWN allowed file types, MIME types and size - the same lists an administrator's upload to that field is held to, and they differ per field (a product image takes jpg, gif, tif, bmp and png; an option picker image only jpg and png; no field takes webp or svg). Nothing is stored if it does not fit, and the refusal names what the field takes. If it fits, it is stored exactly as an upload would be, resizes and all. Call cbx_describe_entity to see which fields an entity has of type image. The URL must be reachable from the store's server and on the public internet; some stores narrow that to an approved list of hosts.
+Put an image on a record from a URL - a product's picture, an answer's option image or picker image, whatever image field the entity has. The server downloads it, checks what the BYTES really are, and then checks that against the TARGET FIELD'S OWN allowed file types, MIME types and size - the same lists an administrator's upload to that field is held to, and they differ per field (most image fields take jpg, gif, bmp and png but no webp; the product gallery takes webp; svg is never taken here). Nothing is stored if it does not fit, and the refusal names what the field takes. If it fits, it is stored exactly as an upload would be, resizes and all. Call cbx_describe_entity to see which fields an entity has of type image or file. A record that cannot exist without its file - a picture of the product gallery, entity product-media - is CREATED by this call: leave "id" out and give its other values in "fields". An answer's "warning" says that the field is stored but does not show on this record, and what it would need. The URL must be reachable from the store's server and on the public internet; some stores narrow that to an approved list of hosts.
 
 | | |
 |---|---|
@@ -15,9 +15,10 @@ Put an image on a record from a URL - a product's picture, an answer's option im
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | The entity holding the record, e.g. "product" or "answer". Only the entities this connection may write that have an image field are listed. | one of `answer`, `product`, `product-detail-pane`, `question`, `settings`, `store` |
-| `id` | integer | yes | The record to put the image on. |  |
-| `field` | string | yes | The image field, e.g. "prod_image" or "option_image". |  |
+| `entity` | string | yes | The entity holding the record, e.g. "product" or "answer". Only the entities this connection may write that have an image field are listed. | one of `answer`, `product`, `product-detail-pane`, `product-media`, `question`, `settings`, `store` |
+| `id` | integer | no | The record to put the image on. Leave it out to create the record together with its image. |  |
+| `field` | string | yes | The image or file field, e.g. "prod_image", "option_picker_image", or "file" of product-media. |  |
+| `fields` | object | no | Only without "id": the other fields of the record to create, as cbx_create_entity takes them, e.g. {"product_id": 12, "media_type": "image"}. |  |
 | `url` | string | yes | Where to fetch the image from. http or https, a public address. |  |
 
 ## Output
@@ -35,6 +36,8 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | `width` | any | no | Width in pixels. |
 | `height` | any | no | Height in pixels. |
 | `note` | string | no | How it was stored. |
+| `created` | boolean | no | Whether the record was created with this call. |
+| `warning` | string | no | Only when the field is not in use on this record: what it would need. |
 
 ## Errors
 
@@ -55,7 +58,6 @@ Request:
         "name": "cbx_attach_image",
         "arguments": {
             "entity": "answer",
-            "id": 42,
             "field": "field",
             "url": "https://shop.example.com/example"
         }
@@ -85,7 +87,9 @@ Answer:
             "bytes": null,
             "width": null,
             "height": null,
-            "note": "note"
+            "note": "note",
+            "created": true,
+            "warning": "warning"
         },
         "isError": false
     }

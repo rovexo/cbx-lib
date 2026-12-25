@@ -169,13 +169,39 @@ class KenedoPropertyFile extends KenedoProperty {
 
 		$filename = $this->getCurrentFilename($id);
 
-		if (empty($filename)) {
+		// Another record's file stays
+		if (empty($filename) || ($this->savesFilename() && $this->isFileNameUsedByAnotherRecord($filename, $id))) {
 			return array();
 		}
 
 		$fullPath = $this->getPropertyDefinition('dirBase').'/'.$filename;
 
 		return is_file($fullPath) ? array($fullPath) : array();
+
+	}
+
+	/** @see KenedoProperty::keepOwnFileName */
+	public function keepOwnFileName($data, $id) {
+
+		if (!$this->savesFilename()) {
+			return;
+		}
+
+		// No file in the package: the record has none from now on
+		if (empty($data->{$this->propertyName})) {
+
+			$paths = $id ? $this->getDeletionFilePaths($id) : array();
+
+			if ($paths) {
+				KenedoPlatform::getDb()->deferUntilCommit(function() use ($paths) {
+					$this->removeFiles($paths);
+				});
+			}
+
+			return;
+		}
+
+		$data->{$this->propertyName} = $this->getCurrentFilename($id);
 
 	}
 
@@ -391,17 +417,11 @@ class KenedoPropertyFile extends KenedoProperty {
 		// import trap, @see KenedoProperty::isFileNameUsedByAnotherRecord).
 		if ($currentFileName && $currentFileName != $newFileName && !$this->isFileNameUsedByAnotherRecord($currentFileName, $recordId)) {
 
-			$fileToRemove = $storageFolder . '/' . $currentFileName;
-
-			if (is_file($fileToRemove)) {
-
-				$success = unlink($fileToRemove);
-
-				if (!$success) {
-					throw KenedoSystemException::logged(KText::sprintf('Could not remove the previous file for field %s in %s. Please check if your data folder and its content are writable and try again.', $this->getPropertyDefinition('label'), $fileToRemove));
-				}
-
-			}
+			// After the commit: a rollback brings the old name back, and its file has to be there then
+			$path = $storageFolder . '/' . $currentFileName;
+			KenedoPlatform::getDb()->deferUntilCommit(function() use ($path) {
+				$this->removeFiles(array($path));
+			});
 
 		}
 

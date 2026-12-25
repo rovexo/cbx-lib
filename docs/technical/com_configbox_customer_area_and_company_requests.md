@@ -13,7 +13,7 @@ references are point-in-time (component **3.8.57**, December 2026); verify again
 | Modes, links, tabs, the request and its decision, the queue's type registry | `helpers/commerce2customerarea.php` (`ConfigboxCommerce2CustomerArea`) |
 | The four e-mails | `helpers/commerce2customermail.php` (`ConfigboxCommerce2CustomerMail`) |
 | The area's view and tabs | `views/commerce2customer/` (`tmpl/default.php`, `tab_*.php`, the list parts `list_quotes.php`, `list_orders.php`, `list_filters.php`, `list_paging.php`, `list_empty.php`, `companyaccount.php`, and the parts shared with the partner area `company_change.php`, `currency_card.php`, `currency_tile.php`, `timezone_card.php`); each part is loaded with `renderView()` and can be overridden alone ([Customer area](../customization/storefront/customer-area.md#parts-and-what-they-read)) |
-| The back-office card of a company request | `views/companies/tmpl/companyrequest.php` |
+| A company request in the back office | `views/companies/tmpl/companyrequest.php`; the new company's form: `views/companyrequestform`, `helpers/companyfromrequest.php` |
 | Route parsing and building | `router.php` (the `customer-area` / `company-request` block), path words in `ConfigboxCommerce2Partner::PATH_WORDS` |
 | Settings | `models/config.php` (group `company_accounts_start`, *Direct customers*, 720-724), `helpers/commerce2settingsfields.php` |
 | Schema | `helpers/updates/3.8.57.php` |
@@ -100,7 +100,7 @@ type from one registry, `ConfigboxCommerce2CustomerArea::getRequestTypeRegistry(
 | Key | Meaning |
 |---|---|
 | `label`, `labelPlural`, `badgeClass` | how the type reads on a card, in the filter and on the dashboard |
-| `card` | the template that renders a request of this type (`employee` or `companyrequest`) |
+| `card` | the template a request of this type opens to (`partnerrequest`, `companyrequest`, ...) |
 | `open` | whether such requests can come in right now (partners switched on; company accounts on request) |
 | `managerSees` | whether a regional sales manager with a restricted view sees the type |
 | `emptyText` | what the filtered list says when nobody waits |

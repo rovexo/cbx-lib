@@ -99,5 +99,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property string|null     $title_discount_recurring_4_en_US en-US text of `title_discount_recurring_4`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_5_de_DE de-DE text of `title_discount_recurring_5`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_5_en_US en-US text of `title_discount_recurring_5`; NULL when the request did not carry it
+ * @property string          $tracking_name                    Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title.
+ *
+ * Not part of this object - these property types assemble no value of their own:
+ *   - tax_exemptions (childentries)
  */
 class ConfigboxWriteCustomerGroup extends stdClass {}

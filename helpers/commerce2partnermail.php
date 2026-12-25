@@ -644,31 +644,15 @@ class ConfigboxCommerce2PartnerMail {
 
 	/**
 	 * A storefront page's address, for a mail - wherever the mail is sent from (see getPortalUrl()).
+	 * It is in the language the mail is written in: a German mail leads to the German page.
 	 *
 	 * @param string $link The page's link before routing.
 	 * @return string
 	 */
 	protected static function getStorefrontUrl($link) {
-
-		if (KenedoPlatform::p()->isAdminArea()) {
-
-			if (KenedoPlatform::getName() == 'joomla' && is_callable(array('\\Joomla\\CMS\\Router\\Route', 'link'))) {
-				try {
-					$routed = (string) \Joomla\CMS\Router\Route::link('site', $link, false);
-					if ($routed !== '' && strpos($routed, '/administrator/') === false) {
-						return self::absoluteUrl($routed, false);
-					}
-				}
-				catch (\Throwable $e) {
-					KLog::log('Could not build the storefront address of the partner area from the back office: '.$e->getMessage(), 'warning');
-				}
-			}
-
-			return self::siteRoot().'/'.$link;
-		}
-
-		return self::absoluteUrl(KLink::getShareableRoute($link), false);
+		return ConfigboxInvitationHelper::getStorefrontUrl($link, KText::getLanguageTag());
 	}
+
 
 	/**
 	 * @param string   $to

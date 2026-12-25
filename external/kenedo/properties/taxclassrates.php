@@ -9,11 +9,21 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 
 	protected $taxclasstype;
 
+	/** The fields of a place's taxes per tax class besides rate and code: the tax's name, a second tax (3.8.404) */
+	const TAX_FIELDS = array('tax_name', 'tax2_name', 'tax2_rate', 'tax2_compound');
+
 	function getDataFromRequest( &$data ) {
 		
 		$tax_classes = ConfigboxPrices::getTaxClasses();
 		
 		foreach ($tax_classes AS $tax_class) {
+
+			// The tax's name and the second tax (ConfigboxTaxRates)
+			foreach (self::TAX_FIELDS as $field) {
+				$key = $field.'_tcr_'.$tax_class['id'];
+				$data->$key = (KRequest::getVar($key, NULL) === NULL) ? (($field === 'tax2_compound') ? 0 : NULL) : KRequest::getString($key, '');
+			}
+
 			$key = 'tax_rate_tcr_'.$tax_class['id'];
 			
 			if (KRequest::getVar($key,NULL) === NULL) {
@@ -50,6 +60,9 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 		foreach (ConfigboxPrices::getTaxClasses() as $taxClass) {
 			$names[] = 'tax_rate_tcr_'.$taxClass['id'];
 			$names[] = 'tax_code_tcr_'.$taxClass['id'];
+			foreach (self::TAX_FIELDS as $field) {
+				$names[] = $field.'_tcr_'.$taxClass['id'];
+			}
 		}
 
 		return $names;
@@ -85,6 +98,22 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 
 		}
 
+		// A second tax: a rate from 0 to 99.999, and only beside a rate of the place's own
+		foreach (ConfigboxPrices::getTaxClasses() as $taxClass) {
+			$key = 'tax2_rate_tcr_'.$taxClass['id'];
+			$entered = isset($data->$key) ? trim((string) $data->$key) : '';
+			if ($entered === '') {
+				continue;
+			}
+			$rate2 = self::readNumber($entered);
+			if (!preg_match('/\d/', $entered) || $rate2 < 0 || $rate2 > 99.999) {
+				throw KenedoValidationException::forProperty($this, sprintf(KText::_('TAX2_RATE_NOT_A_RATE', 'The second tax for %s has to be a number from 0 to 99.999, or empty for none.'), $taxClass['title']));
+			}
+			if (self::readRate($data, $taxClass['id']) === null) {
+				throw KenedoValidationException::forProperty($this, sprintf(KText::_('TAX2_RATE_NEEDS_RATE', 'A second tax for %s needs a rate of this place\'s own beside it.'), $taxClass['title']));
+			}
+		}
+
 		return true;
 
 	}
@@ -96,6 +125,10 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 	 * @param int $taxClassId
 	 * @return float|null NULL when there is none - the field was left empty or not sent at all
 	 */
+	protected static function readNumber($entered) {
+		return KenedoPropertyNumber::readLocalizedNumber($entered, KText::_('DECIMAL_MARK', '.'));
+	}
+
 	protected static function readRate($data, $taxClassId) {
 
 		$key = 'tax_rate_tcr_'.$taxClassId;
@@ -166,6 +199,18 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 			$row->tax_rate = $rate;
 			$row->tax_code = $code;
 
+			// The tax's name and a second tax (ConfigboxTaxRates) - where the table has them (3.8.404)
+			if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_class_rates', 'tax2_rate')) {
+				$get = function ($field) use ($data, $tax_class) {
+					$key = $field.'_tcr_'.$tax_class['id'];
+					return isset($data->$key) ? trim((string) $data->$key) : '';
+				};
+				$row->tax_name = ($get('tax_name') !== '') ? mb_substr($get('tax_name'), 0, 64) : null;
+				$row->tax2_rate = ($get('tax2_rate') !== '' && $rate !== null) ? self::readNumber($get('tax2_rate')) : null;
+				$row->tax2_name = ($row->tax2_rate !== null && $get('tax2_name') !== '') ? mb_substr($get('tax2_name'), 0, 64) : null;
+				$row->tax2_compound = ($row->tax2_rate !== null && $get('tax2_compound')) ? 1 : 0;
+			}
+
 			$db->insertObject('#__configbox_tax_class_rates', $row);
 
 		}
@@ -185,6 +230,11 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 
 			$response[] = $taxRateAlias.".tax_rate AS ".$selectAliasPrefix."tax_rate_".$taxRateAlias;
 			$response[] = $taxRateAlias.".tax_code AS ".$selectAliasPrefix."tax_code_".$taxRateAlias;
+			if (self::hasSecondTax()) {
+				foreach (self::TAX_FIELDS as $field) {
+					$response[] = $taxRateAlias.".".$field." AS ".$selectAliasPrefix.$field."_".$taxRateAlias;
+				}
+			}
 
 		}
 
@@ -228,6 +278,19 @@ class KenedoPropertyTaxclassrates extends KenedoProperty {
 
 	}
 	
+	/** @var bool|null */
+	protected static $hasSecondTax = null;
+
+	/**
+	 * @return bool whether the rates table has the second tax's columns (3.8.404)
+	 */
+	protected static function hasSecondTax() {
+		if (self::$hasSecondTax === null) {
+			self::$hasSecondTax = ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_class_rates', 'tax2_rate');
+		}
+		return self::$hasSecondTax;
+	}
+
 	/**
 	 * Shown when the definition names a label: the four geography forms do, so the field's tooltip -
 	 * which rate applies where (the most specific place wins) - sits next to the grid.

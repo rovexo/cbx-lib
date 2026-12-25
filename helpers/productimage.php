@@ -87,6 +87,9 @@ class ConfigboxProductImageHelper {
 			return $output;
 
 		}
+		elseif (ConfigboxVisualization::isGenerated($product)) {
+			return self::getGeneratedImageHtml((int) $cartPositionDetails->id, $product);
+		}
 		else {
 			ob_start();
 			?>
@@ -97,6 +100,59 @@ class ConfigboxProductImageHelper {
 			return $output;
 		}
 
+	}
+
+	/**
+	 * The generated image of a cart line (visualization type `generated`). One that is not kept has the address of the
+	 * task that makes it (configuratorpage.showVisualization), so the page does not wait for it.
+	 *
+	 * @param int $cartPositionId
+	 * @param object $product The product's data
+	 * @return string
+	 */
+	protected static function getGeneratedImageHtml($cartPositionId, $product) {
+
+		$picture = ConfigboxVisualization::getForPosition($cartPositionId);
+		$url = ($picture->imageUrl !== '') ? $picture->imageUrl : (string) $product->prod_image_href;
+
+		if ($picture->state === ConfigboxVisualization::STATE_PENDING) {
+			$url = KLink::getEndpointUrl('configuratorpage', 'showVisualization', false).'&cartPositionId='.(int) $cartPositionId;
+		}
+
+		return ($url === '') ? '' : '<img src="'.hsc($url).'" alt="'.hsc($product->title).'" loading="lazy" />';
+	}
+
+	/**
+	 * The generated image as a file for an order's line. WebP becomes PNG: PDFs and mail programs cannot show it.
+	 *
+	 * @param int $cartPositionId
+	 * @param string $destinationWithoutExtension
+	 * @return string The path of the file, '' when there is no generated image
+	 */
+	public static function createGeneratedImage($cartPositionId, $destinationWithoutExtension) {
+
+		$source = ConfigboxVisualization::getForPosition((int) $cartPositionId, ConfigboxVisualization::MODE_ORDER)->imagePath;
+
+		if ($source === '') {
+			return '';
+		}
+
+		$extension = KenedoFileHelper::getExtension($source);
+
+		if ($extension === 'webp') {
+
+			$image = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($source) : false;
+
+			if (!$image) {
+				return '';
+			}
+
+			imagesavealpha($image, true);
+
+			return imagepng($image, $destinationWithoutExtension.'.png') ? $destinationWithoutExtension.'.png' : '';
+		}
+
+		return @copy($source, $destinationWithoutExtension.'.'.$extension) ? $destinationWithoutExtension.'.'.$extension : '';
 	}
 
 	/**
@@ -270,7 +326,7 @@ class ConfigboxProductImageHelper {
 
 		WHERE
 
-		p.id = ".intval($productId)." AND p.published = '1' AND c.published = '1' AND answer.visualization_image != ''
+		p.id = ".intval($productId)." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'c')." AND answer.visualization_image != ''
 			
 		ORDER BY visualization_stacking";
 

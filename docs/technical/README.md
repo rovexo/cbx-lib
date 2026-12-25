@@ -116,6 +116,7 @@ back into the pages below.
 | [Calculation engine](com_configbox_calculation_engine.md) | Formula, matrix and code evaluation |
 | [Configurator questions](com_configbox_configurator_questions.md) | Question state, selections and the configurator lifecycle |
 | [Product media gallery](com_configbox_product_media.md) | The product page slideshow: the media table, the storefront module, what agents and search engines get |
+| [The image endpoint](com_configbox_visualization_endpoint.md) | Generated images and 3D models: what CBX sends to a program that draws a configuration, what it takes back, what it keeps, and the store's own endpoint for other programs (from CBX 4.1.0) |
 | [Upload questions](com_configbox_upload_questions.md) | The stored file record, its public form, what a client may send back, copies and removals |
 | [PDF documents and output values](com_configbox_pdf_documents.md) | How quotations, slips, invoices and the other PDFs are made (dompdf without PHP, the page decoration), and why a selection's output value is text that every page, mail and PDF escapes |
 | [Configurator client store](com_configbox_configurator_store.md) | The page's client-side state tree — actions, selectors, the legacy bridge |
@@ -138,6 +139,8 @@ back into the pages below.
 | [Chat advisor](com_configbox_chat_advisor.md) | The in-product AI assistant's architecture |
 | [AI providers](com_configbox_ai_providers.md) | The model registry, the gateway to every provider, keys, the mock and admitting a model |
 | [Authoring assistant](com_configbox_authoring_assistant.md) | The back-office chat panel that builds catalogs — a client of the MCP tool layer |
+| [An administrator's own Claude app](com_configbox_assistant_app.md) | Sign-in, rights, tools and the tabs that follow (from CBX 4.1.0) |
+| [Product builder on the storefront](com_configbox_storefront_builder.md) | The builder session, drafts and what keeps them from visitors (from CBX 4.1.0) |
 | [Host stylesheets](com_configbox_host_stylesheets.md) | How host-platform styling reaches component views |
 | [Admin theming](com_configbox_admin_theming.md) | Light / dark / auto: the `--cb-*` token layer and how each platform resolves the scheme |
 

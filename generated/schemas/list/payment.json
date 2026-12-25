@@ -1,0 +1,91 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/payment.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a payment list (GET /v1/payment) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "amount": {
+            "default": "0",
+            "description": "Amount — The amount of this payment, as a decimal in `currency`.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "order_id": {
+            "description": "Order — The order this payment settles.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "provider_key": {
+            "description": "Provider key — Identifier of the payment connector that handled this payment, as registered in the store.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "status": {
+            "default": "initiated",
+            "description": "Status — Where the payment stands - authorised, captured, refunded or failed.",
+            "enum": [
+                "",
+                "cancelled",
+                "failed",
+                "initiated",
+                "paid",
+                "pending",
+                "refunded"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "transaction_id": {
+            "description": "Provider transaction — The provider's own reference for this payment. What you quote when reconciling with them.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(191) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "amount",
+        "created_at",
+        "id",
+        "order_id",
+        "provider_key",
+        "status",
+        "transaction_id"
+    ],
+    "title": "payment list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment",
+        "primaryKey": "id"
+    }
+}

@@ -61,6 +61,18 @@ class ConfigboxCacheHelper {
 	}
 
 	/**
+	 * A key as this request may use it. Requests of the storefront builder see records nobody released yet
+	 * (ConfigboxDraftVisibility), so theirs are kept apart: a visitor never reads what such a request wrote. Asked
+	 * per key and not remembered, because the answer can change within a request.
+	 *
+	 * @param string $key
+	 * @return string
+	 */
+	protected static function getVisibleKey($key) {
+		return ConfigboxDraftVisibility::getCacheKeyPrefix().$key;
+	}
+
+	/**
 	 * The cache generation is part of the APCu key prefix and lives in a file on disk, so EVERY
 	 * process (web workers and CLI alike) sees the same value. Bumping it (see purgeCache())
 	 * orphans all existing APCu entries at once - that is what makes a CLI cache clear effective
@@ -584,7 +596,7 @@ class ConfigboxCacheHelper {
 		FROM `#__configbox_xref_list_product` AS x
 		LEFT JOIN `#__configbox_lists` AS l ON l.id = x.list_id
 		LEFT JOIN `#__configbox_products`  AS p ON p.id = x.product_id
-		WHERE p.published = '1' AND l.published = '1'
+		WHERE ".ConfigboxDraftVisibility::sqlVisible('product', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product-list', 'l')."
 		ORDER BY x.`ordering`";
 		$db->setQuery($query);
 		$items = $db->loadAssocList();
@@ -598,7 +610,7 @@ class ConfigboxCacheHelper {
 		FROM `#__configbox_questions` AS q
 		LEFT JOIN `#__configbox_pages` AS c ON c.id = q.page_id
 		LEFT JOIN `#__configbox_products` AS p ON p.id = c.product_id
-		WHERE q.published = '1' AND c.published = '1' AND p.published = '1'
+		WHERE ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'c')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'p')."
 		ORDER BY p.id, c.ordering, q.ordering";
 
 		$db->setQuery($query);
@@ -614,7 +626,7 @@ class ConfigboxCacheHelper {
 		$query = "
 		SELECT c.id AS page_id, c.product_id AS product_id
 		FROM `#__configbox_pages` AS c
-		WHERE c.published = '1'
+		WHERE ".ConfigboxDraftVisibility::sqlVisible('page', 'c')."
 		ORDER BY c.ordering";
 		$db->setQuery($query);
 		$items = $db->loadAssocList();
@@ -629,7 +641,7 @@ class ConfigboxCacheHelper {
 		LEFT JOIN `#__configbox_questions` AS q ON q.id = answer.question_id
 		LEFT JOIN `#__configbox_pages` AS c ON c.id = q.page_id
 		LEFT JOIN `#__configbox_products` AS p ON p.id = c.product_id
-		WHERE answer.published = '1' AND q.published = '1' AND c.published = '1' AND p.published = '1'
+		WHERE ".ConfigboxDraftVisibility::sqlVisible('answer', 'answer')." AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'c')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'p')."
 		ORDER BY p.id, c.ordering, q.ordering, answer.ordering";
 
 		$db->setQuery($query);
@@ -921,7 +933,7 @@ class ConfigboxCacheHelper {
 
 			if ($product === NULL) {
 				$model = KenedoModel::getModel('ConfigboxModelProducts');
-				$product = $model->getRecord($productId);
+				$product = ConfigboxDraftVisibility::present('product', $model->getRecord($productId));
 				self::writeToCache('products.'.$productId, $product);
 			}
 
@@ -982,10 +994,10 @@ class ConfigboxCacheHelper {
 		$model = KenedoModel::getModel('ConfigboxModelProducts');
 
 		// Prepare filters for getting published elements only
-		$filters = array(
+		$filters = ConfigboxDraftVisibility::isOn() ? array() : array(
 			'products.published'=>1,
 		);
-		$records = $model->getRecords($filters);
+		$records = ConfigboxDraftVisibility::filterVisible('product', $model->getRecords($filters));
 		$data = array();
 
 		// Use product ids as array keys
@@ -1047,6 +1059,13 @@ class ConfigboxCacheHelper {
 			'questions.published'=>1,
 		);
 
+		// The builder's drafts are not published: read all, keep what the assignments name below
+		$isWithDrafts = ConfigboxDraftVisibility::isOn();
+
+		if ($isWithDrafts) {
+			$filters = array('products.id'=>$productId);
+		}
+
 		$ordering = array(
 			array(
 				'propertyName' => 'pages.ordering',
@@ -1059,6 +1078,14 @@ class ConfigboxCacheHelper {
 		);
 
 		$records = $model->getRecords($filters, array(), $ordering);
+
+		if ($isWithDrafts) {
+			$visibleIds = ConfigboxAssignmentsHelper::getProductQuestionIds($productId);
+			$records = array_filter(ConfigboxDraftVisibility::filterVisible('question', $records), function($record) use ($visibleIds) {
+				return isset($visibleIds[(int) $record->id]);
+			});
+		}
+
 		$data = array();
 		// Group them by product and put element ids in array keys
 		foreach ($records as $record) {
@@ -1204,6 +1231,13 @@ class ConfigboxCacheHelper {
 			'questions.published'=>1,
 		);
 
+		// The builder's drafts are not published: read all, keep the answers of questions it sees below
+		$isWithDrafts = ConfigboxDraftVisibility::isOn();
+
+		if ($isWithDrafts) {
+			$filters = array('products.id'=>$productId);
+		}
+
 		// And ordering
 		$ordering = array(
 			'propertyName'	=> 'ordering',
@@ -1217,7 +1251,10 @@ class ConfigboxCacheHelper {
 		// Key-sort the answers by ID
 		$answerData = array();
 		foreach ($records as $record) {
-			$answerData[$record->id] = $record;
+			if ($isWithDrafts && ConfigboxAssignmentsHelper::getProductIdForQuestion($record->question_id) === null) {
+				continue;
+			}
+			$answerData[$record->id] = ConfigboxDraftVisibility::present('answer', $record);
 		}
 		unset($records, $record);
 
@@ -1614,14 +1651,31 @@ class ConfigboxCacheHelper {
 		// country then still means "no rate", as it did when it was stored.
 		$zeroOnlyForCountries = ConfigboxUpdateHelper::taxRatesTellEmptyFromZero() ? "" : " AND rates.`tax_rate` != 0";
 
+		// The second tax of a place's rate and the taxes' names (ConfigboxTaxRates, 3.8.404)
+		$taxExtras = ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_class_rates', 'tax2_rate') ? ", rates.`tax_name`, rates.`tax2_name`, rates.`tax2_rate`, rates.`tax2_compound`" : "";
+		$withExtras = function (array $entry, array $row) {
+			foreach (array('tax_name', 'tax2_name', 'tax2_rate', 'tax2_compound') as $key) {
+				if (array_key_exists($key, $row)) {
+					$entry[$key] = $row[$key];
+				}
+			}
+			return $entry;
+		};
+
 		// Add default tax rate for each tax class
 		foreach ($taxClasses as $taxClass) {
 			$taxRates[$taxClass['id']]['tax_rate'] = $taxClass['default_tax_rate'];
+			// A second tax and the taxes' names (ConfigboxTaxRates, 3.8.404), the EU rate category (3.8.405)
+			foreach (array('tax_name', 'tax2_name', 'tax2_rate', 'tax2_compound', 'eu_rate_category') as $key) {
+				if (array_key_exists($key, $taxClass)) {
+					$taxRates[$taxClass['id']][$key] = $taxClass[$key];
+				}
+			}
 		}
 
 		// Mix in country overrides
 		$query = "
-		SELECT `tax_class_id`, `tax_rate`, `country_id` 
+		SELECT `tax_class_id`, `tax_rate`, `country_id`".str_replace('rates.', '', $taxExtras)."
 		FROM `#__configbox_tax_class_rates` 
 		WHERE `country_id` IS NOT NULL AND `tax_rate` IS NOT NULL";
 		$db->setQuery($query);
@@ -1631,12 +1685,13 @@ class ConfigboxCacheHelper {
 			$taxClassId = $ovr['tax_class_id'];
 			// intval makes sure that NULL values become 0, strval makes sure that 0 becomes '0' so that things get grouped, not appended
 			$countryId = strval(intval($ovr['country_id']));
+			$taxRates[$taxClassId]['country_override'][$countryId] = $withExtras(isset($taxRates[$taxClassId]['country_override'][$countryId]) ? $taxRates[$taxClassId]['country_override'][$countryId] : array(), $ovr);
 			$taxRates[$taxClassId]['country_override'][$countryId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
 		// Mix in state overrides
 		$query = "
-		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, rates.`state_id`
+		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, rates.`state_id`".$taxExtras."
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_states` AS states ON states.id = rates.state_id
 		WHERE rates.`state_id` IS NOT NULL AND rates.`tax_rate` IS NOT NULL".$zeroOnlyForCountries;
@@ -1648,12 +1703,13 @@ class ConfigboxCacheHelper {
 			// intval makes sure that NULL values become 0, strval makes sure that 0 becomes '0' so that things get grouped, not appended
 			$countryId = strval(intval($ovr['country_id']));
 			$stateId = strval(intval($ovr['state_id']));
+			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId] = $withExtras(isset($taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]) ? $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId] : array(), $ovr);
 			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
 		// Mix in county overrides
 		$query = "
-		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, rates.`county_id`
+		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, rates.`county_id`".$taxExtras."
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_counties` AS counties ON counties.id = rates.county_id
 		LEFT JOIN `#__configbox_states` AS states ON states.id = counties.state_id
@@ -1667,12 +1723,13 @@ class ConfigboxCacheHelper {
 			$countryId = strval(intval($ovr['country_id']));
 			$stateId = strval(intval($ovr['state_id']));
 			$countyId = strval(intval($ovr['county_id']));
+			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId] = $withExtras(isset($taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]) ? $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId] : array(), $ovr);
 			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
 		// Mix in city overrides
 		$query = "
-		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, counties.id AS `county_id`, rates.`city_id`
+		SELECT rates.`tax_class_id`, rates.`tax_rate`, states.`country_id`, states.id AS `state_id`, counties.id AS `county_id`, rates.`city_id`".$taxExtras."
 		FROM `#__configbox_tax_class_rates` AS rates
 		LEFT JOIN `#__configbox_cities` AS cities ON cities.id = rates.city_id
 		LEFT JOIN `#__configbox_counties` AS counties ON counties.id = cities.county_id
@@ -1688,6 +1745,7 @@ class ConfigboxCacheHelper {
 			$stateId = strval(intval($ovr['state_id']));
 			$countyId = strval(intval($ovr['county_id']));
 			$cityId = strval(intval($ovr['city_id']));
+			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId] = $withExtras(isset($taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId]) ? $taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId] : array(), $ovr);
 			$taxRates[$taxClassId]['country_override'][$countryId]['state_override'][$stateId]['county_tax_rate'][$countyId]['city_tax_rate'][$cityId]['tax_rate'] = $ovr['tax_rate'];
 		}
 
@@ -2010,13 +2068,116 @@ class ConfigboxCacheHelper {
 	}
 
 	/**
+	 * Stands for this site's scheme, host and port in cached data. The cache is one for every address the
+	 * site answers on (a domain per language, www and without, a staging copy of the database, a CDN
+	 * host), but the data in it holds whole addresses - a product's picture is
+	 * https://<host>/.../product_images/... - and the request that filled the cache decided which host.
+	 * Stored with this placeholder instead, each request gets the addresses of its own host.
+	 */
+	const URL_ORIGIN_PLACEHOLDER = '{cbx-url-origin}';
+
+	/**
+	 * This request's origin, as the site's addresses start: scheme://host[:port], from
+	 * KenedoPlatform::p()->getUrlBase(). '' when there is none (a console run without a site address).
+	 *
+	 * @return string
+	 */
+	public static function getUrlOrigin() {
+
+		$parts = parse_url((string) KenedoPlatform::p()->getUrlBase());
+
+		if (empty($parts['scheme']) || empty($parts['host'])) {
+			return '';
+		}
+
+		return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+
+	}
+
+	/**
+	 * serialize() of the data, with this request's origin at the start of any string replaced by
+	 * URL_ORIGIN_PLACEHOLDER. Works on a copy: the caller's data keeps its addresses. Data without the
+	 * origin in it costs one strpos().
+	 *
+	 * @param mixed $data
+	 * @return string
+	 */
+	protected static function serializePortable($data) {
+
+		$serialized = serialize($data);
+		$origin = self::getUrlOrigin();
+
+		if ($origin === '' || strpos($serialized, $origin) === false) {
+			return $serialized;
+		}
+
+		$copy = unserialize($serialized);
+		self::replaceUrlOrigin($copy, $origin, self::URL_ORIGIN_PLACEHOLDER);
+
+		return serialize($copy);
+
+	}
+
+	/**
+	 * Replaces $from with $to at the start of every string in the data (arrays and the public properties
+	 * of objects, at any depth), in place. Only a string that begins with $from followed by '/', ':' or
+	 * nothing is changed - a host that merely starts the same (example.com in example.community) is not.
+	 *
+	 * @param mixed  $data
+	 * @param string $from
+	 * @param string $to
+	 * @param int    $depth
+	 */
+	protected static function replaceUrlOrigin(&$data, $from, $to, $depth = 0) {
+
+		if ($from === '' || $depth > 64) {
+			return;
+		}
+
+		if (is_string($data)) {
+			if (strpos($data, $from) === 0) {
+				$next = substr($data, strlen($from), 1);
+				if ($next === '' || $next === false || $next === '/' || $next === ':') {
+					$data = $to.substr($data, strlen($from));
+				}
+			}
+			return;
+		}
+
+		if (is_array($data)) {
+			foreach ($data as &$value) {
+				self::replaceUrlOrigin($value, $from, $to, $depth + 1);
+			}
+			unset($value);
+			return;
+		}
+
+		if (is_object($data)) {
+			foreach (get_object_vars($data) as $name => $value) {
+				if (is_string($value) || is_array($value) || is_object($value)) {
+					self::replaceUrlOrigin($value, $from, $to, $depth + 1);
+					$data->$name = $value;
+				}
+			}
+		}
+
+	}
+
+	/**
 	 * @param string $key Cache key, anything unique to the data you're storing
 	 * @param mixed $data Only serializable data please
+	 * @param bool   $durable In the file cache even where APCu is on: for small entries that are dear to compute and
+	 *                        many, one per product (the starting configuration's price). APCu empties itself whole when
+	 *                        it runs full, and a catalogue whose products' data outgrow it would compute them again on
+	 *                        every request (G05 of the journeys: a list of a thousand products took 13 s). purgeCache()
+	 *                        empties the file cache as it does APCu. Read and remove such an entry with $durable too.
 	 * @return bool
 	 */
-	public static function writeToCache($key, &$data) {
+	public static function writeToCache($key, &$data, $durable = false) {
 
-		if (self::hasApcu()) {
+		$key = self::getVisibleKey($key);
+
+		if (!$durable && self::hasApcu()) {
 
 			$prefix = self::getKeyPrefix();
 			$wholeKey = $prefix.'.'.$key;
@@ -2025,7 +2186,7 @@ class ConfigboxCacheHelper {
 			// so we delete the item before-hand
 			apcu_delete($wholeKey);
 
-			$serialized = serialize($data);
+			$serialized = self::serializePortable($data);
 
 			$success = apcu_store($wholeKey, $serialized);
 
@@ -2070,7 +2231,10 @@ class ConfigboxCacheHelper {
 			throw new Exception('Could not create the file cache directory. See CB error log file.', 500);
 		}
 
-		$content = "<?php\ndefined('CB_VALID_ENTRY') or die();\n\$var = ".var_export(self::toExportableData($data),true).";";
+		// Portable addresses (see serializePortable()): the file says so, and getFromCache() puts the
+		// reading request's origin back in.
+		$portable = unserialize(self::serializePortable($data));
+		$content = "<?php\ndefined('CB_VALID_ENTRY') or die();\n\$var = ".var_export(self::toExportableData($portable),true).";\n\$cbxPortableUrls = true;";
 
 		// WRITE SOMEWHERE ELSE, THEN RENAME. These files are PHP source and the reader `include()`s
 		// them, so a reader that arrives mid-write does not get stale data - it gets a PARSE ERROR on
@@ -2133,10 +2297,13 @@ class ConfigboxCacheHelper {
 	 * Tells if data for key is in cache
 	 * @param string $key Unique key for what you want from the cache
 	 * @return bool
+	 * @param bool   $durable As given to writeToCache()
 	 */
-	public static function isInCache($key) {
+	public static function isInCache($key, $durable = false) {
 
-		if (self::hasApcu()) {
+		$key = self::getVisibleKey($key);
+
+		if (!$durable && self::hasApcu()) {
 			$prefix = self::getKeyPrefix();
 			$wholeKey = $prefix.'.'.$key;
 			return apcu_exists($wholeKey);
@@ -2157,10 +2324,13 @@ class ConfigboxCacheHelper {
 	 *
 	 * @param string $key As given to writeToCache()
 	 * @return void
+	 * @param bool   $durable As given to writeToCache()
 	 */
-	public static function deleteFromCache($key) {
+	public static function deleteFromCache($key, $durable = false) {
 
-		if (self::hasApcu()) {
+		$key = self::getVisibleKey($key);
+
+		if (!$durable && self::hasApcu()) {
 			apcu_delete(self::getKeyPrefix().'.'.$key);
 			return;
 		}
@@ -2181,10 +2351,13 @@ class ConfigboxCacheHelper {
 	/**
 	 * @param string $key Unique key for what you want from the cache
 	 * @return mixed|null NULL
+	 * @param bool   $durable As given to writeToCache()
 	 */
-	public static function &getFromCache($key) {
+	public static function &getFromCache($key, $durable = false) {
 
-		if (self::hasApcu()) {
+		$key = self::getVisibleKey($key);
+
+		if (!$durable && self::hasApcu()) {
 
 			$prefix = self::getKeyPrefix();
 			$wholeKey = $prefix.'.'.$key;
@@ -2194,7 +2367,11 @@ class ConfigboxCacheHelper {
 				$var = NULL;
 			}
 			else {
+				$hasPlaceholder = (strpos($var, self::URL_ORIGIN_PLACEHOLDER) !== false);
 				$var = unserialize($var);
+				if ($hasPlaceholder) {
+					self::replaceUrlOrigin($var, self::URL_ORIGIN_PLACEHOLDER, self::getUrlOrigin());
+				}
 			}
 
 			return $var;
@@ -2210,7 +2387,11 @@ class ConfigboxCacheHelper {
 		clearstatcache(true, $filename);
 
 		if (is_file($filename)) {
+			$cbxPortableUrls = false;
 			include($filename);
+			if ($cbxPortableUrls && isset($var)) {
+				self::replaceUrlOrigin($var, self::URL_ORIGIN_PLACEHOLDER, self::getUrlOrigin());
+			}
 			/** @noinspection PhpUndefinedVariableInspection */
 			return $var;
 		}

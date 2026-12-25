@@ -24,7 +24,7 @@ answers come afterwards.
    beside an existing product for a head start).
 2. Fill the **General** section:
 
-   ![The product form: General, then the folded Media gallery and Visualization sections](./img/product-edit.jpeg)
+   ![The product form: General, then the folded Media gallery and Visualization sections](./img/product-edit.webp)
 
    - **Title** — per language; shown everywhere the product appears.
    - **SEF Segment** — per language; the product's URL slug (e.g. `shirt-configurator`).
@@ -40,12 +40,14 @@ answers come afterwards.
    at the top of the product's page — see [Add a media gallery](product-media-gallery.md).
 4. In **Visualization**, pick what customers see while configuring: **No visualization** or
    **Composite Image** (2D layered preview — set the **Base image** here, per-answer overlays come
-   later on the answers).
+   later on the answers) or **Generated image** (from CBX 4.1.0: a program draws each configuration, see
+   [Show generated images and 3D models](show-generated-images.md)).
 5. In **Base price**, set the starting price before any options, and the product's **tax class**.
    A parallel **Base price Recurring** section exists for subscription-style pricing — leave it
    empty unless you sell recurring.
 6. Skim the display sections — each has sensible defaults you can tune later:
    - **Display in product detail page** — detail-page type, long description, detail panes on/off.
+     On Magento the product page is Magento's, and detail panes are not shown there.
    - **Display in product listings** — the buy/details buttons on list tiles, reviews on/off,
      short listing description.
    - **Display in configurator** — per-product overrides for tab/button navigation, whether
@@ -65,7 +67,7 @@ Once **displayed** is on Yes, it is live in every list you ticked.
 > Page layout comes with the next CBX 4 release. In CBX 4.0.x the product form does not have this section yet.
 
 The **Page layout** section of the product form decides how the configurator page is arranged.
-There are three parts to arrange: the **product picture** (or the 3D view), the **configuration
+There are three parts to arrange: the **product picture**, the **configuration
 overview** (the customer's choices with their prices) and the **questions**. The price bar always
 stays at the bottom of the screen.
 

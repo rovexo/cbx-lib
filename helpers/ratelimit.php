@@ -39,6 +39,11 @@ class ConfigboxRateLimitHelper {
 		'guest_account'  => array(30, 3600),  // accounts made for visitors at the checkout or a quote request, per address
 		'guest_check'    => array(60, 600),   // "does this address have an account" at the checkout, per address
 		'review'         => array(5, 3600),   // product reviews written on the storefront, per address
+		'tracking'       => array(300, 60),   // events the storefront reports for conversion tracking, per address (offices share one)
+		'visualization'  => array(120, 60),   // generated images that have to be made, per address
+		'configuration_link' => array(60, 600), // links made for a configuration, per address
+		'configuration_link_open' => array(120, 60), // short links opened, per address (against trying out codes)
+		'data_export'    => array(3, 3600),   // "Download my data" in the customer's account, per customer
 	);
 
 	/** How long counters are kept before prune() removes them, in seconds. */

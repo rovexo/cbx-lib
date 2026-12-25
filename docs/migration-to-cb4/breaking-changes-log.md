@@ -9,6 +9,173 @@ shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
 
+## 2026-12-23 — With Commerce on, the cart offers only Commerce's checkout and quote request 🟡
+
+The cart no longer shows the classic *Checkout*, *Request a quote* and *Save cart* beside "New checkout
+(preview)" and "New quote request (preview)" while Commerce is in **evaluation**: a fresh store whose setup
+assistant switched Commerce on showed a shopper four buttons. With Commerce on (evaluation or live) the cart
+offers Commerce's *Checkout* and *Request a quote*; with Commerce off the classic ones. No button says
+"preview" any more. `ConfigboxCommerce2Settings::showsClassicCartButtons()` is true only with Commerce off;
+the evaluation setting `classic_cart_buttons` and its switch on the Commerce screen are gone.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A store in evaluation that kept the classic buttons | its cart offers Commerce's checkout and quote request | switch Commerce off to go back to the classic cart |
+| CSS or tests for `.button-commerce2-checkout-preview` / `.button-commerce2-quote-preview` | not rendered | `.button-commerce2-checkout-direct` / `.button-commerce2-quote-direct` |
+| Language overrides of `COMMERCE2_STORE_EXIT_PREVIEW`, `CART_REQUEST_QUOTE_PREVIEW`, `COMMERCE2_SWITCH_CLASSIC_*` | not read any more | - |
+| PHP calling `ConfigboxBuyingOptions::getCartExitLabel($options, $onRequest, true)` | the third argument is ignored | drop it |
+| A post to `controller=commerce2switch&task=setClassicCartButtons` | the task is gone | - |
+
+## 2026-12-23 — The dashboard is one personal list, "Waiting for you" 🔴
+
+The cards are gone: what waits is one list of rows by urgency (Today, This week, When you have time), and it holds only
+what the signed-in person may decide or fix. The figures stand beside it, the Commerce panel is folded under it
+(*All figures*), the assistant's box is on top where the back-office assistant is set up, and setup, health, licence,
+server, news and catalog make the line *Your store* at the bottom. Parts, kinds of rows, events and hooks:
+[The dashboard](../customization/com_configbox_dashboard.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `admindashboard/default.php` | draws the old cards and misses the list | take the stock `default.php` over, or override a part (`greeting`, `queue`, `queue_item`, `figures`, `status`) |
+| An override of `admindashboard/territories.php` or `taxexemptions.php` | removed: the map is not on the dashboard, exemptions are rows of the list | a row kind of your own (`dashboard_queue_kinds/<key>.php`) or `onConfigboxDashboardQueueItems` |
+| A copy of `admindashboard/setup.php` | still drawn, as the detail of the row "Store setup" | none |
+| CSS or scripts on `.cb-dash-territories`, `.cb-dash-recommendations`, `.cb-dash-account-requests`, the health and system cards | no match | the hooks in [The dashboard](../customization/com_configbox_dashboard.md#5-styles); `.cb-dash-issue--critical/--warning/--tip` are on the health rows |
+| Tests that open the dashboard and look for a card | the card is a row: `.cb-dash-queue-item[data-queue-kind="…"]` | see the kinds in the guide |
+
+## 2026-12-22 — Account requests and Approvals are redrawn; a new company through its whole form 🔴
+
+One line per request that opens to the decision, in the back office and on the storefront. "A new company" opens the
+complete company form in a dialog. Parts, hooks and events:
+[Account requests](../customization/com_configbox_back_office_screens.md#3-account-requests) and
+[the page Approvals](../customization/storefront/more-commerce-pages.md#approvals).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `companies/default.php` that shows the requests | the requests are the part `companies/requests.php`; the script the old cards used, `configbox/accountRequests`, is gone | take the stock `default.php` over and override `requests.php` or a smaller part |
+| A copy of `companies/partnerrequest.php`, `companyrequest.php`, `agentrequest.php`, `machinerequest.php` or `changerequest.php` | rendered inside the new row, with the old markup: it can look and work wrongly | copy the stock part again and make your change there; for one more fact use `onConfigBoxAccountRequestCard` |
+| A copy of `approvals/default.php` | reads `$this->filters`, which is gone | copy the stock template again |
+| A copy of `approvals/adjust.php` | no longer used: the prices are in `approvals/quote.php` | override `approvals/quote.php` |
+| CSS or scripts on `.cb-approval-card`, `.cb-agent-request-card`, `.cb-machine-request-card`, `.cb-approval-told`, `.cb-approval-facts` (back office) or `.cb-approval-adjust` (storefront) | no match | the selectors in the two pages above |
+| A script that waits for the page to be replaced after a decision on Approvals | the row changes in place | listen to `cb:request-decided` |
+| Code that sends "Create company" with only a name, as the old card did | goes on working | nothing |
+
+## 2026-12-22 — The Conversation Journal is now "Conversations", and redrawn (3.8.472) 🟡
+
+One line per conversation, a tab for customers' AI agents, and a page that reads like the conversation. Parts and events:
+[the Conversations pages](../customization/com_configbox_back_office_screens.md#5-the-conversations-pages).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `adminchatconversations/default.php` or `adminchatconversation/default.php` | is still used, but lacks the variables and markers of the new pages | start again from the core part, and copy only the part you change |
+| A copy of `adminchatconversation/agent.php` | is not used any more | move your change to `flowitem.php`, `reports.php` or `agentwordforword.php` |
+| CSS or tests on `.cadv-reference`, `.cadv-turn`, `.cadv-stat-card`, `.cadv-filter-pill` | match nothing | use the `cbc-*` classes and `data-cbc-*` markers |
+| Links with `filter_source=both` | open the tab "Visitors" | use `filter_source=human` or `agent` |
+| Links with several `filter_with_...=1` | show the conversations with **any** of them, no longer those with all | nothing. `getJournalList()` itself still means all of them, unless the filter `match` is `any` |
+| Conversations as records (API, MCP) | have the new field `in_cart_at`; `cart_position_id` stays as it was | nothing |
+
+## 2026-12-22 — The Recommendations screen is redrawn 🟡
+
+Tabs, groups and a page per recommendation instead of a dialog; every save stays on the page. Parts, events and hooks:
+[the Recommendations screen](../customization/com_configbox_back_office_screens.md#4-the-recommendations-screen).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A copy of `adminchatrecommendations/overview.php` | is not used any more | move your change to `todo.php`, `pills.php` or `foldin.php` |
+| A copy of another part of `adminchatrecommendations/` | is still used, but misses what the new script needs to save | start again from the core part |
+| CSS on the old classes (`.cbr-callout`, `.cbr-overview`, the detail dialog) | matches nothing | use the new `cbr-*` classes |
+| Tests that open the detail in `.modal.show` | the row leads to a page (`&rec=<id>`); `[data-cbr-detail-rec]` stands on it | wait for the page; only the questions a change asks are dialogs |
+| Code that reads the answer of the screen's tasks | the answer holds the part `detail` rendered again, or `issues` per field | read `cbr:saved` instead |
+
+## 2026-12-22 — A date that is no longer allowed stops the checkout (3.8.471) 🟡
+
+A cart can wait until a date in it lies outside its question's limits. Such a cart cannot be ordered until the date is changed,
+unless the calendar question's setting `calendar_blocks_checkout` is No (Yes is the default, for existing questions too). Quotes
+are not affected. See [the cart page](../customization/storefront/cart.md) and
+[the event](../customization/com_configbox_events_and_observers.md).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| An overridden cart template `positions.php` | the checkout is refused as described, but the product line does not show the reason or the link to the question | load the part `lineissues` as the core template does |
+| Code that sends carts to the checkout or places orders through ConfigBox's controllers or the storefront tools | can be refused because of a date | show the message; or set the question to No |
+| Code that makes orders by a way of its own | not asked | call `ConfigboxCheckoutIssues::getForCart()` |
+| Scripts that read the configurator's `#configurator-data` blob, or question records from the API | each question carries `calendar_blocks_checkout`, and since 3.8.436 `calendar_calc_min` and `calendar_calc_max` (with their `_display_value`) | nothing |
+
+## 2026-12-22 — A question type that asks nothing: text with calculated values (3.8.437) 🟢
+
+Available from CBX 4.1. The new question type `calculatedinfo` shows calculated values and takes no answer. Nothing changes
+until a store uses it. See [Live figures in a question type of your own](../customization/com_configbox_custom_question_types.md#210-a-type-that-shows-live-figures-or-takes-no-answer).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| Scripts that read the configurator's `#configurator-data` blob, or question records from the API | each question carries more keys, whatever its type: `info_text`, `info_calculation_1` to `_5`, `info_unit_1` to `_5` and `info_unit_weight`, `info_decimals_1` to `_5` and `info_decimals_weight` (texts per language and the calculations' `_display_value` too) | nothing |
+| Code that goes through all questions and expects each to take an answer | a question of this type never has one | skip those whose `takesSelection()` is false (`takesSelection` in the runtime API) |
+
+## 2026-12-22 — Record ids are numbers on every key: joined columns and multiselect ids 🟡
+
+The record's own numeric columns were cast already (`KenedoModel::castRecordValues()`), but two kinds of keys still came
+out as the strings mysqli hands over. Both are cast now, in every `getRecord()`/`getRecords()` - so in the entity API
+(`/cbx-api/v1/<entity>/{id}`, list rows, the MCP entity tools, webhook `resource`s) and in PHP alike:
+
+1. **The columns a join carries over** (`joinedby_*`, and the keys a `joinAdditionalProps` entry names, like
+   `part_pack_size`): each is cast the way its own model's read casts the column (new `KenedoProperty::getReadCast()` /
+   `getSelectCasts()`). A question's `joinedby_page_id_to_pages_product_id` is `5`, not `"5"`; an answer's
+   `joinedby_question_id_to_questions_page_id` and a city's `joinedby_county_id_to_counties_state_id` likewise; a decimal
+   column is a float. Text stays text, a flag on a varchar column stays `"1"`/`"0"` (as on the parent's own read), every
+   `*_display_value` stays a string, and NULL stays NULL.
+2. **A multiselect's ids** (`product_list_ids`, `country_ids`, `customer_group_ids`, a zone's `countries`, a country's
+   `zones`) are an array of numbers. `settings.active_languages` holds language tags and stays strings.
+
+The read schemas, list-row schemas, OpenAPI document, PHP record stubs and `generated/js/records.d.ts` say the same.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A client of the entity API or a webhook receiver that compares these ids with strings (`=== "5"`) | the comparison fails | compare numbers, or cast |
+| A client generated from the OpenAPI document or the schemas | regenerated, the fields above become `integer`/`number` (`integer[]` for the multiselects) | regenerate |
+| PHP customization that reads these keys strictly (`=== '5'`, `in_array($id, $record->country_ids, true)` with a string) | the strict comparison fails; loose ones (`==`, `in_array` without `true`) work as before | compare loosely or cast with `(int)` |
+| `KenedoPropertyMultiselect::getAssignments()` | unchanged - still what the xref table holds | nothing |
+
+## 2026-12-21 — The API description says what the entity API serves: nulls, choice types, rules, list rows 🟡
+
+The entity API's answers (`/cbx-api/v1/<entity>` and `/{id}`) are **unchanged**. Their description was wrong in four ways
+and is corrected: the read schemas under `generated/schemas/read`, the new list-row schemas under `generated/schemas/list`,
+the OpenAPI document (`<Entity>Read`, `<Entity>ListRow`), the PHP record stubs and `generated/js/records.d.ts`.
+
+1. **More fields can be null.** Fields from a side table (the cards, quantity, length, dimensions, stabiliser and cable
+   outlet fields of a store's question types), optional translatables (`description`, `title_discount_1` …) and columns
+   that hold NULL in old rows (`tax_name`, the custom-field labels of the settings, …) now say `string | null`. They always
+   could arrive as null.
+2. **Choice values have the type they arrive in.** A choice field on a text column (`enable_reviews`, `b2b_mode`,
+   `desc_display_method`, `pm_regular_show_prices` …) was described as `enum: [0, 1, 2]` and serves `"2"`; it is now
+   `enum: ["0", "1", "2"]` - plus `""` when the field is optional. A choice field on an int column keeps integer values.
+   `chat-event.event_type` has no enum any more (other events are written too): its choices are `x-configbox-known-values`.
+3. **A rule field is described as the authoring form** it is read in (`RuleAuthoring`, null, or `{raw, reason}`), no
+   longer as a string.
+4. **List rows have their own schema** (`<Entity>ListRow`, `schemas/list/<entity>.json`) with every listing column
+   required. A row never had the full record's fields.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A client generated from the OpenAPI document or the JSON schemas (TypeScript, Java, …) | regenerated, the fields above become nullable, choice fields string enums, rules an object type | handle `null`; compare choice values as strings (`=== "1"`), as the API always sent them |
+| A client that validates answers against the schemas | answers that failed validation pass | nothing |
+| Code that reads `generated/js/records.d.ts` or the record stubs with strict null checks | the same fields are `string \| null` / `?string` | handle `null` |
+| A store's own property definitions | a side-table field (`storeExternally`) is described as nullable; a column with old NULL rows can say `'readNullable' => true` | regenerate (`configbox:generate-types`); see [the keys](../technical/com_configbox_property_definition_settings.md#17-readnullable-readtype-openchoices--what-a-read-serves-where-the-definition-alone-does-not-say) |
+
+## 2026-12-21 — `order.created` is sent for every Commerce order, also straight from the cart 🟢
+
+Until now only an order made from a quote sent the webhook `order.created`. An order placed straight from the cart - the
+checkout on account or by an offline method, the checkout paid online, `cbx_shop_place_order` - sent none. Now every order
+sends it once: at once when it is placed, or, paid online, when the payment is in (just before `order.paid`, the order
+arrives paid and `confirmed`). `context.quoteId` is `null` for these orders. An order that waits for an approval is still
+sent when it is approved. Orders already placed get no late event. See
+[the event](../technical/reference/webhooks/orders-and-payments.md#order-created).
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A receiver that subscribes to `order.created` | gets cart orders too | expect `context.quoteId` to be `null` |
+| A receiver that took cart orders from `order.paid`, or read new orders from the API, because `order.created` did not come | gets them twice: by `order.created` and its old way | drop the workaround, or skip orders it knows (the `resource.id`) |
+| Code that sends `order.created` itself through `ConfigboxWebhookEvents::emit()` for cart orders | the receiver gets two | remove it; `ConfigboxWebhookEvents::orderCreated()` sends it once per order and request |
+| Code that reads `agent_label` of an order made by `cbx_shop_place_order` right after `Commerce2FreezeService::freeze()` | it is set already (it was written after the freeze) | nothing |
+
 ## 2026-12-20 — Quotes and orders take the tax rate of the address's county or city 🟡
 
 A Commerce document was taxed at the state's rate even where the county or city of its address had one. Now the most
@@ -2148,15 +2315,14 @@ changes keep their own dates; entries written today are marked *documented retro
 | `delete()` ignores what `canDelete()` **returns** | 2026-07-27 | 🔴 silent | [exceptions-and-validation.md](exceptions-and-validation.md) §1 |
 | the error bag is a fatal inside **producers** (`validateData()`, `canDelete()`, importers), which the `=== false` sweep never finds | 2026-07-27 | 🔴 | exceptions-and-validation.md §1 |
 | a CLI process passes the admin gate | 2026-07-31 | 🟢 (know it) | controllers-models-and-properties.md §1 |
-| update `3.5.3` lets strings of long-deleted options shadow the right answer titles | update `3.5.3` | 🔴 **data, unrecoverable after the run** | [pre-upgrade-checklist.md](pre-upgrade-checklist.md) §3 |
-| update `3.6.5` freezes on a foreign key **held by** a stock column a site retyped | update `3.6.5` | 🔴 freezes all updates | pre-upgrade-checklist.md §2 |
+| update `3.5.3` let strings of long-deleted options shadow the right answer titles | update `3.5.3` | 🟢 fixed 2026-09-20, in every release of 4.0 | [pre-upgrade-checklist.md](pre-upgrade-checklist.md) §3 |
+| update `3.6.5` froze on a foreign key **held by** a stock column a site retyped | update `3.6.5` | 🟢 fixed 2026-09-20, in every release of 4.0: the column is skipped and logged | pre-upgrade-checklist.md §2 |
 | update `3.8.18` adds a persistent pseudo-customer row | 2026-08-25 | 🟡 | CHEATSHEET §2, customer block |
 | SQL views / triggers / routines and **SQL stored as data** follow no rename | — | 🔴 | pre-upgrade-checklist.md §5–§6 |
 
 **Why a checklist of its own.** `ConfigboxUpdateHelper::applyUpdates()` runs every core script, then
 every customization script. Anything a core script trips over therefore cannot be fixed by the release
-that carries the new core — it has to ship, and run, on the **old** core first. Two of the items above
-are of that kind, and one of them destroys data if skipped. That is
+that carries the new core — it has to ship, and run, on the **old** core first. That is
 **[pre-upgrade-checklist.md](pre-upgrade-checklist.md)**.
 
 **Data half:** the pre-upgrade script (orphaned option strings, outbound keys) and a post-upgrade
@@ -3462,3 +3628,32 @@ above; dedicated playbooks will be added if a real customization needs one.
   `foreignTableKey 'option_id' → 'answer_id'` and dropping the removed `option_id` join. A legacy file that
   errors (references a dropped table/deleted property) is **logged and skipped**, not fataled.
 - `ConfigboxModelAnswers::normaliseLegacyCustomPropertyDefinitions()` — the per-model fix-ups.
+
+## Configuration codes come from a generator (3.8.660)
+
+A product has a field `configuration_code_generator` (`none`, `pattern`, `automatic`, or a store's own). Migration 3.8.660
+sets `pattern` where a pattern was written, so existing codes stay as they are.
+
+| Area | Old | New | Status |
+|---|---|---|---|
+| Turning a code on | writing `configuration_code_pattern` | the generator; the first pattern written to a product without one still turns `pattern` on | 🟢 imports and API clients keep working |
+| Turning it off | clearing `configuration_code_pattern` | `configuration_code_generator` = `none`; clearing the pattern alone is refused while the generator is `pattern` | 🔴 update |
+| PHP | `ConfigboxBomHelper::configurationCodeOfCartPosition()` | `$position->configurationCode` from `getCartDetails()`, or `ConfigboxConfigurationCodes::forSelections()` | 🔴 rename calls |
+| Overridden `selectionlist/table`, `commerce2quote/default`, `commerce2order/default`, `cart/positions`, `quote/prices`, `salesorder/lines` | the code at the end of the selections | the code under the line's title: `ConfigboxSelectionList::renderCode($line->configuration_code)` | 🟡 a copied template shows no code until the call is added |
+
+Guide: [Configuration codes](../customization/com_configbox_configuration_codes.md).
+
+## Geolocation services come from a registry (3.8.740)
+
+`geolocation_type` keeps its two MaxMind values; `ipinfo`, `ip2location`, `cloudflare` and a store's own are new. The installed
+database file and the MaxMind account stay as they are.
+
+| Area | Old | New | Status |
+|---|---|---|---|
+| PHP | `ConfigboxLocationHelper::getMaxMindLocation…()` | `ConfigboxGeolocation::locate($ip)`; `getLocationByIp()`, `getCountryCodeByIp()` and the others are unchanged | 🟢 the old ones were protected |
+| Lookup override | `overrideGetLocationByIp($ip)` | still asked first; a provider in `geolocation_providers/` is the new way | 🟢 |
+| MaxMind licence key | plain, up to 64 characters | encrypted from the next time it is entered, `varchar(255)` | 🟢 |
+| Commerce checkout | a new address starts with the store's country | with geolocation on, with the visitor's country and state, where the checkout offers them | 🟡 behaviour |
+| Mississippi | FIPS code 20 (Kansas') | 28 | 🟢 migration |
+
+Guide: [Geolocation providers](../customization/com_configbox_geolocation_providers.md).

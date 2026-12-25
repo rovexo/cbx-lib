@@ -48,7 +48,7 @@ class ConfigboxControllerAdminorders extends KenedoController {
 	public function isAuthorized($task = '') {
 		
 		if (ConfigboxPermissionHelper::canSeeOrders() !== true) {
-			KenedoPlatform::p()->sendSystemMessage('You do not have access to this information.');
+			KenedoPlatform::p()->sendSystemMessage('You do not have access to this information.', 'error');
 			$this->setRedirect( KenedoPlatform::p()->getPlatformLoginLink());
 			return false;
 		}
@@ -208,7 +208,7 @@ class ConfigboxControllerAdminorders extends KenedoController {
 		$model = KenedoModel::getModel('ConfigboxModelInvoice');
 
 		try {
-			$model->generateInvoice($orderId, KenedoPlatform::p()->getUserId());
+			$model->generateInvoice($orderId, ConfigboxBackOfficeAccounts::getCurrentUserId());
 		}
 		catch (KenedoValidationException $e) {
 
@@ -276,7 +276,7 @@ class ConfigboxControllerAdminorders extends KenedoController {
 		try {
 			$model->insertInvoice(
 				$orderId,
-				KenedoPlatform::p()->getUserId(),
+				ConfigboxBackOfficeAccounts::getCurrentUserId(),
 				$customInvoicePath,
 				KRequest::getString('invoice_number_prefix', ''),
 				KRequest::getString('invoice_number_serial', '')

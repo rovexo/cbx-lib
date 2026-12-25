@@ -14,8 +14,7 @@ procedure, are:
 [breaking-changes-log.md](breaking-changes-log.md).
 
 > **Not upgraded yet? Read [pre-upgrade-checklist.md](pre-upgrade-checklist.md) first.** Core update
-> scripts run *before* customization ones, so a handful of fixes can only ship on the **old** core —
-> one of them (orphaned option strings, §0 #13) is unrecoverable afterwards.
+> scripts run *before* customization ones, so a handful of fixes can only ship on the **old** core.
 
 Every pair below was verified against the CB4 code (not memory). If a row and a playbook ever disagree,
 the playbook wins — flag it.
@@ -73,7 +72,7 @@ the first ports, 7–13 from a migration of a site with ~500 customization class
 | 10 | **Observer model-name guards.** `onAfterStoreRecord($modelName, …)` now receives `'products'`, `'customers'`, `'questions'`, `'answers'` — so `if ($modelName != 'admincustomers') return;` returns always. | The event still fires with the same arguments; the handler just never gets past its first line. | §15 |
 | 11 | **One throw inside a `customPropertyDefinitions…()` function drops ALL of that model's custom properties** — and the state is then baked into the cache. The loader catches the `Throwable`, logs `Skipping customization function …` and carries on. | Readers see absent properties (`null` labels, empty SKUs), far from the cause; after you fix the file the storefront keeps rendering from the cache built without them. | §10 Trap 4 |
 | 12 | **An overridden `canDelete()` that returns `false` no longer stops the delete.** `KenedoModel::delete()` ignores the return value; only a thrown `KenedoValidationException` refuses. | Returning `false` is legal PHP. The record is gone. | §4 |
-| 13 | **Orphaned option strings shadow the right answer titles — and it cannot be repaired afterwards.** Update 3.5.3 deletes option-keyed strings by joining the options table, so strings of options *deleted long ago* survive; option ids and answer ids share a number range, and the re-insert lets an existing row win. | The migration succeeds. Answer N simply shows the title of a dead option N. **Clean up BEFORE upgrading** — [pre-upgrade-checklist.md](pre-upgrade-checklist.md) §3. | §9 |
+| 13 | **Fixed in every release of 4.0** (development versions up to September 2026 only): **orphaned option strings shadowed the right answer titles.** Update 3.5.3 deleted option-keyed strings by joining the options table, so strings of options *deleted long ago* survive; option ids and answer ids share a number range, and the re-insert lets an existing row win. | The migration succeeds. Answer N simply shows the title of a dead option N. With a release of 4.0 there is nothing to do — [pre-upgrade-checklist.md](pre-upgrade-checklist.md) §3. | §9 |
 
 **The single most valuable debugging habit:** query the database for what the stored JSON *actually*
 contains rather than reasoning about it. Start here, before reading any code:

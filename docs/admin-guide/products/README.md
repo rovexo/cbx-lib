@@ -6,7 +6,7 @@ description: Build configurable products — the product tree, pages, questions,
 
 # Products & configurator
 
-> **Audience:** store admins · **Scope:** building what your customers configure and buy · **Last reviewed:** 2026-12-12
+> **Audience:** store admins · **Scope:** building what your customers configure and buy · **Last reviewed:** 2026-12-21
 
 **TL;DR** — A configurable product is a small hierarchy: the **Product** carries pricing and
 presentation, its **Pages** are the configuration steps, each page holds **Questions** (the
@@ -27,18 +27,30 @@ inputs), and choice questions offer **Answers**. You build all of it from the pr
    inputs on them, including all question types.
 4. **[Add answers to a question](add-answers.md)** — the choices customers pick from: prices,
    images, defaults, ordering, availability.
-5. **[Set up the visual preview](set-up-the-visual-preview.md)** — 2D composite layers that update
+5. **[Ask for dates that depend on each other](ask-for-dates.md)** — limits for calendar questions, a date
+   calculated from another, and the days between two dates in rules and prices.
+6. **[Show calculated values](show-calculated-values.md)** — a text with live figures such as the
+   volume or the weight (from CBX 4.1).
+7. **[Give every configuration a code](configuration-codes.md)** — a code such as `WB-1400-ST40` in the
+   cart, on quotes, orders and in your ERP (from CBX 4.1).
+8. **[Set up the visual preview](set-up-the-visual-preview.md)** — 2D composite layers that update
    with every choice.
-6. **[Manage product lists](manage-product-lists.md)** — the catalogs your storefront shows.
-7. **[Add product detail panes](product-detail-panes.md)** — the titled info blocks (specs, care,
+9. **[Show generated images and 3D models](show-generated-images.md)** — a program of your own draws each configuration, as an
+   image or as a 3D model customers can turn around (from CBX 4.1.0).
+10. **[Let customers share a configuration](links-to-a-configuration.md)** — links that open the configurator with
+   the customer's selections, long or short (from CBX 4.1.0).
+11. **[Manage product lists](manage-product-lists.md)** — the catalogs your storefront shows.
+12. **[Add product detail panes](product-detail-panes.md)** — the titled info blocks (specs, care,
    delivery) on a product's storefront detail page.
-8. **[Add a media gallery](product-media-gallery.md)** — pictures, videos, YouTube videos and
+13. **[Add a media gallery](product-media-gallery.md)** — pictures, videos, YouTube videos and
    embedded players in a slideshow on the product's page.
-9. **[Copy and retire products](copy-and-retire-products.md)** — duplicate a product's structure,
+14. **[Copy and retire products](copy-and-retire-products.md)** — duplicate a product's structure,
    and take a product offline without deleting its history.
-10. **[Edit from the storefront as a manager](edit-from-the-storefront.md)** — tweak questions and
+15. **[Build a product in the shop](build-a-product-in-the-shop.md)** — describe a product to the
+   assistant on the shop's own pages, try it, and release it when it is ready (from CBX 4.1.0).
+16. **[Edit from the storefront as a manager](edit-from-the-storefront.md)** — tweak questions and
    answers inline, while looking at the live configurator.
-11. **[Move products between sites](move-products-between-sites.md)** — export a product and
+17. **[Move products between sites](move-products-between-sites.md)** — export a product and
    everything belonging to it as a package, and import it into another CBX install: staging to
    live, or one client's site to another.
 
@@ -47,7 +59,7 @@ inputs), and choice questions offer **Answers**. You build all of it from the pr
 Open **Products** in the CBX menu — the product tree unfolds inside the menu and is your home
 base:
 
-![The product tree](./img/product-tree.jpeg)
+![The product tree](./img/product-tree.webp)
 
 - **Click a product, page or question** to open its edit form. If it has anything below it, its
   node opens too, so the next level is in front of you. The small toggle before a name opens and

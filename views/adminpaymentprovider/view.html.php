@@ -17,4 +17,13 @@ class ConfigboxViewAdminpaymentprovider extends KenedoView {
 		return KText::_('COMMERCE2_PAYMENT_LIST_TITLE');
 	}
 
+	/**
+	 * Says so under the title when the check on open payments is not on a schedule on this site -
+	 * nothing when it is, or when the job is not needed here (a provider says so: needsScheduledCheck()).
+	 */
+	protected function prepareTemplateVarsForm() {
+		parent::prepareTemplateVarsForm();
+		$this->contentAfterTitle = ConfigboxScheduledJobsHelper::renderNotice(ConfigboxScheduledJobsHelper::JOB_PAYMENTS_POLL);
+	}
+
 }

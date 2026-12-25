@@ -18,7 +18,10 @@
     "properties": {
         "alt": {
             "description": "Alternative text — What the item shows, for screen readers, search engines and agents. Falls back to the title, then the product title.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 141,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -173,7 +176,10 @@
         },
         "title": {
             "description": "Title — Caption shown below the slide. Optional.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 140,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",

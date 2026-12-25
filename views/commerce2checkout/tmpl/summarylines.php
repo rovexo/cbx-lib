@@ -1,8 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
- * The checkout summary's lines: quantity, product and price. With $this->showLineDetails each line has its
- * picture and main selections too. Without figures (a customer who sees no prices) the lines stand without
+ * The checkout summary's lines: quantity, product and price, the main selections ($this->showSelections - the
+ * pre-contract information of what is ordered) and the delivery time ($this->getDispatchText()). With
+ * $this->showLineDetails each line has its picture too. Without figures (a customer who sees no prices) the lines stand without
  * a price - the cart-exit screen renders this template alone then.
  *
  * @var $this ConfigboxViewCommerce2Checkout
@@ -12,7 +13,8 @@ defined('CB_VALID_ENTRY') or die();
 	<?php foreach ($this->cart->positions as $key => $p) {
 		$f = $this->figures ? $this->figures->lines[$key] : null;
 		$picture = $this->showLineDetails ? $this->getPictureHtml($p) : '';
-		$selections = $this->showLineDetails ? $this->getSelectionsText($p) : '';
+		$selections = ($this->showLineDetails || $this->showSelections) ? $this->getSelectionsText($p) : '';
+		$dispatch = $this->getDispatchText($p);
 		?>
 		<li class="commerce2-summary-item<?php echo ($picture !== '') ? ' commerce2-summary-item-pictured' : '';?>">
 			<?php if ($picture !== '') { ?>
@@ -25,6 +27,9 @@ defined('CB_VALID_ENTRY') or die();
 			<?php } ?>
 			<?php if ($selections !== '') { ?>
 				<span class="commerce2-summary-item-selections"><?php echo hsc($selections);?></span>
+			<?php } ?>
+			<?php if ($dispatch !== '') { ?>
+				<span class="commerce2-summary-item-dispatch"><?php echo hsc($dispatch);?></span>
 			<?php } ?>
 		</li>
 	<?php } ?>

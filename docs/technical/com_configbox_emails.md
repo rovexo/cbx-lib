@@ -57,7 +57,7 @@ The text-written senders keep their test seam: `$dispatched[]` carries `body` = 
 and `html` = what was sent.
 
 The order mails' order overview and configured-products blocks are the `record` and `position`
-views. With **Print the configuration code on quotes, orders and invoices** on, each line names its
+views. With **Show the configuration code to customers** on, each line names its
 frozen configuration code under the title - see
 [PDF documents](com_configbox_pdf_documents.md#the-configuration-code).
 

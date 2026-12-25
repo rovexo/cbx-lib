@@ -100,7 +100,7 @@ define(['cbj', 'configbox/server','configbox/tomselect'], function(cbj, server, 
 					})
 
 					.catch(function() {
-						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.');
+						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.');
 					});
 
 			});
@@ -165,7 +165,7 @@ define(['cbj', 'configbox/server','configbox/tomselect'], function(cbj, server, 
 					})
 
 					.catch(function() {
-						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.');
+						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.');
 					});
 
 			});
@@ -217,7 +217,7 @@ define(['cbj', 'configbox/server','configbox/tomselect'], function(cbj, server, 
 					})
 
 					.catch(function() {
-						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.');
+						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.');
 					});
 
 			});
@@ -268,7 +268,7 @@ define(['cbj', 'configbox/server','configbox/tomselect'], function(cbj, server, 
 					})
 
 					.catch(function() {
-						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.');
+						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.');
 					});
 
 			});
@@ -330,7 +330,7 @@ define(['cbj', 'configbox/server','configbox/tomselect'], function(cbj, server, 
 					})
 
 					.catch(function() {
-						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact Rovexo if it keeps happening.');
+						window.alert(cbj('.view-adminpostinstall').data('text-error') || 'Something went wrong. Please try again, or contact CBCRV LLC if it keeps happening.');
 					});
 
 

@@ -21,12 +21,12 @@ Payment methods are a list inside **Settings** - there is no menu entry for them
 1. Open **Settings** in the CBX menu and click the heading **Payment Methods** to open that
    section:
 
-   ![The Payment Methods section of Settings](./img/payment-methods.jpeg)
+   ![The Payment Methods section of Settings](./img/payment-methods.webp)
 
 2. Click a method's title to open it, or **Add** for a new one. The method opens in a dialog over
    Settings:
 
-   ![A payment method bound to a provider](./img/payment-method-provider.jpeg)
+   ![A payment method bound to a provider](./img/payment-method-provider.webp)
 
 3. The essentials:
    - **Title** per language — what checkout shows ("Bank transfer").
@@ -34,7 +34,7 @@ Payment methods are a list inside **Settings** - there is no menu entry for them
      provider's own settings right below, no save needed. Fields marked as required are what the
      provider needs before it can take a payment — see
      [Payment providers](./payment-providers.md) for every provider's fields and where its
-     credentials come from.
+     credentials come from, and [Set up PayPal](./set-up-paypal.md) for PayPal step by step.
    - The **status note** under the provider's fields tells you where you stand: an orange note
      names what is still missing, a green one confirms the provider is ready.
    - **Active** — offered or not.

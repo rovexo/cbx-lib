@@ -1,0 +1,292 @@
+/**
+ * "I'm buying as: a private person / a company" (ConfigboxBuyerType, views/commerce2buyertype) in the Commerce checkout,
+ * the quote request and the customer area's Overview, and the checkout summary's reserved line under the total
+ * (views/commerce2checkout part 'pricenote'). Built on storefront.css's .cb-option, .cb-notice and --cb-* tokens; a
+ * store's custom.css changes it with the same low-specificity selectors.
+ */
+
+.cb-content .cb-buyer-type {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+	margin: 0 0 var(--cb-gap-xl);
+}
+
+.cb-content .cb-buyer-type-edit {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-lg);
+}
+
+.cb-content .cb-buyer-type-edit[hidden],
+.cb-content .cb-buyer-type-known[hidden],
+.cb-content .cb-buyer-type-company[hidden] {
+	display: none;
+}
+
+/* The two options side by side, one under the other on a phone */
+.cb-content .cb-buyer-type-choice {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+
+.cb-content .cb-buyer-type-legend {
+	margin: 0 0 var(--cb-gap-sm);
+	padding: 0;
+	font-weight: 600;
+}
+
+.cb-content .cb-buyer-type-options {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--cb-gap-md);
+}
+
+@media (max-width: 575.98px) {
+	.cb-content .cb-buyer-type-options {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.cb-content .cb-buyer-type-option {
+	align-items: flex-start;
+	padding: var(--cb-gap-md) var(--cb-gap-lg);
+}
+
+.cb-content .cb-buyer-type-option > input {
+	margin-top: calc(0.125 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-buyer-type-option .cb-option-title {
+	font-weight: 600;
+}
+
+/* Nothing chosen when the order was placed: both options take the error colour */
+.cb-content .cb-buyer-type-choice.is-invalid .cb-buyer-type-option {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .cb-buyer-type-error:empty {
+	min-height: 0;
+}
+
+.cb-content .cb-buyer-type-error:not(:empty) {
+	margin-top: var(--cb-gap-xs);
+}
+
+/* The company's name and VAT ID */
+.cb-content .cb-buyer-type-company {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cb-buyer-type-vat-notice:empty {
+	display: none;
+}
+
+/* "Checking the VAT ID with the EU register…": the storefront's spinner in front (cb-spin, as a busy button's) */
+.cb-content .cb-buyer-type-vat-checking {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	margin: 0;
+}
+
+.cb-content .cb-buyer-type-vat-checking::before {
+	content: "";
+	flex: none;
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	border: var(--cb-line-width) solid currentColor;
+	border-top-color: transparent;
+	border-radius: 50%;
+	animation: cb-spin .8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-buyer-type-vat-checking::before {
+		animation-duration: 2.4s;
+	}
+}
+
+/* What the register said: the icon, then the title and what it means */
+.cb-content .cb-buyer-type-vat {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cb-buyer-type-vat > .cb-icon {
+	flex: none;
+	width: calc(1.25 * var(--cbx-rem, 1rem));
+	height: calc(1.25 * var(--cbx-rem, 1rem));
+	margin-top: calc(0.125 * var(--cbx-rem, 1rem));
+	color: var(--cb-text);
+}
+
+.cb-content .cb-buyer-type-vat-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
+}
+
+/* Confirmed: the accent's frame and icon; not confirmed: the danger colour (.cb-notice-danger); the service not
+   answering: the plain notice */
+.cb-content .cb-buyer-type-vat-confirmed {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-accent);
+}
+
+.cb-content .cb-buyer-type-vat-confirmed > .cb-icon {
+	color: var(--cb-accent);
+}
+
+.cb-content .cb-buyer-type-vat-rejected > .cb-icon {
+	color: var(--cb-danger);
+}
+
+/* Until configbox/buyertype has bound its handlers (data-cb-ready), "Change" and "Cancel" take no clicks: a click on
+   a page whose scripts load late is not swallowed by a button that does nothing yet */
+.cb-content [data-cb-buyer-type]:not([data-cb-ready]) :is([data-cb-buyer-change], [data-cb-buyer-cancel]) {
+	pointer-events: none;
+}
+
+/* A returning customer's choice, with "Change" */
+.cb-content .cb-buyer-type-known {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+	padding: var(--cb-gap-md) var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .cb-buyer-type-known-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	min-width: 0;
+}
+
+.cb-content .cb-buyer-type-known-title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.cb-content .cb-buyer-type-change {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .cb-buyer-type-change .cb-icon {
+	transition: transform .15s ease;
+}
+
+.cb-content .cb-buyer-type-change[aria-expanded="true"] .cb-icon {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cb-buyer-type-change .cb-icon {
+		transition: none;
+	}
+}
+
+/* The quote request's card spaces its parts itself */
+.cb-content .commerce2-exit-form .cb-buyer-type {
+	margin: 0;
+}
+
+/* The customer area's card: no frame inside the card, the company as a list */
+.cb-content .commerce2-buyer-type-card .cb-buyer-type {
+	margin: 0;
+}
+
+.cb-content .commerce2-buyer-type-card .cb-buyer-type-known {
+	flex-direction: column;
+	padding: 0;
+	border: 0;
+}
+
+.cb-content .commerce2-buyer-type-card .cb-buyer-type-known-title {
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cb-buyer-type-known-list {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--cb-gap-2xs) var(--cb-gap-lg);
+	margin: var(--cb-gap-xs) 0;
+}
+
+.cb-content .cb-buyer-type-known-list dt {
+	color: var(--cb-text-muted);
+	font-weight: 400;
+}
+
+.cb-content .cb-buyer-type-known-list dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	margin: 0;
+}
+
+.cb-content .cb-buyer-type-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-md);
+}
+
+/* A fixed type (company account, sales partner, PunchOut) is one line in the same frame as a returning customer's
+   choice; a quote's checkout says it in one plain line */
+.cb-content .cb-buyer-type-fixed {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin: 0;
+	padding: var(--cb-gap-md) var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .cb-buyer-type-fixed-title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.cb-content .cb-buyer-type-fixed-note {
+	margin: 0;
+}
+
+.cb-content .cb-buyer-type-quote-line {
+	margin: 0 0 var(--cb-gap-lg);
+	font-weight: 600;
+}
+
+/* The customer area's card frames nothing again inside itself */
+.cb-content .commerce2-buyer-type-card .cb-buyer-type-fixed {
+	padding: 0;
+	border: 0;
+}
+
+/* The summary's line under the total: with or without VAT, and the reserved line that says why it changed. The
+   reserved line keeps its height when empty, so nothing below it moves when the prices switch. */
+.cb-content .commerce2-summary-prices-basis {
+	margin-top: var(--cb-gap-xs);
+}
+
+.cb-content .commerce2-summary-price-note {
+	min-height: calc(1.4 * var(--cb-text-sm));
+	margin: var(--cb-gap-2xs) 0 0;
+	color: var(--cb-text);
+	font-size: var(--cb-text-sm);
+	font-weight: 500;
+	line-height: 1.4;
+}

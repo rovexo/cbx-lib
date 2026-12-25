@@ -246,7 +246,7 @@ class ConfigboxConfiguration {
 		$query = "	SELECT o.`question_id`, o.`selection`
 					FROM `#__configbox_cart_position_configurations` AS o
 					LEFT JOIN `#__configbox_questions` AS q ON q.id = o.question_id
-					WHERE o.`cart_position_id` = ".intval($positionId)." AND q.published = '1'";
+					WHERE o.`cart_position_id` = ".intval($positionId)." AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q');
 		$db->setQuery($query);
 		$data = $db->loadResultList('question_id', 'selection');
 		return $data;

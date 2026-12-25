@@ -52,13 +52,14 @@ class ConfigboxQuoteTaxRates {
 	}
 
 	/**
-	 * Not where the host taxes the quotes (Magento): the rates stored here are not the ones charged there, and
-	 * changing them must not touch a quote.
+	 * On every platform. On Magento too: its orders are taxed by Magento's own rules, but a ConfigBox quote is taxed by
+	 * the rates stored here (Commerce2FreezeService::lineTax()), so it follows them (Martin, 2026-12-25: quotes on
+	 * Magento keep ConfigBox's rates, and follow a change of them as on Joomla and WordPress).
 	 *
 	 * @return bool
 	 */
 	protected static function isActive() {
-		return (KenedoPlatform::getName() !== 'magento2');
+		return true;
 	}
 
 	/**
@@ -77,16 +78,22 @@ class ConfigboxQuoteTaxRates {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id`, `default_tax_rate` FROM `#__configbox_tax_classes` ORDER BY `id`");
-		foreach ((array) $db->loadObjectList() as $row) {
-			$rates[(int) $row->id] = array('default' => (float) $row->default_tax_rate, 'city' => array(), 'county' => array(), 'state' => array(), 'country' => array());
+		// A rate with a second tax (3.8.404) is charged as both together (ConfigboxTaxRates::combine())
+		$combined = function ($row) {
+			return ConfigboxTaxRates::combine(ConfigboxTaxRates::componentsOf((array) $row));
+		};
+
+		$db->setQuery("SELECT * FROM `#__configbox_tax_classes` ORDER BY `id`");
+		foreach ((array) $db->loadAssocList() as $row) {
+			$row['tax_rate'] = $row['default_tax_rate'];
+			$rates[(int) $row['id']] = array('default' => (float) $combined($row), 'city' => array(), 'county' => array(), 'state' => array(), 'country' => array());
 		}
 
 		$db->setQuery("SELECT * FROM `#__configbox_tax_class_rates` WHERE `tax_rate` IS NOT NULL ORDER BY `tax_class_id`, `country_id`, `state_id`, `county_id`, `city_id`");
-		foreach ((array) $db->loadObjectList() as $row) {
+		foreach ((array) $db->loadAssocList() as $row) {
 			foreach (array('city', 'county', 'state', 'country') as $level) {
-				if (!empty($row->{$level.'_id'}) && isset($rates[(int) $row->tax_class_id])) {
-					$rates[(int) $row->tax_class_id][$level][(int) $row->{$level.'_id'}] = (float) $row->tax_rate;
+				if (!empty($row[$level.'_id']) && isset($rates[(int) $row['tax_class_id']])) {
+					$rates[(int) $row['tax_class_id']][$level][(int) $row[$level.'_id']] = (float) $combined($row);
 				}
 			}
 		}

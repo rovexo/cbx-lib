@@ -278,7 +278,7 @@ class ConfigboxDocsReferenceHelper {
 
 		$backOffice = count(self::getBackOfficeTools());
 		$storefront = count(self::getStorefrontTools());
-		$events = count(ConfigboxWebhookEvents::getEvents());
+		$events = count(ConfigboxWebhookEvents::getStockEvents());
 
 		$md = "# Reference: MCP tools, webhooks and CLI commands\n\n";
 		$md .= "The complete reference for the four machine surfaces of CBX: every tool of the two MCP servers, every "
@@ -1105,9 +1105,16 @@ class ConfigboxDocsReferenceHelper {
 	 */
 	protected static function buildWebhookPages() {
 
-		$events = ConfigboxWebhookEvents::getEvents();
+		// The stock events only: a store's own (onConfigboxGetWebhookEvents) differ per store.
+		$events = ConfigboxWebhookEvents::getStockEvents();
 		$customerEvents = ConfigboxCustomerWebhooks::getEvents(true);
 		$pages = array();
+
+		foreach ($events as $key => $event) {
+			if (!ConfigboxWebhookEventDocs::get($key)) {
+				self::$lint[] = 'Webhook event '.$key.': no entry in ConfigboxWebhookEventDocs';
+			}
+		}
 
 		// Events by group, in the table's order.
 		$groups = array();
@@ -1125,7 +1132,7 @@ class ConfigboxDocsReferenceHelper {
 		sort($resourceTypes);
 
 		foreach ($groups as $group => $groupEvents) {
-			$pages['webhooks/'.self::slug($group).'.md'] = self::buildWebhookGroupPage($group, $groupEvents, $customerEvents);
+			$pages['webhooks/'.self::slug($group).'.md'] = self::buildWebhookGroupPage($group, $groupEvents, $customerEvents, $events);
 		}
 
 		foreach ($resourceTypes as $type) {
@@ -1138,6 +1145,28 @@ class ConfigboxDocsReferenceHelper {
 	}
 
 	/**
+	 * @param string $key An event key
+	 * @param array $events key => event
+	 * @param string $from The page the link is on: '' for a page in webhooks/
+	 * @return string Markdown link to the event's section
+	 */
+	protected static function eventLink($key, array $events, $from = '') {
+		if (!isset($events[$key])) {
+			return '`'.$key.'`';
+		}
+		return '[`'.$key.'`]('.$from.self::slug($events[$key]['group']).'.md#'.self::anchor($key).')';
+	}
+
+	/**
+	 * @param string $key
+	 * @return string yes / no: whether the event's body has `changes`
+	 */
+	protected static function eventHas($key, $part) {
+		$docs = ConfigboxWebhookEventDocs::get($key);
+		return ($docs && !empty($docs[$part])) ? 'yes' : 'no';
+	}
+
+	/**
 	 * @param array $groups group => events
 	 * @param array $customerEvents
 	 * @param string[] $resourceTypes
@@ -1146,8 +1175,10 @@ class ConfigboxDocsReferenceHelper {
 	protected static function buildWebhookIndex(array $groups, array $customerEvents, array $resourceTypes) {
 
 		$count = 0;
+		$all = array();
 		foreach ($groups as $groupEvents) {
 			$count += count($groupEvents);
+			$all += $groupEvents;
 		}
 
 		$retries = ConfigboxWebhookHelper::RETRY_SCHEDULE;
@@ -1157,17 +1188,27 @@ class ConfigboxDocsReferenceHelper {
 			."signed `POST` to the addresses that subscribed to that event. **".$count." events.** The store's own webhooks are set up "
 			."under Webhooks in the back office or through the REST API (`webhooks:write`); customers and sales partners can set up "
 			."their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), "
-			."[customers' own webhooks](../../com_configbox_customer_webhooks.md).\n\n";
+			."[customers' own webhooks](../../com_configbox_customer_webhooks.md), and for store admins "
+			."[Connect webhooks](../../../admin-guide/settings/connect-webhooks.md).\n\n";
 
-		$md .= "## The events\n\n| Event | When | Carries | Customers may subscribe |\n|---|---|---|---|\n";
+		$md .= "## The events\n\n";
+		$md .= "One row per event: what it means, the record it carries (`resource`, linked to its field table), whether the body "
+			."has `changes` (fields of the record before and after) and `context` (what the event knows besides the record), and "
+			."whether customers and sales partners can subscribe their own webhooks to it. The event's section says exactly when it "
+			."fires and when not, what it is good for, every `changes` and `context` key, which other events come with it, and "
+			."shows an example body.\n\n";
+
 		foreach ($groups as $group => $groupEvents) {
+			$md .= '### ['.$group.']('.self::slug($group).".md)\n\n";
+			$md .= "| Event | What it means | Record | `changes` | `context` | Customers may subscribe |\n|---|---|---|---|---|---|\n";
 			foreach ($groupEvents as $key => $event) {
-				$md .= '| [`'.$key.'`]('.self::slug($group).'.md#'.self::anchor($key).') | '.self::cell($event['label']).' | '
-					.($event['resource'] !== null ? '[`'.$event['resource'].'`](payload-'.$event['resource'].'.md)' : 'nothing').' | '
+				$md .= '| '.self::eventLink($key, $all).' | '.self::cell($event['label']).' | '
+					.($event['resource'] !== null ? '[`'.$event['resource'].'`](payload-'.$event['resource'].'.md)' : 'none').' | '
+					.self::eventHas($key, 'changes').' | '.self::eventHas($key, 'context').' | '
 					.self::customerColumn($key, $customerEvents)." |\n";
 			}
+			$md .= "\n";
 		}
-		$md .= "\n";
 
 		$md .= "## The delivery\n\nEvery delivery is one `POST` with a JSON body (`Content-Type: application/json`), no redirects followed, "
 			."answered within ".ConfigboxWebhookHelper::TIMEOUT_SECONDS." seconds. The body is the **envelope**:\n\n";
@@ -1180,7 +1221,13 @@ class ConfigboxDocsReferenceHelper {
 		$md .= "\n`resource` is the resource **exactly as its REST `GET` returns it** at the moment of the event - the field tables are on "
 			."the payload pages: ".implode(', ', array_map(function ($type) {
 				return '[`'.$type.'`](payload-'.$type.'.md)';
-			}, $resourceTypes)).".\n\n";
+			}, $resourceTypes)).". The commerce resources (quotes, orders, payments, companies and their people, requests, "
+			."invitations, territories, system accesses, classic checkout orders) are the [commerce API](../../com_configbox_commerce_api.md#the-resources)'s "
+			."camelCase representations; products, part sources, customer accounts and recommendations are records of the "
+			."[entity API](../../com_configbox_entity_api.md#2-the-endpoints), whose field names are the database's snake_case "
+			."columns and whose times are `YYYY-MM-DD HH:MM:SS`.\n\n";
+		$md .= "When a record was deleted (`member.removed`, `territory.unassigned`, `product.deleted`), `resource` is `null` and "
+			."`context.before` holds the record as it was.\n\n";
 
 		$md .= "### Headers\n\n| Header | Value |\n|---|---|\n";
 		$md .= "| `X-CBX-Event` | The event key, e.g. `quote.prices_released`. |\n";
@@ -1208,9 +1255,19 @@ class ConfigboxDocsReferenceHelper {
 			.ConfigboxWebhookHelper::PAUSE_AFTER_FAILURES." times in a row is paused, and the store is told.\n\n";
 		$md .= "A delivery can arrive more than once (a retry after your answer got lost) and events can arrive out of order. Key your "
 			."handling on the envelope's `id`, which is the same for every attempt of one event, and compare `occurredAt` or the "
-			."resource's `updatedAt` before overwriting newer data with older.\n\n";
+			."resource's `updatedAt` before overwriting newer data with older. One action often sends several events (a payment "
+			."that settles an order sends `payment.status_changed`, `order.paid` and `order.status_changed`); each event's section "
+			."names the ones that come with it, so subscribe to the one you act on.\n\n";
 		$md .= "Webhooks are sent immediately when the event happens, or - set to *queued* - by the delivery pass, which the "
-			."maintenance job runs and `configbox:webhooks:deliver` runs from cron ([CLI](../cli/webhooks-deliver.md)).\n\n";
+			."maintenance job runs and `configbox:webhooks:deliver` runs from cron ([CLI](../cli/webhooks-deliver.md)). An event "
+			."raised inside a database transaction is sent once the transaction is committed, and not at all when it is rolled back.\n\n";
+
+		$md .= "### Licence\n\nWebhooks are part of the add-on ".self::addonEnglishName(ConfigboxLicense::ADDON_AI)." (`".ConfigboxLicense::ADDON_AI."`). ";
+		$needs = array();
+		foreach (ConfigboxWebhookHelper::EVENT_PREFIX_ADDONS as $prefix => $addon) {
+			$needs[] = '`'.$prefix.'*` also needs '.self::addonEnglishName($addon).' (`'.$addon.'`)';
+		}
+		$md .= ($needs ? implode('; ', $needs).'. ' : '')."Without it the event is not sent at all - no delivery is made; the subscriptions are kept.\n\n";
 
 		$md .= "## Payload formats\n\nThe store's own webhooks have a **format** (`payload_format`):\n\n";
 		$md .= "| Format | What is sent |\n|---|---|\n";
@@ -1224,13 +1281,18 @@ class ConfigboxDocsReferenceHelper {
 			."full UCP order as the body, with `Webhook-Id`, `Webhook-Timestamp`, `UCP-Agent` (the store's profile) and an RFC 9421 "
 			."HTTP message signature made with the store's UCP signing key (its public key is in the store's UCP profile). |\n\n";
 		$md .= "Every other event is skipped for an `acp` or `ucp` webhook. A store webhook can also attach the order's materials "
-			."(`materials` in the envelope) to classic-checkout order events.\n\n";
+			."(`materials` in the envelope) to the events that carry a classic checkout order (`checkout-order`): "
+			.implode(', ', array_map(function ($key) use ($all) {
+				return self::eventLink($key, $all);
+			}, array_keys(array_filter($all, function ($event) {
+				return $event['resource'] === 'checkout-order';
+			})))).".\n\n";
 
 		$md .= "## Customers' and sales partners' own webhooks\n\n";
 		$md .= "A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API "
 			."(`/v1/my/webhooks`, scope `account:write`), up to ".ConfigboxCustomerWebhooks::DEFAULT_MAX." by default (the store can allow "
 			."up to ".ConfigboxCustomerWebhooks::MAX_MAX."). They choose from **".count($customerEvents)." events** about their own quotes "
-			."and orders (the column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:\n\n";
+			."and orders (the last column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:\n\n";
 		$md .= "- The address must be `https` on the public internet; it is checked on every attempt and the certificate is always verified.\n";
 		$md .= "- Only the signed body and the standard headers are sent - no extra headers, no materials, always the `cbx` format.\n";
 		$md .= "- `resource` is what the customer's own `GET /v1/my/quotes/{id}` or `/v1/my/orders/{id}` returns, and `context` carries "
@@ -1238,8 +1300,18 @@ class ConfigboxDocsReferenceHelper {
 		$md .= "- After ".ConfigboxCustomerWebhooks::PAUSE_AFTER_FAILURES." failures in a row the webhook is paused and its owner is told.\n\n";
 
 		$md .= "## The test event\n\n`webhook.test` carries no resource; its `context.message` says it is a test. Send it from the "
-			."webhook's page, through the REST API, or with `configbox:webhooks:deliver --test=<id>`, to check that your endpoint is "
-			."reachable and your signature check works.\n";
+			."webhook's page or with `configbox:webhooks:deliver --test=<id>` (a customer's own webhook: from the customer area or "
+			."`POST /cbx-api/v1/my/webhooks/{id}/test`), to check that your endpoint is reachable and your signature check works. "
+			."See [its section](testing.md#webhook-test).\n\n";
+
+		$md .= "## Your store's own events\n\n";
+		$md .= "This reference lists the events CBX itself sends. A store's customization can add events of its own: an observer of "
+			."`onConfigboxGetWebhookEvents(array &\$events)` adds an entry per key - `group`, `label`, `carries` (when it fires) and "
+			."`resource` (a resource type of the commerce or the entity API, or `null`) - and the store's code fires it with "
+			."`ConfigboxWebhookEvents::emit(<key>, <id>, <changes>, <context>)`. An added event is offered on the webhook form, "
+			."accepted by the REST API and listed in the `webhooks` section of the store's own OpenAPI document "
+			."(`/cbx-api/v1/openapi.json`) - those are where a store's own events are documented, since they differ per store. "
+			."How to write the observer: [events and observers](../../../customization/com_configbox_events_and_observers.md#webhook-events).\n";
 
 		return $md;
 	}
@@ -1349,58 +1421,170 @@ CODE;
 
 	/**
 	 * @param string $group
-	 * @param array $events key => event
+	 * @param array $events key => event, of this group
 	 * @param array $customerEvents
+	 * @param array $all key => event, every event (for the links to related events)
 	 * @return string
 	 */
-	protected static function buildWebhookGroupPage($group, array $events, array $customerEvents) {
+	protected static function buildWebhookGroupPage($group, array $events, array $customerEvents, array $all) {
 
 		$md = '# Webhook events: '.$group."\n\n";
-		$md .= "Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.\n\n";
+		$md .= "Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and "
+			."[the overview](README.md#the-events) lists every event.\n\n";
+
+		$md .= "| Event | What it means |\n|---|---|\n";
+		foreach ($events as $key => $event) {
+			$md .= '| [`'.$key.'`](#'.self::anchor($key).') | '.self::cell($event['label'])." |\n";
+		}
+		$md .= "\n";
 
 		foreach ($events as $key => $event) {
-
-			// The label and the text are read together ("A machine access was created. Never the secret itself.").
-			self::lintDescription('Webhook event '.$key, $event['label'].' '.$event['carries']);
-
-			$md .= '<a id="'.self::anchor($key).'"></a>'."\n\n";
-			$md .= '## `'.$key."`\n\n";
-			$md .= '**'.$event['label'].".** ".$event['carries']."\n\n";
-			$md .= "| | |\n|---|---|\n";
-			$md .= '| Carries | '.($event['resource'] !== null ? '[`'.$event['resource'].'`](payload-'.$event['resource'].'.md) - '.self::describeResourceSource($event['resource']) : 'no resource')." |\n";
-
-			if (isset($customerEvents[$key])) {
-				$contextKeys = ConfigboxCustomerWebhooks::getContextKeys($key);
-				$md .= '| Customers may subscribe | '.(!empty($customerEvents[$key]['partner']) ? 'sales partners only' : 'yes')
-					.' - "'.self::cell($customerEvents[$key]['label']).'"'.($contextKeys ? '; their `context` carries '.implode(', ', array_map(function ($k) {
-						return '`'.$k.'`';
-					}, $contextKeys)) : '; their `context` is empty')." |\n";
-			}
-			else {
-				$md .= "| Customers may subscribe | no - store webhooks only |\n";
-			}
-
-			$md .= "| Formats | `cbx`".(in_array($key, array('order.created', 'order.status_changed', 'order.paid', 'payment.status_changed'), true) ? '; also sent to `acp` and `ucp` webhooks for orders placed through that protocol' : '')." |\n\n";
-
-			$md .= "Example body (illustrative - built from the schema; ids and values differ".($event['resource'] !== null ? '; `resource` is cut to its plain fields here, the [payload page](payload-'.$event['resource'].'.md) has it whole' : '')."):\n\n```json\n".self::json(self::exampleEnvelope($key, $event['resource'], true))."\n```\n\n";
+			$md .= self::renderWebhookEvent($key, $event, $customerEvents, $all);
 		}
 
 		return $md;
 	}
 
 	/**
+	 * One event's section.
+	 *
+	 * @param string $key
+	 * @param array $event
+	 * @param array $customerEvents
+	 * @param array $all
+	 * @return string
+	 */
+	protected static function renderWebhookEvent($key, array $event, array $customerEvents, array $all) {
+
+		// The label and the text are read together ("A machine access was created. Never the secret itself.").
+		self::lintDescription('Webhook event '.$key, $event['label'].' '.$event['carries']);
+
+		$docs = ConfigboxWebhookEventDocs::get($key);
+		if (!$docs) {
+			$docs = array('summary' => $event['carries']);
+		}
+
+		$type = $event['resource'];
+
+		$md = '<a id="'.self::anchor($key).'"></a>'."\n\n";
+		$md .= '## `'.$key."`\n\n";
+		// The summary says what happened in full; without one, the catalogue's label and text.
+		$md .= (!empty($docs['summary']) ? $docs['summary'] : '**'.$event['label'].".** ".$event['carries'])."\n\n";
+
+		if (!empty($docs['fires'])) {
+			$md .= "**When it fires**\n\n";
+			foreach ($docs['fires'] as $line) {
+				$md .= '- '.$line."\n";
+			}
+			$md .= "\n";
+		}
+
+		if (!empty($docs['notFired'])) {
+			$md .= "**When it does not fire**\n\n";
+			foreach ($docs['notFired'] as $line) {
+				$md .= '- '.$line."\n";
+			}
+			$md .= "\n";
+		}
+
+		if (!empty($docs['uses'])) {
+			$md .= '**What it is good for.** '.$docs['uses']."\n\n";
+		}
+
+		if (!empty($docs['notes'])) {
+			$md .= '**Good to know.** '.$docs['notes']."\n\n";
+		}
+
+		$md .= "| | |\n|---|---|\n";
+
+		if ($type !== null) {
+			$md .= '| Record (`resource`) | [`'.$type.'`](payload-'.$type.'.md) - '.self::describeResourceSource($type, !empty($docs['removed']))." |\n";
+			$md .= '| Read it again | '.self::describeResourceGet($type)." |\n";
+		}
+		else {
+			$md .= "| Record (`resource`) | none |\n";
+		}
+
+		$md .= '| `changes` | '.(!empty($docs['changes']) ? implode(', ', array_map(array('ConfigboxDocsReferenceHelper', 'payloadKey'), array_keys($docs['changes']))) : 'none')." |\n";
+		$md .= '| `context` | '.(!empty($docs['context']) ? implode(', ', array_map(array('ConfigboxDocsReferenceHelper', 'payloadKey'), array_keys($docs['context']))) : 'none')." |\n";
+
+		if (isset($customerEvents[$key])) {
+			$contextKeys = ConfigboxCustomerWebhooks::getContextKeys($key);
+			$md .= '| Customers may subscribe | '.(!empty($customerEvents[$key]['partner']) ? 'sales partners only' : 'yes')
+				.' - "'.self::cell($customerEvents[$key]['label']).'"'.($contextKeys ? '; their `context` carries '.implode(', ', array_map(function ($k) {
+					return '`'.$k.'`';
+				}, $contextKeys)) : '; their `context` is empty')." |\n";
+		}
+		else {
+			$md .= "| Customers may subscribe | no - store webhooks only |\n";
+		}
+
+		$md .= "| Formats | `cbx`".(in_array($key, array('order.created', 'order.status_changed', 'order.paid', 'payment.status_changed'), true) ? '; also sent to `acp` and `ucp` webhooks for orders placed through that protocol' : '')
+			.($type === 'checkout-order' ? '; a store webhook set to include the materials gets the order\'s materials list as `materials`' : '')." |\n";
+
+		$addon = ConfigboxWebhookHelper::getEventAddon($key);
+		$md .= '| Licence | '.self::addonEnglishName(ConfigboxLicense::ADDON_AI).' (`'.ConfigboxLicense::ADDON_AI.'`)'
+			.($addon !== '' ? ' and '.self::addonEnglishName($addon).' (`'.$addon.'`)' : '')." |\n\n";
+
+		foreach (array('changes' => 'Each key is a field of the record, as `{"from": ..., "to": ...}`.', 'context' => 'What the event knows besides the record.') as $part => $intro) {
+			if (empty($docs[$part])) {
+				continue;
+			}
+			$md .= '**`'.$part.'`** - '.$intro."\n\n| Key | Type | Meaning |\n|---|---|---|\n";
+			foreach ($docs[$part] as $field => $row) {
+				$md .= '| '.self::payloadKey($field).' | '.self::cell($row[0]).' | '.self::cell($row[1])." |\n";
+			}
+			$md .= "\n";
+		}
+
+		if (!empty($docs['related'])) {
+			$md .= "**Related events**\n\n";
+			foreach ($docs['related'] as $relatedKey => $note) {
+				$md .= '- '.self::eventLink($relatedKey, $all).' - '.$note."\n";
+			}
+			$md .= "\n";
+		}
+
+		$md .= "**Example body**".($type !== null && empty($docs['removed']) ? ' (`resource` cut to its plain fields; the [payload page](payload-'.$type.'.md) shows it whole)' : '')
+			.":\n\n```json\n".self::json(self::exampleEnvelope($key, $type, true))."\n```\n\n";
+
+		return $md;
+	}
+
+	/**
 	 * @param string $type
+	 * @param bool $removed The event is about a record that is gone
 	 * @return string Where the resource's shape comes from
 	 */
-	protected static function describeResourceSource($type) {
+	protected static function describeResourceSource($type, $removed = false) {
+
+		if ($removed) {
+			return '`resource` is `null`, the record is gone; `context.before` holds it as it was';
+		}
 
 		$resource = ConfigboxApiResources::getResource($type);
 
 		if ($resource) {
-			return 'as `GET /v1/commerce/'.$resource['path'].'/{id}` returns it';
+			return 'as `GET /cbx-api/v1/commerce/'.$resource['path'].'/{id}` returns it';
 		}
 
-		return 'the `'.$type.'` record as `GET /v1/'.$type.'/{id}` returns it';
+		return 'the `'.$type.'` record as `GET /cbx-api/v1/'.$type.'/{id}` returns it';
+	}
+
+	/**
+	 * @param string $type
+	 * @return string The GET that returns the current state, with its scope and where it is described
+	 */
+	protected static function describeResourceGet($type) {
+
+		$resource = ConfigboxApiResources::getResource($type);
+
+		if ($resource) {
+			return '`GET /cbx-api/v1/commerce/'.$resource['path'].'/{resourceId}` (scope `'.$resource['area'].':read`) - '
+				.'[commerce API](../../com_configbox_commerce_api.md#the-resources)';
+		}
+
+		return '`GET /cbx-api/v1/'.$type.'/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints)';
 	}
 
 	/**
@@ -1452,80 +1636,257 @@ CODE;
 
 		$md = '# Webhook payload: `'.$type."`\n\n";
 		$md .= 'What `resource` holds in the events about a '.strtolower($title).' - '.self::describeResourceSource($type).", at the moment of the event. "
-			."A field added to the resource later appears here too; ignore the fields you do not know.\n\n";
+			."A field added to the resource later appears here too; ignore the fields you do not know. To read the current state "
+			."later: ".self::describeResourceGet($type).".\n\n";
+
+		if (!ConfigboxApiResources::getResource($type)) {
+			$md .= "This is a record of the entity API, not a commerce representation: its field names are the database columns "
+				."(snake_case, unlike the camelCase of the commerce resources), and its times are `YYYY-MM-DD HH:MM:SS`, not ISO 8601.\n\n";
+		}
 
 		if (!empty($schema['description'])) {
 			$md .= self::paragraphs($schema['description'])."\n\n";
 		}
 
-		$md .= "Events that carry it:\n\n";
+		$md .= "## Events that carry it\n\n| Event | What it means | `changes` | `context` |\n|---|---|---|---|\n";
 		foreach ($events as $key => $event) {
 			if ($event['resource'] === $type) {
-				$md .= '- [`'.$key.'`]('.self::slug($event['group']).'.md#'.self::anchor($key).') - '.$event['label']."\n";
+				$docs = ConfigboxWebhookEventDocs::get($key);
+				$md .= '| '.self::eventLink($key, $events).' | '.self::cell($event['label']).' | '
+					.(!empty($docs['changes']) ? implode(', ', array_map(array('ConfigboxDocsReferenceHelper', 'payloadKey'), array_keys($docs['changes']))) : '-').' | '
+					.(!empty($docs['context']) ? implode(', ', array_map(array('ConfigboxDocsReferenceHelper', 'payloadKey'), array_keys($docs['context']))) : '-')." |\n";
 			}
 		}
 		$md .= "\n";
 
 		$rows = self::schemaRows($schema, '', false, 'webhook payload '.$type, $source['defs']);
 
+		$withheld = ConfigboxWebhookEvents::getWithheldFields($type);
+		if ($withheld) {
+			$md .= 'Unlike the GET, a webhook never carries '.implode(', ', array_map(function ($field) {
+				return '`'.$field.'`';
+			}, $withheld)).".\n\n";
+		}
+
 		$md .= "## Fields\n\n| Field | Type | Always present | Description |\n|---|---|---|---|\n";
 		foreach ($rows as $row) {
+			if (in_array($row['name'], array_merge(self::writeOnlyFields($schema), ConfigboxWebhookEvents::getWithheldFields($type)), true)) {
+				continue;
+			}
 			$md .= '| `'.$row['name'].'` | '.$row['type'].' | '.($row['required'] ? 'yes' : 'no').' | '.self::cell(trim($row['description'].' '.$row['limits']))." |\n";
 		}
 		$md .= "\n";
 
 		$example = null;
 		foreach ($events as $key => $event) {
-			if ($event['resource'] === $type) {
+			$docs = ConfigboxWebhookEventDocs::get($key);
+			if ($event['resource'] === $type && empty($docs['removed'])) {
 				$example = self::exampleEnvelope($key, $type);
 				break;
 			}
 		}
 
 		if ($example !== null) {
-			$md .= "## Example\n\nA whole delivery body with this resource (illustrative - built from the schema; ids and values differ):\n\n```json\n".self::json($example)."\n```\n";
+			$md .= "## Example\n\nA whole delivery body of [`".$example['event'].'`]('.self::slug($events[$example['event']]['group']).'.md#'.self::anchor($example['event'])."), "
+				."with made-up but consistent values:\n\n```json\n".self::json($example)."\n```\n";
 		}
 
 		return $md;
 	}
 
 	/**
-	 * An illustrative envelope for one event.
+	 * @param string $key A `changes` or `context` key of the event docs
+	 * @return string `key`, or the words in italics for a description such as "any field of the quote"
+	 */
+	public static function payloadKey($key) {
+		return (strpos($key, ' ') !== false) ? '*'.$key.'*' : '`'.$key.'`';
+	}
+
+	/**
+	 * @param array $schema
+	 * @return string[] The top-level fields a read never returns
+	 */
+	protected static function writeOnlyFields(array $schema) {
+		$fields = array();
+		if (isset($schema['properties']) && is_array($schema['properties'])) {
+			foreach ($schema['properties'] as $field => $property) {
+				if (is_array($property) && !empty($property['writeOnly'])) {
+					$fields[] = $field;
+				}
+			}
+		}
+		return $fields;
+	}
+
+	/** The moment every example happens at. */
+	const EXAMPLE_TIME = '2026-11-24T09:15:02Z';
+
+	/**
+	 * An example envelope for one event: the resource built from its schema and filled with the made-up record of
+	 * ConfigboxWebhookEventDocs, the event's own changes and context on top - one consistent story per example.
 	 *
 	 * @param string $key
 	 * @param string|null $type
+	 * @param bool $short Only the plain fields of the resource
 	 * @return array
 	 */
 	protected static function exampleEnvelope($key, $type, $short = false) {
 
+		$docs = ConfigboxWebhookEventDocs::get($key);
+		$example = ($docs && isset($docs['example'])) ? $docs['example'] : array();
+
+		$id = ($type !== null) ? ConfigboxWebhookEventDocs::getSampleId($type) : null;
 		$resource = null;
+		$before = null;
 
 		if ($type !== null) {
-			$source = self::getResourceSchema($type);
-			$resource = self::exampleFromSchema($source['schema'], $source['defs'], 0);
-			if ($short && is_array($resource)) {
-				$resource = array_filter($resource, function ($value) {
+			$record = self::exampleResource($type, isset($example['resource']) ? $example['resource'] : array());
+			// A removed record is shown whole: it is in no other example.
+			if ($short && is_array($record) && empty($docs['removed'])) {
+				$record = array_filter($record, function ($value) {
 					return !is_array($value) && !is_object($value);
 				});
+			}
+			if (!empty($docs['removed'])) {
+				$before = isset($example['before']) ? $example['before'] : $record;
+			}
+			else {
+				$resource = $record;
 			}
 		}
 
 		$envelope = array(
 			'event' => $key,
-			'id' => $key.':42:2026-01-31T09:30:00Z',
-			'occurredAt' => '2026-01-31T09:30:00Z',
+			'id' => isset($example['id']) ? $example['id'] : $key.':'.(int) $id.':'.(isset($example['key']) ? $example['key'] : self::EXAMPLE_TIME),
+			'occurredAt' => self::EXAMPLE_TIME,
 			'site' => self::SITE.'/',
 			'webhook' => 7,
 			'resourceType' => $type,
-			'resourceId' => ($type !== null) ? 42 : null,
+			'resourceId' => $id,
 			'resource' => $resource,
 		);
 
-		if ($type === null) {
-			$envelope['context'] = array('message' => 'This is the test event. Your endpoint is reachable and the signature can be checked against it.');
+		if (!empty($example['changes'])) {
+			$envelope['changes'] = array();
+			foreach ($example['changes'] as $field => $change) {
+				$envelope['changes'][$field] = array('from' => $change[0], 'to' => $change[1]);
+			}
+		}
+
+		$context = isset($example['context']) ? $example['context'] : array();
+		if ($before !== null) {
+			$context['before'] = $before;
+		}
+		if ($context) {
+			$envelope['context'] = $context;
 		}
 
 		return $envelope;
+	}
+
+	/**
+	 * A made-up resource of a type: every field its schema has (a read never returns the write-only ones), with the
+	 * values of ConfigboxWebhookEventDocs::getSampleResource() and the event's own on top.
+	 *
+	 * @param string $type
+	 * @param array $overrides The event's values
+	 * @return array
+	 */
+	protected static function exampleResource($type, array $overrides) {
+
+		$source = self::getResourceSchema($type);
+		$base = self::exampleFromSchema($source['schema'], $source['defs'], 0);
+
+		if (!is_array($base)) {
+			$base = array();
+		}
+
+		foreach (array_merge(self::writeOnlyFields($source['schema']), ConfigboxWebhookEvents::getWithheldFields($type)) as $field) {
+			unset($base[$field]);
+		}
+
+		// A placeholder left over (a field the sample does not fill) is blank: '' in an entity record, null in a commerce one.
+		$blank = ConfigboxApiResources::getResource($type) ? null : '';
+
+		$record = self::overlayExample($base, ConfigboxWebhookEventDocs::getSampleResource($type), '', $blank);
+
+		return self::overlayExample($record, $overrides, '', $blank);
+	}
+
+	/**
+	 * Lays made-up values over a value built from a schema: the schema decides which fields there are, the sample
+	 * their values. A list in the sample replaces the schema's list item by item.
+	 *
+	 * @param mixed $base
+	 * @param mixed $sample
+	 * @param string $name The field's name
+	 * @param mixed $blank What a placeholder becomes
+	 * @return mixed
+	 */
+	protected static function overlayExample($base, $sample, $name, $blank) {
+
+		if (is_array($base) && is_array($sample)) {
+
+			$baseIsList = ($base === array()) || (array_keys($base) === range(0, count($base) - 1));
+			$sampleIsList = ($sample === array()) || (array_keys($sample) === range(0, count($sample) - 1));
+
+			if ($sampleIsList && $baseIsList) {
+				$template = $base ? $base[0] : null;
+				$items = array();
+				foreach ($sample as $item) {
+					$items[] = ($template === null) ? $item : self::overlayExample($template, $item, $name, $blank);
+				}
+				return $items;
+			}
+
+			if (!$baseIsList && !$sampleIsList) {
+				$object = array();
+				foreach ($base as $field => $value) {
+					$object[$field] = array_key_exists($field, $sample) ? self::overlayExample($value, $sample[$field], $field, $blank) : self::blankPlaceholders($value, $field, $blank);
+				}
+				return $object;
+			}
+		}
+
+		if ($sample === array() && is_array($base) && $base && !(array_keys($base) === range(0, count($base) - 1))) {
+			// An empty override of an object: the base as it is
+			return self::blankPlaceholders($base, $name, $blank);
+		}
+
+		return $sample;
+	}
+
+	/**
+	 * @param mixed $value A value built from a schema
+	 * @param string $name Its field's name
+	 * @param mixed $blank
+	 * @return mixed The value, a string that only repeats its field's name blanked
+	 */
+	protected static function blankPlaceholders($value, $name, $blank) {
+
+		if (is_array($value)) {
+			$isList = ($value === array()) || (array_keys($value) === range(0, count($value) - 1));
+			if ($isList) {
+				$items = array();
+				foreach ($value as $item) {
+					$item = self::blankPlaceholders($item, $name, $blank);
+					if ($item !== $blank && $item !== array()) {
+						$items[] = $item;
+					}
+				}
+				return $items;
+			}
+			foreach ($value as $field => $item) {
+				$value[$field] = self::blankPlaceholders($item, $field, $blank);
+			}
+			return $value;
+		}
+
+		if (is_string($value) && $value === $name) {
+			return $blank;
+		}
+
+		return $value;
 	}
 
 	// =============================================================================================
@@ -2057,7 +2418,9 @@ CODE;
 		if (isset($property['enum']) && is_array($property['enum'])) {
 			$values = array();
 			foreach ($property['enum'] as $value) {
-				$values[] = '`'.self::scalar($value).'`';
+				// An empty string is a real choice value (an optional choice field left empty), and a
+				// bare pair of backticks does not show one.
+				$values[] = ($value === '') ? '`""`' : '`'.self::scalar($value).'`';
 			}
 			$parts[] = 'one of '.implode(', ', $values);
 		}

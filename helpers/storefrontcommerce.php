@@ -43,10 +43,17 @@ class ConfigboxStorefrontCommerceHelper {
 		return ConfigboxCommerce2Settings::isEnabled();
 	}
 
-	/** The tools that work the ConfigBox cart - not there where the host platform owns the cart. */
+	/**
+	 * The tools that work the ConfigBox cart - not there where the host platform owns the cart. revise_quote
+	 * puts a quote's lines into the ConfigBox cart to order or ask again from there, which such a shop never
+	 * reads. (amend_quote stays: a returned quote is amended in ConfigBox's own cart on every platform.)
+	 * set_cart_quantity stays too: there it sets how many of a configuration from start_configuration the
+	 * quote will be for (request_quote's quantity does the same).
+	 */
 	const HOST_CART_TOOLS = array(
 		'cbx_shop_add_to_cart', 'cbx_shop_get_cart', 'cbx_shop_edit_cart_line', 'cbx_shop_copy_cart_line',
-		'cbx_shop_remove_cart_line', 'cbx_shop_set_cart_quantity', 'cbx_shop_save_cart', 'cbx_shop_list_saved_carts',
+		'cbx_shop_remove_cart_line', 'cbx_shop_save_cart', 'cbx_shop_list_saved_carts',
+		'cbx_shop_revise_quote',
 	);
 
 	/** The tools that place or read a ConfigBox order - not there where the host platform runs checkout. */
@@ -334,7 +341,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_request_quote' => array(
-				'summary'     => 'Turn the cart into a QUOTE: a frozen offer, not a purchase. Where the shop keeps its own cart (cbx_shop_add_to_cart is not offered), the quote is made of ONE configuration instead - cart_position_id, by default the newest - and the shop adds its shipping when the quote is ordered. Depending on the store (see cbx_shop_get_account) the quote comes back priced and acceptable at once, or as a request with status "requested" and NO prices - somebody at the store releases those later, so check back with cbx_shop_get_quote rather than estimating them. THE CART IS USED UP BY THE QUOTE: its lines become the quote, that cart is closed for good (the answer names it as quotedCartId) and the customer continues in a fresh, empty cart (currentCartId) - a configuration that was still being worked on moves there. A quote is frozen from the moment it is made: nothing done in a cart afterwards changes it. To change a quote use cbx_shop_revise_quote; a cart that already became a quote cannot be quoted again. Not binding on anybody.',
+				'summary'     => 'Turn the cart into a QUOTE: a frozen offer, not a purchase. Where the shop keeps its own cart (cbx_shop_add_to_cart is not offered), the quote is made of ONE configuration instead - cart_position_id, by default the newest, in the quantity it has or `quantity` names - and the shop adds its shipping when the quote is ordered. Depending on the store (see cbx_shop_get_account) the quote comes back priced and acceptable at once, or as a request with status "requested" and NO prices - somebody at the store releases those later, so check back with cbx_shop_get_quote rather than estimating them. THE CART IS USED UP BY THE QUOTE: its lines become the quote, that cart is closed for good (the answer names it as quotedCartId) and the customer continues in a fresh, empty cart (currentCartId) - a configuration that was still being worked on moves there. A quote is frozen from the moment it is made: nothing done in a cart afterwards changes it. To change a quote use cbx_shop_revise_quote; a cart that already became a quote cannot be quoted again. Not binding on anybody.',
 				'scope'       => $write,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -342,6 +349,7 @@ class ConfigboxStorefrontCommerceHelper {
 					'properties' => array(
 						'cart_id'             => array('type' => 'integer', 'minimum' => 1, 'description' => 'Optional: a specific cart. Defaults to the current cart. Not used where the shop keeps its own cart (see cart_position_id).'),
 						'cart_position_id'    => array('type' => 'integer', 'minimum' => 1, 'description' => 'Only where the shop keeps its own cart and cbx_shop_add_to_cart is not offered: the configuration to quote, from cbx_shop_start_configuration. Defaults to the newest one. It must be complete.'),
+						'quantity'            => array('type' => 'integer', 'minimum' => 1, 'description' => 'Only where the shop keeps its own cart: how many of the configuration to quote - the same as cbx_shop_set_cart_quantity on it first, with the same limits. Defaults to the quantity the configuration has (1 unless changed).'),
 						'customer_id'         => $customerArg,
 						'billing_address_id'  => array('type' => 'integer', 'minimum' => 1, 'description' => 'From cbx_shop_list_addresses. Recommended: it is who the quote is addressed to.'),
 						'shipping_address_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'From cbx_shop_list_addresses.'),
@@ -395,7 +403,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_accept_quote' => array(
-				'summary'     => 'ACCEPT a quote at the quote\'s prices. A customer who orders on account (a sales partner, a company the store lets order without paying first), or a payment_method_id that does not pay online, gets the ORDER now. Anybody else pays before the order exists: the answer is ordered=false with checkoutUrl (the quote\'s checkout, where the customer chooses addresses and pays) or, with a payment_method_id that pays online, payment.paymentUrl; the quote stays open until the payment went through, and cbx_shop_get_quote shows orderId then. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the storefront:order permission.',
+				'summary'     => 'ACCEPT a quote at the quote\'s prices. A customer who orders on account (a sales partner, a company the store lets order without paying first), or a payment_method_id that does not pay online, gets the ORDER now. Anybody else pays before the order exists: the answer is ordered=false with checkoutUrl (the quote\'s checkout, where the customer chooses addresses and pays) or, with a payment_method_id that pays online, payment.paymentUrl; the quote stays open until the payment went through, and cbx_shop_get_quote shows orderId then. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer (the shop\'s terms, privacy notice and withdrawal policy have pages of their own; agent platforms get their links): make sure the customer knows them. On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the storefront:order permission.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -412,7 +420,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_place_order' => array(
-				'summary'     => 'ORDER the cart directly, without a quote first. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy. Needs a billing address. Refused where the customer may not see prices or the store prices on request (ask for a quote instead), for a company the store has not enabled to order, and for a cart that already became a quote or an order (accept that quote with cbx_shop_accept_quote instead). The cart is used up by the order and the customer continues in a fresh one.'.$storeHold.' Needs the storefront:order permission.',
+				'summary'     => 'ORDER the cart directly, without a quote first. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy. Needs a billing address. Refused where the customer may not see prices or the store prices on request (ask for a quote instead), for a company the store has not enabled to order, and for a cart that already became a quote or an order (accept that quote with cbx_shop_accept_quote instead). The cart is used up by the order and the customer continues in a fresh one.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer: make sure the customer knows them. Needs the storefront:order permission.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -2020,7 +2028,7 @@ class ConfigboxStorefrontCommerceHelper {
 	/**
 	 * The configuration a quote is made of where the host owns the cart: the one named (cart_position_id),
 	 * else the newest of the customer's current cart. It must be the customer's, complete, and not part of a
-	 * document already; it is marked finished, as add_to_cart marks what it adds.
+	 * document already; it gets the quantity named (args quantity), and is marked finished, as add_to_cart marks what it adds.
 	 *
 	 * @param int   $cbUserId
 	 * @param array $args
@@ -2064,6 +2072,14 @@ class ConfigboxStorefrontCommerceHelper {
 				$titles[] = KText::_($element['title']);
 			}
 			throw new KenedoValidationException('Configuration '.(int) $position->id.' is not complete. Answer these first (cbx_shop_set_selection): '.implode(', ', $titles).'.');
+		}
+
+		// How many (quantity): through the cart's own quantity change - its limits, and a quantity question's engine path - while
+		// the configuration is still being prepared (a finished one's quantity is the shop's cart's)
+		if (!empty($args['quantity']) && (int) $args['quantity'] !== (int) $position->quantity) {
+			ConfigboxStorefrontMcpHelper::run('cbx_shop_set_cart_quantity', array('cart_position_id' => (int) $position->id, 'quantity' => (int) $args['quantity']));
+			// The change read the cart while this configuration was unfinished: the quote must not take that memo
+			KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 		}
 
 		$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `finished` = 1 WHERE `id` = ?", array((int) $position->id));
@@ -2662,6 +2678,12 @@ class ConfigboxStorefrontCommerceHelper {
 			throw new KenedoValidationException(ConfigboxCommerce2DirectOrder::getPricesOnRequestSentence().' Use cbx_shop_request_quote.');
 		}
 
+		$issues = ConfigboxCheckoutIssues::getForCart($cartId);
+		if ($issues) {
+			$where = array_map(function($issue) { return 'question '.$issue['questionId'].' of cart line '.$issue['positionId']; }, $issues);
+			throw new KenedoValidationException(ConfigboxCheckoutIssues::getSentence($issues).' (Outdated: '.implode(', ', $where).'.)');
+		}
+
 		// Somebody with a ceiling - their company's, or this connection's - orders through a quote: the
 		// cart is frozen first, and accepting it either places the order or parks it for an approver.
 		// One path decides both, so a direct order cannot slip past a limit a quote would have met.
@@ -2710,10 +2732,9 @@ class ConfigboxStorefrontCommerceHelper {
 		$spec->buyerNote = isset($args['note']) ? $args['note'] : null;
 		$spec->costCenter = isset($args['cost_center']) ? $args['cost_center'] : null;
 
+		// Which assistant placed it - the back office shows it, and a monthly limit counts it: freeze() stamps the
+		// order (ConfigboxAgentAccess::stamp()) before its order.created webhook reads it.
 		$orderId = (int) Commerce2FreezeService::freeze($spec);
-
-		// Which assistant placed it - the back office shows it, and a monthly limit counts it.
-		ConfigboxAgentAccess::stamp('#__cbx_order', $orderId);
 
 		$freshCartId = self::startFreshCart($cbUserId, $cartId);
 
@@ -3184,9 +3205,9 @@ class ConfigboxStorefrontCommerceHelper {
 		return self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=handleReturn&order_id='.(int) $orderId);
 	}
 
-	/** @return string The shared webhook endpoint of the Commerce 2 payment providers */
+	/** @return string The shared webhook endpoint of the Commerce 2 payment providers, at the store's public address for payment messages where one is set */
 	public static function paymentWebhookUrl() {
-		return self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only');
+		return ConfigboxPaymentUrls::publicWebhookUrl(self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only'));
 	}
 
 	/**

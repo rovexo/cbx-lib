@@ -2,15 +2,17 @@
 
 # Webhook payload: `company`
 
-What `resource` holds in the events about a company - as `GET /v1/commerce/companies/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a company - as `GET /cbx-api/v1/commerce/companies/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A company the store deals with: a sales partner (sells on to customers of its own) or a direct customer (buys for itself), with its details, terms, its regional sales manager and, for a partner, its territories and rates.
 
-Events that carry it:
+## Events that carry it
 
-- [`company.created`](companies-and-their-people.md#company-created) - A company was added
-- [`company.updated`](companies-and-their-people.md#company-updated) - A company's details changed
-- [`company.status_changed`](companies-and-their-people.md#company-status-changed) - A company was suspended or made active again
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`company.created`](companies-and-their-people.md#company-created) | A company was added | - | `accountRequestId` |
+| [`company.updated`](companies-and-their-people.md#company-updated) | A company's details changed | *any field of the company* | - |
+| [`company.status_changed`](companies-and-their-people.md#company-status-changed) | A company was suspended or made active again | `status` | `note` |
 
 ## Fields
 
@@ -63,68 +65,66 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`company.created`](companies-and-their-people.md#company-created), with made-up but consistent values:
 
 ```json
 {
     "event": "company.created",
-    "id": "company.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "company.created:58:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "company",
-    "resourceId": 42,
+    "resourceId": 58,
     "resource": {
-        "id": 42,
-        "partyId": 42,
-        "type": "sales_partner",
+        "id": 58,
+        "partyId": 290,
+        "type": "direct_customer",
         "status": "approved",
-        "name": "name",
-        "partnerCode": "partnerCode",
-        "email": "buyer@example.com",
-        "phone": "phone",
-        "website": "website",
-        "taxId": "taxId",
-        "registrationNumber": "registrationNumber",
+        "name": "Example Workshops Ltd",
+        "partnerCode": null,
+        "email": "office@buyer.example.com",
+        "phone": "+43 1 2345670",
+        "website": "https://buyer.example.com",
+        "taxId": "ATU12345678",
+        "registrationNumber": "FN 123456a",
         "address": {
-            "line1": "line1",
-            "line2": "line2",
-            "postalCode": "postalCode",
-            "city": "city",
-            "countryCode": "countryCode"
+            "line1": "Sample Street 12",
+            "line2": null,
+            "postalCode": "1010",
+            "city": "Vienna",
+            "countryCode": "AT"
         },
         "contact": {
-            "firstName": "firstName",
-            "lastName": "lastName",
-            "role": "role"
+            "firstName": "Alex",
+            "lastName": "Example",
+            "role": "Purchasing"
         },
-        "salesRegion": "salesRegion",
-        "customerGroupId": 42,
-        "regionalManagerId": 42,
-        "pricingMode": "pricingMode",
+        "salesRegion": null,
+        "customerGroupId": 2,
+        "regionalManagerId": null,
+        "pricingMode": "inherit",
         "mayPlaceOrders": true,
-        "customerDisclosure": "customerDisclosure",
-        "employeeVisibility": "employeeVisibility",
-        "preferredCurrencyId": 42,
-        "preferredCurrency": "preferredCurrency",
+        "customerDisclosure": "inherit",
+        "employeeVisibility": "inherit",
+        "preferredCurrencyId": 1,
+        "preferredCurrency": "EUR",
         "commission": {
-            "override": true,
-            "percent": "percent"
+            "override": false,
+            "percent": null
         },
         "overage": {
-            "override": true,
-            "percent": "percent"
+            "override": false,
+            "percent": null
         },
-        "territoryIds": [
-            1
-        ],
-        "memberCount": 1,
-        "applicationNote": "applicationNote",
-        "decisionNote": "decisionNote",
-        "appliedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "territoryIds": [],
+        "memberCount": 0,
+        "applicationNote": "We equip school workshops in Lower Austria.",
+        "decisionNote": null,
+        "appliedAt": "2026-11-20T10:04:00Z",
+        "decidedAt": "2026-11-21T08:30:00Z",
+        "createdAt": "2026-11-21T08:30:00Z",
+        "updatedAt": "2026-11-21T08:30:00Z"
     }
 }
 ```

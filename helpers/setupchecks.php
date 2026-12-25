@@ -14,6 +14,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  *   store-email               Important  the store's sales e-mail address is empty: the manager copies of
  *                                        order and quote notifications go to it, and it is the sender
+ *   store-website             Recommended Store Information names another website than the one the shop runs on (after
+ *                                        a move). Not on a test copy of a live shop, nor where only the subdomain differs
  *   notify-partner-requests   Important  nobody is told about sales partner account requests
  *   notify-company-requests   Important  nobody is told about company account requests (own list empty
  *                                        and the sales partner list it falls back to too)
@@ -34,6 +36,9 @@ defined('CB_VALID_ENTRY') or die();
  *   ai-assistant-key          Important  an AI assistant is switched on and has no API key
  *   payment-methods           Important  the setup assistant was told the store sells from the cart, ConfigBox
  *                                        runs the checkout, and no payment method is published
+ *   privacy-page              Recommended the privacy policy page chosen in Settings (the site's own page, ConfigBox's
+ *                                        text, an address) is not there, so another one is linked - or none at all
+ *                                        (Important then) (ConfigboxPrivacyLinks::getFallback())
  *
  * Each check names the setup assistant's step that sets it up (CHECKS); the assistant shows its state
  * there, and a skipped step's items carry `skippedInAssistant`.
@@ -59,23 +64,35 @@ class ConfigboxSetupChecks {
 	 * step if no existing one fits). The assistant shows the check's state on that step and the
 	 * dashboard card links the item to it. @see docs/technical/com_configbox_setup_assistant.md
 	 */
+	// 'field': on its step of the setup assistant the item points to this field ("Fill it in") instead of its link away
 	const CHECKS = array(
-		'store-email'             => array('method' => 'checkStoreEmail',          'step' => 'notifications'),
-		'notify-partner-requests' => array('method' => 'checkPartnerRequests',     'step' => 'approvals'),
-		'notify-company-requests' => array('method' => 'checkCompanyRequests',     'step' => 'approvals'),
-		'notify-agent'            => array('method' => 'checkAgentNotices',        'step' => 'approvals'),
+		'store-email'             => array('method' => 'checkStoreEmail',          'step' => 'business', 'field' => 'shopemailsales'),
+		'store-website'           => array('method' => 'checkStoreWebsite',        'step' => 'business', 'decidesStep' => false, 'field' => 'shopwebsite'),
+		// Legal and tax (package S): a missing legal text, and the reminders of compliance steps set up later
+		'legal-texts'             => array('method' => 'checkLegalTexts',          'step' => 'legal'),
+		'compliance-country'      => array('method' => 'checkLaterCountry',        'step' => 'country',  'decidesStep' => false),
+		'compliance-legal'        => array('method' => 'checkLaterLegal',          'step' => 'legal',    'decidesStep' => false),
+		'compliance-eutax'        => array('method' => 'checkLaterEuTax',          'step' => 'eutax',    'decidesStep' => false),
+		'compliance-invoices'     => array('method' => 'checkLaterInvoices',       'step' => 'invoices', 'decidesStep' => false),
+		'compliance-privacy'      => array('method' => 'checkLaterPrivacy',        'step' => 'privacy',  'decidesStep' => false),
+		'notify-partner-requests' => array('method' => 'checkPartnerRequests',     'step' => 'roles'),
+		'notify-company-requests' => array('method' => 'checkCompanyRequests',     'step' => 'roles'),
+		'notify-agent'            => array('method' => 'checkAgentNotices',        'step' => 'roles'),
 		'partner-order-pricing'   => array('method' => 'checkPartnerOrderPricing', 'step' => 'partners'),
-		'document-currencies'     => array('method' => 'checkDocumentCurrencies',  'step' => ''),
-		'preferred-currencies'    => array('method' => 'checkPreferredCurrencies', 'step' => ''),
-		'approvals-permission'    => array('method' => 'checkApprovalsPermission', 'step' => 'approvals'),
-		'approvals-recipients'    => array('method' => 'checkApprovalDeciders',    'step' => 'approvals'),
-		'quote-pricers'           => array('method' => 'checkQuotePricers',        'step' => 'quotes'),
+		'document-currencies'     => array('method' => 'checkDocumentCurrencies',  'step' => 'prices', 'decidesStep' => false),
+		'preferred-currencies'    => array('method' => 'checkPreferredCurrencies', 'step' => 'prices', 'decidesStep' => false),
+		'approvals-permission'    => array('method' => 'checkApprovalsPermission', 'step' => 'roles'),
+		'approvals-recipients'    => array('method' => 'checkApprovalDeciders',    'step' => 'roles'),
+		'quote-pricers'           => array('method' => 'checkQuotePricers',        'step' => 'roles'),
 		'ai-assistant-key'        => array('method' => 'checkAssistantKey',        'step' => 'assistant'),
 		'payment-methods'         => array('method' => 'checkPaymentMethods',      'step' => 'shop'),
-		'platform-groups'         => array('method' => 'checkPlatformGroups',      'step' => 'groups'),
-		'groups-backfill'         => array('method' => 'checkGroupBackfill',       'step' => 'groups'),
+		'platform-groups'         => array('method' => 'checkPlatformGroups',      'step' => 'accounts'),
+		'groups-backfill'         => array('method' => 'checkGroupBackfill',       'step' => 'accounts'),
 		'unpayable-orders'        => array('method' => 'checkUnpayableOrders',     'step' => ''),
 		'menu-items'              => array('method' => 'checkMenuItems',           'step' => 'menu'),
+		'eu-oss'                  => array('method' => 'checkEuOss',               'step' => 'eutax'),
+		'privacy-page'            => array('method' => 'checkPrivacyPage',         'step' => 'privacy', 'decidesStep' => false, 'field' => 'privacy_policy_source'),
+		'eu-rate-gaps'            => array('method' => 'checkEuRateGaps',          'step' => 'eutax'),
 		// Shown on the dashboard's Health card instead (ConfigboxModelDashboard::getIssues()), so not twice;
 		// it warns about the host, so passing it does not make the step done (decidesStep).
 		'url-rewriting'           => array('method' => 'checkUrlRewriting',        'step' => 'procurement', 'dashboard' => false, 'decidesStep' => false),
@@ -215,6 +232,8 @@ class ConfigboxSetupChecks {
 		$item->ignored = false;
 		$item->step = '';
 		$item->skippedInAssistant = false;
+		// A legal text (ConfigboxSetupLegalTexts key) that fixes it: the setup assistant opens it in its editor dialog
+		$item->legalText = '';
 		return $item;
 	}
 
@@ -261,7 +280,7 @@ class ConfigboxSetupChecks {
 		}
 
 		$item = self::item('url-rewriting', self::LEVEL_IMPORTANT,
-			KText::_('URL_REWRITING_TITLE', 'URL rewriting is switched off - purchasing systems, the advisor and the API cannot reach the shop'),
+			KText::_('URL_REWRITING_TITLE', 'URL rewriting is switched off – purchasing systems, the advisor and the API cannot reach the shop'),
 			ConfigboxUrlRewritingHelper::getProblemText($status).' '.ConfigboxUrlRewritingHelper::getFixText(),
 			'');
 		$item->fixLink = ConfigboxUrlRewritingHelper::getHelpUrl();
@@ -281,11 +300,94 @@ class ConfigboxSetupChecks {
 		$item = self::item('store-email', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_STORE_EMAIL_TITLE', 'The store has no sales e-mail address'),
 			KText::_('SETUP_CHECK_STORE_EMAIL_PROBLEM', 'Email Sales under Store Information is empty.'),
-			KText::_('SETUP_CHECK_STORE_EMAIL_WHY', 'Your copies of the e-mails about new orders and quote requests go to this address, and the store\'s e-mails are sent from it. Without it, nobody at the store hears of a new order.'));
+			KText::_('SETUP_CHECK_STORE_EMAIL_WHY', 'Your copies of the e-mails about new orders and quote requests go to this address, and the store’s e-mails are sent from it. Without it, nobody at the store hears of a new order.'));
 		$item->fixLink = self::screenLink('adminshopdata', 'index.php?option=com_configbox&controller=adminshopdata');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_STORE_INFORMATION', 'Open Store Information');
 
 		return $item;
+	}
+
+	/**
+	 * Store Information names another website than the one the shop runs on: after a move the old address stays there,
+	 * and e-mails and legal texts go on showing it. Silent where the field is empty, where only the subdomain differs,
+	 * and on a test copy that names the live shop.
+	 */
+	protected static function checkStoreWebsite() {
+
+		$store = ConfigboxStoreHelper::getStoreRecord();
+		$website = $store ? trim((string) $store->shopwebsite) : '';
+		$websiteHost = self::getHostOf($website);
+		$shopHost = self::getHostOf((string) KenedoPlatform::p()->getUrlBase());
+
+		if ($websiteHost === '' || $shopHost === '') {
+			return null;
+		}
+
+		// A store with several addresses names them all here
+		$ownHosts = array($shopHost);
+		KenedoObserver::triggerEvent('onConfigboxGetShopHosts', array(&$ownHosts));
+
+		foreach ($ownHosts as $host) {
+			if (self::getMainDomain(self::getHostOf((string) $host)) === self::getMainDomain($websiteHost)) {
+				return null;
+			}
+		}
+
+		if (ConfigboxLicense::isDevelopmentHost($shopHost) && !ConfigboxLicense::isDevelopmentHost($websiteHost)) {
+			return null;
+		}
+
+		$item = self::item('store-website', self::LEVEL_RECOMMENDED,
+			KText::_('SETUP_CHECK_STORE_WEBSITE_TITLE', 'Store Information names another website'),
+			sprintf(KText::_('SETUP_CHECK_STORE_WEBSITE_PROBLEM', 'Shop Website under Store Information is %s, but your shop runs on %s.'), $websiteHost, $shopHost),
+			KText::_('SETUP_CHECK_STORE_WEBSITE_WHY', 'Your e-mails and legal texts show this address to customers. After a move it has to be changed by hand. If the other address is right, ignore this.'));
+		$item->fixLink = self::screenLink('adminshopdata', 'index.php?option=com_configbox&controller=adminshopdata');
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_STORE_INFORMATION', 'Open Store Information');
+
+		return $item;
+	}
+
+	/**
+	 * @param string $address A URL, or a host with or without a path
+	 * @return string The host in lower case (an international name in its ASCII form), '' when there is none
+	 */
+	protected static function getHostOf($address) {
+
+		$address = trim((string) $address);
+
+		if ($address === '') {
+			return '';
+		}
+
+		$host = parse_url(preg_match('#^[a-z][a-z0-9+.\-]*://#i', $address) ? $address : 'http://'.ltrim($address, '/'), PHP_URL_HOST);
+		$host = strtolower(rtrim((string) $host, '.'));
+
+		if ($host !== '' && preg_match('/[^\x00-\x7f]/', $host) && function_exists('idn_to_ascii')) {
+			$ascii = idn_to_ascii($host);
+			$host = $ascii ? $ascii : $host;
+		}
+
+		return $host;
+	}
+
+	/**
+	 * @param string $host
+	 * @return string The host without its subdomains (shop.example.com and www.example.com: example.com; shop.example.co.uk:
+	 *                example.co.uk); an IP address or a single name as it is
+	 */
+	protected static function getMainDomain($host) {
+
+		if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP)) {
+			return $host;
+		}
+
+		$labels = explode('.', $host);
+		$count = count($labels);
+
+		// co.uk, com.au: a short second level under a country's domain belongs to the ending
+		$keep = ($count > 2 && strlen($labels[$count - 1]) === 2 && strlen($labels[$count - 2]) <= 3) ? 3 : 2;
+
+		return implode('.', array_slice($labels, -$keep));
 	}
 
 	/**
@@ -308,7 +410,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('notify-partner-requests', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_PARTNER_REQUESTS_TITLE', 'Nobody is told about new sales partner requests'),
 			KText::_('SETUP_CHECK_APPROVALS_PARTNER_PROBLEM', 'Under Approvals, Who decides names nobody who can decide sales partner requests.'),
-			KText::_('SETUP_CHECK_PARTNER_REQUESTS_WHY', 'Companies that apply to become sales partners then only show in the list of account requests - and wait until somebody happens to look. The requests for company accounts and for AI agent use go to the same people unless you name others.'));
+			KText::_('SETUP_CHECK_PARTNER_REQUESTS_WHY', 'Companies that apply to become sales partners then only show in the list of account requests – and wait until somebody happens to look. The requests for company accounts and for AI agent use go to the same people unless you name others.'));
 		$item->fixLink = self::settingsLink('approvals_start');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
 
@@ -327,7 +429,7 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('notify-company-requests', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_COMPANY_REQUESTS_TITLE', 'Nobody is told about new company account requests'),
-			KText::_('SETUP_CHECK_APPROVALS_COMPANY_PROBLEM', 'Under Approvals, Who decides names nobody who can decide company account requests - neither for them nor for every kind.'),
+			KText::_('SETUP_CHECK_APPROVALS_COMPANY_PROBLEM', 'Under Approvals, Who decides names nobody who can decide company account requests – neither for them nor for every kind.'),
 			KText::_('SETUP_CHECK_COMPANY_REQUESTS_WHY', 'A customer who asks for a company account waits until you approve it. If the request reaches the wrong person, or nobody, the customer waits.'));
 
 		$item->fixLink = self::settingsLink('approvals_start');
@@ -393,7 +495,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('approvals-permission', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_TITLE', 'Only Super Users can decide approvals'),
 			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_PROBLEM', 'No user group has the permission Decide approvals.'),
-			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_WHY', 'Requests for accounts and orders that wait for the store are decided by the people who have this permission - in the back office and on the Approvals page of your website. Give it to the group "Store approvers" or to your staff\'s group under Options, Permissions.'));
+			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_WHY', 'Requests for accounts and orders that wait for the store are decided by the people who have this permission – in the back office and on the Approvals page of your website. Give it to the group “Store approvers” or to your staff’s group under Options, Permissions.'));
 
 		$item->fixLink = method_exists($platform, 'getPermissionsUrl') ? (string) $platform->getPermissionsUrl() : KLink::getRoute('index.php?option=com_config&view=component&component=com_configbox', false);
 		$item->fixLabel = KText::_('SETUP_CHECK_APPROVALS_PERMISSION_FIX', 'Open the permissions');
@@ -458,7 +560,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('quote-pricers', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_QUOTE_PRICERS_TITLE', 'Nobody is told about quotes that wait for prices'),
 			KText::_('SETUP_CHECK_QUOTE_PRICERS_PROBLEM', 'Under Quotes, Who prices requested quotes names no account.'),
-			KText::_('SETUP_CHECK_QUOTE_PRICERS_WHY', 'Quotes with manual pricing reach the customer only once somebody releases their prices. Choose the people who price them - they get an e-mail with a button to the quote. Regional sales managers are told about their own partners\' quotes, where the setting says so; everything else goes to the people chosen.'));
+			KText::_('SETUP_CHECK_QUOTE_PRICERS_WHY', 'Quotes with manual pricing reach the customer only once somebody releases their prices. Choose the people who price them – they get an e-mail with a button to the quote. Regional sales managers are told about their own partners’ quotes, where the setting says so; everything else goes to the people chosen.'));
 
 		$item->fixLink = self::settingsLink('quotes_start');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
@@ -482,8 +584,8 @@ class ConfigboxSetupChecks {
 		$providerName = $route ? $route['provider']['name'] : $settings['model'];
 
 		$item = self::item('ai-assistant-key', self::LEVEL_IMPORTANT,
-			KText::_('SETUP_CHECK_AI_PROVIDER_KEY_TITLE', 'The AI assistant is switched on but has no API key'),
-			sprintf(KText::_('SETUP_CHECK_AI_PROVIDER_KEY_PROBLEM', 'Under AI providers, the key for %s is empty - the provider of the assistant\'s model.'), $providerName),
+			KText::_('SETUP_CHECK_AI_PROVIDER_KEY_TITLE_PLAIN', 'The AI assistant is switched on but has no key from its AI provider'),
+			sprintf(KText::_('SETUP_CHECK_AI_PROVIDER_KEY_PROBLEM', 'Under AI providers, the key for %s is empty – the provider of the assistant’s model.'), $providerName),
 			KText::_('SETUP_CHECK_AI_PROVIDER_KEY_WHY', 'Without the key the assistant cannot answer, so its panel stays hidden from your visitors. Enter the key of your account with that provider, or choose a model of a provider whose key you have entered.'));
 		$item->fixLink = self::settingsLink('ai_providers_start');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
@@ -493,7 +595,9 @@ class ConfigboxSetupChecks {
 
 	/**
 	 * The owner said in the setup assistant that the store sells straight from the cart, ConfigBox runs
-	 * the checkout, and no payment method is published: customers get to checkout and cannot pay.
+	 * the checkout, and it offers no way to pay: customers get to checkout and cannot pay. What counts is what the
+	 * active checkout reads (ConfigboxSetupAssistant::countCheckoutPaymentMethods()): Commerce's payment providers
+	 * that are published and set up while Commerce is on, the published classic payment methods otherwise.
 	 * Only asked when the assistant's choice says so - a store that only sends quotes needs none.
 	 */
 	protected static function checkPaymentMethods() {
@@ -502,18 +606,18 @@ class ConfigboxSetupChecks {
 			return null;
 		}
 
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `#__configbox_payment_methods` WHERE `published` = '1'");
-
-		if ((int) $db->loadResult() > 0) {
+		// What the active checkout reads: Commerce's payment providers while Commerce is on, the classic methods otherwise
+		if (ConfigboxSetupAssistant::countCheckoutPaymentMethods() > 0) {
 			return null;
 		}
+
+		$controller = ConfigboxSetupAssistant::getCheckoutPaymentController();
 
 		$item = self::item('payment-methods', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_PAYMENT_METHODS_TITLE', 'Customers cannot pay: no payment method is published'),
 			KText::_('SETUP_CHECK_PAYMENT_METHODS_PROBLEM', 'The store has no published payment method.'),
-			KText::_('SETUP_CHECK_PAYMENT_METHODS_WHY', 'You said your store sells straight from the cart. At checkout, customers choose how to pay from your payment methods - with none published, they cannot finish an order.'));
-		$item->fixLink = self::screenLink('adminpaymentmethods', 'index.php?option=com_configbox&controller=adminpaymentmethods');
+			KText::_('SETUP_CHECK_PAYMENT_METHODS_WHY', 'You said your store sells straight from the cart. At checkout, customers choose how to pay from your payment methods – with none published, they cannot finish an order.'));
+		$item->fixLink = self::screenLink($controller, 'index.php?option=com_configbox&controller='.$controller);
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_PAYMENT_METHODS', 'Open the payment methods');
 
 		return $item;
@@ -536,16 +640,16 @@ class ConfigboxSetupChecks {
 		}
 
 		$item = self::item('groups-backfill', self::LEVEL_RECOMMENDED,
-			sprintf(KText::_('SETUP_CHECK_BACKFILL_TITLE', '%d accounts are in no group of your shop'), count($unplaced)),
+			(count($unplaced) === 1) ? KText::_('SETUP_CHECK_BACKFILL_TITLE_ONE', '1 account is in no group of your shop') : sprintf(KText::_('SETUP_CHECK_BACKFILL_TITLE', '%d accounts are in no group of your shop'), count($unplaced)),
 			KText::_('SETUP_CHECK_BACKFILL_PROBLEM', 'When the groups were set up, these accounts had no quote, order, saved address or company in the shop, so they were left as they are:'),
-			KText::_('SETUP_CHECK_BACKFILL_WHY', 'They may be readers of your website, or customers from before the shop. Put the customers among them into the group Direct customers (or Sales partners) yourself, in the website\'s user list. Everybody who signs in or orders later is put into their group by the shop.'));
+			KText::_('SETUP_CHECK_BACKFILL_WHY', 'They may be readers of your website, or customers from before the shop. Put the customers among them into the group Direct customers (or Sales partners) yourself, in the website’s user list. Everybody who signs in or orders later is put into their group by the shop.'));
 
 		foreach (array_slice($unplaced, 0, 20) as $account) {
 			$item->problemItems['account-'.$account['id']] = array('label' => (string) $account['name'], 'text' => (string) $account['email']);
 		}
 
 		if (count($unplaced) > 20) {
-			$item->problemItems['account-more'] = array('label' => '', 'text' => sprintf(KText::_('SETUP_CHECK_BACKFILL_MORE', 'and %d more - the command configbox:groups:backfill --dry-run lists them all.'), count($unplaced) - 20));
+			$item->problemItems['account-more'] = array('label' => '', 'text' => sprintf(KText::_('SETUP_CHECK_BACKFILL_MORE', 'and %d more – the command configbox:groups:backfill --dry-run lists them all.'), count($unplaced) - 20));
 		}
 
 		$item->fixLink = method_exists(KenedoPlatform::p(), 'getUserListUrl') ? (string) KenedoPlatform::p()->getUserListUrl() : KLink::getRoute('index.php?option=com_users&view=users', false);
@@ -587,6 +691,225 @@ class ConfigboxSetupChecks {
 	}
 
 	/**
+	 * An EU store that sells to consumers in other EU countries and has not said whether it is registered for the
+	 * One-Stop Shop (ConfigboxOss): the rates entered for those countries apply, whatever the threshold says.
+	 */
+	protected static function checkEuOss() {
+
+		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_mode') || ConfigboxOss::getMode() !== ConfigboxOss::MODE_OFF
+			|| !ConfigboxTaxTreatment::storeAppliesEuRules()) {
+			return null;
+		}
+
+		$status = ConfigboxOss::thresholdStatus();
+		if ($status->current + $status->previous <= 0) {
+			return null;
+		}
+
+		// Switched off under Settings > Legal and tax: the owner decided - only past the threshold it is worth a word
+		$switchedOff = !ConfigboxComplianceRules::isFeatureOn('oss');
+		if ($switchedOff && !$status->exceeded) {
+			return null;
+		}
+
+		$item = self::item('eu-oss', $status->exceeded ? self::LEVEL_IMPORTANT : self::LEVEL_RECOMMENDED,
+			KText::_('SETUP_CHECK_EU_OSS_TITLE', 'Say whether you are registered for the One-Stop Shop'),
+			sprintf(KText::_('SETUP_CHECK_EU_OSS_PROBLEM_AMOUNT', 'You sell to consumers in other EU countries (%1$s this year, %2$s last year), and the shop charges them the rates entered for their countries without counting towards the %3$s threshold.'),
+				ConfigboxOss::formatEuro($status->current), ConfigboxOss::formatEuro($status->previous), ConfigboxOss::getThresholdLabel()),
+			sprintf(KText::_('SETUP_CHECK_EU_OSS_WHY_AMOUNT', 'Below %s a year such sales are taxed with your own country’s VAT, above it (or once you register for the One-Stop Shop) with the customer’s. Choose your case under “VAT on sales to consumers in other EU countries” and the shop charges the right VAT and gives you the figures for the OSS return.'), ConfigboxOss::getThresholdLabel()));
+		$item->fixLink = self::settingsLink($switchedOff ? 'compliance_start' : 'oss_start');
+		$item->fixLabel = KText::_('SETUP_CHECK_EU_OSS_FIX', 'Open the setting');
+
+		return $item;
+	}
+
+	/**
+	 * The legal checkout is on and a text it needs is not written: the terms, the withdrawal policy (while the
+	 * withdrawal button is on) or the delivery information (Store information). Important where the country rules call
+	 * the legal checkout required for this store.
+	 */
+	protected static function checkLegalTexts() {
+
+		if (!ConfigboxComplianceRules::isSwitchable('legal_checkout') || !ConfigboxComplianceRules::isFeatureOn('legal_checkout')) {
+			return null;
+		}
+
+		$store = ConfigboxStoreHelper::getStoreRecord();
+		$labels = ConfigboxLegalTextVersions::getTextLabels();
+		$needed = array('terms', 'deliveryinfo');
+		if (ConfigboxComplianceRules::isFeatureOn('withdrawal')) {
+			$needed[] = 'withdrawal';
+		}
+
+		$missing = array();
+		$withGaps = array();
+		foreach ($needed as $key) {
+			$field = ConfigboxLegalTextVersions::TEXTS[$key]['field'];
+			if (!$store || trim(strip_tags((string) ($store->$field ?? ''))) === '') {
+				$missing[$key] = $labels[$key];
+			}
+			// Saved from the template as it came: customers would read "[fill in]" - not written yet either
+			elseif (ConfigboxSetupLegalTexts::getGapCount($key) > 0) {
+				$withGaps[$key] = $labels[$key];
+			}
+		}
+
+		if (!$missing && !$withGaps) {
+			return null;
+		}
+
+		$required = ConfigboxComplianceRules::isRequired('legal_checkout', ConfigboxComplianceRules::getStoreCountryIso());
+
+		$problems = array();
+		if ($missing) {
+			$problems[] = sprintf(KText::_('SETUP_CHECK_LEGAL_TEXTS_PROBLEM', 'Not written yet: %s.'), implode(', ', $missing));
+		}
+		if ($withGaps) {
+			$problems[] = sprintf(KText::_('SETUP_CHECK_LEGAL_TEXTS_GAPS', 'Places still to fill in: %s.'), implode(', ', $withGaps));
+		}
+
+		$item = self::item('legal-texts', $required ? self::LEVEL_IMPORTANT : self::LEVEL_RECOMMENDED,
+			KText::_('SETUP_CHECK_LEGAL_TEXTS_TITLE', 'Legal texts'),
+			implode(' ', $problems),
+			KText::_('SETUP_CHECK_LEGAL_TEXTS_WHY', 'Customers accept these texts at the checkout and get them with the order e-mail. A missing text is not shown – for consumers in the EU the terms, the withdrawal policy and the delivery costs must be there before they order.'));
+		$item->fixLink = self::screenLink('adminshopdata', 'index.php?option=com_configbox&controller=adminshopdata');
+		$item->fixLabel = KText::_('SETUP_CHECK_LEGAL_TEXTS_FIX', 'Write them');
+
+		return $item;
+	}
+
+	/**
+	 * A legal and tax step of the setup assistant that was set up later ("Set up later"): it stays on the list until it
+	 * is done - not ignored by itself.
+	 *
+	 * @param string $step
+	 * @param string $key
+	 * @param string $title
+	 * @return object|null
+	 */
+	protected static function laterStep($step, $key, $title) {
+
+		if (!in_array($step, ConfigboxSetupAssistant::getSkippedSteps(), true)) {
+			return null;
+		}
+
+		$steps = ConfigboxSetupAssistant::getStepsForStore();
+		if (!isset($steps[$step])) {
+			return null;
+		}
+
+		$item = self::item($key, self::LEVEL_RECOMMENDED, $title,
+			KText::_('SETUP_CHECK_LATER_PROBLEM', 'Not set up yet.'),
+			KText::_('SETUP_CHECK_LATER_WHY', 'You chose to set this up later in the setup assistant. It stays on this list until it is done.'));
+
+		if (ConfigboxBackOfficePermissions::mayOpenController('adminsetupassistant')) {
+			$item->fixLink = KLink::getRoute('index.php?option=com_configbox&controller=adminsetupassistant&step='.urlencode($step), false);
+		}
+		$item->fixLabel = KText::_('SETUP_CHECK_LATER_FIX', 'Continue in the setup assistant');
+
+		return $item;
+	}
+
+	protected static function checkLaterCountry() {
+		return self::laterStep('country', 'compliance-country', KText::_('SETUP_ASSISTANT_STEP_COUNTRY', 'Your country and the law'));
+	}
+
+	protected static function checkLaterLegal() {
+		return self::laterStep('legal', 'compliance-legal', KText::_('SETUP_ASSISTANT_STEP_LEGAL', 'Legal texts and withdrawal'));
+	}
+
+	protected static function checkLaterEuTax() {
+		return self::laterStep('eutax', 'compliance-eutax', KText::_('SETUP_ASSISTANT_STEP_EUTAX', 'Taxes in the EU'));
+	}
+
+	protected static function checkLaterInvoices() {
+		return self::laterStep('invoices', 'compliance-invoices', KText::_('SETUP_ASSISTANT_STEP_INVOICES', 'Invoices and e-invoices'));
+	}
+
+	protected static function checkLaterPrivacy() {
+		return self::laterStep('privacy', 'compliance-privacy', KText::_('SETUP_ASSISTANT_STEP_PRIVACY', 'Data protection'));
+	}
+
+	/**
+	 * The privacy policy page chosen in Settings > Data protection is not there (no site page, no privacy text, no
+	 * address): the next one that exists is linked instead - or none, where none exists.
+	 */
+	protected static function checkPrivacyPage() {
+
+		$fallback = ConfigboxPrivacyLinks::getFallback();
+		if (!$fallback) {
+			return null;
+		}
+
+		$names = array(
+			ConfigboxPrivacyLinks::SOURCE_SITE  => KText::_('PRIVACY_POLICY_SOURCE_SITE', 'The site’s own privacy page'),
+			ConfigboxPrivacyLinks::SOURCE_STORE => KText::_('PRIVACY_POLICY_SOURCE_STORE_WRITTEN', 'The privacy text you write in CBX'),
+			ConfigboxPrivacyLinks::SOURCE_URL   => KText::_('PRIVACY_POLICY_SOURCE_URL', 'An address of my own'),
+		);
+		$chosen = isset($names[$fallback['chosen']]) ? $names[$fallback['chosen']] : $fallback['chosen'];
+
+		if ($fallback['used'] === '') {
+			$item = self::item('privacy-page', self::LEVEL_IMPORTANT,
+				KText::_('SETUP_CHECK_PRIVACY_NONE_TITLE', 'Give your shop a privacy policy'),
+				($fallback['chosen'] === ConfigboxPrivacyLinks::SOURCE_STORE)
+					? KText::_('SETUP_CHECK_PRIVACY_NONE_PROBLEM_STORE', 'Your privacy text in CBX is not written yet, and there is no other privacy page. The checkout, the AI assistant and the customer area link to no privacy policy.')
+					: sprintf(KText::_('SETUP_CHECK_PRIVACY_NONE_PROBLEM', 'You chose “%s” as your privacy policy page, and it is not there – nor is any other. The checkout, the AI assistant and the customer area link to no privacy policy.'), $chosen),
+				KText::_('SETUP_CHECK_PRIVACY_WHY_LEGAL', 'Customers must be able to read how you handle their data before they order. Write your privacy notice with the legal texts, or choose another page under Data protection.'));
+		}
+		else {
+			$item = self::item('privacy-page', self::LEVEL_RECOMMENDED,
+				KText::_('SETUP_CHECK_PRIVACY_FALLBACK_TITLE', 'Your chosen privacy policy page is not there'),
+				sprintf(KText::_('SETUP_CHECK_PRIVACY_FALLBACK_PROBLEM', 'You chose “%1$s” as your privacy policy page, and it is not there. The shop links to “%2$s” instead.'), $chosen, isset($names[$fallback['used']]) ? $names[$fallback['used']] : $fallback['used']),
+				KText::_('SETUP_CHECK_PRIVACY_WHY_LEGAL', 'Customers must be able to read how you handle their data before they order. Write your privacy notice with the legal texts, or choose another page under Data protection.'));
+		}
+		$item->fixLink = self::settingsLink('privacy_start');
+		$item->fixLabel = KText::_('SETUP_CHECK_PRIVACY_FIX', 'Open the setting');
+		// No privacy policy at all: writing the privacy text in CBX gives the shop one (the setup assistant's editor
+		// dialog, with its template and "Let the assistant draft it").
+		if ($fallback['used'] === '') {
+			$item->legalText = 'privacy';
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Tax classes that take their EU rates from the table (ConfigboxEuVatRates) for countries that have no rate of
+	 * that kind - those countries are charged their standard rate.
+	 */
+	protected static function checkEuRateGaps() {
+
+		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_classes', 'eu_rate_category')) {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id`, `title`, `eu_rate_category` FROM `#__configbox_tax_classes` WHERE `eu_rate_category` IS NOT NULL AND `eu_rate_category` NOT IN ('', 'standard')");
+		$classes = (array) $db->loadObjectList();
+		$problems = array();
+		foreach ($classes as $class) {
+			$gaps = ConfigboxEuVatRates::gaps((string) $class->eu_rate_category);
+			if ($gaps) {
+				$problems['class-'.(int) $class->id] = array('label' => (string) $class->title, 'text' => implode(', ', $gaps));
+			}
+		}
+
+		if (!$problems) {
+			return null;
+		}
+
+		$item = self::item('eu-rate-gaps', self::LEVEL_RECOMMENDED,
+			KText::_('SETUP_CHECK_EU_RATE_GAPS_TITLE', 'Some EU countries have no rate of the kind a tax class asks for'),
+			KText::_('SETUP_CHECK_EU_RATE_GAPS_PROBLEM', 'These tax classes take their rates from the EU VAT rate table, but the countries named have no such rate – they are charged their standard rate:'),
+			KText::_('SETUP_CHECK_EU_RATE_GAPS_WHY', 'Not every country has a reduced, super-reduced or zero rate for every kind of goods. Check what your goods are taxed with there and enter the rate for the country in the tax class, or leave it at the standard rate.'));
+		$item->problemItems = $problems;
+		$item->fixLink = self::screenLink('admintaxclasses', 'index.php?option=com_configbox&controller=admintaxclasses');
+		$item->fixLabel = KText::_('SETUP_CHECK_EU_RATE_GAPS_FIX', 'Open the tax classes');
+
+		return $item;
+	}
+
+	/**
 	 * Preferred currencies the store has disabled since - those companies and customers see the default
 	 * currency now.
 	 */
@@ -601,7 +924,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('preferred-currencies', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_PREF_CURRENCY_TITLE', 'Customers prefer a currency you disabled'),
 			KText::_('SETUP_CHECK_PREF_CURRENCY_PROBLEM', 'These companies and customers chose a currency that is disabled now:'),
-			KText::_('SETUP_CHECK_PREF_CURRENCY_WHY', 'They see prices in the store\'s default currency until the currency is enabled again or they choose another one. Their quotes and orders keep the currency they were made in.'));
+			KText::_('SETUP_CHECK_PREF_CURRENCY_WHY', 'They see prices in the store’s default currency until the currency is enabled again or they choose another one. Their quotes and orders keep the currency they were made in.'));
 
 		$kinds = array(
 			'company'  => KText::_('SETUP_CHECK_PREF_CURRENCY_COMPANY', 'Company'),
@@ -635,7 +958,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('unpayable-orders', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_UNPAYABLE_TITLE', 'Unpaid orders whose payment method is gone'),
 			KText::_('SETUP_CHECK_UNPAYABLE_PROBLEM', 'These orders are not paid yet, and the payment method the customer chose was deleted or now uses another payment service:'),
-			KText::_('SETUP_CHECK_UNPAYABLE_WHY', 'Orders do not keep copies of your payment keys - the shop reads them from the payment method when a customer pays. Without the method, these customers cannot pay online. Ask them to pay another way, or cancel the orders.'));
+			KText::_('SETUP_CHECK_UNPAYABLE_WHY', 'Orders do not keep copies of your payment keys – the shop reads them from the payment method when a customer pays. Without the method, these customers cannot pay online. Ask them to pay another way, or cancel the orders.'));
 
 		foreach (array_slice($orders, 0, 20) as $order) {
 			$text = ($order->live_connector === null)
@@ -645,7 +968,7 @@ class ConfigboxSetupChecks {
 		}
 
 		if (count($orders) > 20) {
-			$item->problemItems['order-more'] = array('label' => '', 'text' => KText::_('SETUP_CHECK_UNPAYABLE_MORE', 'and more - filter the order list by status to see them all.'));
+			$item->problemItems['order-more'] = array('label' => '', 'text' => KText::_('SETUP_CHECK_UNPAYABLE_MORE', 'and more – filter the order list by status to see them all.'));
 		}
 
 		$item->fixLink = self::screenLink('adminorders', 'index.php?option=com_configbox&controller=adminorders');
@@ -669,7 +992,7 @@ class ConfigboxSetupChecks {
 		$item = self::item('partner-order-pricing', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_PARTNER_ORDER_PRICING_TITLE', 'Sales partners may place orders, but get their prices on request'),
 			KText::_('SETUP_CHECK_PARTNER_ORDER_PRICING_PROBLEM', 'These sales partners are allowed to order, while their quotes are priced on request:'),
-			KText::_('SETUP_CHECK_PARTNER_ORDER_PRICING_WHY', 'A sales partner whose prices come on request cannot order straight from the cart - it gets no Add to cart and orders only by accepting a quote once you released its prices. Its record says it may place orders, which reads like more. If that is what you want, ignore this item; to let it order from the cart, let its quotes be calculated right away.'));
+			KText::_('SETUP_CHECK_PARTNER_ORDER_PRICING_WHY', 'A sales partner whose prices come on request cannot order straight from the cart – it gets no Add to cart and orders only by accepting a quote once you released its prices. Its record says it may place orders, which reads like more. If that is what you want, ignore this item; to let it order from the cart, let its quotes be calculated right away.'));
 
 		$modes = ConfigboxCommerceEnums::quotePricingMode();
 
@@ -717,7 +1040,7 @@ class ConfigboxSetupChecks {
 				? KText::_('SETUP_CHECK_GROUPS_TITLE', 'User groups for your kinds of account are missing')
 				: KText::_('SETUP_CHECK_GROUPS_MANAGERS_TITLE', 'Regional sales managers are not in their user group'),
 			KText::_('SETUP_CHECK_GROUPS_PROBLEM', 'These are missing:'),
-			KText::_('SETUP_CHECK_GROUPS_WHY', 'With a group per kind of account you can show each kind its own pages, menus and modules, and see in the website\'s user list who is who. New accounts are put into their group when they sign in. A regional sales manager in their group sees only their own sales partners and never the settings.'));
+			KText::_('SETUP_CHECK_GROUPS_WHY', 'With a group per kind of account you can show each kind its own pages, menus and modules, and see in the website’s user list who is who. New accounts are put into their group when they sign in. A regional sales manager in their group sees only their own sales partners and never the settings.'));
 
 		foreach ($missing as $role) {
 			$item->problemItems['group-'.$role] = array('label' => ConfigboxSetupGroups::getTitle($role), 'text' => ConfigboxSetupGroups::getPurpose($role));
@@ -726,7 +1049,7 @@ class ConfigboxSetupChecks {
 		// A group the install could not make: its parent (Registered) is not there.
 		foreach ($missingParent as $role) {
 			if (isset($item->problemItems['group-'.$role])) {
-				$item->problemItems['group-'.$role]['text'] .= ' '.KText::_('SETUP_CHECK_GROUPS_NO_PARENT', 'It could not be made: the group Registered, which it belongs under, is not there. Make a group for accounts that sign in to the website (or set "New User Registration Group" in the user options), then create the missing groups here.');
+				$item->problemItems['group-'.$role]['text'] .= ' '.KText::_('SETUP_CHECK_GROUPS_NO_PARENT', 'It could not be made: the group Registered, which it belongs under, is not there. Make a group for accounts that sign in to the website (or set “New User Registration Group” in the user options), then create the missing groups here.');
 			}
 		}
 
@@ -763,23 +1086,31 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('menu-items', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_MENU_TITLE', 'Pages of the shop are missing from the menu'),
-			KText::_('SETUP_CHECK_MENU_PROBLEM', 'The website\'s menus have no item for:'),
-			KText::_('SETUP_CHECK_MENU_WHY', 'Visitors find the cart, the sign-in page and the areas of your shop through the menu. A page that is in no menu is only reached by a link somebody sends.'));
+			KText::_('SETUP_CHECK_MENU_PROBLEM', 'The website’s menus have no item for:'),
+			KText::_('SETUP_CHECK_MENU_WHY_PRODUCTS', 'Visitors find your products, the cart, the sign-in page and the areas of your shop through the menu, and your legal pages through the footer. A page that is in no menu is only reached by a link somebody sends.'));
 
 		$languages = array();
+		$inFooter = array();
 		$hostLanguages = KenedoPlatform::p()->getLanguages();
 
 		foreach ($missing as $page) {
 			$tag = $page['language'];
 			// Name the language as the site does ("German"), not by its tag
 			$languages[$page['key']][] = ($tag === '*') ? '' : (!empty($hostLanguages[$tag]->label) ? (string) $hostLanguages[$tag]->label : $tag);
+			$inFooter[$page['key']] = (isset($page['menu']) && $page['menu'] === 'legal');
 		}
 
 		foreach ($languages as $key => $tags) {
 			$tags = array_filter($tags);
+			if ($inFooter[$key]) {
+				$text = $tags ? sprintf(KText::_('SETUP_CHECK_MENU_FOOTER_LANGUAGES', 'in the footer, in %s'), implode(', ', $tags)) : KText::_('SETUP_CHECK_MENU_FOOTER', 'in the footer');
+			}
+			else {
+				$text = $tags ? sprintf(KText::_('SETUP_CHECK_MENU_LANGUAGES', 'in %s'), implode(', ', $tags)) : KText::_('SETUP_CHECK_MENU_ALL_LANGUAGES', 'in the main menu');
+			}
 			$item->problemItems['menu-'.$key] = array(
 				'label' => ConfigboxSetupMenu::getTitle($key),
-				'text' => $tags ? sprintf(KText::_('SETUP_CHECK_MENU_LANGUAGES', 'in %s'), implode(', ', $tags)) : KText::_('SETUP_CHECK_MENU_ALL_LANGUAGES', 'in the main menu'),
+				'text' => $text,
 			);
 		}
 

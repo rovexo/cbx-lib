@@ -66,7 +66,8 @@ $productTitle = (string) $this->product->title;
 										data-embed-title="<?php echo hsc($slide['title'] !== '' ? $slide['title'] : $slide['alt']);?>"
 										<?php echo $isYoutube ? '' : 'data-embed-sandbox="'.hsc(ConfigboxProductMediaHelper::getEmbedSandbox()).'"';?>>
 
-										<button type="button" class="cb-gallery-play">
+										<?php // Loads only on this click, which counts as agreeing to content from other sites for the page (configbox/consent) ?>
+										<button type="button" class="cb-gallery-play" data-cbx-consent-grant="external_media">
 											<?php if ($slide['poster']) { ?>
 												<img class="cb-gallery-poster" src="<?php echo hsc($slide['poster']);?>" alt="" <?php echo $isFirst ? '' : 'loading="lazy"';?> decoding="async" />
 											<?php } ?>
@@ -74,9 +75,15 @@ $productTitle = (string) $this->product->title;
 											<span class="cb-gallery-play-text">
 												<span class="cb-gallery-play-label"><?php echo hsc($isYoutube ? KText::_('PRODUCT_GALLERY_PLAY_VIDEO', 'Play video') : KText::_('PRODUCT_GALLERY_PLAY_EMBED', 'Show'));?></span>
 												<span class="visually-hidden">: <?php echo hsc($slide['alt']);?></span>
-												<span class="cb-gallery-play-note"><?php echo hsc(KText::sprintf('PRODUCT_GALLERY_LOADS_FROM', $host));?></span>
 											</span>
 										</button>
+										<?php // Outside the button, so its privacy policy link is a link of its own (next in the Tab order) ?>
+										<p class="cb-gallery-play-note">
+											<?php echo hsc($isYoutube ? KText::_('PRODUCT_GALLERY_YOUTUBE_COOKIES', 'The video plays from YouTube, which sets cookies once you press play.') : KText::sprintf('PRODUCT_GALLERY_LOADS_FROM', $host));?>
+											<?php if ($this->privacyPolicyUrl !== '') { ?>
+												<a class="cb-gallery-play-policy" href="<?php echo hsc($this->privacyPolicyUrl);?>" target="_blank" rel="noopener"><?php echo hsc(KText::_('PRIVACY_POLICY_LINK', 'Privacy policy'));?></a>
+											<?php } ?>
+										</p>
 
 									</div>
 

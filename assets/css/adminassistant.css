@@ -1,42 +1,149 @@
 /**
- * The back-office authoring assistant panel.
+ * The back-office assistant panel: the launcher, the panel, its cards, and what it shows on the page beside it
+ * (an outlined part, proposals in the form, a draft in the legal text editor).
  *
- * EVERY COLOUR IS A TOKEN. The admin runs in light or dark depending on the host's colour mode, and
- * admin-theme.css redefines the whole --cb-* set for dark. A hardcoded #fff here is a white box in a
- * dark back office - which is exactly how this component has shipped white boxes before. Sizes and
- * radii are --cbaa-* variables so the panel scales as one thing; they sit on :root rather than on
- * .cb-assistant because the rule that makes room for the drawer applies to BODY, which is above the
- * panel in the tree and could not otherwise read the panel's own width.
+ * EVERY COLOUR IS A TOKEN. The admin runs in light or dark depending on the host's colour mode, and admin-theme.css
+ * redefines the whole --cb-* set for dark - the assistant's own --cb-ai-* included. A hardcoded #fff here is a white
+ * box in a dark back office. The fallbacks after the --cb-ai-* tokens are the light values, for a host without
+ * admin-theme.css (the builder maps its storefront tokens in builder.css).
  *
- * The toggle deliberately mirrors the help drawer's tab (help.css) and sits below it, so the right
- * edge reads as one rail of two tabs rather than two competing widgets.
+ * SIZES are --cbaa-* variables in rem (calc(N * var(--cbx-rem, 1rem))), so the panel scales as one thing. They sit on
+ * :root because the rule that makes room for the panel applies to BODY, above the panel in the tree.
  *
- * @see views/adminassistant/tmpl/default.php
- * @see assets/javascript/adminassistant.js
+ * A store changes the look in its custom.css: every rule here has one or two classes, no ids, no !important.
+ *
+ * @see views/adminassistant/tmpl/default.php and its parts
+ * @see assets/javascript/adminassistant.js, adminassistantpage.js
  */
 
-:root {
-	--cbaa-width:        460px;
-	--cbaa-radius:       10px;
-	--cbaa-radius-sm:    6px;
-	--cbaa-gap:          10px;
-	--cbaa-fs-body:      calc(0.9 * var(--cbx-rem, 1rem));
-	--cbaa-fs-sm:        calc(0.8 * var(--cbx-rem, 1rem));
-	--cbaa-fs-xs:        calc(0.72 * var(--cbx-rem, 1rem));
+:root,
+.cb-assistant-in-builder {
+	--cbaa-width:        calc(23.75 * var(--cbx-rem, 1rem));   /* 380px */
+	--cbaa-radius:       calc(0.5 * var(--cbx-rem, 1rem));    /* 8px: cards, sheets */
+	--cbaa-radius-sm:    calc(0.5 * var(--cbx-rem, 1rem));    /* 8px: suggestions, buttons */
+	--cbaa-gap:          calc(0.625 * var(--cbx-rem, 1rem));
+	--cbaa-fs-body:      calc(0.875 * var(--cbx-rem, 1rem));   /* 14px */
+	--cbaa-fs-sm:        calc(0.8125 * var(--cbx-rem, 1rem));  /* 13px */
+	--cbaa-fs-xs:        calc(0.75 * var(--cbx-rem, 1rem));    /* 12px */
+	--cbaa-fs-xxs:       calc(0.6875 * var(--cbx-rem, 1rem));  /* 11px */
 	--cbaa-lh:           1.5;
+	--cbaa-button:       calc(2 * var(--cbx-rem, 1rem));       /* 32px icon buttons */
+	--cbaa-round:        calc(2.25 * var(--cbx-rem, 1rem));    /* 36px send / stop */
+	--cbaa-avatar:       calc(1.875 * var(--cbx-rem, 1rem));   /* 30px */
+	--cbaa-icon:         calc(1 * var(--cbx-rem, 1rem));
+	--cbaa-icon-sm:      calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant {
+	--cbaa-ai:        var(--cb-ai, #6941c6);
+	--cbaa-ai-2:      var(--cb-ai-2, #2a69b8);
+	--cbaa-ai-text:   var(--cb-ai-contrast, #ffffff);
+	--cbaa-ai-bg:     var(--cb-ai-bg, #f5f1ff);
+	--cbaa-ai-border: var(--cb-ai-border, #d9cdfa);
+	--cbaa-ai-mark:   var(--cb-ai-highlight, #fff7d6);
+	--cbaa-shadow:    var(--cb-ai-shadow, rgba(16, 24, 40, 0.10));
+	/* The filled AI colour under white (avatar, send, launcher icon): its own token, because --cb-ai turns pale in dark
+	   (it is the TEXT colour there) and white on it would be unreadable */
+	--cbaa-ai-solid:   var(--cb-ai-solid, #6941c6);
+	--cbaa-ai-solid-2: var(--cb-ai-solid-2, #2a69b8);
+	--cbaa-gradient:  linear-gradient(135deg, var(--cbaa-ai-solid), var(--cbaa-ai-solid-2));
+}
+
+/* ---- In the builder on the storefront: the back office's look, nothing of the shop's --------------------------------
+ * The panel is the administrator's tool, not part of the shop, and a store's template can be anything (a dark page, an
+ * odd font, html at 62.5 %, buttons in capitals). Its colours come from builder-panel-scheme.css; here its base size is
+ * fixed (rem would be the template's), its font is the system's, and what a template sets on bare elements is put
+ * back. The reset has ONE class, like the panel's own rules, and stands before them: every rule of the panel still
+ * wins, an element rule of the template (button, p, h2, a) does not. A store sets --cbx-rem or --cbaa-font on purpose. */
+.cb-assistant-in-builder {
+	--cbx-rem: 16px;
+	color: var(--cb-text);
+	font-family: var(--cbaa-font, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+	font-size: var(--cbx-rem);
+	font-style: normal;
+	font-weight: 400;
+	line-height: var(--cbaa-lh);
+	letter-spacing: normal;
+	text-align: left;
+	text-transform: none;
+	text-shadow: none;
+	word-spacing: normal;
+	-webkit-font-smoothing: antialiased;
+}
+
+.cb-assistant-in-builder :where(*, *::before, *::after) {
+	box-sizing: border-box;
+}
+
+.cb-assistant-in-builder :where(div, span, p, a, button, input, textarea, select, label, h1, h2, h3, h4, h5, h6, ul, ol, li,
+	strong, em, b, i, small, code, kbd, pre, del, mark, form, header, footer, aside, section, article, dialog, img, svg, blockquote, table, td, th) {
+	margin: 0;
+	padding: 0;
+	border: 0 solid currentColor;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: none;
+	text-shadow: none;
+	text-decoration: none;
+	float: none;
+	min-width: auto;
+	min-height: auto;
+	max-width: none;
+	outline-offset: 0;
+	opacity: 1;
+	filter: none;
+}
+
+.cb-assistant-in-builder :where(ul, ol) {
+	padding-left: calc(1.25 * var(--cbx-rem));
+}
+
+.cb-assistant-in-builder :where(strong, b) {
+	font-weight: 600;
+}
+
+.cb-assistant-in-builder :where(em, i) {
+	font-style: italic;
+}
+
+.cb-assistant-in-builder :where(code, kbd, pre) {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.cb-assistant-in-builder :where(a) {
+	color: var(--cb-link);
+}
+
+/* A button's colours come from the panel, never from the shop: a template's button rules stop here. The panel's own
+   button classes (one class, later in this file) set their colours on top. */
+.cb-assistant-in-builder :where(button) {
+	color: var(--cb-text);
+	background-color: transparent;
+	border-color: var(--cb-border);
+}
+
+.cb-assistant-in-builder :where(button, input, textarea, select) {
+	appearance: none;
+	-webkit-appearance: none;
+}
+
+.cb-assistant-icon {
+	width:var(--cbaa-icon);
+	height:var(--cbaa-icon);
+	flex:0 0 auto;
+	vertical-align:-0.15em;
 }
 
 /* ---- Making room for it ---------------------------------------------------------------------- */
 
-/* THE PANEL MUST NOT SIT ON TOP OF THE RECORD IT JUST OPENED. Its whole purpose is that the admin
-   watches the work in their own back office, and a 460px drawer over the right third of a form hides
-   half of what it navigated them to. Joomla's admin chrome is all in normal flow - a header and a
-   flex wrapper, nothing fixed - so padding the body reflows the header, the sidebar and the content
-   together, and the drawer sits beside the page rather than over it.
-
-   Wide viewports only: on a narrow one the drawer is most of the screen, and squeezing the admin into
-   what is left would be worse than overlaying it. */
-@media (min-width: 1200px) {
+/* THE PANEL MUST NOT SIT ON TOP OF THE RECORD IT CHANGES. Joomla's admin chrome is in normal flow, so padding the
+   body reflows header, sidebar and content together, and the panel sits beside the page. From 1280px; below, the
+   panel floats over the page, and under 900px it is a full-width sheet. */
+@media (min-width: 1280px) {
 
 	body.cb-assistant-open {
 		padding-right:var(--cbaa-width);
@@ -44,9 +151,7 @@
 
 }
 
-/* Declared only where it is wanted, rather than declared and then cancelled: a blanket
-   `body { transition:none }` under reduced motion would take the host's transitions with it. */
-@media (min-width: 1200px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 1280px) and (prefers-reduced-motion: no-preference) {
 
 	body {
 		transition:padding-right 0.2s ease;
@@ -54,24 +159,35 @@
 
 }
 
-/* ---- The tab on the right edge --------------------------------------------------------------- */
+/* ---- The launcher, bottom right -------------------------------------------------------------- */
 
 .cb-assistant-toggle {
 	position:fixed;
-	right:0;
-	top:62%;
+	right:calc(1.5 * var(--cbx-rem, 1rem));
+	bottom:calc(1.5 * var(--cbx-rem, 1rem));
 	z-index:1029;
-	display:flex;
-	flex-direction:column;
+	display:inline-flex;
 	align-items:center;
-	gap:5px;
-	background:var(--cb-brand);
-	color:var(--cb-brand-contrast);
-	border:none;
-	border-radius:var(--cbaa-radius) 0 0 var(--cbaa-radius);
-	padding:12px 8px;
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	min-height:calc(3 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.875 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cbaa-ai-border);
+	border-radius:calc(1.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	font-size:calc(0.9375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	box-shadow:0 calc(0.25 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem)) var(--cbaa-shadow);
 	cursor:pointer;
-	box-shadow:var(--cb-shadow, 0 2px 8px rgba(0, 0, 0, 0.25));
+}
+
+.cb-assistant-toggle:hover:not(:disabled) {
+	border-color:var(--cbaa-ai);
+}
+
+.cb-assistant-toggle:focus-visible {
+	outline:var(--cb-focus-ring, 3px solid rgba(13, 110, 253, .25));
+	outline-offset:2px;
 }
 
 .cb-assistant-toggle:disabled {
@@ -79,49 +195,140 @@
 	opacity:0.6;
 }
 
-.cb-assistant-toggle-label {
-	writing-mode:vertical-rl;
-	font-size:var(--cbaa-fs-sm);
-	letter-spacing:0.04em;
+.cb-assistant-is-open .cb-assistant-toggle {
+	display:none;
 }
 
-.cb-assistant-is-open .cb-assistant-toggle {
+.cb-assistant-avatar {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	flex:0 0 auto;
+	width:var(--cbaa-avatar);
+	height:var(--cbaa-avatar);
+	border-radius:50%;
+	background:var(--cbaa-gradient);
+	color:#ffffff;
+}
+
+.cb-assistant-avatar .cb-assistant-icon {
+	width:var(--cbaa-icon-sm);
+	height:var(--cbaa-icon-sm);
+}
+
+.cb-assistant-kbd {
+	padding:calc(0.0625 * var(--cbx-rem, 1rem)) calc(0.375 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(0.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	color:var(--cb-text-muted);
+	font-family:var(--bs-font-monospace, monospace);
+	font-size:var(--cbaa-fs-xxs);
+	font-weight:400;
+	box-shadow:none;
+}
+
+.cb-assistant-badge {
+	position:absolute;
+	top:calc(-0.375 * var(--cbx-rem, 1rem));
+	right:calc(-0.25 * var(--cbx-rem, 1rem));
+	min-width:calc(1.125 * var(--cbx-rem, 1rem));
+	height:calc(1.125 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.5625 * var(--cbx-rem, 1rem));
+	background:var(--cbaa-ai);
+	color:var(--cbaa-ai-text);
+	font-size:var(--cbaa-fs-xxs);
+	line-height:calc(1.125 * var(--cbx-rem, 1rem));
+	text-align:center;
+}
+
+.cb-assistant-badge[hidden] {
 	display:none;
 }
 
 /* ---- The window ------------------------------------------------------------------------------ */
 
+/* Below a bar the host keeps fixed over the top of the window (--cb-host-top, set by the host skin: WordPress's
+ * toolbar, in wp-admin and on the storefront). In the storefront builder builder.css places it (below the builder's
+ * bar too). */
 .cb-assistant-window {
 	position:fixed;
-	top:0;
+	top:var(--cb-host-top, 0px);
 	bottom:0;
 	right:0;
 	z-index:1030;
 	width:var(--cbaa-width);
-	max-width:96vw;
+	/* %, not vw: a fixed box's % is the window without its scrollbar, vw includes it (Magento: past the edge) */
+	max-width:100%;
 	background:var(--cb-surface);
 	color:var(--cb-text);
 	border-left:1px solid var(--cb-border);
 	transform:translateX(100%);
-	transition:transform 0.2s ease;
+	visibility:hidden;
+	transition:transform 0.2s ease, visibility 0s linear 0.2s;
 	display:flex;
 	flex-direction:column;
 	font-size:var(--cbaa-fs-body);
 	line-height:var(--cbaa-lh);
+	/* Bootstrap colours headings inside .cb-content (.cb-content h2, more specific than the panel's own class) with this
+	 * variable, which a dark shop sets light: the panel's headings take the panel's text colour instead */
+	--bs-heading-color:var(--cb-text);
+}
+
+.cb-assistant-is-open .cb-assistant-window {
+	transform:translateX(0);
+	visibility:visible;
+	transition:transform 0.2s ease;
+	box-shadow:calc(-0.25 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem)) var(--cbaa-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
 
-	.cb-assistant-window {
+	.cb-assistant-window,
+	.cb-assistant-is-open .cb-assistant-window {
 		transition:none;
 	}
 
 }
 
-/* The shadow belongs to the open window: closed it lies beside the page, and its shadow fell onto the page's edge */
-.cb-assistant-is-open .cb-assistant-window {
-	box-shadow:-4px 0 16px var(--cb-overlay);
-	transform:translateX(0);
+/* A panel the admin left open is back at once on the next page, the page beside it too; only a click slides it
+   (adminassistant.js) */
+.cb-assistant-restoring .cb-assistant-window,
+body.cb-assistant-restoring {
+	transition:none;
+}
+
+/* A narrow window: a full-width sheet with a way back */
+@media (max-width: 899.98px) {
+
+	.cb-assistant-window {
+		width:100%;
+		border-left:0;
+	}
+
+}
+
+/* ---- Beside an open dialog --------------------------------------------------------------------
+ * A dialog (Bootstrap puts modal-open on the body) would cover the panel with its backdrop. With the panel open,
+ * the panel stays above the backdrop and the dialog moves into the space left of it, so both can be used: a draft
+ * goes straight into the dialog's editor. The script keeps the dialog's focus trap from pulling the caret out of
+ * the panel. Below 900px the panel is a full sheet over everything; its back button returns to the dialog.
+ */
+.modal-open .cb-assistant-window,
+.modal-open .cb-assistant-toggle {
+	z-index:var(--cbaa-z-above-dialog, 1060);
+}
+
+@media (min-width: 900px) {
+
+	.cb-assistant-open.modal-open .modal-dialog {
+		--cbaa-dialog-room:calc(100vw - var(--cbaa-width) - 2 * var(--cbx-rem, 1rem));
+		max-width:min(var(--bs-modal-width, 500px), var(--cbaa-dialog-room));
+		margin-left:max(var(--cbx-rem, 1rem), calc((var(--cbaa-dialog-room) - min(var(--bs-modal-width, 500px), var(--cbaa-dialog-room))) / 2 + var(--cbx-rem, 1rem)));
+		margin-right:auto;
+	}
+
 }
 
 /* ---- Header ---------------------------------------------------------------------------------- */
@@ -129,340 +336,740 @@
 .cb-assistant-header {
 	display:flex;
 	align-items:center;
-	justify-content:space-between;
 	gap:var(--cbaa-gap);
-	padding:12px 14px;
-	background:var(--cb-brand);
-	color:var(--cb-brand-contrast);
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border-bottom:1px solid var(--cb-border);
+	background:var(--cb-surface);
+	color:var(--cb-text);
 	flex:0 0 auto;
 }
 
 .cb-assistant-heading {
 	display:flex;
-	align-items:center;
-	gap:8px;
+	flex-direction:column;
+	/* From 0: a long path is cut short, it does not push the buttons into a second line */
+	flex:1 1 0;
+	min-width:0;
+	line-height:1.25;
+}
+
+.cb-assistant-heading-text {
+	font-size:calc(0.9375 * var(--cbx-rem, 1rem));
 	font-weight:600;
+}
+
+.cb-assistant-sees {
+	overflow:hidden;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+	text-overflow:ellipsis;
+	white-space:nowrap;
 }
 
 .cb-assistant-header-actions {
 	display:flex;
 	align-items:center;
-	gap:4px;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	flex:0 0 auto;
 }
 
-.cb-assistant-header-actions button {
-	background:transparent;
-	border:1px solid transparent;
-	color:inherit;
-	border-radius:var(--cbaa-radius-sm);
-	padding:5px 8px;
-	cursor:pointer;
-	font-size:var(--cbaa-fs-sm);
+.cb-assistant-icon-button {
 	display:inline-flex;
 	align-items:center;
-	gap:6px;
+	justify-content:center;
+	width:var(--cbaa-button);
+	height:var(--cbaa-button);
+	padding:0;
+	border:0;
+	border-radius:var(--cbaa-radius-sm);
+	background:transparent;
+	color:var(--cb-text-muted);
+	cursor:pointer;
 }
 
-.cb-assistant-header-actions button:hover {
-	/* The header is the brand fill, so its hover has to come from the text colour rather than from a
-	   surface token - a --cb-surface hover here is invisible on brand. */
-	background:color-mix(in srgb, currentColor 18%, transparent);
+.cb-assistant-icon-button:hover:not(:disabled) {
+	background:var(--cb-surface-2);
+	color:var(--cb-text);
 }
 
-.cb-assistant-header-actions button:focus-visible {
-	outline:2px solid currentColor;
+.cb-assistant-icon-button:focus-visible,
+.cb-assistant-btn:focus-visible,
+.cb-assistant-link:focus-visible,
+.cb-assistant-suggestion:focus-visible,
+.cb-assistant-steps-summary:focus-visible {
+	outline:var(--cb-focus-ring, 3px solid rgba(13, 110, 253, .25));
 	outline-offset:1px;
 }
 
-.cb-assistant-follow {
-	opacity:0.65;
+.cb-assistant-icon-button[aria-expanded="true"] {
+	background:var(--cbaa-ai-bg);
+	color:var(--cbaa-ai);
 }
 
-.cb-assistant-follow.cb-assistant-follow-on,
-.cb-assistant-follow[aria-pressed="true"] {
-	opacity:1;
-	border-color:color-mix(in srgb, currentColor 45%, transparent);
-	background:color-mix(in srgb, currentColor 14%, transparent);
+/* The × closes the panel at every width - on the full-width sheet and the phone too, beside the builder's grip (board
+   round 2). The back arrow stays in the markup for a store that prefers it on narrow windows (custom.css). */
+.cb-assistant-back {
+	display:none;
 }
 
-.cb-assistant-follow-text {
+.cb-assistant-heading-text {
+	white-space:nowrap;
+}
+
+/* "Open the builder": labelled, as on the board, on its own row under the title - so the title, the whole path and the
+   header's buttons fit at the panel's narrowest width */
+.cb-assistant-header {
+	flex-wrap:wrap;
+	row-gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-header-tools {
+	display:flex;
+	flex:1 0 100%;
+	padding-left:calc(var(--cbaa-avatar) + var(--cbaa-gap));
+}
+
+.cb-assistant-open-builder {
+	flex:0 0 auto;
+	white-space:nowrap;
+}
+
+/* With the conversations open, "Your conversations" stands under the title in place of the path */
+.cb-assistant-sees-history {
+	display:none;
+	color:var(--cb-text-muted);
 	font-size:var(--cbaa-fs-xs);
 }
 
-/* ---- Transcript ------------------------------------------------------------------------------ */
+.cb-assistant-history-open .cb-assistant-sees-history {
+	display:block;
+}
+
+.cb-assistant-history-open .cb-assistant-sees,
+.cb-assistant-history-open .cb-assistant-header-tools {
+	display:none;
+}
+
+.cb-assistant-open-builder .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
+}
+
+/* ---- The body and the transcript ------------------------------------------------------------- */
+
+.cb-assistant-body {
+	position:relative;
+	display:flex;
+	flex-direction:column;
+	flex:1 1 auto;
+	min-height:0;
+}
 
 .cb-assistant-transcript {
 	flex:1 1 auto;
 	overflow-y:auto;
-	overscroll-behavior:contain;
-	padding:14px;
+	padding:var(--cbx-rem, 1rem);
 	display:flex;
 	flex-direction:column;
-	gap:var(--cbaa-gap);
-	background:var(--cb-body-bg);
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* The transcript scrolls; its messages and cards never shrink to fit a short window (they overlapped on a phone) */
+.cb-assistant-transcript > * {
+	flex-shrink:0;
+}
+
+.cb-assistant-latest {
+	position:absolute;
+	left:50%;
+	bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	transform:translateX(-50%);
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	height:calc(1.75 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.75 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:calc(0.875 * var(--cbx-rem, 1rem));
+	background:var(--cb-text);
+	color:var(--cb-surface);
+	font-size:var(--cbaa-fs-xs);
+	font-weight:600;
+	box-shadow:0 calc(0.125 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem)) var(--cbaa-shadow);
+	cursor:pointer;
+}
+
+.cb-assistant-latest[hidden] {
+	display:none;
+}
+
+.cb-assistant-latest .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-label {
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xxs);
+	font-weight:600;
+	letter-spacing:0.06em;
+	text-transform:uppercase;
+}
+
+.cb-assistant-label-sm {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
+	font-weight:600;
 }
 
 /* ---- The empty state ------------------------------------------------------------------------- */
 
-.cb-assistant-intro {
+.cb-assistant-intro,
+.cb-assistant-connect {
 	display:flex;
 	flex-direction:column;
-	gap:12px;
+}
+
+.cb-assistant-intro-set[hidden] {
+	display:none;
+}
+
+.cb-assistant-intro-icon {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	width:calc(2.25 * var(--cbx-rem, 1rem));
+	height:calc(2.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	border-radius:50%;
+	background:var(--cbaa-gradient);
+	color:#ffffff;
+}
+
+.cb-assistant-intro-title {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	color:var(--cb-text);
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	line-height:1.3;
 }
 
 .cb-assistant-intro-lead {
-	margin:0;
-	font-size:calc(1 * var(--cbx-rem, 1rem));
-	font-weight:600;
-	color:var(--cb-text-strong);
-}
-
-.cb-assistant-intro-note {
-	margin:0;
-	font-size:var(--cbaa-fs-sm);
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
 	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-sm);
 }
 
 .cb-assistant-suggestions {
 	display:flex;
 	flex-direction:column;
-	gap:6px;
-	margin-top:4px;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
 }
 
 .cb-assistant-suggestion {
-	text-align:left;
-	background:var(--cb-surface);
-	color:var(--cb-text);
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.625 * var(--cbx-rem, 1rem));
+	width:100%;
+	padding:calc(0.5625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
 	border:1px solid var(--cb-border);
 	border-radius:var(--cbaa-radius-sm);
-	padding:8px 10px;
-	font-size:var(--cbaa-fs-sm);
-	line-height:1.4;
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	text-align:left;
 	cursor:pointer;
 }
 
 .cb-assistant-suggestion:hover {
-	border-color:var(--cb-brand);
-	color:var(--cb-text-strong);
+	border-color:var(--cbaa-ai-border);
+	background:var(--cbaa-ai-bg);
 }
 
-.cb-assistant-suggestion:focus-visible {
-	outline:2px solid var(--cb-input-focus-border);
-	outline-offset:1px;
+.cb-assistant-suggestion .cb-assistant-icon {
+	margin-top:calc(0.125 * var(--cbx-rem, 1rem));
+	color:var(--cbaa-ai);
+	width:var(--cbaa-icon-sm);
+	height:var(--cbaa-icon-sm);
+}
+
+.cb-assistant-suggestion-text {
+	display:flex;
+	flex-direction:column;
+	min-width:0;
+}
+
+.cb-assistant-suggestion-title {
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-suggestion-sub {
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
 }
 
 /* ---- Messages -------------------------------------------------------------------------------- */
 
 .cb-assistant-message {
 	display:flex;
+	flex-direction:column;
 }
 
 .cb-assistant-message-user {
-	justify-content:flex-end;
+	align-items:flex-end;
 }
 
 .cb-assistant-bubble {
-	max-width:85%;
-	padding:9px 12px;
-	border-radius:var(--cbaa-radius);
-	background:var(--cb-surface);
-	border:1px solid var(--cb-border);
+	max-width:100%;
 	overflow-wrap:anywhere;
 }
 
 .cb-assistant-message-user .cb-assistant-bubble {
-	background:var(--cb-brand);
-	border-color:var(--cb-brand);
-	color:var(--cb-brand-contrast);
+	max-width:84%;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border-radius:calc(1 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	background:var(--cb-primary, var(--cb-brand));
+	color:var(--cb-primary-contrast, var(--cb-brand-contrast));
+}
+
+.cb-assistant-bubble > :first-child {
+	margin-top:0;
+}
+
+.cb-assistant-bubble > :last-child {
+	margin-bottom:0;
+}
+
+.cb-assistant-bubble p,
+.cb-assistant-bubble ul,
+.cb-assistant-bubble ol {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-bubble ul,
+.cb-assistant-bubble ol {
+	padding-left:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+/* Airier lists, as on the boards: each point its own line of breath */
+.cb-assistant-bubble li + li {
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+/* "Show me" stays one piece: a lone "me" on the next line reads as a stray word */
+.cb-assistant-bubble a[href^="#cb-part-"] {
+	white-space:nowrap;
+}
+
+.cb-assistant-bubble h1,
+.cb-assistant-bubble h2,
+.cb-assistant-bubble h3,
+.cb-assistant-bubble h4 {
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-body);
+	font-weight:600;
 }
 
 .cb-assistant-bubble code {
-	background:var(--cb-surface-3);
-	color:var(--cb-text-strong);
-	border-radius:3px;
-	padding:1px 4px;
-	font-size:0.92em;
+	padding:0 calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface-2);
+	font-size:0.9em;
 }
 
 .cb-assistant-message-user .cb-assistant-bubble code {
-	background:color-mix(in srgb, currentColor 20%, transparent);
+	background:rgba(255, 255, 255, 0.18);
 	color:inherit;
 }
 
-/* ---- The activity trail ---------------------------------------------------------------------- */
-
-.cb-assistant-steps {
-	/* flex:0 0 auto IS LOad-BEARING, and its absence is why a long build's trail could not be read
-	   at all. The transcript is a flex column, and a flex item whose `overflow` is not `visible`
-	   loses the automatic minimum size that keeps every other item at its content height - so this
-	   block alone was SQUEEZED to whatever space was left and clipped the rest of its rows, however
-	   many steps it held. The transcript never grew, so there was nothing to scroll to either, and
-	   "Show steps" led to a block with its contents cut off. */
-	flex:0 0 auto;
-	border:1px solid var(--cb-border-subtle);
-	border-radius:var(--cbaa-radius);
-	background:var(--cb-surface);
-	overflow:hidden;
+.cb-assistant-bubble a,
+.cb-assistant-bubble .cb-model-link {
+	color:var(--cb-link);
+	text-decoration:none;
 }
 
-.cb-assistant-steps-summary {
-	width:100%;
-	text-align:left;
-	background:var(--cb-surface-2);
-	color:var(--cb-text-muted);
-	border:none;
-	border-bottom:1px solid var(--cb-border-subtle);
-	padding:6px 10px;
-	font-size:var(--cbaa-fs-xs);
-	letter-spacing:0.02em;
-	cursor:pointer;
+.cb-assistant-bubble a:hover {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+/* A long answer, folded after about 14 lines */
+.cb-assistant-message-folded .cb-assistant-bubble {
+	max-height:calc(18.75 * var(--cbx-rem, 1rem));
+	overflow:hidden;
+	-webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);
+	mask-image:linear-gradient(to bottom, #000 70%, transparent);
+}
+
+.cb-assistant-unfold {
+	align-self:stretch;
+	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-meta {
 	display:flex;
 	align-items:center;
-	gap:6px;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin:var(--cbx-rem, 1rem) 0 0;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
 }
 
-.cb-assistant-steps-summary::before {
-	content:"\25BE";
-	font-size:0.7em;
+.cb-assistant-meta .cb-assistant-icon {
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
 }
 
-.cb-assistant-steps-collapsed .cb-assistant-steps-summary::before {
-	content:"\25B8";
+/* ---- Buttons inside the panel ---------------------------------------------------------------- */
+
+.cb-assistant-btn {
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	min-height:calc(2 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid transparent;
+	border-radius:var(--cbaa-radius-sm);
+	font-size:var(--cbaa-fs-sm);
+	font-weight:500;
+	line-height:1.2;
+	cursor:pointer;
+}
+
+.cb-assistant-btn .cb-assistant-icon {
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-btn-sm {
+	min-height:calc(1.75 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.625 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-btn-xs {
+	min-height:calc(1.5 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-btn-primary {
+	background:var(--cb-primary, var(--cb-brand));
+	border-color:var(--cb-primary-border, var(--cb-brand));
+	color:var(--cb-primary-contrast, var(--cb-brand-contrast));
+}
+
+.cb-assistant-btn-primary:hover:not(:disabled) {
+	background:var(--cb-primary-hover, var(--cb-brand));
+}
+
+.cb-assistant-btn-outline {
+	background:var(--cb-btn-bg, var(--cb-surface));
+	border-color:var(--cb-btn-border, var(--cb-border));
+	color:var(--cb-btn-text, var(--cb-text));
+}
+
+.cb-assistant-btn-outline:hover:not(:disabled) {
+	background:var(--cb-btn-hover-bg, var(--cb-surface-2));
+}
+
+.cb-assistant-btn:disabled {
+	opacity:0.6;
+	cursor:default;
+}
+
+.cb-assistant-btn[hidden] {
+	display:none;
+}
+
+.cb-assistant-link {
+	padding:0;
+	border:0;
+	background:none;
+	color:var(--cb-link);
+	font-size:inherit;
+	text-decoration:none;
+	cursor:pointer;
+}
+
+/* The link colour sets it apart; no underline at rest or on hover (Martin), hovering deepens the colour */
+.cb-assistant-link:hover,
+.cb-assistant-step-link:hover {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+.cb-assistant-link .cb-assistant-icon {
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
+}
+
+/* Busy and idle labels of a button that does a long thing */
+.cb-assistant-busy-label {
+	display:none;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-running .cb-assistant-busy-label,
+.cb-assistant-running.cb-assistant-busy-label,
+[aria-busy="true"] > .cb-assistant-busy-label {
+	display:inline-flex;
+}
+
+.cb-assistant-running .cb-assistant-idle,
+[aria-busy="true"] > .cb-assistant-idle {
+	display:none;
+}
+
+.cb-assistant-card-actions {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.625 * var(--cbx-rem, 1rem));
+}
+
+/* ---- The live activity and the pill ---------------------------------------------------------- */
+
+.cb-assistant-steps {
+	align-self:stretch;
+}
+
+.cb-assistant-steps-running {
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cbaa-ai-border);
+	border-radius:var(--cbaa-radius);
+	background:var(--cbaa-ai-bg);
+}
+
+.cb-assistant-live-head {
+	display:none;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-steps-running .cb-assistant-live-head {
+	display:flex;
+}
+
+.cb-assistant-dot {
+	flex:0 0 auto;
+	width:calc(0.625 * var(--cbx-rem, 1rem));
+	height:calc(0.625 * var(--cbx-rem, 1rem));
+	border-radius:50%;
+	background:var(--cbaa-ai);
+	box-shadow:0 0 0 calc(0.25 * var(--cbx-rem, 1rem)) var(--cbaa-ai-border);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.cb-assistant-dot {
+		animation:cb-assistant-pulse 1.6s ease-in-out infinite;
+	}
+
+}
+
+@keyframes cb-assistant-pulse {
+	0%, 100% { box-shadow:0 0 0 calc(0.125 * var(--cbx-rem, 1rem)) var(--cbaa-ai-border); }
+	50%      { box-shadow:0 0 0 calc(0.3125 * var(--cbx-rem, 1rem)) var(--cbaa-ai-border); }
+}
+
+.cb-assistant-now {
+	flex:1 1 auto;
+	min-width:0;
+	color:var(--cb-text);
+	font-size:var(--cbaa-fs-body);
+	font-weight:600;
+	line-height:1.35;
+}
+
+.cb-assistant-timer {
+	flex:0 0 auto;
+	color:var(--cb-text-muted);
+	font-family:var(--bs-font-monospace, monospace);
+	font-size:var(--cbaa-fs-xs);
+}
+
+/* The pill of a finished turn */
+.cb-assistant-steps-summary {
+	display:none;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	min-height:calc(1.875 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.625 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(0.9375 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+	cursor:pointer;
+}
+
+.cb-assistant-steps:not(.cb-assistant-steps-running) .cb-assistant-steps-summary {
+	display:inline-flex;
+}
+
+.cb-assistant-steps-summary:hover {
+	border-color:var(--cbaa-ai-border);
+	color:var(--cb-text);
+}
+
+.cb-assistant-steps-summary .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-steps-summary .cb-assistant-icon:first-child {
+	color:var(--cb-success-text, var(--cb-success));
+}
+
+.cb-assistant-steps-summary .cb-assistant-icon:last-child {
+	transition:transform 0.15s ease;
+}
+
+.cb-assistant-steps-summary[aria-expanded="true"] .cb-assistant-icon:last-child {
+	transform:rotate(90deg);
 }
 
 .cb-assistant-steps-collapsed .cb-assistant-steps-list {
 	display:none;
 }
 
-/* An empty summary bar on a turn that has produced nothing yet reads as a broken element, so the
-   whole block stays out of the way until its first step arrives. */
-.cb-assistant-steps:not(:has(.cb-assistant-step)) {
+.cb-assistant-steps-empty:not(.cb-assistant-steps-running) {
 	display:none;
 }
 
 .cb-assistant-steps-list {
-	list-style:none;
 	margin:0;
-	padding:4px 0;
+	padding:0 0 0 calc(0.625 * var(--cbx-rem, 1rem));
+	border-left:2px solid var(--cbaa-ai-border);
+	list-style:none;
+}
+
+.cb-assistant-steps:not(.cb-assistant-steps-running) .cb-assistant-steps-list {
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-steps-more {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-steps-more[hidden],
+.cb-assistant-step-older {
+	display:none;
+}
+
+.cb-assistant-steps-all .cb-assistant-step-older {
+	display:flex;
 }
 
 .cb-assistant-step {
 	display:flex;
 	align-items:flex-start;
-	gap:8px;
-	padding:4px 10px;
-	font-size:var(--cbaa-fs-sm);
-	color:var(--cb-text);
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.125 * var(--cbx-rem, 1rem)) 0;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+	line-height:1.4;
 }
 
 .cb-assistant-step-icon {
+	display:inline-flex;
 	flex:0 0 auto;
-	width:1.1em;
-	margin-top:0.15em;
-	text-align:center;
-	color:var(--cb-text-faint);
+	margin-top:calc(0.0625 * var(--cbx-rem, 1rem));
+	color:var(--cbaa-ai);
 }
 
-.cb-assistant-step-record_written .cb-assistant-step-icon {
-	color:var(--cb-success);
+.cb-assistant-step-icon .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
 }
 
-.cb-assistant-step-navigate .cb-assistant-step-icon {
-	color:var(--cb-accent);
+.cb-assistant-step-record_written .cb-assistant-step-icon,
+.cb-assistant-step-propose .cb-assistant-step-icon {
+	color:var(--cb-success-text, var(--cb-success));
 }
 
 .cb-assistant-step-failed,
 .cb-assistant-step-error {
-	color:var(--cb-danger);
+	color:var(--cb-danger-text, var(--cb-danger));
 }
 
 .cb-assistant-step-failed .cb-assistant-step-icon,
 .cb-assistant-step-error .cb-assistant-step-icon {
-	color:var(--cb-danger);
+	color:var(--cb-danger-text, var(--cb-danger));
 }
 
 .cb-assistant-step-body {
 	flex:1 1 auto;
 	min-width:0;
-	overflow-wrap:anywhere;
 }
 
 .cb-assistant-step-verb {
-	color:var(--cb-text-muted);
-	margin-right:0.35em;
+	margin-right:0.3em;
 }
 
-.cb-assistant-step-what {
-	color:var(--cb-text-strong);
-}
-
-/* The model's running commentary: quieter than the actions, because it explains them rather than
-   being one. */
-.cb-assistant-step-said {
-	color:var(--cb-text-muted);
-	font-style:italic;
+.cb-assistant-step-said p,
+.cb-assistant-step-said ul,
+.cb-assistant-step-said ol {
+	margin:0;
 }
 
 .cb-assistant-step-link {
 	flex:0 0 auto;
-	font-size:var(--cbaa-fs-xs);
+	padding:0;
+	border:0;
+	background:none;
 	color:var(--cb-link);
-	text-decoration:underline;
+	font-size:var(--cbaa-fs-xs);
+	text-decoration:none;
 	cursor:pointer;
-	white-space:nowrap;
 }
 
-.cb-assistant-step-link:hover {
-	color:var(--cb-link-hover);
+.cb-assistant-step-prompt {
+	flex:0 0 auto;
+	padding:0 calc(0.375 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(0.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	font-size:var(--cbaa-fs-xxs);
+	cursor:pointer;
 }
 
-/* ---- Alerts ---------------------------------------------------------------------------------- */
-
-.cb-assistant-alert {
-	display:flex;
-	align-items:flex-start;
-	gap:8px;
-	padding:8px 10px;
-	border-radius:var(--cbaa-radius-sm);
-	font-size:var(--cbaa-fs-sm);
-	border:1px solid transparent;
-}
-
-.cb-assistant-alert-error {
-	background:var(--cb-danger-bg);
-	border-color:var(--cb-danger);
-	color:var(--cb-danger);
-}
-
-.cb-assistant-alert-notice {
-	background:var(--cb-info-bg);
-	border-color:var(--cb-info);
-	color:var(--cb-info);
-}
-
-/* ---- The busy strip -------------------------------------------------------------------------- */
-
+/* The running turn's last line: follow along, Stop */
 .cb-assistant-status {
 	display:flex;
 	align-items:center;
-	gap:8px;
-	padding:8px 14px;
-	border-top:1px solid var(--cb-border-subtle);
-	background:var(--cb-surface-2);
+	flex-wrap:wrap;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
 	color:var(--cb-text-muted);
-	font-size:var(--cbaa-fs-sm);
-	flex:0 0 auto;
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-status[hidden] {
+	display:none;
+}
+
+.cb-assistant-follow-text::after {
+	content:" ·";
+}
+
+.cb-assistant-status .cb-assistant-stop {
+	margin-left:auto;
 }
 
 .cb-assistant-spinner {
-	width:14px;
-	height:14px;
-	border:2px solid var(--cb-border-strong);
-	border-top-color:var(--cb-brand);
+	display:inline-block;
+	width:calc(0.875 * var(--cbx-rem, 1rem));
+	height:calc(0.875 * var(--cbx-rem, 1rem));
+	border:2px solid currentColor;
+	border-right-color:transparent;
 	border-radius:50%;
 	animation:cb-assistant-spin 0.8s linear infinite;
-	flex:0 0 auto;
 }
 
 @keyframes cb-assistant-spin {
@@ -477,225 +1084,573 @@
 
 }
 
-.cb-assistant-status-jump {
-	margin-left:auto;
-	background:transparent;
-	border:none;
-	color:var(--cb-link);
-	text-decoration:underline;
-	cursor:pointer;
-	font-size:var(--cbaa-fs-xs);
+/* ---- Cards: changes, proposals, drafts, errors, paused --------------------------------------- */
+
+.cb-assistant-changes,
+.cb-assistant-draft,
+.cb-assistant-card {
+	align-self:stretch;
+	border:1px solid var(--cb-border);
+	border-radius:var(--cbaa-radius);
+	background:var(--cb-surface);
 }
 
-/* Present but quiet: an escape hatch should be findable without competing with the work it would
-   interrupt. It only ever appears inside the busy strip, so it is never the loudest thing on screen. */
-.cb-assistant-stop {
-	background:transparent;
-	border:1px solid var(--cb-border-strong);
-	border-radius:var(--cbaa-radius-sm);
+.cb-assistant-changes-head {
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:var(--cbaa-gap);
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+	border-radius:var(--cbaa-radius) var(--cbaa-radius) 0 0;
+	background:var(--cb-surface-2);
+}
+
+.cb-assistant-changes-title {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-sm);
+	font-weight:600;
+}
+
+.cb-assistant-changes-title .cb-assistant-icon {
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-changes-list {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-assistant-change {
+	display:flex;
+	align-items:center;
+	gap:var(--cbaa-gap);
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-change + .cb-assistant-change {
+	border-top:1px solid var(--cb-border);
+}
+
+.cb-assistant-change-text {
+	display:flex;
+	flex-direction:column;
+	flex:1 1 auto;
+	min-width:0;
+}
+
+.cb-assistant-change-values {
 	color:var(--cb-text-muted);
-	cursor:pointer;
 	font-size:var(--cbaa-fs-xs);
-	padding:2px 10px;
+}
+
+.cb-assistant-change-before {
+	color:var(--cb-text-muted);
+}
+
+.cb-assistant-change-show {
 	flex:0 0 auto;
-}
-
-.cb-assistant-stop:hover:not(:disabled) {
-	border-color:var(--cb-danger);
-	color:var(--cb-danger);
-}
-
-.cb-assistant-stop:disabled {
-	cursor:default;
-	opacity:0.6;
-}
-
-/* Deliberately a button and not a link: it does not go anywhere, it writes the request into the
-   composer for the admin to read and send. Restoring prunes, so the sending stays theirs. */
-.cb-assistant-step-prompt {
-	background:transparent;
-	border:1px solid var(--cb-border-strong);
-	border-radius:var(--cbaa-radius-sm);
 	color:var(--cb-link);
-	cursor:pointer;
 	font-size:var(--cbaa-fs-xs);
-	padding:1px 8px;
-	margin-left:8px;
-	align-self:flex-start;
-	flex:0 0 auto;
+}
+
+.cb-assistant-changes-result {
+	margin:0;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border);
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-changes-undone .cb-assistant-change-text {
+	text-decoration:line-through;
+	opacity:0.7;
+}
+
+.cb-assistant-proposals {
+	display:flex;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-proposals[hidden] {
+	display:none;
+}
+
+.cb-assistant-next {
+	align-self:stretch;
+}
+
+/* The draft card */
+.cb-assistant-draft {
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-draft-head {
+	display:flex;
+	align-items:baseline;
+	justify-content:space-between;
+	gap:var(--cbaa-gap);
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+	padding-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+}
+
+.cb-assistant-draft-title {
+	font-size:var(--cbaa-fs-sm);
+	font-weight:600;
+}
+
+.cb-assistant-draft-lang {
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-draft-sources {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-source {
+	padding:0 calc(0.375 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cbaa-ai-border);
+	border-radius:calc(62.5 * var(--cbx-rem, 1rem));
+	background:var(--cbaa-ai-bg);
+	color:var(--cbaa-ai);
+	font-size:var(--cbaa-fs-xxs);
+	line-height:1.6;
+}
+
+.cb-assistant-draft-gaps-title {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
+	font-weight:600;
+}
+
+.cb-assistant-draft-gaps-title[hidden] {
+	display:none;
+}
+
+.cb-assistant-draft-gaps {
+	margin:0;
+	padding:0;
+	list-style:none;
+}
+
+.cb-assistant-draft-gap {
+	display:flex;
+	justify-content:space-between;
+	gap:var(--cbaa-gap);
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border-top:1px solid var(--cb-border);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-draft-gap-why {
+	color:var(--cb-text-muted);
+	text-align:right;
+}
+
+/* A gap in a draft, in the preview and in the editor */
+.cb-legal-gap {
+	padding:0 0.15em;
+	border-radius:2px;
+	background:var(--cb-ai-highlight, #fff7d6);
+	color:inherit;
+	text-decoration:underline dotted;
+}
+
+/* Errors and the pause */
+.cb-assistant-card {
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-card p {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-card-title {
+	display:flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.cb-assistant-card-danger {
+	border-color:var(--cb-danger-border, var(--cb-danger));
+	background:var(--cb-danger-bg);
+}
+
+.cb-assistant-card-danger .cb-assistant-card-title {
+	color:var(--cb-danger-text, var(--cb-danger));
+}
+
+.cb-assistant-card-warning {
+	border-color:var(--cb-warning-border, var(--cb-warning));
+	background:var(--cb-warning-bg);
+}
+
+.cb-assistant-card-warning .cb-assistant-card-title {
+	color:var(--cb-warning-text, var(--cb-warning));
+}
+
+.cb-assistant-error-more {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-error-more summary {
+	cursor:pointer;
+}
+
+.cb-assistant-key-form[hidden],
+.cb-assistant-key-ask[hidden],
+.cb-assistant-connect-result[hidden] {
+	display:none;
+}
+
+.cb-assistant-alert {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border-radius:var(--cbaa-radius-sm);
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-alert-icon {
+	display:inline-flex;
+	margin-top:calc(0.125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-alert-error {
+	background:var(--cb-danger-bg);
+	color:var(--cb-danger-text, var(--cb-danger));
+}
+
+.cb-assistant-alert-notice {
+	background:var(--cb-info-bg);
+	color:var(--cb-text);
+}
+
+/* ---- Connecting a provider ------------------------------------------------------------------- */
+
+.cb-assistant-connect .cb-assistant-intro-icon {
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-providers {
+	display:grid;
+	/* As many as fit with a whole name: three in the usual panel, fewer on a narrow one */
+	grid-template-columns:repeat(auto-fill, minmax(calc(6.5 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0;
+	padding:0;
+	border:0;
+}
+
+.cb-assistant-provider {
+	position:relative;
+	display:flex;
+	flex-direction:column;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cbaa-radius-sm);
+	cursor:pointer;
+}
+
+.cb-assistant-provider[hidden] {
+	display:none;
+}
+
+.cb-assistant-provider input {
+	position:absolute;
+	opacity:0;
+	pointer-events:none;
+}
+
+.cb-assistant-provider:has(input:checked) {
+	border:2px solid var(--cb-primary, var(--cb-brand));
+	background:var(--cb-info-bg);
+}
+
+.cb-assistant-provider:has(input:focus-visible) {
+	outline:var(--cb-focus-ring, 3px solid rgba(13, 110, 253, .25));
+}
+
+/* Name and model each on a line of their own; they break between words only, never inside one */
+.cb-assistant-provider-name {
+	display:block;
+	font-size:var(--cbaa-fs-sm);
+	font-weight:600;
 	white-space:nowrap;
 }
 
-.cb-assistant-step-prompt:hover {
-	border-color:var(--cb-brand);
-	color:var(--cb-text-strong);
+.cb-assistant-provider-model {
+	display:block;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+	overflow-wrap:normal;
+	word-break:normal;
+	hyphens:none;
+}
+
+.cb-assistant-connect-more {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	align-self:flex-start;
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	text-decoration:none;
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-connect-more[aria-expanded="true"] .cb-assistant-icon {
+	transform:rotate(90deg);
+}
+
+.cb-assistant-field-label {
+	display:block;
+	margin-bottom:calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-sm);
+	font-weight:600;
+}
+
+.cb-assistant-field {
+	display:block;
+	width:100%;
+	min-height:calc(2.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-input-border);
+	border-radius:var(--cbaa-radius-sm);
+	background:var(--cb-input-bg);
+	color:var(--cb-input-text, var(--cb-text));
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-connect-note {
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 calc(0.75 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-connect-result {
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	color:var(--cb-danger-text, var(--cb-danger));
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-connect-go {
+	align-self:flex-start;
+}
+
+.cb-assistant-key-form .cb-assistant-field {
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
 }
 
 /* ---- Composer -------------------------------------------------------------------------------- */
 
-/* TWO CLASSES, because admin.css carries `.cb-content form { padding:0; margin:0 }`, which outranks a
-   lone class - so this padding never applied, and the composer box ran edge to edge with its rounded
-   corners cut off by the panel's own border. Measured with a computed-style probe, not guessed. */
 .cb-assistant .cb-assistant-composer {
-	padding:10px 14px 12px;
+	flex:0 0 auto;
+	margin:0;
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
 	border-top:1px solid var(--cb-border);
 	background:var(--cb-surface);
-	flex:0 0 auto;
 }
 
-/* THE FIELD IS THE BOX, and the button lives inside it. As two controls side by side they never
-   lined up: fitComposer() grows the textarea from two rows to nine, and a fixed 38px button beside
-   a growing box is either bottom-aligned (and drifts away from the text) or centred (and drifts
-   away from the last line). Inside, it has a corner to sit in and the growth stops mattering. */
-/* The SMALL radius, not the panel's. This box reads as one text field, and every text field in the
-   admin around it is 6px - the panel's 10px belongs to the bubbles, which are meant to look like
-   bubbles, and made the composer look like it came from a different application. */
+.cb-assistant-context {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-context:not(:empty) {
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-context-chip {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	max-width:100%;
+	height:calc(1.625 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.25 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cbaa-ai-border);
+	border-radius:calc(0.8125 * var(--cbx-rem, 1rem));
+	background:var(--cbaa-ai-bg);
+	color:var(--cb-text);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-context-chip > .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
+	color:var(--cbaa-ai);
+}
+
+.cb-assistant-context-text {
+	overflow:hidden;
+	text-overflow:ellipsis;
+	white-space:nowrap;
+}
+
+.cb-assistant-context-remove {
+	display:inline-flex;
+	padding:calc(0.125 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:50%;
+	background:transparent;
+	color:var(--cb-text-muted);
+	cursor:pointer;
+}
+
+.cb-assistant-context-remove .cb-assistant-icon {
+	width:calc(0.625 * var(--cbx-rem, 1rem));
+	height:calc(0.625 * var(--cbx-rem, 1rem));
+}
+
 .cb-assistant-composer-box {
 	display:flex;
-	align-items:flex-end;
-	gap:6px;
-	padding:5px 5px 5px 4px;
-	background:var(--cb-input-bg);
+	flex-direction:column;
 	border:1px solid var(--cb-input-border);
-	border-radius:var(--cbaa-radius-sm);
+	border-radius:calc(0.875 * var(--cbx-rem, 1rem));
+	background:var(--cb-input-bg);
 }
 
-/* An image dragged over the panel: the box is where it will land, so the box says so. */
+.cb-assistant-composer-box:focus-within {
+	border-color:var(--cbaa-ai);
+	box-shadow:0 0 0 calc(0.1875 * var(--cbx-rem, 1rem)) var(--cbaa-ai-bg);
+}
+
 .cb-assistant-dropping .cb-assistant-composer-box {
 	border-style:dashed;
-	border-color:var(--cb-brand);
-	background:color-mix(in srgb, var(--cb-brand) 8%, var(--cb-input-bg));
+	border-color:var(--cbaa-ai);
 }
 
-/* The whole box takes the focus ring, because the whole box is what reads as the field. */
-.cb-assistant-composer-box:focus-within {
-	border-color:var(--cb-input-focus-border);
-	box-shadow:0 0 0 2px color-mix(in srgb, var(--cb-input-focus-border) 25%, transparent);
-}
-
-/* Busy: the input is disabled rather than the box, so the box has to be told - :has() would do it
-   but the panel already carries this class for exactly this kind of thing. */
-.cb-assistant-busy .cb-assistant-composer-box {
-	background:var(--cb-surface-3);
-	border-color:var(--cb-border);
-}
-
-/* TWO CLASSES ON PURPOSE. The component's namespaced Bootstrap carries `.cb-content textarea`,
-   which outranks a lone `.cb-assistant-input` - so the box that sizes itself to what is typed kept a
-   drag-to-resize grip in its corner. The panel lives inside .cb-content; naming the parent is the
-   cheapest way to win that, and cheaper than an !important nobody can override later. */
 .cb-assistant-composer-box .cb-assistant-input {
-	flex:1 1 auto;
-	resize:none;
-	background:transparent;
-	color:var(--cb-input-text);
+	display:block;
+	width:100%;
+	min-height:calc(2.75 * var(--cbx-rem, 1rem));
+	max-height:calc(12 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) 0;
 	border:0;
-	padding:6px 0;
+	/* The host's textarea rules can give the field a solid background: its corners then cover the box's rounded top border. */
+	border-radius:calc(0.875 * var(--cbx-rem, 1rem) - 1px) calc(0.875 * var(--cbx-rem, 1rem) - 1px) 0 0;
+	background:transparent;
+	color:var(--cb-input-text, var(--cb-text));
 	font-size:var(--cbaa-fs-body);
-	line-height:1.45;
-	/* The ceiling for fitComposer(), which grows the box to its content as the admin types. Beyond
-	   this it scrolls rather than eating the transcript. */
-	max-height:calc(9 * var(--cbx-rem, 1rem));
-	overflow-y:auto;
+	line-height:var(--cbaa-lh);
+	resize:none;
+	box-shadow:none;
 }
 
 .cb-assistant-composer-box .cb-assistant-input:focus {
 	outline:none;
-	box-shadow:none;
 }
 
 .cb-assistant-composer-box .cb-assistant-input:disabled {
-	background:transparent;
-	color:var(--cb-text-faint);
+	cursor:default;
+	opacity:0.7;
 }
 
-/* Scoped like the textarea above, and for the same reason: `.cb-content button` outranks a lone
-   class, so the round button came out a rounded square. */
-.cb-assistant-composer-box .cb-assistant-send {
-	flex:0 0 auto;
+.cb-assistant-composer-row {
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.375 * var(--cbx-rem, 1rem)) calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-send,
+.cb-assistant-stop-compose {
 	display:inline-flex;
 	align-items:center;
 	justify-content:center;
-	background:var(--cb-brand);
-	color:var(--cb-brand-contrast);
-	border:1px solid var(--cb-brand);
-	border-radius:50%;
-	width:30px;
-	height:30px;
+	width:var(--cbaa-round);
+	height:var(--cbaa-round);
 	padding:0;
-	font-size:var(--cbaa-fs-sm);
-	line-height:1;
+	border-radius:50%;
 	cursor:pointer;
 }
 
-/* Scoped to the box for the same reason as the send button: `.cb-content button` outranks a lone
-   class. Quiet on purpose - the send button is the one that should draw the eye. */
-.cb-assistant-composer-box .cb-assistant-attach {
-	flex:0 0 auto;
-	display:inline-flex;
-	align-items:center;
-	justify-content:center;
-	width:30px;
-	height:30px;
-	padding:0;
-	background:transparent;
-	color:var(--cb-text-muted);
-	border:1px solid transparent;
-	border-radius:50%;
-	font-size:var(--cbaa-fs-body);
-	cursor:pointer;
+.cb-assistant-send {
+	border:0;
+	background:var(--cbaa-ai-solid);
+	color:#ffffff;
 }
 
-.cb-assistant-composer-box .cb-assistant-attach:hover:not(:disabled) {
-	color:var(--cb-text-strong);
-	background:var(--cb-surface-3);
-}
-
-.cb-assistant-composer-box .cb-assistant-attach:disabled {
-	opacity:0.45;
+.cb-assistant-send:disabled {
+	opacity:0.4;
 	cursor:default;
 }
 
-.cb-assistant-composer-box .cb-assistant-attach:focus-visible {
-	outline:2px solid var(--cb-input-focus-border);
-	outline-offset:1px;
+.cb-assistant-stop-compose {
+	border:1px solid var(--cb-border);
+	background:var(--cb-surface);
+	color:var(--cb-text);
 }
 
-/* ---- Images waiting to be sent --------------------------------------------------------------- */
+.cb-assistant-send[hidden],
+.cb-assistant-stop-compose[hidden] {
+	display:none;
+}
 
-/* Two classes: `.cb-content ul` gives every list a 2rem indent and outranks one. */
+.cb-assistant-stop-compose .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-footer {
+	display:flex;
+	justify-content:space-between;
+	gap:var(--cbaa-gap);
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.125 * var(--cbx-rem, 1rem)) 0;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xxs);
+}
+
+/* ---- Images waiting to be sent, and in a sent message ---------------------------------------- */
+
 .cb-assistant .cb-assistant-attachments {
-	list-style:none;
-	margin:0 0 8px;
-	padding:0;
 	display:flex;
 	flex-wrap:wrap;
-	gap:6px;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	padding:0;
+	list-style:none;
+}
+
+.cb-assistant .cb-assistant-attachments[hidden] {
+	display:none;
 }
 
 .cb-assistant-attachment {
-	display:flex;
+	display:inline-flex;
 	align-items:center;
-	gap:6px;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
 	max-width:100%;
-	padding:3px 3px 3px 3px;
+	padding:calc(0.1875 * var(--cbx-rem, 1rem)) calc(0.25 * var(--cbx-rem, 1rem)) calc(0.1875 * var(--cbx-rem, 1rem)) calc(0.1875 * var(--cbx-rem, 1rem));
 	border:1px solid var(--cb-border);
 	border-radius:var(--cbaa-radius-sm);
 	background:var(--cb-surface-2);
-	color:var(--cb-text);
-	font-size:var(--cbaa-fs-sm);
+	font-size:var(--cbaa-fs-xs);
 }
 
 .cb-assistant-attachment-thumb {
-	flex:0 0 auto;
-	width:32px;
-	height:32px;
-	border-radius:4px;
-	object-fit:cover;
 	display:inline-flex;
 	align-items:center;
 	justify-content:center;
-	background:var(--cb-surface-3);
+	width:calc(1.75 * var(--cbx-rem, 1rem));
+	height:calc(1.75 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.25 * var(--cbx-rem, 1rem));
+	object-fit:cover;
 	color:var(--cb-text-muted);
 }
 
@@ -704,45 +1659,35 @@
 }
 
 .cb-assistant-attachment-name {
-	min-width:0;
-	max-width:calc(12 * var(--cbx-rem, 1rem));
 	overflow:hidden;
+	max-width:calc(10 * var(--cbx-rem, 1rem));
 	text-overflow:ellipsis;
 	white-space:nowrap;
 }
 
 .cb-assistant-attachments .cb-assistant-attachment-remove {
-	flex:0 0 auto;
 	display:inline-flex;
-	align-items:center;
-	justify-content:center;
-	width:22px;
-	height:22px;
-	padding:0;
+	padding:calc(0.125 * var(--cbx-rem, 1rem));
+	border:0;
 	background:transparent;
 	color:var(--cb-text-muted);
-	border:none;
-	border-radius:50%;
 	cursor:pointer;
 }
 
-.cb-assistant-attachments .cb-assistant-attachment-remove:hover {
-	color:var(--cb-text-strong);
-	background:var(--cb-surface-3);
+.cb-assistant-attachments .cb-assistant-attachment-remove .cb-assistant-icon {
+	width:var(--cbaa-fs-xs);
+	height:var(--cbaa-fs-xs);
 }
-
-/* ---- Images in a sent message ---------------------------------------------------------------- */
 
 .cb-assistant .cb-assistant-message-images {
-	list-style:none;
-	margin:6px 0 0;
-	padding:0;
 	display:flex;
 	flex-direction:column;
-	gap:3px;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	margin:calc(0.375 * var(--cbx-rem, 1rem)) 0 0;
+	padding:0;
+	list-style:none;
 }
 
-/* An image sent with no words is the whole message - no gap above it. */
 .cb-assistant .cb-assistant-bubble > .cb-assistant-message-images:first-child {
 	margin-top:0;
 }
@@ -750,155 +1695,103 @@
 .cb-assistant-message-image {
 	display:flex;
 	align-items:center;
-	gap:6px;
-	font-size:var(--cbaa-fs-sm);
-	min-width:0;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-message-image-icon {
+	display:inline-flex;
 }
 
 .cb-assistant-message-image-name {
-	min-width:0;
 	overflow:hidden;
 	text-overflow:ellipsis;
 	white-space:nowrap;
 }
 
 .cb-assistant-message-image-size {
-	flex:0 0 auto;
 	opacity:0.75;
-	font-size:var(--cbaa-fs-xs);
-}
-
-.cb-assistant-composer-box .cb-assistant-send:hover:not(:disabled) {
-	background:var(--cb-primary-hover);
-	border-color:var(--cb-primary-hover-border);
-}
-
-.cb-assistant-composer-box .cb-assistant-send:disabled {
-	opacity:0.45;
-	cursor:default;
-}
-
-.cb-assistant-composer-box .cb-assistant-send:focus-visible,
-.cb-assistant-toggle:focus-visible {
-	outline:2px solid var(--cb-input-focus-border);
-	outline-offset:2px;
+	white-space:nowrap;
 }
 
 /* ---- The conversations list ------------------------------------------------------------------ */
 
-/* IN PLACE OF the transcript, not over it and not beside it. The panel is 460px wide, so a split
-   would leave two half-usable columns - and taking the transcript's place in the window's flex
-   column means no absolute positioning and no guessing at the header's height. (The window itself is
-   position:fixed; giving it a positioning context would have unpinned the whole panel.)
-
-   min-height:0 is what lets the list inside it scroll: a flex item's automatic minimum size is its
-   content, so without this the list grows the window instead of scrolling. */
 .cb-assistant-history-panel {
-	flex:1 1 auto;
-	min-height:0;
+	position:absolute;
+	inset:0;
+	z-index:2;
 	display:flex;
 	flex-direction:column;
-	background:var(--cb-body-bg);
+	background:var(--cb-surface);
+	overflow-y:auto;
 }
 
-.cb-assistant-history-open .cb-assistant-transcript,
+.cb-assistant-history-panel[hidden] {
+	display:none;
+}
+
 .cb-assistant-history-open .cb-assistant-composer {
 	display:none;
 }
 
-.cb-assistant-history-head {
-	flex:0 0 auto;
-	padding:8px 10px;
-	border-bottom:1px solid var(--cb-border-subtle);
-	background:var(--cb-surface-2);
-}
-
-/* Scoped past `.cb-content input[type=search]`, which the namespaced Bootstrap styles. */
 .cb-assistant-history-search {
 	position:relative;
-	margin-top:8px;
+	margin:calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
 }
 
-.cb-assistant-history-search .fa {
+.cb-assistant-history-search .cb-assistant-icon {
 	position:absolute;
-	left:10px;
 	top:50%;
+	left:calc(0.625 * var(--cbx-rem, 1rem));
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
 	transform:translateY(-50%);
-	color:var(--cb-text-faint);
-	font-size:var(--cbaa-fs-sm);
-	pointer-events:none;
+	color:var(--cb-text-muted);
 }
 
 .cb-assistant-history-search input.cb-assistant-history-query {
 	width:100%;
-	margin:0;
-	padding:6px 10px 6px 30px;
-	background:var(--cb-input-bg);
-	color:var(--cb-input-text);
+	min-height:calc(2.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem)) calc(0.375 * var(--cbx-rem, 1rem)) calc(2 * var(--cbx-rem, 1rem));
 	border:1px solid var(--cb-input-border);
 	border-radius:var(--cbaa-radius-sm);
+	background:var(--cb-input-bg);
+	color:var(--cb-input-text, var(--cb-text));
 	font-size:var(--cbaa-fs-sm);
-	line-height:1.4;
 }
 
 .cb-assistant-history-search input.cb-assistant-history-query:focus {
+	border-color:var(--cbaa-ai);
 	outline:none;
-	border-color:var(--cb-input-focus-border);
-	box-shadow:0 0 0 2px color-mix(in srgb, var(--cb-input-focus-border) 25%, transparent);
 }
 
-.cb-assistant-history-back {
-	display:inline-flex;
-	align-items:center;
-	gap:6px;
-	background:transparent;
-	border:none;
-	padding:2px 4px;
-	color:var(--cb-link);
-	font-size:var(--cbaa-fs-sm);
-	cursor:pointer;
-}
-
-/* Two classes: `.cb-content ul` indents every list by 2rem and outranks one - the rows sat 32px in. */
 .cb-assistant .cb-assistant-history-list {
-	flex:1 1 auto;
-	overflow-y:auto;
-	overscroll-behavior:contain;
-	list-style:none;
 	margin:0;
-	padding:8px;
-	display:flex;
-	flex-direction:column;
-	gap:6px;
+	padding:0;
+	list-style:none;
 }
 
 .cb-assistant-history-row {
-	flex:0 0 auto;
+	position:relative;
 	display:flex;
-	align-items:stretch;
-	gap:4px;
-	border:1px solid var(--cb-border-subtle);
-	border-radius:var(--cbaa-radius-sm);
-	background:var(--cb-surface);
-	overflow:hidden;
+	align-items:center;
+	border-top:1px solid var(--cb-border);
 }
 
 .cb-assistant-history-row.cb-assistant-history-current {
-	border-color:var(--cb-brand);
+	background:var(--cbaa-ai-bg);
 }
 
 .cb-assistant-history-resume {
-	flex:1 1 auto;
 	display:flex;
 	flex-direction:column;
-	gap:2px;
-	align-items:flex-start;
-	text-align:left;
+	flex:1 1 auto;
+	min-width:0;
+	padding:calc(0.5625 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border:0;
 	background:transparent;
-	border:none;
-	padding:8px 10px;
 	color:var(--cb-text);
-	font-size:var(--cbaa-fs-sm);
+	text-align:left;
 	cursor:pointer;
 }
 
@@ -907,90 +1800,397 @@
 }
 
 .cb-assistant-history-opener {
-	line-height:1.35;
+	overflow:hidden;
+	font-size:var(--cbaa-fs-sm);
+	font-weight:600;
+	text-overflow:ellipsis;
+	white-space:nowrap;
 }
 
 .cb-assistant-history-meta {
+	color:var(--cb-text-muted);
 	font-size:var(--cbaa-fs-xs);
-	color:var(--cb-text-faint);
 }
 
 .cb-assistant-history-running .cb-assistant-history-meta {
-	color:var(--cb-brand);
+	color:var(--cbaa-ai);
 }
 
 .cb-assistant-history-delete {
-	flex:0 0 auto;
+	display:inline-flex;
+	margin-right:calc(0.5 * var(--cbx-rem, 1rem));
+	padding:calc(0.375 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:var(--cbaa-radius-sm);
 	background:transparent;
-	border:none;
-	padding:0 10px;
-	color:var(--cb-text-faint);
+	color:var(--cb-text-muted);
 	cursor:pointer;
 }
 
 .cb-assistant-history-delete:hover {
-	color:var(--cb-danger, #c0392b);
+	background:var(--cb-danger-bg);
+	color:var(--cb-danger-text, var(--cb-danger));
 }
 
-/* The second look. It replaces the row's controls rather than sitting under them, so there is one
-   thing to answer and no way to click Delete twice by reflex. */
+.cb-assistant-history-delete .cb-assistant-icon {
+	width:var(--cbaa-fs-sm);
+	height:var(--cbaa-fs-sm);
+}
+
 .cb-assistant-history-ask {
 	display:none;
-	flex:1 1 auto;
 	align-items:center;
-	gap:8px;
-	padding:8px 10px;
-	font-size:var(--cbaa-fs-sm);
-	color:var(--cb-text);
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	padding-right:calc(0.5 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-xs);
 }
 
-.cb-assistant-history-asking .cb-assistant-history-resume,
 .cb-assistant-history-asking .cb-assistant-history-delete {
 	display:none;
 }
 
 .cb-assistant-history-asking .cb-assistant-history-ask {
-	display:flex;
+	display:inline-flex;
 }
 
 .cb-assistant-history-ask button {
-	background:transparent;
-	border:1px solid var(--cb-border-strong);
-	border-radius:var(--cbaa-radius-sm);
-	padding:2px 10px;
-	font-size:var(--cbaa-fs-xs);
+	padding:calc(0.125 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:calc(0.25 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
 	color:var(--cb-text);
+	font-size:var(--cbaa-fs-xs);
 	cursor:pointer;
 }
 
-.cb-assistant-history-confirm {
-	margin-left:auto;
+.cb-assistant-history-ask .cb-assistant-history-confirm {
+	border-color:var(--cb-danger-text, var(--cb-danger));
+	color:var(--cb-danger-text, var(--cb-danger));
 }
 
-.cb-assistant-history-empty {
-	padding:14px 10px;
-	color:var(--cb-text-muted);
-	font-size:var(--cbaa-fs-sm);
-	text-align:center;
-}
-
+.cb-assistant-history-empty,
 .cb-assistant-history-note {
-	flex:0 0 auto;
 	margin:0;
-	padding:8px 12px;
-	border-top:1px solid var(--cb-border-subtle);
-	background:var(--cb-surface-2);
-	color:var(--cb-text-faint);
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	color:var(--cb-text-muted);
 	font-size:var(--cbaa-fs-xs);
 }
 
-/* ---- Small screens --------------------------------------------------------------------------- */
+/* ---- The draft preview ----------------------------------------------------------------------- */
 
-@media (max-width: 640px) {
+.cb-assistant-preview {
+	width:min(calc(40 * var(--cbx-rem, 1rem)), 94vw);
+	max-height:90vh;
+	padding:0;
+	border:1px solid var(--cb-border);
+	border-radius:var(--cbaa-radius);
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	box-shadow:0 calc(0.5 * var(--cbx-rem, 1rem)) calc(2 * var(--cbx-rem, 1rem)) var(--cbaa-shadow);
+}
 
-	.cb-assistant-window {
-		width:100vw;
-		max-width:100vw;
-	}
+.cb-assistant-preview[open] {
+	display:flex;
+	flex-direction:column;
+}
 
+.cb-assistant-preview::backdrop {
+	background:var(--cb-overlay, rgba(0, 0, 0, 0.5));
+}
+
+.cb-assistant-preview-head,
+.cb-assistant-preview-foot {
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:var(--cbaa-gap);
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+}
+
+.cb-assistant-preview-head {
+	border-bottom:1px solid var(--cb-border);
+}
+
+.cb-assistant-preview-foot {
+	justify-content:flex-end;
+	border-top:1px solid var(--cb-border);
+}
+
+.cb-assistant-preview-title {
+	margin:0;
+	font-size:var(--cbx-rem, 1rem);
+	font-weight:600;
+}
+
+.cb-assistant-preview-body {
+	flex:1 1 auto;
+	overflow-y:auto;
+	padding:var(--cbx-rem, 1rem);
+	background:var(--cb-surface-2);
+}
+
+.cb-assistant-preview-page {
+	padding:calc(1.5 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--cbaa-radius-sm);
+	background:var(--cb-surface);
+	font-size:var(--cbaa-fs-sm);
+}
+
+.cb-assistant-preview-heading {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-preview-sub {
+	margin:0 0 var(--cbx-rem, 1rem);
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+.cb-assistant-preview-section h4 {
+	margin:var(--cbx-rem, 1rem) 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:var(--cbaa-fs-body);
+	font-weight:600;
+}
+
+.cb-assistant-preview-sources {
+	display:inline-flex;
+	flex-wrap:wrap;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	vertical-align:baseline;
+}
+
+.cb-assistant-preview-note {
+	display:flex;
+	align-items:flex-start;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem) 0;
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xs);
+}
+
+/* ---- On the page: a part pointed at, proposals, the toolbar note ----------------------------- */
+
+.cb-assistant-pointed {
+	position:relative;
+	scroll-margin-top:calc(6 * var(--cbx-rem, 1rem));
+	outline:2px solid var(--cb-ai, #6941c6);
+	outline-offset:calc(0.25 * var(--cbx-rem, 1rem));
+	border-radius:var(--cbaa-radius-sm, 0.5rem);
+}
+
+.cb-assistant-pointed-label {
+	position:absolute;
+	top:calc(-1.375 * var(--cbx-rem, 1rem));
+	right:0;
+	z-index:2;
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	padding:0 calc(0.5 * var(--cbx-rem, 1rem));
+	border-radius:calc(0.625 * var(--cbx-rem, 1rem));
+	background:var(--cb-ai, #6941c6);
+	color:var(--cb-ai-contrast, #ffffff);
+	font-size:calc(0.6875 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	line-height:calc(1.25 * var(--cbx-rem, 1rem));
+	white-space:nowrap;
+}
+
+.cb-assistant-pointed-label .cb-assistant-icon,
+.cb-assistant-proposal-head .cb-assistant-icon {
+	width:calc(0.75 * var(--cbx-rem, 1rem));
+	height:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-proposal {
+	padding:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+	border:2px solid var(--cb-ai, #6941c6);
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-ai-bg, #f5f1ff);
+}
+
+.cb-assistant-proposal-is-accepted {
+	border-color:var(--cb-success, #5cb85c);
+	background:var(--cb-success-bg, #dff0d8);
+}
+
+.cb-assistant-proposal-head {
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	flex-wrap:wrap;
+	gap:calc(0.375 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-proposal-state {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight:600;
+}
+
+.cb-assistant-proposal-proposed {
+	color:var(--cb-ai, #6941c6);
+}
+
+.cb-assistant-proposal-accepted {
+	display:none;
+	color:var(--cb-success-text, #1e6b34);
+}
+
+.cb-assistant-proposal-is-accepted .cb-assistant-proposal-proposed,
+.cb-assistant-proposal-is-accepted .cb-assistant-proposal-accept {
+	display:none;
+}
+
+.cb-assistant-proposal-is-accepted .cb-assistant-proposal-accepted {
+	display:inline-flex;
+}
+
+.cb-assistant-proposal-buttons {
+	display:inline-flex;
+	gap:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-proposal-was {
+	margin:calc(0.25 * var(--cbx-rem, 1rem)) 0 0;
+	color:var(--cb-text-muted);
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+/* The buttons on the page take the panel's look without the panel's scope */
+.cb-assistant-proposal-head .cb-assistant-btn,
+.cb-assistant-legal-banner .cb-assistant-btn {
+	--cbaa-radius-sm: calc(0.375 * var(--cbx-rem, 1rem));
+	--cbaa-fs-xs: calc(0.75 * var(--cbx-rem, 1rem));
+	--cbaa-fs-sm: calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-pending {
+	align-self:center;
+	margin-right:calc(0.75 * var(--cbx-rem, 1rem));
+	color:var(--cb-ai, #6941c6);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-pending-accepted {
+	color:var(--cb-warning-text, #7a4a00);
+}
+
+.cb-assistant-legal-banner {
+	margin-bottom:calc(0.75 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-ai-border, #d9cdfa);
+	border-radius:calc(0.5 * var(--cbx-rem, 1rem));
+	background:var(--cb-ai-bg, #f5f1ff);
+	font-size:calc(0.8125 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-legal-banner p {
+	margin:0;
+}
+
+.cb-assistant-legal-banner .cb-assistant-card-actions {
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+/* ---- Tables in answers ----------------------------------------------------------------------- */
+
+.cb-model-table {
+	width:100%;
+	margin:0 0 calc(0.5 * var(--cbx-rem, 1rem));
+	border-collapse:collapse;
+	font-size:var(--cbaa-fs-xs, 0.75rem);
+}
+
+.cb-model-table th,
+.cb-model-table td {
+	padding:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.375 * var(--cbx-rem, 1rem));
+	border-bottom:1px solid var(--cb-border);
+	text-align:left;
+	vertical-align:top;
+}
+
+
+/* ---- Against the namespaced Bootstrap reboot -------------------------------------------------
+ * The admin loads Bootstrap's reboot scoped to .cb-content (bootstrap-namespaced.css): ".cb-content button" squares
+ * every button, ".cb-content h2" makes a heading 2rem, ".cb-content kbd" paints a black key. Those rules have one class
+ * and one element, so they beat a single-class rule of the panel. The panel takes its own back at the same weight,
+ * later in the cascade; a button's own radius is the --cbaa-button-radius it sets (a store can set it too).
+ */
+:is(.cb-assistant, .cb-assistant-proposal-head, .cb-assistant-legal-banner, .cb-assistant-pending, .cb-assistant-preview) button {
+	border-radius:var(--cbaa-button-radius, var(--cbaa-radius-sm));
+}
+
+.cb-assistant-toggle,
+.cb-assistant-latest,
+.cb-assistant-steps-summary {
+	--cbaa-button-radius:calc(62.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-assistant-send,
+.cb-assistant-stop-compose,
+.cb-assistant-context-remove,
+.cb-assistant-attachment-remove {
+	--cbaa-button-radius:50%;
+}
+
+.cb-assistant-link,
+.cb-assistant-step-link {
+	--cbaa-button-radius:0;
+}
+
+:is(.cb-assistant, .cb-assistant-preview) :is(h2, h3).cb-assistant-intro-title,
+:is(.cb-assistant, .cb-assistant-preview) :is(h2, h3).cb-assistant-preview-title {
+	margin:0 0 calc(0.375 * var(--cbx-rem, 1rem));
+	font-size:calc(1.0625 * var(--cbx-rem, 1rem));   /* 17px, as on the boards */
+	font-weight:600;
+	line-height:1.3;
+}
+
+:is(.cb-assistant, .cb-assistant-preview) :is(h2, h3).cb-assistant-preview-heading {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+	font-size:calc(1.125 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	line-height:1.4;
+}
+
+.cb-assistant kbd.cb-assistant-kbd {
+	padding:0 calc(0.3125 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	background:var(--cb-surface-2);
+	color:var(--cb-text-muted);
+	font-size:var(--cbaa-fs-xxs);
+	box-shadow:none;
+}
+
+.cb-assistant-intro[hidden] {
+	display:none;
+}
+
+/* The builder sheet's grip and its folded line (builder.css shows them on a tablet or phone) */
+.cb-assistant-grip,
+.cb-assistant-peek-now {
+	display:none;
+}
+
+/* The panel's links. Bootstrap's scoped reboot (.cb-content a: colour and underline, two parts) outranked their one-class
+   rules, in the back office and in the builder alike: "Show me" took the host's link colour, dark on the dark panel. */
+.cb-assistant a:is(.cb-assistant-change-show, .cb-assistant-step-link, .cb-assistant-connect-console, .cb-assistant-link) {
+	color:var(--cb-link);
+	text-decoration:none;
+}
+
+.cb-assistant a:is(.cb-assistant-change-show, .cb-assistant-step-link, .cb-assistant-connect-console, .cb-assistant-link):hover {
+	color:var(--cb-link-hover, var(--cb-link));
+}
+
+/* "Best effort" under an answer: Bootstrap's scoped reboot (.cb-content p, two parts) zeroed its top margin */
+.cb-assistant p.cb-assistant-meta {
+	margin:var(--cbx-rem, 1rem) 0 0;
 }

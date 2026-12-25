@@ -28,6 +28,8 @@ own note, served to store tokens - are taken off every quote payload
 | Piece | Where | Does |
 |---|---|---|
 | The events | `classes/ConfigboxWebhookEvents.php` | ONE table of event keys with group, resource type, label and description (`getEvents()`), the renamed keys (`getRenamedKeys()`), and `emit()` - which reads the resource through `ConfigboxApiRepresentation` and dispatches. The form's checkboxes, the property's validation, the API's vocabulary, the OpenAPI `webhooks` section and this doc read it. |
+| The event docs | `classes/ConfigboxWebhookEventDocs.php` | What the generated reference says per event beyond the catalogue's line: when it fires and when not, what it is good for, its `changes` and `context` keys, related events, and the made-up record of the examples. Change it with the emit site it describes and regenerate (`configbox:docs:reference`); an event without an entry is reported by the generator. |
+| A store's own events | observer `onConfigboxGetWebhookEvents(array &$events)` | Adds events to `getEvents()` (marked `origin` customization; `getStockEvents()` is the component's own). Fired with `emit()`. See [events and observers](../customization/com_configbox_events_and_observers.md#webhook-events). |
 | The resources | `classes/ConfigboxApiRepresentation.php`, `classes/ConfigboxApiResourceSchemas.php` | One serializer and one JSON Schema per resource; shared with the REST API and (Stage 2) the back-office tools. |
 | The observer | `observers/Webhooks.php` | Translates the Kenedo events of the classic checkout (`onConfigBoxSetStatus`, `onCbxOrderPaid`, `onCbxPaymentStateChanged`, `onCustomerRegistration`) and product saves/deletes into `emit()`s. Never throws. |
 | The emitters | the Commerce services | `commerce2quote`, `commerce2mandate`, `commerce2convert`, `commerce2paymentservice`, `commerce2partner`, `commerce2customerarea`, `commerce2company`, `commerce2territory`, `agentaccess`, `invitation`, `bompush`, `ConfigboxPartSyncHelper`, and the `store()` of the quote, sales-order and company models - each emits where the state change is written, so the admin, the storefront, the partner area, the API and the agents all fire the same event. |
@@ -74,7 +76,7 @@ Grouped as the admin form shows them. Resource = the `resourceType` and what `re
 | `quote.deal_won` | quote | the deal was marked won, or the quote became an order (3.8.250) | `changes['deal.status']` |
 | `quote.deal_lost` | quote | the deal was closed as lost (3.8.250) | `changes['deal.status']`, `['deal.lostReason']` |
 | `quote.deal_updated` | quote | the expected close date or probability changed, or the deal was reopened (3.8.250) | the changed `deal.*` fields |
-| `order.created` | order | a quote became an order (Commerce) | `context.quoteId`; materials with *include materials* |
+| `order.created` | order | an order was made (Commerce), once per order: from the cart (paid online: when promoted), from a quote - `ConfigboxWebhookEvents::orderCreated()` | `context.quoteId` (`null` from the cart); materials with *include materials* |
 | `order.status_changed` | order | confirmed, shipped, completed, cancelled | `changes.status` |
 | `order.paid` | order | the provider reported it, or somebody marked it paid | `changes.paid` |
 | `payment.status_changed` | payment | a payment attempt started, was paid, failed or was cancelled | `changes.status` |

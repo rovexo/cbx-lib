@@ -227,7 +227,7 @@ class ConfigboxAssignmentsHelper {
 
 		if (!self::isRemembered('page_to_product', $pageId)) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = ".$pageId." AND `published` = '1'");
+			$db->setQuery("SELECT `product_id` FROM `#__configbox_pages` AS p WHERE p.`id` = ".$pageId." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p'));
 			$productId = $db->loadResult();
 			self::$memo['page_to_product'][$pageId] = ($productId === null || $productId === '') ? null : (int) $productId;
 		}
@@ -249,7 +249,7 @@ class ConfigboxAssignmentsHelper {
 		if (!self::isRemembered('product_to_page', $productId)) {
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".$productId." AND `published` = '1' ORDER BY `ordering` ASC");
+			$db->setQuery("SELECT `id` FROM `#__configbox_pages` AS p WHERE p.`product_id` = ".$productId." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p')." ORDER BY p.`ordering` ASC");
 
 			$ids = array();
 
@@ -453,7 +453,7 @@ class ConfigboxAssignmentsHelper {
 			FROM `#__configbox_xref_list_product` AS x
 			INNER JOIN `#__configbox_lists` AS l ON l.`id` = x.`list_id`
 			INNER JOIN `#__configbox_products` AS p ON p.`id` = x.`product_id`
-			WHERE x.`list_id` = ".$listId." AND p.`published` = '1' AND l.`published` = '1'
+			WHERE x.`list_id` = ".$listId." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product-list', 'l').ConfigboxBuilderWorkingCopy::sqlNotReplaced('p')."
 			ORDER BY x.`ordering` ASC");
 		}
 
@@ -477,7 +477,7 @@ class ConfigboxAssignmentsHelper {
 			FROM `#__configbox_xref_list_product` AS x
 			INNER JOIN `#__configbox_lists` AS l ON l.`id` = x.`list_id`
 			INNER JOIN `#__configbox_products` AS p ON p.`id` = x.`product_id`
-			WHERE x.`product_id` = ".$productId." AND p.`published` = '1' AND l.`published` = '1'
+			WHERE x.`product_id` = ".$productId." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product-list', 'l')."
 			ORDER BY x.`ordering` ASC");
 		}
 
@@ -685,7 +685,7 @@ class ConfigboxAssignmentsHelper {
 		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
 		INNER JOIN `#__configbox_products` AS prod ON prod.`id` = p.`product_id`
 		WHERE p.`product_id` = ".$productId."
-		AND q.`published` = '1' AND p.`published` = '1' AND prod.`published` = '1'
+		AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'prod')."
 		ORDER BY p.`ordering` ASC, q.`ordering` ASC");
 
 		$questions = array();
@@ -735,7 +735,7 @@ class ConfigboxAssignmentsHelper {
 		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
 		INNER JOIN `#__configbox_products` AS prod ON prod.`id` = p.`product_id`
 		WHERE q.`id` = ".$questionId."
-		AND q.`published` = '1' AND p.`published` = '1' AND prod.`published` = '1'");
+		AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'prod')."");
 
 		$productId = $db->loadResult();
 
@@ -772,7 +772,7 @@ class ConfigboxAssignmentsHelper {
 		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
 		INNER JOIN `#__configbox_products` AS prod ON prod.`id` = p.`product_id`
 		WHERE p.`product_id` = ".$productId."
-		AND a.`published` = '1' AND q.`published` = '1' AND p.`published` = '1' AND prod.`published` = '1'
+		AND ".ConfigboxDraftVisibility::sqlVisible('answer', 'a')." AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'prod')."
 		ORDER BY a.`ordering` ASC");
 
 		foreach ((array) $db->loadAssocList() as $row) {
@@ -823,7 +823,7 @@ class ConfigboxAssignmentsHelper {
 		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
 		INNER JOIN `#__configbox_products` AS prod ON prod.`id` = p.`product_id`
 		WHERE a.`id` = ".$answerId."
-		AND a.`published` = '1' AND q.`published` = '1' AND p.`published` = '1' AND prod.`published` = '1'");
+		AND ".ConfigboxDraftVisibility::sqlVisible('answer', 'a')." AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q')." AND ".ConfigboxDraftVisibility::sqlVisible('page', 'p')." AND ".ConfigboxDraftVisibility::sqlVisible('product', 'prod')."");
 
 		$productId = $db->loadResult();
 

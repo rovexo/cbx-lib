@@ -10,6 +10,14 @@ description: Companies that sell for you - account requests, approval, employees
 
 > **Add-on:** Sales partners are part of the add-on **Sales partner portal**. Without it their screens are hidden and their data is kept. See [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 
+:::note CBX 4.0 looks a bit different
+This guide shows CBX 4.1. CBX 4.0 does the same, but each account request is a card with everything
+open, not a line you click. For a new company, press **Create company and approve** there: the company is
+created from the request at once, and you complete it in its record afterwards. The company form that opens
+while you approve comes with 4.1.
+
+:::
+
 **What this does** — A sales partner is a company that sells your products to customers of its
 own. Its employees sign in to your shop, keep their customers there, and raise quotes and orders
 for them; you see everything, and the company earns a commission. This article covers the whole
@@ -32,7 +40,7 @@ The store-wide choices about sales partners are a section of the **Settings** sc
    shows its other settings. From then on the **Settings** button on the **Companies** screen
    takes you there too.
 
-   ![The Sales partners section of Settings](./img/sales-partner-settings.jpeg)
+   ![The Sales partners section of Settings](./img/sales-partner-settings.webp)
 
 3. Go through the other settings of the section:
 
@@ -69,26 +77,22 @@ The store-wide choices about sales partners are a section of the **Settings** sc
    approvals**), the **Account requests**
    card on the **Dashboard**, and the number next to **Commerce › Account requests** in the menu.
 
-   ![The Account requests card on the Dashboard](./img/dashboard-account-requests.jpeg)
+   ![The Account requests card on the Dashboard](./img/dashboard-account-requests.webp)
 
-3. Open **Commerce › Account requests**. Each request is a card with the person, when they
-   asked, and what they say about their company. When the company name sounds like one of your
-   sales partners, the card names it - **Choose it** selects that company for you.
+3. Open **Commerce › Account requests**. Each request is one line with the person, their company and how long ago they
+   asked. Click it to see what they told you.
 
-   ![A request on the Account requests screen](./img/account-request.jpeg)
+   ![A request on the Account requests screen](./img/account-request.webp)
 
-4. Decide:
-   - **Approve** for one of your companies: pick it under **Approve as an employee of** (type to
-     search) and press **Approve**.
-   - **Create company and approve**: when it is not one of your companies yet. The company is
-     added as a sales partner with the name, address and VAT ID from the request, and the person
-     is put in it. You can name its **Regional sales manager** right away or **Choose later**.
-     The new company's record opens so you can complete it - partner code, prices, commission,
-     territories.
-   - **Decline**.
+4. Say which sales partner it is for, and decide:
+   - One of your companies: the one that sounds like theirs is offered first. Otherwise choose **Another of your sales
+     partners** and type its name. Press **Approve**.
+   - **A new company**, then **Create the company and approve**: the whole company form opens, filled in with the name,
+     address and VAT ID from the request. Complete it - partner code, prices, commission, territories, **Regional sales
+     manager** - and confirm. The company is added as a sales partner and the person is put in it.
+   - **Decline**: you can tell them why, then press **Decline the request**.
 
-   Whatever you choose, a **Message to the person** is optional and is shown to them with your
-   decision.
+   **Add a message** sends a few words along with an approval.
 
    The same request can also be decided on your website's **Approvals** page - whoever decides
    first decides. See [Decide approvals](decide-approvals.md).
@@ -105,11 +109,11 @@ active sales partners have no regional sales manager. Press **Filters** to narro
 type, by status or by **Regional sales manager** - choose a manager to see their companies, or
 **Without a regional sales manager** to see the sales partners nobody looks after yet.
 
-![The Companies list](./img/companies-list.jpeg)
+![The Companies list](./img/companies-list.webp)
 
 Click a company name to open the company:
 
-![A sales partner's record: the summary card above the form](./img/company-record.jpeg)
+![A sales partner's record: the summary card above the form](./img/company-record.webp)
 
 **The card at the top** sums the company up and is where you do the things that are not form
 fields. Nothing on it needs the **Save** button:
@@ -198,7 +202,7 @@ area, and the card says so.
 2. Search by name, e-mail address, company or city. The list holds the registered shop accounts,
    the newest first.
 
-   ![Adding a user account to a company](./img/company-add-user-account.jpeg)
+   ![Adding a user account to a company](./img/company-add-user-account.webp)
 
 3. Press **Add** on the person. Somebody who signs in for another company is marked so; **Move
    here** takes them out of that company and adds them to this one - a person belongs to one
@@ -298,7 +302,7 @@ or single states and provinces, in the **Sales territories** section of its reco
 world map, one colour per partner; ground that two partners share is striped. From the eleventh partner on,
 partners share a neutral grey - point at one in the list under the map to see its territory:
 
-![The Sales territories map](./img/sales-territories-map.jpeg)
+![The Sales territories map](./img/sales-territories-map.webp)
 
 - **Show** — **Territories**, **Through partners**, **Own sales** or **Trend**.
 - **Select by** — **Country**, **State** or **Partner territory**.

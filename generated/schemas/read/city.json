@@ -49,14 +49,14 @@
             "x-configbox-storage": "derived"
         },
         "joinedby_county_id_to_counties_joinedby_state_id_to_states_country_id": {
-            "description": "Column carried onto the record by the `county_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "description": "Column carried onto the record by the `county_id` property's join. Read-only, an integer like on the joined record's own read, and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
-                "string",
+                "integer",
                 "null"
             ],
             "x-configbox-derived-from": "county_id",
-            "x-configbox-logical-type": "string",
+            "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "join",
             "x-configbox-storage": "derived"
         },
@@ -97,14 +97,14 @@
             "x-configbox-storage": "derived"
         },
         "joinedby_county_id_to_counties_state_id": {
-            "description": "Column carried onto the record by the `county_id` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "description": "Column carried onto the record by the `county_id` property's join. Read-only, an integer like on the joined record's own read, and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
-                "string",
+                "integer",
                 "null"
             ],
             "x-configbox-derived-from": "county_id",
-            "x-configbox-logical-type": "string",
+            "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "join",
             "x-configbox-storage": "derived"
         },
@@ -172,6 +172,42 @@
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "published"
         },
+        "tax2_compound_tcr_1": {
+            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "tax_class_rates",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "taxclassrates",
+            "x-configbox-storage": "derived"
+        },
+        "tax2_name_tcr_1": {
+            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "tax_class_rates",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "taxclassrates",
+            "x-configbox-storage": "derived"
+        },
+        "tax2_rate_tcr_1": {
+            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "tax_class_rates",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "taxclassrates",
+            "x-configbox-storage": "derived"
+        },
         "tax_code_tcr_1": {
             "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
             "readOnly": true,
@@ -184,7 +220,7 @@
             "x-configbox-property-type": "taxclassrates",
             "x-configbox-storage": "derived"
         },
-        "tax_code_tcr_2": {
+        "tax_name_tcr_1": {
             "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
@@ -197,18 +233,6 @@
             "x-configbox-storage": "derived"
         },
         "tax_rate_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax_rate_tcr_2": {
             "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
             "readOnly": true,
             "type": [
@@ -239,10 +263,12 @@
         "joinedby_county_id_to_counties_state_id_display_value",
         "ordering",
         "published",
+        "tax2_compound_tcr_1",
+        "tax2_name_tcr_1",
+        "tax2_rate_tcr_1",
         "tax_code_tcr_1",
-        "tax_code_tcr_2",
-        "tax_rate_tcr_1",
-        "tax_rate_tcr_2"
+        "tax_name_tcr_1",
+        "tax_rate_tcr_1"
     ],
     "title": "city",
     "type": "object",

@@ -21,7 +21,7 @@ takes care of itself".
 
 1. Go to **Notifications** and open a template (or **Add** one):
 
-   ![A notification template](./img/notification-edit.jpeg)
+   ![A notification template](./img/notification-edit.webp)
 
 2. The **General** section:
    - **Name** — back-office label ("Payment Confirmation").

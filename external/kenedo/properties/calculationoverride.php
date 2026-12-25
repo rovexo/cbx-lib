@@ -155,6 +155,36 @@ class KenedoPropertyCalculationOverride extends KenedoProperty {
 
 	}
 
+	/**
+	 * The product of the question or answer being edited, read from the tables: the calculations offered are that
+	 * product's, also while the product, page, question or answer is not published (ConfigboxAssignmentsHelper would
+	 * know none of them then, and the picker offered the calculations of every product instead).
+	 *
+	 * @param object $data The record of the form
+	 * @return int 0 for a record not on a page yet
+	 */
+	protected function getProductIdOfRecord($data) {
+
+		$db = KenedoPlatform::getDb();
+
+		if (!empty($data->question_id)) {
+			$db->setPreparedQuery("
+				SELECT p.`product_id`
+				FROM `#__configbox_questions` AS q
+				INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+				WHERE q.`id` = :id", array('id' => (int) $data->question_id));
+			return (int) $db->loadResult();
+		}
+
+		if (!empty($data->page_id)) {
+			$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id", array('id' => (int) $data->page_id));
+			return (int) $db->loadResult();
+		}
+
+		return 0;
+
+	}
+
 	protected function getCalculations($productId = NULL) {
 
 		// If we got a product ID, we load only that product's calculations. Here we prepare the filter instruction

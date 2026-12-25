@@ -1,5 +1,13 @@
 # Customization code migration to CBX 4
 
+> **Upgrading from CBX 3 to CBX 4 keeps your entire catalogue.** Products, pages, questions, answers, rules,
+> calculations, prices, pictures and translations are all migrated automatically during the update. You do not rebuild
+> anything. Customers, carts and orders stay, too.
+>
+> Not carried over: the settings of the ShapeDiver 3D viewer, which CBX 4 no longer has, and entries of the old
+> **Options** list that no question used. Custom code of your own is a
+> separate matter: it needs the guides on this page.
+
 **Task-oriented guides for realigning existing site customizations** (`data/customization/`) to the
 breaking changes introduced in CBX 4.
 
@@ -47,9 +55,8 @@ is the running record of those breaks and the concrete before → after fixes fo
 
 **Before the upgrade (read before touching production)**
 - **[pre-upgrade-checklist.md](pre-upgrade-checklist.md)** — the pre-flight for a customized site. Core
-  update scripts run **before** customization ones, so some fixes can only ship on the *old* core: keys
-  held by stock columns a site retyped (update 3.6.5 freezes on them), orphaned option strings (update
-  3.5.3 lets them shadow the right answer titles — **unrecoverable afterwards**), plus what no code grep
+  update scripts run **before** customization ones, so some fixes can only ship on the *old* core: your
+  own foreign keys on the retiring tables (update 3.5.3 freezes on them, by design), plus what no code grep
   sees: forgotten local core patches, SQL views/triggers, SQL stored as data, lax-`sql_mode` SQL,
   file-sync deployments. Ends with the pre-/post-upgrade script skeletons and how to *prove* nothing
   was lost (document diff, status-code baseline, headless admin renders).

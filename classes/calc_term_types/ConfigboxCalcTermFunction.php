@@ -5,7 +5,7 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 
 	function containsQuestionId($termData, $questionId) {
 
-		if (count($termData['parameters']) == 0) {
+		if (empty($termData['parameters'])) {
 			return false;
 		}
 
@@ -20,6 +20,11 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 	}
 
 	function getCopiedTermData($termData, $copyIds) {
+
+		// A function without parameters ("Today") has nothing to copy
+		if (empty($termData['parameters'])) {
+			return $termData;
+		}
 
 		$termData['parameters'] = ConfigboxCalculation::getTermsCopy($termData['parameters'], $copyIds);
 
@@ -43,7 +48,7 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 
 		// Eval all parameters (if any) to have parameters for the function call
 		$parameters = array();
-		if ($termData['parameters']) {
+		if (!empty($termData['parameters'])) {
 			foreach ($termData['parameters'] as $key=>$parameterData) {
 				if (!empty($parameterData)) {
 
@@ -83,6 +88,31 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 
 	}
 
+	/**
+	 * @inheritDoc A function says so in its declaration: 'returnsDate' => true, or 'parameters' for one that returns one of
+	 * its parameters (the lowest value of two dates is a date).
+	 */
+	function returnsDate($termData) {
+
+		$functions = $this->getAllowedFunctions();
+		$returnsDate = $functions[$termData['name'] ?? '']['returnsDate'] ?? false;
+
+		if ($returnsDate !== 'parameters') {
+			return (bool) $returnsDate;
+		}
+
+		$parameters = array_filter($termData['parameters'] ?? array());
+
+		foreach ($parameters as $terms) {
+			if (ConfigboxDatesHelper::isDateFormula($terms) === false) {
+				return false;
+			}
+		}
+
+		return (count($parameters) !== 0);
+
+	}
+
 	function getTermsPanelHtml($calculationId, $productId) {
 
 		$functions = $this->getAllowedFunctions();
@@ -114,12 +144,14 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 	function getTermHtml($termData, $forEditing = true) {
 
 		$function = $this->getFunction($termData['name']);
+		$hasParameters = (!empty($function['parametersRequired']) || !empty($function['parametersOptional']));
 		$i = 0;
 		ob_start();
 		?>
 
 		<span class="item term function" data-type="function" data-name="<?php echo hsc($termData['name']);?>">
 			<span class="cb-calc-function-name"><?php echo hsc($function['title']);?></span>
+			<?php if ($hasParameters) { ?>
 			(
 			<span class="parameters cb-calc-parameters-required">
 				<?php if (!empty($function['parametersRequired'])) { ?>
@@ -147,6 +179,7 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 				<?php } ?>
 			</span>
 			)
+			<?php } ?>
 		</span>
 
 		<?php
@@ -210,6 +243,7 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 			),
 			'min' => array(
 				'title'=>KText::_('Lowest Value'),
+				'returnsDate'=>'parameters',
 				'parametersRequired'=>2,
 				'parametersOptional'=>2,
 				'parameterNames'=>array(
@@ -227,6 +261,7 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 			),
 			'max' => array(
 				'title'=>KText::_('Highest Value'),
+				'returnsDate'=>'parameters',
 				'parametersRequired'=>2,
 				'parametersOptional'=>2,
 				'parameterNames'=>array(
@@ -241,6 +276,42 @@ class ConfigboxCalcTermFunction extends ConfigboxCalcTerm {
 					false,
 					false,
 				),
+			),
+			// Dates are timestamps in a formula, 0 is "no date" - see ConfigboxDatesHelper
+			'ConfigboxDatesHelper::daysBetween' => array(
+				'title'=>KText::_('Days between'),
+				'parametersRequired'=>2,
+				'parametersOptional'=>0,
+				'parameterNames'=>array(
+					KText::_('From date'),
+					KText::_('To date'),
+				),
+				'parametersAllowNonNumeric'=>array(
+					false,
+					false,
+				),
+			),
+			'ConfigboxDatesHelper::plusDays' => array(
+				'title'=>KText::_('Date plus days'),
+				'returnsDate'=>true,
+				'parametersRequired'=>2,
+				'parametersOptional'=>0,
+				'parameterNames'=>array(
+					KText::_('Date'),
+					KText::_('Number of days'),
+				),
+				'parametersAllowNonNumeric'=>array(
+					false,
+					false,
+				),
+			),
+			'ConfigboxDatesHelper::today' => array(
+				'title'=>KText::_('Today'),
+				'returnsDate'=>true,
+				'parametersRequired'=>0,
+				'parametersOptional'=>0,
+				'parameterNames'=>array(),
+				'parametersAllowNonNumeric'=>array(),
 			),
 		);
 

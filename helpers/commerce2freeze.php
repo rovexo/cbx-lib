@@ -43,6 +43,11 @@ class Commerce2FreezeService {
 	 *     buyerNote:           string|null,
 	 *     provisional:         bool    (orders only) an order paid online that waits for the money: hidden, a
 	 *                                  placeholder number, the cart left open (ConfigboxCommerce2Provisional),
+	 *     buyer:               object|null  "I'm buying as" (ConfigboxBuyerType::resolve()) - frozen on the document as
+	 *                                  buyer_type; its company name and VAT ID go onto the billing address snapshot,
+	 *                                  a private person's snapshots carry no VAT ID. Null: the customer's kept or
+	 *                                  fixed buyer type, where there is one,
+	 *     buyerSource:         string|null  where the buyer type came from (default: the resolved one's source),
 	 * }
 	 * @return int the new document id
 	 * @throws ConfigboxCommerceAlreadyOrdered when the cart became a quote or an order already
@@ -72,6 +77,13 @@ class Commerce2FreezeService {
 		// order that waits for its payment (it is refused all the same once the cart became something).
 		$wholeCart = !isset($spec->positionIds) || $spec->positionIds === null;
 		$closesCart = $wholeCart && empty($spec->provisional);
+
+		// Codes made only now, or that failed in the cart - before the transaction: another system may be asked
+		ConfigboxConfigurationCodes::prepareForDocument($positions);
+
+		// The VAT ID the document is taxed with: checked again now when its VIES answer is older than the window, before
+		// the transaction - a slow service holds no locks (ConfigboxVatIdValidation)
+		ConfigboxVatIdValidation::prepareForDocument($spec);
 
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
@@ -120,6 +132,19 @@ class Commerce2FreezeService {
 			$update->tax_treatment = $treatment->kind;
 			$update->billing_address_snapshot = $doc->billing_address_snapshot;
 			$update->shipping_address_snapshot = $doc->shipping_address_snapshot;
+			// Who buys, frozen ("I'm buying as" - ConfigboxBuyerType): never changes with the customer afterwards
+			if (!empty($doc->buyer_type) && ConfigboxUpdateHelper::tableFieldExists($isQuote ? '#__cbx_quote' : '#__cbx_order', 'buyer_type')) {
+				$update->buyer_type = $doc->buyer_type;
+				$update->buyer_type_source = $doc->buyer_type_source;
+			}
+			// The VAT ID check it was taxed with: status, consultation number, date, "not verified"
+			foreach (ConfigboxVatIdValidation::getDocumentColumns($treatment) as $column => $value) {
+				$update->$column = $value;
+			}
+			// Where it is taxed, the One-Stop Shop, the customer's tax exemption (3.8.406 / 3.8.407)
+			foreach (ConfigboxTaxTreatment::getDocumentColumns($treatment, $isQuote ? '#__cbx_quote' : '#__cbx_order') as $column => $value) {
+				$update->$column = $value;
+			}
 			// An order paid online waits for the money, invisible (ConfigboxCommerce2Provisional)
 			if (!$isQuote && !empty($spec->provisional)) {
 				$update->awaiting_payment = 1;
@@ -131,6 +156,7 @@ class Commerce2FreezeService {
 			// were written in the base currency and are converted at the rate here.
 			$currency = ConfigboxDocumentCurrency::forNewDocument((int) $spec->authorPartyId, (int) $spec->customerPartyId, isset($spec->currencyId) ? $spec->currencyId : null);
 			$rate = ConfigboxDocumentCurrency::setForNewDocument($isQuote ? 'quote' : 'order', (int) $docId, $currency);
+			self::recordEurRate($isQuote ? '#__cbx_quote' : '#__cbx_order', (int) $docId);
 
 			// The cart's customer-group discount on these positions becomes the document's discount, split
 			// over its tax rates by net share (ConfigboxDocumentDiscount). The lines keep their regular price.
@@ -157,9 +183,23 @@ class Commerce2FreezeService {
 				self::$cartsClosedNow[] = (int) $spec->cartId;
 			}
 
-			// An order (not one that waits for its online payment): its e-mails (ConfigboxCommerce2OrderMail)
+			// The conversations these lines came out of (one that waits for its payment counts once it is paid)
+			ConfigboxChatOutcomeHelper::noteDocument($isQuote ? 'quote' : 'order', (int) $docId, self::getPositionIds($positions));
+
+			// An order (not one that waits for its online payment): the webhook (after the commit; inside an outer
+			// transaction its delivery waits for that commit) and its e-mails (ConfigboxCommerce2OrderMail). One that
+			// waits for its payment is announced when it is promoted (ConfigboxCommerce2Provisional::finishPromotion()).
 			if (!$isQuote && empty($spec->provisional)) {
+				// Placed by an AI assistant (cbx_shop_place_order): which one, before the webhook reads the order
+				// (no-op for a person)
+				ConfigboxAgentAccess::stamp('#__cbx_order', (int) $docId);
+				ConfigboxWebhookEvents::orderCreated((int) $docId);
 				ConfigboxCommerce2OrderMail::orderCreated((int) $docId, 'order');
+			}
+
+			// A sale to a consumer abroad counts towards the EUR 10,000 threshold (ConfigboxOss)
+			if (!$isQuote && !empty($treatment->deliveryCountryCode) && $treatment->kind === ConfigboxTaxTreatment::STANDARD) {
+				ConfigboxOss::forgetThreshold();
 			}
 
 			return (int) $docId;
@@ -168,6 +208,18 @@ class Commerce2FreezeService {
 			$db->rollbackTransaction();
 			throw $e;
 		}
+	}
+
+	/**
+	 * @param object[] $positions Cart positions
+	 * @return int[]
+	 */
+	protected static function getPositionIds($positions) {
+		$ids = array();
+		foreach ($positions as $position) {
+			$ids[] = (int) $position->id;
+		}
+		return $ids;
 	}
 
 	/**
@@ -334,6 +386,8 @@ class Commerce2FreezeService {
 
 		$positions = self::pickPositions($cart, $positionIds);
 
+		ConfigboxConfigurationCodes::prepareForDocument($positions);
+
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
 
@@ -390,6 +444,8 @@ class Commerce2FreezeService {
 			$lineIds = $db->loadResultList();
 
 			$db->commitTransaction();
+
+			ConfigboxChatOutcomeHelper::noteDocument('quote', $quoteId, self::getPositionIds($positions));
 
 			return array_map('intval', $lineIds ? $lineIds : array());
 		}
@@ -495,6 +551,8 @@ class Commerce2FreezeService {
 				ConfigboxBomHelper::freezeForCommerce2Line($docId, $lineId, $position);
 			}
 
+			ConfigboxConfigurationCodes::markUsedOnDocument($position);
+
 			// Freeze the applicable per-jurisdiction tax rate for this line (Phase 1: one combined rate
 			// row derived from the line's resolved tax; the full multi-jurisdiction split is a later phase).
 			if ((float) $line->tax_amount != 0.0) {
@@ -546,6 +604,7 @@ class Commerce2FreezeService {
 			$doc->pricing_mode = (isset($spec->pricingMode) && ConfigboxCommerceEnums::isValid('quotePricingMode', $spec->pricingMode)) ? $spec->pricingMode : 'auto';
 			$doc->released_at = null;
 			$doc->released_by_user_id = null;
+			$doc->released_in_back_office = 0;
 		}
 		else {
 			// An order that waits for its online payment uses up no number: it gets one when it is paid
@@ -560,6 +619,16 @@ class Commerce2FreezeService {
 		// Frozen address snapshots (the record of truth; the *_address_id pointers are provenance only).
 		$doc->billing_address_snapshot = self::addressSnapshot($doc->billing_address_id);
 		$doc->shipping_address_snapshot = self::addressSnapshot($doc->shipping_address_id);
+
+		// "I'm buying as" (ConfigboxBuyerType): what the buyer said, else what the customer's account says
+		$buyer = !empty($spec->buyer) ? $spec->buyer : ConfigboxBuyerType::resolve((int) $doc->customer_party_id, null, 'display');
+		if ($buyer && $buyer->type !== '') {
+			$doc->buyer_type = $buyer->type;
+			$doc->buyer_vat_given = !$buyer->fixed;
+			$doc->buyer_type_source = !empty($spec->buyerSource) ? (string) $spec->buyerSource : ((string) $buyer->source !== '' ? (string) $buyer->source : 'store');
+			$doc->billing_address_snapshot = ConfigboxBuyerType::applyToSnapshot($doc->billing_address_snapshot, $buyer, true);
+			$doc->shipping_address_snapshot = ConfigboxBuyerType::applyToSnapshot($doc->shipping_address_snapshot, $buyer, false);
+		}
 
 		return $doc;
 	}
@@ -603,7 +672,13 @@ class Commerce2FreezeService {
 		$billing = $billing ?: $shipping;
 
 		$vatId = !empty($billing['tax_id']) ? (string) $billing['tax_id'] : (!empty($shipping['tax_id']) ? (string) $shipping['tax_id'] : '');
-		if ($vatId === '' && !empty($doc->customer_party_id)) {
+		// A private person is never taxed as a business, whatever VAT ID the account has (ConfigboxBuyerType); a company
+		// that gave no VAT ID with its choice is charged VAT
+		$buyerType = isset($doc->buyer_type) ? ConfigboxBuyerType::normalize($doc->buyer_type) : '';
+		if ($buyerType === ConfigboxBuyerType::TYPE_PRIVATE) {
+			$vatId = '';
+		}
+		elseif ($vatId === '' && !empty($doc->customer_party_id) && empty($doc->buyer_vat_given)) {
 			$vatId = ConfigboxTaxTreatment::getCustomerVatId((int) $doc->customer_party_id);
 		}
 
@@ -614,11 +689,19 @@ class Commerce2FreezeService {
 		$buyer->billing_postal_code = isset($billing['postal_code']) ? (string) $billing['postal_code'] : '';
 		$buyer->vat_number = $vatId;
 
-		$treatment = ConfigboxTaxTreatment::forCustomer($buyer);
-
 		// The delivery state, county and city, where the store knows them: a tax class may have a rate of its
 		// own there (lineTax()). One the store does not know stays 0 - taxed by the place around it.
 		$place = ConfigboxAddressPlace::find($shipping);
+
+		// Who buys - for a tax exemption of theirs or their group's (ConfigboxTaxExemption): the customer's account,
+		// else the company's they buy for
+		$customer = ConfigboxTaxExemption::customerOfParty(!empty($doc->customer_party_id) ? (int) $doc->customer_party_id : 0);
+		$buyer->id = $customer['customerId'];
+		$buyer->group_id = $customer['groupId'];
+		$buyer->shipping_state_id = (int) $place['stateId'];
+
+		$treatment = ConfigboxTaxTreatment::forCustomer($buyer);
+
 		$treatment->deliveryCountryId = (int) $buyer->shipping_country_id;
 		$treatment->deliveryStateId = (int) $place['stateId'];
 		$treatment->deliveryCountyId = (int) $place['countyId'];
@@ -679,13 +762,20 @@ class Commerce2FreezeService {
 	 * @param string|null $billingSnapshot   JSON as addressSnapshot() writes it, null for none
 	 * @param string|null $shippingSnapshot  JSON as addressSnapshot() writes it, null for none
 	 * @param int         $customerPartyId   whose tax_id stands in for an address without one
+	 * @param object|null $buyer             "I'm buying as" (ConfigboxBuyerType::resolve()), applied to the snapshots
 	 * @return object see ConfigboxTaxTreatment::build()
 	 */
-	public static function treatmentForSnapshots($cart, $billingSnapshot, $shippingSnapshot, $customerPartyId) {
+	public static function treatmentForSnapshots($cart, $billingSnapshot, $shippingSnapshot, $customerPartyId, $buyer = null) {
 		$doc = new stdClass();
 		$doc->billing_address_snapshot = $billingSnapshot;
 		$doc->shipping_address_snapshot = $shippingSnapshot;
 		$doc->customer_party_id = (int) $customerPartyId;
+		if ($buyer && $buyer->type !== '') {
+			$doc->buyer_type = $buyer->type;
+			$doc->buyer_vat_given = !$buyer->fixed;
+			$doc->billing_address_snapshot = ConfigboxBuyerType::applyToSnapshot($doc->billing_address_snapshot, $buyer, true);
+			$doc->shipping_address_snapshot = ConfigboxBuyerType::applyToSnapshot($doc->shipping_address_snapshot, $buyer, false);
+		}
 		return self::documentTreatment($cart, $doc);
 	}
 
@@ -708,6 +798,7 @@ class Commerce2FreezeService {
 
 		$net = self::positionNet($position);
 		$cartTax = round((float) (isset($position->baseTotalUnreducedTax) ? $position->baseTotalUnreducedTax : 0), 4);
+		$taxClassId = isset($position->productData->taxclass_id) ? (int) $position->productData->taxclass_id : 0;
 
 		// A net that is not the cart's own (a host-priced product, positionNet()) has no cart tax that fits
 		// it: the tax is the rate's share of that net.
@@ -722,34 +813,69 @@ class Commerce2FreezeService {
 			$cartRate = round((float) $position->productData->taxRate, 4);
 		}
 
+		// Where the line is taxed (ConfigboxOss) - '' where no tax is due or nothing was decided
+		$taxationCountry = ($treatment && !empty($treatment->taxationCountryCode)) ? (string) $treatment->taxationCountryCode : '';
+
+		// A tax-exempt customer (ConfigboxTaxExemption) pays none, in a store in the EU or outside it
+		if ($treatment && $treatment->kind === ConfigboxTaxTreatment::CUSTOMER_EXEMPT) {
+			return array('rate' => 0, 'tax' => 0.0, 'components' => array(), 'taxationCountry' => '');
+		}
+
+		// The taxes of the class at the document's place, a second tax included (ConfigboxTaxRates) - for a store
+		// outside the EU only where the state is known (else the cart's own tax, as always)
+		$placeTaxes = null;
+		$useplace = ($treatment && $treatment->kind !== '' && (!empty($treatment->euRules) || !empty($treatment->deliveryStateId)));
+		if ($useplace && !$treatment->exempt) {
+			$placeTaxes = self::placeTaxesFor($taxClassId, $treatment);
+		}
+
 		// A store outside the EU, delivering to a state the store has on its list: the rate the classic
 		// checkout takes for that place (ConfigboxPrices::getTaxRateForPlace() - the class's state rate where
 		// there is one; VAT-free where the old rule says so). Without a known state, the cart's own tax.
 		if ($treatment && $treatment->kind !== '' && empty($treatment->euRules) && !empty($treatment->deliveryStateId)) {
-			$taxClassId = isset($position->productData->taxclass_id) ? (int) $position->productData->taxclass_id : 0;
-			$rate = self::placeRateFor($taxClassId, $treatment);
-			if ($cartTax != 0.0 && abs($rate - $cartRate) < 0.0001) {
-				return array('rate' => $cartRate, 'tax' => $cartTax);
+			// A VAT-free country with states (Canada marked as free): no rate was looked up, and none is due
+			if ($treatment->exempt || !$placeTaxes) {
+				return array('rate' => 0, 'tax' => 0.0, 'components' => array(), 'taxationCountry' => $taxationCountry);
 			}
-			return array('rate' => $rate, 'tax' => round($net * $rate / 100, 4));
+			$rate = round((float) $placeTaxes->rate, 4);
+			if ($cartTax != 0.0 && abs($rate - $cartRate) < 0.0001) {
+				return array('rate' => $cartRate, 'tax' => $cartTax, 'components' => $placeTaxes->components, 'taxationCountry' => $taxationCountry);
+			}
+			return array('rate' => $rate, 'tax' => ConfigboxTaxRates::taxOn($net, $rate, $placeTaxes->components, 4), 'components' => $placeTaxes->components, 'taxationCountry' => $taxationCountry);
 		}
 
 		if (!$treatment || $treatment->kind === '' || empty($treatment->euRules)) {
-			return array('rate' => $cartRate, 'tax' => $cartTax);
+			// The cart's own tax - its taxes as the session's place has them (ConfigboxTaxRates)
+			$components = ($cartTax != 0.0 && $taxClassId) ? self::sessionComponents($taxClassId, $cartRate) : array();
+			return array('rate' => $cartRate, 'tax' => $cartTax, 'components' => $components, 'taxationCountry' => $taxationCountry);
 		}
 
 		if ($treatment->exempt) {
-			return array('rate' => 0, 'tax' => 0.0);
+			return array('rate' => 0, 'tax' => 0.0, 'components' => array(), 'taxationCountry' => '');
 		}
 
-		$taxClassId = isset($position->productData->taxclass_id) ? (int) $position->productData->taxclass_id : 0;
-		$rate = self::placeRateFor($taxClassId, $treatment);
+		$rate = round((float) $placeTaxes->rate, 4);
 
 		if ($cartTax != 0.0 && abs($rate - $cartRate) < 0.0001) {
-			return array('rate' => $cartRate, 'tax' => $cartTax);
+			return array('rate' => $cartRate, 'tax' => $cartTax, 'components' => $placeTaxes->components, 'taxationCountry' => $taxationCountry);
 		}
 
-		return array('rate' => $rate, 'tax' => round($net * $rate / 100, 4));
+		// A rate of several taxes: each on its own, rounded to the cent (ConfigboxTaxRates::taxOn()); one tax as always
+		return array('rate' => $rate, 'tax' => ConfigboxTaxRates::taxOn($net, $rate, $placeTaxes->components, 4), 'components' => $placeTaxes->components, 'taxationCountry' => $taxationCountry);
+	}
+
+	/**
+	 * The taxes a rate the cart applied is made of, as the session's customer is taxed (ConfigboxTaxRates) - where they
+	 * add up to that rate; else none (one tax).
+	 *
+	 * @param int   $taxClassId
+	 * @param float $cartRate
+	 * @return array[]
+	 */
+	protected static function sessionComponents($taxClassId, $cartRate) {
+		$user = ConfigboxUserHelper::getUser();
+		$taxes = ConfigboxPrices::taxesForTreatment((int) $taxClassId, ConfigboxTaxTreatment::forCustomer($user), $user->shipping_country_id, $user->shipping_state_id, $user->shipping_county_id, $user->shipping_city_id);
+		return (abs(round($taxes->rate, 4) - (float) $cartRate) < 0.0001) ? $taxes->components : array();
 	}
 
 	/**
@@ -765,22 +891,39 @@ class Commerce2FreezeService {
 	 * @return float
 	 */
 	protected static function placeRateFor($taxClassId, $treatment) {
+		return round((float) self::placeTaxesFor($taxClassId, $treatment)->rate, 4);
+	}
+
+	/**
+	 * placeRateFor() with the taxes the rate is made of (ConfigboxTaxRates): {rate, components, source, countryCode}.
+	 * Taxed in the country the treatment names (taxationCountryCode - the store's own for a consumer abroad while the
+	 * One-Stop Shop does not apply, ConfigboxOss), without the taxes a partial exemption spares.
+	 *
+	 * @param int    $taxClassId
+	 * @param object $treatment
+	 * @return object
+	 */
+	public static function placeTaxesFor($taxClassId, $treatment) {
 
 		if (!empty($treatment->euRules)) {
 			$code = (string) $treatment->deliveryCountryCode;
 			$countryId = ($code !== '' && $code !== 'XI') ? (int) ConfigboxCountryHelper::getCountryIdByCountry2Code($code) : 0;
-			$vatId = '';
 		}
 		else {
 			$countryId = !empty($treatment->deliveryCountryId) ? (int) $treatment->deliveryCountryId : 0;
-			$vatId = (string) $treatment->buyerVatId;
+			// A store outside the EU: VAT-free where the old price rule says so
+			if (ConfigboxTaxTreatment::forPlace($countryId, (string) $treatment->buyerVatId)->exempt) {
+				return (object) array('rate' => 0.0, 'components' => array(), 'source' => 'exempt', 'countryCode' => '');
+			}
+			$treatment = clone $treatment;
+			$treatment->exempt = false;
 		}
 
 		$stateId = ($countryId && !empty($treatment->deliveryStateId)) ? (int) $treatment->deliveryStateId : 0;
 		$countyId = ($stateId && !empty($treatment->deliveryCountyId)) ? (int) $treatment->deliveryCountyId : 0;
 		$cityId = ($countyId && !empty($treatment->deliveryCityId)) ? (int) $treatment->deliveryCityId : 0;
 
-		return round((float) ConfigboxPrices::getTaxRateForPlace((int) $taxClassId, $countryId, $stateId, $countyId, $cityId, $vatId), 4);
+		return ConfigboxPrices::taxesForTreatment((int) $taxClassId, $treatment, $countryId, $stateId, $countyId, $cityId);
 	}
 
 	/**
@@ -842,6 +985,9 @@ class Commerce2FreezeService {
 	 */
 	public static function retaxDocument($docType, $docId, $treatment) {
 
+		// The VAT ID check the treatment now rests on, whether or not the lines change
+		ConfigboxVatIdValidation::recordOnDocument($docType, (int) $docId, $treatment);
+
 		if (!self::needsRetax($docType, $docId, $treatment)) {
 			return false;
 		}
@@ -849,8 +995,9 @@ class Commerce2FreezeService {
 		$docId = (int) $docId;
 		$targets = array();
 		foreach (self::linesOf($docType, $docId) as $line) {
-			list($rate, $status) = self::frozenLineTarget($line, $treatment);
-			$targets[(int) $line->id] = array('rate' => $rate, 'status' => $status, 'reason' => (string) $treatment->kind);
+			list($rate, $status, $components) = self::frozenLineTarget($line, $treatment);
+			$targets[(int) $line->id] = array('rate' => $rate, 'status' => $status, 'reason' => (string) $treatment->kind,
+				'components' => $components, 'taxationCountry' => ($rate != 0.0 && !empty($treatment->taxationCountryCode)) ? (string) $treatment->taxationCountryCode : null);
 		}
 
 		self::writeLineTaxes($docType, $docId, $targets, self::documentJurisdiction($treatment, new stdClass()));
@@ -858,6 +1005,9 @@ class Commerce2FreezeService {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("UPDATE `".self::retaxTables($docType)['doc']."` SET `tax_treatment` = :kind WHERE `id` = :id", array('kind' => (string) $treatment->kind, 'id' => $docId));
 		$db->query();
+
+		// Where it is taxed now, the One-Stop Shop, the exemption (3.8.406 / 3.8.407)
+		ConfigboxTaxTreatment::writeDocumentColumns($treatment, self::retaxTables($docType)['doc'], $docId);
 
 		return true;
 	}
@@ -902,8 +1052,9 @@ class Commerce2FreezeService {
 		$db = KenedoPlatform::getDb();
 		$lines = self::linesOf($docType, $docId);
 
-		$taxOf = function ($net, $rate) {
-			return ($net === null || $net === '') ? null : round((float) $net * $rate / 100, 4);
+		// A rate of several taxes: each on its own, rounded to the cent (ConfigboxTaxRates::taxOn())
+		$taxOf = function ($net, $rate, $components = null) {
+			return ($net === null || $net === '') ? null : ConfigboxTaxRates::taxOn($net, $rate, $components, 4);
 		};
 
 		foreach ($lines as $line) {
@@ -923,11 +1074,28 @@ class Commerce2FreezeService {
 				$params['reason'] = $target['reason'];
 			}
 
+			// The taxes the rate is made of and where it is taxed (3.8.404): as the target says, else the line's own
+			// while they still add up to its rate - a rate changed by the store without them is one tax
+			if (property_exists($line, 'tax_components')) {
+				if (array_key_exists('components', $target)) {
+					$line->tax_components = ($rate != 0.0) ? ConfigboxTaxRates::encode($target['components']) : null;
+					$line->taxation_country = isset($target['taxationCountry']) ? $target['taxationCountry'] : null;
+				}
+				elseif ($line->tax_components !== null && abs(ConfigboxTaxRates::combine((array) ConfigboxTaxRates::decode($line->tax_components)) - $rate) > 0.0001) {
+					$line->tax_components = null;
+				}
+				$sets[] = '`tax_components` = :components';
+				$sets[] = '`taxation_country` = :taxationCountry';
+				$params['components'] = $line->tax_components;
+				$params['taxationCountry'] = $line->taxation_country;
+			}
+
 			// The same rate (and taxed as before): the amounts stay, to the cent (lineTax() does the same).
 			if (self::frozenLineKeepsTax($line, $rate) == false) {
 				$line->tax_rate = $rate;
 				$line->taxable_amount = $line->line_total_net;
-				$line->tax_amount = $taxOf($line->line_total_net, $rate);
+				$components = property_exists($line, 'tax_components') ? ConfigboxTaxRates::decode($line->tax_components) : null;
+				$line->tax_amount = $taxOf($line->line_total_net, $rate, $components);
 				$sets[] = '`tax_rate` = :rate';
 				$sets[] = '`taxable_amount` = `line_total_net`';
 				$sets[] = '`tax_amount` = :tax';
@@ -941,7 +1109,7 @@ class Commerce2FreezeService {
 					if ($net === null || $net === '') {
 						continue;
 					}
-					$tax = $taxOf($net, $rate);
+					$tax = $taxOf($net, $rate, $components);
 					$sets[] = '`'.$layer.'_tax_amount` = :'.$layer.'_tax';
 					$sets[] = '`'.$layer.'_line_gross` = :'.$layer.'_gross';
 					$params[$layer.'_tax'] = $tax;
@@ -994,6 +1162,15 @@ class Commerce2FreezeService {
 			return true;
 		}
 
+		// Taxed in another country than recorded (the One-Stop Shop applies now, or no longer)
+		if (ConfigboxUpdateHelper::tableFieldExists($t['doc'], 'taxation_country')) {
+			$db->setPreparedQuery("SELECT `taxation_country` FROM `".$t['doc']."` WHERE `id` = :id", array('id' => (int) $docId));
+			$recorded = $db->loadResult();
+			if ($recorded !== null && (string) $recorded !== (string) $treatment->taxationCountryCode) {
+				return true;
+			}
+		}
+
 		foreach (self::linesOf($docType, (int) $docId) as $line) {
 			list($rate, $status) = self::frozenLineTarget($line, $treatment);
 			if ((string) $line->tax_status !== $status || self::frozenLineKeepsTax($line, $rate) == false) {
@@ -1017,10 +1194,11 @@ class Commerce2FreezeService {
 	 * @return array [rate (float), tax_status (exempt|taxable)]
 	 */
 	protected static function frozenLineTarget($line, $treatment) {
-		if ($treatment->exempt && !empty($treatment->euRules)) {
-			return array(0.0, 'exempt');
+		if ($treatment->exempt && (!empty($treatment->euRules) || $treatment->kind === ConfigboxTaxTreatment::CUSTOMER_EXEMPT)) {
+			return array(0.0, 'exempt', array());
 		}
-		return array(self::placeRateFor(self::taxClassOfLine($line), $treatment), $treatment->exempt ? 'exempt' : 'taxable');
+		$taxes = self::placeTaxesFor(self::taxClassOfLine($line), $treatment);
+		return array(round((float) $taxes->rate, 4), $treatment->exempt ? 'exempt' : 'taxable', $taxes->components);
 	}
 
 	/** Whether a frozen line keeps its tax amounts at this rate: the rate it has, and taxed as it was. */
@@ -1096,8 +1274,9 @@ class Commerce2FreezeService {
 		$lines = array();
 		foreach ($figures->lines as $key => $line) {
 			$net = round($line->net * $rate, 4);
-			$tax = ((float) $line->tax != 0.0) ? round($net * $line->rate / 100, 4) : 0.0;
-			$lines[$key] = (object) array('net' => $net, 'tax' => $tax, 'rate' => $line->rate, 'gross' => $net + $tax);
+			$tax = ((float) $line->tax != 0.0) ? ConfigboxTaxRates::taxOn($net, $line->rate, isset($line->components) ? $line->components : null, 4) : 0.0;
+			$lines[$key] = (object) array('net' => $net, 'tax' => $tax, 'rate' => $line->rate, 'gross' => $net + $tax,
+				'components' => isset($line->components) ? $line->components : array());
 		}
 		return self::figuresFromLines($lines, round($figures->discount * $rate, 2));
 	}
@@ -1259,7 +1438,8 @@ class Commerce2FreezeService {
 		foreach ($positions as $key => $position) {
 			$net = self::positionNet($position);
 			$tax = self::lineTax($position, $treatment);
-			$lines[$key] = (object) array('net' => $net, 'tax' => $tax['tax'], 'rate' => $tax['rate'], 'gross' => $net + $tax['tax']);
+			$lines[$key] = (object) array('net' => $net, 'tax' => $tax['tax'], 'rate' => $tax['rate'], 'gross' => $net + $tax['tax'],
+				'components' => isset($tax['components']) ? $tax['components'] : array());
 		}
 		return $lines;
 	}
@@ -1304,8 +1484,15 @@ class Commerce2FreezeService {
 				continue;
 			}
 			$amount += isset($shares->rows[$key]) ? $shares->rows[$key]['taxOff'] : 0.0;
-			$out->taxesByRate[] = array('rate' => (float) $key, 'amount' => round($amount, 4));
+			$taxable = $netByRate[$key] - (isset($shares->rows[$key]) ? abs((float) $shares->rows[$key]['discount']) : 0.0);
+			$out->taxesByRate[] = array('rate' => (float) $key, 'amount' => round($amount, 4), 'taxable' => round($taxable, 4));
 		}
+
+		// A rate made of several taxes (GST + PST ...) is shown as those taxes (ConfigboxTaxRates)
+		$out->taxesByRate = ConfigboxTaxRates::expand($out->taxesByRate, ConfigboxTaxRates::componentsByRateOf(array_map(function ($line) {
+			return array('rate' => ((float) $line->tax != 0.0) ? $line->rate : 0, 'components' => isset($line->components) ? $line->components : null,
+				'net' => (float) $line->net, 'tax' => (float) $line->tax);
+		}, $lines)));
 
 		return $out;
 	}
@@ -1355,10 +1542,16 @@ class Commerce2FreezeService {
 		$line->taxable_amount = $taxable;
 		$line->tax_rate = $rate;
 		$line->tax_amount = $lineTax;
+		// The taxes the rate is made of (GST + PST ...; NULL for one tax) and the country it is of (3.8.404)
+		$line->tax_components = ((float) $lineTax != 0.0) ? ConfigboxTaxRates::encode(isset($lineTaxed['components']) ? $lineTaxed['components'] : null) : null;
+		$line->taxation_country = !empty($lineTaxed['taxationCountry']) ? (string) $lineTaxed['taxationCountry'] : null;
 		$line->tax_behavior = 'exclusive';
 		$line->taxability_reason = ($treatment && $treatment->kind !== '') ? $treatment->kind : null;
 		$line->custom_fields = null;
-		$line->configuration_code = self::configurationCode($position);
+		// The configuration code, or why there is none - frozen, so a code on a document keeps meaning what it meant
+		foreach (ConfigboxConfigurationCodes::getDocumentColumns($position) as $column => $value) {
+			$line->$column = $value;
+		}
 		$line->commission_pct = null;
 		$line->commission_amount = null;
 		$line->overage_pct = null;
@@ -1427,23 +1620,13 @@ class Commerce2FreezeService {
 		$row->rate = (float) $line->tax_rate;
 		$row->taxable_amount = (float) $line->taxable_amount;
 		$row->tax_amount = (float) $line->tax_amount;
+		$row->taxation_country = isset($line->taxation_country) ? $line->taxation_country : null;
 		return $row;
 	}
 
 	// ================================================================================================
 	// Snapshots (engine-owned JSON) + helpers
 	// ================================================================================================
-
-	/**
-	 * The configuration code of a position: the product's pattern filled from what was chosen. Frozen
-	 * with the line, so a code on a document keeps meaning what it meant when the document was made.
-	 *
-	 * @param object $position
-	 * @return string|null null for a product without a pattern, or when the code cannot be built.
-	 */
-	protected static function configurationCode($position) {
-		return ConfigboxBomHelper::configurationCodeOfCartPosition($position);
-	}
 
 	protected static function productSnapshot($position) {
 		$pd = isset($position->productData) ? $position->productData : new stdClass();
@@ -1455,6 +1638,10 @@ class Commerce2FreezeService {
 			'base_price_net' => isset($pd->basePriceNet) ? (float) $pd->basePriceNet : 0,
 			'taxclass_id'    => isset($pd->taxclass_id) ? $pd->taxclass_id : null,
 			'weight'         => isset($position->weight) ? (float) $position->weight : 0,
+			// What the customer was told: the delivery time and whether the line is made to their specification (no
+			// right of withdrawal) - frozen, so a later change to the product does not rewrite an order
+			'dispatch_time'  => isset($pd->dispatch_time) ? (int) $pd->dispatch_time : 0,
+			'made_to_spec'   => ConfigboxWithdrawal::isProductMadeToSpec((int) $position->prod_id),
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 	}
 
@@ -1477,8 +1664,9 @@ class Commerce2FreezeService {
 		if (!$addr) {
 			return null;
 		}
+		// With the VAT ID: what its VIES check said when the document was made (ConfigboxVatIdValidation)
 		$fields = array('recipient_name','organization','phone','email','line1','line2','city','postal_code',
-			'country_code','subdivision_code','tax_id','tax_id_type');
+			'country_code','subdivision_code','tax_id','tax_id_type','tax_id_validation_status','tax_id_validated_at','tax_id_validation_ref');
 		$out = array('address_id' => (int) $addressId);
 		foreach ($fields as $f) {
 			$out[$f] = isset($addr->$f) ? $addr->$f : null;
@@ -1492,6 +1680,25 @@ class Commerce2FreezeService {
 			$out['store_fields'] = $storeFields;
 		}
 		return json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+	}
+
+	/**
+	 * Freezes the euro rate of a document's currency on its day (eur_rate, 3.8.406): what the EUR 10,000 threshold of
+	 * the One-Stop Shop counts it at (ConfigboxOss::inEur()).
+	 *
+	 * @param string $table #__cbx_quote | #__cbx_order
+	 * @param int    $docId
+	 */
+	public static function recordEurRate($table, $docId) {
+		if (!ConfigboxUpdateHelper::tableFieldExists($table, 'eur_rate')) {
+			return;
+		}
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `currency` FROM `".$table."` WHERE `id` = :id", array('id' => (int) $docId));
+		$currency = (string) $db->loadResult();
+		$db->setPreparedQuery("UPDATE `".$table."` SET `eur_rate` = :rate WHERE `id` = :id",
+			array('rate' => ConfigboxOss::eurPerUnit($currency, gmdate('Y-m-d')), 'id' => (int) $docId));
+		$db->query();
 	}
 
 	/**
@@ -1548,6 +1755,15 @@ class Commerce2FreezeService {
 				'taxable'      => round($row['taxable'], 4),
 				'amount'       => round($row['amount'], 4),
 			);
+		}
+
+		// A rate made of several taxes: one entry per tax, with its name (ConfigboxTaxRates)
+		$out = ConfigboxTaxRates::expand($out, ConfigboxTaxRates::componentsOfDocument($docType, (int) $docId));
+		foreach ($out as $index => $entry) {
+			if (isset($entry['kind'])) {
+				$out[$index]['name'] = ($entry['name'] !== '') ? $entry['name'] : KText::_('COMMERCE2_TAXNAME_DEFAULT');
+				unset($out[$index]['kind'], $out[$index]['compound']);
+			}
 		}
 
 		return json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

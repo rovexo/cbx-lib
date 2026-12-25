@@ -95,7 +95,7 @@ class ConfigboxModelQuote extends KenedoModel {
 		}
 
 		if (!empty($record->released_at)) {
-			$name = ConfigboxQuotePricing::getUserName($record->released_by_user_id);
+			$name = ConfigboxQuotePricing::getReleaserName($record);
 			$lines[] = ($name !== '')
 				? sprintf(hsc(KText::_('QUOTE_LIST_PRICES_RELEASED_BY', 'Released %s by %s')), $day($record->released_at), hsc($name))
 				: sprintf(hsc(KText::_('QUOTE_LIST_PRICES_RELEASED', 'Released %s')), $day($record->released_at));
@@ -189,6 +189,14 @@ class ConfigboxModelQuote extends KenedoModel {
 			'apiDescription'=>'Id of the person (the host system\'s user account) who released the prices - in the back office, on the website\'s pricing or approvals page. Empty when the prices were calculated, or released by an API token or the command line, which act for no person.',
 		);
 
+		$propDefs['released_in_back_office'] = array(
+			'name' => 'released_in_back_office', 'dataType' => 'tinyint(1) unsigned', 'type' => 'boolean', 'default' => 0, 'required' => 0, 'invisible' => true, 'positionForm' => 41350,
+			'label' => KText::_('COMMERCE2_QUOTE_LABEL_RELEASED_IN_BACK_OFFICE', 'Released in the back office'),
+			'tooltip' => KText::_('COMMERCE2_QUOTE_TOOLTIP_RELEASED_IN_BACK_OFFICE', 'Whether "Prices released by" is a back-office user. Only where the back office has users of its own (Magento). Set by the release, never by hand.'),
+			'apiTitle'=>'Released in the back office',
+			'apiDescription'=>'True when the prices were released by a back-office user (Magento\'s admin user), whose id releasedById is then. Always false where back-office users and website accounts are one (Joomla, WordPress).',
+		);
+
 		$propDefs['customer_reference'] = array(
 			'name' => 'customer_reference', 'nullable' => true,
 			'label' => KText::_('COMMERCE2_LABEL_CUSTOMER_REFERENCE', 'Customer reference'),
@@ -254,14 +262,34 @@ class ConfigboxModelQuote extends KenedoModel {
 		$propDefs['total_discount'] = ConfigboxCommerceHelper::money('total_discount', 'COMMERCE2_LABEL_TOTAL_DISCOUNT', 0, 61300, 'Discount total', 'Total reduction applied across the quote. Stored as a decimal, in the document\'s currency.');
 
 		// How the document is taxed - decided by ConfigboxTaxTreatment when it is frozen, never by the form.
+		// Who bought: "I'm buying as" (ConfigboxBuyerType), frozen when the quote was made - never by the form.
+		$propDefs['buyer_type'] = array(
+			'name' => 'buyer_type', 'nullable' => true, 'dataType' => 'varchar(16)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_BOUGHT_AS', 'Bought as'),
+			'type' => 'dropdown', 'choices' => ConfigboxBuyerType::getLabels(),
+			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61345,
+			'apiTitle' => 'Buyer type',
+			'apiDescription' => 'Whether the buyer said they buy as a private person (`private`: a consumer - prices with VAT, the consumer texts and the right of withdrawal) or for a company (`company`), frozen when the quote was made; it never changes with the customer afterwards. Carried into the order when the quote is accepted - no switch at acceptance. Null for quotes made before this was recorded: then the old guess applies (a company name or VAT ID on the billing address, an intra-EU VAT-free delivery, PunchOut, a company account or sales partner make a business).',
+		);
+		$propDefs['buyer_type_source'] = array(
+			'name' => 'buyer_type_source', 'nullable' => true, 'dataType' => 'varchar(24)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_SOURCE', 'Buyer type set by'),
+			'type' => 'string', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61346,
+			'apiTitle' => 'Buyer type source',
+			'apiDescription' => 'Where `buyerType` came from: `checkout`, `quote_request`, `quote` (taken from the accepted quote), `company_account`, `partner`, `punchout`, `store_fixed` (the store sells to one side only), `staff`, `store` (a store\'s own code).',
+		);
+
 		$propDefs['tax_treatment'] = array(
 			'name' => 'tax_treatment', 'nullable' => true, 'dataType' => 'varchar(32)',
 			'label' => KText::_('TAX_TREATMENT_LABEL', 'VAT'),
 			'type' => 'dropdown', 'choices' => ConfigboxTaxTreatment::kindLabels(),
 			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61350,
 			'apiTitle'=>'VAT treatment',
-			'apiDescription'=>'How the quote is taxed, decided when it was made. `domestic`: delivered in the store\'s own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer\'s country). `exempt`: VAT-free by the country settings of a store outside the EU. Empty for documents made before the rules were recorded.',
+			'apiDescription'=>'How the quote is taxed, decided when it was made. `domestic`: delivered in the store\'s own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer\'s country). `exempt`: VAT-free by the country settings of a store outside the EU. `customer_exempt`: the customer holds a valid tax exemption certificate (no tax; the certificate is named in the document\'s `taxPlace`). Empty for documents made before the rules were recorded.',
 		);
+
+		// The VIES check of the buyer's VAT ID the quote was taxed with (ConfigboxVatIdValidation) - never by the form
+		$propDefs += ConfigboxVatIdValidation::getDocumentPropertyDefinitions('quote', 61360);
 
 		// What the sales partner that raised the quote earns on it. Written by
 		// Commerce2CommissionService, never by the form - hence invisible.

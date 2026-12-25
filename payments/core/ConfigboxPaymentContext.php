@@ -69,7 +69,8 @@ class ConfigboxPaymentContext {
 
 		$ctx->returnUrl  = ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=handleReturn');
 		$ctx->cancelUrl  = ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=handleCancel');
-		$ctx->webhookUrl = ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=webhook&output_mode=view_only');
+		// The provider's messages: on the store's public address for them, where one is set (publicWebhookUrl())
+		$ctx->webhookUrl = ConfigboxPaymentUrls::publicWebhookUrl(ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=webhook&output_mode=view_only'));
 
 		return $ctx;
 

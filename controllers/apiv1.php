@@ -488,6 +488,11 @@ class ConfigboxControllerApiv1 extends KenedoController {
 			return $this->handleMaterials($segments, $method);
 		}
 
+		// Pictures and 3D models are computed as well: selections in, a file out.
+		if ($segments[0] === 'visualizations') {
+			return $this->handleVisualizations($segments, $method);
+		}
+
 		// The commerce resources: one canonical representation each, the same one webhooks carry.
 		if ($segments[0] === ConfigboxApiResources::PATH_PREFIX) {
 			return $this->handleCommerce($segments, $method);
@@ -506,6 +511,90 @@ class ConfigboxControllerApiv1 extends KenedoController {
 		}
 
 		return $this->handleRecord($entity, $id, $method);
+	}
+
+	/**
+	 * GET /cbx-api/v1/visualizations - the renderers of this store.
+	 * POST /cbx-api/v1/visualizations/{renderer} - a picture or 3D model of a set of selections.
+	 *
+	 * The body and the answer are the ones CBX itself sends to an image endpoint and expects from it
+	 * (ConfigboxVisualizationSchemas), so another CBX store can name this address as its image endpoint. The answer
+	 * goes by `Accept`: the bare picture for image types, the bare GLB for model/gltf-binary, JSON with both else.
+	 *
+	 * @param string[] $segments The full path segments, starting with 'visualizations'
+	 * @param string   $method
+	 * @return ConfigboxApiResponse
+	 * @throws KenedoException
+	 */
+	protected function handleVisualizations(array $segments, $method) {
+
+		$this->authenticate(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_READ));
+
+		if (count($segments) === 1) {
+			$this->assertMethod($method, array('GET'));
+			$renderers = array();
+			foreach (ConfigboxVisualization::getApiRenderers() as $key => $renderer) {
+				$renderers[] = array('key' => $key, 'label' => $renderer->getLabel(), 'url' => $this->getBaseUrl().'/visualizations/'.$key);
+			}
+			return ConfigboxApiResponse::ok(array('renderers' => $renderers));
+		}
+
+		if (count($segments) !== 2) {
+			throw new KenedoNotFoundException('No such endpoint: /cbx-api/v1/'.implode('/', $segments).'. A picture is made at POST /cbx-api/v1/visualizations/{renderer}.');
+		}
+
+		$this->assertMethod($method, array('POST'));
+
+		$body = json_decode($this->getRawBody(), true);
+
+		if (!is_array($body)) {
+			throw new KenedoValidationException('The body must be a JSON object, described by /cbx-api/v1/schemas/visualization/request.json.');
+		}
+
+		$request = ConfigboxVisualizationRequest::fromArray($body);
+
+		try {
+			$result = ConfigboxVisualization::renderOverApi($segments[1], $request);
+		}
+		catch (ConfigboxVisualizationException $e) {
+			$this->refuse($e->isOutage() ? 503 : 422, 'VISUALIZATION_FAILED', $e->getMessage());
+		}
+
+		if (!$result) {
+			KenedoPlatform::p()->setResponseStatus(204);
+			throw new ConfigboxApiResponseSent();
+		}
+
+		$accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+
+		if (strpos($accept, 'application/json') === false) {
+			if (strpos($accept, 'model/gltf-binary') !== false && $result->hasModel()) {
+				$this->sendFile($result->getModel(), 'model/gltf-binary');
+			}
+			if (strpos($accept, 'image/') !== false && $result->hasImage()) {
+				$this->sendFile($result->getImage(), $result->getImageMimeType());
+			}
+		}
+
+		$this->sendDocument($result->toArray());
+	}
+
+	/**
+	 * Writes a file as the response body and ends the request.
+	 *
+	 * @param string $bytes
+	 * @param string $mediaType
+	 * @throws ConfigboxApiResponseSent Never returns; same control flow out of dispatch() as refuse()
+	 */
+	protected function sendFile($bytes, $mediaType) {
+
+		KenedoPlatform::p()->setResponseStatus(200);
+		KenedoPlatform::p()->setDocumentMimeType($mediaType);
+		KenedoPlatform::p()->setResponseHeader('X-Content-Type-Options', 'nosniff');
+
+		echo $bytes;
+
+		throw new ConfigboxApiResponseSent();
 	}
 
 	/**
@@ -1289,6 +1378,7 @@ class ConfigboxControllerApiv1 extends KenedoController {
 				'entity'       => $name,
 				'collectionUrl' => $base.'/'.$name,
 				'readSchema'   => $base.'/schemas/read/'.$name.'.json',
+				'listSchema'   => $base.'/schemas/list/'.$name.'.json',
 				'writeSchema'  => $base.'/schemas/write/'.$name.'.json',
 			);
 		}
@@ -1305,6 +1395,9 @@ class ConfigboxControllerApiv1 extends KenedoController {
 			// The commerce resources - quotes, orders, companies, requests - in their canonical
 			// representation (the one the webhooks carry). Listed at their own index.
 			'commerce'  => $base.'/'.ConfigboxApiResources::PATH_PREFIX,
+
+			// Pictures and 3D models of a configuration, made by the store's renderers.
+			'visualizations' => $base.'/visualizations',
 
 			// Advertised here because a client pointed at the API root is exactly the client that
 			// needs to find it. It is not a REST resource and has no schema URLs - it is the Model
@@ -1336,8 +1429,8 @@ class ConfigboxControllerApiv1 extends KenedoController {
 		$kind   = isset($segments[1]) ? $segments[1] : '';
 		$entity = isset($segments[2]) ? $segments[2] : '';
 
-		if (!in_array($kind, array('read', 'write', 'resources'), true)) {
-			throw new KenedoNotFoundException('Schemas live at /cbx-api/v1/schemas/read/{entity}.json, /cbx-api/v1/schemas/write/{entity}.json and /cbx-api/v1/schemas/resources/{type}.json.');
+		if (!in_array($kind, array('read', 'write', 'list', 'resources', 'visualization'), true)) {
+			throw new KenedoNotFoundException('Schemas live at /cbx-api/v1/schemas/read/{entity}.json, /cbx-api/v1/schemas/list/{entity}.json, /cbx-api/v1/schemas/write/{entity}.json, /cbx-api/v1/schemas/resources/{type}.json and /cbx-api/v1/schemas/visualization/{request|response}.json.');
 		}
 
 		// The '.json' is optional in the request, because the site's SEF suffix handling and a
@@ -1352,6 +1445,11 @@ class ConfigboxControllerApiv1 extends KenedoController {
 				throw new KenedoNotFoundException('No schema for commerce resource "'.$entity.'". See /cbx-api/v1/commerce for the ones that exist.');
 			}
 			$entity = ConfigboxApiResources::getTypes()[array_search($entity, ConfigboxApiResources::getTypes(), true)];
+		}
+		elseif ($kind === 'visualization') {
+			if (!isset(ConfigboxVisualizationSchemas::getDocuments()[$entity])) {
+				throw new KenedoNotFoundException('No visualization schema "'.$entity.'". There are request and response.');
+			}
 		}
 		elseif (!in_array($entity, ConfigboxEntityApiHelper::getEntityNames(), true)) {
 			throw new KenedoNotFoundException('No schema for entity "'.$entity.'". See /cbx-api/v1/ for the ones that exist.');
@@ -2286,7 +2384,8 @@ class ConfigboxControllerApiv1 extends KenedoController {
 				// ask for exactly what this names, and naming only read left every connected assistant
 				// unable to configure or use the cart. The person still approves each permission on the
 				// consent page, with an optional order limit, and the store's own switches still apply.
-				$challenge .= ', scope="'.implode(' ', ConfigboxOauthHelper::supportedScopes()).'"';
+				$scopes = $this->getChallengeScopes();
+				$challenge .= $scopes ? ', scope="'.implode(' ', $scopes).'"' : '';
 			}
 
 			KenedoPlatform::p()->setResponseHeader('WWW-Authenticate', $challenge);
@@ -2297,6 +2396,11 @@ class ConfigboxControllerApiv1 extends KenedoController {
 		// Ends the request. dispatch() catches KenedoException, so this must not be one of the three
 		// typed kinds - it would be turned into a second response body on top of the one just sent.
 		throw new ConfigboxApiResponseSent();
+	}
+
+	/** @return string[] What a client may ask for at the authorization server */
+	protected function getChallengeScopes() {
+		return ConfigboxOauthHelper::supportedScopes();
 	}
 
 	/**

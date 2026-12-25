@@ -35,7 +35,8 @@ sidebar:
 - **Stick to the established construct set** — it is also exactly what the in-admin renderer
   supports: `#`/`##`/`###` headings, paragraphs, `-` and `1.` lists (nested lists, images and
   tables inside items are fine, blank lines between items are fine), pipe tables, `>` quotes,
-  fenced code, `![alt](img/….jpeg)` images, `**bold**`/`*italic*`/`` `code` ``, and relative
+  admonitions (`:::note Title` … `:::`, also `tip`, `info`, `warning`, `caution`, `danger`; give
+  every one a title - the admin box shows no label of its own), fenced code, `![alt](img/….webp)` images, `**bold**`/`*italic*`/`` `code` ``, and relative
   `.md` links. **No inline HTML, no reference-style links, no footnotes** — Docusaurus would
   accept them; the admin renderer intentionally does not.
 - **Front matter is load-bearing:** `description` appears on the guide home's system cards and
@@ -132,9 +133,9 @@ description: <one line for the gallery/search>
 - **Screenshots:** co-locate in the system's `img/` folder and reference relatively, always with
   meaningful alt text:
   ```markdown
-  ![The Products screen](img/products-list.jpeg)
+  ![The Products screen](img/products-list.webp)
   ```
-  Capture
+  Pictures are **WebP** (`name.webp`, the dark twin `name-dark.webp`), on every platform. Capture
   with the repo's capture script (see below) so they are consistent (same demo data, same window
   size, light theme). Retake the affected screenshots whenever a screen changes visibly.
 - **Link only within the Admin Guide.** If a developer note is unavoidable, one line at the very
@@ -151,7 +152,9 @@ Screenshots are captured, not hand-made: `tests/tools/capture-admin-guide.mjs` (
 repo, next to the E2E suite) logs into the dev store's admin and captures every screen the guide
 references at a fixed size, writing straight into the `img/` folders here. Add new screens to its
 target list; re-run after UI changes. Hand-cropped detail shots are fine as a supplement, but the
-full-screen baselines come from the script. Host-article screenshots come from that host's dev
+full-screen baselines come from the script. The scripts write WebP themselves (Playwright
+shoots a PNG, `cwebp` from libwebp converts it at quality 80); convert a hand-made picture the same
+way (`cwebp -q 80 in.png -o name.webp`, or `-lossless` for a flat diagram). Host-article screenshots come from that host's dev
 repo at the same settings — WordPress: `tools/capture-admin-guide.mjs` in `cbx-wordpress`.
 Anything sensitive a screen shows (the license key) is blurred in-page by the scripts, never
 hand-edited — keep it that way when adding targets.

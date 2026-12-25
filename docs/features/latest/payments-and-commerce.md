@@ -37,6 +37,10 @@ checkout does not have.
 - **Fourteen providers bundled** (thirteen real ones plus DemoPay for tests): Stripe, PayPal, Mollie, Klarna,
   Adyen, Authorize.Net, Saferpay, Nexi, PayU, Square, Trustly, PostFinance and the Swiss QR-bill.
   → [Provider roster](../../technical/com_configbox_payments.md#9-provider-roster)
+- **PayPal in the Commerce checkout, with a step-by-step guide** — customers pay in your shop, with
+  PayPal's button or by card in PayPal's own fields, so no card data reaches your server. Money is taken only for an order that is
+  still open: never after a cancel, never twice for one cart.
+  → [Set up PayPal](../../admin-guide/commerce/set-up-paypal.md)
 - **Settlement three ways** — return, signed webhook, scheduled poll (`configbox:payments:poll`).
 - **Webhooks are de-duplicated by a unique key**, so a replayed notification is harmless.
 - **Provider secrets are encrypted at rest** and never shown again in the admin form.
@@ -54,10 +58,10 @@ used — Magento owns cart, checkout and payment.
 **Status:** Fourteen payment providers come bundled with CBX.
 
 **Visuals:**
-- [The payment ledger](../../admin-guide/orders/img/payments-ledger.jpeg) — dark version too
-- [A payment method form that leads with the provider](../../admin-guide/commerce/img/payment-method-provider.jpeg) — dark version too
-- [A quote in the back office](../../admin-guide/orders/img/commerce-quote.jpeg) — dark version too
-- [The quotes list](../../admin-guide/orders/img/commerce-quotes.jpeg) — dark version too
+- [The payment ledger](../../admin-guide/orders/img/payments-ledger.webp) — dark version too
+- [A payment method form that leads with the provider](../../admin-guide/commerce/img/payment-method-provider.webp) — dark version too
+- [A quote in the back office](../../admin-guide/orders/img/commerce-quote.webp) — dark version too
+- [The quotes list](../../admin-guide/orders/img/commerce-quotes.webp) — dark version too
 
 ---
 
@@ -99,7 +103,9 @@ one card-number-shaped credential, the network agent token, is opt-in and off by
 
 Return-verify, signed webhook, and polling — because in practice a provider gives you some subset of
 those and never quite the one you planned on. `configbox:payments:poll` is the scheduled half, for
-providers whose truth only becomes available by asking.
+providers whose truth only becomes available by asking - in the classic checkout and in Commerce, where it also
+takes PayPal card payments that were approved in the shop's card fields but never confirmed by their page (PayPal
+reports those to nobody).
 
 - [Settlement channels](../../technical/com_configbox_payments.md#6-settlement-channels) ·
   [`configbox:payments:poll`](../../technical/com_configbox_cli_commands.md#4-command-reference-summary)
@@ -155,8 +161,8 @@ and routes each credential back to that provider. PSPs that had only a classic i
 | Stripe | Shared Payment Tokens | yes | no | yes |
 | Braintree | vault token | yes | no | no |
 | Adyen *(AI agents)* | vault token | yes | yes | yes |
-| PayPal *(AI agents)* | no (use Braintree) | "Agent Ready" accounts | yes | yes |
-| Mollie, PayU *(AI agents)* | no | yes | no | yes |
+| PayPal | no (use Braintree) | "Agent Ready" accounts | yes | yes |
+| Mollie, PayU | no | yes | no | yes |
 | Authorize.net, Saferpay *(AI agents)* | no | yes | processor- / acquirer-dependent | no |
 
 Nexi, PostFinance Checkout, Klarna, Square and

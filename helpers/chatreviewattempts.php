@@ -14,7 +14,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * A NEW TURN STARTS AGAIN: a failure from before the conversation's last activity no longer counts. AN OUTAGE IS NO ATTEMPT
  * (the provider is down, a rate limit, a key that is rejected or not paid for): the review waits for the first pause and
- * the number stays. A PERSON MAY ALWAYS TRY: "Run the analysis now" and the button on the conversation's page also take
+ * the number stays. A PERSON MAY ALWAYS TRY: "Read them now" and the button on the conversation's page also take
  * what was given up.
  *
  * A store changes the limits with the event onConfigboxGetChatReviewLimits and hears of a failure through

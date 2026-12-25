@@ -127,6 +127,7 @@
             "default": "exclusive",
             "description": "Tax behaviour — Whether the stored prices are net of tax or inclusive of it.",
             "enum": [
+                "",
                 "exclusive",
                 "inclusive"
             ],
@@ -157,6 +158,7 @@
             "default": "taxable",
             "description": "Tax status — Whether the line is taxable, exempt or zero-rated.",
             "enum": [
+                "",
                 "exempt",
                 "nontaxable",
                 "reverse",

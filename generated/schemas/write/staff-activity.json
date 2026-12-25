@@ -1,0 +1,101 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/staff-activity.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one staff-activity record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "action": {
+            "default": "",
+            "description": "Action — `view` (opened), `edit` (saved), `delete`, `download` (a document), `export` (all data downloaded), `anonymise`, or a store's own word.",
+            "enum": [
+                "anonymise",
+                "delete",
+                "download",
+                "edit",
+                "export",
+                "view"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "created_at": {
+            "description": "Created at — When it happened (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "note": {
+            "description": "Note — A word on what happened, e.g. the number of the data protection request. Never customer data.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "staff_name": {
+            "description": "Staff name — The name of the back-office user at the time, or empty for the command line and the website's own privacy tool.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "staff_user_id": {
+            "description": "Staff user id — The website account id of the back-office user.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
+        "subject_id": {
+            "description": "Subject id — The id of the record. The log names records by id only, so it holds no customer data itself.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "subject_type": {
+            "default": "",
+            "description": "Subject type — What kind of record: `customer`, `party`, `company`, `order`, `salesorder`, `quote` or a store's own.",
+            "enum": [
+                "company",
+                "customer",
+                "order",
+                "party",
+                "quote",
+                "salesorder"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "surface": {
+            "default": "",
+            "description": "Surface — `backoffice`, `joomla-privacy` (the website's privacy tool), `cli` or a store's own.",
+            "enum": [
+                "backoffice",
+                "cli",
+                "joomla-privacy"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        }
+    },
+    "patternProperties": [],
+    "required": [],
+    "title": "staff-activity (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "staff-activity",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/staff-activity.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

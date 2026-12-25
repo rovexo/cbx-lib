@@ -48,6 +48,9 @@ class ConfigboxScheduledJobsHelper {
 	const JOB_PAYMENTS_POLL = 'payments_poll';
 	const JOB_LICENCE_REFRESH = 'licence_refresh';
 	const JOB_RECOMMENDATION_REMINDERS = 'recommendation_reminders';
+	const JOB_VAT_ID_RECHECK = 'vat_id_recheck';
+	const JOB_TRACKING_SEND = 'tracking_send';
+	const JOB_CONFIGURATION_LINKS_PRUNE = 'configuration_links_prune';
 
 	/** A platform's console command - what a crontab line runs. */
 	const TRIGGER_CONSOLE = 'console';
@@ -155,6 +158,34 @@ class ConfigboxScheduledJobsHelper {
 				'fallback'   => false,
 			),
 
+			// VAT IDs VIES did not answer for when a quote or an order was made (ConfigboxVatIdValidation)
+			self::JOB_VAT_ID_RECHECK => array(
+				'command'    => 'vatids:recheck',
+				'interval'   => 3600,
+				'staleAfter' => 86400,
+				'helpAnchor' => 'check-of-vat-ids-again',
+				'fallback'   => true,
+			),
+
+			// Events the server reports to Google Analytics (ConfigboxTracking); Google takes none older than 72 hours
+			self::JOB_TRACKING_SEND => array(
+				'command'    => 'tracking:send',
+				'interval'   => 300,
+				'staleAfter' => 21600,
+				'helpAnchor' => 'conversion-events',
+				'fallback'   => true,
+			),
+
+			// Short links to a configuration whose time is up let go of their selections, which frees their files for the
+			// upload sweep; a year later their rows go (ConfigboxConfigurationLinks::prune()). Base licence.
+			self::JOB_CONFIGURATION_LINKS_PRUNE => array(
+				'command'    => 'configurationlinks:prune',
+				'interval'   => 3600,
+				'staleAfter' => 86400,
+				'helpAnchor' => 'expired-short-links',
+				'fallback'   => true,
+			),
+
 		);
 
 	}
@@ -192,7 +223,7 @@ class ConfigboxScheduledJobsHelper {
 				return array(
 					'name'    => KText::_('SCHEDULED_JOB_VENDOR_RELAY_NAME', 'Sending recommendations to the software vendor'),
 					'missing' => KText::_('SCHEDULED_JOB_VENDOR_RELAY_MISSING', 'Recommendations are not being sent to the software vendor on a schedule.'),
-					'without' => KText::_('SCHEDULED_JOB_VENDOR_RELAY_WITHOUT', 'They are sent at the end of the review of the assistant conversations, so setting up that job takes care of this one too. Until then they only go out when someone presses Run the analysis now on the Conversation Journal.'),
+					'without' => KText::_('SCHEDULED_JOB_VENDOR_RELAY_WITHOUT', 'They are sent at the end of the review of the assistant conversations, so setting up that job takes care of this one too. Until then they only go out when someone presses Read them now on Conversations.'),
 				);
 
 			case self::JOB_MATERIALS_SYNC:
@@ -221,6 +252,27 @@ class ConfigboxScheduledJobsHelper {
 					'name'    => KText::_('SCHEDULED_JOB_PAYMENTS_POLL_NAME', 'Check on open payments'),
 					'missing' => KText::_('SCHEDULED_JOB_PAYMENTS_POLL_MISSING', 'Open payments are not being checked on a schedule.'),
 					'without' => KText::_('SCHEDULED_JOB_PAYMENTS_POLL_WITHOUT', 'Until it is set up, a payment whose confirmation never reached the store stays open - and its order unpaid - until someone settles it by hand in the payments list.'),
+				);
+
+			case self::JOB_VAT_ID_RECHECK:
+				return array(
+					'name'    => KText::_('SCHEDULED_JOB_VAT_ID_RECHECK_NAME', 'Check of VAT IDs again'),
+					'missing' => KText::_('SCHEDULED_JOB_VAT_ID_RECHECK_MISSING', 'VAT IDs that the EU\'s VIES service did not answer for are not checked again on a schedule.'),
+					'without' => sprintf(KText::_('SCHEDULED_JOB_VAT_ID_RECHECK_WITHOUT', 'Until it is set up, they are checked again only during the routine cleanup - about every %s hours, and only while people visit the site - or when you press Check the VAT ID again on an order.'), $hours),
+				);
+
+			case self::JOB_TRACKING_SEND:
+				return array(
+					'name'    => KText::_('SCHEDULED_JOB_TRACKING_SEND_NAME', 'Conversion events'),
+					'missing' => KText::_('SCHEDULED_JOB_TRACKING_SEND_MISSING', 'Conversion events are not being sent to Google Analytics on a schedule.'),
+					'without' => sprintf(KText::_('SCHEDULED_JOB_TRACKING_SEND_WITHOUT', 'Until it is set up, they are sent only during the routine cleanup - about every %s hours, and only while people visit the site. Google refuses events older than 72 hours.'), $hours),
+				);
+
+			case self::JOB_CONFIGURATION_LINKS_PRUNE:
+				return array(
+					'name'    => KText::_('SCHEDULED_JOB_CONFIGURATION_LINKS_PRUNE_NAME', 'Expired short links'),
+					'missing' => KText::_('SCHEDULED_JOB_CONFIGURATION_LINKS_PRUNE_MISSING', 'Expired short links to configurations are not being tidied up on a schedule.'),
+					'without' => sprintf(KText::_('SCHEDULED_JOB_CONFIGURATION_LINKS_PRUNE_WITHOUT', 'Until it is set up, they are tidied up only during the routine cleanup - about every %s hours, and only while people visit the site. Until then an expired short link keeps its configuration and uploaded files, although it no longer opens them.'), $hours),
 				);
 
 			case self::JOB_LICENCE_REFRESH:
@@ -302,11 +354,39 @@ class ConfigboxScheduledJobsHelper {
 					$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_chat_recommendations` WHERE `status` IN (:statuses)", array('statuses' => ConfigboxRecommendationWorkflow::ACTIVE_STATUSES));
 					return ((int) $db->loadResult() > 0);
 
+				// Quotes or orders whose VAT ID check got no answer, under the EU rules
+				case self::JOB_TRACKING_SEND:
+					return ConfigboxTracking::isEnabled() && ConfigboxTracking::getGa4Sender() === 'server';
+
+				case self::JOB_VAT_ID_RECHECK:
+					if (!ConfigboxTaxTreatment::storeAppliesEuRules()) {
+						return false;
+					}
+					return count(ConfigboxVatIdValidation::getPendingDocuments(gmdate('Y-m-d H:i:s', time() - ConfigboxVatIdValidation::RECHECK_DAYS * 86400))) > 0;
+
+				// Short links in use: a working one expires some day, an expired one is removed a year later.
+				// Links made before short links were switched off still expire, so the setting does not count.
+				case self::JOB_CONFIGURATION_LINKS_PRUNE:
+					if (ConfigboxUpdateHelper::tableExists('#__configbox_configuration_links') == false) {
+						return false;
+					}
+					$db->setQuery("SELECT COUNT(*) FROM (SELECT 1 FROM `#__configbox_configuration_links` LIMIT 1) AS `l`");
+					return ((int) $db->loadResult() > 0);
+
 				// A published payment method on a provider that can be asked about a payment.
+				// Or a method of the Commerce checkout whose provider says a payment can be complete without the store
+				// hearing of it (needsScheduledCheck(): PayPal's card fields).
 				case self::JOB_PAYMENTS_POLL:
 					$db->setQuery("SELECT DISTINCT `provider` FROM `#__configbox_payment_methods` WHERE `published` = '1' AND `provider` != ''");
 					foreach ($db->loadResultList() ?: array() as $providerKey) {
 						if (ConfigboxPaymentRegistry::hasProvider((string) $providerKey) && ConfigboxPaymentRegistry::getProvider((string) $providerKey)->supportsPolling()) {
+							return true;
+						}
+					}
+					$db->setQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `published` = 1");
+					foreach ($db->loadObjectList() ?: array() as $row) {
+						$provider = Commerce2PaymentProviderRegistry::getProvider((string) $row->provider_key);
+						if ($provider && method_exists($provider, 'needsScheduledCheck') && $provider->needsScheduledCheck(Commerce2PaymentService::settingsOf($row))) {
 							return true;
 						}
 					}
@@ -660,6 +740,15 @@ class ConfigboxScheduledJobsHelper {
 
 			case self::JOB_RECOMMENDATION_REMINDERS:
 				return self::runRecommendationReminders($trigger);
+
+			case self::JOB_TRACKING_SEND:
+				return ConfigboxTracking::sendQueued(200, $trigger);
+
+			case self::JOB_VAT_ID_RECHECK:
+				return ConfigboxVatIdValidation::recheckPending(50, $trigger);
+
+			case self::JOB_CONFIGURATION_LINKS_PRUNE:
+				return ConfigboxConfigurationLinks::prune($trigger);
 
 		}
 

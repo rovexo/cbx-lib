@@ -90,7 +90,7 @@ class ConfigboxControllerAjaxapi extends KenedoController {
 		$paymentClassName = KRequest::getKeyword('payment_class');
 		$url = 'index.php?option=com_configbox&controller=ipn&task=processipn&connector_name='.$paymentClassName;
 		$route = KLink::getRoute($url, false);
-		$url = KenedoPlatform::p()->getUrlBase() . $route;
+		$url = ConfigboxPaymentUrls::publicWebhookUrl(KenedoPlatform::p()->getUrlBase() . $route);
 		
 		echo $url;
 		

@@ -151,6 +151,7 @@ class ConfigboxModelWebhooks extends KenedoModel {
 		);
 
 		$propDefs['headers'] = array(
+			'readNullable' => true,
 			'name'=>'headers', 'dataType' => 'text',
 			'label'=>KText::_('Extra headers'),
 			'tooltip'=>KText::_('One per line, Name: value - an API key the receiver wants, for instance. The signature headers are always sent.'),
@@ -192,6 +193,7 @@ class ConfigboxModelWebhooks extends KenedoModel {
 		);
 
 		$propDefs['note'] = array(
+			'readNullable' => true,
 			'name'=>'note', 'dataType' => 'text',
 			'label'=>KText::_('Note'),
 			'type'=>'string',

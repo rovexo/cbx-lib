@@ -67,6 +67,7 @@ run out** - the same as with Joomla's own password reset.
 | success | 200 | `loggedIn, userId, name, redirect` (checked `return_success`, else the first area - or Account security when the store wants a second step set up), `securityPrompt` (`''` \| `recommended` \| `required`), `areas[]`, `csrfToken{name,value}`, `refreshUrl` |
 | password right, the account has a second step | 200 | `loggedIn: false`, `secondStep.methods[]` - the card shows its second panel; nothing is signed in yet |
 | too many attempts | 429 `TOO_MANY_ATTEMPTS` | rate limit `signin` per address |
+| the account had too many wrong passwords | 429 `ACCOUNT_LOCKED` | an issue on `password`; the right password too while the lock lasts, and an address without an account the same way (`ConfigboxSignInLockout`, see [the lock](com_configbox_account_security.md#locking-an-account-after-wrong-passwords)) |
 
 Field issues go next to their field through `configbox/formissues`. The second step (`user/verifySecondStep`,
 `user/getSecondStepPasskeyOptions`, `user/continueSecondStepElsewhere`, `user/cancelSecondStep`) and

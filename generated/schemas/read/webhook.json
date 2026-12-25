@@ -45,7 +45,10 @@
         },
         "headers": {
             "description": "Extra headers — Headers added to every delivery, one `Name: value` per line. Accepted on writes, never returned. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "string",
@@ -95,7 +98,10 @@
         },
         "note": {
             "description": "Note — A remark for the people maintaining the webhook.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -141,6 +147,7 @@
             "default": "cbx",
             "description": "Format — `cbx` (the store's own envelope, X-CBX-Signature), `acp` (ACP order webhooks: order_create / order_update with Merchant-Signature) or `ucp` (UCP order webhooks, RFC 9421 signed with the store's UCP key). The protocol formats send only order events of orders placed through that protocol.",
             "enum": [
+                "",
                 "acp",
                 "cbx",
                 "ucp"

@@ -10,10 +10,17 @@
  *                  /confirm, the server verifies it.
  *   - 'stripe'   - Stripe's Payment Element, confirmed in the browser (3DS opens inline), then the PaymentIntent id
  *                  goes to /confirm for the server to re-check.
+ *   - 'form'     - the provider's own template part and script: config.module is an AMD module whose init(paymentPage)
+ *                  gets this module, mounts its fields, calls enablePayButton() and, on submit, confirm(). Mollie.
+ *   - 'klarna'   - Klarna's widget: "Pay" opens Klarna's window over the page, then the server places the order.
+ *   - 'paypal'   - PayPal's buttons and card fields (configbox/payments/paypalfields), the approved PayPal order's id goes
+ *                  to /confirm and the server captures it.
+ *   - 'postfinance' - PostFinance Checkout's methods, their fields in PostFinance's frame. Paying leaves the page and comes
+ *                  back over the return URL, so nothing goes to /confirm.
  *   - 'poll'     - no card entry: the waiting card, asking /status until the webhook settled the order.
  *
  * The browser is never trusted for the outcome: /confirm answers {status, redirect} from the processor. On 'paid' the
- * page goes to the confirmation. "No money was taken" is said only where the provider said so; where the answer is
+ * page goes to the confirmation, on 'requires_action' to the bank's page. "No money was taken" is said only where the provider said so; where the answer is
  * missing the page says that it does not know yet and keeps asking.
  *
  * "Pay" is disabled in the template. It opens once its handler is there (enablePayButton) - pressed before that, the browser
@@ -25,7 +32,7 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 	const POLL_FIRST_MS = 1500;
 	const POLL_EVERY_MS = 3000;
-	const POLL_TIMES = 40; // about 2 minutes
+	const POLL_TIMES = 40; // about 2 minutes, unless the provider's config.waitSeconds says longer (an approval in an app)
 
 	/**
 	 * @exports configbox/commerce2payment
@@ -49,6 +56,10 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 			switch (module.data.flow) {
 				case 'stripe': module.initStripe(); break;
+				case 'form': module.initProviderForm(); break;
+				case 'klarna': module.initKlarna(); break;
+				case 'paypal': module.initPaypal(); break;
+				case 'postfinance': module.initPostfinance(); break;
 				case 'poll': module.poll(); break;
 				default: module.initCardForm(); break;
 			}
@@ -103,7 +114,7 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 				const slot = cbj('#commerce2-stripe-element').removeAttr('hidden').get(0);
 				const stripe = window.Stripe(publicKey);
-				const { elements, paymentElement } = stripeElements.mount(stripe, clientSecret, slot, module.data.locale, module.data.billingDetails);
+				const { elements, paymentElement } = stripeElements.mount(stripe, clientSecret, slot, module.data.locale, module.data.billingDetails, module.data.config.wallets);
 
 				cbj('.commerce2-card-form').on('submit', async function(event) {
 
@@ -145,19 +156,168 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 		},
 
+		// --- A provider's own part and script ---------------------------------------------------------------
+
+		initProviderForm: function() {
+
+			const name = module.data.config?.module;
+			if (!name) {
+				module.showNotStarted();
+				return;
+			}
+			window.cbrequire([name], (form) => { form.init(module); }, module.showNotStarted);
+
+			// Back from the bank's page with the browser's button: the page comes as it was left, with Pay at work
+			window.addEventListener('pageshow', (event) => {
+				if (event.persisted && module.isPolling === false) {
+					module.setBusy(false);
+				}
+			});
+
+		},
+
+		// --- Klarna's widget --------------------------------------------------------------------------------
+
+		initKlarna: function() {
+
+			const slot = document.getElementById('commerce2-klarna-widget');
+			if (!slot || !window.Klarna?.Payments || !module.data.payload?.clientToken) {
+				module.showNotStarted();
+				return;
+			}
+
+			// A plain function: RequireJS does not call an async one
+			window.cbrequire(['configbox/payments/klarna'], function(klarna) {
+
+				cbj('.commerce2-card-form').on('submit', async function(event) {
+
+					event.preventDefault();
+					if (module.isReady === false || module.isBusy) {
+						return;
+					}
+					module.hideError();
+					module.setBusy(true);
+
+					let result = 'cancelled';
+					try {
+						result = await klarna.authorize();
+					}
+					catch (e) {
+						module.setBusy(false);
+						module.showNotStarted();
+						return;
+					}
+
+					if (result === 'approved') {
+						module.confirm({});
+						return;
+					}
+
+					module.setBusy(false);
+					if (result === 'refused') {
+						module.showRefused();
+						return;
+					}
+					module.showError(module.data.texts.cancelledTitle, module.data.texts.cancelledText);
+
+				});
+
+				klarna.mount(slot, module.data.payload).then(function(isOffered) {
+					if (isOffered) {
+						module.enablePayButton();
+						return;
+					}
+					module.showRefused();
+				}, module.showNotStarted);
+
+			}, module.showNotStarted);
+
+		},
+
+		// --- PayPal's buttons and fields --------------------------------------------------------------------
+
+		initPaypal: function() {
+			window.cbrequire(['configbox/payments/paypalfields'], function(paypalFields) {
+				paypalFields.init(module);
+			}, module.showNotStarted);
+		},
+
+		// --- PostFinance's fields --------------------------------------------------------------------------
+
+		initPostfinance: function() {
+
+			const form = cbj('.commerce2-card-form');
+
+			window.cbrequire(['configbox/payments/postfinanceframe'], function(postfinanceFrame) {
+
+				form.on('submit', function(event) {
+					event.preventDefault();
+					if (module.isReady === false || module.isBusy) {
+						return;
+					}
+					module.hideError();
+					module.setBusy(true);
+					postfinanceFrame.pay(form.get(0));
+				});
+
+				// Back from PostFinance's sign-in with the browser's back button: the page as it was left, "Pay" busy
+				window.addEventListener('pageshow', (event) => {
+					if (event.persisted) {
+						window.location.reload();
+					}
+				});
+
+				postfinanceFrame.mount(form.get(0), module.data.payload.scriptUrl, {
+					onLoading: function() {
+						module.isReady = false;
+						module.updateButton();
+					},
+					onReady: function() {
+						module.hideError();
+						module.enablePayButton();
+					},
+					onInvalid: function(messages) {
+						module.setBusy(false);
+						if (messages.length) {
+							module.showError(messages[0], messages.slice(1).join(' '));
+						}
+						else {
+							module.showError(module.data.texts.notStartedTitle, module.data.texts.notStartedText);
+						}
+					},
+					onFailed: module.showNotStarted
+				});
+
+			}, module.showNotStarted);
+
+		},
+
 		// --- The server's word ------------------------------------------------------------------------------
 
 		/**
-		 * @param {Object} credential what the provider re-checks: intent_id or token
+		 * @param {Object} credential what the provider re-checks: intent_id or token, and the method where the page
+		 *                            offers several
 		 */
 		confirm: async function(credential) {
 
 			module.hideError();
 			module.setBusy(true);
 
-			let answer = null;
+			module.handleAnswer(await module.send(credential));
+
+		},
+
+		/**
+		 * Posts to /confirm and gives its answer, null where none came (the charge may have gone through all the same).
+		 * A provider's module that has steps of its own (Redsys: 3-D Secure) sends them here and hands the last answer to
+		 * handleAnswer().
+		 *
+		 * @param {Object} credential
+		 * @returns {Promise<Object|null>}
+		 */
+		send: async function(credential) {
 			try {
-				answer = await cbj.ajax({
+				return await cbj.ajax({
 					url: module.data.urlConfirm,
 					method: 'POST',
 					data: { output_mode: 'view_only', ...credential },
@@ -165,10 +325,23 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 				});
 			}
 			catch (e) {
-				// Lost on the way: the charge may have gone through
+				return null;
 			}
+		},
+
+		/**
+		 * What /confirm said, shown: the order's page when paid, the bank for requires_action, the waiting card while
+		 * pending, the reason otherwise; "we do not know yet" where no answer came.
+		 *
+		 * @param {Object|null} answer
+		 */
+		handleAnswer: function(answer) {
 
 			if (answer?.status === 'paid') {
+				module.leave(answer.redirect);
+				return;
+			}
+			if (answer?.status === 'requires_action' && answer.redirect) {
 				module.leave(answer.redirect);
 				return;
 			}
@@ -176,9 +349,19 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 				module.poll();
 				return;
 			}
-			if (answer?.status === 'failed' && !answer.error) {
+			// A new order at the provider, for another try
+			if (answer?.payload) {
+				module.data.payload = answer.payload;
+			}
+			if (answer?.status === 'failed' && answer.code === 'processing_error') {
+				// Not the card's fault; Pay stays open, another method may do
 				module.setBusy(false);
-				module.showDeclined();
+				module.showError(module.data.texts.notStartedTitle, module.data.texts.notStartedText);
+				return;
+			}
+			if (['failed', 'cancelled'].includes(answer?.status) && !answer.error) {
+				module.setBusy(false);
+				module.showDeclined(answer.status === 'failed' ? answer.code : '');
 				return;
 			}
 			if (answer?.status === 'failed' && answer.error !== 'confirm_failed') {
@@ -191,7 +374,8 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 		},
 
 		/**
-		 * Shows the waiting card instead of the form and asks until the payment is decided, or for about 2 minutes.
+		 * Shows the waiting card instead of the form and asks until the payment is decided, or for about 2 minutes - longer
+		 * where the provider's config.waitSeconds says so.
 		 *
 		 * @param {string} [title]
 		 * @param {string} [text]
@@ -215,7 +399,8 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 			}
 
 			let answer = null;
-			for (let attempt = 0; attempt < POLL_TIMES; attempt++) {
+			const times = Math.max(POLL_TIMES, Math.ceil((Number(module.data.config?.waitSeconds) || 0) * 1000 / POLL_EVERY_MS));
+			for (let attempt = 0; attempt < times; attempt++) {
 
 				await new Promise((resolve) => { window.setTimeout(resolve, attempt ? POLL_EVERY_MS : POLL_FIRST_MS); });
 				try {
@@ -229,7 +414,7 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 					module.leave(answer.redirect);
 					return;
 				}
-				if (answer?.status === 'failed' && !answer.error) {
+				if ((answer?.status === 'failed' && !answer.error) || answer?.status === 'cancelled') {
 					module.isPolling = false;
 					card.attr('hidden', 'hidden');
 					formCard.removeAttr('hidden');
@@ -270,9 +455,23 @@ define(['cbj', 'configbox/cardfields'], function(cbj, cardFields) {
 
 		// --- Messages ---------------------------------------------------------------------------------------------
 
-		/** The provider said no, and no field of the form says so: our words, in the box. */
-		showDeclined: function() {
-			module.showError(module.data.texts.declinedTitle, module.data.texts.declinedText);
+		/**
+		 * The provider said no, and no field of the form says so: our words, in the box - why, where the provider's decline
+		 * code has words of its own (texts.declineReasons: incorrect_cvc, expired_card, insufficient_funds, ...).
+		 *
+		 * @param {string} [code] the decline code of /confirm's answer
+		 */
+		showDeclined: function(code) {
+			const reason = (code && module.data.texts.declineReasons?.[code]) || '';
+			module.showError(module.data.texts.declinedTitle, reason || module.data.texts.declinedText);
+		},
+
+		/** The provider does not take this order: "Pay" closes, the way back to the checkout offers the other methods. */
+		showRefused: function() {
+			module.isReady = false;
+			module.updateButton();
+			cbj('.commerce2-pay-button').removeClass('is-waiting');
+			module.showError(module.data.texts.declinedTitle, module.data.texts.refusedText);
 		},
 
 		/** Nothing can be paid here now: "Pay" stays closed. */

@@ -31,7 +31,7 @@ the site is marked as a test or demo site, and always refuses when Commerce is l
 | | |
 |---|---|
 | **Store details** | Fjordholm's name, address, VAT ID, bank details and logo - what every e-mail and PDF prints |
-| **Products** | 18 products with pictures and texts in English and German: the configurable workbench, tool cabinet, shelving, conference table, sign plate, a workshop range (desk, stool, vice, work light, tool case) and the Challenge Lab products |
+| **Products** | 21 products with pictures and texts in English and German: the configurable workbench, tool cabinet, shelving, conference table, sign plate, a workshop range (desk, stool, vice, work light, tool case), three products to measure in 3D (pergola, fitted wardrobe, spiral staircase) and the Challenge Lab products |
 | **Currencies** | Euro, plus Swiss francs, US dollars and pounds sterling where your store does not have them yet |
 | **Sales partners** | 11 partners across Europe, the USA and Canada, each with their sales territory, people who sign in, customers of their own and their own commission or overage |
 | **Regional sales managers** | 4: DACH, Western Europe, Nordics and Benelux, North America |

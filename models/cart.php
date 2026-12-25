@@ -441,6 +441,9 @@ class ConfigboxModelCart extends KenedoModel {
 			// Trigger event
 			KenedoObserver::triggerEvent('onConfigBoxCartProcessingAfterPositions', array(&$this->cartDetails[$cartId]));
 
+			// Add each line's configuration code
+			ConfigboxConfigurationCodes::applyToCart($this->cartDetails[$cartId]);
+
 			// Set price labels (used in price overview) and flags about having recurring pricing etc.
 			$this->addLabelsAndFlags($this->cartDetails[$cartId]);
 
@@ -452,6 +455,9 @@ class ConfigboxModelCart extends KenedoModel {
 
 			// Append currency prices to all cart prices
 			ConfigboxCurrencyHelper::appendCurrencyPrices($this->cartDetails[$cartId]);
+
+			// In another currency, the taxes from the converted nets - as the order will have them
+			$this->taxConvertedAmounts($this->cartDetails[$cartId]);
 
 		}
 
@@ -973,6 +979,84 @@ class ConfigboxModelCart extends KenedoModel {
 		// Put the data in the cart details
 		$cartDetails->taxes = $taxes;
 
+	}
+
+	/**
+	 * In a currency other than the base one, works the converted amounts' taxes out from the converted nets, line by
+	 * line, and adds the cart's totals up from those lines - what an order in that currency will say
+	 * (ConfigboxDocumentCurrency::scaleLines(), Commerce2FreezeService::figuresIn()). appendCurrencyPrices() converts
+	 * every amount on its own, and a converted, rounded tax comes out a cent off: at two for one euro 2 x 156.65 is
+	 * 313.30, while 19 % of 1648.98 is 313.31. Only the amounts in the customer's currency change; the base ones stay.
+	 *
+	 * @param object $cartDetails getCartDetails()'s cart, after appendCurrencyPrices()
+	 * @return void
+	 */
+	protected function taxConvertedAmounts($cartDetails) {
+
+		if ((float) ConfigboxCurrencyHelper::getCurrency()->multiplicator == 1.0 || empty($cartDetails->positions)) {
+			return;
+		}
+
+		$sums = array();
+
+		foreach ($cartDetails->positions as $position) {
+
+			$rates = array(
+				'' => (float) (isset($position->productData->taxRate) ? $position->productData->taxRate : 0),
+				'Recurring' => (float) (isset($position->productData->taxRateRecurring) ? $position->productData->taxRateRecurring : 0),
+			);
+			$taxClasses = array(
+				'' => ConfigboxPrices::getProductTaxClassId($position->productData->id),
+				'Recurring' => ConfigboxPrices::getProductTaxClassIdRecurring($position->productData->id),
+			);
+
+			foreach ($rates as $kind => $rate) {
+
+				foreach (array('Unreduced', 'Reduced') as $stage) {
+					$net = 'total'.$stage.$kind.'Net';
+					$tax = 'total'.$stage.$kind.'Tax';
+					$gross = 'total'.$stage.$kind.'Gross';
+					if (!isset($position->$net) || !isset($position->{'base'.ucfirst($tax)})) {
+						continue;
+					}
+					// A line without tax (or a rate of none) keeps its amounts
+					if ((float) $position->{'base'.ucfirst($tax)} != 0.0 && $rate != 0.0) {
+						// A rate of several taxes (GST + PST): each on its own (ConfigboxPrices::getLineTax())
+						$position->$tax = ConfigboxPrices::getLineTax($position->$net, $taxClasses[$kind], $rate);
+						$position->$gross = $position->$net + $position->$tax;
+					}
+					$sums[$stage.$kind] = (isset($sums[$stage.$kind]) ? $sums[$stage.$kind] : 0.0) + $position->$tax;
+				}
+
+				// The discount is the difference between the two
+				$discountTax = 'totalDiscount'.$kind.'Tax';
+				if (isset($position->totalReducedTax) && isset($position->$discountTax)) {
+					$position->$discountTax = $position->{'totalReduced'.$kind.'Tax'} - $position->{'totalUnreduced'.$kind.'Tax'};
+					$position->{'totalDiscount'.$kind.'Gross'} = $position->{'totalDiscount'.$kind.'Net'} + $position->$discountTax;
+				}
+			}
+		}
+
+		// The cart's totals: the lines' taxes added up, gross = net + tax
+		$totals = array(
+			'totalUnreduced' => 'Unreduced', 'totalUnreducedRecurring' => 'UnreducedRecurring',
+			'total' => 'Reduced', 'totalRecurring' => 'ReducedRecurring',
+		);
+		foreach ($totals as $prefix => $key) {
+			if (isset($sums[$key]) && isset($cartDetails->{$prefix.'Net'})) {
+				$cartDetails->{$prefix.'Tax'} = round($sums[$key], 2);
+				$cartDetails->{$prefix.'Gross'} = $cartDetails->{$prefix.'Net'} + $cartDetails->{$prefix.'Tax'};
+			}
+		}
+		foreach (array('', 'Recurring') as $kind) {
+			if (isset($cartDetails->{'totalDiscount'.$kind.'Net'})) {
+				$cartDetails->{'totalDiscount'.$kind.'Tax'} = $cartDetails->{'total'.$kind.'Tax'} - $cartDetails->{'totalUnreduced'.$kind.'Tax'};
+				$cartDetails->{'totalDiscount'.$kind.'Gross'} = $cartDetails->{'totalDiscount'.$kind.'Net'} + $cartDetails->{'totalDiscount'.$kind.'Tax'};
+			}
+		}
+
+		// The tax rows the page prints, from the corrected lines
+		$this->addGroupedTaxes($cartDetails);
 	}
 
 	/**

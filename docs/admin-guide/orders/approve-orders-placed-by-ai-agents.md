@@ -43,7 +43,7 @@ See [Decide approvals](../commerce/decide-approvals.md).
 3. Write a **message to the customer** if you want to.
 4. Choose **Approve** or **Decline**.
 
-![The list of agent orders waiting for approval](img/agent-orders-waiting.jpeg)
+![The list of agent orders waiting for approval](img/agent-orders-waiting.webp)
 
 **Approve** turns it into an order. It appears in your order list and the customer gets an e-mail
 with your message. **Decline** orders nothing. The customer reads your message. The assistant cannot

@@ -13,9 +13,8 @@ $partnerId = !empty($this->data->id) ? (int) $this->data->id : 0;
 $codes = isset($this->data->{$this->propertyName}) ? KenedoPropertySalesterritories::cleanCodes($this->data->{$this->propertyName}) : array();
 $described = ConfigboxCommerce2Territory::describeTerritories($partnerId, $codes);
 
-$base = 'index.php?option=com_configbox&controller=companies';
-$urlRegions = KLink::getRoute($base.'&task=regions&output_mode=view_only&format=raw', false);
-$urlOverlaps = KLink::getRoute($base.'&task=territoryOverlaps&output_mode=view_only&format=raw', false);
+$urlRegions = $this->getTaskUrl('regions');
+$urlOverlaps = $this->getTaskUrl('overlaps');
 $urlMap = $partnerId ? KLink::getRoute('index.php?option=com_configbox&controller=salespartnermap&partner='.$partnerId.'&in_modal=1&tmpl=component', false) : '';
 
 $name = $this->propertyName;

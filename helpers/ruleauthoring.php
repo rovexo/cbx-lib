@@ -167,6 +167,18 @@ class ConfigboxRuleAuthoringHelper {
 						),
 						array(
 							'type'                 => 'object',
+							'description'          => 'Compares the number of days from one date question to another: "at least 14 days from question 11 to question 12". Negative when the second date is earlier; not met while one of the dates is not picked.',
+							'required'             => array('daysFrom', 'daysTo', 'operator', 'value'),
+							'properties'           => array(
+								'daysFrom' => array('type' => array('integer', 'string'), 'description' => 'Id of a date question of the same product, or "today".'),
+								'daysTo'   => array('type' => array('integer', 'string'), 'description' => 'Id of a date question of the same product, or "today".'),
+								'operator' => array('type' => 'string', 'enum' => $operators),
+								'value'    => array('type' => 'number', 'description' => 'The number of days to compare with.'),
+							),
+							'additionalProperties' => false,
+						),
+						array(
+							'type'                 => 'object',
 							'description'          => 'Compares the customer\'s group: which group it is ("id"), or a field of the group record.',
 							'required'             => array('customerGroup', 'operator', 'value'),
 							'properties'           => array(
@@ -182,6 +194,73 @@ class ConfigboxRuleAuthoringHelper {
 			),
 		);
 
+	}
+
+	/**
+	 * The authoring form as a READ describes it: what decode() hands back, as named definitions for
+	 * a document's `$defs` - the generated read and list-row schemas carry them, the OpenAPI document
+	 * lifts them into its components.
+	 *
+	 * The same vocabulary as getVocabularySchema(), renamed (`RuleAuthoring…`, so the names cannot
+	 * collide with anything else in an OpenAPI document) and with two additions that only reading
+	 * needs:
+	 *
+	 * - `RuleAuthoringRaw` - a stored rule the vocabulary cannot express comes back as
+	 *   `{"raw": "<stored>", "reason": "…"}`; send it back unchanged to keep the rule.
+	 * - every `value` gets the types it can arrive in. The input schema leaves it open on purpose;
+	 *   a description of an answer has to state a shape.
+	 *
+	 * A field that holds a rule is then `anyOf: [null, RuleAuthoring, RuleAuthoringRaw]`.
+	 *
+	 * @return array<string, array> definition name => schema
+	 */
+	public static function getReadSchemaDefinitions() {
+
+		$vocabulary = self::getVocabularySchema();
+		$names = array('rule' => 'RuleAuthoring', 'all' => 'RuleAuthoringAll', 'any' => 'RuleAuthoringAny', 'not' => 'RuleAuthoringNot', 'condition' => 'RuleAuthoringCondition');
+
+		$json = json_encode($vocabulary['$defs'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		foreach ($names as $from => $to) {
+			$json = str_replace('"#/$defs/'.$from.'"', '"#/$defs/'.$to.'"', $json);
+		}
+		$defs = json_decode($json, true);
+
+		$valueTypes = array('string', 'number', 'boolean', 'null');
+
+		foreach ($defs['condition']['oneOf'] as $i => $alternative) {
+			if (isset($alternative['properties']['value']) && !isset($alternative['properties']['value']['type'])) {
+				$defs['condition']['oneOf'][$i]['properties']['value']['type'] = $valueTypes;
+			}
+			// The open form (any condition type by name) passes its other keys on verbatim: say so,
+			// rather than leave the object's remaining shape unstated.
+			if (isset($alternative['required']) && $alternative['required'] === array('condition')) {
+				$defs['condition']['oneOf'][$i]['additionalProperties'] = true;
+			}
+		}
+
+		$out = array();
+		foreach ($names as $from => $to) {
+			$out[$to] = $defs[$from];
+		}
+
+		$out['RuleAuthoring']['description'] = 'A rule in the authoring form: {"all": […]} (AND), {"any": […]} (OR), '
+			.'{"not": …} (top level only) or a single condition.';
+
+		$out['RuleAuthoringRaw'] = array(
+			'type'                 => 'object',
+			'description'          => 'A stored rule the authoring form cannot express (a custom condition, AND and OR mixed on one '
+				.'level), returned as stored. Send it back unchanged to keep it.',
+			'required'             => array('raw'),
+			'properties'           => array(
+				'raw'    => array('type' => 'string', 'description' => 'The rule as the engine stores it.'),
+				'reason' => array('type' => 'string', 'description' => 'Why it could not be put in the authoring form.'),
+			),
+			'additionalProperties' => false,
+		);
+
+		ksort($out);
+
+		return $out;
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -461,6 +540,10 @@ class ConfigboxRuleAuthoringHelper {
 
 		}
 
+		if (array_key_exists('daysFrom', $node) || array_key_exists('daysTo', $node)) {
+			return self::encodeDateDifference($node, $operator, $value, $productId, $errors, $validateReferences);
+		}
+
 		if (array_key_exists('customerGroup', $node)) {
 
 			return array(
@@ -472,10 +555,89 @@ class ConfigboxRuleAuthoringHelper {
 
 		}
 
-		$errors[] = 'A condition needs one of "question", "calculation", "customerGroup", or "condition" '
+		$errors[] = 'A condition needs one of "question", "calculation", "daysFrom" and "daysTo", "customerGroup", or "condition" '
 			. '(the generic form, for custom condition types). Got: ' . implode(', ', array_keys($node)) . '.';
 
 		return null;
+
+	}
+
+	/**
+	 * {"daysFrom": 11, "daysTo": 12, "operator": ">=", "value": 14}
+	 *
+	 * @param array    $node
+	 * @param string   $operator
+	 * @param mixed    $value
+	 * @param int|null $productId
+	 * @param string[] $errors  by reference
+	 * @param bool     $validateReferences
+	 * @return array|null
+	 * @see ConfigboxConditionDateDifference
+	 */
+	protected static function encodeDateDifference($node, $operator, $value, $productId, &$errors, $validateReferences) {
+
+		$sides = array();
+
+		foreach (array('daysFrom', 'daysTo') as $key) {
+
+			$subject = isset($node[$key]) ? $node[$key] : '';
+
+			if (is_string($subject) && strtolower(trim($subject)) === 'today') {
+				$sides[$key] = 'today';
+				continue;
+			}
+
+			$questionId = is_numeric($subject) ? (int) $subject : 0;
+
+			if ($questionId <= 0) {
+				$errors[] = '"' . $key . '" needs the id of a date question, or "today".';
+				return null;
+			}
+
+			if ($validateReferences) {
+
+				if (self::getAnswerIdsOfQuestion($questionId) === null) {
+					$errors[] = 'Question ' . $questionId . ' does not exist.';
+					return null;
+				}
+
+				if ($productId !== null && self::getProductOfQuestion($questionId) !== (int) $productId) {
+					$errors[] = 'Question ' . $questionId . ' belongs to a different product. A rule can only '
+						. 'reference questions of its own product — one that does not can never be satisfied.';
+					return null;
+				}
+
+				// No fields: the runtime cache does not know the question yet, so the check is skipped
+				foreach (self::getQuestionFields($questionId) as $field) {
+					if ($field->key === 'selected' && $field->kind !== ConfigboxQuestionField::KIND_DATE) {
+						$errors[] = 'Question ' . $questionId . ' does not ask for a date.';
+						return null;
+					}
+				}
+
+			}
+
+			$sides[$key] = $questionId;
+
+		}
+
+		if ($sides['daysFrom'] === $sides['daysTo']) {
+			$errors[] = '"daysFrom" and "daysTo" must be two different dates.';
+			return null;
+		}
+
+		if (!is_numeric($value)) {
+			$errors[] = 'A difference in days is compared with a number.';
+			return null;
+		}
+
+		return array(
+			'type'           => 'DateDifference',
+			'fromQuestionId' => $sides['daysFrom'],
+			'toQuestionId'   => $sides['daysTo'],
+			'operator'       => $operator,
+			'value'          => (string) $value,
+		);
 
 	}
 
@@ -791,6 +953,7 @@ class ConfigboxRuleAuthoringHelper {
 			'questionproperty' => array('type', 'questionId', 'field', 'answerId', 'operator', 'value'),
 			'calculation'      => array('type', 'calcId', 'operator', 'value'),
 			'customergroup'    => array('type', 'fieldName', 'operator', 'value'),
+			'datedifference'   => array('type', 'fromQuestionId', 'toQuestionId', 'operator', 'value'),
 		);
 
 		if (isset($expectedKeys[$type])) {
@@ -830,6 +993,15 @@ class ConfigboxRuleAuthoringHelper {
 				'calculation' => (int) $item['calcId'],
 				'operator'    => $operator,
 				'value'       => self::normaliseValue($value),
+			);
+		}
+
+		if ($type === 'datedifference' && isset($item['fromQuestionId'], $item['toQuestionId'])) {
+			return array(
+				'daysFrom' => self::normaliseValue($item['fromQuestionId']),
+				'daysTo'   => self::normaliseValue($item['toQuestionId']),
+				'operator' => $operator,
+				'value'    => self::normaliseValue($value),
 			);
 		}
 
@@ -925,7 +1097,7 @@ class ConfigboxRuleAuthoringHelper {
 		// Which condition types this install actually has. Custom ones are the reason the generic
 		// `{"condition": …}` form exists, and an assistant cannot use one it does not know about.
 		$available = self::getConditionTypeNames();
-		$custom = array_values(array_diff($available, array('QuestionProperty', 'Calculation', 'CustomerGroup')));
+		$custom = array_values(array_diff($available, array('QuestionProperty', 'Calculation', 'DateDifference', 'CustomerGroup')));
 
 		return array(
 			'productId'      => $productId,
@@ -936,7 +1108,7 @@ class ConfigboxRuleAuthoringHelper {
 			'conditionTypes' => array(
 				'available' => $available,
 				'custom'    => $custom,
-				'note'      => 'The friendly forms ("question", "calculation", "customerGroup") cover the built-in '
+				'note'      => 'The friendly forms ("question", "calculation", "daysFrom"/"daysTo", "customerGroup") cover the built-in '
 					. 'types, and "question" covers every field a question type declares - stock or custom. A '
 					. 'condition type that is not about a question (listed under custom) is written as '
 					. '{"condition": "<Type>", …}, whose remaining keys are passed to that condition verbatim.',
@@ -968,6 +1140,14 @@ class ConfigboxRuleAuthoringHelper {
 				array(
 					'meaning' => 'When question 11 has nothing selected.',
 					'rule'    => array('question' => 11, 'operator' => '==', 'value' => null),
+				),
+				array(
+					'meaning' => 'When the date in question 16 is at least 14 days after the date in question 15.',
+					'rule'    => array('daysFrom' => 15, 'daysTo' => 16, 'operator' => '>=', 'value' => 14),
+				),
+				array(
+					'meaning' => 'When the date in question 15 is less than 5 days from today.',
+					'rule'    => array('daysFrom' => 'today', 'daysTo' => 15, 'operator' => '<', 'value' => 5),
 				),
 			),
 		);

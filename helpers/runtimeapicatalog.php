@@ -128,6 +128,21 @@ class ConfigboxRuntimeApiCatalog {
 				'errors' => self::errors(array(), true, 'CONFIGURATION_FAILED'),
 			),
 			array(
+				'controller' => 'configuratorpage', 'task' => 'getVisualization',
+				'method' => 'GET', 'tag' => 'Configurator', 'status' => 200,
+				'summary' => 'Get the picture of the configuration',
+				'description' => 'The generated image or 3D model of the selections as they are now (products with the '
+					.'visualization type `generated`), or the merged layers of a `composite` one. An image that is '
+					.'not there yet is made during the call, so give it as long as the store\'s image endpoint may take '
+					.'(10 seconds by default). Ask again after each change of a selection; the same selections '
+					.'answer at once. When there is no picture the answer is still 200: `state` says why, and '
+					.'`productImageUrl` is what the shop itself shows then.',
+				'params' => array('cartPositionId' => $cartPositionId),
+				'returns' => 'type, state, imageUrl, modelUrl, productImageUrl, alt',
+				'response' => 'RuntimeVisualization',
+				'errors' => self::errors(array(), true, 'VISUALIZATION_FAILED'),
+			),
+			array(
 				'controller' => 'configuratorpage', 'task' => 'getOpenQuestions',
 				'method' => 'GET', 'tag' => 'Configurator', 'status' => 200,
 				'summary' => 'List the open questions',
@@ -234,6 +249,34 @@ class ConfigboxRuntimeApiCatalog {
 				'returns' => 'cartPositionId, cartId, finished, cart{}, cartUrl',
 				'response' => 'RuntimeFinished',
 				'errors' => self::errors(array(409 => 'Conflict: `CONFIGURATION_INCOMPLETE` while required questions are open - `errors[]` holds one `REQUIRED_UNANSWERED` entry per question, with `meta.questionId` and `meta.pageId`; `ALREADY_FINISHED` when it is in the cart already.'), true, 'FINISH_FAILED'),
+			),
+			array(
+				'controller' => 'configuratorpage', 'task' => 'createConfigurationLink',
+				'method' => 'POST', 'tag' => 'Configurator', 'status' => 201,
+				'summary' => 'Make a link to the configuration',
+				'description' => 'Two addresses that open the configurator with the selections as they are now, for '
+					.'anybody who has them. `url` holds the selections itself and never expires. `shortUrl` works for the '
+					.'number of days in the settings, and is null where the store has switched short links off. The same '
+					.'configuration gets the same short link again, valid anew.',
+				'params' => array('cartPositionId' => $cartPositionId),
+				'returns' => 'cartPositionId, url, shortUrl, shortUrlExpiresAt, message',
+				'response' => 'RuntimeConfigurationLink',
+				'errors' => self::errors(array(429 => 'Too many requests: `TOO_MANY_LINKS`.'), true, 'LINK_FAILED'),
+			),
+			array(
+				'controller' => 'configuratorpage', 'task' => 'openConfigurationLink',
+				'method' => 'POST', 'tag' => 'Configurator', 'status' => 200,
+				'summary' => 'Open the configuration of a link',
+				'description' => 'Starts a new configuration with the selections of a link; the one the session had stays as it '
+					.'is. Every selection is checked as if the customer made it now: what no longer exists or applies is left '
+					.'out and named in `leftOut`.',
+				'params' => array(
+					'prod_id' => $productId,
+					'code' => array('required' => true, 'type' => 'string', 'description' => 'What stands after `#cfg-` in the link. For a short link: `s` and the last part of its address.'),
+				),
+				'returns' => 'status, cartPositionId, leftOut[], leftOutCount, leftOutQuestions[], message, html',
+				'response' => 'RuntimeOpenedLink',
+				'errors' => self::errors(array(400 => '`NO_PRODUCT` when no `prod_id` is sent', 404 => '`PRODUCT_NOT_FOUND` for an unknown product', 429 => 'Too many requests: `TOO_MANY_LINKS`.'), false, 'LINK_FAILED'),
 			),
 
 			// ----------------------------------------------------------------------------------
@@ -469,17 +512,30 @@ class ConfigboxRuntimeApiCatalog {
 			'recurring' => $ref('RuntimeMoney', 'The recurring price, e.g. per month. Only for products that have one and show it.'),
 		), array('quantity', 'perItem', 'total'), 'What the configuration costs. Present only for a customer who may see this product\'s prices.');
 
+		$schemas['RuntimeVisualization'] = $object(array(
+			'cartPositionId' => $int('The configuration.'),
+			'productId' => $int('Its product.'),
+			'type' => $str('The product\'s visualization type: `none`, `composite` or `generated`.'),
+			'state' => array('type' => 'string', 'enum' => array('ready', 'none', 'failed'),
+				'description' => '`ready`: `imageUrl`, `modelUrl` or both are set. `none`: there is no picture of this configuration. `failed`: it could not be made now; asking again after half a minute can work.'),
+			'imageUrl' => array('type' => array('string', 'null'), 'description' => 'Address of the picture (PNG, JPEG or WebP). It changes with the selections and may be cached.'),
+			'modelUrl' => array('type' => array('string', 'null'), 'description' => 'Address of the 3D model, a GLB file (binary glTF 2.0).'),
+			'productImageUrl' => array('type' => array('string', 'null'), 'description' => 'The product\'s own image, to show when there is no picture.'),
+			'alt' => $str('The product\'s title, as the text alternative.'),
+		), array('cartPositionId', 'productId', 'type', 'state', 'imageUrl', 'modelUrl', 'productImageUrl', 'alt'), 'The picture of a configuration.');
+
 		$schemas['RuntimeProduct'] = $object(array(
 			'id' => $int('The product id.'),
 			'title' => $str('Its title, in the requested language.'),
 			'sku' => $str('Its SKU; empty when it has none.'),
 			'isConfigurable' => $bool('Whether it has questions to answer.'),
+			'isPublished' => $bool('False for a product the store has not published or has taken off the shop. It is answered without its questions.'),
 			'firstPageId' => $int('The configurator page to show first; 0 when there is none.'),
 			'priceDependsOnConfiguration' => $bool('True when the product has no price of its own - then `basePrice` carries no figure and `fromPrice` says what the starting configuration costs. Absent when prices are hidden.'),
 			'basePrice' => $ref('RuntimeMoney', 'The product\'s own price, before any answer. Absent when prices are hidden.'),
 			'fromPrice' => $ref('RuntimeMoney', 'What the starting configuration (the preset answers) costs. Only when `priceDependsOnConfiguration` is true and that configuration has a price.'),
 			'aiAdvice' => $str('What the store wants an AI assistant to know about this product. Addressed to the machine, never to show. Only when the store wrote some.'),
-		), array('id', 'title', 'sku', 'isConfigurable', 'firstPageId'), 'The product as a runtime client reads it.');
+		), array('id', 'title', 'sku', 'isConfigurable', 'isPublished', 'firstPageId'), 'The product as a runtime client reads it.');
 
 		$schemas['RuntimeAnswer'] = $object(array(
 			'id' => $int('The answer id - what you send as `selection`.'),
@@ -509,13 +565,20 @@ class ConfigboxRuntimeApiCatalog {
 			'constraints' => array('type' => 'object', 'description' => 'Validation bounds in force. Absent when there are none. A question type may add keys of its own (the slider\'s `steps`, the upload\'s `extensions`, `maxSizeMb`).',
 				'properties' => array(
 					'inputRestriction' => $str('What a typed value may be: plaintext, integer, decimal.'),
-					'min' => array('type' => array('number', 'string'), 'description' => 'The lowest value accepted. Only when one is set.'),
-					'max' => array('type' => array('number', 'string'), 'description' => 'The highest value accepted. Only when one is set.'),
+					'min' => array('type' => array('number', 'string'), 'description' => 'The lowest value accepted - for a calendar question the earliest date, YYYY-MM-DD. Only when one is set.'),
+					'max' => array('type' => array('number', 'string'), 'description' => 'The highest value accepted - for a calendar question the latest date, YYYY-MM-DD. Only when one is set.'),
 				),
 				'additionalProperties' => true),
 			'selectionFormat' => $str('The exact value format of a structured selection, in words. Only for types that have one.'),
 			'selectionSchema' => array('type' => 'object', 'additionalProperties' => true,
 				'description' => 'A JSON Schema of the stored selection value. Only for types that declare one.'),
+			'takesSelection' => array('type' => 'boolean', 'const' => false,
+				'description' => 'The question only shows something and cannot be answered: read `displayText`. Only when false.'),
+			'displayValues' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'),
+				'description' => 'Figures the question shows for the configuration as it stands, by name, formatted for the customer. Only with a configuration, and only for types that show some (`calculatedinfo`).'),
+			'displayUnits' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'),
+				'description' => 'The unit of each of those figures that has one, by the same names. `displayText` already has them in it.'),
+			'displayText' => $str('What the question tells the customer, with those figures in it, as plain text. Only with a configuration, and only for types that show something.'),
 			'drivesCartQuantity' => array('type' => 'boolean', 'const' => true,
 				'description' => 'This question\'s selection is the cart line\'s quantity - change it here, not on the cart. Only when true.'),
 			'choices' => $listOf(array('type' => 'string'), 'The values a type with an enumerable list (not answer records) accepts. Only for such types.'),
@@ -603,6 +666,31 @@ class ConfigboxRuntimeApiCatalog {
 			'price' => $ref('RuntimePricing', 'Absent when prices are hidden.'),
 		), array('cartPositionId', 'productId', 'cartId', 'quantity', 'finished', 'selections', 'openQuestions', 'complete'), 'Where one configuration stands.');
 
+		$schemas['RuntimeConfigurationLink'] = $object(array(
+			'cartPositionId' => $int('The configuration.'),
+			'url' => $str('The full link. It holds the selections and never expires.'),
+			'shortUrl' => array('type' => array('string', 'null'), 'description' => 'The short link; null where the store has switched short links off.'),
+			'shortUrlExpiresAt' => array('type' => array('string', 'null'), 'description' => 'Until when the short link works, ISO 8601 in UTC.'),
+			'message' => $str('How long the short link works, in words.'),
+		), array('cartPositionId', 'url', 'shortUrl', 'shortUrlExpiresAt', 'message'), 'Links to one configuration.');
+
+		$schemas['RuntimeOpenedLink'] = $object(array(
+			'status' => array('type' => 'string', 'enum' => array('opened', 'unchanged', 'expired', 'invalid'), 'description' => '`opened`: a new configuration. `unchanged`: the session\'s configuration is the same already. `expired`: a short link past its date. `invalid`: no link of this product.'),
+			'cartPositionId' => $int('The configuration; 0 for `expired` and `invalid`.'),
+			'leftOut' => $listOf(array('type' => 'string'), 'Titles of the questions whose selection was left out.'),
+			'leftOutCount' => $int('How many were left out, questions that no longer exist included.'),
+			'leftOutQuestions' => $listOf($object(array(
+				'questionId' => $int('The question.'),
+				'title' => $str('Its title.'),
+				'selection' => $str('The title of the answer that was left out; empty when the store does not offer it any more, and for questions without answers.'),
+				'pageId' => $int('The page it is on.'),
+				'applies' => $bool('Whether the customer can answer it now.'),
+				'isFile' => $bool('Whether it asks for a file.'),
+			), array('questionId', 'title', 'selection', 'pageId', 'applies', 'isFile'), 'A question whose selection was left out.'), 'The questions of `leftOut` in detail.'),
+			'message' => $str('What to tell the customer, as plain text; empty when there is nothing to say.'),
+			'html' => $str('The same as the store\'s own note, for its configurator page.'),
+		), array('status', 'cartPositionId', 'leftOut', 'leftOutCount', 'leftOutQuestions', 'message', 'html'), 'What became of a link.');
+
 		$schemas['RuntimeOpenQuestions'] = $object(array(
 			'cartPositionId' => $int('The configuration.'),
 			'openQuestions' => $listOf($ref('RuntimeOpenQuestion'), 'What still has to be answered.'),
@@ -628,7 +716,7 @@ class ConfigboxRuntimeApiCatalog {
 			'kind' => array('type' => 'string', 'enum' => array('condition', 'combinator', 'group'), 'description' => 'condition, combinator (and/or between its neighbours) or group (brackets).'),
 			'conditions' => $listOf($ref('RuntimeRuleItem'), 'A group\'s items.'),
 			'operator' => $str('A combinator\'s and/or; a condition\'s comparison.'),
-			'type' => $str('The condition type, e.g. questionProperty, calculation, customerGroup.'),
+			'type' => $str('The condition type, e.g. questionProperty, calculation, dateDifference, customerGroup.'),
 			'satisfied' => $bool('Whether the condition holds now.'),
 			'unknownType' => $bool('The condition type is not installed. Only then.'),
 			'operatorText' => $str('The comparison in words.'),
@@ -641,6 +729,8 @@ class ConfigboxRuntimeApiCatalog {
 			'currentValue' => $scalar,
 			'currentValueLabel' => $str('What the configuration holds, in words.'),
 			'calculationId' => $int('The calculation a calculation condition reads.'),
+			'fromQuestionId' => array('type' => array('integer', 'string'), 'description' => 'A date difference: the question the days are counted from, or "today".'),
+			'toQuestionId' => array('type' => array('integer', 'string'), 'description' => 'A date difference: the question the days are counted to, or "today".'),
 		), array('kind'), 'One item of a rule. Which members are present depends on `kind` and the condition type.');
 
 		$schemas['RuntimeRule'] = $object(array(
@@ -795,9 +885,10 @@ class ConfigboxRuntimeApiCatalog {
 				'selection' => $selectionValue,
 				'outputValue' => $str('In words.'),
 			), array('questionId', 'questionTitle', 'selection', 'outputValue'), 'One selection.'), 'The selections marked "show in overview" only - a summary. getConfiguration has them all.'),
+			'configurationCode' => array('type' => array('string', 'null'), 'description' => 'The configuration code of the line. NULL when the product has none, or it is made only with the quote or order.'),
 			'lineTotal' => $ref('RuntimeMoney', 'quantity x unit price after the customer group\'s discount. Absent when prices are hidden.'),
 			'taxRate' => array('type' => array('string', 'null'), 'description' => 'The rate of the tax in lineTotal.tax, as a percentage ("19.00"). Absent when prices are hidden.'),
-		), array('cartPositionId', 'productId', 'title', 'quantity', 'isConfigurable', 'selections'), 'One cart line.');
+		), array('cartPositionId', 'productId', 'title', 'quantity', 'isConfigurable', 'selections', 'configurationCode'), 'One cart line.');
 
 		$schemas['RuntimeCart'] = $object(array(
 			'cartId' => $int('The cart; 0 when the session has none yet.'),

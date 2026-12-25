@@ -30,7 +30,9 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 			useAssetsCacheBuster: true,
 			requireCustomJs: true,
 			requireCustomQuestionJs: true,
-			formToken: ''
+			formToken: '',
+			consentRequired: false,
+			tracking: null
 		},
 
 		/**
@@ -877,7 +879,10 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 
 		},
 
-		placeOrder: function () {
+		/**
+		 * @param {Object} [agreements] The ticked agreements: {agreement_terms: 1, agreement_rp: 1} - checked on the server
+		 */
+		placeOrder: function (agreements) {
 
 			var requestData = {
 				lang: server.config.languageCode,
@@ -886,6 +891,8 @@ define(['cbj', 'require'], function (cbj, localRequire) {
 				task: 'placeOrder',
 				output_mode: 'view_only'
 			};
+
+			Object.assign(requestData, agreements || {});
 
 			return cbj.ajax({
 				url: server.endpointUrl('checkout', 'placeOrder'),

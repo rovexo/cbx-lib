@@ -1,0 +1,86 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/party.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a party list (GET /v1/party) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "display_name": {
+            "description": "Display name — The name used wherever the party is shown as one string. For an organization this is the company name; for a person it is normally derived from the first and last name.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "email": {
+            "description": "Email — Primary contact address for the party.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "kind": {
+            "default": "person",
+            "description": "Party type — Whether this party is a person or an organization. Decides which name fields carry meaning: a person uses `first_name`/`last_name`, an organization uses `display_name`.",
+            "enum": [
+                "",
+                "organization",
+                "person"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "owner_agent_party_id": {
+            "description": "Customer of — The sales partner who keeps this customer. Empty for your own, direct customers.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "party",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
+            }
+        },
+        "phone": {
+            "description": "Phone — Primary contact number for the party. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "phone"
+        }
+    },
+    "required": [
+        "display_name",
+        "email",
+        "id",
+        "kind",
+        "owner_agent_party_id",
+        "phone"
+    ],
+    "title": "party list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "party",
+        "primaryKey": "id"
+    }
+}

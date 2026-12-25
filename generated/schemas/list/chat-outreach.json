@@ -1,0 +1,61 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-outreach.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-outreach list (GET /v1/chat-outreach) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "sent_at": {
+            "description": "Sent at — When the email was dispatched.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "sent_to": {
+            "description": "Sent to — The recipient address, as configured at send time.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "stakeholder": {
+            "description": "Stakeholder — Which audience the email addressed.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "subject": {
+            "description": "Subject — The subject line as approved by the sender.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "sent_at",
+        "sent_to",
+        "stakeholder",
+        "subject"
+    ],
+    "title": "chat-outreach list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-outreach",
+        "primaryKey": "id"
+    }
+}

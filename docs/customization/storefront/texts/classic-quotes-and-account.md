@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Sign-in, classic a
 
 # Default texts: Sign-in, classic account and classic quotes
 
-236 of the texts CBX ships, for the screen [Sign-in, classic account and classic quotes](../classic-quotes-and-account.md).
+242 of the texts CBX ships, for the screen [Sign-in, classic account and classic quotes](../classic-quotes-and-account.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -13,12 +13,15 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | Key | English | Longest |
 |---|---|---|
 | `ACCOUNT_ADDRESSES_TITLE` | `Addresses` | `Direcciones` (Spanish) |
+| `ACCOUNT_PLAIN_LINK_NOTE` | `Your password and a copy of your data.` | `Votre mot de passe et une copie de vos données.` (French (Canada)) |
+| `ACCOUNT_PLAIN_TITLE` | `Your account` | `Il tuo account` (Italian) |
 | `ACCOUNT_SECURITY_LINK_NOTE` | `Password, authenticator app, backup codes and passkeys.` | `Palavra-passe, aplicação de autenticação, códigos de recuperação e chaves de acesso.` (Portuguese) |
 | `ACCOUNT_SECURITY_TITLE` | `Account security` | `Безопасность учетной записи` (Russian) |
 | `AGENT_ACCOUNT_LINK` | `Use an AI assistant with your account` | `Использовать ИИ-ассистента с Вашей учетной записью` (Russian) |
 | `AGENT_ACCOUNT_LINK_NOTE` | `How to connect one, and what it may do.` | `Miten avustaja yhdistetään ja mitä se saa tehdä.` (Finnish) |
 | `AGENTLOG_TITLE` | `Agent activity` | `Aktivität der KI-Agenten` (German) |
 | `API_CONNECTION_SELF_NAMED` | `Name given by the application itself` | `Naam die de applicatie zelf heeft opgegeven` (Dutch) |
+| `BUILDER_NOT_RELEASED` | `This product is not released yet, so it cannot go into the cart or a quote.` | `Este produto ainda não foi publicado e, por isso, não pode ser adicionado ao carrinho nem a um orçamento.` (Portuguese (Brazil)) |
 | `COMMERCE2_COMPANY_SUSPENDED_SIGNIN` | `An administrator of your company suspended this account. Please contact them if you need access again.` | `Un administrator al companiei dumneavoastră a suspendat acest cont. Vă rugăm să îl contactați dacă aveți din nou nevoie de acces.` (Romanian) |
 | `COMMERCE2_FIELD_EMAIL_INVALID` | `Enter a valid e-mail address, like name@example.com.` | `Введите действительный адрес электронной почты, например name@example.com.` (Russian) |
 | `COMMERCE2_FIELD_EMAIL_MISSING` | `Enter your e-mail address.` | `Introduzca su dirección de correo electrónico.` (Spanish) |
@@ -42,6 +45,11 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CUSTOMER_FIELD_FIRST_NAME_MISSING` | `Enter the first name.` | `Geben Sie den Vornamen ein.` (German) |
 | `CUSTOMER_FIELD_LAST_NAME_MISSING` | `Enter the last name.` | `Geben Sie den Nachnamen ein.` (German) |
 | `INVITATION_PAGE_BUSY` | `Setting up your account…` | `Se creează contul dumneavoastră…` (Romanian) |
+| `LABEL_SHOPDATA_WITHDRAWALPOLICY` | `Withdrawal policy` | `Informații privind dreptul de retragere` (Romanian) |
+| `LEGAL_HOW_TO_WITHDRAW` | `How to withdraw` | `Como exercer a livre resolução` (Portuguese) |
+| `LEGAL_MODEL_FORM_TO_PRINT` | `Model withdrawal form (to print)` | `Modelo de formulário de livre resolução (para imprimir)` (Portuguese) |
+| `LEGAL_WITHDRAW_BY_MAIL` | `Or tell us by e-mail to %s or by post – a clear statement is enough.` | `Mogą też Państwo poinformować nas e-mailem na adres %s lub pocztą – wystarczy jednoznaczne oświadczenie.` (Polish) |
+| `LEGAL_WITHDRAW_ONLINE` | `Withdraw online in your customer area` | `Se rétracter en ligne dans votre espace client` (French (Canada)) |
 | `LOGIN_AREAS_LABEL` | `Your pages` | `Paginile dumneavoastră` (Romanian) |
 | `LOGIN_BACK_TO_SIGN_IN` | `Back to sign in` | `Voltar ao início de sessão` (Portuguese) |
 | `LOGIN_CLOSE` | `Close` | `Schließen` (German) |
@@ -52,9 +60,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOGIN_FILL_IN_BOTH` | `Please enter your e-mail address and your password.` | `Introduzca su dirección de correo electrónico y su contraseña.` (Spanish) |
 | `LOGIN_FORGOT` | `Forgot your password?` | `Esqueceu-se da palavra-passe?` (Portuguese) |
 | `LOGIN_HIDE_PASSWORD` | `Hide password` | `Masquer le mot de passe` (French (Canada)) |
-| `LOGIN_INPLACE_CONTINUE` | `Continue without signing in` | `Folytatás bejelentkezés nélkül` (Hungarian) |
-| `LOGIN_INPLACE_LEAD` | `Enter the e-mail address of your customer account above and your password here.` | `Introduzca arriba la dirección de correo electrónico de su cuenta de cliente y aquí su contraseña.` (Spanish) |
-| `LOGIN_INPLACE_OTHER_EMAIL` | `Use another e-mail address` | `Использовать другой адрес электронной почты` (Russian) |
 | `LOGIN_LEAD` | `Sign in with your e-mail address and password.` | `Inicie sesión con su dirección de correo electrónico y su contraseña.` (Spanish) |
 | `LOGIN_LINK_ACCOUNT` | `Your account` | `Contul dumneavoastră` (Romanian) |
 | `LOGIN_LINK_CUSTOMER_AREA` | `Customer area` | `Área de clientes` (Spanish) |
@@ -83,11 +88,13 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOGIN_SECOND_STEP_CHECKING` | `Checking...` | `Kontrol ediliyor...` (Turkish) |
 | `LOGIN_SECOND_STEP_CODE_APP` | `Code from your app` | `Code de votre application` (French (Canada)) |
 | `LOGIN_SECOND_STEP_CODE_BACKUP` | `Backup code` | `Código de recuperação` (Portuguese) |
+| `LOGIN_SECOND_STEP_CONTINUE_ELSEWHERE` | `Continue to confirm` | `Continuer vers la confirmation` (French (Canada)) |
 | `LOGIN_SECOND_STEP_ELSEWHERE` | `Use another way to confirm` | `Utilizar outra forma de confirmação` (Portuguese) |
 | `LOGIN_SECOND_STEP_EXPIRED` | `Your sign-in took too long. Please sign in again.` | `O seu início de sessão demorou demasiado tempo. Inicie sessão novamente.` (Portuguese) |
 | `LOGIN_SECOND_STEP_LEAD` | `Your account is protected with a second step. Enter the code from your authenticator app.` | `Votre compte est protégé par une deuxième étape. Saisissez le code de votre application d'authentification.` (French (Canada)) |
 | `LOGIN_SECOND_STEP_LEAD_APP` | `Open your authenticator app and enter the six-digit code it shows for this shop.` | `Ouvrez votre application d'authentification et saisissez le code à six chiffres qu'elle affiche pour cette boutique.` (French (Canada)) |
 | `LOGIN_SECOND_STEP_LEAD_BACKUP` | `Enter one of your backup codes. Each code works once.` | `Introduceți unul dintre codurile de rezervă. Fiecare cod funcționează o singură dată.` (Romanian) |
+| `LOGIN_SECOND_STEP_LEAD_ELSEWHERE` | `Your account confirms the sign-in on a page of its own. Continue there to finish signing in.` | `Ihr Konto bestätigt die Anmeldung auf einer eigenen Seite. Fahren Sie dort fort, um die Anmeldung abzuschließen.` (German) |
 | `LOGIN_SECOND_STEP_LEAD_PASSKEY` | `Use your passkey to confirm it is you.` | `Folosiți cheia de acces pentru a confirma că sunteți dumneavoastră.` (Romanian) |
 | `LOGIN_SECOND_STEP_LOCKED` | `Too many wrong codes. Please sign in again in a few minutes.` | `Prea multe coduri greșite. Vă rugăm să vă autentificați din nou peste câteva minute.` (Romanian) |
 | `LOGIN_SECOND_STEP_LOST` | `Lost your phone and your backup codes? Please contact us - we can reset the second step of your account.` | `Telefonunuzu ve yedek kodlarınızı mı kaybettiniz? Lütfen bizimle iletişime geçin - hesabınızın ikinci doğrulama adımını sıfırlayabiliriz.` (Turkish) |
@@ -202,7 +209,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | the English text | `Quotation not found.` | `Коммерческое предложение не найдено.` (Russian) |
 | the English text | `quotationfile` | `Cenova-ponuka` (Slovak) |
 | the English text | `Record saved.` | `Înregistrarea a fost salvată.` (Romanian) |
-| the English text | `Refund Policy` | `Politique de remboursement` (French (Canada)) |
 | the English text | `Register` | `Зарегистрироваться` (Russian) |
 | the English text | `Remove` | `Eltávolítás` (Hungarian) |
 | the English text | `Repeat password` | `Répéter le mot de passe` (French (Canada)) |
@@ -216,7 +222,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | the English text | `Status of your order is %s.` | `Starea comenzii dumneavoastră este %s.` (Romanian) |
 | the English text | `Tax Code Recurring Price` | `Código de imposto do preço recorrente` (Portuguese) |
 | the English text | `Tax Code Regular Price` | `Codice fiscale del prezzo normale` (Italian) |
-| the English text | `Terms and Conditions` | `Allgemeine Geschäftsbedingungen` (German) |
+| the English text | `Terms and conditions` | `Allgemeine Geschäftsbedingungen` (German) |
 | the English text | `Thank you` | `Teşekkür ederiz` (Turkish) |
 | the English text | `Thank you for registering. You are now registered and logged in.` | `Obrigado por se cadastrar. Seu cadastro foi concluído e você já está conectado.` (Portuguese (Brazil)) |
 | the English text | `Thank you for your quotation request. We sent you an email with your quotation attached.` | `Merci pour votre demande de soumission. Nous vous avons envoyé un courriel avec votre soumission en pièce jointe.` (French (Canada)) |

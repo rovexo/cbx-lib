@@ -20,7 +20,7 @@ Open **AI Assistant → Agent activity** in the CBX menu. The entries are groupe
 day on top; within a day they read from top to bottom in the order they happened, so a
 customer's visit reads like a story. **Show earlier entries** at the bottom brings the days before.
 
-![The Agent activity list with an order waiting for approval unfolded](img/agent-activity.jpeg)
+![The Agent activity list with an order waiting for approval unfolded](img/agent-activity.webp)
 
 Each entry shows:
 
@@ -63,7 +63,7 @@ The list updates as soon as you change a filter. Your choice in **Show**, **Nota
 
 ### The Show menu
 
-![The Show menu open](img/agent-activity-show-menu.png)
+![The Show menu open](img/agent-activity-show-menu.webp)
 
 **Show** opens a list of checkboxes, grouped:
 
@@ -86,7 +86,7 @@ Notable entries always show, even of a kind you unticked — a refused selection
 
 ## See what led to a quote or an order
 
-![What led to a quote](img/agent-activity-led-to.png)
+![What led to a quote](img/agent-activity-led-to.webp)
 
 When an assistant requests a quote or places an order, everything it did on the way there is tied to
 that quote or order: the product search and the product details it looked at, starting the

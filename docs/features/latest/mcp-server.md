@@ -38,6 +38,8 @@ reach the store through real tools rather than guessing through a web page.
 - Every write passes the same validation as the admin form — the assistant cannot store what the admin
   would refuse.
 - Read-only mode for audits; scoped keys for remote assistants.
+- It works through the recommendations made from visitor conversations: reads them, improves the catalog
+  and settings, and sets them to completed.
 - Products can be checked, exported and imported between installs by the assistant.
 
 **Proof points:**

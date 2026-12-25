@@ -81,6 +81,11 @@ class KenedoPropertyCalculation extends KenedoProperty {
 
 	}
 
+	/** The calculation's name, typed by an employee: escaped text. */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getOutputValueFromRecordData($record) {
 
 

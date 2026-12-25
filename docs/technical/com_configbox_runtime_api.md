@@ -96,6 +96,11 @@ starting configuration costs. See `com_configbox_storefront_mcp.md` §9a.
 `getQuestions` is the same thing with live state folded in (`applies`, `selection`, `outputValue`)
 and needs a `cartPositionId`.
 
+**Unpublished products.** `product.isPublished` is false for a product the store has not published or has taken off the
+shop; `startConfiguration` says the same. Its title and the titles of its published pages are answered, its questions are not. A
+product made in the storefront builder (from CBX 4.1.0) and not released yet answers `404 PRODUCT_NOT_FOUND`
+(`com_configbox_storefront_builder.md`).
+
 ### 3. Choose — `setSelection`
 
 ```
@@ -134,6 +139,22 @@ unavailable (`explainQuestion` says which selections would unlock it), `422 VALU
 when a free value is outside the question's own advertised `constraints`, and
 `422 SELECTION_REJECTED` when the engine itself rejects the value (question does not currently
 apply, bad upload).
+
+### 3a. Show it — `getVisualization`
+
+```
+GET …&task=getVisualization&cartPositionId=757
+→ 200 {"data": {"cartPositionId": 757, "productId": 25, "type": "generated", "state": "ready",
+                "imageUrl": "https://…/visualizations/89c6….png",
+                "modelUrl": "https://…/visualizations/89c6….glb",
+                "productImageUrl": "https://…/product_images/shelf.jpg", "alt": "Shelf"}}
+```
+
+The picture of the configuration as it is now; from CBX 4.1.0. For a product with the visualization *Generated image*, and
+for a composite image its layers merged into one. Ask again after each change of a selection. `state` is `ready`, `none`
+(there is no picture of these selections) or `failed`; with the last two show `productImageUrl`. `modelUrl` is a GLB file.
+Every address is `null` where there is none. The answer waits until a new picture is made, so do not let
+the rest of your page wait for it. How the picture comes about: `com_configbox_visualization_endpoint.md`.
 
 ### 3b. Find your way — `explainQuestion`, `previewSelection`, `getDependencies`
 

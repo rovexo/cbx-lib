@@ -61,6 +61,7 @@ types, and an index of the types. Each type's own settings are in its own articl
 | Setting | Meaning |
 |---|---|
 | `canSortBy` | Column header becomes a sort control |
+| `sortExpression` | With `canSortBy`: SQL to sort by instead of the column, where a cell shows something else than it stores (`{column}` stands for the column). Records without a value come last either way. Never put input into it |
 | `addSearchBox` | Field participates in the list's search |
 | `siteSearch` | Field feeds the storefront's site search index (`true`, or `array('context' => …, 'boost' => …)`) — string, translatable and number only. See [the site search guide § 3a](../customization/com_configbox_site_search.md). **Not** `search`, which is a legacy spelling of `addSearchBox` |
 | `addDropdownFilter` | Field gets a filter dropdown above the list |

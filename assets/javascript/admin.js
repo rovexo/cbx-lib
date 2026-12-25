@@ -441,6 +441,42 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 
 			});
 
+			// Check the VAT ID again (ConfigboxViewAdminvatidcheck): asks VIES through adminvatidcheck/recheck and puts the
+			// answer's panel in place of this one. Fires `cbVatIdRechecked` on the new panel (detail: status, message).
+			cbj(document).on('click', '.cb-vat-id-check .trigger-vat-id-recheck', async function() {
+
+				const btn = cbj(this);
+
+				if (btn.hasClass('cb-busy')) {
+					return;
+				}
+
+				const panel = btn.closest('.cb-vat-id-check');
+				const result = panel.find('.cb-vat-id-recheck-result');
+
+				btn.addClass('cb-busy').prop('disabled', true).attr('aria-busy', 'true');
+				result.removeClass('text-success text-danger text-warning-emphasis').text('');
+
+				try {
+					const response = await server.request('adminvatidcheck', 'recheck', Object.assign({}, btn.data('params') ?? {}));
+					const answer = response.data ?? {};
+					if (response.ok && typeof answer.html === 'string' && answer.html !== '') {
+						const fresh = cbj(answer.html);
+						panel.replaceWith(fresh);
+						const tone = { valid: 'text-success', invalid: 'text-danger', bad_input: 'text-danger' }[answer.status] ?? 'text-warning-emphasis';
+						fresh.find('.cb-vat-id-recheck-result').addClass(tone).text(answer.message ?? '');
+						fresh[0]?.dispatchEvent(new CustomEvent('cbVatIdRechecked', { bubbles: true, detail: { status: answer.status ?? '', message: answer.message ?? '' } }));
+						return;
+					}
+					result.addClass('text-danger').text(answer.message ?? (response.errors[0] ?? ''));
+				}
+				catch (error) {
+					result.addClass('text-danger').text(error.message);
+				}
+				btn.removeClass('cb-busy').prop('disabled', false).removeAttr('aria-busy');
+
+			});
+
 			// A single row's eye: that row's rule text, and back.
 			cbj(document).on('click', '.trigger-toggle-list-rule', function(event) {
 				event.preventDefault();
@@ -461,7 +497,7 @@ define(['cbj', 'kenedo', 'configbox/server', 'configbox/disclosure', 'cbj.ui',],
 			// A provider's or adapter's or row kind's verdict ("X is set up.") is about the SAVED
 			// settings. Editing one of its fields retires the verdict until the next save, so the
 			// form never shows a green tick next to a value that would fail it.
-			cbj(document).on('input change', '.cb-form [name^="ssetting_"], .cb-form [name^="ksetting_"], .cb-form [name^="psetting_"]', function() {
+			cbj(document).on('input change', '.cb-form [name^="ssetting_"], .cb-form [name^="ksetting_"], .cb-form [name^="psetting_"], .cb-form [name^="csetting_"], .cb-form [name^="vsetting_"]', function() {
 				const name = this.getAttribute('name') || '';
 				cbj(this).closest('.cb-form').find('.cbx-provider-status[data-settings-prefix]').each(function() {
 					const status = cbj(this);

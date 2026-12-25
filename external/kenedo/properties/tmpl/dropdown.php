@@ -56,6 +56,14 @@ if ($isEditForm && !array_key_exists((string) $value, $options)) {
 	}
 }
 
+// `placeholder`: on a CREATE form with nothing chosen yet (no value, no default), a first option that says to choose,
+// so the browser does not preselect the first choice for the user (the payment provider form: "Choose a provider").
+// It posts '' - a required field then says it is missing.
+if (!$isEditForm && ($value === NULL || $value === '') && (string) $this->getPropertyDefinition('placeholder', '') !== '') {
+	$options = array('' => (string) $this->getPropertyDefinition('placeholder')) + $options;
+	$value = '';
+}
+
 // `lockedAfterStore`: once the record has a value it is shown, not offered (as the join type does).
 // The hidden field keeps the name, so the form's conditional fields still read it.
 if ($this->getPropertyDefinition('lockedAfterStore') && $isEditForm && $value !== NULL && $value !== '') {

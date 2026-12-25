@@ -87,6 +87,48 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 	public $currencySymbol;
 
 	/**
+	 * @var array[] The queue "Waiting for you" by urgency: urgency => array(title, items) - ConfigboxDashboardQueue::getGroups().
+	 *              Only what the signed-in user may decide or fix.
+	 */
+	public $queueGroups = array();
+
+	/** @var array[] The queue's filter tabs: key => array(label, count) - ConfigboxDashboardQueue::getTabs() */
+	public $queueTabs = array();
+
+	/** @var int How many rows wait for the user in all */
+	public $queueCount = 0;
+
+	/** @var int How many of them today */
+	public $queueTodayCount = 0;
+
+	/** @var object The row the part queue_item draws (a ConfigboxDashboardQueueKind::newItem() object) */
+	public $queueItem;
+
+	/** @var mixed What the row's detail part draws (the item's detail) */
+	public $queueDetail;
+
+	/**
+	 * @var bool Whether the assistant's box shows on top (part `ask`): only where the back-office assistant is set up and
+	 *           works for this user (ConfigboxAdminAssistantHelper::isConfigured() - the `ai` add-on, a working key, not a
+	 *           regional sales manager). Nowhere else - no box that leads to "connect a provider first".
+	 */
+	public $assistantReady = false;
+
+	/** @var string[] The questions offered under the box */
+	public $assistantSuggestions = array();
+
+	/**
+	 * @var object|null The figures beside the queue (part `figures`) where Commerce is on: kpis (label, value, change,
+	 *                  trend: down|up|same, spark), stages (label, count, value, share, tone, url), split (own, partner,
+	 *                  each label, value, orders, change), valueBasis, urlQuotes, urlTerritoryMap. null where Commerce is
+	 *                  off or the user may not see quotes and orders.
+	 */
+	public $figures = null;
+
+	/** @var string The headline's line under it: the last 30 days' order value against the 30 days before */
+	public $summaryLine = '';
+
+	/**
 	 * @return ConfigboxModelDashboard
 	 * @throws Exception
 	 */
@@ -99,10 +141,6 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/dashboard.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisorjournal.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/recommendations.css';
-		if (self::mayShowTerritoryMap()) {
-			$urls[] = ConfigboxPeriodPickerHelper::getStyleSheetUrl();
-			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/sales-partner-map.css';
-		}
 		return $urls;
 	}
 
@@ -112,9 +150,6 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		// Check now in the licence notices (ConfigboxLicense::getNotices()).
 		$calls[] = 'configbox/adminLicense::initLicenseNoticesOnce';
 		$calls[] = ConfigboxViewCommerce2dashboard::getInitCall();
-		if (self::mayShowTerritoryMap()) {
-			$calls[] = 'configbox/salesPartnerMap::initMapEach';
-		}
 		return $calls;
 	}
 
@@ -126,15 +161,6 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 	public $commerceHtml = '';
 
 	/**
-	 * @var string The panel "Your recommendations" - for whoever has recommendations to act on
-	 * (assigned, ready for review, new for the supervisor or the group). @see ConfigboxViewAdminchatrecommendations::renderPanel()
-	 */
-	public $recommendationsHtml = '';
-
-	/** @var bool Commerce and sales partners are switched on: the dashboard says who waits for an account */
-	public $showAccountRequests = false;
-
-	/**
 	 * @var bool Whether the classic checkout's panels show: the pulse band (part `pulse`: its orders and net
 	 * value of 30 days, customers, published products, the 12 weeks of carts, quotations and orders) and the
 	 * latest classic orders. Only where Commerce is off (mode `off`); in `eval` and `live` the Commerce panel
@@ -142,18 +168,22 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 	 */
 	public $showClassicPanels = true;
 
-	/** @var bool Whether the territory map leads the dashboard (part `territories`), see mayShowTerritoryMap() */
-	public $showTerritoryMap = false;
+	/**
+	 * @var object|null Where the store stands against the EUR 10,000 threshold for sales to consumers in other EU
+	 *                  countries (ConfigboxOss::thresholdStatus(), part `ossthreshold`); null for a store outside the
+	 *                  EU or one without such sales
+	 */
+	public $ossThreshold = null;
 
-	/** @var string The territory map (ConfigboxViewSalesPartnerMap, embedded, sales trends first) */
-	public $territoryMapHtml = '';
+	/** @var string ConfigboxOss::getMode() */
+	public $ossMode = '';
 
 	/** @var string The full map's screen */
 	public $urlTerritoryMap = '';
 
 	/**
-	 * Whether the dashboard shows the territory map: Commerce on, sales partners on, and the person may open the
-	 * map's own screen (the menu's and the controller's gate).
+	 * Whether the dashboard links to the territory map ("Open the map" beside Who sells): Commerce on, sales
+	 * partners on, and the person may open the map's own screen (the menu's and the controller's gate).
 	 *
 	 * @return bool
 	 */
@@ -162,12 +192,6 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 			&& ConfigboxCommerce2Partner::isEnabled()
 			&& ConfigboxBackOfficePermissions::mayOpenController('salespartnermap');
 	}
-	/** @var object[] The people waiting for a decision on their account request, oldest first (a handful) */
-	public $accountRequests = array();
-	/** @var int How many wait in all */
-	public $accountRequestsTotal = 0;
-	/** @var string Where the requests are decided */
-	public $urlAccountRequests = '';
 
 	/** @var object[] The setup checklist's items that are not in order, ignored ones included (each has `ignored`) @see ConfigboxSetupChecks::getItems */
 	public $setupChecks = array();
@@ -183,14 +207,57 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 	public $setupAssistantChosen = false;
 	/** @var array[] The assistant's steps for this store - a checklist item links to its step when it is one of them */
 	public $setupAssistantSteps = array();
+	/** @var array Where the setup stands: ConfigboxSetupAssistant::getProgress() (the same states as the assistant) */
+	public $setupProgress = array();
+	/** @var array[] The checklist items by the step they belong to (step key => items); '' for items of no open step */
+	public $setupChecksByStep = array();
+	/** @var string[] The steps that are done, for "Show what is done" */
+	public $setupDoneSteps = array();
+	/** @var object The checklist item the part setup_check draws */
+	public $setupCheck;
+	/** @var string The step the part setup_step draws */
+	public $setupStepKey = '';
+	/** @var string The assistant's next open step, or its overview */
+	public $urlSetupContinue = '';
+
+	/**
+	 * The Store setup card reads the assistant's own states (getProgress), grouped the same way as its end screen:
+	 * needed for selling, can wait, done. A checklist item is shown under the step it belongs to.
+	 */
+	protected function prepareSetupCard() {
+
+		$this->setupProgress = ConfigboxSetupAssistant::getProgress();
+		$this->urlSetupContinue = KLink::getRoute('index.php?option=com_configbox&controller=adminsetupassistant', false);
+
+		$openSteps = array_merge($this->setupProgress['requiredLeft'], $this->setupProgress['open']);
+		if ($openSteps) {
+			$this->urlSetupContinue = ConfigboxViewAdminsetupassistant::getStepUrl($openSteps[0]);
+		}
+
+		$this->setupChecksByStep = array('' => array());
+		foreach ($this->setupChecks as $check) {
+			$stepKey = !empty($check->step) ? ConfigboxSetupAssistant::resolveKey($check->step) : '';
+			if ($stepKey === '' || !in_array($stepKey, $openSteps, true)) {
+				$stepKey = '';
+			}
+			$this->setupChecksByStep[$stepKey][] = $check;
+		}
+
+		$this->setupDoneSteps = array();
+		foreach ($this->setupProgress['states'] as $stepKey => $state) {
+			if ($state['state'] === ConfigboxSetupAssistant::STEP_DONE) {
+				$this->setupDoneSteps[] = $stepKey;
+			}
+		}
+	}
 
 	function prepareTemplateVars() {
 
-		if (ConfigboxSystemVars::getVar('post_install_done') == NULL) {
-			KenedoPlatform::p()->redirect(KLink::getRoute('index.php?option=com_configbox&controller=adminpostinstall'));
+		// The setup assistant's welcome, once: for a store that never set anything up, and after an upgrade that brought
+		// steps new to the store (until "Remind me later" runs out). The first-run wizard is the assistant's first phase.
+		if (ConfigboxBackOfficePermissions::canEditSettings() && ConfigboxSetupAssistant::wantsWelcome()) {
+			KenedoPlatform::p()->redirect(KLink::getRoute('index.php?option=com_configbox&controller=adminsetupassistant'));
 		}
-
-		$this->recommendationsHtml = KenedoView::getView('ConfigboxViewAdminchatrecommendations')->renderPanel();
 
 		if (ConfigboxSystemVars::getVar('admin_tour_done') == NULL) {
 			$tourView = KenedoView::getView('ConfigboxViewAdminproducttour');
@@ -213,6 +280,15 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		$this->performanceTips = $model->getPerformanceTips();
 		$this->currentStats = $model->getCurrentStats();
 
+		// The EUR 10,000 threshold (part ossthreshold): for an EU store that sells to consumers in other EU countries
+		if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_mode') && ConfigboxTaxTreatment::storeAppliesEuRules()) {
+			$status = ConfigboxOss::thresholdStatus();
+			if ($status->current > 0 || $status->previous > 0 || ConfigboxOss::getMode() !== ConfigboxOss::MODE_OFF) {
+				$this->ossThreshold = $status;
+				$this->ossMode = ConfigboxOss::getMode();
+			}
+		}
+
 		// With Commerce on (eval or live), the classic checkout's panels go - and their queries with them.
 		$this->showClassicPanels = !ConfigboxCommerce2Settings::isEnabled();
 		if ($this->showClassicPanels) {
@@ -227,13 +303,8 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 			$this->commerceHtml = KenedoView::getView('ConfigboxViewCommerce2dashboard')->getHtml();
 		}
 
-		// The territory map on top, its sales trends first.
-		$this->showTerritoryMap = self::mayShowTerritoryMap();
-		if ($this->showTerritoryMap) {
-			$mapView = KenedoView::getView('ConfigboxViewSalesPartnerMap');
-			$mapView->embedded = true;
-			$mapView->initialMode = 'trend';
-			$this->territoryMapHtml = $mapView->getHtml();
+		// The territory map is one click away (the figures' "Open the map"); it no longer leads the dashboard.
+		if (self::mayShowTerritoryMap()) {
 			$this->urlTerritoryMap = KLink::getRoute('index.php?option=com_configbox&controller=salespartnermap', false);
 		}
 		$this->catalogCounts = $model->getCatalogCounts();
@@ -245,17 +316,234 @@ class ConfigboxViewAdmindashboard extends KenedoView {
 		$this->urlSetupAssistant = ConfigboxViewAdminsetupassistant::getStepUrl('features');
 		$this->setupAssistantChosen = ConfigboxSetupAssistant::hasChosen();
 		$this->setupAssistantSteps = ConfigboxSetupAssistant::getStepsForStore();
+		$this->prepareSetupCard();
 		$this->setupMayCreateGroups = $this->setupMayAct &&(KenedoPlatform::p()->getBackOfficeAccessLevel(KenedoPlatform::p()->getBackOfficeUserId()) === 'full');
 
-		if (ConfigboxCommerce2Settings::isEnabled() && ConfigboxCommerce2CustomerArea::queueIsOpen()) {
-			// Sales partner requests and company account requests, the oldest first.
-			$pending = ConfigboxCommerce2CustomerArea::getPendingForQueue();
-			$this->showAccountRequests = true;
-			$this->accountRequestsTotal = count($pending);
-			$this->accountRequests = array_slice($pending, 0, 5);
-			$this->urlAccountRequests = KLink::getRoute(ConfigboxViewCompanies::getRequestsLink());
+		$this->queueGroups = ConfigboxDashboardQueue::getGroups();
+		$this->queueTabs = ConfigboxDashboardQueue::getTabs();
+		$this->queueCount = ConfigboxDashboardQueue::countItems();
+		$this->queueTodayCount = ConfigboxDashboardQueue::countItems(ConfigboxDashboardQueueKind::URGENCY_TODAY);
+
+		$this->assistantReady = ConfigboxAdminAssistantHelper::isConfigured();
+		if ($this->assistantReady) {
+			$this->assistantSuggestions = $this->getAssistantSuggestions();
 		}
 
+		if (ConfigboxCommerce2Dashboard::mayShow()) {
+			$this->figures = $this->getFigures();
+			$this->summaryLine = $this->getSummaryLine($this->figures);
+		}
+
+	}
+
+	/**
+	 * The questions under the assistant's box - about what the dashboard shows.
+	 *
+	 * @return string[]
+	 */
+	protected function getAssistantSuggestions() {
+
+		$suggestions = array();
+
+		if ($this->queueCount) {
+			$suggestions[] = KText::_('DASHBOARD_ASK_FIRST', 'What should I deal with first?');
+		}
+
+		if (ConfigboxCommerce2Dashboard::mayShow()) {
+			$suggestions[] = KText::_('DASHBOARD_ASK_TREND', 'How are sales going compared to last month?');
+			$suggestions[] = KText::_('DASHBOARD_ASK_QUOTES', 'Which open quotes should I follow up?');
+		}
+
+		$suggestions[] = KText::_('DASHBOARD_ASK_STORE', 'What could I improve in my store?');
+
+		return $suggestions;
+	}
+
+	/**
+	 * The figures beside the queue: the last 30 days against the 30 days before, the open work by stage, and who sells.
+	 *
+	 * @return object
+	 */
+	protected function getFigures() {
+
+		$panel = ConfigboxCommerce2Dashboard::getPanelOnce();
+		$days = $panel->trends['days'];
+		$current = $days['current'];
+		$previous = $days['previous'];
+		$money = function($value) use ($panel) {
+			return ConfigboxCurrencyHelper::getFormattedWithSymbol((float) $value, $panel->currencySymbol, 0);
+		};
+
+		$conversion = function($figures) {
+			return $figures['quotes'] ? (int) round(100 * $figures['converted'] / $figures['quotes']) : null;
+		};
+
+		$figures = new stdClass();
+		$figures->valueBasis = $panel->showsNet
+			? sprintf(KText::_('DASHBOARD_C2_VALUES_NET', 'Values are net, in %s.'), $panel->currency)
+			: sprintf(KText::_('DASHBOARD_C2_VALUES_GROSS', 'Values are gross, in %s.'), $panel->currency);
+		$figures->urlQuotes = ConfigboxCommerce2Dashboard::getQuotesLink(array());
+		$figures->urlTerritoryMap = $this->urlTerritoryMap;
+
+		$values = array_map(function($bucket) { return (float) $bucket['value']; }, $days['buckets']);
+		$orders = array_map(function($bucket) { return (float) $bucket['orders']; }, $days['buckets']);
+		$quotes = array_map(function($bucket) { return (float) $bucket['quotes']; }, $days['buckets']);
+
+		$figures->kpis = array(
+			self::kpi(KText::_('DASHBOARD_KPI_ORDER_VALUE', 'Order value'), $money($current['value']), $current['value'], $previous['value'], $money($previous['value']), $values),
+			self::kpi(KText::_('Orders'), (string) $current['orders'], $current['orders'], $previous['orders'], (string) $previous['orders'], $orders),
+			self::kpi(KText::_('DASHBOARD_KPI_QUOTES', 'Quotes'), (string) $current['quotes'], $current['quotes'], $previous['quotes'], (string) $previous['quotes'], $quotes),
+		);
+
+		$rateNow = $conversion($current);
+		$ratePrev = $conversion($previous);
+		if ($rateNow !== null) {
+			$kpi = self::kpi(KText::_('DASHBOARD_KPI_CONVERSION', 'Quotes that became orders'), $rateNow.' %', $rateNow, $ratePrev ?? 0, ($ratePrev !== null) ? $ratePrev.' %' : '-', array());
+			// Points, not per cent of per cent
+			if ($ratePrev !== null && $rateNow !== $ratePrev) {
+				$kpi->change = sprintf(KText::_('DASHBOARD_KPI_POINTS', '%s points'), abs($rateNow - $ratePrev));
+			}
+			$figures->kpis[] = $kpi;
+		}
+
+		$tiles = array();
+		foreach ($panel->quoteTiles as $tile) {
+			$tiles['quote-'.$tile->key] = $tile;
+		}
+		foreach ($panel->orderTiles as $tile) {
+			$tiles['order-'.$tile->key] = $tile;
+		}
+
+		$stages = array(
+			'quote-requested' => array(KText::_('DASHBOARD_STAGE_PRICE', 'Waiting for a price'), 'critical'),
+			'quote-sent'      => array(KText::_('DASHBOARD_STAGE_CUSTOMER', 'Waiting for the customer'), 'warning'),
+			'order-pending'   => array(KText::_('DASHBOARD_STAGE_PENDING', 'Ordered, not confirmed'), 'critical'),
+			'order-confirmed' => array(KText::_('DASHBOARD_STAGE_TO_SHIP', 'Confirmed, to ship'), 'info'),
+			'order-unpaid'    => array(KText::_('DASHBOARD_STAGE_UNPAID', 'Not paid'), 'warning'),
+		);
+
+		// Where the host shop owns the checkout, the host confirms, ships and collects its orders: only the quotes' stages
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			$stages = array_intersect_key($stages, array('quote-requested' => true, 'quote-sent' => true));
+		}
+
+		$figures->stages = array();
+		$max = 0.0;
+		foreach ($stages as $key => list($label, $tone)) {
+			if (isset($tiles[$key])) {
+				$max = max($max, $tiles[$key]->value);
+			}
+		}
+		foreach ($stages as $key => list($label, $tone)) {
+			if (!isset($tiles[$key])) {
+				continue;
+			}
+			$tile = $tiles[$key];
+			$figures->stages[] = (object) array(
+				'key'   => $key,
+				'label' => $label,
+				'count' => $tile->number,
+				'value' => $money($tile->value),
+				'share' => $max > 0 ? max(($tile->value > 0) ? 2 : 0, (int) round(100 * $tile->value / $max)) : 0,
+				'tone'  => $tone,
+				'url'   => $tile->url,
+			);
+		}
+
+		$figures->split = null;
+		if ($panel->showSplit) {
+			$year = $panel->trends['months'];
+			$now = $year['current'];
+			$before = $year['previous'];
+			$figures->split = (object) array(
+				'own' => (object) array(
+					'label'  => KText::_('DASHBOARD_SPLIT_OWN', 'Own sales'),
+					'value'  => $money($now['value'] - $now['valuePartner']),
+					'raw'    => $now['value'] - $now['valuePartner'],
+					'orders' => $now['orders'] - $now['ordersPartner'],
+					'change' => self::change($now['value'] - $now['valuePartner'], $before['value'] - $before['valuePartner']),
+				),
+				'partner' => (object) array(
+					'label'  => KText::_('DASHBOARD_SPLIT_PARTNERS', 'Sales partners'),
+					'value'  => $money($now['valuePartner']),
+					'raw'    => $now['valuePartner'],
+					'orders' => $now['ordersPartner'],
+					'change' => self::change($now['valuePartner'], $before['valuePartner']),
+				),
+			);
+			$total = $figures->split->own->raw + $figures->split->partner->raw;
+			$figures->split->partnerShare = $total > 0 ? (int) round(100 * $figures->split->partner->raw / $total) : 0;
+		}
+
+		return $figures;
+	}
+
+	/**
+	 * @param float $now
+	 * @param float $before
+	 * @return object percent (int|null), trend: up|down|same
+	 */
+	protected static function change($now, $before) {
+		if ($before <= 0) {
+			return (object) array('percent' => null, 'trend' => ($now > 0) ? 'up' : 'same');
+		}
+		$percent = (int) round(100 * ($now - $before) / $before);
+		return (object) array('percent' => abs($percent), 'trend' => ($percent > 0) ? 'up' : (($percent < 0) ? 'down' : 'same'));
+	}
+
+	/**
+	 * One figure of the last 30 days.
+	 *
+	 * @param string $label
+	 * @param string $value      shown
+	 * @param float $now
+	 * @param float $before
+	 * @param string $beforeText shown as "was ..."
+	 * @param float[] $series    per day, for the line under it
+	 * @return object label, value, change, trend, before, spark (SVG polyline points, '' for none)
+	 */
+	protected static function kpi($label, $value, $now, $before, $beforeText, array $series) {
+
+		$change = self::change($now, $before);
+
+		$points = '';
+		if (count($series) > 1 && max($series) > 0) {
+			$max = max($series);
+			$step = 120 / (count($series) - 1);
+			$coordinates = array();
+			foreach (array_values($series) as $i => $y) {
+				$coordinates[] = round($i * $step, 1).','.round(26 - 24 * $y / $max, 1);
+			}
+			$points = implode(' ', $coordinates);
+		}
+
+		return (object) array(
+			'label'  => $label,
+			'value'  => $value,
+			'change' => ($change->percent !== null) ? $change->percent.' %' : '',
+			'trend'  => $change->trend,
+			'before' => sprintf(KText::_('DASHBOARD_KPI_WAS', 'was %s'), $beforeText),
+			'spark'  => $points,
+		);
+	}
+
+	/**
+	 * "Order value in the last 30 days: €75,616, 59 % less than the 30 days before."
+	 *
+	 * @param object $figures
+	 * @return string
+	 */
+	protected function getSummaryLine($figures) {
+
+		$kpi = $figures->kpis[0];
+
+		if ($kpi->trend === 'same' || $kpi->change === '') {
+			return sprintf(KText::_('DASHBOARD_SUMMARY_SAME', 'Order value in the last 30 days: %s.'), $kpi->value);
+		}
+
+		return ($kpi->trend === 'up')
+			? sprintf(KText::_('DASHBOARD_SUMMARY_UP', 'Order value in the last 30 days: %1$s, %2$s more than the 30 days before.'), $kpi->value, $kpi->change)
+			: sprintf(KText::_('DASHBOARD_SUMMARY_DOWN', 'Order value in the last 30 days: %1$s, %2$s less than the 30 days before.'), $kpi->value, $kpi->change);
 	}
 	
 }

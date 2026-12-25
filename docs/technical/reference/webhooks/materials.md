@@ -2,41 +2,92 @@
 
 # Webhook events: Materials
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`materials.import_finished`](#materials-import-finished) | A parts import finished |
+| [`materials.pushed`](#materials-pushed) | An order was handed to the ERP |
 
 <a id="materials-import-finished"></a>
 
 ## `materials.import_finished`
 
-**A parts import finished.** The part source, and the run - ok or failed, with the counts.
+A parts import of a part source finished, successfully or not. The record is the part source; `context.run` is the run with its counts.
+
+**When it fires**
+
+- The back office: *Sync* on a part source.
+- The console: `configbox:materials:sync`; the scheduled job; the maintenance pass; the MCP tool `cbx_run_part_source`.
+
+**When it does not fire**
+
+- Parts pushed in through `POST /cbx-api/v1/materials/parts`.
+- A run with nothing to import, or one that is not finished yet (a long run goes on in the next pass).
+
+**What it is good for.** Alert somebody when an import failed; log import statistics.
 
 | | |
 |---|---|
-| Carries | [`part-source`](payload-part-source.md) - the `part-source` record as `GET /v1/part-source/{id}` returns it |
+| Record (`resource`) | [`part-source`](payload-part-source.md) - the `part-source` record as `GET /cbx-api/v1/part-source/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/part-source/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | none |
+| `context` | `run.id`, `run.mode`, `run.status`, `run.message`, `run.startedAt`, `run.finishedAt`, `run.seen`, `run.created`, `run.updated`, `run.adopted`, `run.obsoleted` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) and Bill of materials (`bom`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-part-source.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `run.id` | integer | The run. |
+| `run.mode` | string | `full` or `incremental`. |
+| `run.status` | string | `ok` or `failed`. |
+| `run.message` | string | What the run reported - the counts, or the error. |
+| `run.startedAt` | string (date-time) | When it started, ISO 8601. |
+| `run.finishedAt` | string (date-time) | When it finished, ISO 8601. |
+| `run.seen` | integer | Parts read. |
+| `run.created` | integer | Parts added. |
+| `run.updated` | integer | Parts changed. |
+| `run.adopted` | integer | Parts that existed and are now kept by this source. |
+| `run.obsoleted` | integer | Parts no longer in the source. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-part-source.md) shows it whole):
 
 ```json
 {
     "event": "materials.import_finished",
-    "id": "materials.import_finished:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "materials.import_finished:3:2214",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "part-source",
-    "resourceId": 42,
+    "resourceId": 3,
     "resource": {
-        "id": "0",
+        "id": 3,
         "is_active": "1",
-        "last_sync_at": "last_sync_at",
-        "last_sync_message": "last_sync_message",
-        "last_sync_status": "last_sync_status",
-        "ordering": 1,
-        "settings": "settings",
+        "last_sync_at": "2026-11-24 09:15:02",
+        "last_sync_message": "1,240 parts seen, 3 created, 18 updated, 0 adopted, 1 obsoleted",
+        "last_sync_status": "ok",
+        "ordering": 10,
         "source_key": "csv",
-        "title": "title"
+        "title": "ERP item master (CSV)"
+    },
+    "context": {
+        "run": {
+            "id": 2214,
+            "mode": "incremental",
+            "status": "ok",
+            "message": "1,240 parts seen, 3 created, 18 updated, 0 adopted, 1 obsoleted",
+            "startedAt": "2026-11-24T09:14:31Z",
+            "finishedAt": "2026-11-24T09:15:02Z",
+            "seen": 1240,
+            "created": 3,
+            "updated": 18,
+            "adopted": 0,
+            "obsoleted": 1
+        }
     }
 }
 ```
@@ -45,36 +96,83 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `materials.pushed`
 
-**An order was handed to the ERP.** The order, the part source it went to, and whether the ERP took it.
+A classic checkout order's materials were handed to an ERP part source, successfully or not. The record is the order; `context.push` says where it went and whether the ERP took it.
+
+**When it fires**
+
+- The back office: *Push materials* on the order.
+- The REST API: `POST /cbx-api/v1/materials/order/{orderId}/push`.
+- Automatically, when the order reaches the status set for the push.
+- Once per part source and attempt.
+
+**When it does not fire**
+
+- Commerce orders - only classic checkout orders are pushed.
+- An order without materials, or no part source that takes pushes.
+
+**What it is good for.** Confirm in a ticket or chat that production has the order; alert on a failed push.
 
 | | |
 |---|---|
-| Carries | [`checkout-order`](payload-checkout-order.md) - as `GET /v1/commerce/checkout-orders/{id}` returns it |
+| Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `push.id`, `push.status`, `push.erpDocumentId`, `push.message`, `push.sourceId`, `push.sourceTitle`, `push.trigger`, `push.idempotencyKey` |
 | Customers may subscribe | no - store webhooks only |
-| Formats | `cbx` |
+| Formats | `cbx`; a store webhook set to include the materials gets the order's materials list as `materials` |
+| Licence | AI agents, procurement and API (`ai`) and Bill of materials (`bom`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-checkout-order.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `push.id` | integer | The push record. |
+| `push.status` | string | `ok` (the ERP took it) or `failed`. |
+| `push.erpDocumentId` | string | The ERP's document number; empty when it failed. |
+| `push.message` | string | What the ERP answered, or the error. |
+| `push.sourceId` | integer | The part source it went to - `GET /cbx-api/v1/part-source/{sourceId}`. |
+| `push.sourceTitle` | string | Its title. |
+| `push.trigger` | string | `manual`, `status` (the order status) or `api`. |
+| `push.idempotencyKey` | string | The key the ERP got with the document. |
+
+**Related events**
+
+- [`checkout_order.status_changed`](classic-checkout.md#checkout-order-status-changed) - The status change that pushes automatically sends that event in the same request; which comes first is not fixed.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-checkout-order.md) shows it whole):
 
 ```json
 {
     "event": "materials.pushed",
-    "id": "materials.pushed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "materials.pushed:1188:581",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "checkout-order",
-    "resourceId": 42,
+    "resourceId": 1188,
     "resource": {
-        "id": 42,
-        "status": 1,
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "comment": "comment",
-        "storeId": 42,
-        "customerId": 42,
-        "currency": "currency",
-        "totalNet": "totalNet",
-        "createdAt": "2026-01-31T09:30:00Z"
+        "id": 1188,
+        "status": 4,
+        "paid": false,
+        "paidAt": null,
+        "comment": "Delivery to the side entrance, please.",
+        "storeId": 1,
+        "customerId": 311,
+        "currency": "EUR",
+        "totalNet": "2800.00",
+        "createdAt": "2026-11-24T09:10:12Z"
+    },
+    "context": {
+        "push": {
+            "id": 581,
+            "status": "ok",
+            "erpDocumentId": "SO-104233",
+            "message": "Sales order created.",
+            "sourceId": 3,
+            "sourceTitle": "ERP item master (CSV)",
+            "trigger": "status",
+            "idempotencyKey": "cbx-order-1188-push-3"
+        }
     }
 }
 ```

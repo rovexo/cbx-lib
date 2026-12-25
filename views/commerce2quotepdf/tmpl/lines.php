@@ -2,7 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewCommerce2Quotepdf */
 // Shared by every layout (quotes, order confirmation, invoice): the lines, the totals, the buyer's note.
-// The totals name each tax rate with the net amount it is charged on - an invoice must.
+// The totals name each tax rate with the net amount it is charged on - an invoice must - and an invoice the store's
+// registration number for a named tax beside it ($taxRate['registration'], "GST no. …").
 // A quote whose prices are not released arrives without money keys, and none are printed.
 ?>
 <?php if (!$this->showPrices) { ?>
@@ -118,7 +119,11 @@ defined('CB_VALID_ENTRY') or die();
 			</tr>
 			<?php foreach ($this->taxRates as $taxRate) { ?>
 				<tr class="tax tax-rate">
+					<?php if (!empty($taxRate['name'])) { ?>
+					<td><?php echo hsc(sprintf(KText::_('COMMERCE2_PDF_NAMED_TAX_PLUS_ON', 'Plus %s on %s'), Commerce2QuoteService::taxAtRateLabel($taxRate['rate'], $taxRate['name']), ConfigboxCurrencyHelper::getFormatted($taxRate['taxable'], false).' '.$this->quote['currency']).(!empty($taxRate['registration']) ? ' ('.$taxRate['registration'].')' : ''));?></td>
+					<?php } else { ?>
 					<td><?php echo hsc(sprintf(KText::_('COMMERCE2_PDF_TAX_PLUS_ON', 'Plus %s tax on %s'), cbtaxrate($taxRate['rate']), ConfigboxCurrencyHelper::getFormatted($taxRate['taxable'], false).' '.$this->quote['currency']));?></td>
+					<?php } ?>
 					<td class="num"><?php echo $this->money($taxRate['tax']);?></td>
 				</tr>
 			<?php } ?>
@@ -156,7 +161,11 @@ defined('CB_VALID_ENTRY') or die();
 			</tr>
 			<?php foreach ($this->taxRates as $taxRate) { ?>
 				<tr class="tax tax-rate tax-included">
+					<?php if (!empty($taxRate['name'])) { ?>
+					<td><?php echo hsc(sprintf(KText::_('COMMERCE2_PDF_NAMED_TAX_INCL_ON', 'Incl. %s on net %s'), Commerce2QuoteService::taxAtRateLabel($taxRate['rate'], $taxRate['name']), ConfigboxCurrencyHelper::getFormatted($taxRate['taxable'], false).' '.$this->quote['currency']).(!empty($taxRate['registration']) ? ' ('.$taxRate['registration'].')' : ''));?></td>
+					<?php } else { ?>
 					<td><?php echo hsc(sprintf(KText::_('COMMERCE2_PDF_TAX_INCL_ON', 'Incl. %s tax on net %s'), cbtaxrate($taxRate['rate']), ConfigboxCurrencyHelper::getFormatted($taxRate['taxable'], false).' '.$this->quote['currency']));?></td>
+					<?php } ?>
 					<td class="num"><?php echo $this->money($taxRate['tax']);?></td>
 				</tr>
 			<?php } ?>
@@ -176,6 +185,9 @@ defined('CB_VALID_ENTRY') or die();
 		<div><?php echo hsc($this->taxTreatment->note);?></div>
 		<?php if ($this->taxTreatment->sellerVatId !== '') { ?><div><?php echo hsc(sprintf(KText::_('TAX_TREATMENT_SELLER_VAT_ID', 'Our VAT ID %s'), $this->taxTreatment->sellerVatId));?></div><?php } ?>
 		<?php if ($this->taxTreatment->buyerVatId !== '') { ?><div><?php echo hsc(sprintf(KText::_('TAX_TREATMENT_CUSTOMER_VAT_ID', 'Customer VAT ID %s'), $this->taxTreatment->buyerVatId));?></div><?php } ?>
+		<?php $vatIdCheck = $this->taxTreatment->vatIdCheck; ?>
+		<?php $proof = $vatIdCheck ? $this->vatIdProofLine($vatIdCheck->status, $vatIdCheck->checkedAt, $vatIdCheck->ref) : ''; ?>
+		<?php if ($proof !== '') { ?><div class="cb-vat-id-check-line"><?php echo hsc($proof);?></div><?php } ?>
 	</div>
 <?php } ?>
 

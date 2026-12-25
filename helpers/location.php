@@ -2,12 +2,7 @@
 
 class ConfigboxLocationHelper {
 
-	protected static $maxMindGeoLiteCityFilename = 'GeoLite2-City.mmdb';
-	protected static $maxMindCache = array();
 	protected static $isoCodeFipsMap;
-
-	/** Guards the "MaxMind DB file missing" warning so it is logged at most once per request, not per lookup. */
-	protected static $maxMindDbMissingLogged = false;
 
 	static public function getCoordsByIp($ipAddress = NULL) {
 
@@ -92,7 +87,7 @@ class ConfigboxLocationHelper {
 
 			// NULL as response means that the regular location service should be used
 			if ($location === NULL) {
-				$location = self::getMaxMindLocation($ipAddress);
+				$location = ConfigboxGeolocation::locate($ipAddress);
 			}
 			elseif($location === false) {
 				return false;
@@ -105,7 +100,7 @@ class ConfigboxLocationHelper {
 			}
 		}
 		else {
-			$location = self::getMaxMindLocation($ipAddress);
+			$location = ConfigboxGeolocation::locate($ipAddress);
 		}
 
 		if (!$location) {
@@ -147,153 +142,213 @@ class ConfigboxLocationHelper {
 	}
 
 	/**
-	 * @param string $ipAddress
-	 * @return ConfigboxLocation|NULL Location object or NULL if no record
-	 */
-	static protected function getMaxMindLocation($ipAddress) {
-
-		if (empty($ipAddress)) {
-			return null;
-		}
-
-		if (!isset(self::$maxMindCache[$ipAddress])) {
-
-			$maxMindGeoLiteCityPathFile = KenedoPlatform::p()->getDirDataStore().'/private/maxmind/'. self::$maxMindGeoLiteCityFilename;
-
-			$serviceType = CbSettings::getInstance()->get('geolocation_type');
-			$maxMindUserId = CbSettings::getInstance()->get('maxmind_user_id');
-			$maxMindLicenseKey = (string) ConfigboxSecretStore::decrypt((string) CbSettings::getInstance()->get('maxmind_license_key'));
-
-			if ($serviceType == 'maxmind_geoip2_db' && is_file($maxMindGeoLiteCityPathFile)) {
-				$location = self::getMaxMindLocationGeoIpCity($ipAddress);
-			}
-			elseif ($serviceType == 'maxmind_geoip2_db' && !is_file($maxMindGeoLiteCityPathFile)) {
-				// A missing DB file is a real misconfiguration worth surfacing, but geolocation runs on many
-				// requests — log it only ONCE per request (not on every lookup) so it doesn't flood the log.
-				if (self::$maxMindDbMissingLogged == false) {
-					self::$maxMindDbMissingLogged = true;
-					KLog::log('MaxMind geolocation is configured (maxmind_geoip2_db) but the database file was not found at "'.$maxMindGeoLiteCityPathFile.'". Geolocation is disabled until the file is present.', 'warning');
-				}
-				$location = NULL;
-			}
-			elseif ($serviceType == 'maxmind_geoip2_web' && !empty($maxMindUserId) && !empty($maxMindLicenseKey) ) {
-				$location = self::getMaxMindLocationWebserviceCity($ipAddress);
-			}
-			elseif ($serviceType == 'maxmind_geoip2_web' && (empty($maxMindUserId) || empty($maxMindLicenseKey)) ) {
-				KLog::log('Empty MaxMind WebService Credentials.','warning');
-				$location = NULL;
-			}
-			else {
-				$location = NULL;
-			}
-
-			self::$maxMindCache[$ipAddress] = $location;
-
-		}
-
-		return self::$maxMindCache[$ipAddress];
-
-	}
-
-	/**
-	 * @param string $ipAddress
-	 * @return ConfigboxLocation|NULL|bool Location object, false on errors or NULL if no record
-	 */
-	static protected function getMaxMindLocationGeoIpCity($ipAddress) {
-
-		$databaseFolder = KenedoPlatform::p()->getDirDataStore().'/private/maxmind';
-
-		try {
-			$databaseFile = $databaseFolder .'/'. self::$maxMindGeoLiteCityFilename;
-			if (!is_file($databaseFile)) {
-				throw new Exception('Could not find MaxMind Database file in '.$databaseFile);
-			}
-			$reader = new GeoIp2\Database\Reader($databaseFile);
-		}
-		catch (Exception $e) {
-			KLog::log('Could not get MaxMind location because of this error. '.$e->getMessage(),'error');
-			return false;
-		}
-
-		try {
-			$record = $reader->city($ipAddress);
-		}
-		catch (Exception $e) {
-			return null;
-		}
-
-		$location = new ConfigboxLocation($record);
-
-		if ($location->countryCode == 'US' or $location->countryCode == 'CA') {
-			$location->stateFips = self::getFipsNumberFromIsoCode($location->stateFips);
-		}
-		$reader->close();
-		return $location;
-
-	}
-
-	/**
-	 * @param string $ipAddress
-	 * @return ConfigboxLocation|NULL|bool Location object, false on errors or NULL if no record
-	 */
-	static protected function getMaxMindLocationWebserviceCity($ipAddress) {
-
-		require_once KenedoPlatform::p()->getComponentDir('com_configbox').'/external/geoip2/vendor/autoload.php';
-
-		try {
-			$userId = CbSettings::getInstance()->get('maxmind_user_id');
-			$licenseKey = (string) ConfigboxSecretStore::decrypt((string) CbSettings::getInstance()->get('maxmind_license_key'));
-
-			$client = new GeoIp2\WebService\Client($userId, $licenseKey);
-			$record = $client->city($ipAddress);
-		}
-		catch (Exception $e) {
-			KLog::log('Could not get MaxMind location because of this error.'.$e->getMessage(),'warning');
-			return false;
-		}
-
-		$location = new ConfigboxLocation($record);
-
-		if ($location->countryCode == 'US' or $location->countryCode == 'CA') {
-			$location->stateFips = self::getFipsNumberFromIsoCode($location->stateFips);
-		}
-
-		return $location;
-	}
-
-	/**
-	 * Convenience function to get the current client's IPV4 address.
-	 * @return string $ipAddress IPv4 address of client or default IP address
+	 * The visitor's IP address (IPv4 or IPv6 - the name is historical), or null outside a web request.
+	 *
+	 * REMOTE_ADDR - the address the web server got the connection from - and nothing the visitor can type.
+	 * Headers like Client-IP, X-Forwarded-For or Forwarded are whatever the caller sent unless a proxy of the
+	 * store's own set them; this used to take them first, so anybody could choose the address that was logged,
+	 * geolocated, put on the session row and handed to payment providers (mpay24's notification check
+	 * compares it). Same rule as ConfigboxRateLimitHelper::getClientAddress().
+	 *
+	 * Only when REMOTE_ADDR is one of the store's TRUSTED PROXIES (Settings > Data protection > Trusted
+	 * proxies: addresses or CIDR ranges, IPv4 and IPv6) is X-Forwarded-For read - from the right, because each
+	 * proxy appends the address it got the request from: the first entry that is not a trusted proxy itself is
+	 * the visitor. Everything to the left of it was sent by the visitor and is not believed.
+	 *
+	 * @return string|null
 	 */
 	static public function getClientIpV4Address() {
+		return self::getClientAddress();
+	}
 
-		if (!empty($_SERVER['HTTP_CLIENT_IP']))
-			$ipAddress = $_SERVER['HTTP_CLIENT_IP'];
-		else if(!empty($_SERVER['HTTP_X_FORWARDED_IP']))
-			$ipAddress = $_SERVER['HTTP_X_FORWARDED_IP'];
-		else if(!empty($_SERVER['X_FORWARDED_FOR']))
-			$ipAddress = $_SERVER['X_FORWARDED_FOR'];
-		else if(!empty($_SERVER['HTTP_X_FORWARDED_FOR']))
-			$ipAddress = $_SERVER['HTTP_X_FORWARDED_FOR'];
-		else if(!empty($_SERVER['HTTP_X_FORWARDED']))
-			$ipAddress = $_SERVER['HTTP_X_FORWARDED'];
-		else if(!empty($_SERVER['HTTP_FORWARDED_FOR']))
-			$ipAddress = $_SERVER['HTTP_FORWARDED_FOR'];
-		else if(!empty($_SERVER['HTTP_FORWARDED']))
-			$ipAddress = $_SERVER['HTTP_FORWARDED'];
-		else if(!empty($_SERVER['REMOTE_ADDR']))
-			$ipAddress = $_SERVER['REMOTE_ADDR'];
-		else
-			return null;
+	/**
+	 * @see getClientIpV4Address()
+	 * @param array|null $server $_SERVER, or another array of the same shape (tests)
+	 * @param string[]|null $trustedProxies null = the setting
+	 * @return string|null
+	 */
+	static public function getClientAddress($server = null, $trustedProxies = null) {
 
-		// Load balancers and CDNs may put multiple IPs comma separated
-		if (strstr($ipAddress, ', ')) {
-			$addresses = explode(', ', $ipAddress);
-			$ipAddress = trim($addresses[0]);
+		if ($server === null) {
+			$server = $_SERVER;
 		}
 
-		return $ipAddress;
+		$remote = isset($server['REMOTE_ADDR']) ? trim((string) $server['REMOTE_ADDR']) : '';
 
+		if ($remote === '') {
+			return null;
+		}
+
+		if ($trustedProxies === null) {
+			$trustedProxies = self::getTrustedProxies();
+		}
+
+		if (!$trustedProxies || !self::isTrustedProxy($remote, $trustedProxies) || empty($server['HTTP_X_FORWARDED_FOR'])) {
+			return $remote;
+		}
+
+		$hops = array_reverse(array_map('trim', explode(',', (string) $server['HTTP_X_FORWARDED_FOR'])));
+
+		foreach ($hops as $hop) {
+
+			// "1.2.3.4:5678" and "[::1]:5678" - some proxies add the port
+			if (preg_match('/^\[([0-9a-fA-F:.]+)\](:[0-9]+)?$/', $hop, $m)) {
+				$hop = $m[1];
+			}
+			elseif (preg_match('/^([0-9.]+):[0-9]+$/', $hop, $m)) {
+				$hop = $m[1];
+			}
+
+			if (filter_var($hop, FILTER_VALIDATE_IP) === false) {
+				// Not an address: whatever is left of it cannot be believed either.
+				break;
+			}
+
+			if (!self::isTrustedProxy($hop, $trustedProxies)) {
+				return $hop;
+			}
+
+			$remote = $hop;
+		}
+
+		// Every hop was a trusted proxy (or garbage followed): the leftmost one believed.
+		return $remote;
+	}
+
+	/** @var string[]|null The trusted proxies, read once per request */
+	protected static $trustedProxies = null;
+
+	/** @var bool True while the setting is being read (the settings' own query may ask for the address) */
+	protected static $readingTrustedProxies = false;
+
+	/**
+	 * The setting "Trusted proxies" as a list of addresses and CIDR ranges. Never fails: a request too early to
+	 * read settings (or one whose settings query is what is asking) trusts no proxy.
+	 *
+	 * @return string[]
+	 */
+	public static function getTrustedProxies() {
+
+		if (self::$trustedProxies !== null) {
+			return self::$trustedProxies;
+		}
+
+		if (self::$readingTrustedProxies) {
+			return array();
+		}
+
+		self::$readingTrustedProxies = true;
+
+		try {
+			$value = (string) CbSettings::getInstance()->get('trusted_proxies', '');
+			self::$trustedProxies = self::parseProxyList($value);
+		}
+		catch (Throwable $e) {
+			self::$trustedProxies = array();
+		}
+
+		self::$readingTrustedProxies = false;
+
+		return self::$trustedProxies;
+	}
+
+	/**
+	 * @param string $value Addresses or CIDR ranges, separated by commas, spaces or line breaks
+	 * @return string[] The valid entries
+	 */
+	public static function parseProxyList($value) {
+
+		$entries = preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
+		$valid = array();
+
+		foreach ($entries as $entry) {
+			$parts = explode('/', $entry, 2);
+			if (filter_var($parts[0], FILTER_VALIDATE_IP) === false) {
+				continue;
+			}
+			if (isset($parts[1]) && !ctype_digit($parts[1])) {
+				continue;
+			}
+			$valid[] = $entry;
+		}
+
+		return $valid;
+	}
+
+	/**
+	 * Whether the address is one of the proxies (an exact address or inside a CIDR range; IPv4 and IPv6).
+	 *
+	 * @param string $address
+	 * @param string[] $proxies
+	 * @return bool
+	 */
+	public static function isTrustedProxy($address, $proxies) {
+
+		$packed = @inet_pton((string) $address);
+
+		if ($packed === false) {
+			return false;
+		}
+
+		foreach ($proxies as $proxy) {
+
+			$parts = explode('/', (string) $proxy, 2);
+			$net = @inet_pton($parts[0]);
+
+			if ($net === false || strlen($net) !== strlen($packed)) {
+				continue;
+			}
+
+			$bits = isset($parts[1]) ? (int) $parts[1] : strlen($net) * 8;
+			$bits = max(0, min($bits, strlen($net) * 8));
+
+			$bytes = intdiv($bits, 8);
+			$rest = $bits % 8;
+
+			if (substr($packed, 0, $bytes) !== substr($net, 0, $bytes)) {
+				continue;
+			}
+
+			if ($rest === 0) {
+				return true;
+			}
+
+			$mask = (0xFF << (8 - $rest)) & 0xFF;
+
+			if ((ord($packed[$bytes]) & $mask) === (ord($net[$bytes]) & $mask)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The FIPS code of a US state or Canadian province, which the states are found by.
+	 *
+	 * @param string $countryCode US or CA
+	 * @param string $stateCode CA, not US-CA; '' when the service gave none
+	 * @param string $stateName Used without a code: the name of one of the store's states, or its beginning ("Yukon")
+	 * @return string|null
+	 */
+	public static function getStateFips($countryCode, $stateCode, $stateName = '') {
+
+		if ($stateCode !== '') {
+			return self::getFipsNumberFromIsoCode($stateCode);
+		}
+
+		if ($stateName === '') {
+			return null;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT s.`fips_number` FROM `#__configbox_states` AS s
+			INNER JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id`
+			WHERE c.`country_2_code` = :country AND s.`fips_number` != '' AND (s.`name` = :name OR s.`name` LIKE :start)
+			ORDER BY s.`name` = :exact DESC LIMIT 1", array('country' => $countryCode, 'name' => $stateName, 'start' => addcslashes($stateName, '%_\\').' %', 'exact' => $stateName));
+		$fips = $db->loadResult();
+
+		return $fips ? (string) $fips : null;
 	}
 
 	protected static function getFipsNumberFromIsoCode($iso3166_2Code) {
@@ -338,7 +393,7 @@ class ConfigboxLocationHelper {
 				'MA' => '25',
 				'MI' => '26',
 				'MN' => '27',
-				'MS' => '20',
+				'MS' => '28',
 				'MO' => '29',
 				'MT' => '30',
 				'NE' => '31',

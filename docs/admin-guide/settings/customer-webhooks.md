@@ -33,7 +33,9 @@ What a customer's webhook carries is decided by the store, not by the customer:
   customer gets the partner's prices only, never what the partner earns. Your internal notes, list
   prices beside your own, who released a price and why, are never in it.
 - **Only events about their quotes and orders** - never store events such as products, companies,
-  requests, territories, materials or payments.
+  requests, territories, materials or payments. Which events they may choose is the last column of
+  the [webhook overview](../../technical/reference/webhooks/README.md#the-events); each event's
+  section there says when it fires and what its `context` holds for a customer.
 - **Only to the internet.** The address must be `https://` and on the public internet; addresses in
   your network, on the store's own server or in a private range are refused, when the webhook is
   made and again before every delivery.
@@ -84,4 +86,5 @@ links here.
 - Customers can manage webhooks with their API keys too (`/cbx-api/v1/my/webhooks`); making and
   deleting needs the permission `account:write`, which the presets **Configure products and request
   quotes**, **Order - within the limits** and **Keep my customers in sync** carry.
-- For developers: `technical/com_configbox_customer_webhooks.md`.
+- For developers: [Customers' own webhooks](../../technical/com_configbox_customer_webhooks.md), and the
+  [webhook reference](../../technical/reference/webhooks/README.md) with every event and its payload.

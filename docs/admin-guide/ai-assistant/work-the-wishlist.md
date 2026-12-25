@@ -15,13 +15,12 @@ noticed was wrong — it files a **wishlist item**, invisibly to the visitor. Ea
 category that routes it to the people who can fix it, the assistant's description of the gap,
 and, when a visitor request triggered it, that request in the visitor's own words.
 
-Items appear in each conversation's timeline (collapsed to category and title — expand for the
-full story) and are counted in the journal's **wish** and **unfulfilled** chips.
+What a visitor asked for stands in the conversation as **Asked for something you do not have**; the
+assistant's own remarks are under **Every step, word for word**. To
+find such conversations, choose **What happened** → **Asked for something you do not have** in the list.
 
-![A conversation that filed a wish: the chips, and the lessons review naming the gap](./img/conversation.jpeg)
-
-The review above the timeline is where the gaps read best: it names the wishlist item that was
-filed, and — as here — the ones the assistant *should* have filed and did not.
+**What it taught us**, at the top of a conversation, is where the gaps read best: its findings name the
+wishlist items that were filed, and the ones the assistant *should* have filed and did not.
 
 ## The categories and who they are for
 

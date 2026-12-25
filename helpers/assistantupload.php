@@ -2,11 +2,11 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Images an administrator adds to the authoring assistant's chat box.
+ * Images and other files an administrator adds to the authoring assistant's chat box.
  *
  * TWO USES, SO THE FILE HAS TO OUTLIVE ITS REQUEST. The model is SHOWN the image - it travels with the
  * message as an image block, so "build a product that looks like this" means something - and it can
- * PUT the image on a record with attach_uploaded_image. Those are often different messages: one says
+ * PUT the file on a record with attach_uploaded_file. Those are often different messages: one says
  * "this is the lamp", a later one "use it as the product image". So the file is kept, under the data
  * store's private directory, and a message refers to it by id.
  *
@@ -32,17 +32,23 @@ class ConfigboxAssistantUploadHelper {
 	/** The Messages API refuses an image with a longer side than this. */
 	const MAX_SIDE = 8000;
 
+	/**
+	 * Never kept, whatever a field lists: what a server or a browser would run. An SVG is markup that can carry
+	 * script; it goes through the field's own form.
+	 */
+	const REFUSED_EXTENSIONS = array('php', 'phtml', 'phar', 'cgi', 'pl', 'py', 'sh', 'exe', 'bat', 'cmd', 'com', 'msi', 'jar', 'jsp', 'asp', 'aspx', 'js', 'mjs', 'html', 'htm', 'xhtml', 'xml', 'svg', 'svgz', 'swf', 'htaccess');
+
 	/** Ids are 32 hex characters: 128 random bits, nothing guessable. */
 	const ID_PATTERN = '/^[a-f0-9]{32}$/';
 
 	/**
 	 * How an upload is named inside a message, for the model and for the panel alike.
 	 *
-	 * One line per image, appended to what the admin typed. It is TEXT on purpose: the conversation the
+	 * One line per file, appended to what the admin typed. It is TEXT on purpose: the conversation the
 	 * model sees on the next turn is rebuilt from text, and so is a conversation resumed from the
 	 * journal - so the id has to survive as text, and the panel turns the line back into a chip.
 	 */
-	const MARKER_PATTERN = '/^\[Image upload ([a-f0-9]{32}): ([^\]\r\n]*), (\d+) x (\d+) px\]$/m';
+	const MARKER_PATTERN = '/^\[(?:Image|File) upload ([a-f0-9]{32}): ([^\]\r\n]*), (?:(\d+) x (\d+) px|(\d+) KB)\]$/m';
 
 	/**
 	 * What the model itself can look at. A BMP or TIFF can still go on a field that takes it - the model
@@ -82,6 +88,12 @@ class ConfigboxAssistantUploadHelper {
 		}
 
 		$bytes = (int) filesize($upload['tmp_name']);
+		$name = isset($upload['name']) ? (string) $upload['name'] : 'image';
+
+		// Not a picture at all: a video, a data sheet. The fields of the store say whether it is any use.
+		if (@getimagesize($upload['tmp_name']) === false) {
+			return self::keep($upload['tmp_name'], self::inspectOtherFile($upload['tmp_name'], $name), $ownerId);
+		}
 
 		// Size BEFORE content: there is no reason to parse twenty megabytes to refuse them.
 		if ($bytes > self::MAX_BYTES) {
@@ -89,15 +101,113 @@ class ConfigboxAssistantUploadHelper {
 		}
 
 		try {
-			$file = ConfigboxImageFetchHelper::inspect($upload['tmp_name'], isset($upload['name']) ? (string) $upload['name'] : 'image');
+			$file = ConfigboxImageFetchHelper::inspect($upload['tmp_name'], $name);
 		}
 		catch (Exception $e) {
-			throw new Exception(KText::sprintf('That file is not an image the assistant can use. It takes %s.', 'JPG, PNG, GIF, WebP, BMP, TIFF'));
+			throw self::notTaken();
 		}
 
 		if ($file['width'] > self::MAX_SIDE || $file['height'] > self::MAX_SIDE) {
 			throw new Exception(KText::sprintf('That image is %s by %s pixels. The assistant takes images up to %s pixels on each side.', $file['width'], $file['height'], self::MAX_SIDE));
 		}
+
+		return self::keep($upload['tmp_name'], $file, $ownerId);
+
+	}
+
+	/**
+	 * What a file that is no picture is, once a field of the store takes it.
+	 *
+	 * THE FIELDS DECIDE, by the allowed extensions, MIME types and size of their own definitions - so a store's
+	 * own field for data sheets opens the box for data sheets, and a store without one refuses them here, while
+	 * the administrator is still looking at the box. The field it goes on checks it again.
+	 *
+	 * @param string $path
+	 * @param string $name As uploaded
+	 * @return array As ConfigboxImageFetchHelper::inspect(), without dimensions
+	 * @throws Exception in a sentence for the admin
+	 */
+	protected static function inspectOtherFile($path, $name) {
+
+		$extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+		$file = array(
+			'tmp_name' => $path,
+			'name'     => $name,
+			'size'     => (int) filesize($path),
+			'error'    => 0,
+			'type'     => $extension,
+			'mime'     => strtolower(trim((string) KenedoFileHelper::getMimeType($path))),
+			'width'    => 0,
+			'height'   => 0,
+		);
+
+		$isFitForKeeping = preg_match('/^[a-z0-9]{1,8}$/', $extension) && !in_array($extension, self::REFUSED_EXTENSIONS, true) && $file['mime'] !== '';
+
+		// A picture's extension on something that is no picture
+		if (!$isFitForKeeping || in_array($extension, array_merge(ConfigboxImageFetchHelper::getAcceptedTypes(), array('jpeg', 'tiff')), true)) {
+			throw self::notTaken();
+		}
+
+		$maxKb = 0;
+
+		foreach (ConfigboxMcpHelper::getAllAttachableFields() as $property) {
+
+			// The type first: a field that takes the type and not the size deserves the other sentence
+			$probe = array('size' => 0) + $file;
+
+			try {
+				ConfigboxImageFetchHelper::assertFitsProperty($property, $probe);
+			}
+			catch (Exception $e) {
+				continue;
+			}
+
+			$fieldMaxKb = (int) $property->getPropertyDefinition('maxFileSizeKb', 0);
+			$maxKb = max($maxKb, $fieldMaxKb > 0 ? $fieldMaxKb : PHP_INT_MAX);
+
+		}
+
+		if ($maxKb === 0) {
+			throw self::notTaken();
+		}
+
+		if ($file['size'] > $maxKb * 1024) {
+			throw new Exception(KText::sprintf(KText::_('ASSISTANT_FILE_TOO_BIG', 'That file is too big. The largest one a field of this store takes is %s MB.'), round($maxKb / 1024, 1)));
+		}
+
+		return $file;
+
+	}
+
+	/** @return Exception That names what the box takes, from the store's own fields */
+	protected static function notTaken() {
+
+		$types = array('jpg', 'png', 'gif', 'webp', 'bmp', 'tif');
+
+		foreach (ConfigboxMcpHelper::getAllAttachableFields() as $property) {
+			foreach ((array) $property->getPropertyDefinition('allowedExtensions', array()) as $extension) {
+				$extension = strtolower((string) $extension);
+				if (!in_array($extension, self::REFUSED_EXTENSIONS, true) && !in_array($extension, array('jpeg', 'tiff'), true)) {
+					$types[] = $extension;
+				}
+			}
+		}
+
+		return new Exception(KText::sprintf(KText::_('ASSISTANT_FILE_NOT_TAKEN', 'The assistant cannot use that file. It takes %s.'), strtoupper(implode(', ', array_unique($types)))));
+
+	}
+
+	/**
+	 * Moves a checked upload into its owner's folder.
+	 *
+	 * @param string $path
+	 * @param array  $file From inspect() or inspectOtherFile()
+	 * @param int    $ownerId
+	 * @return array As store()
+	 * @throws Exception
+	 */
+	protected static function keep($path, array $file, $ownerId) {
 
 		$dir = self::getOwnerDir($ownerId);
 
@@ -108,7 +218,7 @@ class ConfigboxAssistantUploadHelper {
 
 		$id = bin2hex(random_bytes(16));
 
-		if (!move_uploaded_file($upload['tmp_name'], $dir.'/'.$id.'.'.$file['type'])) {
+		if (!move_uploaded_file($path, $dir.'/'.$id.'.'.$file['type'])) {
 			KLog::log('Could not move an assistant upload into '.$dir, 'error');
 			throw new Exception(KText::_('The image could not be kept on this server. The error log has the details.'));
 		}
@@ -120,7 +230,7 @@ class ConfigboxAssistantUploadHelper {
 			'mime'   => $file['mime'],
 			'width'  => $file['width'],
 			'height' => $file['height'],
-			'bytes'  => $bytes,
+			'bytes'  => (int) $file['size'],
 		);
 
 		file_put_contents($dir.'/'.$id.'.json', json_encode($meta));
@@ -156,7 +266,7 @@ class ConfigboxAssistantUploadHelper {
 
 		$meta = json_decode((string) file_get_contents($dir.'/'.$id.'.json'), true);
 
-		if (!is_array($meta) || empty($meta['type']) || !preg_match('/^[a-z]{3,4}$/', (string) $meta['type'])) {
+		if (!is_array($meta) || empty($meta['type']) || !preg_match('/^[a-z0-9]{1,8}$/', (string) $meta['type'])) {
 			return null;
 		}
 
@@ -192,6 +302,19 @@ class ConfigboxAssistantUploadHelper {
 			throw new Exception('Could not make a working copy of upload '.$upload['id'].' on this server.');
 		}
 
+		if (empty($upload['width'])) {
+			return array(
+				'tmp_name' => $temp,
+				'name'     => (string) $upload['name'],
+				'size'     => (int) filesize($temp),
+				'error'    => 0,
+				'type'     => (string) $upload['type'],
+				'mime'     => strtolower(trim((string) KenedoFileHelper::getMimeType($temp))),
+				'width'    => 0,
+				'height'   => 0,
+			);
+		}
+
 		// Inspected again rather than trusted from the stored meta: it is cheap, and the file is what
 		// gets stored.
 		return ConfigboxImageFetchHelper::inspect($temp, (string) $upload['name']);
@@ -209,6 +332,10 @@ class ConfigboxAssistantUploadHelper {
 
 		// No brackets and no line breaks in the name - it would end the marker early.
 		$name = trim(preg_replace('/[\[\]\r\n]+/', ' ', (string) $upload['name']));
+
+		if (empty($upload['width'])) {
+			return '[File upload '.$upload['id'].': '.$name.', '.max(1, (int) ceil((int) $upload['bytes'] / 1024)).' KB]';
+		}
 
 		return '[Image upload '.$upload['id'].': '.$name.', '.(int) $upload['width'].' x '.(int) $upload['height'].' px]';
 

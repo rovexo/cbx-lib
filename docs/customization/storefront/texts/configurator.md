@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Configurator': eve
 
 # Default texts: Configurator
 
-179 of the texts CBX ships, for the screen [Configurator](../configurator.md).
+192 of the texts CBX ships, for the screen [Configurator](../configurator.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -23,6 +23,18 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENT_HANDOFF_TEXT_CONFIGURE` | `Look at it, change what you like and add it to your cart when it suits you.` | `Sehen Sie es sich an, ändern Sie, was Sie möchten, und legen Sie es in den Warenkorb, wenn es für Sie passt.` (German) |
 | `AGENT_HANDOFF_TEXT_EDIT` | `This is a line of your cart. Change what you like and save it - that updates the line in your cart.` | `Das ist eine Position Ihres Warenkorbs. Ändern Sie, was Sie möchten, und speichern Sie – damit wird die Position in Ihrem Warenkorb aktualisiert.` (German) |
 | `AGENT_HANDOFF_UNKNOWN` | `This link does not work. Please ask your AI agent for a new one.` | `Dieser Link funktioniert nicht. Bitte lassen Sie sich von Ihrem KI-Agenten einen neuen geben.` (German) |
+| `AI_GREETING_CHECKOUT` | `Hi! I can fill in this page for you or explain what it asks for. How can I help?` | `Bună ziua! Pot completa această pagină pentru dumneavoastră sau vă pot explica ce se cere. Cu ce vă pot ajuta?` (Romanian) |
+| `AI_GREETING_QUOTE_REQUEST` | `Hi! I can fill in the quote request for you or explain what it asks for. How can I help?` | `Bonjour! Je peux remplir la demande de soumission pour vous ou expliquer ce qui est demandé. Comment puis-je vous aider?` (French (Canada)) |
+| `AI_NOTICE_AGREE` | `I agree` | `Jeg accepterer` (Danish) |
+| `AI_NOTICE_AGREE_FIRST` | `Please agree first` | `Vă rugăm să fiți de acord mai întâi` (Romanian) |
+| `AI_NOTICE_CHECKOUT_DATA` | `You can give it your contact and address details to fill in this page. Please do not enter passwords or payment details.` | `Vous pouvez lui donner vos coordonnées et votre adresse pour remplir cette page. Veuillez ne pas saisir de mots de passe ni d’informations de paiement.` (French (Canada)) |
+| `AI_NOTICE_NO_PERSONAL_DATA` | `Please do not enter personal data such as your address or payment details.` | `Veuillez ne pas saisir de données personnelles telles que votre adresse ou vos informations de paiement.` (French (Canada)) |
+| `AI_NOTICE_PRIVACY_LINK` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
+| `AI_NOTICE_SHORT_ASSISTANT` | `AI assistant` | `Yapay zekâ asistanı` (Turkish) |
+| `AI_NOTICE_SHORT_PROVIDER` | `processed by %s` | `przetwarzane przez: %s` (Polish) |
+| `AI_NOTICE_TEXT` | `You are chatting with an AI assistant, not a person. What you write is processed by an AI service.` | `Bir kişiyle değil, bir yapay zekâ asistanıyla sohbet ediyorsunuz. Yazdıklarınız bir yapay zekâ hizmeti tarafından işlenir.` (Turkish) |
+| `AI_NOTICE_TEXT_PROVIDER` | `You are chatting with an AI assistant, not a person. What you write is processed by %s.` | `Sie chatten mit einem KI-Assistenten, nicht mit einem Menschen. Was Sie schreiben, wird von %s verarbeitet.` (German) |
+| `AI_QUOTE_NOT_SENT` | `The request was not sent.` | `Die Anfrage wurde nicht gesendet.` (German) |
 | `ANSWER_SURCHARGE_LESS` | `− %s` | `− %s` (Czech) |
 | `ANSWER_SURCHARGE_LESS_SPOKEN` | `%s less than your choice` | `cu %s mai puțin decât alegerea dumneavoastră` (Romanian) |
 | `ANSWER_SURCHARGE_MORE` | `+ %s` | `+ %s` (Czech) |
@@ -36,6 +48,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CALENDAR_CURRENT_TEXT` | `Today` | `Aujourd'hui` (French (Canada)) |
 | `CALENDAR_DONE_TEXT` | `Done` | `Concluído` (Portuguese (Brazil)) |
 | `CALENDAR_EARLIEST_DATE` | `Earliest date: %s` | `Cea mai apropiată dată: %s` (Romanian) |
+| `CALENDAR_LATEST_DATE` | `Latest date: %s` | `Date la plus tardive : %s` (French (Canada)) |
 | `CALENDAR_NEXT_TEXT` | `Next` | `Következő` (Hungarian) |
 | `CALENDAR_PREV_TEXT` | `Prev` | `Předchozí` (Czech) |
 | `CALENDAR_WEEK_HEADER` | `Wk` | `Tydz.` (Polish) |

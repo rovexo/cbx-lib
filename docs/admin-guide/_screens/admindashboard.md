@@ -3,14 +3,20 @@ title: Dashboard
 article: getting-started/check-the-dashboard.md
 ---
 
-The store's front page: what has been happening, and what needs your attention.
+Your start page: what waits for you, and how the store is doing.
 
-- **Store at a glance** — orders and order value of the last 30 days, customers, published
-  products, and the activity of the last 12 weeks.
-- **Account requests** — who is waiting for a sales partner account; **Decide** opens the
-  request. Only while Commerce and sales partners are switched on.
-- **Recent orders**, **Catalog** counts and **News** (**Show older news** for more than five).
-- **Health** and **System** — problems and suggestions, the installed version, your licence and
-  the server's status.
+:::note CBX 4.0 looks different
+This is the dashboard of CBX 4.1. In CBX 4.0 it is a set of cards: Store at a glance, Account requests, Store
+setup, Commerce, Catalog, News, Health and System.
+:::
 
-Read it as a morning check — anything flagged red is worth resolving before it affects customers.
+- **Waiting for you** — what you may decide or fix, by **Today**, **This week** and **When you have
+  time**: requests to decide, orders to confirm, open payments and quotes, recommendations, the
+  store setup and the health check. Tabs narrow it to Sales, Accounts or Store.
+- **Ask about your store** — questions to the assistant, where the back-office assistant is set up.
+- **Last 30 days**, **Open work, by stage**, **Who sells** — the figures; **All figures** opens the
+  Commerce panel.
+- **Your store** — setup, health, licence, server and catalog in one line; **System** and **News**
+  unfold under it.
+
+Read it as a morning check: what is under Today is worth dealing with first.

@@ -1,0 +1,60 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/sales-partner-territory.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a sales-partner-territory list (GET /v1/sales-partner-territory) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "country_code": {
+            "default": "",
+            "description": "Country — The country of the territory, as an ISO 3166-1 alpha-2 code (AT, DE, US).",
+            "type": "string",
+            "x-configbox-datatype": "char(2) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "region_code": {
+            "default": "",
+            "description": "Region — The state or province, as an ISO 3166-2 code (AT-4, US-CA). Empty = the whole country.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(12) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "sales_partner_id": {
+            "description": "Sales partner — The sales partner the territory is assigned to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "company",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/company.json"
+            }
+        }
+    },
+    "required": [
+        "country_code",
+        "id",
+        "region_code",
+        "sales_partner_id"
+    ],
+    "title": "sales-partner-territory list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "sales-partner-territory",
+        "primaryKey": "id"
+    }
+}

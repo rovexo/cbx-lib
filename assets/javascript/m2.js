@@ -1,7 +1,7 @@
 /**
  * @module configbox/m2
  */
-define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, configurator, server) {
+define(['cbj', 'configbox/configurator', 'configbox/server', 'configbox/pageloader'], function(cbj, configurator, server, pageloader) {
 
 	"use strict";
 
@@ -138,6 +138,9 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 			// Updates the M2 price box on selection changes
 			cbj(document).on('cbPricingChange', privateMethods.updateMagento2Total);
 
+			// A link opened another configuration (configbox/configurationlinks): its price, which no selection announced
+			cbj(document).on('cbConfigurationLinkOpened', privateMethods.setMagento2Total);
+
 			// Sets the m2 price box pricing on load
 			privateMethods.setMagento2Total();
 
@@ -192,6 +195,53 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 			cbj(document).on('ajaxStop', function() {
 				requestsInFlight = 0;
 			});
+
+			privateMethods.initEnterGuard();
+
+		},
+
+		/**
+		 * Enter in a configurator field confirms the answer, as on the other platforms; it does not add the product to the cart.
+		 *
+		 * On Magento the configurator sits inside the add-to-cart form, so the browser takes Enter in a text field as a submit of
+		 * that form (implicit submission) - a customer who confirms a note or an own value with Enter found the product in the cart,
+		 * and the configuration closed with it. The browser still fires the field's change (the answer is saved); only the submit
+		 * that comes from the same key press is stopped. It arrives within that key event, as a click on the form's first submit
+		 * button or as a submit of the form, so a mark set on keydown and cleared after the event is enough.
+		 */
+		initEnterGuard: function() {
+
+			let enterInField = false;
+
+			document.addEventListener('keydown', function(event) {
+				const field = event.target;
+				if (event.key !== 'Enter' || event.isComposing || !(field instanceof HTMLInputElement)) {
+					return;
+				}
+				if (!field.form || !field.closest('.view-configuratorpage') || ['submit', 'button', 'image', 'reset'].indexOf(field.type) !== -1) {
+					return;
+				}
+				enterInField = true;
+				window.setTimeout(function() {
+					enterInField = false;
+				}, 0);
+			}, true);
+
+			const stopImplicitSubmit = function(event) {
+				if (!enterInField) {
+					return;
+				}
+				const target = event.target;
+				const isSubmit = (event.type === 'submit') || (target instanceof Element && target.closest('[type="submit"]') !== null);
+				if (isSubmit) {
+					enterInField = false;
+					event.preventDefault();
+					event.stopImmediatePropagation();
+				}
+			};
+
+			document.addEventListener('click', stopImplicitSubmit, true);
+			document.addEventListener('submit', stopImplicitSubmit, true);
 
 		},
 
@@ -430,8 +480,31 @@ define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, conf
 
 				$(selectorPriceBox).trigger('updatePrice', newPrice);
 
+				// A choice changed the total: say it, as the price bar does on the other platforms (WCAG 4.1.3).
+				// Magento's price box is no live region. Not on loading the page (no event).
+				if (event) {
+					window.setTimeout(privateMethods.announceMagento2Total, 0);
+				}
+
 			});
 
+		},
+
+		/** The total last announced, so that an unchanged one is not said again */
+		announcedTotal: null,
+
+		/**
+		 * Tells a screen reader the total that Magento's price box now shows. The sentence is the view's
+		 * data-total-announcement (KText PRICEBAR_TOTAL_ANNOUNCEMENT, %s is the amount).
+		 */
+		announceMagento2Total: function() {
+			const view = document.querySelector('.view-m2configurator[data-total-announcement]');
+			const total = document.querySelector('.product-info-main .price-box .price')?.textContent.trim() ?? '';
+			if (!view || !total || total === privateMethods.announcedTotal) {
+				return;
+			}
+			privateMethods.announcedTotal = total;
+			pageloader.announce(view.dataset.totalAnnouncement.replace('%s', () => total));
 		},
 
 		loadVisualization: function() {

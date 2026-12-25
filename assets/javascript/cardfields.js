@@ -3,7 +3,7 @@
  *
  * A card's three fields on a page of ours (the Commerce payment page, DemoPay's on-page form): grouped digits
  * while typing, one message per field, the first wrong field focused. The fields are `input[data-card]`
- * (`number`, `exp`, `cvc`) with their messages in `data-message-invalid` (and `data-message-past` for the date) and a
+ * (`number`, `exp`, `cvc`; any other, e.g. `zip`, is taken as typed) with their messages in `data-message-invalid` (and `data-message-past` for the date) and a
  * `.cb-error-text` named by `aria-describedby`. A field without `required` may stay empty.
  */
 define(['cbj'], function(cbj) {
@@ -104,6 +104,9 @@ define(['cbj'], function(cbj) {
 			}
 			if (kind === 'cvc') {
 				return module.digits(value).slice(0, 4);
+			}
+			if (kind !== 'exp') {
+				return value;
 			}
 
 			// "8/" means August; after the second digit the year follows. A slash just deleted stays away.

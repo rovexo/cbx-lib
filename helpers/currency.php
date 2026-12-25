@@ -214,7 +214,9 @@ class ConfigboxCurrencyHelper {
 			return '';
 		}
 
-		$decimals = ($taxRate - floor($taxRate) == 0) ? 0 : 2;
+		// Whole rates without decimals, others with two - or three where the rate has them (Quebec's QST is 9.975 %)
+		$taxRate = round((float) $taxRate, 4);
+		$decimals = ($taxRate - floor($taxRate) == 0) ? 0 : ((round($taxRate, 2) == $taxRate) ? 2 : ((round($taxRate, 3) == $taxRate) ? 3 : 4));
 		$marks = self::getNumberMarks();
 		$formatted = number_format($taxRate, $decimals, $marks[0], $marks[1]).($symbol ? '%' : '');
 		return $formatted;

@@ -254,10 +254,14 @@ for you — but a few behaviors affect how you ship files:
 - **CSS:** when `use_minified_css` is on, the pipeline swaps `foo.css` → `foo.min.css` **only if that file
   exists** (for both system and customization assets, `KenedoView.php:674-694`). So shipping a `.min.css`
   alongside your `.css` is optional; if absent, your plain file is used.
-- **JS:** when `use_minified_js` is on, `.min` is appended to RequireJS paths — **except** `configbox` and
-  `configbox/custom`, which are deliberately excluded (`main.js:109-132`). **So your customization JS
-  modules are never expected to have `.min` variants** — ship plain `.js`. (The two auto entry points and
-  anything under `configbox/custom` load unminified by design.)
+- **JS:** when `use_minified_js` is on, `.min` is appended to the RequireJS paths `main.js` spells out, and
+  every other core `configbox/<name>` module that resolves into `assets/javascript/` loads its `.min.js` too
+  (`main.js` wraps the `CB` context's `nameToUrl`; before 2026-12-23 those modules - `configbox/help`,
+  `configbox/setupAssistant`, `configbox/dashboard` and the like - loaded their plain sources from a package).
+  `configbox/custom` is deliberately excluded, and so is a path of your own (`cbGetCustomRequirePaths`) that
+  points outside `assets/javascript/`. **So your customization JS modules are never expected to have `.min`
+  variants** — ship plain `.js`. (The two auto entry points and anything under `configbox/custom` load
+  unminified by design.)
 - **The sentinel:** because a missing core `.min.js` would 404, the loader checks for
   `assets/main.min.js` first (`helpers/view.php`, `getAmdLoaderJs()`): if the minified build isn't
   present on the install, CBX serves plain sources regardless of the `use_minified_js` setting.

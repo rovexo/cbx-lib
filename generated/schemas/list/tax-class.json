@@ -1,0 +1,64 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/tax-class.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a tax-class list (GET /v1/tax-class) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "default_tax_rate": {
+            "description": "Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(4,2) unsigned NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "eu_rate_category": {
+            "default": "",
+            "description": "EU VAT rate category — Which rate of an EU member state the class charges where no rate of its own is set for the country: `standard`, `reduced`, `reduced_low`, `super_reduced`, `zero`, `parking`; empty: the table is not used.",
+            "enum": [
+                "",
+                "parking",
+                "reduced",
+                "reduced_low",
+                "standard",
+                "super_reduced",
+                "zero",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "title": {
+            "description": "Name — Identifies the tax class where products and methods select one.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "default_tax_rate",
+        "eu_rate_category",
+        "id",
+        "title"
+    ],
+    "title": "tax-class list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-class",
+        "primaryKey": "id"
+    }
+}

@@ -42,9 +42,9 @@ the order they are rendered:
 | `commerce2` | the Commerce group — see below; rendered open (`open`) | only while Commerce is switched on |
 | `shop` | Orders, Customers, Payments, Reviews | only while Commerce is off; not on Magento |
 | `shopsetup` | Customer Fields, Notifications | only while Commerce is off; not on Magento |
-| `assistant` | the AI Assistant group (`adminchatadvisor`): Conversation Journal and Recommendations (for users who may read the conversation journal), Agent activity (`agentactivity`) | always |
+| `assistant` | the AI Assistant group (`adminchatadvisor`): Conversations and Recommendations (for users who may read the conversation journal), Agent activity (`agentactivity`) | always |
 | `automation` | the Automation group (`adminautomation`): API Keys, Webhooks | always |
-| `system` | Store Information (`adminshopdata`; not on Magento), Settings, Help | always |
+| `system` | Store Information (`adminshopdata`; not on Magento), Settings, Conversion tracking (`admintrackingevents`), Staff activity (`adminstaffaudit`, the staff activity log of data protection), Help | always |
 | `legacycheckout` | the Legacy checkout group (`adminlegacycheckout`): Orders, Customers, Notifications of the checkout before Commerce | only while Commerce is on; not on Magento |
 
 The `commerce2` section holds one group item, `commerce2`, whose children are: `quotes`,
@@ -62,10 +62,10 @@ while it is on; `adminuserfields` is in `shopsetup` or in the Commerce group; `a
 assume one (see the example in §4).
 
 Payment methods, shipping and countries are not menu entries: they are lists in folded groups of
-the **Settings** screen. Neither is `adminpaymentproviders` - Commerce's payment providers are a
-second list in the **Payment Methods** group of Settings, shown while Commerce is switched on. An
-observer that places an item after `adminpaymentproviders` finds no such key, and `insertItem()`
-appends at the end.
+the **Settings** screen. Commerce's payment providers are a second list in the **Payment Methods**
+group of Settings, shown while Commerce is switched on, and since 2026-12-23 also the item
+`adminpaymentproviders` of the Commerce group (`commerce2`), after `commercepayments` - not for a
+regional sales manager, and absent where the host runs the checkout (Magento).
 
 A section whose gate is closed is **absent** from the array, so check with `isset()` before writing
 into `shop`, `shopsetup`, `commerce2` or `legacycheckout`. A section that ends up without items is

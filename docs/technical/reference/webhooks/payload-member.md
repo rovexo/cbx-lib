@@ -2,15 +2,17 @@
 
 # Webhook payload: `member`
 
-What `resource` holds in the events about a member - as `GET /v1/commerce/members/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a member - as `GET /cbx-api/v1/commerce/members/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A person's place in a company: the company, the role (buyer, approver, admin) and what they may order alone (per order, per month, net). Sales partners' people carry no role.
 
-Events that carry it:
+## Events that carry it
 
-- [`member.added`](companies-and-their-people.md#member-added) - Somebody was added to a company
-- [`member.changed`](companies-and-their-people.md#member-changed) - A person's role or limits in a company changed
-- [`member.removed`](companies-and-their-people.md#member-removed) - Somebody was taken out of a company
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`member.added`](companies-and-their-people.md#member-added) | Somebody was added to a company | - | `byPartyId` |
+| [`member.changed`](companies-and-their-people.md#member-changed) | A person's role or limits in a company changed | *any field of the member* | `byPartyId` |
+| [`member.removed`](companies-and-their-people.md#member-removed) | Somebody was taken out of a company | - | `byPartyId`, `before` |
 
 ## Fields
 
@@ -41,41 +43,44 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`member.added`](companies-and-their-people.md#member-added), with made-up but consistent values:
 
 ```json
 {
     "event": "member.added",
-    "id": "member.added:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "member.added:412:added",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "member",
-    "resourceId": 42,
+    "resourceId": 412,
     "resource": {
-        "id": 42,
-        "companyId": 42,
-        "companyPartyId": 42,
-        "partyId": 42,
+        "id": 412,
+        "companyId": 58,
+        "companyPartyId": 290,
+        "partyId": 311,
         "person": {
-            "id": 42,
+            "id": 311,
             "kind": "person",
-            "name": "name",
-            "email": "buyer@example.com",
-            "phone": "phone",
-            "taxId": "taxId",
-            "companyId": 42
+            "name": "Alex Example",
+            "email": "alex@buyer.example.com",
+            "phone": "+43 1 2345678",
+            "taxId": null,
+            "companyId": 58
         },
         "role": "buyer",
-        "partnerRole": "employee",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "primary": true,
-        "validFrom": "2026-01-31T09:30:00Z",
-        "validTo": "2026-01-31T09:30:00Z",
-        "suspendedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "partnerRole": null,
+        "orderLimitNet": "2000.00",
+        "orderLimitMonthNet": "10000.00",
+        "primary": false,
+        "validFrom": "2026-11-24T09:15:02Z",
+        "validTo": null,
+        "suspendedAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "byPartyId": 290
     }
 }
 ```

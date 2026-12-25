@@ -1,0 +1,111 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-event.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-event list (GET /v1/chat-event) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "accepted": {
+            "description": "Accepted — Whether the engine accepted the change.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "conversation_id": {
+            "description": "Conversation — The conversation this event belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json"
+            }
+        },
+        "event_type": {
+            "description": "Event type — What happened - a tool call, a refusal, a selection, an error.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-known-values": [
+                "cart",
+                "dropped_confirmation",
+                "error",
+                "reasoning",
+                "scroll_to_question",
+                "set_selection",
+                "show_page",
+                "tool_call",
+                "unfulfilled",
+                "wish"
+            ],
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "outcome": {
+            "description": "Outcome — How the event resolved.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tool_name": {
+            "description": "Tool — Which advisor tool ran, for tool-call events.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "turn_id": {
+            "description": "Turn — The exchange this event was raised during.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-turn",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-turn.json"
+            }
+        }
+    },
+    "required": [
+        "accepted",
+        "conversation_id",
+        "event_type",
+        "id",
+        "outcome",
+        "tool_name",
+        "turn_id"
+    ],
+    "title": "chat-event list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-event",
+        "primaryKey": "id"
+    }
+}

@@ -77,6 +77,27 @@
             "x-configbox-langtype": 20,
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
+        },
+        "tracking_category": {
+            "default": "",
+            "description": "Tracking category — Category path for products without one of their own.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_list_id": {
+            "default": "",
+            "description": "Tracking ID — `item_list_id` in GA4. Generated from the title when empty.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_list_name": {
+            "default": "",
+            "description": "Tracking name — `item_list_name` in GA4.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         }
     },
     "patternProperties": {

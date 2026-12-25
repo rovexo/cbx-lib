@@ -56,6 +56,22 @@ reports both as outcome `declined`, with `declined_at` / `declined_by_user_id`. 
 `actAs($platformUserId)` makes a process without a signed-in user decide as somebody (test
 automation); it also narrows `ConfigboxCommerce2ManagerScope` for that user.
 
+**Who decided, and where (3.8.710).** A decision records its decider's id and whether it was made in
+the back office: `decided_in_back_office` on `#__cbx_company_user`, `#__cbx_company_change_request`,
+`#__cbx_agent_request` and `#__cbx_machine_access`, `store_approval_decided_in_back_office` on
+`#__cbx_quote` (and on `#__cbx_order`, copied with the decider). `decidesInBackOffice()` is true in a
+back-office request (`isAdminArea()`) unless somebody is acted for; there `getDeciderUserId()` is
+`ConfigboxBackOfficeAccounts::getCurrentUserId()`, anywhere else the website account
+(`getCurrentUserId()`). `runDecision()` writes the marker after every decision
+(`recordWhereDecided()`), and `getState()` / `getHistory()` name the decider with `getDeciderName()`:
+the back office's users for 1, the website accounts for 0 and for NULL (decisions from before 3.8.710,
+not guessed back). This matters on **Magento**, whose admin users and customers have ids of their own:
+before, a decision in Magento's admin recorded the storefront customer (nobody) and named nobody, or the
+customer with the same number. On Joomla and WordPress both lookups name the same account; the marker is
+set there too. A price release records its own (`released_in_back_office`, 3.8.570, set only where the
+back office has users of its own); a company's order is decided by a party
+(`approval_decided_by_party_id`), which needs no marker.
+
 ## The permission
 
 `configbox.approvals` in the admin component's `access.xml` ("Decide approvals"), capability
@@ -220,12 +236,19 @@ check `groups-backfill`.
 
 Controller `ConfigboxControllerApprovals`, view `views/approvals` (menu type "Approvals"),
 `assets/javascript/approvals.js`, `assets/css/approvals.css`. A visitor is sent to sign in; Commerce
-off shows the area as unavailable. The page groups `getPending()` by kind with a filter, each item
-with its facts, a note and Approve / Decline (XHR forms with `cb_form_token`,
-`ConfigboxXhrFormHelper`), a link "Adjust before deciding - in the back office" where the back
-office can do more, and "Decided lately" (`getHistory()`). A quote waiting for prices has
-**Release the calculated prices**, **Return for changes** and **Decline** (both decline buttons
-set the hidden `outcome`; the message is required for them), and its **Look at it in full** opens
+off shows the area as unavailable. `getTabDefinitions()` sorts the kinds of `getPending()` into tabs (`kind=` takes a
+tab's key or a kind; `kind=decided` shows `getHistory()`), `describeItem()` adds what a row shows. Rows, steps and
+sending are `assets/javascript/requestRows.js`, which the back office's Account requests uses too: the answer is JSON
+(`ConfigboxXhrFormHelper`, `cb_form_token`), the row becomes a line and no page is fetched. A quote has **Release prices
+to the customer**, **Return for changes** and **Decline**; the last two ask for the reason in a second step (required for
+a quote). `act=adjust` ("Save for later") stores prices, discount and note without deciding.
+
+**A new company** (`company_choice=new`): `act=company_form` renders the view `companyrequestform` for the dialog
+(`assets/javascript/companyRequestForm.js`); it posts to the same `decide` with the company's fields.
+`ConfigboxCompanyFromRequest` (`helpers/companyfromrequest.php`) drafts the company from the request, lists the fields
+(`ConfigboxModelCompany`'s, a store's own included) and stores it through the model's store pipeline.
+`ConfigboxApprovals::decide()` calls it while the request is locked, so a company exists only with its approval. A post
+without the company's fields still makes the company from the request alone. **Look at it in full** opens
 the pricing page (`ConfigboxQuotePricing::getPageLink($id)`), where the prices can be changed. The setup checklist's menu button
 creates the menu item with the access level Approvers (`ConfigboxSetupMenu`, page `approvals`).
 

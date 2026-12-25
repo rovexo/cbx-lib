@@ -37,15 +37,74 @@ class ConfigboxCommerceHelper {
 		return $def;
 	}
 
-	/** @param object $record A document record  @return string Who raised it */
+	/**
+	 * A list's `listValue` draws the cell, so it returns HTML: the name escaped - customers and sales partners type their
+	 * own names (G12).
+	 *
+	 * @param object $record A document record  @return string Who raised it, HTML
+	 */
 	public static function getAuthorListValue($record) {
-		return self::getPartyName($record->author_party_id ?? 0);
+		return hsc(self::getPartyName($record->author_party_id ?? 0));
 	}
 
-	/** @param object $record A document record  @return string Who it is for */
+	/** @param object $record A document record  @return string Who it is for, HTML (see getAuthorListValue()) */
 	public static function getCustomerListValue($record) {
-		return self::getPartyName($record->customer_party_id ?? 0);
+		return hsc(self::getPartyName($record->customer_party_id ?? 0));
 	}
+
+	/**
+	 * The order of a payment in the back office's list of payments: its number, linked to the order. An order that waits
+	 * for this payment has no number yet (ConfigboxCommerce2Provisional): its id then.
+	 *
+	 * @param object $record A #__cbx_payment row
+	 * @return string HTML
+	 */
+	public static function getPaymentOrderListValue($record) {
+
+		$orderId = (int) ($record->order_id ?? 0);
+		if ($orderId === 0) {
+			return KText::_('LIST_CELL_NONE');
+		}
+
+		if (!array_key_exists($orderId, self::$orderNumbers)) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `order_number` FROM `#__cbx_order` WHERE `id` = :id", array('id' => $orderId));
+			self::$orderNumbers[$orderId] = trim((string) $db->loadResult());
+		}
+		$number = (self::$orderNumbers[$orderId] !== '') ? self::$orderNumbers[$orderId] : '#'.$orderId;
+
+		$returnUrl = KLink::base64UrlEncode(KLink::getRoute('index.php?option=com_configbox&controller=commercepayments', false));
+		$href = KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=edit&id='.$orderId.'&return='.$returnUrl);
+
+		return '<a class="cb-payment-order-link" data-order-id="'.$orderId.'" href="'.$href.'">'.hsc($number).'</a>';
+	}
+
+	/**
+	 * The provider of a payment in the back office's list of payments: its name ("Nexi Checkout"), else its key.
+	 *
+	 * @param object $record A #__cbx_payment row
+	 * @return string HTML
+	 */
+	public static function getPaymentProviderListValue($record) {
+		$key = (string) ($record->provider_key ?? '');
+		$provider = ($key !== '') ? Commerce2PaymentProviderRegistry::getProvider($key) : null;
+		return hsc($provider ? $provider->getTitle() : $key);
+	}
+
+	/**
+	 * The provider's own id of a payment in the back office's list of payments. Long ids are cut short by admin.css
+	 * (.cb-payment-provider-ref), the whole id is in the title.
+	 *
+	 * @param object $record A #__cbx_payment row
+	 * @return string HTML
+	 */
+	public static function getPaymentReferenceListValue($record) {
+		$ref = trim((string) ($record->transaction_id ?? ''));
+		return ($ref === '') ? '' : '<span class="cb-payment-provider-ref" title="'.hsc($ref).'">'.hsc($ref).'</span>';
+	}
+
+	/** @var string[] Order numbers by order ID, as far as the list of payments asked for them */
+	protected static $orderNumbers = array();
 
 	/**
 	 * @var string[] Party names by party ID, as far as a list asked for them
@@ -283,7 +342,7 @@ class ConfigboxCommerceHelper {
 		$rows[] = array('label' => KText::_('COMMERCE2_STORE_TOTAL_NET'), 'amount' => $totals['net']);
 
 		foreach ((array) $totals['taxes'] as $tax) {
-			$rows[] = array('label' => Commerce2QuoteService::taxAtRateLabel($tax['rate']), 'amount' => $tax['amount'], 'class' => $classPrefix.'-tax-rate');
+			$rows[] = array('label' => Commerce2QuoteService::taxAtRateLabel($tax['rate'], isset($tax['name']) ? $tax['name'] : ''), 'amount' => $tax['amount'], 'class' => $classPrefix.'-tax-rate');
 		}
 
 		if (empty($totals['taxes'])) {
@@ -298,23 +357,50 @@ class ConfigboxCommerceHelper {
 	/**
 	 * How a document is taxed, as the line below its totals - shown also when there is no tax to list.
 	 *
-	 * @param object $taxTreatment ConfigboxTaxTreatment::forQuote(), forSalesOrder()
-	 * @param string $class
+	 * A document whose treatment charges VAT (domestic, standard) but whose totals carry none - its products have no tax
+	 * class or one at 0 % - does not say "VAT charged": it says that no VAT was charged and where to look.
+	 *
+	 * @param object     $taxTreatment ConfigboxTaxTreatment::forQuote(), forSalesOrder()
+	 * @param string     $class
+	 * @param array|null $totals       The document's totals (tax, gross) - null: not known, the label as it is
 	 * @return string HTML, '' when it is not known
 	 */
-	public static function getTaxTreatmentHtml($taxTreatment, $class) {
+	public static function getTaxTreatmentHtml($taxTreatment, $class, $totals = null) {
 
 		if ($taxTreatment->kind === '') {
 			return '';
 		}
 
-		$html = hsc(KText::_('TAX_TREATMENT_HEADING', 'Tax treatment').': '.$taxTreatment->label);
+		$label = $taxTreatment->label;
+		if (self::chargesVatButHasNone($taxTreatment->kind, $totals)) {
+			$label = KText::_('TAX_TREATMENT_ZERO_TAX', 'No VAT charged - the products are taxed at 0 %. Check their tax class.');
+		}
+
+		$html = hsc(KText::_('TAX_TREATMENT_HEADING', 'Tax treatment').': '.$label);
 
 		if ($taxTreatment->buyerVatId !== '') {
 			$html .= '<br>'.hsc(sprintf(KText::_('TAX_TREATMENT_CUSTOMER_VAT_ID', 'Customer VAT ID %s'), $taxTreatment->buyerVatId));
 		}
 
 		return '<div class="text-body-secondary text-end mt-1 '.hsc($class).'" data-tax-treatment="'.hsc($taxTreatment->kind).'">'.$html.'</div>';
+	}
+
+	/**
+	 * Whether a document is taxed as one that charges VAT (domestic, standard) while its totals carry no tax at all - the
+	 * products have no tax class, or one at 0 %. The back office then says so instead of "VAT charged".
+	 *
+	 * @param string     $kind   ConfigboxTaxTreatment kind
+	 * @param array|null $totals tax, gross (or total_tax, total_gross)
+	 * @return bool
+	 */
+	public static function chargesVatButHasNone($kind, $totals) {
+		if ($totals === null || !in_array((string) $kind, array(ConfigboxTaxTreatment::DOMESTIC, ConfigboxTaxTreatment::STANDARD), true)) {
+			return false;
+		}
+		$totals = (array) $totals;
+		$tax = isset($totals['tax']) ? (float) $totals['tax'] : (float) ($totals['total_tax'] ?? 0);
+		$gross = isset($totals['gross']) ? (float) $totals['gross'] : (float) ($totals['total_gross'] ?? 0);
+		return (abs($tax) < 0.005 && $gross > 0.004);
 	}
 
 	/**

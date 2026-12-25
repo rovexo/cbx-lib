@@ -9,6 +9,7 @@ The way to CHANGE a quote: a quote is frozen, so its lines are put back into the
 | Server | storefront ([all tools](README.md)) |
 | Needs | `storefront:write` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
+| Offered when | the cart is CBX's own (not the shop system's) |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}` |
 

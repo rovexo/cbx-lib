@@ -16,13 +16,8 @@ define(['cbj', 'bootstrap', 'configbox/tomselect', 'configbox/fielderrors'], fun
 	"use strict";
 
 	/**
-	 * Re-syncs a Tom Select-enhanced <select> with its current <option>s. The cascade handlers below rebuild the
-	 * option list via AJAX (.html('')/.append(...)); Tom Select caches its options internally, so it must be told
-	 * to re-read them. This is the Tom Select equivalent of the old Chosen 'chosen:updated' trigger.
-	 *
-	 * We clearOptions() first because sync() only ADDS options found in the DOM - it does not remove ones that were
-	 * deleted (e.g. the previous country's states). Without the clear, stale options accumulate and a leftover
-	 * selection can stick. clearOptions() + sync() makes Tom Select mirror the DOM exactly, including the current value.
+	 * The cascade handlers below rebuild the option list via AJAX (.html('')/.append(...)); its Tom Select has to be
+	 * told (configbox/tomselect refresh()).
 	 *
 	 * @param {jQuery} jqSelect
 	 */
@@ -30,46 +25,8 @@ define(['cbj', 'bootstrap', 'configbox/tomselect', 'configbox/fielderrors'], fun
 
 		const el = jqSelect.get(0);
 
-		if (!el || !el.tomselect) {
-			return;
-		}
-
-		// Whether a search box is warranted can change with the option list, and this is the place where the
-		// option list changes: the state dropdown is enhanced while it still holds "select a country first" —
-		// one option, no search — and comes back from the cascade with fifty. Tom Select decides about its
-		// control input when it is constructed and offers no way to add one later, so when the verdict flips
-		// the instance is rebuilt. The selected value survives it.
-		if (tomselect.wantsSearch(el) !== tomselect.hasSearch(el)) {
-
-			const value = el.value;
-			const options = el.innerHTML;
-
-			el.tomselect.destroy();
-
-			// destroy() restores the markup Tom Select captured when it was constructed. For the state dropdown
-			// that markup is "select a country first" — precisely the options the cascade has just replaced — so
-			// the freshly fetched list has to be put back before the new instance reads it.
-			el.innerHTML = options;
-			el.value = value;
-
-			tomselect.enhance(el);
-
-			return;
-		}
-
-		// Opened while its entries were still on their way: putting them in closes it, so it is opened again, with
-		// what the customer has typed so far
-		const isOpen = el.tomselect.isOpen && !el.disabled;
-		const typed = el.tomselect.control_input.value;
-
-		el.tomselect.clearOptions();
-		el.tomselect.sync();
-
-		if (isOpen) {
-			el.tomselect.focus();
-			el.tomselect.open();
-			el.tomselect.setTextboxValue(typed);
-			el.tomselect.refreshOptions();
+		if (el) {
+			tomselect.refresh(el);
 		}
 	}
 

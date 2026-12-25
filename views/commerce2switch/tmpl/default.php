@@ -5,7 +5,7 @@ defined('CB_VALID_ENTRY') or die();
 // The three modes in display order, each with a short explanation + the button style / label to switch to it.
 $modes = array(
 	'off'  => array('desc' => 'COMMERCE2_SWITCH_DESC_OFF',  'btn' => 'btn-default', 'cta' => 'COMMERCE2_SWITCH_CTA_OFF'),
-	'eval' => array('desc' => 'COMMERCE2_SWITCH_DESC_EVAL', 'btn' => 'btn-primary', 'cta' => 'COMMERCE2_SWITCH_CTA_EVAL'),
+	'eval' => array('desc' => 'COMMERCE2_SWITCH_DESC_EVAL_CART', 'btn' => 'btn-primary', 'cta' => 'COMMERCE2_SWITCH_CTA_EVAL'),
 	'live' => array('desc' => 'COMMERCE2_SWITCH_DESC_LIVE', 'btn' => 'btn-success', 'cta' => 'COMMERCE2_SWITCH_CTA_LIVE'),
 );
 ?>
@@ -38,22 +38,6 @@ $modes = array(
 					<?php if ($isCurrent) { ?><span class="commerce2-current-badge"><?php echo KText::_('COMMERCE2_SWITCH_CURRENT_BADGE');?></span><?php } ?>
 				</h2>
 				<p><?php echo KText::_($info['desc']);?></p>
-				<?php if ($key === 'eval') { ?>
-					<form method="post" action="<?php echo $this->urlClassicCartButtons;?>" class="commerce2-switch-classic-form">
-						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-						<input type="hidden" name="classic_cart_buttons" value="<?php echo $this->classicCartButtons ? '0' : '1';?>" />
-						<p class="commerce2-switch-classic-state">
-							<?php echo hsc($this->classicCartButtons
-								? KText::_('COMMERCE2_SWITCH_CLASSIC_STATE_ON', 'The cart offers the classic buttons (Save cart, Request quote, Checkout) next to the Commerce 2 one.')
-								: KText::_('COMMERCE2_SWITCH_CLASSIC_STATE_OFF', 'The cart offers only the Commerce 2 button.'));?>
-						</p>
-						<button type="submit" class="btn btn-default btn-sm button-commerce2-classic-buttons">
-							<?php echo hsc($this->classicCartButtons
-								? KText::_('COMMERCE2_SWITCH_CLASSIC_HIDE', 'Offer only the Commerce 2 button')
-								: KText::_('COMMERCE2_SWITCH_CLASSIC_SHOW', 'Offer the classic buttons too'));?>
-						</button>
-					</form>
-				<?php } ?>
 				<?php if (!$isCurrent) { ?>
 					<form method="post" action="<?php echo $this->urlSwitch;?>" class="commerce2-switch-form">
 						<?php echo ConfigboxFormTokenHelper::getHiddenField();?>

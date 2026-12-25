@@ -11,6 +11,12 @@ class ConfigboxViewQuote extends KenedoView {
 	/** @var array|null The quote as the store sees it (Commerce2QuoteService::projectQuote, prices included) */
 	public $quote;
 
+	/** @var string The VAT ID check panel (ConfigboxViewAdminvatidcheck), '' for a quote without a VAT ID */
+	public $vatIdCheckHtml = '';
+
+	/** @var string "Bought as" / "Requested as" (ConfigboxViewAdminbuyertype) - part buyertype */
+	public $buyerTypeHtml = '';
+
 	/** @var array|null What the sales partner earns on this quote (Commerce2CommissionService::getEarnings) */
 	public $partnerEarnings;
 
@@ -52,8 +58,10 @@ class ConfigboxViewQuote extends KenedoView {
 
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
+		$calls[] = 'configbox/adminbuyertype::initOnce';
 		$calls[] = 'configbox/quotelineprices::init';
 		$calls[] = 'configbox/quoteRecord::initOnce';
+		$calls[] = 'configbox/adminConfigurationCode::initLinesOnce';
 		return $calls;
 	}
 
@@ -136,6 +144,10 @@ class ConfigboxViewQuote extends KenedoView {
 
 		$this->quote = Commerce2QuoteService::projectQuote((int) $this->record->id, false);
 		$this->partnerEarnings = Commerce2CommissionService::getEarnings('quote', (int) $this->record->id);
+		// The VAT ID check the quote was taxed with (part vatidcheck)
+		$this->vatIdCheckHtml = KenedoView::getView('ConfigboxViewAdminvatidcheck')->setDocument('quote', (int) $this->record->id)->getViewOutput('default');
+		// Who bought / asked: a private person or a company, frozen when it was made (part buyertype)
+		$this->buyerTypeHtml = KenedoView::getView('ConfigboxViewAdminbuyertype')->setDocument('quote', (int) $this->record->id)->getViewOutput('default');
 		$this->awaitsRelease = ($this->quote['status'] === 'requested');
 
 		// A regional sales manager the store does not let release prices sees the quote and no form.
@@ -461,26 +473,37 @@ class ConfigboxViewQuote extends KenedoView {
 
 	/**
 	 * A line's selections as the customer's pages show them - the one-line summary and "Selections", every
-	 * question with its answer by the product's pages, each answer's price, the configuration code at the end
+	 * question with its answer by the product's pages, each answer's price
 	 * (ConfigboxSelectionList::renderLineDetails(), view selectionlist, template line). Staff see the prices.
 	 *
 	 * @param int    $lineId
-	 * @param string $configurationCode
-	 * @return string HTML ('' for a line without selections and code)
+	 * @return string HTML ('' for a line without selections)
 	 */
-	public function getLineSelectionsHtml($lineId, $configurationCode = '') {
+	public function getLineSelectionsHtml($lineId) {
 		$items = isset($this->selectionsByLine[(int) $lineId]) ? $this->selectionsByLine[(int) $lineId] : array();
-		$code = (string) $configurationCode;
 		if (count($items) === 0) {
-			return ($code === '') ? '' : '<div class="small cb-quote-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+			return '';
 		}
 		return ConfigboxSelectionList::renderLineDetails($items, array(
-			'configurationCode' => $code,
 			'showPrices' => true,
 			'doc' => $this->row,
 			'listClass' => 'small text-body-secondary cb-quote-line-selections',
 			'heading' => KText::_('BACKOFFICE_LINE_SELECTIONS', 'Selections'),
 		));
+	}
+
+	/**
+	 * The line's configuration code, or why there is none with "Generate the code again" (view configurationcodeline).
+	 *
+	 * @param int $lineId
+	 * @return string HTML ('' for a line whose product has no code)
+	 */
+	public function getLineCodeHtml($lineId) {
+		$lineRow = isset($this->lineRows[(int) $lineId]) ? $this->lineRows[(int) $lineId] : null;
+		if (!$lineRow || ((string) $lineRow->configuration_code === '' && (string) $lineRow->configuration_code_problem === '')) {
+			return '';
+		}
+		return ConfigboxViewConfigurationcodeline::render('quote', $lineRow, ConfigboxPermissionHelper::canMakeConfigurationCodes());
 	}
 
 }

@@ -382,6 +382,21 @@ class ConfigboxModelChatRecommendations extends KenedoModel {
 	}
 
 	/**
+	 * The fields a store has added (model_property_customization/chatrecommendations.php): the Recommendations
+	 * screen shows them among a recommendation's details and has them in Add a recommendation.
+	 *
+	 * @return KenedoProperty[] Keys are the fields' names
+	 */
+	public function getStoreProperties() {
+
+		$names = array_diff_key($this->getCustomPropertyDefinitions(), $this->getPropertyDefinitions());
+
+		return array_filter($names ? array_intersect_key($this->getProperties(), $names) : array(), function($property) {
+			return $property->getStorageKind() !== 'layout';
+		});
+	}
+
+	/**
 	 * A write through the entity API runs the workflow on top: the change is checked against who may
 	 * make it, then stored, then told (history, e-mails, webhook) - as the back office does.
 	 *

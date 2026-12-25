@@ -2,54 +2,104 @@
 
 # Webhook events: Orders and payments
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`order.created`](#order-created) | An order was placed |
+| [`order.status_changed`](#order-status-changed) | An order changed status |
+| [`order.paid`](#order-paid) | An order was paid |
+| [`payment.status_changed`](#payment-status-changed) | A payment changed status |
 
 <a id="order-created"></a>
 
 ## `order.created`
 
-**An order was placed.** From an accepted or approved quote, in the shop or by an AI agent. With the materials included, the frozen materials list rides along where the order has one.
+An order was placed - once per order, however it came about: from the cart in the checkout (on account, by an offline method, or paid online once the payment is in), by an AI agent, or from a quote that was accepted or approved. `context.quoteId` names the quote it was made from, `null` for an order straight from the cart.
+
+**When it fires**
+
+- The checkout from the cart, on account or with a method that does not pay online (invoice, bank transfer): when the order is placed. The order is `pending` and unpaid.
+- The checkout from the cart with a method that pays online: when the payment is in, just before `order.paid` - the order exists only from then on. It arrives paid and `confirmed`.
+- The storefront MCP: `cbx_shop_place_order`.
+- Accepting a quote without paying online: customer area, quote checkout on account, `cbx_shop_accept_quote`.
+- Paying a quote online: when the payment is in.
+- An order placed from the cart by a buyer with an order limit, or by an AI agent while the store holds agent orders - such orders are made through a quote.
+- Approving an order above a limit, or the store approving an AI agent's order (back office, **Approvals** page, `POST /cbx-api/v1/commerce/quotes/{id}/store-approval`, `cbx_shop_decide_approval`).
+- A purchasing system sending a PunchOut order.
+- On Magento, where Magento runs the checkout: the store's order made for a quote.
+
+**When it does not fire**
+
+- While an order waits for an approval: it is a quote until then (`quote.approval_requested` or `quote.store_approval_requested` is sent when it is placed); `order.created` follows the approval.
+- While an order waits for its online payment, and when that payment is cancelled or fails: no order is made.
+- A second time for the same order - not when it is paid, confirmed or changed later, and not for a second payment message from the provider.
+
+**What it is good for.** Hand the order to an ERP or an accounting tool (Business Central, SAP Business One, DATEV, Xero), a shipping tool, or a Make, n8n or Zapier scenario. For orders that are paid online, wait for `order.paid` before shipping.
+
+**Good to know.** The order's materials list is not attached to this event: only the events about a classic checkout order (`checkout-order`) carry `materials`.
 
 | | |
 |---|---|
-| Carries | [`order`](payload-order.md) - as `GET /v1/commerce/orders/{id}` returns it |
+| Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `quoteId` |
 | Customers may subscribe | yes - "An order was placed"; their `context` carries `quoteId` |
 | Formats | `cbx`; also sent to `acp` and `ucp` webhooks for orders placed through that protocol |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-order.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `quoteId` | integer or null | The quote the order was made from - `GET /cbx-api/v1/commerce/quotes/{quoteId}`; `null` for an order placed straight from the cart. |
+
+**Related events**
+
+- [`quote.accepted`](quotes.md#quote-accepted) - Comes just after, for the same quote; `quote.deal_won` comes between them for a sales partner's quote.
+- [`order.paid`](orders-and-payments.md#order-paid) - Follows when the order is paid - at once for an order paid online, from the cart or from a quote. A payment that settles an order sends `payment.status_changed` (to `paid`), then `order.paid`, then `order.status_changed` (`pending` to `confirmed`, when the order was pending). For an order paid online, `order.created` comes between the first two (for a quote, `quote.accepted` with it).
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-order.md) shows it whole):
 
 ```json
 {
     "event": "order.created",
-    "id": "order.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "order.created:2051:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "order",
-    "resourceId": 42,
+    "resourceId": 2051,
     "resource": {
-        "id": 42,
-        "number": "number",
+        "id": 2051,
+        "number": "O-002051",
         "status": "pending",
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "quoteId": 42,
-        "discountPercent": "discountPercent",
-        "placedByAgent": "placedByAgent",
+        "paid": false,
+        "paidAt": null,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "approvedBy": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "quoteId": 1042,
+        "discountPercent": null,
+        "partner": null,
+        "storeApproval": null,
+        "placedByAgent": null,
         "source": "native",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "quoteId": 1042
     }
 }
 ```
@@ -58,48 +108,86 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `order.status_changed`
 
-**An order changed status.** Confirmed, shipped, completed or cancelled - the status before and after.
+An order's status changed: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`. `changes.status` has the status before and after.
+
+**When it fires**
+
+- The back office: saving the order with a new status.
+- The REST API: `PATCH /cbx-api/v1/commerce/orders/{id}` with `status`; the back-office MCP `cbx_change_commerce_record`.
+- An order being paid: `pending` to `confirmed`.
+- A purchasing system cancelling a PunchOut order.
+- On Magento, where Magento runs the checkout: the Magento order moving on (processing, shipped, complete, cancelled). A step it skips is sent too: `pending` to `shipped` arrives as two events, to `confirmed` and then to `shipped`.
+
+**When it does not fire**
+
+- A save with the same status.
+- Paying an order that is not pending.
+
+**What it is good for.** Start production when an order is confirmed, tell a shipping tool or the customer's ERP when it shipped, cancel it elsewhere. Any status can follow any other from the back office or the API, also back to `pending`.
 
 | | |
 |---|---|
-| Carries | [`order`](payload-order.md) - as `GET /v1/commerce/orders/{id}` returns it |
+| Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | none |
 | Customers may subscribe | yes - "An order was confirmed, shipped, completed or cancelled"; their `context` is empty |
 | Formats | `cbx`; also sent to `acp` and `ucp` webhooks for orders placed through that protocol |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-order.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | Before and after: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`. |
+
+**Related events**
+
+- [`order.paid`](orders-and-payments.md#order-paid) - A payment that settles an order sends `payment.status_changed` (to `paid`), then `order.paid`, then `order.status_changed` (`pending` to `confirmed`, when the order was pending). For an order paid online, `order.created` comes between the first two (for a quote, `quote.accepted` with it).
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-order.md) shows it whole):
 
 ```json
 {
     "event": "order.status_changed",
-    "id": "order.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "order.status_changed:2051:shipped:1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "order",
-    "resourceId": 42,
+    "resourceId": 2051,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "pending",
+        "id": 2051,
+        "number": "O-002051",
+        "status": "shipped",
         "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "quoteId": 42,
-        "discountPercent": "discountPercent",
-        "placedByAgent": "placedByAgent",
+        "paidAt": "2026-11-24T08:02:10Z",
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "approvedBy": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "quoteId": 1042,
+        "discountPercent": null,
+        "partner": null,
+        "storeApproval": null,
+        "placedByAgent": null,
         "source": "native",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "confirmed",
+            "to": "shipped"
+        }
     }
 }
 ```
@@ -108,48 +196,105 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `order.paid`
 
-**An order was paid.** The payment provider reported it, or somebody marked it paid.
+An order was paid: the payment provider reported it, or somebody at the store marked it paid.
+
+**When it fires**
+
+- The payment provider: its notification, the customer's return from the payment page, the page asking for the result, or a payment settled at once.
+- The check on open payments: the scheduled job, `configbox:payments:poll`, the MCP tool `cbx_poll_payments`, or the maintenance pass.
+- By hand: *Mark paid* on the order, the order form's Paid box, `PATCH /cbx-api/v1/commerce/orders/{id}` with `paid: true`, `cbx_change_commerce_record`.
+- An AI agent's delegated payment being charged.
+- On Magento, where Magento runs the checkout: the Magento order being fully invoiced.
+
+**When it does not fire**
+
+- An order that is paid already.
+- A payment whose amount or currency does not match the order (it is marked failed).
+- A refund in the back office.
+
+**What it is good for.** Release the order for production or shipping, book the payment in accounting, send the invoice from another system.
 
 | | |
 |---|---|
-| Carries | [`order`](payload-order.md) - as `GET /v1/commerce/orders/{id}` returns it |
+| Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `paid`, `status` |
+| `context` | `providerKey`, `transactionId`, `markedByHand` |
 | Customers may subscribe | yes - "An order was paid"; their `context` is empty |
 | Formats | `cbx`; also sent to `acp` and `ucp` webhooks for orders placed through that protocol |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-order.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `paid` | boolean | `false` to `true`. |
+| `status` | string | `pending` to `confirmed`, when the order was pending. |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `providerKey` | string | The payment method's provider, e.g. `stripe`, `paypal`, `invoice`. |
+| `transactionId` | string or null | The provider's reference; `manual-<order id>` when marked paid by hand. Missing on Magento. |
+| `markedByHand` | boolean | `true` when somebody marked it paid. Only then. |
+
+**Related events**
+
+- [`payment.status_changed`](orders-and-payments.md#payment-status-changed) - A payment that settles an order sends `payment.status_changed` (to `paid`), then `order.paid`, then `order.status_changed` (`pending` to `confirmed`, when the order was pending). For an order paid online, `order.created` comes between the first two (for a quote, `quote.accepted` with it).
+- [`order.status_changed`](orders-and-payments.md#order-status-changed) - Follows with `pending` to `confirmed`.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-order.md) shows it whole):
 
 ```json
 {
     "event": "order.paid",
-    "id": "order.paid:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "order.paid:2051:paid",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "order",
-    "resourceId": 42,
+    "resourceId": 2051,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "pending",
+        "id": 2051,
+        "number": "O-002051",
+        "status": "confirmed",
         "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "quoteId": 42,
-        "discountPercent": "discountPercent",
-        "placedByAgent": "placedByAgent",
+        "paidAt": "2026-11-24T09:15:02Z",
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "approvedBy": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "quoteId": 1042,
+        "discountPercent": null,
+        "partner": null,
+        "storeApproval": null,
+        "placedByAgent": null,
         "source": "native",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "paid": {
+            "from": false,
+            "to": true
+        },
+        "status": {
+            "from": "pending",
+            "to": "confirmed"
+        }
+    },
+    "context": {
+        "providerKey": "stripe",
+        "transactionId": "pi_3QexampleA1b2C3"
     }
 }
 ```
@@ -158,36 +303,68 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `payment.status_changed`
 
-**A payment changed status.** A payment attempt started, was paid, failed or was cancelled.
+A payment attempt on an order changed status: `initiated`, `pending`, `paid`, `failed`, `cancelled` or `refunded`. The record is the payment; `resource.orderId` names the order.
+
+**When it fires**
+
+- A payment is started (to `initiated`), the provider reports progress, success or failure, the customer cancels, or an attempt is given up because the cart was ordered in another window.
+- An AI agent's delegated payment is charged, refunded or cancelled (also with `configbox:agentpay:refund`).
+
+**When it does not fire**
+
+- The attempts of a checkout that is paid online, while its order waits for the payment: only the attempt that pays it sends this event.
+- A refund in the back office.
+
+**What it is good for.** Follow payments in accounting or a fraud tool; act on failed payments (remind the customer).
 
 | | |
 |---|---|
-| Carries | [`payment`](payload-payment.md) - as `GET /v1/commerce/payments/{id}` returns it |
+| Record (`resource`) | [`payment`](payload-payment.md) - as `GET /cbx-api/v1/commerce/payments/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx`; also sent to `acp` and `ucp` webhooks for orders placed through that protocol |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-payment.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string or null | Before and after: `initiated`, `pending`, `paid`, `failed`, `cancelled`, `refunded`; `from` is `null` for a new attempt. |
+
+**Related events**
+
+- [`order.paid`](orders-and-payments.md#order-paid) - A payment that settles an order sends `payment.status_changed` (to `paid`), then `order.paid`, then `order.status_changed` (`pending` to `confirmed`, when the order was pending). For an order paid online, `order.created` comes between the first two (for a quote, `quote.accepted` with it).
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-payment.md) shows it whole):
 
 ```json
 {
     "event": "payment.status_changed",
-    "id": "payment.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "payment.status_changed:3307:paid",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "payment",
-    "resourceId": 42,
+    "resourceId": 3307,
     "resource": {
-        "id": 42,
-        "orderId": 42,
-        "providerKey": "providerKey",
-        "providerId": 42,
-        "status": "initiated",
-        "amount": "amount",
-        "currency": "currency",
-        "transactionId": "transactionId",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 3307,
+        "orderId": 2051,
+        "providerKey": "stripe",
+        "providerId": 2,
+        "status": "paid",
+        "amount": "3360.00",
+        "currency": "EUR",
+        "transactionId": "pi_3QexampleA1b2C3",
+        "createdAt": "2026-11-24T09:12:40Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "initiated",
+            "to": "paid"
+        }
     }
 }
 ```

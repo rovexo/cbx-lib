@@ -2,7 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * A payment provider that ONLY takes AI agents' delegated payments.
+ * A payment provider that ONLY takes AI agents' delegated payments - unless it overrides isAgentOnly() and
+ * startPayment(), as PayPal does for its checkout.
  *
  * Several PSPs can charge an agent's credential server-side but have no Commerce 2 checkout integration
  * for people (their hosted pages live in the classic payments subsystem, payments/providers/, which
@@ -88,6 +89,11 @@ abstract class Commerce2DelegatedProviderBase extends Commerce2PaymentProviderBa
 		return Commerce2PaymentOutcome::pending((string) $payment->transaction_id, 'waiting for the provider\'s notification');
 	}
 
+	/** @return string The sentence above the settings */
+	protected function getSettingsHint() {
+		return KText::_('AGENTPAY_AGENT_ONLY_HINT', 'Takes payments from AI agents only (ACP, UCP) and is never shown in the checkout. Test mode uses the provider\'s sandbox.');
+	}
+
 	/**
 	 * The settings form (settings.php echoes it), built like the form's own fields.
 	 *
@@ -97,7 +103,7 @@ abstract class Commerce2DelegatedProviderBase extends Commerce2PaymentProviderBa
 	public function renderSettings($settings) {
 
 		$html = '<div class="commerce2-provider-settings commerce2-provider-'.hsc($this->getKey()).'">';
-		$html .= '<p class="cb-provider-settings-hint">'.hsc(KText::_('AGENTPAY_AGENT_ONLY_HINT', 'Takes payments from AI agents only (ACP, UCP) and is never shown in the checkout. Test mode uses the provider\'s sandbox.')).'</p>';
+		$html .= '<p class="cb-provider-settings-hint">'.hsc($this->getSettingsHint()).'</p>';
 
 		$secretState = (array) $settings->get('__secret_state', array());
 
@@ -128,7 +134,15 @@ abstract class Commerce2DelegatedProviderBase extends Commerce2PaymentProviderBa
 			$html .= '</div></div>';
 		}
 
-		return $html.'</div>';
+		return $html.$this->renderSettingsFooter($settings).'</div>';
+	}
+
+	/**
+	 * @param KStorage $settings
+	 * @return string What a provider shows below its settings, such as an address to copy
+	 */
+	protected function renderSettingsFooter($settings) {
+		return '';
 	}
 
 	/** @return bool The provider row is in test mode (its PSP's sandbox) */

@@ -1,0 +1,44 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/product-detail-pane.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a product-detail-pane list (GET /v1/product-detail-pane) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "heading": {
+            "description": "Heading — The pane's title, shown as its tab or accordion label.",
+            "type": "string",
+            "x-configbox-langtype": 93,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        }
+    },
+    "required": [
+        "heading",
+        "id",
+        "ordering"
+    ],
+    "title": "product-detail-pane list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-detail-pane",
+        "primaryKey": "id"
+    }
+}

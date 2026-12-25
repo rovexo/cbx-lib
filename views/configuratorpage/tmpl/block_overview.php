@@ -14,4 +14,5 @@ defined('CB_VALID_ENTRY') or die();
 		<h2 class="cb-title selections-title" id="cb-configurator-summary-title"><?php echo hsc(KText::_('CONFIGURATOR_SELECTIONS_TITLE', 'Your configuration'));?></h2>
 	</div>
 	<?php echo $this->selectionsHtml;?>
+	<?php echo $this->overviewHasConfigurationLinks() ? $this->getConfigurationLinksHtml() : '';?>
 </section>

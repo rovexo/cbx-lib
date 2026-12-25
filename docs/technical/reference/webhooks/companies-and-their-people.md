@@ -2,59 +2,97 @@
 
 # Webhook events: Companies and their people
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`company.created`](#company-created) | A company was added |
+| [`company.updated`](#company-updated) | A company's details changed |
+| [`company.status_changed`](#company-status-changed) | A company was suspended or made active again |
+| [`member.added`](#member-added) | Somebody was added to a company |
+| [`member.changed`](#member-changed) | A person's role or limits in a company changed |
+| [`member.removed`](#member-removed) | Somebody was taken out of a company |
 
 <a id="company-created"></a>
 
 ## `company.created`
 
-**A company was added.** A sales partner or a company that buys for itself - from an approved request, in the back office or through the API.
+A company was added: a sales partner, or a company that buys for itself (`type` `direct_customer`).
+
+**When it fires**
+
+- The back office: **Companies**, add one and save; or *Create company and assign* on a customer's record.
+- Approving an account request with a new company (back office, **Approvals** page, `POST /cbx-api/v1/commerce/account-requests/{id}/decision` without `companyId`, the back-office MCP).
+- The customer area: a customer sets up their company themselves, where company accounts need no approval; the storefront MCP `cbx_shop_request_company_account` likewise.
+- The REST API: `POST /cbx-api/v1/commerce/companies` or `POST /cbx-api/v1/company`; the back-office MCP `cbx_change_commerce_record` or `cbx_create_entity`.
+
+**When it does not fire**
+
+- Approving a request into a company that exists already.
+
+**What it is good for.** Create or update the account in a CRM (HubSpot, Pipedrive, Salesforce) or the customer master of an ERP; give a new sales partner access to the partner tools; welcome a new business customer.
 
 | | |
 |---|---|
-| Carries | [`company`](payload-company.md) - as `GET /v1/commerce/companies/{id}` returns it |
+| Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `accountRequestId` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-company.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `accountRequestId` | integer | Only when an approved sales partner request made the company: the request - `GET /cbx-api/v1/commerce/account-requests/{accountRequestId}`. |
+
+**Related events**
+
+- [`account_request.decided`](requests-and-invitations.md#account-request-decided) - Approving an account request sends `company.created` (when a new company is made), `member.added` and then `account_request.decided`.
+- [`company.status_changed`](companies-and-their-people.md#company-status-changed) - A company added in the back office as suspended sends `company.status_changed` first.
+- [`member.added`](companies-and-their-people.md#member-added) - Comes after it when a request is approved. A customer setting up their own company gets no `member.added` for themselves.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-company.md) shows it whole):
 
 ```json
 {
     "event": "company.created",
-    "id": "company.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "company.created:58:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "company",
-    "resourceId": 42,
+    "resourceId": 58,
     "resource": {
-        "id": 42,
-        "partyId": 42,
-        "type": "sales_partner",
+        "id": 58,
+        "partyId": 290,
+        "type": "direct_customer",
         "status": "approved",
-        "name": "name",
-        "partnerCode": "partnerCode",
-        "email": "buyer@example.com",
-        "phone": "phone",
-        "website": "website",
-        "taxId": "taxId",
-        "registrationNumber": "registrationNumber",
-        "salesRegion": "salesRegion",
-        "customerGroupId": 42,
-        "regionalManagerId": 42,
-        "pricingMode": "pricingMode",
+        "name": "Example Workshops Ltd",
+        "partnerCode": null,
+        "email": "office@buyer.example.com",
+        "phone": "+43 1 2345670",
+        "website": "https://buyer.example.com",
+        "taxId": "ATU12345678",
+        "registrationNumber": "FN 123456a",
+        "salesRegion": null,
+        "customerGroupId": 2,
+        "regionalManagerId": null,
+        "pricingMode": "inherit",
         "mayPlaceOrders": true,
-        "customerDisclosure": "customerDisclosure",
-        "employeeVisibility": "employeeVisibility",
-        "preferredCurrencyId": 42,
-        "preferredCurrency": "preferredCurrency",
-        "memberCount": 1,
-        "applicationNote": "applicationNote",
-        "decisionNote": "decisionNote",
-        "appliedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "customerDisclosure": "inherit",
+        "employeeVisibility": "inherit",
+        "preferredCurrencyId": 1,
+        "preferredCurrency": "EUR",
+        "memberCount": 0,
+        "applicationNote": "We equip school workshops in Lower Austria.",
+        "decisionNote": null,
+        "appliedAt": "2026-11-20T10:04:00Z",
+        "decidedAt": "2026-11-21T08:30:00Z",
+        "createdAt": "2026-11-21T08:30:00Z",
+        "updatedAt": "2026-11-21T08:30:00Z"
     }
 }
 ```
@@ -63,53 +101,82 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `company.updated`
 
-**A company's details changed.** What changed is listed with the company.
+A company's details changed. `changes` lists every field that differs, before and after.
+
+**When it fires**
+
+- The back office: saving the company form (also with a change request the partner asked for applied there); setting the customer group for several companies in the list.
+- The REST API: `PATCH /cbx-api/v1/commerce/companies/{id}` or `PATCH /cbx-api/v1/company/{id}`; the back-office MCP.
+- Fixing partner pricing from the store health check.
+
+**When it does not fire**
+
+- A save that changes nothing, or changes only the status and its note (that is `company.status_changed`).
+- A partner's change request approved on the **Approvals** page, a company administrator's currency preference, a new regional manager, the logo.
+
+**What it is good for.** Create or update the account in a CRM (HubSpot, Pipedrive, Salesforce) or the customer master of an ERP up to date.
 
 | | |
 |---|---|
-| Carries | [`company`](payload-company.md) - as `GET /v1/commerce/companies/{id}` returns it |
+| Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | *any field of the company* |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-company.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| *any field of the company* | as in the company | Every top-level field that differs, whole (a new street sends all of `address`): e.g. `name`, `email`, `phone`, `taxId`, `address`, `contact`, `customerGroupId`, `pricingMode`, `mayPlaceOrders`, `territoryIds`. Not `status`, `decidedAt`, `decisionNote`, `updatedAt`. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-company.md) shows it whole):
 
 ```json
 {
     "event": "company.updated",
-    "id": "company.updated:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "company.updated:58:2026-11-24T09:15:02Z",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "company",
-    "resourceId": 42,
+    "resourceId": 58,
     "resource": {
-        "id": 42,
-        "partyId": 42,
-        "type": "sales_partner",
+        "id": 58,
+        "partyId": 290,
+        "type": "direct_customer",
         "status": "approved",
-        "name": "name",
-        "partnerCode": "partnerCode",
-        "email": "buyer@example.com",
-        "phone": "phone",
-        "website": "website",
-        "taxId": "taxId",
-        "registrationNumber": "registrationNumber",
-        "salesRegion": "salesRegion",
-        "customerGroupId": 42,
-        "regionalManagerId": 42,
-        "pricingMode": "pricingMode",
+        "name": "Example Workshops Ltd",
+        "partnerCode": null,
+        "email": "office@buyer.example.com",
+        "phone": "+43 1 2345699",
+        "website": "https://buyer.example.com",
+        "taxId": "ATU12345678",
+        "registrationNumber": "FN 123456a",
+        "salesRegion": null,
+        "customerGroupId": 2,
+        "regionalManagerId": null,
+        "pricingMode": "inherit",
         "mayPlaceOrders": true,
-        "customerDisclosure": "customerDisclosure",
-        "employeeVisibility": "employeeVisibility",
-        "preferredCurrencyId": 42,
-        "preferredCurrency": "preferredCurrency",
-        "memberCount": 1,
-        "applicationNote": "applicationNote",
-        "decisionNote": "decisionNote",
-        "appliedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "customerDisclosure": "inherit",
+        "employeeVisibility": "inherit",
+        "preferredCurrencyId": 1,
+        "preferredCurrency": "EUR",
+        "memberCount": 3,
+        "applicationNote": "We equip school workshops in Lower Austria.",
+        "decisionNote": null,
+        "appliedAt": "2026-11-20T10:04:00Z",
+        "decidedAt": "2026-11-21T08:30:00Z",
+        "createdAt": "2026-11-21T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "phone": {
+            "from": "+43 1 2345670",
+            "to": "+43 1 2345699"
+        }
     }
 }
 ```
@@ -118,53 +185,90 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `company.status_changed`
 
-**A company was suspended or made active again.** With the store's message to the company.
+A company was suspended or made active again (`approved`). A suspended company's people cannot order.
+
+**When it fires**
+
+- The back office: a new status on the company form.
+- The REST API: `POST /cbx-api/v1/commerce/companies/{id}/status`, or the `status` of `PATCH /cbx-api/v1/company/{id}`; the back-office MCP.
+
+**When it does not fire**
+
+- Approving or declining an account request - a new company starts active, and only `company.created` is sent.
+- Saving the status it has already.
+
+**What it is good for.** Block or unblock the customer in the ERP or the shipping tool; tell the account manager.
 
 | | |
 |---|---|
-| Carries | [`company`](payload-company.md) - as `GET /v1/commerce/companies/{id}` returns it |
+| Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | `note` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-company.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | `approved` (active) or `suspended`, before and after. |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `note` | string or null | The store's message to the company. From the back office only when suspending. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-company.md) shows it whole):
 
 ```json
 {
     "event": "company.status_changed",
-    "id": "company.status_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "company.status_changed:58:suspended:2026-11-24 10:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "company",
-    "resourceId": 42,
+    "resourceId": 58,
     "resource": {
-        "id": 42,
-        "partyId": 42,
-        "type": "sales_partner",
-        "status": "approved",
-        "name": "name",
-        "partnerCode": "partnerCode",
-        "email": "buyer@example.com",
-        "phone": "phone",
-        "website": "website",
-        "taxId": "taxId",
-        "registrationNumber": "registrationNumber",
-        "salesRegion": "salesRegion",
-        "customerGroupId": 42,
-        "regionalManagerId": 42,
-        "pricingMode": "pricingMode",
+        "id": 58,
+        "partyId": 290,
+        "type": "direct_customer",
+        "status": "suspended",
+        "name": "Example Workshops Ltd",
+        "partnerCode": null,
+        "email": "office@buyer.example.com",
+        "phone": "+43 1 2345670",
+        "website": "https://buyer.example.com",
+        "taxId": "ATU12345678",
+        "registrationNumber": "FN 123456a",
+        "salesRegion": null,
+        "customerGroupId": 2,
+        "regionalManagerId": null,
+        "pricingMode": "inherit",
         "mayPlaceOrders": true,
-        "customerDisclosure": "customerDisclosure",
-        "employeeVisibility": "employeeVisibility",
-        "preferredCurrencyId": 42,
-        "preferredCurrency": "preferredCurrency",
-        "memberCount": 1,
-        "applicationNote": "applicationNote",
-        "decisionNote": "decisionNote",
-        "appliedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "customerDisclosure": "inherit",
+        "employeeVisibility": "inherit",
+        "preferredCurrencyId": 1,
+        "preferredCurrency": "EUR",
+        "memberCount": 3,
+        "applicationNote": "We equip school workshops in Lower Austria.",
+        "decisionNote": "Paused until the open invoices are settled.",
+        "appliedAt": "2026-11-20T10:04:00Z",
+        "decidedAt": "2026-11-24T09:15:02Z",
+        "createdAt": "2026-11-21T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "approved",
+            "to": "suspended"
+        }
+    },
+    "context": {
+        "note": "Paused until the open invoices are settled."
     }
 }
 ```
@@ -173,40 +277,75 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `member.added`
 
-**Somebody was added to a company.** With their role and what they may order alone.
+A person was added to a company - a buyer, approver or administrator of a company that buys for itself, or an employee or supervisor of a sales partner.
+
+**When it fires**
+
+- Approving an account request (back office, **Approvals** page, REST API, back-office MCP).
+- An invitation accepted; or the store inviting somebody who has an account already (they are added at once).
+- The back office: adding a person to a company.
+- The customer area: a company administrator adds a person by e-mail.
+- A system access for a company or a sales partner is activated: its service account joins the company.
+
+**When it does not fire**
+
+- For somebody who is a member already.
+- For the customer who sets up their own company.
+
+**What it is good for.** Create the contact in the CRM under its company, give the person access in other tools.
+
+**Good to know.** When the person joins as approver, administrator or supervisor through an invitation or an approved request, the role is set just after this event: `resource.role` / `partnerRole` may still show the default (`buyer`, `employee`), and no `member.changed` follows. Read the member again to be sure.
 
 | | |
 |---|---|
-| Carries | [`member`](payload-member.md) - as `GET /v1/commerce/members/{id}` returns it |
+| Record (`resource`) | [`member`](payload-member.md) - as `GET /cbx-api/v1/commerce/members/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `byPartyId` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-member.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `byPartyId` | integer | Who did it: the party id of the company's person, or 0 for somebody at the store. Missing when the change came with an approved request or an invitation. |
+
+**Related events**
+
+- [`account_request.decided`](requests-and-invitations.md#account-request-decided) - Approving an account request sends `company.created` (when a new company is made), `member.added` and then `account_request.decided`.
+- [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) - Comes after it when an invitation is accepted.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-member.md) shows it whole):
 
 ```json
 {
     "event": "member.added",
-    "id": "member.added:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "member.added:412:added",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "member",
-    "resourceId": 42,
+    "resourceId": 412,
     "resource": {
-        "id": 42,
-        "companyId": 42,
-        "companyPartyId": 42,
-        "partyId": 42,
+        "id": 412,
+        "companyId": 58,
+        "companyPartyId": 290,
+        "partyId": 311,
         "role": "buyer",
-        "partnerRole": "employee",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "primary": true,
-        "validFrom": "2026-01-31T09:30:00Z",
-        "validTo": "2026-01-31T09:30:00Z",
-        "suspendedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "partnerRole": null,
+        "orderLimitNet": "2000.00",
+        "orderLimitMonthNet": "10000.00",
+        "primary": false,
+        "validFrom": "2026-11-24T09:15:02Z",
+        "validTo": null,
+        "suspendedAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "byPartyId": 290
     }
 }
 ```
@@ -215,40 +354,79 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `member.changed`
 
-**A person's role or limits in a company changed.** What changed is listed with the membership.
+A person's role, order limits or partner role in a company changed, or they were suspended or reactivated. `changes` lists what differs.
+
+**When it fires**
+
+- The customer area: a company administrator edits, suspends or reactivates a person.
+- The partner area: a supervisor changes a colleague's role, suspends or reactivates them.
+- The back office: the person's limits and role, lifting a suspension, a partner role.
+
+**When it does not fire**
+
+- A save that changes nothing, or changes only whether the person may set up AI agents.
+- Roles set right after an invitation or an approved request, or changed because the company's type changed.
+- The REST API: members have no write.
+
+**What it is good for.** Keep roles and spending limits in step in a procurement or CRM system.
 
 | | |
 |---|---|
-| Carries | [`member`](payload-member.md) - as `GET /v1/commerce/members/{id}` returns it |
+| Record (`resource`) | [`member`](payload-member.md) - as `GET /cbx-api/v1/commerce/members/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | *any field of the member* |
+| `context` | `byPartyId` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-member.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| *any field of the member* | as in the member | Typically `role`, `partnerRole`, `orderLimitNet`, `orderLimitMonthNet` (decimal strings or null), `suspendedAt` (null when active). |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `byPartyId` | integer | Who did it: the party id of the company's person, or 0 for somebody at the store. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-member.md) shows it whole):
 
 ```json
 {
     "event": "member.changed",
-    "id": "member.changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "member.changed:412:2026-11-24T09:15:02Z",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "member",
-    "resourceId": 42,
+    "resourceId": 412,
     "resource": {
-        "id": 42,
-        "companyId": 42,
-        "companyPartyId": 42,
-        "partyId": 42,
+        "id": 412,
+        "companyId": 58,
+        "companyPartyId": 290,
+        "partyId": 311,
         "role": "buyer",
-        "partnerRole": "employee",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "primary": true,
-        "validFrom": "2026-01-31T09:30:00Z",
-        "validTo": "2026-01-31T09:30:00Z",
-        "suspendedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "partnerRole": null,
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "10000.00",
+        "primary": false,
+        "validFrom": "2026-11-21T08:30:00Z",
+        "validTo": null,
+        "suspendedAt": null,
+        "createdAt": "2026-11-21T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "orderLimitNet": {
+            "from": "2000.00",
+            "to": "5000.00"
+        }
+    },
+    "context": {
+        "byPartyId": 290
     }
 }
 ```
@@ -257,40 +435,81 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `member.removed`
 
-**Somebody was taken out of a company.** The membership as it was.
+A person was taken out of a company. `resource` is `null`; `context.before` is the membership as it was.
+
+**When it fires**
+
+- The customer area: a company administrator removes a person.
+- The partner area: a supervisor removes a colleague.
+- The back office: deleting the person in the company's people list.
+- A person joins another company and leaves this one.
+
+**When it does not fire**
+
+- Some removals by the store are silent: deleting the last supervisor of a sales partner, and a person leaving a company because their request to become a sales partner was approved.
+
+**What it is good for.** Remove the contact or their access in other tools.
 
 | | |
 |---|---|
-| Carries | [`member`](payload-member.md) - as `GET /v1/commerce/members/{id}` returns it |
+| Record (`resource`) | [`member`](payload-member.md) - `resource` is `null`, the record is gone; `context.before` holds it as it was |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `byPartyId`, `before` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-member.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `byPartyId` | integer | Who did it: the party id of the company's person, or 0 for somebody at the store. Missing when the change came with an approved request or an invitation. |
+| `before` | object | The member as `GET /cbx-api/v1/commerce/members/{id}` returned it before. |
+
+**Related events**
+
+- [`machine_access.revoked`](purchasing-and-erp-systems.md#machine-access-revoked) - The person's own system accesses end with them.
+
+**Example body**:
 
 ```json
 {
     "event": "member.removed",
-    "id": "member.removed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "member.removed:412:removed",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "member",
-    "resourceId": 42,
-    "resource": {
-        "id": 42,
-        "companyId": 42,
-        "companyPartyId": 42,
-        "partyId": 42,
-        "role": "buyer",
-        "partnerRole": "employee",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "primary": true,
-        "validFrom": "2026-01-31T09:30:00Z",
-        "validTo": "2026-01-31T09:30:00Z",
-        "suspendedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+    "resourceId": 412,
+    "resource": null,
+    "context": {
+        "byPartyId": 290,
+        "before": {
+            "id": 412,
+            "companyId": 58,
+            "companyPartyId": 290,
+            "partyId": 311,
+            "person": {
+                "id": 311,
+                "kind": "person",
+                "name": "Alex Example",
+                "email": "alex@buyer.example.com",
+                "phone": "+43 1 2345678",
+                "taxId": null,
+                "companyId": 58
+            },
+            "role": "buyer",
+            "partnerRole": null,
+            "orderLimitNet": "2000.00",
+            "orderLimitMonthNet": "10000.00",
+            "primary": false,
+            "validFrom": "2026-11-21T08:30:00Z",
+            "validTo": null,
+            "suspendedAt": null,
+            "createdAt": "2026-11-21T08:30:00Z",
+            "updatedAt": "2026-11-24T09:15:02Z"
+        }
     }
 }
 ```

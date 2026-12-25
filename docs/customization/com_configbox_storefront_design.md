@@ -203,13 +203,13 @@ inside the card.
 | State | How it shows | Markup |
 |---|---|---|
 | Hover | A border goes to `--cb-text-muted`; a ghost or outline button gets a light tint of the ink. | |
-| Focus on a button or link | `--cb-focus-ring`: 3px solid `--cb-text`, 2px off the control. | |
+| Focus on a button or link | `--cb-focus-ring`: 3px solid `--cb-text`, 2px off the control - the tokens `--cb-focus-color`, `--cb-focus-width`, `--cb-focus-offset`. The same ring on everything one can press or tick ([Accessibility](com_configbox_accessibility.md)). | |
 | Focus in a field | The border in `--cb-field-focus-border` and a soft ring, `--cb-field-focus` (a `box-shadow`: 3px of the accent at 16 %). With an error, the border stays red and the ring is `--cb-field-focus-invalid`. The same for text, number, date and search fields, textareas, selects, searchable selects, phone numbers and the sign-in. | |
 | Chosen | A `--cb-primary` border and a filled check mark. The check is always in the tile, hidden until chosen, so choosing never moves anything. | the tile's input is checked |
 | Described | An (i) of `--cb-info-size` (24px, a 44px tap on touch screens): in a text tile beside the name's first line, left of the check mark; over a picture's top-right corner, level with the check. `--cb-info-inset` moves it. | the answer has a description shown as a popover or dialog |
 | Not available | A tile gets a dashed border and `--cb-tile-disabled-surface`; its name, price and box fade to `--cb-tile-disabled-opacity` (50 %), its picture to 35 % in grey (`--cb-tile-disabled-picture-opacity`, `--cb-tile-disabled-picture-filter`). Its line why stays fully readable. A button fades to 45 %. | `disabled` on the input or button, or `aria-disabled="true"` on a button |
 | Busy | The spinner sits in the button's padding, the busy label replaces the idle one, and the button keeps its size. | `is-busy` on the button; the busy text in `data-label` of `cb-btn-label-busy` |
-| Error | The field's border in `--cb-danger`, the message under it in `cb-error-text`. The message's line is there while it is empty, so nothing moves. | `aria-invalid="true"` on the field, or `has-error` on its wrapper |
+| Error | The field's border in `--cb-danger`, the message under it in `cb-error-text`, after a warning sign (`--cb-error-icon`), never colour alone. The message's line is there while it is empty, so nothing moves. After a failed submit of the checkout, the error summary at the top lists every problem as a link and takes the focus. | `aria-invalid="true"` on the field, or `has-error` on its wrapper |
 
 Motion is almost none: a 0.8s spinner, a skeleton shimmer and a 0.15s fade on recalculated figures.
 With reduced motion the spinner slows to 2.4s. Nothing slides or bounces.
@@ -261,9 +261,10 @@ lightly and leave its design alone:
 
 ## 9. Icons
 
-The storefront draws 15 line icons of its own: `info`, `chevron-down`, `chevron-left`,
+The storefront draws line icons of its own, among them `info`, `chevron-down`, `chevron-left`,
 `chevron-right`, `expand`, `arrow-right`, `search`, `calendar`, `eyedropper`, `close`, `chat`,
-`minus`, `plus`, `shield`, `check`, and a filled check for a chosen tile.
+`minus`, `plus`, `shield`, `check`, `warning` (errors), and a filled check for a chosen tile; the full list is
+`ConfigboxStorefrontIconHelper::$paths`.
 
 - They are drawn on a 20 × 20 grid as 1.8px round-capped strokes, printed as inline SVG in
   `currentColor` by `ConfigboxStorefrontIconHelper` (`helpers/storefronticon.php`).
@@ -299,6 +300,8 @@ takes the storefront's look inside a `.cb-content` element.
 | Checkout section | `cb-section`, `cb-section-head`, `cb-section-number`, `cb-section-title` |
 | Dialog | Bootstrap's modal, with `cb-dialog-alert` for an alert. At the end of `<body>` it needs a `.cb-content` around it (`configbox/dialogHost`) |
 | Loading | `cb-skeleton` |
+| Error summary | `cb-error-summary` with `cb-error-summary-title`, `cb-error-summary-list` (checkout part `errorsummary`) |
+| Skip link | `cb-skip-link` in a `cb-skip-link-host`, put first into the page by `configbox/a11y` |
 | Text | `cb-title`, `cb-eyebrow`, `cb-icon` |
 
 The markup for each one is in the storefront's templates under `views/<view>/tmpl/`. A template

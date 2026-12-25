@@ -45,10 +45,14 @@ All commands live under the `configbox` namespace, grouped by area (`cache:`, `c
 | `configbox:materials:verify` | Run every reference configuration of the materials lists (or one product's with `--product=<id>`) and report per reference whether it still gives what it is supposed to; exit 1 when one differs (`--stale-fails` counts a stale one too). |
 | `configbox:materials:sync` | Import parts from the part sources: every active source as the schedule runs them, or one with `--source=<id>` (`--mode=full` or `incremental`); exit 1 when a source failed (cron-able - §1.21). |
 | `configbox:webhooks:deliver` | Send the webhook deliveries that are due (queued ones, and failed ones up for a retry); `--now` sends everything pending or failed, `--limit=<n>` caps the pass, `--test=<id>` sends the test event to one webhook instead (exit 1 when the receiver refused) (cron-able - §1.21). |
+| `configbox:vatids:recheck` | Ask VIES again about the VAT IDs of the quotes and orders marked "VAT ID not verified" (last 60 days); `--limit=<n>` caps the pass (default 50). Records the answers, never changes a tax. Cron-able - §1.21. |
+| `configbox:tracking:send` | Send the waiting conversion events to Google Analytics or the store's server container; `--limit=<n>` caps the pass (default 200). Does nothing while the browser reports. Cron-able - §1.21. |
+| `configbox:configurationlinks:prune` | Empty the short links to a configuration whose time is up (their selections go, their files are left to the upload sweep) and remove the ones expired more than a year ago. No options. The maintenance cleanup does the same. Cron-able - §1.21. |
 | `configbox:agentlog:prune` | Remove the agent activity entries that are past their retention (Settings); `--dry-run` only counts, `--days=<n>` and `--detail-days=<n>` use other figures for this run (0 = keep). The maintenance cleanup does the same - §1.19c. |
 | `configbox:agentlog:link` | Link earlier agent activity to the quotes and orders it led to (the 3.8.96 update did it once; new ones are linked as they are made). Idempotent - §1.19d. |
 | `configbox:secrets:rotate` | — | `--dry-run` (old secret from `CBX_OLD_SITE_SECRET` or standard input) | `ConfigboxSecretRotation::rotate()` |
 | `configbox:sampledata:seed` | Fill a dev or demo store with the sample data every platform shares: `--layer=demo\|suite\|all`, `--section=<a,b>`, `--dry-run`, `--reset`, `--report`; refuses a store not marked as dev/demo without `--force` (§1.19d). |
+| `configbox:search-index` | Magento only: write every ConfigBox product's search text (title, SKU, descriptions, product lists, questions and answers, a store's own fields) into the Magento products that sell it, per store view (attribute `cbx_search_text`), for Magento's Catalog Search. Changes in the catalog update it by themselves; run it after installing or after raw SQL. |
 | `configbox:engine:status` | Which engine this install runs: vocabulary set, pinned sources version, served directory or encoded bundle, what the bundles were encoded from, and whether that matches (exit 1 when it does not). |
 | `configbox:migrate` | Apply outstanding CBX migration (update) scripts (`--status` to only report). |
 | `configbox:migrate:unblock` | Lift the freeze a failed migration puts on the update system — explained, confirmed, logged. |
@@ -64,6 +68,7 @@ All commands live under the `configbox` namespace, grouped by area (`cache:`, `c
 | `configbox:generate-types` | Regenerate the typed record classes and JSON schemas from the models' property definitions (`--check` to only verify). |
 | `configbox:docs:reference` | Write the generated reference pages (every MCP tool, webhook event and CLI command) into `docs/technical/reference/` (`--check` to only verify, `--lint` to list thin descriptions). |
 | `configbox:strings:purge` | Remove translation rows whose record no longer exists (`--status` to only report). |
+| `configbox:strings:check` | Fail when two translatable fields share a language type (`--list` for every type in use). |
 | `configbox:token:mint` | Issue an API key (a bearer token) for the REST API at `/cbx-api/v1/` and MCP over HTTP. Shown once. |
 | `configbox:token:list` | List the API keys with scopes, state, expiry and last use. No secrets. |
 | `configbox:token:revoke` | Turn one API key off for good. |
@@ -97,17 +102,21 @@ shows it.
 | `licence:refresh` / `licence:status` | management | Licence and add-ons: *Check now*, the state | - |
 | `product:export` / `product:import` | management | Product Transfer (several products, check first, new or exact, new IDs) | `cbx_export_product`, `cbx_check_product_package`, `cbx_import_product_package` |
 | `config:get` / `config:list` / `config:set` | management | Settings | the `settings` entity |
-| `chatadvisor:analyze` | job | Conversation Journal: *Run the analysis now* | `cbx_analyze_conversations` |
+| `chatadvisor:analyze` | job | Conversations: *Read them now* | `cbx_analyze_conversations` |
 | `chatadvisor:relay` | job | Recommendations: the preview of what would be sent; sending follows the analysis | - |
 | `materials:sync` | job | Part sources: *Import every part now* / *Import what changed*, per source | - |
 | `materials:verify` | job | Materials check: *Run every reference again* | `cbx_check_materials` |
 | `payments:poll` | job | Payments: *Check with provider*, per payment | `cbx_poll_payments` |
+| `vatids:recheck` | job | Order, quote, address, customer: *Check the VAT ID again*; the Dashboard lists what is not verified | - |
+| `tracking:send` | job | Runs with every maintenance clean-up | - |
+| `configurationlinks:prune` | job | Runs with every maintenance clean-up | - |
 | `webhooks:deliver` | job | Webhook deliveries: *Send this delivery again*; a webhook's *Send the test event* | - |
 | `recommendations:remind` | job | - (the job's state is on the dashboard) | - |
 | `agentpay:refund` | management | - not yet: refunds of agent payments are CLI-only (open point) | - |
 | `charset` | operations | the character set fixer (linked from the dashboard) | `cbx_convert_charset` |
 | `migrate` / `migrate:unblock` | operations | the dashboard warns of a failed update | `cbx_apply_migrations`, `cbx_unblock_migrations` |
 | `strings:purge` | operations | - | `cbx_purge_orphaned_strings` |
+| `strings:check` | operations | - | - |
 | `agentlog:prune` / `agentlog:link` | operations | the retention is a setting; the maintenance cleanup prunes | - |
 | `uploads:sweep` | operations | - (the maintenance cleanup sweeps) | - |
 | `groups:backfill` | operations | the setup assistant lists the accounts it could not place | - |
@@ -144,6 +153,16 @@ php cli/joomla.php configbox:cache:clear
 > (`<cache-dir>/configbox_cache_generation`) is not writable.
 
 Under the hood: `ConfigboxCacheHelper::purgeCache()` (the single, platform-abstracted clear-all).
+
+> **One cache, several site addresses.** The cache is shared by every name the site answers on (a domain
+> per language, www and without, a staging copy of the database, a CDN host), and the console shares the
+> file cache with the web. Cached data holds whole addresses - a product picture's is
+> `https://<host>/.../product_images/<file>` - so `writeToCache()` stores the writing request's origin
+> (scheme, host, port, from `KenedoPlatform::p()->getUrlBase()`) as the placeholder
+> `ConfigboxCacheHelper::URL_ORIGIN_PLACEHOLDER`, and `getFromCache()` puts the reading request's origin
+> back in. Only a string that starts with the origin is changed (a host that merely starts the same is
+> not), and a console run without a site address reads site-relative paths. No clearing needed after a
+> new domain; cache entries written before 2026-12 keep their addresses until the next clear.
 
 > **Host cache clears also clear CBX** (each host's adapter wires its native cache-clear into
 > `purgeCache()`):
@@ -370,6 +389,7 @@ php cli/joomla.php configbox:config:get ai_greeting --language=de-DE
 # Set one setting (validated like a UI save)
 php cli/joomla.php configbox:config:set weightunits kg
 php cli/joomla.php configbox:config:set ai_greeting "Wie kann ich helfen?" --language=de-DE
+php cli/joomla.php configbox:config:set payment_public_address https://pay.example.com   # "" = the site's own address
 ```
 
 **Multi-language (translatables).** Some settings (e.g. `ai_greeting`, and `url_segment_*` on WordPress) are
@@ -496,7 +516,7 @@ php cli/joomla.php configbox:docs:reference --lint     # also list tools, parame
 The Joomla command reads the console's command definitions and hands them to the helper as a plain array; the
 helper itself is platform-agnostic. Change a description in code, run the command, commit the pages with it.
 
-### 1.9 `configbox:strings:purge` — orphaned translation rows
+### 1.9 `configbox:strings:purge` / `strings:check` — orphaned translation rows, shared language types
 
 Removes `#__configbox_strings` rows whose owning record no longer exists.
 
@@ -526,6 +546,22 @@ reported and left alone — without a known owner, a row cannot be shown to be a
 
 The delete uses the same `LEFT JOIN` that identified the rows, so it can only remove what `--status`
 would have listed.
+
+A type **two fields declare** has no single owner either and is left out of the purge, so one field's
+texts are never taken for orphans of the other.
+
+**`configbox:strings:check`** — every translatable field has a language type of its own.
+
+```bash
+php cli/joomla.php configbox:strings:check          # exit 1 when two fields share a type
+php cli/joomla.php configbox:strings:check --list   # and every type in use, with its field
+```
+
+Loads every model of the component and of the customization folder and reads its fields with
+`getProperties()`, so a store's own fields (`model_property_customization/`) are checked too. One field
+reached through two models of the same table counts once. A model that cannot be loaded is named and
+skipped. Logic and wording: `ConfigboxCliHelper::getLangTypeClashes()` / `describeLangTypeClashes()`, shared by
+the three hosts. Why it matters and the ranges taken: `property-types/translatable.md`.
 
 ### 1.10 `configbox:token:*` — API keys (bearer tokens)
 
@@ -911,7 +947,8 @@ file named anywhere is kept, whatever its age. **The maintenance cleanup runs th
 schedule (`ConfigboxModelCleanup`), after the stale carts and orders are gone, so their files count
 as unreferenced in the same round; the command is the on-demand and the look-first way.
 
-**The grace period.** A file younger than a day is never swept: it lands on disk in the request that
+**The grace period.** While customers get links to their configuration, a file waits as many days as a short link works
+(28, unless changed in the settings), as a link may still name it. Otherwise a file younger than a day is never swept: it lands on disk in the request that
 uploads it and is named in the session only when that request ends, so a sweep running in between
 would take a file about to be referenced. `--min-age=<hours>` lowers it for a controlled run.
 
@@ -1218,7 +1255,7 @@ in `AbstractConfigboxCommand::bootKenedo()`; a host's wrapper asks
 
 ### 1.21 The scheduled jobs — which commands belong in cron, and how the back office knows
 
-Five commands are meant for the host's scheduler; a sixth is covered by one of them. They are
+The commands meant for the host's scheduler are
 declared in ONE place, `ConfigboxScheduledJobsHelper::getJobs()` (`helpers/scheduledjobs.php`):
 
 | Job key | Command | Recommended | Counts as stopped after | Matters when | Without a cron |
@@ -1228,6 +1265,8 @@ declared in ONE place, `ConfigboxScheduledJobsHelper::getJobs()` (`helpers/sched
 | `materials_sync` | `configbox:materials:sync` | hourly | 24 h | an active part source that is not pushed | the maintenance cleanup runs the same schedule on its interval |
 | `webhooks_deliver` | `configbox:webhooks:deliver` | every minute | 3 h | an active webhook | the maintenance cleanup runs the same pass on its interval |
 | `payments_poll` | `configbox:payments:poll` | every 15 min | 6 h | a published payment method whose provider `supportsPolling()` | nothing else polls |
+| `tracking_send` | `configbox:tracking:send` | every 5 min | see `getJobs()` | the store's server reports to Google Analytics (`tracking_ga4_sender` = `server`) | the maintenance clean-up sends on its interval; Google takes events up to 72 hours old |
+| `configuration_links_prune` | `configbox:configurationlinks:prune` | hourly | 24 h | the table of short links holds a row (a working link, or an expired one kept for a year) | the maintenance clean-up does the same on its interval; until then an expired link keeps its selections and files |
 | `recommendation_reminders` | `configbox:recommendations:remind` | hourly (sends once a day) | 48 h | an active recommendation (open, in progress, in review) - with or without the AI assistant | only the end of a `chat_analysis` run sends them, so a store without the assistant sends none |
 
 **`configbox:recommendations:remind`** (no options; exit 0 also when nothing was due, 1 when the run
@@ -1264,6 +1303,7 @@ every platform's wrapper already calls, so no wrapper has to do anything:
 | `materials_sync` | `ConfigboxPartSyncHelper::runScheduled($trigger)` — the form without `--source`; a single-source run is not the schedule and is not recorded |
 | `webhooks_deliver` | `ConfigboxWebhookHelper::deliverDue($limit, $force, $trigger)` — not `--test` |
 | `payments_poll` | `ConfigboxPaymentService::pollPending($minutes, $limit, $trigger)` |
+| `configuration_links_prune` | `ConfigboxConfigurationLinks::prune($trigger)` — counts `expired`, `removed` |
 | `vendor_relay` | `ConfigboxScheduledJobsHelper::runVendorRelay($trigger)` — the relay helper keeps no record itself, so a wrapper that wants the relay's own runs recorded calls this instead of `relayPending()` (the Joomla command does) |
 
 `$trigger` says who started the run. Left out, it is `console` on the command line and `manual`
@@ -1543,6 +1583,9 @@ Once enabled, `php cli/joomla.php list` shows the `configbox` command namespace.
 | `configbox:chatadvisor:analyze` | — | `--idle-minutes=<n>`, `--max=<n>` | `ConfigboxChatAdvisorHelper::analyzeIdleConversations()` |
 | `configbox:chatadvisor:relay` | — | `--dry-run` | `ConfigboxChatVendorRelayHelper::relayPending()` (a real run through `ConfigboxScheduledJobsHelper::runVendorRelay()`) |
 | `configbox:payments:poll` | — | `--minutes=<n>`, `--limit=<n>` | `ConfigboxPaymentService::pollPending()` |
+| `configbox:vatids:recheck` | — | `--limit=<n>` | `ConfigboxVatIdValidation::recheckPending()` |
+| `configbox:tracking:send` | — | `--limit=<n>` | `ConfigboxTracking::sendQueued()` |
+| `configbox:configurationlinks:prune` | — | — | `ConfigboxConfigurationLinks::prune()` |
 | `configbox:recommendations:remind` | — | — | `ConfigboxScheduledJobsHelper::runRecommendationReminders()` |
 | `configbox:agentpay:refund` | `payment_id` | `--cancel` | `Commerce2PaymentService::refundDelegated()` / `cancelDelegated()` |
 | `configbox:product:export` | — | `--sku` (repeatable), `--id` (repeatable), `-o\|--out`, `--list` | `ConfigboxProductTransferHelper::exportProducts()` |
@@ -1608,6 +1651,7 @@ every `1`, which is true of every command.
 | `configbox:punchout:account` | the account is set up or has a new secret (id and secret printed last), the list is printed, or the account is turned off | there is no such account that is still on, it belongs to a system access, the account could not be set up | the add-on is not in the licence (`addon_required`) |
 | `configbox:run-task` | the task ran; its output is printed | a parameter is not key=value, `--user` names nobody, or the task failed (also an unknown controller or task) | — |
 | `configbox:sampledata:seed` | done, also when nothing had to change | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed, no sample data on this install (a release package) | done, but something was skipped (an account the host does not know) |
+| `configbox:search-index` | the search texts are written | they could not be written (the message says why), or a mistyped option | — |
 | `configbox:strings:purge` | done, also when there was nothing to remove and with `--status` (which only reports) | only a wrong command line | — |
 | `configbox:sysvar:get` | the value is printed | there is no such system variable | — |
 | `configbox:sysvar:list` | the list is printed | only a wrong command line | — |
@@ -1770,14 +1814,15 @@ bin/magento configbox:migrate:unblock [--dry-run] [--skip-version=<v>] [--track=
 bin/magento configbox:run-task <controller> [<task>] [<param>...] [-u|--user=<selector>] [--output-mode=<mode>]
 bin/magento configbox:config:get|set|list …
 bin/magento configbox:sysvar:get|set|list …
-bin/magento configbox:generate-types [--check] [--schema-drift]
-                                       # --ignore-customization/--output-dir not plumbed yet (core supports both)
+bin/magento configbox:generate-types [--check] [--schema-drift] [--ignore-customization] [--output-dir=<dir>]
 bin/magento configbox:token:mint <name> [-s|--scope=<area>:<level>] [-p|--preset=…] [--expires=…]   # token:list / token:revoke likewise
 bin/magento configbox:api:export [-d|--dir=…] [-f|--format=…] [--fragment]
 bin/magento configbox:mcp [-s|--scope=<area>:<level>]... [-p|--preset=…] [--read-only] [--in-process]
 bin/magento configbox:chatadvisor:analyze [--idle-minutes=<n>] [--max=<n>]
 bin/magento configbox:product:export [-l|--list] [--sku=<sku>] [--id=<id>] [-o|--out=<path>]
 bin/magento configbox:product:import <package> [--mode=<new|exact>] [--new-ids] [-f|--force] [--dry-run]
+bin/magento configbox:search-index     # Magento only: writes every product's search text into the Magento products
+                                       # that sell it (attribute cbx_search_text), for Magento's Catalog Search
 ```
 
 Host specifics (all handled in `AbstractConfigboxCommand::bootKenedo()`):

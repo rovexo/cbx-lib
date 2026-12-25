@@ -28,12 +28,24 @@ class ConfigboxRulesJsonHelper {
 	 * read "OR", one written through the authoring vocabulary (MCP, entity API, the demo seeds) "or",
 	 * and neither followed the back office's language while the blueprints next to them did.
 	 *
+	 * The back office writes it: questions and answers are named whether they are published or not, so a rule in a
+	 * product that is still being built does not read "[deleted question #id]".
+	 *
 	 * @param string|array $rule       The stored rule (JSON) or its decoded form
 	 * @param bool         $forEditing As getRuleHtml's second parameter
 	 * @return string
+	 * @see ConfigboxDraftVisibility::runShowingEverything()
 	 */
 	public static function getRuleHtml($rule, $forEditing = true) {
-		$html = (string) ConfigboxRulesHelper::getRuleHtml($rule, $forEditing);
+
+		if (empty($rule)) {
+			return '';
+		}
+
+		$html = (string) ConfigboxDraftVisibility::runShowingEverything(function() use ($rule, $forEditing) {
+			return ConfigboxRulesHelper::getRuleHtml($rule, $forEditing);
+		});
+
 		return self::localizeCombinators($html);
 	}
 
@@ -320,6 +332,10 @@ class ConfigboxRulesJsonHelper {
 				// on an import nothing has touched a rule before this runs. The condition's remap is a
 				// superset of the term's (a term has no `value`), so one call serves both.
 				return ConfigboxCondition::getCondition('QuestionProperty')->getCopiedConditionData($item, $copyIds);
+			}
+
+			if ($type === 'datedifference') {
+				return ConfigboxCondition::getCondition('DateDifference')->getCopiedConditionData($item, $copyIds);
 			}
 
 			if ($type === 'calculation') {

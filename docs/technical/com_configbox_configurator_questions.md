@@ -13,7 +13,7 @@ All paths are relative to `docroot/components/com_configbox/`. Source references
 master** (sampled at the last-reviewed date above); exact line numbers drift, so verify against the
 code before relying on one — the function names are the stable anchors. The two frontend files at
 the centre of this are `assets/javascript/configurator.js` (the engine) and
-`assets/javascript/questions.js` (the twelve built-in question types).
+`assets/javascript/questions.js` (the thirteen built-in question types).
 
 ---
 
@@ -53,7 +53,7 @@ type emits (§3), how the JS wires itself to that markup (§4), the round-trip i
 > **Validated against a live site.** Every DOM-contract claim (§3–§4), the `makeSelection` request
 > payload (§5), and the full response schema (§6) in this document were confirmed by driving a real,
 > heavily-customized production configurator (Beta-Calco) — including the `postMakeSelection` seam
-> (§7.4), the deprecated-`registerQuestion` alias, and the 12 built-in types coexisting with custom
+> (§7.4), the deprecated-`registerQuestion` alias, and the 13 built-in types coexisting with custom
 > ones. Where a real deployment diverges from stock behavior, it is called out inline.
 
 ---
@@ -210,6 +210,7 @@ What `selection` actually contains depends on the type:
 | choices | the chosen **choice text** |
 | textbox / textarea / slider / colorpicker / ralcolorpicker | the raw **text / number / colour string** |
 | calendar | a normalized **datetime string** |
+| calculatedinfo | nothing: it takes no answer (`takesSelection()` is false) |
 | upload | a **JSON string** `{name, file, size, type}` — the stored file's name, never its server path (older records also carry `path`/`url`, which nothing reads any more and no answer sends out); see [Upload questions](com_configbox_upload_questions.md) |
 
 `getOutputValue()` turns that into a label — the answer's `title` for choice types, a formatted date
@@ -234,7 +235,7 @@ Reads/writes:
 
 ---
 
-## 3. The twelve question types and the markup contract
+## 3. The thirteen question types and the markup contract
 
 The per-type views (`views/question_<type>/view.html.php`) are almost all empty subclasses of
 `ConfigboxViewQuestion` — e.g. `class ConfigboxViewQuestion_Checkbox extends ConfigboxViewQuestion {}`.
@@ -264,7 +265,7 @@ selected colour/group.
 
 The registered type names (`questions.js:1758-1769`) are: `calendar`, `colorpicker`,
 `ralcolorpicker`, `checkbox`, `choices`, `dropdown`, `images`, `radiobuttons`, `slider`, `textbox`,
-`textarea`, `upload`.
+`textarea`, `upload`, `calculatedinfo`.
 
 ### Choice types — `name="question-<id>"`, `value` = answer id
 
@@ -310,6 +311,7 @@ in the tile, visually hidden, so keyboard and change events are the input's own)
 | **colorpicker** (`question_colorpicker`) | swatch button (`.color-picker-output`, opens Spectrum in `.wrapper-flat-spectrum`), hex field `.color-picker-hex`, eyedropper `.trigger-pick-screen-color` where the browser has `EyeDropper` | `.spectrum-input` | colour string (e.g. `#aabbcc`) |
 | **ralcolorpicker** (`question_ralcolorpicker`) | a field button (`.trigger-show-ralcolorpicker`) opening a dialog: group chips `.trigger-filter-ral-colors`, swatches `.trigger-pick-ral-color` (`aria-pressed`) | `.ral-color-input` (wrapper adds `data-selection-group-id`) | the bare RAL code |
 | **upload** (`question_upload`) | `.upload-drop-zone` - the file field's `<label>`, so a click opens the chooser and a drop hands the file over; `.upload-progress` while it uploads | `.trigger-remove-file`, `.upload-current-file` (`[hidden]` without a file) | JSON file descriptor |
+| **calculatedinfo** (`question_calculatedinfo`, from CBX 4.1) | none: the text in `.cb-question-info`, each value in a `span.cb-display-value[data-display-value="<key>"]`, its unit in `.cb-display-unit`; `aria-busy` while a selection is on its way | none | none |
 
 > **Contract note.** Choice types post their value under a real input `name` (`question-<id>` /
 > `choice-<id>`); the free-value types carry their value only in a field addressed by **CSS id** and
@@ -373,7 +375,7 @@ way: `'ConfigboxQuestion'.ucfirst($type)` from `classes/question_types/`.
   (once: attach all document-delegated handlers and custom-event listeners, `:15`) and
   `initConfiguratorPageEach` (each paint: `initQuestions()`, image preloading, sticky block, popovers,
   modals, `:91`).
-- **`configbox/questions`** (`questions.js`, deps `cbj`, `configbox/configurator`) — defines twelve
+- **`configbox/questions`** (`questions.js`, deps `cbj`, `configbox/configurator`) — defines thirteen
   per-type handler objects and, at the bottom, **registers** each with
   `configurator.registerQuestionType(...)` (`:1758-1769`). It returns nothing; it exists to register.
 
@@ -450,7 +452,21 @@ all converge on **`configurator.sendSelectionToServer(questionId, selection)`**.
   than a bare timeout, so the configurator knows it is pending: `isSettled()` answers false while it
   waits, and `flushScheduledSelectionSends()` sends it at once - add to cart, page navigation
   (`queueRequest`) and an upload do that before they act.
-- **calendar** — the datepicker's `onSelect` sends the picked date.
+- **calendar** — the datepicker's `onSelect` sends the picked date. The limits stand on the question's
+  wrapper as `data-min-date` / `data-max-date` (`YYYY-MM-DD`, absent without a limit) and as
+  `.cb-earliest-date` / `.cb-latest-date` below the field; `onValidationChange` moves both when a
+  calculated limit changes (`setLimit()`).
+
+  The server decides: `ConfigboxQuestionCalendar::getMinimumValue()` / `getMaximumValue()` return the limit
+  as `YYYY-MM-DD` from `calendar_validation_type_min|max` - `days` (from today), `date` (fixed) or
+  `calculated` (`calendar_calc_min|max`, a calculation returning a date; a small number is taken for a
+  mistaken day count, logged and ignored) - and `isValidValue()` refuses a date beyond them on every
+  surface. `getStructure` hands them out as `constraints.min` / `max`. A stored date that falls outside
+  later is inconsistent, and the question's `behavior_on_inconsistency` applies.
+
+  Storing refuses a fixed limit that is no real date and a latest date before the earliest
+  (`ConfigboxModelQuestions::validateCalendarLimits()`). `getInitialValue()` leaves out a default date
+  beyond a limit that is not calculated.
 - **choices** — `change` on the radio sends the choice text; `keyup` on the custom field sends when
   it changes (and checks its radio).
 - **upload** — drag/drop or browse builds a `FormData` and its **own** `XMLHttpRequest` with a
@@ -582,6 +598,9 @@ This is the entire server-side sequence. It builds an associative array `$respon
 10. **Missing selections** — `getMissingSelections(...)` for page and product →
     `missingPageSelections` / `missingProductSelections`.
 11. **Pricing** — if `ConfigboxPermissionHelper::canSeePricing()`, `getPricing()` → `pricing`.
+12. **Display values** (from CBX 4.1) — after the engine, in the controller's `sendResponse()`:
+    `ConfigboxQuestion::getPageDisplayValues($pageId)` → `displayValues`, the figures the page's questions show
+    (`{questionId: {key: text}}`; absent when there are none, on an error and while a confirmation is open).
 
 Note the ordering: **persist first, then recompute rules → auto-selects → validation → visibility →
 pricing** against the new configuration. The rule and calculation engines are ionCube-encoded, but
@@ -606,6 +625,7 @@ of **instructions**, applied in this order:
 | `validationValues` | `processValidationUpdate(...)` → per-question `cbValidationChange` |
 | `itemVisibility` (`{questions:{qid:bool}, answers:{qid:{aid:bool}}}`) | `processItemVisibility(...)` → `cbQuestionActivation`/`Deactivation`, `cbAnswerActivation`/`Deactivation`. An answer's event fires when its state changed - and for EVERY answer of a question that becomes visible in this response: a type's `onQuestionActivation` enables all of the question's inputs, and an answer a rule still rules out had the same state (false) while the question was hidden, so without that it stayed clickable until a reload |
 | `configurationChanges` (`add`/`remove`) | `processAutomaticSelections(...)` → `updateSelection(..., 'system')` |
+| `displayValues` | `processDisplayValues(...)`: writes each value into the question's `[data-display-value]` elements, then `cbDisplayValuesChange` on the question |
 | `pricing` | trigger `cbPricingChange` (also carries each question's `outputValue`/`showInOverview`, refreshing the selections overview) |
 | `missingPage/ProductSelections` | store, then fire `cbRequiredPage/ProductSelectionsMissing/Made` |
 

@@ -92,7 +92,7 @@ $domains = ($this->entitlement !== null && isset($this->entitlement['domains']))
 											<span class="text-body-secondary small"><?php echo hsc(str_replace('{date}', $row['until'], KText::_('LICENCE_UNTIL', 'until {date}')));?></span>
 										<?php } ?>
 									<?php } else { ?>
-										<span class="badge text-bg-secondary"><?php echo KText::_('LICENCE_NOT_IN_LICENCE_SHORT', 'Not in your licence');?></span>
+										<span class="badge text-bg-secondary"><?php echo hsc(ConfigboxLicense::getAddonMissingNote());?></span>
 										<?php if ($row['ended'] !== '') { ?>
 											<span class="text-body-secondary small"><?php echo hsc(str_replace('{date}', $row['ended'], KText::_('LICENCE_ENDED_ON', 'ended on {date}')));?></span>
 										<?php } ?>

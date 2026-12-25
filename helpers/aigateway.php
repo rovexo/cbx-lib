@@ -82,7 +82,7 @@ class ConfigboxAiGateway {
 
 		if ($route === null) {
 			KLog::log('AI request for a model this version does not know: "'.$choice.'".', 'error');
-			throw new ConfigboxAiProviderException(KText::_('The advisor ran into a problem. Please try again in a moment.'), $choice, true);
+			throw new ConfigboxAiProviderException(KText::_('The advisor ran into a problem. Please try again in a moment.'), $choice, true, ConfigboxAiProviderException::KIND_OTHER);
 		}
 
 		$provider = $route['provider'];
@@ -91,7 +91,7 @@ class ConfigboxAiGateway {
 
 		if ($key === '') {
 			KLog::log('AI request for '.$provider['name'].' without a key for it.', 'error');
-			throw new ConfigboxAiProviderException(KText::_('The advisor ran into a problem. Please try again in a moment.'), $provider['name'], true);
+			throw new ConfigboxAiProviderException(KText::_('The advisor ran into a problem. Please try again in a moment.'), $provider['name'].', no key', true, ConfigboxAiProviderException::KIND_NO_KEY);
 		}
 
 		$payload['model'] = $model['id'];
@@ -1105,6 +1105,10 @@ class ConfigboxAiGateway {
 		);
 
 		if (self::isMockOn()) {
+			// A host that does not serve the component's directory says where its mock answers (Magento).
+			if (method_exists(KenedoPlatform::p(), 'getAiMockPath')) {
+				return ConfigboxLicense::getSiteUrl().KenedoPlatform::p()->getAiMockPath().$provider['id'].'/'.$what;
+			}
 			return ConfigboxLicense::getSiteUrl().ConfigboxLicense::getComponentUrlPath().self::MOCK_PATH.$provider['id'].'/'.$what;
 		}
 
@@ -1177,20 +1181,68 @@ class ConfigboxAiGateway {
 		$timedOut = (curl_errno($curl) === CURLE_OPERATION_TIMEDOUT && curl_getinfo($curl, CURLINFO_PRETRANSFER_TIME) > 0);
 
 		if ($response === false) {
-			KLog::log('AI request: '.$provider['name'].' could not be reached: '.$curlError, 'error');
+			KLog::log('AI request: '.$provider['name'].' could not be reached at '.self::urlForLog($url).': '.$curlError, 'error');
 			throw new ConfigboxAiProviderException(KText::_('The advisor is unreachable right now. Please try again in a moment.'),
-				$provider['name'].($timedOut ? ', timeout' : ''), !$timedOut);
+				$provider['name'].($timedOut ? ', timeout' : ', unreachable'), !$timedOut,
+				$timedOut ? ConfigboxAiProviderException::KIND_TIMEOUT : ConfigboxAiProviderException::KIND_UNREACHABLE);
 		}
 
 		$decoded = json_decode($response, true);
 
 		if ($status >= 400 || !is_array($decoded)) {
-			KLog::log($provider['name'].' API error (HTTP '.$status.'): '.substr((string) $response, 0, 1000), 'error');
+			KLog::log($provider['name'].' API error (HTTP '.$status.') at '.self::urlForLog($url).': '.substr((string) $response, 0, 1000), 'error');
 			throw new ConfigboxAiProviderException(KText::_('The advisor ran into a problem. Please try again in a moment.'),
-				$provider['name'].', HTTP '.$status, self::isOutageAnswer($status, (string) $response));
+				$provider['name'].', HTTP '.$status, self::isOutageAnswer($status, (string) $response), self::getFailureKind($provider, $status, (string) $response));
 		}
 
 		return $decoded;
+
+	}
+
+	/**
+	 * The address a request went to, for the log: whole for the development mock (its query names only the provider and
+	 * the route, and which host the site called is what a failing test needs), without the query for a provider - a key
+	 * must never stand in a log, and some APIs accept one there.
+	 *
+	 * @param string $url
+	 * @return string
+	 */
+	protected static function urlForLog($url) {
+
+		if (self::isMockOn()) {
+			return (string) $url;
+		}
+
+		$query = strpos((string) $url, '?');
+
+		return ($query === false) ? (string) $url : substr((string) $url, 0, $query);
+
+	}
+
+	/**
+	 * What an error answer of a provider means (ConfigboxAiProviderException::KIND_).
+	 *
+	 * @param array  $provider
+	 * @param int    $status HTTP status
+	 * @param string $body
+	 * @return string
+	 */
+	protected static function getFailureKind(array $provider, $status, $body) {
+
+		if ($status === 401 || $status === 403) {
+			return ConfigboxAiProviderException::KIND_AUTH;
+		}
+
+		// Google answers a key it does not take with a 400 (API_KEY_INVALID)
+		if ($status === 400 && $provider['auth'] === ConfigboxAiModels::AUTH_GOOGLE) {
+			return ConfigboxAiProviderException::KIND_AUTH;
+		}
+
+		if ($status === 429) {
+			return ConfigboxAiProviderException::KIND_RATE_LIMITED;
+		}
+
+		return ConfigboxAiProviderException::KIND_OTHER;
 
 	}
 

@@ -97,6 +97,21 @@ Two things provide it:
    `getToolDefinitions()` additionally refuses any `cbx_shop_*` tool explicitly: "shop as a
    customer" is exactly the capability nobody expects an admin panel to have.
 
+   **What the assistant may also read** (`ai_admin_read_also`, migration 3.8.680, CBX 4.1.0) adds scope areas at
+   `read` only on top of `catalog` or `store` (`store` gets the law and tax figures of `cbx_get_store_health` without
+   it): `orders`, `customers`, `system` (`getReadAlsoChoices()`, event
+   `onConfigboxGetAdminAssistantReadAlsoChoices`). The reach still decides what it changes; `everything` reads them
+   all already. `narrowToAdministrator()` drops an area whose screens (`controllers` of the choice) the administrator
+   may not open (`ConfigboxBackOfficePermissions::mayOpenController()`). `describeReach()` names exactly what the
+   model may read and what not, and points to this setting for what is closed - before, its "you may read more than
+   you may change" sent the model into an `orders:read` refusal.
+
+   **The conversations area is in every reach** (December 2026): recommendations say what to improve in
+   the catalog, so the panel reads them and sets their status whatever the reach.
+   `narrowToAdministrator()` takes it away from whoever sees neither the recommendations nor the
+   journal. A screen offers the panel a message with a button carrying `data-cb-assistant-prompt`: the
+   panel opens with the text in the box, not sent.
+
    **Not even `everything` includes `code:write` — decided, 2026-09-14.** The rule the whole scope
    model rests on is that permission to run PHP on the server is spelled out by hand and never rides
    in on a convenience — no mint preset includes it — and a three-option dropdown in a settings screen
@@ -472,20 +487,26 @@ Details that are decisions rather than plumbing:
 
 Pinned by `tests/specs/backend/assistant-conversations.spec.ts`, which is token-free.
 
-### Images in the chat box
+### Pictures and files in the chat box
 
-The admin adds an image with the paperclip, by pasting (a screenshot is the common case) or by
+The admin adds a picture, or another file a field of the store takes, with the paperclip, by pasting (a screenshot is the common case) or by
 dropping a file anywhere on the panel. It serves two purposes that are usually different messages —
 "this is the lamp", then "use it as the product image" — so the file has to outlive the request that
 carried it.
 
 | Step | Where | What happens |
 |---|---|---|
-| Upload | `uploadImage` → `ConfigboxAssistantUploadHelper::store()` | **At once, not with the message**: a file the assistant cannot use is refused while the admin is looking at the box they put it in. Size first (5 MB), then the **bytes** (`getimagesize()` — jpg, png, gif, webp, bmp, tif; never SVG, which is markup that can carry script), then 8000 px a side (the Messages API's limit). Kept as `data/store/private/assistant_uploads/<user id>/<32 hex>.<ext>` plus a `.json` beside it |
+| Upload | `uploadImage` → `ConfigboxAssistantUploadHelper::store()` | **At once, not with the message**: a file the assistant cannot use is refused while the admin is looking at the box they put it in. Size first (5 MB), then the **bytes** (`getimagesize()` — jpg, png, gif, webp, bmp, tif; never SVG, which is markup that can carry script), then 8000 px a side (the Messages API's limit). **A file that is no picture** (a gallery video, a store's own data sheet field) is kept when an image or file field the admin may write takes its extension and MIME type, up to that field's `maxFileSizeKb` (`inspectOtherFile()`); `REFUSED_EXTENSIONS` (scripts, markup, SVG) are refused whatever a field lists. Kept as `data/store/private/assistant_uploads/<user id>/<32 hex>.<ext>` plus a `.json` beside it |
 | Send | panel → `sendMessage` | The message carries `attachments: [{id, name, width, height}]` — **references, never bytes**. The transcript is posted with every message and persisted to `sessionStorage`; one photo as base64 would bloat the one and overflow the other |
-| Model | `sanitizeHistory()` | Each id is looked up **in the caller's own folder only** — an id from someone else's conversation, expired or made up, is silently left out, so a message cannot probe for one. Every message gets one line per image: `[Image upload <id>: <name>, <w> x <h> px]`. The **newest** message also gets the images themselves as base64 image blocks, before its text; older messages keep only their lines, because re-sending every image every turn multiplies its cost by the conversation's length, and the model's own reply already says what it made of it |
+| Model | `sanitizeHistory()` | Each id is looked up **in the caller's own folder only** — an id from someone else's conversation, expired or made up, is silently left out, so a message cannot probe for one. Every message gets one line per image: `[Image upload <id>: <name>, <w> x <h> px]`, or `[File upload <id>: <name>, <n> KB]`. The **newest** message also gets the images themselves as base64 image blocks, before its text; older messages keep only their lines, because re-sending every image every turn multiplies its cost by the conversation's length, and the model's own reply already says what it made of it |
 | Journal | `openTurn()` | `visitor_message` is stored **with** the lines, so a conversation resumed from the journal still names its images. The panel turns the lines back into image chips (`splitUploadLines()`, the same pattern as `MARKER_PATTERN`) and keeps them in what it posts next |
-| Attach | `attach_uploaded_image` | This surface's own tool, **derived from `cbx_attach_image`'s definition** — the same grant-aware entity list, withheld exactly when that tool is. It resolves the id in the caller's folder, copies the file (attaching deletes what it is handed, and one upload may go on several records) and calls `ConfigboxMcpHelper::attachImageFile()`, which applies the **same scope check and audit line** `executeTool()` gives `cbx_attach_image`, the same field check and the same store. It is snapshotted and described in the trail exactly like `cbx_attach_image` |
+| Attach | `attach_uploaded_file` | This surface's own tool, **derived from `cbx_attach_image`'s definition** — the same grant-aware entity list, withheld exactly when that tool is. It resolves the id in the caller's folder, copies the file (attaching deletes what it is handed, and one upload may go on several records) and calls `ConfigboxMcpHelper::attachImageFile()`, which applies the **same scope check and audit line** `executeTool()` gives `cbx_attach_image`, the same field check and the same store. It is snapshotted and described in the trail exactly like `cbx_attach_image` |
+
+**Which fields.** `ConfigboxMcpHelper::getAttachableFields()`: every image field, and every file field that declares both
+`allowedExtensions` and `allowedMimeTypes` — so the product gallery (`product-media`) and a store's own fields, but not a
+connector's PHP file. A record that cannot exist without its file is created by the same call: `fields` instead of `id`; in
+the builder it is a draft like any new record. Where the field is not in use on the record (`appliesWhen`: a picker image on
+a question without pictures) the file is stored and the answer carries a `warning`.
 
 **The target field's own allow lists decide, for a URL and an upload alike.** Image fields differ —
 a product image takes jpg, jpeg, gif, tif, bmp and png; an option picker image only jpg and png; none
@@ -502,6 +523,15 @@ png, gif and webp; it works from the upload line instead.
 
 Pinned by `tests/specs/backend/assistant-image-upload.spec.ts` (token-free, the upload endpoint real)
 and the WebP refusal in `tests/e2e-shared/specs/api/mcp-attach-image.spec.ts`.
+
+### Where the settings end: customization
+
+`getCustomizationBriefing()` tells the assistant what to answer when a wish goes beyond the settings (a question designed
+differently, a new behaviour): first what a setting does, then that this is work for a developer or an AI coding agent in the
+customization folder, with the pages of the public documentation, and the offer to write the brief. The addresses come from
+`ConfigboxDocsLibrary::getWebsiteUrl()`, which also gives `cbx_search_docs` and `cbx_read_doc` their `url`; it follows the
+route rule of the documentation site. The website documents the newest release: a page new in a development version answers
+404 there until that release. The event `onConfigboxGetCustomizationLinks` changes the links.
 
 ### A turn outlives its page, so its ENDING has to be pollable too
 
@@ -583,6 +613,7 @@ group in the settings form. All they share with the storefront advisor is the **
 | `ai_admin_model` | empty — *Recommended, currently Claude Sonnet 5* | Authoring is long-horizon work with many tool calls; a cheaper model loses the thread of a twenty-step build. **Empty is a listed choice**, not a missing one: the settings row exists before anyone opens the group, and an edit form renders what it loaded rather than the declared default — so it used to say "none selected" on a store that was running Sonnet |
 | `ai_admin_max_tokens` | `8000` | See below |
 | `ai_admin_reach` | `catalog` | `catalog`, `store` or `everything` — the scope grant for a turn. None of the three includes `code:write` |
+| `ai_admin_read_also` | empty | Comma-separated scope areas read on top of the reach: `orders`, `customers`, `system` (property type `checkboxes`). Shown for `catalog` and `store` only. From CBX 4.1.0 |
 | `ai_admin_snapshot_keep` | `10` | Automatic safety copies kept per product. 0 means the default, never "delete them all" — `prune()` reads it the same way |
 | `ai_admin_follow_along` | `1` | Default for the panel's own toggle |
 

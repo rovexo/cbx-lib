@@ -2,43 +2,76 @@
 
 # Webhook events: Requests and invitations
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`account_request.created`](#account-request-created) | Somebody asked for a sales partner or company account |
+| [`account_request.decided`](#account-request-decided) | A request for an account was approved or declined |
+| [`agent_request.created`](#agent-request-created) | A customer asked to use an AI agent |
+| [`agent_request.decided`](#agent-request-decided) | A request to use an AI agent was approved or declined |
+| [`invitation.sent`](#invitation-sent) | Somebody was invited to an account |
+| [`invitation.accepted`](#invitation-accepted) | An invitation was accepted |
+| [`invitation.withdrawn`](#invitation-withdrawn) | An invitation was withdrawn |
 
 <a id="account-request-created"></a>
 
 ## `account_request.created`
 
-**Somebody asked for a sales partner or company account.** The person and what they say about their company, waiting for a decision.
+Somebody asked for an account: to become a sales partner (`requestType` `sales_partner`) or for a company account to buy with (`direct_customer`). It waits for a decision.
+
+**When it fires**
+
+- The storefront: the sales partner application, or a company account requested in the customer area.
+- The storefront MCP: `cbx_shop_apply_as_sales_partner`, or `cbx_shop_request_company_account` where company accounts need approval.
+- A sales partner's supervisor invites somebody, where the store approves new partner people: accepting the invitation makes the request.
+
+**When it does not fire**
+
+- Asking again while a request is pending.
+- People added directly (by the store, by an invitation that needs no approval) - their request record is made approved, without this event.
+
+**What it is good for.** Put the application in a CRM as a lead, or in the sales team's queue; check the company in a credit tool.
+
+**Good to know.** A person has one request record: applying again after a decline reuses its id and sends this event again.
 
 | | |
 |---|---|
-| Carries | [`account-request`](payload-account-request.md) - as `GET /v1/commerce/account-requests/{id}` returns it |
+| Record (`resource`) | [`account-request`](payload-account-request.md) - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-account-request.md) has it whole):
+**Related events**
+
+- [`account_request.decided`](requests-and-invitations.md#account-request-decided) - Follows with the decision.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-account-request.md) shows it whole):
 
 ```json
 {
     "event": "account_request.created",
-    "id": "account_request.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "account_request.created:77:2026-11-24 10:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "account-request",
-    "resourceId": 42,
+    "resourceId": 77,
     "resource": {
-        "id": 42,
-        "requestType": "sales_partner",
+        "id": 77,
+        "requestType": "direct_customer",
         "status": "pending",
-        "companyAsTyped": "companyAsTyped",
-        "companyId": 42,
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "companyAsTyped": "Example Workshops Ltd",
+        "companyId": null,
+        "decisionNote": null,
+        "decidedById": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -47,37 +80,70 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `account_request.decided`
 
-**A request for an account was approved or declined.** Approved, it names the company the person belongs to now.
+An account request was approved or declined. The store's note is in `resource.decisionNote`; approved, `resource.companyId` names the person's company.
+
+**When it fires**
+
+- A decision in the back office (**Account requests**), the storefront **Approvals** page, `POST /cbx-api/v1/commerce/account-requests/{id}/decision` or the back-office MCP.
+
+**When it does not fire**
+
+- A second decision on a request that was decided already.
+
+**What it is good for.** Tell the sales team or the applicant's contact; close the lead in the CRM; on approval, set the customer up in the ERP.
+
+**Good to know.** Declining the partner application of somebody who buys with a company keeps them there: `companyId` can be set on a declined request.
 
 | | |
 |---|---|
-| Carries | [`account-request`](payload-account-request.md) - as `GET /v1/commerce/account-requests/{id}` returns it |
+| Record (`resource`) | [`account-request`](payload-account-request.md) - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-account-request.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | From `pending` to `approved` or `rejected`. |
+
+**Related events**
+
+- [`company.created`](companies-and-their-people.md#company-created) - Approved with a new company: `company.created`, then `member.added`, then this event.
+- [`member.added`](companies-and-their-people.md#member-added) - Approved: comes before this event.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-account-request.md) shows it whole):
 
 ```json
 {
     "event": "account_request.decided",
-    "id": "account_request.decided:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "account_request.decided:77:approved:2026-11-24 10:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "account-request",
-    "resourceId": 42,
+    "resourceId": 77,
     "resource": {
-        "id": 42,
-        "requestType": "sales_partner",
-        "status": "pending",
-        "companyAsTyped": "companyAsTyped",
-        "companyId": 42,
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 77,
+        "requestType": "direct_customer",
+        "status": "approved",
+        "companyAsTyped": "Example Workshops Ltd",
+        "companyId": 58,
+        "decisionNote": "Welcome!",
+        "decidedById": 4,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": "2026-11-24T09:15:02Z",
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "pending",
+            "to": "approved"
+        }
     }
 }
 ```
@@ -86,40 +152,60 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `agent_request.created`
 
-**A customer asked to use an AI agent.** Who asks, which software, what for - waiting for a decision.
+A customer asked to use an AI agent in the store - who asks, which software, what for - and waits for a decision.
+
+**When it fires**
+
+- The storefront **AI agents** page or the partner area, where the store decides each request.
+
+**When it does not fire**
+
+- Where agents are allowed for everybody, or not at all, or for a blocked customer - there is nothing to ask.
+
+**What it is good for.** Put the request in the support queue or a chat channel.
+
+**Good to know.** Sending the request again while it is pending updates it and sends this event again with the same `id`: a receiver that drops repeats by `id` misses the update.
 
 | | |
 |---|---|
-| Carries | [`agent-request`](payload-agent-request.md) - as `GET /v1/commerce/agent-requests/{id}` returns it |
+| Record (`resource`) | [`agent-request`](payload-agent-request.md) - as `GET /cbx-api/v1/commerce/agent-requests/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-agent-request.md) has it whole):
+**Related events**
+
+- [`agent_request.decided`](requests-and-invitations.md#agent-request-decided) - Follows with the decision.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-agent-request.md) shows it whole):
 
 ```json
 {
     "event": "agent_request.created",
-    "id": "agent_request.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "agent_request.created:19:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "agent-request",
-    "resourceId": 42,
+    "resourceId": 19,
     "resource": {
-        "id": 42,
-        "customerId": 42,
-        "name": "name",
-        "email": "buyer@example.com",
-        "company": "company",
-        "software": "software",
-        "purpose": "purpose",
-        "intent": "intent",
-        "status": "status",
-        "language": "language",
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z"
+        "id": 19,
+        "customerId": 311,
+        "name": "Alex Example",
+        "email": "alex@buyer.example.com",
+        "company": "Example Workshops Ltd",
+        "software": "Purchasing assistant",
+        "purpose": "Reorder spare parts for our workbenches.",
+        "intent": "order",
+        "status": "pending",
+        "language": "en-GB",
+        "decisionNote": null,
+        "decidedById": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": null
     }
 }
 ```
@@ -128,40 +214,75 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `agent_request.decided`
 
-**A request to use an AI agent was approved or declined.** With the store's message to the customer.
+A request to use an AI agent was approved or declined. The store's message is `resource.decisionNote`.
+
+**When it fires**
+
+- A decision in the back office (**Account requests**), the storefront **Approvals** page, `POST /cbx-api/v1/commerce/agent-requests/{id}/decision` or the back-office MCP.
+
+**When it does not fire**
+
+- A second decision on a request that was decided already.
+
+**What it is good for.** Tell the customer's contact; log who may use agents.
 
 | | |
 |---|---|
-| Carries | [`agent-request`](payload-agent-request.md) - as `GET /v1/commerce/agent-requests/{id}` returns it |
+| Record (`resource`) | [`agent-request`](payload-agent-request.md) - as `GET /cbx-api/v1/commerce/agent-requests/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | `approved` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-agent-request.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | From `pending` to `approved` or `rejected`. |
+
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `approved` | boolean | Approved or declined. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-agent-request.md) shows it whole):
 
 ```json
 {
     "event": "agent_request.decided",
-    "id": "agent_request.decided:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "agent_request.decided:19:2026-11-24 10:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "agent-request",
-    "resourceId": 42,
+    "resourceId": 19,
     "resource": {
-        "id": 42,
-        "customerId": 42,
-        "name": "name",
-        "email": "buyer@example.com",
-        "company": "company",
-        "software": "software",
-        "purpose": "purpose",
-        "intent": "intent",
-        "status": "status",
-        "language": "language",
-        "decisionNote": "decisionNote",
-        "decidedById": 42,
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "decidedAt": "2026-01-31T09:30:00Z"
+        "id": 19,
+        "customerId": 311,
+        "name": "Alex Example",
+        "email": "alex@buyer.example.com",
+        "company": "Example Workshops Ltd",
+        "software": "Purchasing assistant",
+        "purpose": "Reorder spare parts for our workbenches.",
+        "intent": "order",
+        "status": "approved",
+        "language": "en-GB",
+        "decisionNote": "Enjoy - orders above 5,000 EUR still come to us.",
+        "decidedById": 4,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "decidedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "pending",
+            "to": "approved"
+        }
+    },
+    "context": {
+        "approved": true
     }
 }
 ```
@@ -170,48 +291,70 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `invitation.sent`
 
-**Somebody was invited to an account.** Also when an invitation is sent again. Never the link itself.
+Somebody was invited to an account, or an invitation was sent again (`timesSentAgain`). Never the link itself.
+
+**When it fires**
+
+- The back office: **Invitations**, invite or send again.
+- The partner area: a supervisor invites a colleague.
+- The REST API: `POST /cbx-api/v1/commerce/invitations` and `POST /cbx-api/v1/commerce/invitations/{id}/resend`; the back-office MCP.
+
+**When it does not fire**
+
+- When the e-mail could not be sent (nothing is stored then).
+- The store inviting somebody who has an account already: they are added at once and `invitation.accepted` comes instead.
+
+**What it is good for.** Track onboarding in the CRM; remind the person later if they have not accepted.
 
 | | |
 |---|---|
-| Carries | [`invitation`](payload-invitation.md) - as `GET /v1/commerce/invitations/{id}` returns it |
+| Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-invitation.md) has it whole):
+**Related events**
+
+- [`invitation.accepted`](requests-and-invitations.md#invitation-accepted) - Follows when the person accepts.
+- [`invitation.withdrawn`](requests-and-invitations.md#invitation-withdrawn) - Follows when the invitation is withdrawn.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-invitation.md) shows it whole):
 
 ```json
 {
     "event": "invitation.sent",
-    "id": "invitation.sent:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "invitation.sent:905:0",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "invitation",
-    "resourceId": 42,
+    "resourceId": 905,
     "resource": {
-        "id": 42,
-        "email": "buyer@example.com",
-        "firstName": "firstName",
-        "lastName": "lastName",
-        "language": "language",
-        "kind": "kind",
-        "companyId": 42,
-        "role": "role",
-        "note": "note",
-        "status": "status",
-        "invitedById": 42,
-        "invitedByName": "invitedByName",
-        "timesSentAgain": 1,
-        "customerId": 42,
-        "existingAccount": true,
-        "sentAt": "2026-01-31T09:30:00Z",
-        "openedAt": "2026-01-31T09:30:00Z",
-        "expiresAt": "2026-01-31T09:30:00Z",
-        "acceptedAt": "2026-01-31T09:30:00Z",
-        "withdrawnAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 905,
+        "email": "robin@buyer.example.com",
+        "firstName": "Robin",
+        "lastName": "Sample",
+        "language": "en-GB",
+        "kind": "direct_customer",
+        "companyId": 58,
+        "role": "approver",
+        "note": "Robin approves the larger orders.",
+        "status": "sent",
+        "invitedById": 311,
+        "invitedByName": "Alex Example",
+        "timesSentAgain": 0,
+        "customerId": null,
+        "existingAccount": false,
+        "sentAt": "2026-11-24T09:15:02Z",
+        "openedAt": null,
+        "expiresAt": "2026-12-08T09:15:02Z",
+        "acceptedAt": null,
+        "withdrawnAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -220,48 +363,71 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `invitation.accepted`
 
-**An invitation was accepted.** Also when somebody who had an account already was added to a company right away.
+An invitation was accepted - or somebody who had an account already was added to a company at once.
+
+**When it fires**
+
+- The storefront invitation page: joining with an existing account, or with a new one.
+- The store inviting an existing account into a company.
+
+**When it does not fire**
+
+- Opening the link.
+- An invitation running out.
+
+**What it is good for.** Mark the onboarding done in the CRM.
+
+**Good to know.** It also comes when accepting only made a request the store still has to approve (a sales partner's supervisor invited somebody), and when joining the company failed.
 
 | | |
 |---|---|
-| Carries | [`invitation`](payload-invitation.md) - as `GET /v1/commerce/invitations/{id}` returns it |
+| Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-invitation.md) has it whole):
+**Related events**
+
+- [`member.added`](companies-and-their-people.md#member-added) - Comes before it when the person joins the company.
+- [`account_request.created`](requests-and-invitations.md#account-request-created) - Comes before it when the joining needs the store's approval.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-invitation.md) shows it whole):
 
 ```json
 {
     "event": "invitation.accepted",
-    "id": "invitation.accepted:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "invitation.accepted:905:0",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "invitation",
-    "resourceId": 42,
+    "resourceId": 905,
     "resource": {
-        "id": 42,
-        "email": "buyer@example.com",
-        "firstName": "firstName",
-        "lastName": "lastName",
-        "language": "language",
-        "kind": "kind",
-        "companyId": 42,
-        "role": "role",
-        "note": "note",
-        "status": "status",
-        "invitedById": 42,
-        "invitedByName": "invitedByName",
-        "timesSentAgain": 1,
-        "customerId": 42,
-        "existingAccount": true,
-        "sentAt": "2026-01-31T09:30:00Z",
-        "openedAt": "2026-01-31T09:30:00Z",
-        "expiresAt": "2026-01-31T09:30:00Z",
-        "acceptedAt": "2026-01-31T09:30:00Z",
-        "withdrawnAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 905,
+        "email": "robin@buyer.example.com",
+        "firstName": "Robin",
+        "lastName": "Sample",
+        "language": "en-GB",
+        "kind": "direct_customer",
+        "companyId": 58,
+        "role": "approver",
+        "note": "Robin approves the larger orders.",
+        "status": "accepted",
+        "invitedById": 311,
+        "invitedByName": "Alex Example",
+        "timesSentAgain": 0,
+        "customerId": 315,
+        "existingAccount": false,
+        "sentAt": "2026-11-24T09:15:02Z",
+        "openedAt": "2026-11-24T09:12:00Z",
+        "expiresAt": "2026-12-08T09:15:02Z",
+        "acceptedAt": "2026-11-24T09:15:02Z",
+        "withdrawnAt": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -270,48 +436,64 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `invitation.withdrawn`
 
-**An invitation was withdrawn.** Its link stopped working.
+An invitation was withdrawn; its link stopped working.
+
+**When it fires**
+
+- The back office: **Invitations**, withdraw.
+- The partner area: a supervisor withdraws one.
+- The REST API: `POST /cbx-api/v1/commerce/invitations/{id}/withdraw`; the back-office MCP.
+
+**When it does not fire**
+
+- An invitation running out by itself.
+
+**What it is good for.** Close the onboarding task.
 
 | | |
 |---|---|
-| Carries | [`invitation`](payload-invitation.md) - as `GET /v1/commerce/invitations/{id}` returns it |
+| Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-invitation.md) has it whole):
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-invitation.md) shows it whole):
 
 ```json
 {
     "event": "invitation.withdrawn",
-    "id": "invitation.withdrawn:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "invitation.withdrawn:905:0",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "invitation",
-    "resourceId": 42,
+    "resourceId": 905,
     "resource": {
-        "id": 42,
-        "email": "buyer@example.com",
-        "firstName": "firstName",
-        "lastName": "lastName",
-        "language": "language",
-        "kind": "kind",
-        "companyId": 42,
-        "role": "role",
-        "note": "note",
-        "status": "status",
-        "invitedById": 42,
-        "invitedByName": "invitedByName",
-        "timesSentAgain": 1,
-        "customerId": 42,
-        "existingAccount": true,
-        "sentAt": "2026-01-31T09:30:00Z",
-        "openedAt": "2026-01-31T09:30:00Z",
-        "expiresAt": "2026-01-31T09:30:00Z",
-        "acceptedAt": "2026-01-31T09:30:00Z",
-        "withdrawnAt": "2026-01-31T09:30:00Z",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 905,
+        "email": "robin@buyer.example.com",
+        "firstName": "Robin",
+        "lastName": "Sample",
+        "language": "en-GB",
+        "kind": "direct_customer",
+        "companyId": 58,
+        "role": "approver",
+        "note": "Robin approves the larger orders.",
+        "status": "withdrawn",
+        "invitedById": 311,
+        "invitedByName": "Alex Example",
+        "timesSentAgain": 0,
+        "customerId": null,
+        "existingAccount": false,
+        "sentAt": "2026-11-24T09:15:02Z",
+        "openedAt": null,
+        "expiresAt": "2026-12-08T09:15:02Z",
+        "acceptedAt": null,
+        "withdrawnAt": "2026-11-24T09:15:02Z",
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```

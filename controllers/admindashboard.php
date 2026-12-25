@@ -12,6 +12,8 @@ class ConfigboxControllerAdmindashboard extends KenedoController {
 	protected function getTaskGuards() {
 		return array(
 			'ignoreSetupCheck' => KenedoController::GUARD_FORM,
+			// Asks the site for its own test files and keeps the answer - nothing of the store changes, so a plain link does.
+			'checkPrivateFolders' => KenedoController::GUARD_NONE,
 		);
 	}
 
@@ -58,6 +60,19 @@ class ConfigboxControllerAdmindashboard extends KenedoController {
 		// It also answered with an empty body, which a caller cannot tell apart from a crash.
 		ConfigboxApiResponse::ok(array('dismissed' => true))->send();
 
+	}
+
+	/**
+	 * "Check again" of the dashboard's private folders item: asks the website again whether the private folders
+	 * can be opened from the web (ConfigboxPrivateFolders), then back to the dashboard.
+	 */
+	function checkPrivateFolders() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		ConfigboxPrivateFolders::getStatus(true);
+
+		KenedoPlatform::p()->redirect(KLink::getRoute('index.php?option=com_configbox&controller=admindashboard', false));
 	}
 
 	// ================================================================================================

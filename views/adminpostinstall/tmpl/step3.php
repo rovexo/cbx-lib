@@ -26,13 +26,13 @@ defined('CB_VALID_ENTRY') or die();
 	</div>
 
 	<div class="form-group">
-		<label for="taxMode"><?php echo KText::_('B2B or B2C');?></label>
+		<label for="taxMode"><?php echo KText::_('POST_INSTALL_PRICE_DISPLAY', 'How prices are shown');?></label>
 		<select id="taxMode" aria-describedby="help-taxMode">
-			<option value="b2b"><?php echo KText::_('B2B');?></option>
-			<option value="b2c"><?php echo KText::_('B2C');?></option>
+			<option value="b2b"><?php echo KText::_('POST_INSTALL_PRICES_NET', 'Show prices without VAT (business customers)');?></option>
+			<option value="b2c"><?php echo KText::_('POST_INSTALL_PRICES_GROSS', 'Show prices with VAT (consumers)');?></option>
 		</select>
 		<div class="help-block validation-placeholder"></div>
-		<span id="help-taxMode" class="help-block"><?php echo KText::_('POST_INSTALL_TAX_MODE');?></span>
+		<span id="help-taxMode" class="help-block"><?php echo KText::_('POST_INSTALL_PRICE_DISPLAY_HELP', 'This is only about how VAT is shown, not about who buys from you – the setup assistant asks that. Without VAT: prices and totals are net and the VAT is listed separately, which also suits stores in the US. With VAT: prices include VAT, and the amount of VAT is stated. Each customer group can have its own later.');?></span>
 	</div>
 
 	<a class="btn btn-primary float-end trigger-store-vat-data" data-next-step="4"><?php echo KText::_('Next');?></a>

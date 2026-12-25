@@ -1,0 +1,71 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/product-media.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a product-media list (GET /v1/product-media) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "media_type": {
+            "default": "image",
+            "description": "Kind — `image` (an uploaded picture), `video` (an uploaded video file), `youtube` (a YouTube video by id) or `embed` (an https page shown in a frame, e.g. a Vimeo player). Decides which of file, youtube_id and embed_url apply.",
+            "enum": [
+                "embed",
+                "image",
+                "video",
+                "youtube"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ordering": {
+            "description": "Position — Position in the slideshow, ascending. The product image is always shown first.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": "1",
+            "description": "Published — Whether the item is shown in the storefront slideshow and handed to agents.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — Caption shown below the slide. Optional.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 140,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "id",
+        "media_type",
+        "ordering",
+        "published",
+        "title"
+    ],
+    "title": "product-media list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-media",
+        "primaryKey": "id"
+    }
+}

@@ -277,11 +277,12 @@ class ConfigboxModelProducts extends KenedoModel {
 			'items' => array(
 				'none'=>KText::_('No Visualisation'),
 				'composite' => KText::_('Composite Image'),
+				ConfigboxVisualization::TYPE => KText::_('VISUALIZATION_TYPE_GENERATED', 'Generated image'),
 			),
 			'default' => 'none',
 			'positionForm' => 110200,
 			'apiTitle'=>'Visualisation',
-			'apiDescription'=>'Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers\' images over `visualization_base_image`, ordered by each answer\'s `visualization_stacking`.',
+			'apiDescription'=>'Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers\' images over `visualization_base_image`, ordered by each answer\'s `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections.',
 		);
 
 		$propDefs['visualization_base_image'] = array (
@@ -304,6 +305,9 @@ class ConfigboxModelProducts extends KenedoModel {
 			'apiTitle'=>'Base image',
 			'apiDescription'=>'Bottom layer of a `composite` visualisation, over which the selected answers\' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`.',
 		);
+
+		// Who makes the image of the type `generated`, and that renderer's settings
+		$propDefs += ConfigboxVisualizationRendererRegistry::getPropertyDefinitions(110400, 0.1, true);
 
 		$propDefs['visualization_end'] = array(
 			'name'=>'visualization_end',
@@ -856,6 +860,96 @@ class ConfigboxModelProducts extends KenedoModel {
 			'positionForm' => 420000,
 		);
 
+		$propDefs['tracking_start'] = array(
+			'name'=>'tracking_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('TRACKING_SETTINGS_GROUP', 'Conversion tracking'),
+			'notes'=>KText::_('TRACKING_PRODUCT_NOTES', 'How this product appears in Google Analytics, Google Ads, Meta, Pinterest and LinkedIn. These stay as they are when you change the title, so your reports keep adding up.'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>421000,
+		);
+
+		$propDefs['tracking_item_id'] = array(
+			'name'=>'tracking_item_id', 'dataType'=>'varchar(50)', 'nullable'=>true,
+			// A copy starts without one (copy())
+			'unique'=>true, 'maxLength'=>50,
+			'label'=>KText::_('TRACKING_ITEM_ID_LABEL', 'Tracking ID'),
+			'tooltip'=>KText::_('TRACKING_ITEM_ID_TOOLTIP', 'The product ID in your product feeds and reports. Use the same one in Google Merchant Center, Meta and Pinterest. Up to 50 letters, digits, dashes and underscores. Leave it empty to get one made from the title.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>422000,
+			'apiTitle'=>'Tracking ID',
+			'apiDescription'=>'`item_id` in GA4, `id` in the Google and Meta catalogues, `product_id` at Pinterest. 1-50 characters `A-Z a-z 0-9 - _`, unique. Generated from the title when empty.',
+		);
+
+		$propDefs['tracking_item_name'] = array(
+			'name'=>'tracking_item_name', 'dataType'=>'varchar(100)', 'nullable'=>true, 'maxLength'=>100,
+			'label'=>KText::_('TRACKING_ITEM_NAME_LABEL', 'Tracking name'),
+			'tooltip'=>KText::_('TRACKING_ITEM_NAME_TOOLTIP', 'The name in your reports. It does not change with the title.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>423000,
+			'apiTitle'=>'Tracking name',
+			'apiDescription'=>'`item_name` in GA4. Taken from the title once, then independent of it.',
+		);
+
+		$propDefs['tracking_group_id'] = array(
+			'name'=>'tracking_group_id', 'dataType'=>'varchar(50)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_GROUP_ID_LABEL', 'Item group ID'),
+			'tooltip'=>KText::_('TRACKING_GROUP_ID_TOOLTIP', 'Only if your product feeds list variants of this product: the ID they share. It must differ from every Tracking ID.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>424000,
+			'apiTitle'=>'Item group ID',
+			'apiDescription'=>'`item_group_id` in the Google and Meta catalogues.',
+		);
+
+		$propDefs['tracking_category'] = array(
+			'name'=>'tracking_category', 'dataType'=>'varchar(500)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_CATEGORY_LABEL', 'Category'),
+			'tooltip'=>KText::_('TRACKING_CATEGORY_TOOLTIP', 'From the broadest to the narrowest, for example Furniture > Tables > Dining tables. Up to five levels. Empty: the category of the product list it was opened from.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>425000,
+			'apiTitle'=>'Tracking category',
+			'apiDescription'=>'Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds.',
+		);
+
+		$propDefs['tracking_google_category'] = array(
+			'name'=>'tracking_google_category', 'dataType'=>'varchar(16)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_GOOGLE_CATEGORY_LABEL', 'Google product category'),
+			'tooltip'=>KText::_('TRACKING_GOOGLE_CATEGORY_TOOLTIP', 'The number from Google\'s product taxonomy, for example 6392.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>426000,
+			'apiTitle'=>'Google product category',
+			'apiDescription'=>'Numeric ID of the Google product taxonomy.',
+		);
+
+		$propDefs['tracking_linkedin_id'] = array(
+			'name'=>'tracking_linkedin_id', 'dataType'=>'varchar(32)', 'nullable'=>true,
+			'label'=>KText::_('TRACKING_LINKEDIN_ID_LABEL', 'LinkedIn conversion ID'),
+			'tooltip'=>KText::_('TRACKING_LINKEDIN_ID_TOOLTIP', 'LinkedIn has no product IDs. To measure this product on its own, create a conversion in Campaign Manager and enter its number.'),
+			'type'=>'string',
+			'required'=>0,
+			'default'=>'',
+			'positionForm'=>427000,
+			'apiTitle'=>'LinkedIn conversion ID',
+			'apiDescription'=>'ID of a LinkedIn conversion rule for this product.',
+		);
+
+		$propDefs['tracking_end'] = array(
+			'name'=>'tracking_end',
+			'type'=>'groupend',
+			'positionForm'=>429000,
+		);
+
 		$propDefs['custom_fields_start'] = array(
 			'name'=>'custom_fields_start',
 			'type'=>'groupstart',
@@ -1254,6 +1348,25 @@ class ConfigboxModelProducts extends KenedoModel {
 			'apiDescription'=>'Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation.',
 		);
 
+		// Next to the dispatch time, in "Others": whether the right of withdrawal applies to the product (ConfigboxWithdrawal)
+		$propDefs['made_to_spec'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'made_to_spec', 'nullable' => false, 'dataType' => 'tinyint unsigned',
+			'label' => KText::_('LABEL_PRODUCT_MADE_TO_SPEC_SHORT', 'Made to customer specification'),
+			'tooltip' => KText::_('TOOLTIP_PRODUCT_MADE_TO_SPEC_EFFECT', 'Yes: the checkout and the order e-mail say that this product cannot be withdrawn, and the customer area does not offer withdrawal for it. Store default: Settings › Legal texts and right of withdrawal › “Products are made to the customer’s specification”.'),
+			'type' => 'dropdown',
+			'default' => 2,
+			// The store's default first, naming what it is now
+			'choices' => array(
+				2 => sprintf(KText::_('MADE_TO_SPEC_USE_STORE_DEFAULT', 'Use the store default (%s)'), ((int) CbSettings::getInstance()->get('made_to_spec_default') === 1) ? KText::_('CBYES') : KText::_('CBNO')),
+				1 => KText::_('CBYES'),
+				0 => KText::_('CBNO'),
+			),
+			'positionForm' => 1005500,
+			'apiTitle' => 'Made to specification',
+			'apiDescription' => 'Whether the product is made to the customer\'s specification or clearly personalised, so the consumer\'s right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out.',
+		);
+
 		$propDefs['baseweight'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'platformDefaults' => array('magento2' => 0),
@@ -1287,6 +1400,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		);
 
 		$propDefs['ai_agent_advice'] = array(
+			'readNullable' => true,
 			'name' => 'ai_agent_advice',
 			'label' => KText::_('Advice for AI assistants'),
 			// 'string', not 'text' - Kenedo has no text/textarea property type (see
@@ -1314,6 +1428,108 @@ class ConfigboxModelProducts extends KenedoModel {
 			'name' => 'ai_advice_end',
 			'type' => 'groupend',
 			'positionForm' => 1320000,
+		);
+
+		// How the product's configuration code is made (ConfigboxConfigurationCodes) - part of every licence, so not in
+		// the materials group. The order matters: the settings property reads the generator chosen before it.
+		$propDefs['configuration_code_start'] = array(
+			'name' => 'configuration_code_start',
+			'type' => 'groupstart',
+			'title' => KText::_('CONFIGURATION_CODE_GROUP', 'Configuration code'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 1350000,
+		);
+
+		$propDefs['configuration_code_generator'] = array(
+			'name' => 'configuration_code_generator', 'dataType' => 'varchar(64)',
+			'label' => KText::_('CONFIGURATION_CODE_GENERATOR', 'How is the code made?'),
+			'tooltip' => KText::_('CONFIGURATION_CODE_GENERATOR_HINT', 'The configuration code names one configuration of the product, for example WB-1400-ST40-BE. It goes with the item into the cart, onto quotes, orders and their PDFs, into the materials list and to your ERP. Codes on existing quotes and orders stay as they are.'),
+			'type' => 'dropdown',
+			'choices' => ConfigboxConfigurationCodeGeneratorRegistry::getChoices(),
+			'searchable' => (count(ConfigboxConfigurationCodeGeneratorRegistry::getChoices()) > 10),
+			// A store adds its own (configuration_code_generators/<key>.php): not a closed set in the committed schemas
+			'choicesAreSiteData' => true,
+			'default' => ConfigboxConfigurationCodeGeneratorRegistry::NONE,
+			'required' => 0,
+			'positionForm' => 1351000,
+			'apiTitle' => 'Configuration code generator',
+			'apiDescription' => 'What makes the product\'s configuration code: `none`, `pattern` (from `configuration_code_pattern`), `automatic` (the product\'s SKU and the chosen answers\' SKUs, joined by `csetting_automatic_separator`) or the key of a generator this store added in its customization folder. Its settings are written as fields `csetting_<generator>_<setting>`. Giving a product without a generator its first pattern sets `pattern`.',
+		);
+
+		$propDefs['configuration_code_none_note'] = array(
+			'name' => 'configuration_code_none_note',
+			'type' => 'note',
+			'noteText' => hsc(KText::_('CONFIGURATION_CODE_NONE_NOTE', 'Carts, quotes and orders show no code for this product.')),
+			'appliesWhen' => array('configuration_code_generator' => array(ConfigboxConfigurationCodeGeneratorRegistry::NONE)),
+			'positionForm' => 1352000,
+		);
+
+		$propDefs['configuration_code_pattern'] = array(
+			'name' => 'configuration_code_pattern', 'dataType' => 'varchar(255)',
+			'label' => KText::_('CONFIGURATION_CODE_PATTERN', 'Pattern'),
+			'tooltip' => KText::_('CONFIGURATION_CODE_PATTERN_HINT', 'Fixed text with placeholders, each a question\'s internal name in braces. A placeholder is replaced by the SKU of the chosen answer, or by what the customer entered.'),
+			'type' => 'string',
+			'default' => '',
+			'required' => 0,
+			'appliesWhen' => array('configuration_code_generator' => array('pattern')),
+			'positionForm' => 1353000,
+			'apiTitle' => 'Configuration code pattern',
+			'apiDescription' => 'For the generator `pattern`: a text with placeholders in braces naming the product\'s questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers\' SKUs (or the typed value) into a readable configuration code.',
+		);
+
+		// The chosen generator's settings as real form rows; `configuration_code_settings` is the blob's one writer.
+		$position = 1354000;
+		foreach (ConfigboxConfigurationCodeGeneratorRegistry::getGenerators() as $generatorKey => $generator) {
+			foreach ($generator->getConfigFields() as $field) {
+				$showWhen = array();
+				foreach (isset($field['showWhen']) ? (array) $field['showWhen'] : array() as $name => $values) {
+					$showWhen['csetting_'.$generatorKey.'_'.$name] = (array) $values;
+				}
+				$propDefs['csetting_'.$generatorKey.'_'.$field['name']] = array(
+					'name' => 'csetting_'.$generatorKey.'_'.$field['name'],
+					'type' => 'providersetting',
+					'settingsRegistry' => 'codegenerators',
+					'label' => $field['label'] ?? '',
+					'hideAdminLabel' => (($field['label'] ?? '') === '') ? 1 : 0,
+					'required' => !empty($field['required']) ? 1 : 0,
+					'tooltip' => $field['tooltip'] ?? null,
+					'settingType' => $field['type'],
+					'settingName' => $field['name'],
+					'providerKey' => $generatorKey,
+					'choices' => $field['choices'] ?? array(),
+					'default' => $field['default'] ?? '',
+					'helpText' => $field['helpText'] ?? '',
+					'appliesWhen' => array('configuration_code_generator' => array($generatorKey)) + $showWhen,
+					'positionForm' => $position++,
+				);
+			}
+		}
+
+		$propDefs['configuration_code_settings'] = array(
+			'name' => 'configuration_code_settings', 'nullable' => true, 'dataType' => 'mediumtext',
+			'label' => KText::_('CONFIGURATION_CODE_SETTINGS', 'Settings of the configuration code'),
+			'type' => 'codegeneratorsettings',
+			'settingsRegistry' => 'codegenerators',
+			'positionForm' => 1365000,
+			// May hold a generator's credentials. Accepted on writes, never returned by any API read.
+			'apiSensitive' => true,
+			'apiTitle' => 'Configuration code settings',
+			'apiDescription' => 'The settings of the chosen generator. Write-only: post them as `csetting_<generator>_<setting>` instead of this.',
+		);
+
+		$propDefs['configuration_code_example'] = array(
+			'name' => 'configuration_code_example',
+			'label' => KText::_('CONFIGURATION_CODE_EXAMPLE', 'Example, with the default answers'),
+			'type' => 'codeexample',
+			'appliesWhen' => array('configuration_code_generator' => array_map('strval', array_keys(ConfigboxConfigurationCodeGeneratorRegistry::getGenerators()))),
+			'positionForm' => 1366000,
+		);
+
+		$propDefs['configuration_code_end'] = array(
+			'name' => 'configuration_code_end',
+			'type' => 'groupend',
+			'positionForm' => 1370000,
 		);
 
 		// The materials list - its own group in a free range, for the reason given above.
@@ -1357,18 +1573,6 @@ class ConfigboxModelProducts extends KenedoModel {
 			'positionForm' => 1402000,
 			'apiTitle' => 'Materials list revision',
 			'apiDescription' => 'Read-only. Incremented by every change to the product\'s rows, groups or references; frozen onto order lines.',
-		);
-
-		$propDefs['configuration_code_pattern'] = array(
-			'name' => 'configuration_code_pattern', 'dataType' => 'varchar(255)',
-			'label' => KText::_('Configuration code'),
-			'tooltip' => KText::_('Optional. A readable code for every order line of this product, built from the chosen answers - WB-, then frame in braces, a dash, then width in braces. A placeholder is a question\'s internal name in braces and is replaced by the chosen answer\'s SKU, or by what the customer typed. The code travels as an attribute of every materials line - it is never a key.'),
-			'type' => 'string',
-			'default' => '',
-			'required' => 0,
-			'positionForm' => 1403000,
-			'apiTitle' => 'Configuration code pattern',
-			'apiDescription' => 'A pattern with placeholders in braces naming the product\'s questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers\' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line.',
 		);
 
 		$propDefs['materials_groups'] = array(
@@ -1423,7 +1627,7 @@ class ConfigboxModelProducts extends KenedoModel {
 		// definitions stay - the API, the schemas and the generated types keep them - and so does
 		// every product's list, back unchanged when the add-on returns.
 		if (!ConfigboxBomHelper::isAvailable()) {
-			foreach (array('materials_start', 'bom_status', 'bom_revision', 'configuration_code_pattern', 'materials_groups', 'materials_rows', 'materials_references', 'materials_end') as $materialsProp) {
+			foreach (array('materials_start', 'bom_status', 'bom_revision', 'materials_groups', 'materials_rows', 'materials_references', 'materials_end') as $materialsProp) {
 				$propDefs[$materialsProp]['invisible'] = true;
 			}
 		}
@@ -1615,7 +1819,7 @@ class ConfigboxModelProducts extends KenedoModel {
 
 		// An identifier left empty is no identifier: NULL, as the column had it before the form was
 		// saved - not an empty string, which a save without changes would otherwise turn it into.
-		foreach (array('gtin', 'mpn', 'brand', 'eclass_code', 'unspsc_code', 'order_unit') as $identifier) {
+		foreach (array('gtin', 'mpn', 'brand', 'eclass_code', 'unspsc_code', 'order_unit', 'tracking_item_id', 'tracking_item_name', 'tracking_group_id', 'tracking_category', 'tracking_google_category', 'tracking_linkedin_id') as $identifier) {
 			if (property_exists($data, $identifier) && trim((string) $data->$identifier) === '') {
 				$data->$identifier = null;
 			}
@@ -1642,30 +1846,19 @@ class ConfigboxModelProducts extends KenedoModel {
 			$data->bom_revision = ConfigboxBomChangesHelper::getRevision($data->id);
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `bom_status`, `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = ".intval($data->id));
-			$before = $db->loadAssoc() ?: array('bom_status' => '', 'configuration_code_pattern' => '');
+			$db->setQuery("SELECT * FROM `#__configbox_products` WHERE `id` = ".intval($data->id));
+			$before = $db->loadAssoc() ?: array('bom_status' => '');
 			$this->bomStatusBeforeStore[(int) $data->id] = (string) $before['bom_status'];
-			$this->codePatternBeforeStore[(int) $data->id] = (string) $before['configuration_code_pattern'];
+			$this->codeSetupBeforeStore[(int) $data->id] = $this->getCodeSetup((object) $before);
 
 		}
 
-		if (property_exists($data, 'configuration_code_pattern')) {
+		if (property_exists($data, 'configuration_code_generator')) {
+			$this->prepareConfigurationCode($data);
+		}
 
-			$data->configuration_code_pattern = trim((string) $data->configuration_code_pattern);
-
-			if ($data->configuration_code_pattern !== '') {
-
-				$productId = (int) $data->id;
-				$questions = $productId ? ConfigboxBomHelper::questionsByInternalName($productId) : array();
-
-				foreach (ConfigboxBomHelper::placeholdersOfPattern($data->configuration_code_pattern) as $placeholder) {
-					if (!isset($questions[$placeholder])) {
-						throw $this->refuse('configuration_code_pattern', KText::sprintf('The pattern names %s, which is no question of the product. Use the question\'s internal name.', '{'.$placeholder.'}'));
-					}
-				}
-
-			}
-
+		if (property_exists($data, 'visualization_renderer')) {
+			$this->prepareVisualization($data);
 		}
 
 		if (property_exists($data, 'bom_status') && !in_array($data->bom_status, array('draft', 'active'), true)) {
@@ -1676,16 +1869,109 @@ class ConfigboxModelProducts extends KenedoModel {
 	}
 
 	/**
+	 * Refuses settings of the product's own image renderer it cannot work with.
+	 *
+	 * @param object $data
+	 * @throws KenedoValidationException
+	 */
+	protected function prepareVisualization($data) {
+
+		// The field is emptied when another visualization type hides it
+		if (trim((string) $data->visualization_renderer) === '') {
+			$data->visualization_renderer = ConfigboxVisualization::STORE;
+		}
+
+		if (!ConfigboxVisualization::isGenerated($data) || $data->visualization_renderer === ConfigboxVisualization::STORE) {
+			return;
+		}
+
+		$problem = ConfigboxVisualization::getSetupProblem($data->visualization_renderer, (string) ($data->visualization_settings ?? ''));
+
+		if ($problem !== '') {
+			throw $this->refuse('visualization_renderer', $problem);
+		}
+	}
+
+	/**
+	 * Checks how the product's configuration code is made: the pattern's placeholders, and the generator's own word on
+	 * its settings.
+	 *
+	 * @param object $data
+	 * @throws KenedoValidationException
+	 */
+	protected function prepareConfigurationCode($data) {
+
+		$none = ConfigboxConfigurationCodeGeneratorRegistry::NONE;
+		$data->configuration_code_pattern = isset($data->configuration_code_pattern) ? trim((string) $data->configuration_code_pattern) : '';
+
+		if (trim((string) $data->configuration_code_generator) === '') {
+			$data->configuration_code_generator = $none;
+		}
+
+		// The first pattern of a product without a generator turns the pattern on. Until 3.8.660 the pattern alone was
+		// the switch: imports and API clients that write only the pattern keep working.
+		if ($data->configuration_code_generator === $none && $data->configuration_code_pattern !== '') {
+
+			$before = '';
+
+			if (!$this->isInsert($data)) {
+				$db = KenedoPlatform::getDb();
+				$db->setPreparedQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $data->id));
+				$before = trim((string) $db->loadResult());
+			}
+
+			if ($before === '') {
+				$data->configuration_code_generator = 'pattern';
+			}
+		}
+
+		if ($data->configuration_code_generator === 'pattern' && $data->configuration_code_pattern !== '') {
+
+			$questions = !empty($data->id) ? ConfigboxBomHelper::questionsByInternalName((int) $data->id) : array();
+
+			foreach (ConfigboxBomHelper::placeholdersOfPattern($data->configuration_code_pattern) as $placeholder) {
+				if (!isset($questions[$placeholder])) {
+					throw $this->refuse('configuration_code_pattern', KText::sprintf('The pattern names %s, which is no question of the product. Use the question\'s internal name.', '{'.$placeholder.'}'));
+				}
+			}
+		}
+
+		$generator = ConfigboxConfigurationCodeGeneratorRegistry::getGenerator($data->configuration_code_generator);
+
+		if ($generator) {
+
+			$problem = $generator->getConfigurationProblem(ConfigboxProviderSettings::readBlob(isset($data->configuration_code_settings) ? (string) $data->configuration_code_settings : ''), $data);
+
+			if ($problem !== '') {
+				throw $this->refuse(($data->configuration_code_generator === 'pattern') ? 'configuration_code_pattern' : 'configuration_code_generator', $problem);
+			}
+		}
+	}
+
+	/**
+	 * @param object $product
+	 * @return string[] What decides the product's codes, for the change log and the reference configurations
+	 */
+	protected function getCodeSetup($product) {
+		return array(
+			'configuration_code_generator' => ConfigboxConfigurationCodes::getGeneratorKey($product),
+			'configuration_code_pattern'   => isset($product->configuration_code_pattern) ? (string) $product->configuration_code_pattern : '',
+		);
+	}
+
+	/**
 	 * @var string[] bom_status per product id as it was before the save in flight, for the log
 	 */
 	protected $bomStatusBeforeStore = array();
 
 	/**
-	 * @var string[] configuration_code_pattern per product id before the save in flight
+	 * @var array[] getCodeSetup() per product id before the save in flight
 	 */
-	protected $codePatternBeforeStore = array();
+	protected $codeSetupBeforeStore = array();
 
 	function afterStore($id, $wasInsert) {
+
+		ConfigboxTrackingIdentifiers::fillEmpty('product', (int) $id);
 
 		if (!$wasInsert && isset($this->bomStatusBeforeStore[(int) $id])) {
 
@@ -1703,17 +1989,27 @@ class ConfigboxModelProducts extends KenedoModel {
 
 		}
 
-		if (!$wasInsert && isset($this->codePatternBeforeStore[(int) $id])) {
+		if (!$wasInsert && isset($this->codeSetupBeforeStore[(int) $id])) {
 
-			$before = $this->codePatternBeforeStore[(int) $id];
-			unset($this->codePatternBeforeStore[(int) $id]);
+			$before = $this->codeSetupBeforeStore[(int) $id];
+			unset($this->codeSetupBeforeStore[(int) $id]);
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = ".intval($id));
-			$after = (string) $db->loadResult();
+			$db->setQuery("SELECT * FROM `#__configbox_products` WHERE `id` = ".intval($id));
+			$after = $this->getCodeSetup($db->loadObject());
 
 			if ($before !== $after) {
-				ConfigboxBomChangesHelper::recordProductChange($id, KText::sprintf('Configuration code pattern set to %s', ($after !== '') ? $after : KText::_('no pattern')), array('configuration_code_pattern' => $before), array('configuration_code_pattern' => $after));
+
+				if ($after['configuration_code_generator'] === 'pattern') {
+					$summary = KText::sprintf('Configuration code pattern set to %s', $after['configuration_code_pattern']);
+				}
+				else {
+					$choices = ConfigboxConfigurationCodeGeneratorRegistry::getChoices();
+					$key = $after['configuration_code_generator'];
+					$summary = sprintf(KText::_('CONFIGURATION_CODE_LOG_GENERATOR', 'Configuration code set to %s'), isset($choices[$key]) ? $choices[$key] : $key);
+				}
+
+				ConfigboxBomChangesHelper::recordProductChange($id, $summary, $before, $after);
 				ConfigboxBomHelper::runReferencesAfterChange((int) $id);
 			}
 
@@ -1741,6 +2037,20 @@ class ConfigboxModelProducts extends KenedoModel {
 
 		if ($response === false) {
 			return false;
+		}
+
+		$failure = null;
+		foreach (ConfigboxTrackingIdentifiers::getIssues($data) as $field => $message) {
+			$issue = $this->refuse($field, $message);
+			if ($failure === null) {
+				$failure = $issue;
+			}
+			else {
+				$failure->absorb($issue);
+			}
+		}
+		if ($failure !== null) {
+			throw $failure;
 		}
 
 		// Fill the URL segment (label)
@@ -1812,6 +2122,13 @@ class ConfigboxModelProducts extends KenedoModel {
 	 * @throws Exception with code KenedoProperty::ERROR_COPY_NOT_POSSIBLE if the record cannot be copied at all
 	 */
 	function copy($data) {
+		// A product copy gets calculations of its own. The map of calculations already copied lives for
+		// the request: left over from the product before, it handed this copy the earlier copy's
+		// calculations (several products copied in one go).
+		ConfigboxModelCalculations::$alreadyCopiedCalculations = array();
+		// A copy is another product: it gets a Tracking ID and name from its own title when it is first saved
+		$data = clone $data;
+		$data->tracking_item_id = $data->tracking_item_name = null;
 		$id = parent::copy($data);
 		$copyIds = self::$copyIds;
 		$this->copyRulesAndCalculations($id, $copyIds);

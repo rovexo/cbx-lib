@@ -244,10 +244,9 @@ A field's own `data-msg-required` overrides the form's text, so "Please enter th
 of the person you are inviting" can say more than "Please fill in this field".
 
 A form whose buttons need different fields sets `required` per button before the check runs - from
-the button's `click`, which comes before the form's `submit`. The Account requests cards do that
-(`configbox/accountRequests`: "Create company and approve" needs the name, "Approve" the chosen
-company, "Decline" nothing); their refusals are posted, so the controller keeps the field issues in
-the session for the card they came from and the template marks the field on the next render.
+the button's `click`, which comes before the form's `submit`. The rows of Account requests and Approvals
+do that (`configbox/requestRows`: another company needs one chosen, returning or declining a quote needs
+the message); a refusal comes back as JSON and is marked at its field in the open row.
 The AI agent limits form (`views/agentaccess`) does the same per connection.
 
 ## 4. Status

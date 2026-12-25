@@ -29,7 +29,7 @@ model is simple and worth internalizing before filling forms:
 1. Open **Settings** in the CBX menu and click the heading **Shipping**. The section holds three
    lists, one below the other; an entry opens in a dialog over Settings:
 
-   ![The Shipping section of Settings with its three lists](./img/shipping-methods.jpeg)
+   ![The Shipping section of Settings with its three lists](./img/shipping-methods.webp)
 
 2. **Shippers** — **Add** your carriers ("DHL", "UPS"). These are labels that group methods;
    beyond the **Title** and **Active** there is nothing to configure.
@@ -37,7 +37,7 @@ model is simple and worth internalizing before filling forms:
    can also be assigned to zones from its own form.)
 4. **Shipping Methods** — one entry per offer the customer can pick:
 
-   ![The shipping method form](./img/shipping-method-edit.jpeg)
+   ![The shipping method form](./img/shipping-method-edit.webp)
 
    - **Title** per language — what checkout shows.
    - **Shipper** and **Zone** — who carries it, where it applies.

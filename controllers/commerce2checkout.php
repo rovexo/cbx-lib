@@ -67,7 +67,13 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		// webhook yet): asked for now, and the customer goes to the order it became
 		if ($this->redirectToPaidOrder($ctx)) { return; }
 
-		$this->getDefaultView()->display();
+		if ($this->refuseCheckoutIssues($ctx)) { return; }
+
+		$view = $this->getDefaultView();
+		$view->display();
+
+		// The assistant, where the store lets it help here
+		echo ConfigboxChatAdvisorHelper::getPanelHtml('checkout', $view);
 	}
 
 	/**
@@ -138,8 +144,41 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return false;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($blocker);
+		// Sent away by placing the order: the quote request puts a visitor's details back
+		if ($this->isPost()) {
+			ConfigboxGuestAccount::keepEntries();
+		}
+
+		KenedoPlatform::p()->sendSystemMessage($blocker, 'warning');
 		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getExitLink($cartId, ConfigboxStepAddresses::WAY_QUOTE), false));
+		$this->redirect();
+		return true;
+	}
+
+	/**
+	 * A cart with a selection that cannot be ordered any more (ConfigboxCheckoutIssues: a date that is outside its
+	 * limits by now) goes back to the cart page, which names it and leads to the question. A refused placeOrder keeps
+	 * what was typed - the addresses, the method - for the checkout the customer comes back to. Asked after
+	 * redirectToPaidOrder(): a cart that is paid already is an order. A quote's checkout is not asked.
+	 *
+	 * @param object $ctx guard()'s
+	 * @return bool true when refused (the caller returns)
+	 */
+	protected function refuseCheckoutIssues($ctx) {
+
+		$issues = $ctx->quoteId ? array() : ConfigboxCheckoutIssues::getForCart($ctx->cartId);
+
+		if (count($issues) === 0) {
+			return false;
+		}
+
+		// Sent away by placing the order: what was typed is there again when they come back to the checkout
+		if ($this->isPost()) {
+			ConfigboxGuestAccount::keepEntries(true);
+		}
+
+		KenedoPlatform::p()->sendSystemMessage(ConfigboxCheckoutIssues::getSentence($issues), 'error');
+		$this->setRedirect(ConfigboxConfiguratorApiHelper::getCartUrl($ctx->cartId));
 		$this->redirect();
 		return true;
 	}
@@ -182,7 +221,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			$partyId = $isGuest ? 0 : ConfigboxCommerce2Party::resolveOrCreateCurrentParty();
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
@@ -197,7 +236,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$cartId = KRequest::getInt('cart_id');
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 		if (!$cartId || $cartModel->cartBelongsToUser($cartId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CART_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_CART_NOT_YOURS'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
@@ -241,7 +280,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$quote = KenedoModel::getModel('ConfigboxModelQuote')->getQuoteForParty((int) $quoteId, (int) $partyId);
 
 		if (!$quote) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return false;
@@ -263,7 +302,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		}
 
 		if ($blocker !== '') {
-			KenedoPlatform::p()->sendSystemMessage($blocker);
+			KenedoPlatform::p()->sendSystemMessage($blocker, 'error');
 			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', (int) $quoteId), false));
 			$this->redirect();
 			return false;
@@ -296,12 +335,14 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return;
 		}
 
+		if ($this->refuseCheckoutIssues($ctx)) { return; }
+
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 
 		// 1. Empty-cart re-check (a cart emptied in another tab mid-checkout must not produce an empty order).
 		$cart = $cartModel->getCartDetails($ctx->cartId);
 		if (!$cart || empty($cart->positions)) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_CART_EMPTY'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_CART_EMPTY'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return;
@@ -313,22 +354,31 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			list($billing, $shipping) = self::getAddressChoice($ctx->partyId);
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
 		if (!$billing) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_BILLING_REQUIRED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_BILLING_REQUIRED'), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
 		foreach (array($billing, $shipping) as $address) {
 			$addressIssues = is_array($address) ? self::getNewAddressIssues($address) : self::getSavedAddressIssues((int) $address);
 			if ($addressIssues) {
-				KenedoPlatform::p()->sendSystemMessage(self::getNewAddressRefusal($addressIssues));
+				KenedoPlatform::p()->sendSystemMessage(self::getNewAddressRefusal($addressIssues), 'error');
 				$this->redirectToCheckout($ctx->cartId);
 				return;
 			}
+		}
+
+		// "I'm buying as" (ConfigboxBuyerType): required where it is asked; "a company" needs its name
+		$buyer = ConfigboxBuyerType::resolve($ctx->isGuest ? 0 : (int) $ctx->partyId, ConfigboxBuyerType::getPosted(), 'checkout');
+		$buyerIssues = ConfigboxBuyerType::getIssues($buyer);
+		if ($buyerIssues) {
+			KenedoPlatform::p()->sendSystemMessage(implode(' ', array_column($buyerIssues, 'message')), 'error');
+			$this->redirectToCheckout($ctx->cartId);
+			return;
 		}
 
 		// The order's e-mails need an address: an account without one gave it in the field, a visitor with their details
@@ -336,7 +386,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			$guestDetails = ConfigboxGuestAccount::getPosted();
 			$guestIssues = ConfigboxGuestAccount::getIssues($guestDetails);
 			if ($guestIssues) {
-				KenedoPlatform::p()->sendSystemMessage(implode(' ', array_column($guestIssues, 'message')));
+				KenedoPlatform::p()->sendSystemMessage(implode(' ', array_column($guestIssues, 'message')), 'error');
 				$this->redirectToCheckout($ctx->cartId);
 				return;
 			}
@@ -353,7 +403,14 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$providerModel = KenedoModel::getModel('ConfigboxModelPaymentProvider');
 		$providerRow = $onAccount ? null : $providerModel->getEnabledProvider(KRequest::getInt('payment_provider_id'));
 		if (!$providerRow && !$onAccount) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'), 'error');
+			$this->redirectToCheckout($ctx->cartId);
+			return;
+		}
+
+		// 4'. The store's texts accepted (the box in the review, where the store asks for it - never trusted to the page)
+		if (ConfigboxLegalAcceptance::isMissingInRequest()) {
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxLegalAcceptance::getRefusal(), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
@@ -364,31 +421,46 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 				$ctx->partyId = ConfigboxGuestAccount::create($guestDetails, ConfigboxGuestAccount::PURPOSE_ORDER);
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 				$this->redirectToCheckout($ctx->cartId);
 				return;
 			}
 			catch (Exception $e) {
 				KLog::log('The account of a visitor at the checkout failed: '.$e->getMessage(), 'error');
-				KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_GUEST_ACCOUNT_FAILED', 'Your details could not be saved just now. Please try again in a moment.'));
+				KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_GUEST_ACCOUNT_FAILED', 'Your details could not be saved just now. Please try again in a moment.'), 'error');
 				$this->redirectToCheckout($ctx->cartId);
 				return;
 			}
 		}
 
-		// 4b. A new address goes into the buyer's address book (one row where it is both billing and delivery)
+		// 4b. "I'm buying as" is kept on the customer now, before the order is placed: it is their latest answer and
+		//     starts their next checkout and quote request even if this order does not go through (the payment fails,
+		//     a step below refuses). The order freezes its own copy ($spec->buyer). A store's observer may refuse it
+		//     (onConfigboxBuyerTypeBeforeStore) - with its own message, not the address's.
+		try {
+			ConfigboxBuyerType::storeForParty((int) $ctx->partyId, $buyer, 'checkout');
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxBuyerType::getRefusalMessage($e), 'error');
+			$this->redirectToCheckout($ctx->cartId);
+			return;
+		}
+
+		// 4c. A new address goes into the buyer's address book (one row where it is both billing and delivery)
 		try {
 			$billingId = self::storeNewAddress($billing, $ctx->partyId);
 			$shippingId = ($shipping === $billing) ? $billingId : self::storeNewAddress($shipping, $ctx->partyId);
+			// A company's name and VAT ID go onto the billing address
+			ConfigboxBuyerType::copyToAddress((int) $billingId, $buyer);
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_NEW_ADDRESS_INCOMPLETE', 'Please enter the new address in full: street and number, postal code, city and country.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_NEW_ADDRESS_INCOMPLETE', 'Please enter the new address in full: street and number, postal code, city and country.'), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 checkout could not store a new address: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED'), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
@@ -407,6 +479,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$spec->shippingAddressId = (int) $shippingId;
 		$spec->createdByPartyId = $ctx->partyId;
 		$spec->source = 'native';
+		// Who buys, frozen on the order (ConfigboxBuyerType) - a store's observer below can change it
+		$spec->buyer = $buyer;
+		$spec->buyerSource = $buyer->fixed ? $buyer->source : 'checkout';
 
 		$paysOnline = !$onAccount && ConfigboxCommerce2Provisional::paysOnline($providerRow);
 
@@ -424,20 +499,22 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return;
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
-			// Not a refusal: the order waits as a quote, and the approvers know. Payment follows the approval.
+			// Not a refusal: the order waits as a quote, and the approvers know. Payment follows the approval. What was
+			// accepted goes with the quote, and on to the order it becomes (ConfigboxLegalAcceptance::copyToOrder()).
+			$this->recordAcceptance('quote', (int) $e->quoteId, $ctx->partyId, $this->getCartMadeToSpec($cart));
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'notice');
 			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $e->quoteId), false));
 			$this->redirect();
 			return;
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 checkout freeze failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_FREEZE_FAILED'), 'error');
 			$this->redirectToCheckout($ctx->cartId);
 			return;
 		}
@@ -447,7 +524,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$db->setQuery("SELECT * FROM `#__cbx_order` WHERE `id` = ".(int) $orderId);
 		$order = $db->loadObject();
 
+		ConfigboxTracking::rememberVisitor('order', (int) $orderId);
 		ConfigboxBuyingOptions::recordOnAccount((int) $orderId, $onAccount);
+		$this->recordAcceptance('order', (int) $orderId, $ctx->partyId, $this->getCartMadeToSpec($cart));
 
 		if (!$paysOnline) {
 			ConfigboxCommerce2Provisional::withdrawOthers((int) $orderId, $ctx->cartId, $ctx->partyId);
@@ -499,7 +578,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
 			KenedoPlatform::p()->sendSystemMessage($email === ''
 				? KText::_('COMMERCE2_FIELD_EMAIL_MISSING', 'Enter your e-mail address.')
-				: KText::_('COMMERCE2_FIELD_EMAIL_INVALID', 'Enter a valid e-mail address, like name@example.com.'));
+				: KText::_('COMMERCE2_FIELD_EMAIL_INVALID', 'Enter a valid e-mail address, like name@example.com.'), 'error');
 			return false;
 		}
 
@@ -517,19 +596,19 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			list($billing, $shipping) = self::getAddressChoice($ctx->partyId, (int) $quote->customer_party_id);
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
 		if (!$billing) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_BILLING_REQUIRED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_BILLING_REQUIRED'), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
 		foreach (array($billing, $shipping) as $address) {
 			$addressIssues = is_array($address) ? self::getNewAddressIssues($address) : self::getSavedAddressIssues((int) $address);
 			if ($addressIssues) {
-				KenedoPlatform::p()->sendSystemMessage(self::getNewAddressRefusal($addressIssues));
+				KenedoPlatform::p()->sendSystemMessage(self::getNewAddressRefusal($addressIssues), 'error');
 				$this->redirectToQuoteCheckout($ctx->quoteId);
 				return;
 			}
@@ -540,10 +619,16 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return;
 		}
 
+		if (ConfigboxLegalAcceptance::isMissingInRequest()) {
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxLegalAcceptance::getRefusal(), 'error');
+			$this->redirectToQuoteCheckout($ctx->quoteId);
+			return;
+		}
+
 		$onAccount = ConfigboxBuyingOptions::ordersOnAccount($ctx->partyId, null);
 		$providerRow = $onAccount ? null : KenedoModel::getModel('ConfigboxModelPaymentProvider')->getEnabledProvider(KRequest::getInt('payment_provider_id'));
 		if (!$providerRow && !$onAccount) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
@@ -555,7 +640,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$namesAddress = Commerce2QuoteService::namesAddress($quote);
 		$treatment = Commerce2QuoteService::treatmentForAddresses($quote, $billing, $shipping);
 		if ($namesAddress && Commerce2FreezeService::needsRetax('quote', $ctx->quoteId, $treatment) && !Commerce2QuoteService::isQuotedAddress($quote, $billing, $shipping)) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_CHECKOUT_TAXED_DIFFERENTLY', 'This address is taxed differently from the quote, so its prices would change. Choose another address, or copy the quote into a new quote.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_CHECKOUT_TAXED_DIFFERENTLY', 'This address is taxed differently from the quote, so its prices would change. Choose another address, or copy the quote into a new quote.'), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
@@ -566,7 +651,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 quote checkout could not store a new address: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_NEW_ADDRESS_INCOMPLETE', 'Please enter the new address in full: street and number, postal code, city and country.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_CHECKOUT_NEW_ADDRESS_INCOMPLETE', 'Please enter the new address in full: street and number, postal code, city and country.'), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
@@ -600,27 +685,28 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			return;
 		}
 		catch (ConfigboxCommerce2ApprovalRequired $e) {
+			$this->recordAcceptance('quote', (int) $ctx->quoteId, $ctx->partyId, $this->getQuoteMadeToSpec($ctx->quoteId));
 			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'notice');
 			$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('quote', $ctx->quoteId), false));
 			$this->redirect();
 			return;
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
 		catch (Exception $e) {
 			KLog::log('Commerce 2 quote checkout failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ACCEPT_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ACCEPT_FAILED'), 'error');
 			$this->redirectToQuoteCheckout($ctx->quoteId);
 			return;
 		}
 
 		$orderId = (int) $orderId;
 
-		// The addresses chosen here are the order's; the quote keeps its own
-		self::applyAddresses($orderId, (int) $billingId, (int) ($shippingId ?: $billingId));
+		// The addresses chosen here are the order's; the quote keeps its own. Who buys is the quote's (no switch at acceptance)
+		self::applyAddresses($orderId, (int) $billingId, (int) ($shippingId ?: $billingId), ConfigboxBuyerType::forQuote($quote));
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT * FROM `#__cbx_order` WHERE `id` = ".$orderId);
@@ -633,7 +719,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			$order = $db->loadObject();
 		}
 
+		ConfigboxTracking::rememberVisitor('order', $orderId);
 		ConfigboxBuyingOptions::recordOnAccount($orderId, $onAccount);
+		$this->recordAcceptance('order', $orderId, $ctx->partyId, $this->getQuoteMadeToSpec($ctx->quoteId));
 
 		// Made already (on account, a method that does not pay online, or an approver's own acceptance)
 		if (!ConfigboxCommerce2Provisional::isProvisional($order)) {
@@ -652,22 +740,75 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 	}
 
 	/**
+	 * What the customer accepted with this order (ConfigboxLegalAcceptance): the box ticked (where the store asks for
+	 * it) and the version of the texts, and the products the review said are made to their specification. A failure
+	 * here is logged, never in the customer's way - the order is placed.
+	 *
+	 * @param string $docType order | quote (an order that waits for an approval)
+	 * @param int    $docId
+	 * @param int    $partyId
+	 * @param int[]  $madeToSpecProductIds
+	 */
+	protected function recordAcceptance($docType, $docId, $partyId, array $madeToSpecProductIds) {
+		try {
+			// The review told consumers only about products made to their specification (a business has no right of withdrawal)
+			if ($docType === 'order' && $madeToSpecProductIds) {
+				$order = ConfigboxCommerce2OrderMail::getOrder((int) $docId);
+				if ($order && !ConfigboxWithdrawal::isConsumerOrder($order)) {
+					$madeToSpecProductIds = array();
+				}
+			}
+			ConfigboxLegalAcceptance::record($docType, (int) $docId, (int) $partyId, ConfigboxLegalAcceptance::CHANNEL_STOREFRONT,
+				ConfigboxLegalAcceptance::isAcceptedInRequest(), $madeToSpecProductIds);
+		}
+		catch (Exception $e) {
+			KLog::log('The acceptance of the legal texts for '.$docType.' '.(int) $docId.' could not be recorded: '.$e->getMessage(), 'error');
+		}
+	}
+
+	/**
+	 * @param object $cart ConfigboxModelCart::getCartDetails()
+	 * @return int[] Its products made to the customer's specification - those the review named
+	 */
+	protected function getCartMadeToSpec($cart) {
+		$productIds = array();
+		foreach ((array) $cart->positions as $position) {
+			$productIds[] = (int) $position->prod_id;
+		}
+		return ConfigboxWithdrawal::filterMadeToSpec($productIds);
+	}
+
+	/**
+	 * @param int $quoteId
+	 * @return int[] The quote's products made to the customer's specification
+	 */
+	protected function getQuoteMadeToSpec($quoteId) {
+		$productIds = array();
+		foreach (KenedoModel::getModel('ConfigboxModelQuote')->getQuoteLines((int) $quoteId) as $line) {
+			$productIds[] = (int) $line->product_id;
+		}
+		return ConfigboxWithdrawal::filterMadeToSpec($productIds);
+	}
+
+	/**
 	 * The addresses chosen in a quote's checkout, on the order made from it (ids and snapshots). The quote's tax
 	 * holds for them (placeQuoteOrder() checked it).
 	 *
-	 * @param int $orderId
-	 * @param int $billingId
-	 * @param int $shippingId
+	 * @param int         $orderId
+	 * @param int         $billingId
+	 * @param int         $shippingId
+	 * @param object|null $buyer The quote's buyer type (ConfigboxBuyerType::forQuote()): a company's name and VAT ID on the
+	 *                           billing snapshot, a private person's snapshots without a VAT ID
 	 */
-	protected static function applyAddresses($orderId, $billingId, $shippingId) {
+	protected static function applyAddresses($orderId, $billingId, $shippingId, $buyer = null) {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("UPDATE `#__cbx_order` SET `billing_address_id` = :billing_id, `shipping_address_id` = :shipping_id,
 			`billing_address_snapshot` = :billing, `shipping_address_snapshot` = :shipping WHERE `id` = :id",
 			array(
 				'billing_id'  => $billingId ?: null,
 				'shipping_id' => $shippingId ?: null,
-				'billing'     => Commerce2FreezeService::addressSnapshot($billingId),
-				'shipping'    => Commerce2FreezeService::addressSnapshot($shippingId),
+				'billing'     => ConfigboxBuyerType::applyToSnapshot(Commerce2FreezeService::addressSnapshot($billingId), $buyer, true),
+				'shipping'    => ConfigboxBuyerType::applyToSnapshot(Commerce2FreezeService::addressSnapshot($shippingId), $buyer, false),
 				'id'          => (int) $orderId,
 			));
 		$db->query();
@@ -928,6 +1069,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		$view = KenedoView::getView('ConfigboxViewCommerce2Checkout');
 		// The cart-exit screen's lines have their picture and main selections
 		$view->showLineDetails = (KRequest::getInt('line_details') === 1);
+		// "I'm buying as" as the page has it now: the prices, the tax and the texts follow it
+		$view->quote = $ctx->quoteId ? $ctx->quote : null;
+		$view->prepareBuyerType($ctx->isGuest ? 0 : (int) $ctx->partyId, ConfigboxBuyerType::getPosted());
 		if ($ctx->quoteId) {
 			// A quote's figures are fixed - except the tax of a quote that names no address, which follows the one chosen
 			$view->prepareQuoteSummaryVars($ctx->quote, $billing, $shipping);
@@ -935,14 +1079,26 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		else {
 			$view->prepareSummaryVars($ctx->cartId, $ctx->partyId, $billing, $shipping);
 		}
+		// The delivery line under the totals; whether the buyer is a consumer (the review shows the withdrawal policy and the
+		// made-to-spec notice to consumers only - the page's script follows `consumer`)
+		$view->prepareLegalVars();
+		$view->prepareConsumer($billing, (int) $ctx->partyId);
 
 		$this->sendJsonResponse(array(
 			'success'  => true,
 			'errors'   => array(),
 			'messages' => array(),
 			'data'     => array(
-				'html'  => $view->getViewOutput('summary'),
-				'gross' => $view->formatPrice($view->figures->gross),
+				'html'     => $view->getViewOutput('summary'),
+				'gross'    => $view->formatPrice($view->figures->gross),
+				// The review's line prices, net or with VAT as the summary now shows them
+				'linePrices' => $view->getLinePrices(),
+				'consumer' => (bool) $view->isConsumer,
+				// "I'm buying as": the type that holds, the VAT ID's notice (part commerce2buyertype/vatnotice), the
+				// summary's reserved line
+				'buyerType'      => $view->buyer ? (string) $view->buyer->type : '',
+				'buyerVatNotice' => $view->getBuyerTypeHtml('vatnotice'),
+				'priceNote'      => $view->priceNote,
 			),
 		));
 	}
@@ -995,10 +1151,14 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 			case Commerce2PaymentResult::ACTION_FAILED:
 				// No order for a payment that never started: back to the checkout, the cart as it was
 				if ($this->isProvisional($orderId)) {
+					// The checkout's notice says that it failed; a reason the customer can act on is said with it
+					if ($result->message && $result->message !== KText::_('COMMERCE2_PAYMENT_START_FAILED')) {
+						KenedoPlatform::p()->sendSystemMessage($result->message, 'error');
+					}
 					$this->redirectBackFromPayment($orderId, 'failed');
 					return;
 				}
-				KenedoPlatform::p()->sendSystemMessage($result->message ? $result->message : KText::_('COMMERCE2_PAYMENT_START_FAILED'));
+				KenedoPlatform::p()->sendSystemMessage($result->message ? $result->message : KText::_('COMMERCE2_PAYMENT_START_FAILED'), 'error');
 				// The order is already frozen (pending/unpaid); send the buyer to it so it isn't lost.
 				$this->setRedirect(KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId), false));
 				$this->redirect();
@@ -1038,6 +1198,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 	 *
 	 * @param int         $orderId
 	 * @param object|null $order The cbx_order row (read when not given)
+	 * The webhook address goes through ConfigboxPaymentUrls::publicWebhookUrl(): a store's public address for payment
+	 * messages replaces the site's there, and only there.
+	 *
 	 * @return string[] {returnUrl, webhookUrl, cancelUrl}
 	 */
 	protected function paymentUrls($orderId, $order = null) {
@@ -1048,7 +1211,7 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 		}
 		return array(
 			'returnUrl'  => $this->absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=handleReturn&order_id='.(int) $orderId),
-			'webhookUrl' => $this->absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only'),
+			'webhookUrl' => ConfigboxStorefrontCommerceHelper::paymentWebhookUrl(),
 			'cancelUrl'  => $this->absoluteUrl(ConfigboxCommerce2Provisional::cancelLink($order)),
 		);
 	}
@@ -1115,9 +1278,9 @@ class ConfigboxControllerCommerce2Checkout extends KenedoController {
 	 * @param string $payment cancelled | failed: the checkout says so above the form ("No money was taken"), '' says nothing
 	 */
 	protected function redirectToCheckout($cartId, $payment = '') {
-		// Sent back with a message: what was typed is there again
+		// Sent back with a message: what was typed is there again, for a visitor and a signed-in customer alike
 		if ($this->isPost()) {
-			ConfigboxGuestAccount::keepEntries();
+			ConfigboxGuestAccount::keepEntries(true);
 		}
 		$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getCheckoutLink($cartId, $payment), false));
 		$this->redirect();

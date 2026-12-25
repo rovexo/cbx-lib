@@ -12,15 +12,20 @@ defined('CB_VALID_ENTRY') or die();
  * everything again.
  *
  * Each section is a part of its own, overridable alone: 'shipping', 'billing', 'payment', 'review'; within them
- * 'sectionhead', 'savedaddresses' and 'newaddress'. 'notice' says why the customer is back (a cancelled or failed
+ * 'sectionhead', 'savedaddresses' and 'newaddress'. 'errorsummary' is the box above them that lists what "Place order"
+ * found missing or wrong, each a link to its field. 'notice' says why the customer is back (a cancelled or failed
  * payment). What each part reads from $this is named in it and in views/commerce2checkout/view.html.php.
  *
  * A visitor who is not signed in gets "Your details" above the sections ($this->guestDetailsHtml, the view
- * commerce2guestdetails); placing the order makes their account (ConfigboxGuestAccount).
+ * commerce2guestdetails); placing the order makes their account (ConfigboxGuestAccount). Its sign-in's forms come after
+ * the form ($this->guestSignInFormsHtml): a form cannot stand in a form.
  *
  * A quote's checkout (quote_id, "Accept and check out") is the same page with the quote's lines and prices
  * ($this->quote; the summary is fixed) and a line under the heading naming the quote and how long it can still be
  * ordered (part 'quotenote').
+ *
+ * Under the summary the links to the store's terms, privacy and withdrawal policy (part 'legallinks'); their texts open
+ * in dialogs (part 'legaldialogs', one 'legaldialog' each, after the form).
  */
 $positionCount = $this->hasItems ? count($this->cart->positions) : 0;
 ?>
@@ -58,13 +63,14 @@ $positionCount = $this->hasItems ? count($this->cart->positions) : 0;
 			data-subdivisions="<?php echo hsc(json_encode($this->subdivisions));?>"
 			<?php echo $this->counties ? 'data-counties="'.hsc(json_encode($this->counties)).'"' : '';?>
 
-			<?php echo $this->isGuest ? 'data-kept="'.hsc(json_encode((object) $this->keptEntries)).'"' : '';?>
+			data-kept="<?php echo hsc(json_encode((object) $this->keptEntries));?>"
 
 			data-text-payment="<?php echo hsc(KText::_('COMMERCE2_CHECKOUT_PAYMENT_REQUIRED'));?>">
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
 			<div class="commerce2-checkout-main">
 				<?php
+				$this->renderView('errorsummary');
 				echo $this->guestDetailsHtml;
 				$this->renderView('shipping');
 				$this->renderView('billing');
@@ -82,9 +88,17 @@ $positionCount = $this->hasItems ? count($this->cart->positions) : 0;
 				<?php $this->renderView('summary'); ?>
 
 				<p class="cb-hint commerce2-summary-trust"><?php echo KText::_('COMMERCE2_CHECKOUT_TRUST_SECURE');?></p>
+
+				<?php $this->renderView('legallinks'); ?>
 			</aside>
 
 		</form>
+
+		<?php // The sign-in of "Your details" has forms of its own: they cannot stand in the form above ?>
+		<?php echo $this->guestSignInFormsHtml; ?>
+
+		<?php // The texts the legal links open in a dialog ?>
+		<?php $this->renderView('legaldialogs'); ?>
 
 	<?php } ?>
 

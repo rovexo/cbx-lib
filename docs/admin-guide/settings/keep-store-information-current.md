@@ -13,12 +13,13 @@ it: **invoices, quotations, transactional emails and legal pages** all substitut
 into their placeholders. A typo here doesn't stay here — it ends up printed on customer
 paperwork.
 
-![The Store Information screen](./img/store-information.jpeg)
+![The Store Information screen](./img/store-information.webp)
 
 ## What's on it
 
 - **Identity** — shop name, website, and the **logo** that heads every e-mail and PDF the store
-  sends (see below).
+  sends (see below). After moving your shop to another address, change the website here: the dashboard's
+  **Store setup** reminds you while it names another one. If the other address is right, press **Ignore** there.
 - **Address & contact** — the address block, sales/support phone and email, fax.
 - **Banking** — bank name, account holder, IBAN, BIC … — printed on invoices and shown for
   bank-transfer payment. **The IBAN customers wire money to comes from here.**
@@ -34,13 +35,13 @@ the same frame: **your logo on top**, the message, and at the bottom **your name
 e-mail, website, VAT number, commercial register and legal venue**. A line you leave empty is simply
 left out.
 
-![An e-mail in the store's frame: logo on top, store details at the bottom](./img/store-information-in-an-email.jpeg)
+![An e-mail in the store's frame: logo on top, store details at the bottom](./img/store-information-in-an-email.webp)
 
 Quotes, order confirmations, invoices and manufacturing slips carry the same: the logo at the top
 and a footer on every page with your address, contact, company and **bank details** (IBAN and BIC,
 or account number and bank code when there is no IBAN).
 
-![An invoice: logo at the top, store details in the footer of every page](./img/store-information-in-a-pdf.jpeg)
+![An invoice: logo at the top, store details in the footer of every page](./img/store-information-in-a-pdf.webp)
 
 **The logo.** Upload it under **Logo** as a PNG (or JPG). A wide logo works best — about four
 times as wide as it is high. Upload it **two to three times larger** than it is shown (for example

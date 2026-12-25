@@ -51,19 +51,33 @@ class ConfigboxPrices {
 	 * Takes the mode rather than a user so that views holding a group record (the cart's current group, an
 	 * order's frozen one) decide the same way showNetPrices() does.
 	 *
-	 * @param int|string|bool $b2bMode The group's b2b_mode
+	 * A buyer who says they buy as a private person (ConfigboxBuyerType) sees gross prices even in a B2B group: the
+	 * group still decides the price list and the discounts, only the display switches.
+	 *
+	 * @param int|string|bool $b2bMode   The group's b2b_mode
+	 * @param string|null     $buyerType private | company | '' (not chosen) - ConfigboxBuyerType; null: not considered
 	 * @return bool true for net, false for gross
 	 */
-	public static function groupShowsNet($b2bMode) {
+	public static function groupShowsNet($b2bMode, $buyerType = null) {
 		if (!$b2bMode) {
+			return false;
+		}
+		if ($buyerType === ConfigboxBuyerType::TYPE_PRIVATE) {
 			return false;
 		}
 		return !CbSettings::getInstance()->get('b2b_show_gross');
 	}
 
 	/**
+	 * Forgets the memo of showNetPrices() - when the buyer type of the request changed (ConfigboxBuyerType::setCurrent()).
+	 */
+	public static function forgetShowNetPrices() {
+		self::$showNetPrices = array();
+	}
+
+	/**
 	 * Tells if prices shall be shown net (wherever the system does not show net/tax/gross): the customer
-	 * group's B2B/B2C mode, through groupShowsNet().
+	 * group's B2B/B2C mode and the buyer type (ConfigboxBuyerType), through groupShowsNet().
 	 *
 	 * @param int|null $userId User ID (or NULL to have it auto-determined)
 	 * @return bool
@@ -84,7 +98,9 @@ class ConfigboxPrices {
 				self::$showNetPrices[$userId] = $showNet;
 			}
 			else {
-				self::$showNetPrices[$userId] = self::groupShowsNet(ConfigboxPermissionHelper::canGetB2BMode($userId));
+				// The buyer type of the person (the page's live choice for the current one): a private person sees gross
+				$buyerType = ((int) $userId === (int) ConfigboxUserHelper::getUserId()) ? ConfigboxBuyerType::getCurrent() : ConfigboxBuyerType::forCbUser((int) $userId);
+				self::$showNetPrices[$userId] = self::groupShowsNet(ConfigboxPermissionHelper::canGetB2BMode($userId), $buyerType);
 			}
 
 		}
@@ -100,32 +116,162 @@ class ConfigboxPrices {
 	public static function getTaxRate($taxClassId) {
 
 		// Magento: the rate Magento itself computed for the product page being shown (Observer\CbPrice,
-		// controllers/m2configurator.php). Anywhere else - an AI agent over MCP, the admin, the console -
-		// no page set one, and returning that null priced everything at 0 % tax: a quote frozen from an
+		// controllers/m2configurator.php) - getTaxes() answers it. Anywhere else - an AI agent over MCP, the admin,
+		// the console - no page set one, and returning that null priced everything at 0 % tax: a quote frozen from an
 		// agent's configuration carried no tax at all. There ConfigBox's own tax class rate applies, as on
 		// the other platforms.
+		// A list of 1,000 products asks this for each of them, and the treatment behind it costs a millisecond or
+		// two: the answer is kept for this request, for this tax class and this customer record as it is now (any
+		// change to the record - address, VAT ID, group - is another key, and so is a change of the One-Stop Shop
+		// setting). What else it reads drops it where it changes: a new VIES answer, the threshold counted again, a
+		// changed tax rate or exemption (forgetTaxRates()).
+		return self::getTaxes($taxClassId)->rate;
+	}
+
+	/**
+	 * The taxes the current customer pays in a tax class: the combined rate getTaxRate() answers, and the taxes it is
+	 * made of (ConfigboxTaxRates - GST + PST ...; none where no tax is due or on Magento's own rate).
+	 *
+	 * @param int $taxClassId
+	 * @return object {rate: float, components: array[]}
+	 */
+	public static function getTaxes($taxClassId) {
+
 		if (KenedoPlatform::getName() == 'magento2') {
 			$sessionRate = KSession::get('cbtaxrate');
 			if ($sessionRate !== null && $sessionRate !== '') {
-				return $sessionRate;
+				return (object) array('rate' => $sessionRate, 'components' => array());
 			}
 		}
 
 		$user = ConfigboxUserHelper::getUser();
 
+		// A list of 1,000 products asks this for each of them, and the treatment behind it costs a millisecond or
+		// two: the answer is kept for this request, for this tax class and this customer record as it is now (any
+		// change to the record - address, VAT ID, group - is another key, and so is a change of the One-Stop Shop
+		// setting). What else it reads drops it where it changes: a new VIES answer, the threshold counted again, a
+		// changed tax rate or exemption (forgetTaxRates()).
+		$memoKey = (int) $taxClassId.'|'.(string) CbSettings::getInstance()->get('oss_mode').'|'.md5((string) json_encode($user));
+		if (!array_key_exists($memoKey, self::$taxRateMemo)) {
+			self::$taxRateMemo[$memoKey] = self::decideTaxes($taxClassId, $user);
+		}
+
+		return clone self::$taxRateMemo[$memoKey];
+	}
+
+	/**
+	 * The tax of a line (a position's net, price times quantity) in a tax class for the current customer: rounded once
+	 * to the cent - a rate of several taxes each tax on its own (ConfigboxTaxRates::taxOn()).
+	 *
+	 * @param float      $net
+	 * @param int        $taxClassId
+	 * @param float|null $rate the rate the line is taxed at, if not the class's for the customer
+	 * @return float
+	 */
+	public static function getLineTax($net, $taxClassId, $rate = null) {
+		$taxes = self::getTaxes($taxClassId);
+		return ConfigboxTaxRates::taxOn($net, ($rate === null) ? $taxes->rate : $rate, $taxes->components, ConfigboxDiscountSplit::MINOR_UNIT_DECIMALS);
+	}
+
+	/** @var array memo of getTaxes() for this request (tax class and customer record => {rate, components}) */
+	protected static $taxRateMemo = array();
+
+	/**
+	 * Forget what getTaxRate() remembered (ConfigboxTaxRates::forget() and ConfigboxTaxExemption::forget() call it,
+	 * after a rate or an exemption changed in this request).
+	 */
+	public static function forgetTaxRates() {
+		self::$taxRateMemo = array();
+	}
+
+	/**
+	 * @param int    $taxClassId
+	 * @param object $user ConfigboxUserHelper::getUser()
+	 * @return float
+	 */
+	protected static function decideTaxRate($taxClassId, $user) {
+		return self::decideTaxes($taxClassId, $user)->rate;
+	}
+
+	/**
+	 * @param int    $taxClassId
+	 * @param object $user ConfigboxUserHelper::getUser()
+	 * @return object {rate, components}
+	 */
+	protected static function decideTaxes($taxClassId, $user) {
+
+		$none = (object) array('rate' => 0, 'components' => array());
+		$treatment = ConfigboxTaxTreatment::forCustomer($user);
+
+		// A tax-exempt customer (ConfigboxTaxExemption) pays none, in a store in the EU or outside it
+		if ($treatment->kind === ConfigboxTaxTreatment::CUSTOMER_EXEMPT) {
+			return $none;
+		}
+
 		// A store outside the EU keeps the price rule it always had (getTaxRateForPlace() with the VAT ID).
 		if (!ConfigboxTaxTreatment::storeAppliesEuRules()) {
-			// NB: this passed $user->county (the county NAME, always intval 0) for ages - the county_id is what getTaxRateForPlace needs
-			return self::getTaxRateForPlace($taxClassId, $user->shipping_country_id, $user->shipping_state_id, $user->shipping_county_id, $user->shipping_city_id, $user->vat_number);
+			if (ConfigboxTaxTreatment::forPlace((int) $user->shipping_country_id, (string) $user->vat_number)->exempt) {
+				return $none;
+			}
+			// NB: this passed $user->county (the county NAME, always intval 0) for ages - the county_id is what the lookup needs
+			// (the price rule decided above; the treatment only brings a partial exemption)
+			$priceTreatment = clone $treatment;
+			$priceTreatment->exempt = false;
+			$taxes = self::taxesForTreatment($taxClassId, $priceTreatment, $user->shipping_country_id, $user->shipping_state_id, $user->shipping_county_id, $user->shipping_city_id);
+			return (object) array('rate' => $taxes->rate, 'components' => $taxes->components);
 		}
 
 		// VAT-free or not is ConfigboxTaxTreatment's call, on the whole customer record (billing country and
-		// postcode included). The place lookup below then only asks about the delivery country - with no VAT
-		// ID, so it cannot exempt somebody this check charged.
-		if (ConfigboxTaxTreatment::forCustomer($user)->exempt) {
-			return 0;
+		// postcode included). The place lookup then follows the treatment: the delivery country's rate, or the
+		// store's own country's for a consumer abroad while the One-Stop Shop does not apply (ConfigboxOss).
+		if ($treatment->exempt) {
+			return $none;
 		}
-		return self::getTaxRateForPlace($taxClassId, $user->shipping_country_id, $user->shipping_state_id, $user->shipping_county_id, $user->shipping_city_id, '');
+		$taxes = self::taxesForTreatment($taxClassId, $treatment, $user->shipping_country_id, $user->shipping_state_id, $user->shipping_county_id, $user->shipping_city_id);
+		return (object) array('rate' => $taxes->rate, 'components' => $taxes->components);
+	}
+
+	/**
+	 * The taxes a tax class charges a customer with this treatment at their place of delivery (ConfigboxTaxRates):
+	 * none when the treatment is VAT-free; the rate of the country the treatment is taxed in (taxationCountryCode -
+	 * the store's own for a consumer abroad while the One-Stop Shop does not apply), down to the delivery state,
+	 * county and city where that is the delivery country; without the taxes a partial exemption spares.
+	 *
+	 * @param int    $taxClassId
+	 * @param object $treatment ConfigboxTaxTreatment's answer
+	 * @param int    $countryId delivery place
+	 * @param int    $stateId
+	 * @param int    $countyId
+	 * @param int    $cityId
+	 * @param string $date      for the EU rate table, today if empty
+	 * @return object {rate, components, source, countryCode} - rate 0 and no components when none is due
+	 */
+	public static function taxesForTreatment($taxClassId, $treatment, $countryId, $stateId = 0, $countyId = 0, $cityId = 0, $date = '') {
+
+		$none = (object) array('rate' => 0.0, 'components' => array(), 'source' => 'exempt', 'countryCode' => '');
+
+		if (!$taxClassId || ($treatment && $treatment->exempt)) {
+			return $none;
+		}
+
+		$countryId = (int) $countryId;
+		$stateId = (int) $stateId;
+		$countyId = (int) $countyId;
+		$cityId = (int) $cityId;
+
+		$taxationCode = ($treatment && !empty($treatment->taxationCountryCode)) ? (string) $treatment->taxationCountryCode : '';
+		$deliveryCode = ($treatment && !empty($treatment->deliveryCountryCode)) ? (string) $treatment->deliveryCountryCode : '';
+
+		// Taxed in another country than the goods go to: that country's own rate, no state of it known
+		if ($taxationCode !== '' && $taxationCode !== $deliveryCode && $taxationCode !== 'XI') {
+			$countryId = (int) ConfigboxCountryHelper::getCountryIdByCountry2Code($taxationCode);
+			$stateId = $countyId = $cityId = 0;
+		}
+
+		$options = array('date' => $date, 'skip' => ($treatment && !empty($treatment->exemptTaxes)) ? $treatment->exemptTaxes : array());
+		$taxes = ConfigboxTaxRates::resolve((int) $taxClassId, $countryId, $stateId, $countyId, $cityId, $options);
+
+		return $taxes ?: $none;
 	}
 
 	/**
@@ -148,11 +294,13 @@ class ConfigboxPrices {
 		$cityId = intval($cityId);
 
 		// VAT-free (export, intra-Community supply ...) - see ConfigboxTaxTreatment for the rules
-		if (ConfigboxTaxTreatment::forPlace($countryId, $vatIn)->exempt) {
+		$treatment = ConfigboxTaxTreatment::forPlace($countryId, $vatIn);
+		if ($treatment->exempt) {
 			return 0;
 		}
 
-		return (float) self::findRateForPlace($taxClassId, $countryId, $stateId, $countyId, $cityId);
+		// The rate of the country the treatment is taxed in (ConfigboxOss), with the second tax (ConfigboxTaxRates)
+		return (float) self::taxesForTreatment($taxClassId, $treatment, $countryId, $stateId, $countyId, $cityId)->rate;
 
 	}
 
@@ -178,25 +326,10 @@ class ConfigboxPrices {
 	 */
 	public static function findRateForPlace($taxClassId, $countryId, $stateId, $countyId, $cityId) {
 
-		$taxRates = ConfigboxCacheHelper::getTaxRates();
+		// The taxes there, a second tax included - the combined rate is what is charged (ConfigboxTaxRates)
+		$taxes = ConfigboxTaxRates::resolve((int) $taxClassId, (int) $countryId, (int) $stateId, (int) $countyId, (int) $cityId);
 
-		if (!isset($taxRates[$taxClassId]['tax_rate'])) {
-			return null;
-		}
-
-		$class = $taxRates[$taxClassId];
-		$country = isset($class['country_override'][$countryId]) ? $class['country_override'][$countryId] : array();
-		$state = isset($country['state_override'][$stateId]) ? $country['state_override'][$stateId] : array();
-		$county = isset($state['county_tax_rate'][$countyId]) ? $state['county_tax_rate'][$countyId] : array();
-		$city = isset($county['city_tax_rate'][$cityId]) ? $county['city_tax_rate'][$cityId] : array();
-
-		foreach (array($city, $county, $state, $country) as $place) {
-			if (isset($place['tax_rate'])) {
-				return (float) $place['tax_rate'];
-			}
-		}
-
-		return (float) $class['tax_rate'];
+		return $taxes ? (float) $taxes->rate : null;
 
 	}
 
@@ -210,7 +343,16 @@ class ConfigboxPrices {
 	 * @throws Exception
 	 */
 	protected static function getNormalizedPrice($price, $getNet, $itemId, $taxClassId) {
-		
+
+		// Gross prices kept the same across the EU (ConfigboxOss, setting oss_keep_gross): a consumer abroad, taxed at
+		// their country's rate, gets the net that makes the gross a consumer at home pays
+		if (self::pricesEnteredNet() == true && $taxClassId) {
+			$factor = self::grossKeepFactor($taxClassId);
+			if ($factor != 1.0) {
+				$price = round($price * $factor, 4);
+			}
+		}
+
 		if (self::pricesEnteredNet() == true && $getNet == true) {
 			return $price;
 		}
@@ -445,8 +587,8 @@ class ConfigboxPrices {
 		$cacheData = ConfigboxCacheHelper::getPricingForProduct($productId);
 		$taxClassId = $cacheData['taxClassIdByProduct'][$productId];
 
-		$taxRate = self::getTaxRate($taxClassId);
-		$taxAmount = ConfigboxDiscountSplit::lineTax($baseTotalNet, $taxRate);
+		// Rounded once for the line - a rate of several taxes (GST + PST) each tax on its own (ConfigboxTaxRates::taxOn())
+		$taxAmount = self::getLineTax($baseTotalNet, $taxClassId, self::getTaxRate($taxClassId));
 		$grossOrderPrice = $baseTotalNet + $taxAmount;
 		return $grossOrderPrice;
 
@@ -467,8 +609,7 @@ class ConfigboxPrices {
 		$cacheData = ConfigboxCacheHelper::getPricingForProduct($productId);
 		$taxClassId = $cacheData['taxClassIdByProductRecurring'][$productId];
 
-		$taxRate = self::getTaxRate($taxClassId);
-		$grossOrderPrice = $baseTotalNet + ConfigboxDiscountSplit::lineTax($baseTotalNet, $taxRate);
+		$grossOrderPrice = $baseTotalNet + self::getLineTax($baseTotalNet, $taxClassId, self::getTaxRate($taxClassId));
 		return $grossOrderPrice;
 
 	}
@@ -980,6 +1121,27 @@ class ConfigboxPrices {
 
 		return $weight;
 
+	}
+
+	/** @var float[] memo of grossKeepFactor() per tax class, for this request */
+	protected static $grossKeepFactors = array();
+
+	/**
+	 * The factor of ConfigboxOss::grossKeepFactor() for the session's customer - 1 unless the setting is on and the
+	 * customer is a consumer in another member state taxed at their country's rate.
+	 *
+	 * @param int $taxClassId
+	 * @return float
+	 */
+	public static function grossKeepFactor($taxClassId) {
+		if (!CbSettings::getInstance()->get('oss_keep_gross') || KenedoPlatform::getName() == 'magento2') {
+			return 1.0;
+		}
+		if (!isset(self::$grossKeepFactors[(int) $taxClassId])) {
+			$treatment = ConfigboxTaxTreatment::forCustomer(ConfigboxUserHelper::getUser());
+			self::$grossKeepFactors[(int) $taxClassId] = ConfigboxOss::grossKeepFactor((int) $taxClassId, $treatment);
+		}
+		return self::$grossKeepFactors[(int) $taxClassId];
 	}
 
 	/**

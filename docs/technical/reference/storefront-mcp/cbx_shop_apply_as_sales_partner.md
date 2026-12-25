@@ -22,6 +22,7 @@ Ask for a SALES PARTNER ACCOUNT for this customer: the account of somebody who w
 | `company_email` | string | no | Company e-mail. |  |
 | `company_phone` | string | no | Phone. |  |
 | `tax_id` | string | no | VAT ID. |  |
+| `buyer_reference` | string | no | Buyer reference (Leitweg-ID). |  |
 | `address_line1` | string | no | Street and number. |  |
 | `postal_code` | string | no | Postal code. |  |
 | `city` | string | no | City. |  |

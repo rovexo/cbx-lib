@@ -170,6 +170,21 @@ class KenedoView {
 	public $pagination;
 
 	/**
+	 * @var int The records the listing has with its current filters, all pages (prepareTemplateVars() of a listing)
+	 */
+	public $listTotalCount = 0;
+
+	/**
+	 * @var bool While getListEmptyHtml() renders a part 'listempty': whether filters are in use
+	 */
+	public $listEmptyFiltered = false;
+
+	/**
+	 * @var string While getListEmptyHtml() renders a part 'listempty': where "Reset filters" leads ('' for the in-page reset)
+	 */
+	public $listEmptyResetUrl = '';
+
+	/**
 	 * Used in listings. Key/value pairs which will be sent as POST data when the listing gets updated.
 	 * Has things like
 	 * @var string[]
@@ -401,6 +416,7 @@ class KenedoView {
 		// Counted before the records are fetched, so a remembered page the list no longer reaches
 		// is corrected first and the records are fetched once, for the page that gets shown.
 		$totalCount = $model->getRecords($this->filters, array(), array(), NULL, true);
+		$this->listTotalCount = (int) $totalCount;
 		$this->paginationInfo = $this->getPaginationWithinTotal($this->paginationInfo, $totalCount);
 
 		$this->records = $model->getRecords($this->filters, $this->paginationInfo, $this->orderingInfo);
@@ -757,6 +773,60 @@ class KenedoView {
 
 	function assignRef($key,$value) {
 		$this->$key =& $value;
+	}
+
+	/**
+	 * A listing without records: what shows instead of rows. Default: "Nothing here yet." / "Nothing matches these
+	 * filters." with the reset (KenedoViewHelper::getEmptyListHtml()). A view changes it here, or with a template part
+	 * of its own named 'listempty' (a store's templates/<view>/listempty.php too), which finds $this->listEmptyFiltered
+	 * and $this->listEmptyResetUrl.
+	 *
+	 * @param bool   $isFiltered Filters are in use
+	 * @param string $resetUrl   Where "Reset filters" leads, '' for the in-page reset
+	 * @return string HTML
+	 */
+	function getListEmptyHtml($isFiltered, $resetUrl = '') {
+		$this->listEmptyFiltered = (bool) $isFiltered;
+		$this->listEmptyResetUrl = (string) $resetUrl;
+		$html = $this->getListPartHtml('listempty');
+		return ($html !== null) ? $html : KenedoViewHelper::getEmptyListHtml($isFiltered, $resetUrl);
+	}
+
+	/**
+	 * Whether a listing without records leaves out its table (the column heads), so that what getListEmptyHtml()
+	 * returns stands in its place. Default: the table stays.
+	 *
+	 * @param bool $isFiltered Filters are in use
+	 * @return bool
+	 */
+	function hideListTableWhenEmpty($isFiltered) {
+		return false;
+	}
+
+	/**
+	 * A line under a listing's table, above the pagination ("Showing 1–6 of 214"). Default: the view's template part
+	 * 'listfooter' when it has one (core or the store's templates/<view>/listfooter.php), else nothing.
+	 *
+	 * @return string HTML
+	 */
+	function getListFooterHtml() {
+		$html = $this->getListPartHtml('listfooter');
+		return ($html !== null) ? $html : '';
+	}
+
+	/**
+	 * @param string $part A part of this view's own (listempty, listfooter)
+	 * @return string|null Its output, null when the view has no such part
+	 */
+	protected function getListPartHtml($part) {
+		$viewFolder = dirname($this->getViewPath());
+		$folder = strtolower(substr($viewFolder, strrpos($viewFolder, DIRECTORY_SEPARATOR) + 1));
+		if ($folder === '' || self::findPartPath($this->component, $folder, $part) === '') {
+			return null;
+		}
+		ob_start();
+		$this->renderPartOf($folder, $part);
+		return ob_get_clean();
 	}
 
 	/**
@@ -1119,15 +1189,12 @@ class KenedoView {
 
 			if ($useMinifiedCss) {
 
-				// See if there is a FRESH min.css file, if so use it instead. Freshness matters
-				// because .min.css files are gitignored build artifacts: on a dev install they can
-				// linger from an old package while the source moved on, and a stale .min.css would
-				// silently shadow current styles (same trap as the JS build, see
-				// ConfigboxViewHelper::minifiedJsBuildIsStale()).
+				// The .min.css where there is one: stylesheets are swapped one by one, and not every one has a
+				// minified copy (a store's own never do). No date comparison - the setting decides.
 				if (strpos($url, $baseUrlAssets) === 0) {
 					$pathDir = str_replace($baseUrlAssets, $baseDirAssets, $url);
 					$pathDirMin = str_replace('.css', '.min.css', $pathDir);
-					if (is_file($pathDirMin) && (is_file($pathDir) == false || filemtime($pathDirMin) >= filemtime($pathDir))) {
+					if (is_file($pathDirMin)) {
 						$url = str_replace($baseDirAssets, $baseUrlAssets, $pathDirMin);
 					}
 				}
@@ -1136,7 +1203,7 @@ class KenedoView {
 				if (strpos($url, $baseUrlAssetsCustom) === 0) {
 					$pathDir = str_replace($baseUrlAssetsCustom, $baseDirAssetsCustom, $url);
 					$pathDirMin = str_replace('.css', '.min.css', $pathDir);
-					if (is_file($pathDirMin) && (is_file($pathDir) == false || filemtime($pathDirMin) >= filemtime($pathDir))) {
+					if (is_file($pathDirMin)) {
 						$url = str_replace($baseDirAssetsCustom, $baseUrlAssetsCustom, $pathDirMin);
 					}
 				}
@@ -1360,6 +1427,35 @@ class KenedoView {
 		return implode(' ', $attributePairs);
 	}
 
+	/**
+	 * What showing this view means for conversion tracking (configbox/tracking). It travels on the view's wrapper, so an
+	 * overridden template has it too.
+	 *
+	 * @return array events: [name, params][] pushed when the view is there; products: product id => item, for clicks
+	 */
+	function getTrackingData() {
+		return array();
+	}
+
+	/** @return string getTrackingData() as JSON, '' while nothing is tracked */
+	protected function getTrackingAttribute() {
+
+		if (KenedoPlatform::p()->isAdminArea() || strpos($this->view, 'admin') === 0 || !ConfigboxTracking::isEnabled()) {
+			return '';
+		}
+
+		try {
+			$data = $this->getTrackingData();
+			KenedoObserver::triggerEvent('onConfigboxTrackingViewData', array(&$data, $this->view, $this));
+		}
+		catch (Throwable $e) {
+			KLog::log('Conversion tracking: no data for view '.$this->view.': '.$e->getMessage(), 'error');
+			return '';
+		}
+
+		return $data ? (string) json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) : '';
+	}
+
 	function getViewAttributes() {
 
 		$attributes = array();
@@ -1392,6 +1488,12 @@ class KenedoView {
 			}
 		}
 
+		// The page's own view - the one the request names - is where the storefront's skip link leads
+		// (configbox/a11y). Not for a view fetched into a page later.
+		if (!KenedoPlatform::p()->isAdminArea() && strpos($this->view, 'admin') !== 0 && KRequest::getKeyword('output_mode') != 'view_only' && $this->view === KRequest::getKeyword('view', '')) {
+			$attributes['data-cb-main'] = '1';
+		}
+
 		// Add required stylesheets (but only if the view gets rendered for HTML injection, because CSS combiners mess up things)
 		if (KRequest::getKeyword('output_mode') == 'view_only') {
 			$attributes['data-stylesheets'] = json_encode($this->getOptimizedStylesheetUrls(), JSON_UNESCAPED_SLASHES);
@@ -1406,6 +1508,11 @@ class KenedoView {
 
 		$attributes['data-init-calls-once'] = json_encode($initCallsOnce, JSON_UNESCAPED_SLASHES);
 		$attributes['data-init-calls-each'] = json_encode($initCallsEach, JSON_UNESCAPED_SLASHES);
+
+		$tracking = $this->getTrackingAttribute();
+		if ($tracking !== '') {
+			$attributes['data-cb-tracking'] = $tracking;
+		}
 
 		$attributePairs = array();
 		foreach ($attributes as $key=>$value) {

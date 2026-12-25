@@ -34,6 +34,7 @@
         "discountByRate",
         "discountPercent",
         "taxes",
+        "taxPlace",
         "partner",
         "payment",
         "storeApproval",
@@ -259,7 +260,7 @@
                             "string",
                             "null"
                         ],
-                        "description": "The configuration code (the product's code pattern filled from the selections)."
+                        "description": "The configuration code, made by the product's generator (`configuration_code_generator`) and frozen with the line. NULL when the product has none or it could not be made."
                     },
                     "quantity": {
                         "type": "integer",
@@ -702,7 +703,7 @@
         },
         "taxes": {
             "type": "array",
-            "description": "The tax per rate, from the document's frozen rates. Empty for a tax-free document.",
+            "description": "The tax per rate, from the document's frozen rates - a rate made of two taxes (GST 5 % + PST 7 %) as two entries. Empty for a tax-free document.",
             "items": {
                 "type": "object",
                 "description": "Tax at one rate.",
@@ -710,7 +711,8 @@
                     "name",
                     "rate",
                     "taxable",
-                    "amount"
+                    "amount",
+                    "kind"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -735,7 +737,61 @@
                         "type": "string",
                         "pattern": "^-?[0-9]+\\.[0-9]+$",
                         "description": "Tax at this rate, in the document's currency. A decimal string."
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "primary",
+                            "secondary"
+                        ],
+                        "description": "primary: the tax of the rate (VAT, GST, HST ...); secondary: a second tax the place charges besides it (PST, QST, RST ...) - each its own entry with its own name and rate. A combined rate without a second tax is one primary entry."
                     }
+                }
+            }
+        },
+        "taxPlace": {
+            "type": "object",
+            "description": "Where the document is taxed, and the customer's tax exemption.",
+            "required": [
+                "taxationCountry",
+                "deliveryCountry",
+                "oss",
+                "exemptionId",
+                "exemptionCertificate"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "taxationCountry": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "ISO code of the country whose tax rate was charged - the store's own for a sale to a consumer in another EU country while the One-Stop Shop does not apply; null where no tax is due or for documents made before 3.8.406."
+                },
+                "deliveryCountry": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "ISO code of the delivery country (XI for Northern Ireland), or null."
+                },
+                "oss": {
+                    "type": "boolean",
+                    "description": "Taxed at another EU member state's rate under the One-Stop Shop - declared in the store's OSS return."
+                },
+                "exemptionId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The customer's tax exemption the document was made with, or null."
+                },
+                "exemptionCertificate": {
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "description": "Its certificate number as it was when the document was made, or null."
                 }
             }
         },

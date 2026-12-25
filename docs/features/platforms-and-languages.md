@@ -48,10 +48,10 @@ late 2026 (Commerce, sales partners, companies, agentic procurement) are built a
 only — each feature page states its own platform line.
 
 **Visuals:**
-- [CBX inside the Joomla admin](../admin-guide/getting-started/img/dashboard.jpeg) — dark version too
-- [The configurator inside a Magento storefront](../admin-guide/magento2/img/magento-storefront-configurator.jpeg)
-- [A configured item in the Magento cart](../admin-guide/magento2/img/magento-cart-line.jpeg)
-- [Choosing the CBX menu item types in Joomla](../admin-guide/getting-started/img/joomla-menu-item-types.jpeg) — dark version too
+- [CBX inside the Joomla admin](../admin-guide/getting-started/img/dashboard.webp) — dark version too
+- [The configurator inside a Magento storefront](../admin-guide/magento2/img/magento-storefront-configurator.webp)
+- [A configured item in the Magento cart](../admin-guide/magento2/img/magento-cart-line.webp)
+- [Choosing the CBX menu item types in Joomla](../admin-guide/getting-started/img/joomla-menu-item-types.webp) — dark version too
 
 ---
 

@@ -103,8 +103,6 @@ class ConfigboxViewUser extends KenedoView {
 	/** @var bool Whether the sign-in form is rendered for the modal (no page heading, a close button) */
 	public $loginInModal = false;
 
-	/** @var bool The sign-in stands under an e-mail field of another form (configbox/guestdetails; part loginform_inplace) */
-	public $loginInPlace = false;
 
 	/** @var string Where to go after signing in - an address of this site, '' for the default */
 	public $loginReturnUrl = '';
@@ -159,18 +157,16 @@ class ConfigboxViewUser extends KenedoView {
 	 *
 	 * @param string $returnUrl Where to go after signing in (checked: only addresses of this site)
 	 * @param bool $inModal
-	 * @param bool $inPlace Under an e-mail field of another form: no address field, title or ways to an account of its own
 	 */
-	function prepareLoginForm($returnUrl, $inModal, $inPlace = false) {
+	function prepareLoginForm($returnUrl, $inModal) {
 
 		$this->loginInModal = (bool) $inModal;
-		$this->loginInPlace = (bool) $inPlace;
 		$this->loginReturnUrl = ConfigboxLoginHelper::toSafeReturnUrl($returnUrl);
 		$this->urlLoginTask = KLink::getRoute('index.php?option=com_configbox&controller=user&task=loginUser&output_mode=view_only', false);
 		$this->offerRemember = ConfigboxLoginHelper::supportsRememberedLogin();
 		$this->offerPasskeySignIn = ConfigboxAccountSecurity::supportsPasskeys();
 		$this->isLoggedIn = ConfigboxUserHelper::isSignedInCustomer();
-		$this->registerLinks = ($this->isLoggedIn || $this->loginInPlace) ? array() : ConfigboxLoginHelper::getRegisterLinks();
+		$this->registerLinks = $this->isLoggedIn ? array() : ConfigboxLoginHelper::getRegisterLinks();
 		$this->areaLinks = $this->isLoggedIn ? ConfigboxLoginHelper::getAreaLinks() : array();
 		$this->signedInName = $this->isLoggedIn ? ConfigboxLoginHelper::getSignedInName() : '';
 		$this->signedInBarHtml = $this->isLoggedIn ? ConfigboxUserHelper::getSignedInBarHtml() : '';

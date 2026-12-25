@@ -338,6 +338,18 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 	 */
 	public $showBarSecondLine = true;
 
+	/** @var bool The button for the full link, see getConfigurationLinksHtml() */
+	public $showCopyLink = false;
+
+	/** @var bool The button for a short link */
+	public $showShortLink = false;
+
+	/**
+	 * @var array{title: string, text: string, questions: array} The note about an opened link (configurationlinknotice.php).
+	 *      questions: ConfigboxConfigurationLinks::open()'s leftOutQuestions
+	 */
+	public $linkNotice = array('title' => '', 'text' => '', 'questions' => array());
+
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/jquery.ui-1.12.1/jquery-ui-prefixed.css';
@@ -347,6 +359,10 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		}
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/configurator.css';
+		// "I'm buying as" in the dialog "Add to a quote" (a new quote of the buyer's own)
+		if (ConfigboxCommerce2Settings::isEnabled()) {
+			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/buyertype.css';
+		}
 		// A visitor can open the sign-in in the dialog "Add to a quote"
 		if (ConfigboxCommerce2Settings::isEnabled() && KenedoPlatform::p()->isLoggedIn() == false) {
 			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
@@ -375,11 +391,142 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 			->getHtml();
 	}
 
+	/**
+	 * "Copy link" and "Short link" (the part configurationlinks.php). The one call a page template, the stock ones or a
+	 * custom one, makes to place them; what they do comes from the component.
+	 *
+	 * @return string '' when the store has switched both off
+	 */
+	function getConfigurationLinksHtml() {
+
+		$this->showCopyLink = ConfigboxConfigurationLinks::hasLinkButton();
+		$this->showShortLink = ConfigboxConfigurationLinks::hasShortLinks();
+
+		return ($this->showCopyLink || $this->showShortLink) ? $this->getViewOutput('configurationlinks') : '';
+	}
+
+	/**
+	 * What the visitor should know about the link they opened.
+	 *
+	 * @param array $result ConfigboxConfigurationLinks::open()
+	 * @return array{title: string, text: string, questions: array} title is '' when there is nothing to say
+	 */
+	function getOpenedLinkNotice(array $result) {
+
+		if ($result['status'] === ConfigboxConfigurationLinks::STATUS_EXPIRED) {
+			return array(
+				'title'     => KText::_('CONFIGURATION_LINK_EXPIRED_TITLE', 'This link has expired'),
+				'text'      => KText::_('CONFIGURATION_LINK_EXPIRED', 'Its selections are no longer stored. You can configure the product anew here.'),
+				'questions' => array(),
+			);
+		}
+
+		if ($result['status'] === ConfigboxConfigurationLinks::STATUS_INVALID) {
+			return array(
+				'title'     => KText::_('CONFIGURATION_LINK_UNKNOWN_TITLE', 'This link does not work'),
+				'text'      => KText::_('CONFIGURATION_LINK_UNKNOWN', 'Please check that you have the whole link.'),
+				'questions' => array(),
+			);
+		}
+
+		if ($result['leftOutCount'] === 0) {
+			return array('title' => '', 'text' => '', 'questions' => array());
+		}
+
+		$questions = $result['leftOutQuestions'];
+
+		if ($result['leftOutCount'] === 1 && $questions && $questions[0]['isFile'] && $questions[0]['applies']) {
+			return array(
+				'title'     => KText::_('CONFIGURATION_LINK_FILE_GONE_TITLE', 'The uploaded file is no longer available'),
+				'text'      => KText::_('CONFIGURATION_LINK_FILE_GONE', 'Please upload it again if you need it:'),
+				'questions' => $questions,
+			);
+		}
+
+		return array(
+			'title'     => KText::_('CONFIGURATION_LINK_LEFT_OUT_TITLE', 'Some selections of this link are no longer possible'),
+			'text'      => $questions
+				? KText::_('CONFIGURATION_LINK_LEFT_OUT_NAMED', 'We left them out. Please check these questions:')
+				: KText::_('CONFIGURATION_LINK_LEFT_OUT', 'We left them out. Please check your configuration.'),
+			'questions' => $questions,
+		);
+	}
+
+	/**
+	 * @param array $result ConfigboxConfigurationLinks::open()
+	 * @return string The note in one line of plain text, '' for nothing to say
+	 */
+	function getOpenedLinkMessage(array $result) {
+
+		$notice = $this->getOpenedLinkNotice($result);
+
+		if ($notice['title'] === '') {
+			return '';
+		}
+
+		$titles = implode(', ', array_column($notice['questions'], 'title'));
+		return $notice['title'].'. '.$notice['text'].($titles === '' ? '' : ' '.$titles);
+	}
+
+	/**
+	 * @param array $result ConfigboxConfigurationLinks::open()
+	 * @return string The inside of the note above the questions (the part configurationlinknotice.php), '' for none
+	 */
+	function getOpenedLinkHtml(array $result) {
+		$this->linkNotice = $this->getOpenedLinkNotice($result);
+		return ($this->linkNotice['title'] === '') ? '' : trim($this->getViewOutput('configurationlinknotice'));
+	}
+
+	/**
+	 * Whether the overview holds the two link buttons: it shows at every screen size. Else they stand under the questions.
+	 *
+	 * @return bool
+	 */
+	function overviewHasConfigurationLinks() {
+		foreach (array('phone', 'tablet', 'desktop') as $size) {
+			if ($this->pageLayout->showsBlockAt('overview', $size) == false) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * configure_start comes once per visit and product. So does view_item, and only if the visitor did not come by the
+	 * product page - many stores have none (configbox/tracking, `once`).
+	 */
+	function getTrackingData() {
+
+		if (empty($this->product)) {
+			return array();
+		}
+
+		$price = ConfigboxTracking::getShownPrice($this->product->id);
+		$item = ConfigboxTrackingIdentifiers::getItem((int) $this->product->id, 1, $price);
+		if (!$item) {
+			return array();
+		}
+		$params = array('currency' => ConfigboxTracking::getCurrencyCode(), 'items' => array($item));
+		if ($price !== null) {
+			$params['value'] = $item['price'];
+		}
+
+		return array(
+			'events' => array(
+				array('name' => 'view_item', 'params' => $params, 'once' => 'view_item-'.$item['item_id']),
+				array('name' => 'configure_start', 'params' => $params, 'once' => 'configure_start-'.$item['item_id']),
+			),
+			'configurator' => $params,
+		);
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/configurator::initConfiguratorPage';
 		// The host's pinned header, for the sticky columns (--cb-host-header-height)
 		$calls[] = 'configbox/stickytop::init';
+		// Opens the configuration of a link, keeps the address bar current, "Copy link" and "Short link"
+		$calls[] = 'configbox/configurationlinks::init';
 		// The overview's page groups open and close (views/blockpricing)
 		$calls[] = 'configbox/disclosure::initOnce';
 
@@ -387,10 +534,6 @@ class ConfigboxViewConfiguratorpage extends KenedoView {
 		// product page may stand outside this view, and the page may come from a page cache.
 		if (ConfigboxCommerce2Settings::isEnabled()) {
 			$calls[] = 'configbox/commerce2quotedialog::initQuoteDialog';
-		}
-
-		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
-			$calls[] = 'configbox/ga::initEcConfiguratorPage';
 		}
 
 		return $calls;
@@ -640,8 +783,8 @@ JS;
 			return;
 		}
 
-		// Check if GA tracking should used
-		$this->useGaEnhancedTracking = (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1');
+		// For templates of older versions; the tracking data is on the wrapper now, see getTrackingData()
+		$this->useGaEnhancedTracking = false;
 
 
 		// Get the models
@@ -854,6 +997,10 @@ JS;
 			$visualizationView->setPositionId($this->cartPositionId);
 			$this->visualizationHtml = $visualizationView->getHtml();
 		}
+		elseif (ConfigboxVisualization::isGenerated($this->product)) {
+			$this->showVisualization = true;
+			$this->visualizationHtml = KenedoView::getView('ConfigboxViewGeneratedvisualization')->setPositionId($this->cartPositionId)->getHtml();
+		}
 		else {
 			$this->showVisualization = false;
 			$this->visualizationHtml = '';
@@ -910,6 +1057,9 @@ JS;
 			'blockNavigationOnMissing'  => (bool) $this->blockNavigationOnMissing,
 			'pageSequence'				=> $this->pageSequence,
 			'changeUrlsOnNav'			=> $changePageUrls,
+			// Links to this configuration (configbox/configurationlinks)
+			'configurationLinkCode'		=> ConfigboxConfigurationLinks::getCodeForPage((int) $this->cartPositionId),
+			'configurationLinkInUrl'	=> ConfigboxConfigurationLinks::isInUrl(),
 		);
 
 		$this->configuratorDataJson = json_encode($configuratorData);

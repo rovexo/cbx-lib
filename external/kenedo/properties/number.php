@@ -136,6 +136,29 @@ class KenedoPropertyNumber extends KenedoProperty {
 	public static $readPlainNumbers = false;
 
 	/**
+	 * A plain stored number (5.000 from a DECIMAL column) in the notation the request is read in: the admin's. Read in
+	 * German as it is, 5.000 is five thousand - a request seeded from the stored record turned a tax class's 5 % into
+	 * 5000 % (or "Out of range value") whenever a German admin saved a form that did not post that field.
+	 *
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	public static function writeStoredForRequest($value) {
+		if (self::$readPlainNumbers || !(is_string($value) || is_float($value) || is_int($value))) {
+			return $value;
+		}
+		$text = is_float($value) ? rtrim(rtrim(number_format($value, 10, '.', ''), '0'), '.') : (string) $value;
+		if (!preg_match('/^[-+]?\d+\.\d+$/', $text)) {
+			return $value;
+		}
+		return str_replace('.', KText::_('DECIMAL_MARK', '.'), $text);
+	}
+
+	public function getStoredValueAsRequestValue($value) {
+		return self::writeStoredForRequest($value);
+	}
+
+	/**
 	 * A number as an admin typed it, in either notation, as a plain float - the same reading as the
 	 * calculation matrix's (assets/javascript/calcmatrix.js, readNumber()):
 	 *

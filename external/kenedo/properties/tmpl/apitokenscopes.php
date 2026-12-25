@@ -15,6 +15,15 @@ defined('CB_VALID_ENTRY') or die();
 $value  = isset($this->data->{$this->propertyName}) ? $this->data->{$this->propertyName} : $this->getPropertyDefinition('default', '');
 $chosen = array_filter(array_map('trim', explode(',', (string) $value)));
 
+// A link may name a preset (&preset=improve) for a new key: its boxes are ticked instead of the default.
+if (empty($this->data->id)) {
+	$presets = ConfigboxApiTokenHelper::getPresets();
+	$wanted = KRequest::getKeyword('preset', '');
+	if (isset($presets[$wanted])) {
+		$chosen = $presets[$wanted]['scopes'];
+	}
+}
+
 $areas  = ConfigboxApiTokenHelper::getAreas();
 $levels = array(ConfigboxApiTokenHelper::LEVEL_READ, ConfigboxApiTokenHelper::LEVEL_WRITE, ConfigboxApiTokenHelper::LEVEL_ORDER);
 $floor  = ConfigboxApiTokenHelper::getFloorScopes();

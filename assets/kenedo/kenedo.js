@@ -84,7 +84,7 @@ define(['cbj', 'configbox/server', 'bootstrap', 'configbox/dialogHost'], functio
 			window.addEventListener('popstate', function(event) {
 
 				if (typeof(event.state) != 'undefined' && event.state !== null && event.state.isSubview === true) {
-					kenedo.loadSubview(event.state.url, event.state.targetSelector, event.state.callbackFunction, false);
+					kenedo.loadSubview(event.state.url, event.state.targetSelector, event.state.callbackFunction, true);
 					event.preventDefault();
 				}
 
@@ -1092,6 +1092,14 @@ define(['cbj', 'configbox/server', 'bootstrap', 'configbox/dialogHost'], functio
 					url : url,
 					targetSelector: selector
 				};
+
+				// The page the browser loaded has no state of its own: without one, Back changes the address and
+				// leaves the page as it is. A state somebody else has set there stays theirs - but the numbering of a
+				// router (WordPress' back office leaves {idx: 0}) brings no page back, so it is kept beside ours.
+				const present = window.history.state ?? {};
+				if (Object.keys(present).every((key) => ['idx', 'key', 'usr'].includes(key)) && selector === '.configbox-ajax-target') {
+					window.history.replaceState(Object.assign({}, present, {isSubview: true, url: window.location.href, targetSelector: selector}), '', window.location.href);
+				}
 
 				window.history.pushState(state, '', url);
 			}

@@ -80,6 +80,41 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	/** @var array|null What the host shop charges: shippingNet, shippingTitle, taxOnTop, grandTotal (null: as the order says) */
 	public $hostCharges = null;
 
+	/**
+	 * @var string The withdrawal section (part 'withdrawal', ConfigboxWithdrawal): offered (the button), confirming (the
+	 *             confirmation step, ?withdraw=1), done (withdrawn - when and the confirmation), closed (a consumer's order
+	 *             that cannot be withdrawn from any more, with the reason), '' for no section (a business order, the store
+	 *             does not offer it, a cancelled order)
+	 */
+	public $withdrawalState = '';
+	/** @var object|null The declaration (#__cbx_order_withdrawal) once withdrawn */
+	public $withdrawal = null;
+	/** @var string Why it cannot be withdrawn from (state closed) */
+	public $withdrawalBlocker = '';
+	/** @var string Until when it can be withdrawn from, in words; '' while the period has not started */
+	public $withdrawalDeadlineText = '';
+	/** @var string[] The lines made to the customer's specification - not part of a withdrawal */
+	public $withdrawalExcludedTitles = array();
+	/** @var string What happens after a withdrawal (ConfigboxWithdrawal::getAfterHtml()), HTML - part 'withdrawalafter' */
+/** @var bool[] line id => true for the lines made to the customer's specification, on a consumer's order (the badge) */
+	public $madeToSpecLineIds = array();
+		public $withdrawalAfterHtml = '';
+
+	/** @var array[] What goes back with a withdrawal (the confirmation step): each array('title', 'quantity', 'priceHtml') */
+	public $withdrawalReturnLines = array();
+	/** @var string Why it is closed, for its look: period (the period ended - the button shows disabled), made_to_spec, refunded (refunded in full - the reason only), other */
+	public $withdrawalClosedKind = '';
+	/** @var string The store's withdrawal policy page, '' where it wrote none */
+	public $urlWithdrawalPolicy = '';
+	/** @var string The button's address: this page with the confirmation step */
+	public $urlWithdrawStart = '';
+	/** @var string The confirmation step's Cancel: this page */
+	public $urlWithdrawCancel = '';
+	/** @var bool The page right after the withdrawal was sent (withdrawal_sent=1): the card offers "Back to the order" */
+	public $withdrawalJustSent = false;
+	/** @var string Where the confirmation step posts (commerce2order::withdraw) */
+	public $urlWithdrawPost = '';
+
 	public $urlBackToList;
 
 	/** @var string Where "Back" leads (ConfigboxCommerce2Partner::getBackUrl) */
@@ -90,6 +125,13 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 
 	/** @var string The order confirmation as a PDF */
 	public $urlPdf = '';
+
+	/**
+	 * @var array|null What part `documents` lists: invoice (number, date, urlPdf, urlXml ('' when the store does not
+	 * offer the e-invoice to customers), formatLabel), refundState (ConfigboxOrderRefund::getState()), refunds (each
+	 * date, amount, note, lines, urlCreditNote ('' without one)). Null when there is nothing to show.
+	 */
+	public $documents;
 	public $urlContinueShopping;
 
 	/**
@@ -115,6 +157,7 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/signout::initSignOut';
+		$calls[] = 'configbox/legalpages::initBusyForms';
 		return $calls;
 	}
 
@@ -236,6 +279,89 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		}
 
 		$this->urlPdf = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'pdf'), false);
+		$this->documents = $this->getDocuments((int) $orderId);
+
+		$this->prepareWithdrawalVars();
+	}
+
+	/**
+	 * The withdrawal section's state and texts (part 'withdrawal'). A store changes who may withdraw with the events of
+	 * ConfigboxWithdrawal.
+	 */
+	protected function prepareWithdrawalVars() {
+
+		$order = $this->order;
+		$this->withdrawal = ConfigboxWithdrawal::getForOrder((int) $order->id);
+
+		$this->urlWithdrawCancel = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', (int) $order->id), false);
+		$this->urlWithdrawStart = KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', (int) $order->id, '', array('withdraw' => 1)), false).'#commerce2-withdrawal';
+		$this->urlWithdrawPost = KLink::getRoute('index.php?option=com_configbox&controller=commerce2order&task=withdraw&order_id='.(int) $order->id, false);
+
+		$pageUrls = ConfigboxLegalAcceptance::getPageUrls();
+		$this->urlWithdrawalPolicy = isset($pageUrls['withdrawal']) ? $pageUrls['withdrawal'] : '';
+
+		$frozen = array();
+		foreach ((array) $this->lines as $frozenLine) {
+			$frozen[(int) $frozenLine->id] = $frozenLine;
+		}
+		$consumer = ConfigboxWithdrawal::isConsumerOrder($order);
+		foreach (ConfigboxWithdrawal::getLines((int) $order->id) as $line) {
+			if ($line->made_to_spec) {
+				if ($consumer) {
+					$this->madeToSpecLineIds[(int) $line->id] = true;
+				}
+				if (!in_array($line->title, $this->withdrawalExcludedTitles, true)) {
+					$this->withdrawalExcludedTitles[] = $line->title;
+				}
+				continue;
+			}
+			$gross = isset($frozen[(int) $line->id]) ? (float) $frozen[(int) $line->id]->line_total_net + (float) $frozen[(int) $line->id]->tax_amount : null;
+			$this->withdrawalReturnLines[] = array(
+				'title'     => (string) $line->title,
+				'quantity'  => (int) $line->quantity,
+				'priceHtml' => ($gross === null) ? '' : cbdocprice($gross, $order),
+			);
+		}
+
+		// An unpaid order has nothing to refund: its own wording (ConfigboxWithdrawal::getAfterHtml())
+		$this->withdrawalAfterHtml = ConfigboxWithdrawal::getAfterHtml($order);
+
+		if ($this->withdrawal) {
+			$this->withdrawalState = 'done';
+			$this->withdrawalJustSent = (KRequest::getInt('withdrawal_sent') === 1);
+			return;
+		}
+
+		if (!ConfigboxWithdrawal::isEnabled() || (int) $order->awaiting_payment === 1 || (string) $order->status === 'cancelled' || !ConfigboxWithdrawal::isConsumerOrder($order)) {
+			$this->withdrawalState = '';
+			return;
+		}
+
+		$this->withdrawalBlocker = ConfigboxWithdrawal::getBlocker($order);
+		$deadline = ConfigboxWithdrawal::getDeadline($order);
+		if ($this->withdrawalBlocker !== '') {
+			$this->withdrawalState = 'closed';
+			if (ConfigboxWithdrawal::isRefundedInFull($order)) {
+				$this->withdrawalClosedKind = 'refunded';
+			}
+			elseif (!$this->withdrawalReturnLines) {
+				$this->withdrawalClosedKind = 'made_to_spec';
+			}
+			elseif ($deadline !== '' && gmdate('Y-m-d H:i:s') > $deadline) {
+				$this->withdrawalClosedKind = 'period';
+				$this->withdrawalBlocker = sprintf(KText::_('WITHDRAWAL_PERIOD_ENDED_ON', 'The withdrawal period ended on %s.'), KenedoTimeHelper::getFormatted($deadline, 'date'));
+			}
+			else {
+				$this->withdrawalClosedKind = 'other';
+			}
+			return;
+		}
+
+		$this->withdrawalDeadlineText = ($deadline !== '')
+			? sprintf(KText::_('WITHDRAWAL_UNTIL_SHORT', 'You can withdraw until %s.'), KenedoTimeHelper::getFormatted($deadline, 'date'))
+			: sprintf(KText::_('WITHDRAWAL_UNTIL_AFTER_DELIVERY', 'You can withdraw from this contract until %d days after delivery.'), ConfigboxWithdrawal::getPeriodDays());
+
+		$this->withdrawalState = (KRequest::getInt('withdraw') === 1) ? 'confirming' : 'offered';
 	}
 
 	/**
@@ -272,13 +398,12 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 	 */
 	function getLineSelectionsHtml($line) {
 		$items = isset($this->selectionsByLine[$line->id]) ? $this->selectionsByLine[$line->id] : array();
-		$code = (!empty($line->configuration_code) && CbSettings::getInstance()->get('show_configuration_code') == '1') ? (string) $line->configuration_code : '';
-		// A line without selections still names its code
 		if (count($items) === 0) {
-			return ($code === '') ? '' : '<div class="cb-hint commerce2-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+			return '';
 		}
 		return ConfigboxSelectionList::renderLineDetails($items, array(
-			'configurationCode' => $code,
+			// "Your configuration (7 selections)", as in the checkout's review
+			'heading' => sprintf(KText::_('CHECKOUT_LINE_CONFIGURATION', 'Your configuration (%s selections)'), count($items)),
 			'showPrices' => ConfigboxSelectionList::linePricesShown($line, $this->selectionPricesShown),
 			'doc' => $this->order,
 			'listClass' => 'commerce2-line-config',
@@ -297,6 +422,60 @@ class ConfigboxViewCommerce2Order extends KenedoView {
 		}
 		$decoded = json_decode($json, true);
 		return is_array($decoded) ? $decoded : null;
+	}
+
+
+	/**
+	 * The order's invoice and refunds for part `documents`.
+	 *
+	 * @param int $orderId
+	 * @return array|null
+	 */
+	protected function getDocuments($orderId) {
+
+		if (!ConfigboxUpdateHelper::tableExists('#__cbx_invoice')) {
+			return null;
+		}
+
+		$out = array('invoice' => null, 'refundState' => ConfigboxOrderRefund::getState($orderId), 'refunds' => array());
+
+		$invoice = ConfigboxCommerceInvoice::getForOrder($orderId);
+		if ($invoice) {
+			$format = !empty($invoice->einvoice_format) ? ConfigboxEInvoice::getFormat((string) $invoice->einvoice_format) : ConfigboxEInvoice::getActiveFormat();
+			$out['invoice'] = array(
+				'number' => (string) $invoice->invoice_number,
+				'date' => (string) $invoice->issued_at,
+				'urlPdf' => KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'invoice'), false),
+				'urlXml' => ConfigboxEInvoice::offersCustomerDownload($format) ? KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'einvoice'), false) : '',
+				'formatLabel' => $format ? $format->getLabel() : '',
+				'formatShort' => $format ? $format->getShortLabel() : '',
+			);
+		}
+
+		$titles = array();
+		foreach (ConfigboxOrderRefund::getRefundableLines($orderId) as $line) {
+			$titles[$line->lineId] = $line->title;
+		}
+
+		foreach (ConfigboxOrderRefund::getForOrder($orderId) as $refund) {
+			$lines = array();
+			foreach ($refund->lines as $line) {
+				$lines[] = sprintf('%s × %d', isset($titles[(int) $line->line_id]) ? $titles[(int) $line->line_id] : '', (int) $line->quantity);
+			}
+			$out['refunds'][] = array(
+				'id' => (int) $refund->id,
+				'date' => (string) $refund->refunded_on,
+				'amount' => (float) $refund->amount,
+				'currency' => (string) $refund->currency,
+				'note' => (string) $refund->note,
+				'lines' => $lines,
+				'urlCreditNote' => !empty($refund->credit_note_file)
+					? KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $orderId, 'credit-note', array('refund_id' => (int) $refund->id)), false) : '',
+				'creditNoteName' => (string) $refund->credit_note_name,
+			);
+		}
+
+		return ($out['invoice'] || $out['refunds']) ? $out : null;
 	}
 
 }

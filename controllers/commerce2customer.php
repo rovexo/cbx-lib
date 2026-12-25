@@ -164,6 +164,21 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return true;
 		}
 
+		// The Overview's "You buy as" (ConfigboxBuyerType); the Overview's links carry no tab
+		if (($tab === '' || $tab === 'overview') && $act === 'buyertype') {
+
+			if ($this->isPost() == false) {
+				$this->redirectToArea('overview');
+				return true;
+			}
+
+			if ($this->checkToken()) {
+				$this->saveBuyerType();
+			}
+
+			return true;
+		}
+
 		// Saved carts: open one, or remove it (ConfigboxSavedCarts)
 		if ($tab === 'savedcarts' && ($act === 'open' || $act === 'delete')) {
 
@@ -179,7 +194,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return true;
 		}
 
-		if ($tab === 'addresses' && in_array($act, array('save', 'delete', 'default', 'timezone', 'currency'), true)) {
+		if ($tab === 'addresses' && in_array($act, array('save', 'delete', 'default', 'timezone', 'currency', 'buyerreference'), true)) {
 
 			if ($this->isPost() == false) {
 				$this->redirectToArea('addresses');
@@ -202,6 +217,9 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			elseif ($act === 'currency') {
 				$this->saveCurrency();
 			}
+			elseif ($act === 'buyerreference') {
+				$this->saveBuyerReference();
+			}
 			else {
 				$this->makeAddressDefault();
 			}
@@ -220,6 +238,10 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			// The area's addresses show a document and download it; what changes a quote keeps the
 			// plain target of its form (ConfigboxCommerce2Partner::getDocumentLink()).
 			$task = ($act === 'pdf') ? 'downloadPdf' : (($type === 'quote') ? 'showQuote' : 'showOrder');
+			// An order's invoice, e-invoice and credit notes (ConfigboxCommerce2Partner::DOCUMENT_READ_ACTS)
+			if ($type === 'order' && $act !== '' && in_array($act, ConfigboxCommerce2Partner::DOCUMENT_READ_ACTS, true)) {
+				$task = ConfigboxCommerce2Partner::DOCUMENT_ACTS['order'][$act];
+			}
 
 			// A page for a quote or order that is not there (any more), or not this person's: say so
 			// on the list instead of failing - a bookmark or an old e-mail link is an ordinary thing.
@@ -231,7 +253,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			if (!$document) {
 				KenedoPlatform::p()->sendSystemMessage(($type === 'quote')
 					? KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS', 'That quote is not available to you.')
-					: KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS', 'That order could not be found.'));
+					: KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS', 'That order could not be found.'), 'error');
 				$this->redirectToArea($tab);
 				return true;
 			}
@@ -498,7 +520,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			}
 
 			KSession::set('commerce2_customer_address', array('fields' => $fields, 'address_id' => $addressId, 'country_id' => KRequest::getInt('address_country_id'), 'state_id' => KRequest::getInt('address_state_id'), 'county_id' => KRequest::getInt('address_county_id'), 'city_id' => KRequest::getInt('address_city_id')));
-			KenedoPlatform::p()->sendSystemMessage(implode(' ', $e->getMessages()));
+			KenedoPlatform::p()->sendSystemMessage(implode(' ', $e->getMessages()), 'error');
 			$back = (ConfigboxCommerce2CustomerArea::getReturnLink() !== '') ? array('return_to' => ConfigboxCommerce2CustomerArea::getReturnLink()) : array();
 			$this->redirectToArea('addresses', ($addressId ? array('address_id' => $addressId, 'act' => 'edit') : array('act' => 'new')) + $back);
 			return;
@@ -655,6 +677,71 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 	}
 
 	/**
+	 * The signed-in person's own buyer reference for e-invoices (the Leitweg-ID of German authorities). Empty: none.
+	 */
+	protected function saveBuyerReference() {
+
+		$posted = trim(KRequest::getString('buyer_reference', ''));
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
+
+		if ($partyId === 0) {
+			$this->redirectToArea('addresses');
+			return;
+		}
+		if (mb_strlen($posted) > 255) {
+			$message = KText::_('BUYER_REFERENCE_TOO_LONG', 'The buyer reference can have at most 255 characters.');
+			$this->refuse($message, 'addresses', array('buyer_reference' => $message));
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `#__cbx_party` SET `buyer_reference` = :value WHERE `id` = :id", array('value' => ($posted !== '') ? $posted : null, 'id' => $partyId));
+		$db->query();
+
+		$this->done(KText::_('BUYER_REFERENCE_SAVED', 'Your buyer reference was saved.'), 'addresses');
+	}
+
+	/**
+	 * "You buy as" on the Overview: a private person or a company, with the company's name and VAT ID - kept for the
+	 * next checkout and quote request (ConfigboxBuyerType::storeForParty(), source 'account'). Orders already placed
+	 * keep theirs. A fixed type (company account, sales partner, PunchOut) has nothing to save.
+	 */
+	protected function saveBuyerType() {
+
+		$partyId = (int) ConfigboxCommerce2Party::getCurrentPartyId();
+		if ($partyId === 0) {
+			$this->redirectToArea('overview');
+			return;
+		}
+
+		$buyer = ConfigboxBuyerType::resolve($partyId, ConfigboxBuyerType::getPosted(), 'account');
+		if ($buyer->fixed && $buyer->source !== 'store_fixed') {
+			$this->redirectToArea('overview');
+			return;
+		}
+
+		$issues = ConfigboxBuyerType::getIssues($buyer);
+		if ($issues) {
+			$fields = array();
+			foreach ($issues as $issue) {
+				$fields[$issue['field']] = $issue['message'];
+			}
+			$this->refuse(implode(' ', array_column($issues, 'message')), 'overview', $fields);
+			return;
+		}
+
+		try {
+			ConfigboxBuyerType::storeForParty($partyId, $buyer, 'account');
+		}
+		catch (KenedoValidationException $e) {
+			$this->refuse(ConfigboxBuyerType::getRefusalMessage($e), 'overview');
+			return;
+		}
+
+		$this->done(KText::_('BUYER_TYPE_SAVED', 'Saved. Your next orders and quotes start with this.'), 'overview');
+	}
+
+	/**
 	 * Remove one of the signed-in person's addresses. Quotes and orders keep the address they were
 	 * made with - it is written into them.
 	 */
@@ -797,7 +884,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToArea($tab);
 	}
 
@@ -895,7 +982,7 @@ class ConfigboxControllerCommerce2customer extends KenedoController {
 
 			// Nobody types a company's details twice: the form comes back filled in (not the password).
 			KSession::set('commerce2_customer_request', array_merge($fields, $account));
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToArea('company');
 			return;
 		}

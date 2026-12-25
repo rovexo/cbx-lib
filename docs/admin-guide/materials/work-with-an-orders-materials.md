@@ -22,7 +22,7 @@ manager's order email.
    the totals and the purchasing list; corrections, the downloads, the production sheet and the
    hand-over to the ERP are for classic orders.
 
-   ![The Materials section of an order](img/order-materials.jpeg)
+   ![The Materials section of an order](img/order-materials.webp)
 
 2. Read the summary: the list **revision** the lines came from, how many lines **need
    attention**, the **materials weight** next to what the configurator itself computed for

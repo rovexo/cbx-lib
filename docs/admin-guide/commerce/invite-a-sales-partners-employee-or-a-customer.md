@@ -26,7 +26,7 @@ never see or send a password.
 1. **Open Commerce › Invitations** and press **Invite someone**. Or open the company and press
    **Invite a person** on its card or in its list of people — the company is then chosen already.
 
-   ![The list of invitations](./img/invitations-list.jpeg)
+   ![The list of invitations](./img/invitations-list.webp)
 
 2. **Fill in the invitation.**
 
@@ -40,7 +40,7 @@ never see or send a password.
    | **Role in the company** | Only for a company that buys for itself: buyer, approver or administrator. |
    | **Personal note** | Optional. Goes into the e-mail as you write it. |
 
-   ![The invitation dialog](./img/invitations-form.jpeg)
+   ![The invitation dialog](./img/invitations-form.webp)
 
 3. **Press Send invitation.** The list shows the person as **Sent**.
 
@@ -48,11 +48,11 @@ never see or send a password.
 
 An e-mail that says who invited them and to what, with the button **Set your password and sign
 in**, and how long the link works. The page behind it shows the store, the company and their e-mail
-address, and asks for a password twice. The password needs at least ten characters (more if your
+address, asks for a password twice and for their time zone. The password needs at least ten characters (more if your
 site asks for more), a letter and a digit, and must not be their e-mail address or one of the
 passwords everybody tries first. The page ticks each rule off while they type.
 
-![The page where the person chooses a password](./img/invitations-welcome.jpeg)
+![The page where the person chooses a password](./img/invitations-welcome.webp)
 
 After that they are signed in and land where they work: the partner area, the company's account, or
 their customer account.

@@ -185,6 +185,14 @@ by resolving a status code and updating the order. Settings from `_get_setting_k
 IPN object (e.g. to pick test vs. live credentials). Use a built-in IPN handler (e.g.
 `paypal_wpstandard/ipn.php`) as the structural reference; the verification details are PSP-specific.
 
+**The notification address** your `bridge.php` hands to the PSP (`$this->notificationUrl`) is built by
+`ConfigboxPaymentUrls::publicWebhookUrl()`: where the store fills in **Public address for payment messages**
+(Settings > Payment Methods, `payment_public_address`), its scheme, host and base path replace the site's.
+Use `$this->notificationUrl` rather than routing the address yourself, so your connector follows that
+setting; a Commerce provider reads `$ctx->webhookUrl` or `ConfigboxPaymentUrls::canonicalWebhookUrl()`,
+which go through the same method. To change the address for your own relay, observe
+`onCbxPaymentWebhookUrl` ([events](com_configbox_events_and_observers.md)).
+
 > **Security note:** the IPN endpoint is **public and unauthenticated by CBX** — anyone can POST to
 > it. Your handler is the only thing standing between a forged callback and a "paid" order. Always verify
 > the notification with the PSP (signature/round-trip), check the amount and currency against the order,

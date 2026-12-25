@@ -209,7 +209,7 @@ class ConfigboxBomPushHelper {
 		$record->source_title = mb_substr((string) $source['title'], 0, 255);
 		$record->trigger_kind = $trigger;
 		$record->idempotency_key = $document['idempotencyKey'];
-		$record->pushed_by = (int) KenedoPlatform::p()->getUserId() ?: NULL;
+		$record->pushed_by = ConfigboxBackOfficeAccounts::getCurrentUserId() ?: NULL;
 		$record->pushed_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 
 		try {

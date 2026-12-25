@@ -371,6 +371,10 @@ define(['cbj', 'bootstrap', 'configbox/dialogHost'], function(cbj, bootstrap, di
 			if (button) {
 				button.hidden = true;
 			}
+			const note = container.querySelector('.cb-gallery-play-note');
+			if (note) {
+				note.hidden = true;
+			}
 
 			container.appendChild(iframe);
 			iframe.focus();
@@ -393,6 +397,10 @@ define(['cbj', 'bootstrap', 'configbox/dialogHost'], function(cbj, bootstrap, di
 			const button = container.querySelector('.cb-gallery-play');
 			if (button) {
 				button.hidden = false;
+			}
+			const note = container.querySelector('.cb-gallery-play-note');
+			if (note) {
+				note.hidden = false;
 			}
 
 		}

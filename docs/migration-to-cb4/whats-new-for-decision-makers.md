@@ -10,6 +10,14 @@ licensing, support windows) are not covered here — confirm those directly with
 > **[Latest features](../features/latest/README.md)**: the capability showcase, area by area, with
 > every claim linked to the documentation behind it.
 
+> **Upgrading from CBX 3 to CBX 4 keeps your entire catalogue.** Products, pages, questions, answers, rules,
+> calculations, prices, pictures and translations are all migrated automatically during the update. You do not rebuild
+> anything. Customers, carts and orders stay, too.
+>
+> Not carried over: the settings of the ShapeDiver 3D viewer, which CBX 4 no longer has, and entries of the old
+> **Options** list that no question used. Custom code of your own is a
+> separate matter: it needs the [migration guide](README.md).
+
 ## The short version
 
 CBX 4 is a modernization: a simpler, more maintainable core, current platform support, and quality-of
@@ -33,8 +41,8 @@ starting from (CBX 2), the more of a re-platforming it is rather than a simple u
   day-to-day comfort for staff who spend hours in it.
 - **Better maintainability of the codebase itself.** Documented migration/customization processes, a
   running breaking-changes log, and auto-conversion shims mean future upgrades are more predictable.
-- **Your data carries over.** Products, prices, carts, and orders are preserved; existing configurations
-  price and display the same after the upgrade.
+- **Your entire catalogue carries over.** Everything you built is migrated automatically, and carts and orders are
+  preserved; existing configurations price and display the same after the upgrade.
 
 ## Risks and costs to weigh
 
@@ -45,8 +53,7 @@ starting from (CBX 2), the more of a re-platforming it is rather than a simple u
   click-to-update.**
 - **A customized site upgrades in two releases, not one — and needs a rehearsal on real data.** A few
   preparations can only run on the *old* version, because the core's own database migrations run before
-  your site's. One of them guards against a data problem that **cannot be repaired afterwards** (answer
-  labels on sites that deleted many options over the years). Plan a small "pre-upgrade" release, then
+  your site's. Plan a small "pre-upgrade" release, then
   the upgrade, and rehearse both on a copy of production: see
   [pre-upgrade-checklist.md](pre-upgrade-checklist.md). On a heavily customized site, expect the
   rehearsal and the verification to set the calendar more than the code edits do.

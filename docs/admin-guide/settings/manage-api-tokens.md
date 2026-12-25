@@ -16,6 +16,9 @@ every one of those callers must present an **API key** to be let in. The **API K
 in the CBX menu is where you create keys, decide exactly what each one may touch, see when each
 was last used, and shut one off when it should no longer have access.
 
+**Who may open it** — from CBX 4.1.0, whoever may change the CBX settings. A key works on its own and can carry the right to
+change the settings, so nobody without that right can make one.
+
 ## What a key may touch: the areas
 
 A key does not simply "have access". It has access to **areas** of your store, and for each area
@@ -61,12 +64,14 @@ Three things to know about the grid:
    - **fulfilment** — work orders, and see the customers they belong to.
    - **production** — feed the parts catalogue from the ERP and read the materials of orders.
    - **insights** — read the catalog and the advisor's conversations, to learn what visitors ask.
+   - **improve** — work through the recommendations: read the conversations, change the catalog and the
+     store settings, and set recommendations to completed.
    - **production** — feed the parts catalogue from an ERP and read the materials of orders.
    - **operator** — store configuration and system housekeeping; no customer or catalog access.
    - **everything** — every row at write, **except code**.
    Then adjust the boxes by hand if the job is different. Grant only what the caller actually
    needs, and untick anything it does not.
-   ![A new API key with the Presets above the grid of scopes](img/api-key-presets.jpeg)
+   ![A new API key with the Presets above the grid of scopes](img/api-key-presets.webp)
 4. **Code** is never part of a preset. Tick it only when you are deliberately allowing
    someone to put program code on your server, and know who that is.
 5. Optionally set an **expiry date** — the key stops working at the start of that day. Leave it
@@ -92,7 +97,7 @@ for this store:
 - **Address of the API** - `https://<your site>/cbx-api/v1`. No language segment is needed, on a
   multilingual site too.
 - **Sending the key** - on every request, as the HTTP header `Authorization: Bearer <key>`.
-- **For AI agents** - the same key works at `…/cbx-api/v1/mcp` (the Model Context Protocol); the
+- **For AI agents** - the same key works at `…/cbx-api/mcp` (the Model Context Protocol); the
   key's areas decide which tools an agent may call.
 - **Answers** - JSON, with the data under `data`; errors come as problem details with a code and a
   message (401 no or a wrong key, 403 the key may not touch that area, 422 a value was refused).

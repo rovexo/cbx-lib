@@ -33,8 +33,8 @@ class ConfigboxViewPosition extends KenedoView {
 	public $showSkus;
 
 	/**
-	 * @var bool Whether the position shows its configuration code (frozen with it, when the product has a
-	 * code pattern). Setting 'show_configuration_code'; always in the admin.
+	 * @var bool Whether the position shows its configuration code (frozen with it, when the product has one). Setting
+	 * 'show_configuration_code'; always in the admin.
 	 */
 	public $showConfigurationCode;
 

@@ -71,6 +71,15 @@ class KenedoPropertyMultiselect extends KenedoProperty {
 	protected $activeLanguageHack;
 
 	/**
+	 * The hidden input the template posts next to the inputs, so that nothing chosen is a choice, not "unchanged".
+	 *
+	 * @return string
+	 */
+	public function getRequestMarkerName() {
+		return $this->propertyName.'_submitted';
+	}
+
+	/**
 	 * This method takes in the selected records from the request (the prop's store method will remove it again after
 	 * storing)
 	 * @see KenedoPropertyMultiselect::store()
@@ -404,7 +413,9 @@ class KenedoPropertyMultiselect extends KenedoProperty {
 	}
 
 	/**
-	 * Adds an array with the xref values to the record (from tye mysql-concatenated string)
+	 * Adds the array of assigned ids to the record, each cast like the referenced key on its own
+	 * model's read (@see getItemCast()): country, zone, list and customer group ids are numbers, the
+	 * active languages' tags stay strings.
 	 * @param $data
 	 */
 	public function appendDataForGetRecord(&$data) {
@@ -413,9 +424,59 @@ class KenedoPropertyMultiselect extends KenedoProperty {
 		if (empty($data->{$this->propertyName})) {
 			$colKey = $this->getPropertyDefinition('keyOwn');
 			$recordId = $data->{$colKey};
-			$data->{$this->getSelectAlias()} = $this->getAssignments($recordId);
+			$data->{$this->getSelectAlias()} = $this->castItems($this->getAssignments($recordId));
 		}
 		parent::appendDataForGetRecord($data);
+	}
+
+	/**
+	 * How a read hands each assigned id over: the cast of the referenced key ('keyOther') on the
+	 * referenced model (KenedoProperty::getReadCast()) - 'int' for an id column, null where the key
+	 * is text or the model declares no such property.
+	 *
+	 * The record's value only. getAssignments() keeps answering what the xref table holds, for the
+	 * callers that read it directly.
+	 *
+	 * @return string|null 'int', 'float' or null
+	 */
+	public function getItemCast() {
+
+		$modelClass = $this->getPropertyDefinition('modelClass');
+		$keyOther = $this->getPropertyDefinition('keyOther');
+
+		if (!$modelClass || !$keyOther) {
+			return null;
+		}
+
+		$props = KenedoModel::getModel($modelClass)->getProperties();
+
+		if (empty($props[$keyOther])) {
+			return null;
+		}
+
+		return $props[$keyOther]->getReadCast();
+
+	}
+
+	/**
+	 * @param array $values As getAssignments() returns them
+	 * @return array The same values, cast per getItemCast()
+	 */
+	protected function castItems($values) {
+
+		$cast = $this->getItemCast();
+
+		if ($cast === null || !is_array($values)) {
+			return $values;
+		}
+
+		$items = array();
+		foreach ($values as $key => $value) {
+			$items[$key] = ($value === null) ? null : (($cast === 'int') ? (int) $value : (float) $value);
+		}
+
+		return $items;
+
 	}
 
 	/**
@@ -603,6 +664,11 @@ class KenedoPropertyMultiselect extends KenedoProperty {
 		asort($options, SORT_NATURAL);
 
 		return $options;
+	}
+
+	/** The titles of the assigned records, typed by employees: escaped text. */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
 	}
 
 	/**

@@ -17,7 +17,7 @@ Make an API key for the REST API and MCP over HTTP. The answer carries the key O
 |---|---|---|---|---|
 | `name` | string | yes | What the key is for, e.g. "ERP importer". Shown in the list. |  |
 | `scopes` | array of string | no | Scopes as `<area>:<level>`, e.g. ["catalog:read", "orders:write"]. |  |
-| `preset` | string | no | A preset to start from; `scopes` are added to it. | one of `author`, `fulfilment`, `production`, `insights`, `operator`, `everything` |
+| `preset` | string | no | A preset to start from; `scopes` are added to it. | one of `author`, `fulfilment`, `production`, `insights`, `improve`, `operator`, `everything` |
 | `expires` | string | no | When it stops working, e.g. "2027-06-30" or "+90 days". Default: never. |  |
 | `customer_id` | integer | no | Make a key that acts as this customer (storefront scopes only). | at least 1 |
 | `order_limit` | number | no | With customer_id and storefront:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person. | at least 0 |

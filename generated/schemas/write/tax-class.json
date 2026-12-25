@@ -10,6 +10,22 @@
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
         },
+        "eu_rate_category": {
+            "default": "",
+            "description": "EU VAT rate category — Which rate of an EU member state the class charges where no rate of its own is set for the country: `standard`, `reduced`, `reduced_low`, `super_reduced`, `zero`, `parking`; empty: the table is not used.",
+            "enum": [
+                "",
+                "parking",
+                "reduced",
+                "reduced_low",
+                "standard",
+                "super_reduced",
+                "zero"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
         "id": {
             "default": 0,
             "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -19,6 +35,59 @@
         },
         "id_external": {
             "description": "External id — Identifier used by an external tax or accounting system for this class.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tax2_compound": {
+            "default": 0,
+            "description": "Second tax: compounded — Whether the second tax is charged on the net plus the first tax instead of on the net.",
+            "type": "boolean",
+            "x-configbox-applies-when": {
+                "tax2_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "tax2_enabled": {
+            "default": 0,
+            "description": "Second tax: on — Whether the class has a second tax (a name or a rate of the second tax is set). Writing false clears tax2_name, tax2_rate and tax2_compound.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "tax2_name": {
+            "description": "Second tax: name — Name of a second tax the default rate carries (PST, QST, RST ...), shown on a line of its own.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "tax2_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tax2_rate": {
+            "description": "Second tax: rate — Rate of the second tax in percent; null for none. The rate charged is the default rate plus this (compounded: plus this on the net and the first tax).",
+            "type": "number",
+            "x-configbox-applies-when": {
+                "tax2_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_name": {
+            "description": "Name of the tax — How documents call the tax of the default rate (GST, HST, VAT ...). Empty: the store's usual name.",
             "type": "string",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"

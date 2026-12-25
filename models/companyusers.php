@@ -443,9 +443,9 @@ class ConfigboxModelCompanyUsers extends KenedoModel {
 			if ((int) $row->company_id) {
 				// A buying company's member: their quotes and orders go to an active administrator of
 				// the company first (refused when there is none) - ConfigboxCommerce2Mandate::removeMember().
-				ConfigboxCommerce2Mandate::removeMemberByStaff((int) $row->company_id, (int) $row->party_id, (int) KenedoPlatform::p()->getUserId());
+				ConfigboxCommerce2Mandate::removeMemberByStaff((int) $row->company_id, (int) $row->party_id, ConfigboxBackOfficeAccounts::getCurrentUserId());
 				// A sales partner's person: their quotes and orders go to an active supervisor, where there is one.
-				ConfigboxCommerce2PartnerTeam::removeByStaff((int) $row->company_id, (int) $row->party_id, (int) KenedoPlatform::p()->getUserId());
+				ConfigboxCommerce2PartnerTeam::removeByStaff((int) $row->company_id, (int) $row->party_id, ConfigboxBackOfficeAccounts::getCurrentUserId());
 				ConfigboxCommerce2Partner::removePersonParty((int) $row->company_id, (int) $row->party_id);
 			}
 			else {

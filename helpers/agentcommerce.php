@@ -342,6 +342,7 @@ class ConfigboxAgentCommerce {
 			$session->quote_id = isset($quote['quoteId']) ? (int) $quote['quoteId'] : null;
 			$session->cart_id = $cartId;
 			$session->state['quoteId'] = $session->quote_id;
+			self::giveQuoteBuyerPhone($session);
 
 			if (empty($quote['pricesReleased'])) {
 				$session->status = self::STATUS_AWAITING_PRICES;
@@ -1297,6 +1298,65 @@ class ConfigboxAgentCommerce {
 		return isset($session->state['buyer']['phone']) ? mb_substr(trim((string) $session->state['buyer']['phone']), 0, 64) : '';
 	}
 
+	/**
+	 * An address snapshot with the buyer's phone number where it has none. The quote takes the customer's
+	 * own addresses where the agent sent none (or sent only the shipping one), and those may have no
+	 * number: a host shop (Magento) refuses an order address without one, and a carrier wants one.
+	 *
+	 * @param string|null $snapshot JSON, as Commerce2FreezeService::addressSnapshot() writes it
+	 * @param object      $session
+	 * @return string|null
+	 */
+	protected static function withBuyerPhone($snapshot, $session) {
+
+		$phone = self::addressPhone($session);
+
+		if ($phone === '' || $snapshot === null || $snapshot === '') {
+			return $snapshot;
+		}
+
+		$address = json_decode((string) $snapshot, true);
+
+		if (!is_array($address) || trim((string) (isset($address['phone']) ? $address['phone'] : '')) !== '') {
+			return $snapshot;
+		}
+
+		$address['phone'] = $phone;
+
+		return json_encode($address);
+	}
+
+	/**
+	 * Gives the session's new quote the buyer's phone number on an address that has none (withBuyerPhone()):
+	 * its order is made from these snapshots.
+	 *
+	 * @param object $session
+	 * @return void
+	 */
+	protected static function giveQuoteBuyerPhone($session) {
+
+		if (empty($session->quote_id) || self::addressPhone($session) === '') {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `billing_address_snapshot`, `shipping_address_snapshot` FROM `#__cbx_quote` WHERE `id` = ".(int) $session->quote_id);
+		$row = $db->loadObject();
+
+		if (!$row) {
+			return;
+		}
+
+		$billing = self::withBuyerPhone($row->billing_address_snapshot, $session);
+		$shipping = self::withBuyerPhone($row->shipping_address_snapshot, $session);
+
+		if ($billing !== $row->billing_address_snapshot || $shipping !== $row->shipping_address_snapshot) {
+			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `billing_address_snapshot` = :billing, `shipping_address_snapshot` = :shipping WHERE `id` = :id",
+				array('billing' => $billing, 'shipping' => $shipping, 'id' => (int) $session->quote_id));
+			$db->query();
+		}
+	}
+
 	/** @return string ISO 3166-2 (US-CA) from the state code the agent sent, '' when it sent none or a name */
 	protected static function addressSubdivision(array $address) {
 		$country = strtoupper(trim((string) ($address['country'] ?? '')));
@@ -1528,9 +1588,9 @@ class ConfigboxAgentCommerce {
 
 		$doc = new stdClass();
 		$doc->customer_party_id = (int) $session->party_id;
-		$doc->shipping_address_snapshot = $agentAddress ? json_encode($agentAddress)
-			: Commerce2FreezeService::addressSnapshot($agentAddressId ?: $defaultShipping);
-		$doc->billing_address_snapshot = $defaultBilling ? Commerce2FreezeService::addressSnapshot($defaultBilling)
+		$doc->shipping_address_snapshot = self::withBuyerPhone($agentAddress ? json_encode($agentAddress)
+			: Commerce2FreezeService::addressSnapshot($agentAddressId ?: $defaultShipping), $session);
+		$doc->billing_address_snapshot = $defaultBilling ? self::withBuyerPhone(Commerce2FreezeService::addressSnapshot($defaultBilling), $session)
 			: ($hasAgentAddress ? $doc->shipping_address_snapshot : null);
 
 		$out = new stdClass();

@@ -27,6 +27,9 @@ class ConfigboxViewAdminproducttransfer extends KenedoView {
 	/** @var int Total products before filtering, for the "showing x of y" line */
 	public $totalProducts;
 
+	/** @var bool Whether an import can stay hidden: that is released in the product builder, which needs the assistant */
+	public $canKeepHidden = false;
+
 	function getPageTitle() {
 		return KText::_('Product Transfer');
 	}
@@ -49,6 +52,8 @@ class ConfigboxViewAdminproducttransfer extends KenedoView {
 		// abandoned) a day ago. CBX has no scheduler of its own, and an uploaded package is a copy of
 		// someone's catalogue - it should not sit in the data store indefinitely.
 		ConfigboxProductTransferJobHelper::cleanUp();
+
+		$this->canKeepHidden = ConfigboxBuilderSession::mayBuild(ConfigboxBackOfficeAccounts::getCurrentUserId());
 
 		// `all` is the no-filter sentinel, which is what Kenedo's own generated filters use
 		// (KenedoProperty::getFilterInput passes it to KenedoHtml::getSelectField). It matters

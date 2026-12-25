@@ -17,4 +17,17 @@ class ConfigboxViewAdmintaxclass extends KenedoView {
 		return KText::_('Tax Class');
 	}
 
+	function getJsInitCallsOnce() {
+		$calls = parent::getJsInitCallsOnce();
+		// The second tax's example (property tax2_example)
+		$calls[] = 'configbox/adminTaxExample::initOnce';
+		return $calls;
+	}
+
+	function getJsInitCallsEach() {
+		$calls = parent::getJsInitCallsEach();
+		$calls[] = 'configbox/adminTaxExample::initEach';
+		return $calls;
+	}
+
 }

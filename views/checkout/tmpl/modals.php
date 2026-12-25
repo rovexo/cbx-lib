@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
 	<div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h2 class="modal-title" id="modal-terms-title"><?php echo KText::_('Terms and Conditions');?></h2>
+				<h2 class="modal-title" id="modal-terms-title"><?php echo KText::_('Terms and conditions');?></h2>
 				<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('Close'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
 			</div>
 			<div class="modal-body cb-checkout-legal">

@@ -222,7 +222,7 @@ class ConfigboxProductMediaHelper {
 			$items = array();
 
 			foreach ((array) $records as $record) {
-				if ((int) $record->published === 1 && self::isUsable($record)) {
+				if ((int) ConfigboxDraftVisibility::present('product-media', $record)->published === 1 && self::isUsable($record)) {
 					$items[] = $record;
 				}
 			}

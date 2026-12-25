@@ -1,7 +1,8 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewCommerce2Quotepdf */
-// The invoice of a classic-checkout order. Fed by ConfigboxInvoiceDocument (the order record in the
+// The invoice of a classic-checkout order (fed by ConfigboxInvoiceDocument) or of a Commerce order (fed by
+// ConfigboxCommerceInvoice, invoice.kind 'commerce'). Fed by ConfigboxInvoiceDocument (the order record in the
 // quote projection's shape, plus $this->invoice), so the letterhead, the address blocks, the lines and
 // the totals are the ones the quote and the order confirmation use (head.php, lines.php, header_footer.php).
 // What only an invoice has is here: its number and dates, the delivery date, the customer number, the
@@ -51,9 +52,15 @@ $shop = $this->shopData;
 					<tr><td class="key"><?php echo KText::_('Invoice no.');?></td><td class="invoice-number"><?php echo hsc($invoice['number']);?></td></tr>
 					<tr><td class="key"><?php echo KText::_('COMMERCE2_PDF_ISSUE_DATE', 'Issue date');?></td><td class="invoice-date issue-date"><?php echo hsc($this->documentDate($invoice['date']));?></td></tr>
 					<tr><td class="key"><?php echo KText::_('INVOICE_PDF_DELIVERY_DATE', 'Delivery date');?></td><td class="delivery-date"><?php echo hsc($this->documentDate($invoice['deliveryDate']));?></td></tr>
-					<tr><td class="key"><?php echo KText::_('COMMERCE2_PDF_ORDER_NO', 'Order no.');?></td><td class="order-number"><?php echo (int) $invoice['orderId'];?></td></tr>
+					<tr><td class="key"><?php echo KText::_('COMMERCE2_PDF_ORDER_NO', 'Order no.');?></td><td class="order-number"><?php echo hsc(isset($invoice['orderNumber']) ? $invoice['orderNumber'] : (string) (int) $invoice['orderId']);?></td></tr>
 					<tr><td class="key"><?php echo KText::_('INVOICE_PDF_ORDER_DATE', 'Order date');?></td><td class="order-date"><?php echo hsc(KenedoTimeHelper::getFormattedIn($invoice['orderDate'], '', $this->documentTimeZone, true));?></td></tr>
 					<tr><td class="key"><?php echo KText::_('INVOICE_PDF_CUSTOMER_NO', 'Customer no.');?></td><td class="customer-number"><?php echo (int) $invoice['customerNumber'];?></td></tr>
+					<?php if (!empty($invoice['buyerReference'])) { ?>
+						<tr><td class="key"><?php echo KText::_('INVOICE_PDF_BUYER_REFERENCE', 'Buyer reference');?></td><td class="buyer-reference"><?php echo hsc($invoice['buyerReference']);?></td></tr>
+					<?php } ?>
+					<?php if (!empty($invoice['customerReference'])) { ?>
+						<tr><td class="key"><?php echo KText::_('INVOICE_PDF_YOUR_REFERENCE', 'Your reference');?></td><td class="customer-reference"><?php echo hsc($invoice['customerReference']);?></td></tr>
+					<?php } ?>
 					<?php if ($invoice['paymentMethod'] !== '') { ?>
 						<tr><td class="key"><?php echo KText::_('Payment method');?></td><td class="payment-method"><?php echo hsc($invoice['paymentMethod']);?></td></tr>
 					<?php } ?>
@@ -76,6 +83,8 @@ $shop = $this->shopData;
 		<div class="tax-exempt-note <?php echo hsc($invoice['taxExempt']);?>">
 			<?php echo hsc($invoice['taxNote']);?>
 			<?php if ($invoice['customerVatId'] !== '') { ?><br /><?php echo hsc(sprintf(KText::_('TAX_TREATMENT_CUSTOMER_VAT_ID', 'Customer VAT ID %s'), $invoice['customerVatId']));?><?php } ?>
+			<?php $proof = !empty($invoice['vatIdCheck']) ? $this->vatIdProofLine($invoice['vatIdCheck']['status'], $invoice['vatIdCheck']['checkedAt'], $invoice['vatIdCheck']['ref']) : ''; ?>
+			<?php if ($proof !== '') { ?><br /><span class="cb-vat-id-check-line"><?php echo hsc($proof);?></span><?php } ?>
 			<?php if ($invoice['sellerVatId'] !== '') { ?><br /><?php echo hsc(sprintf(KText::_('TAX_TREATMENT_SELLER_VAT_ID', 'Our VAT ID %s'), $invoice['sellerVatId']));?><?php } ?>
 		</div>
 	<?php } elseif ($invoice['taxExempt'] === 'intra-eu') { ?>

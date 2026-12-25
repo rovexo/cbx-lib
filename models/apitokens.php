@@ -410,7 +410,7 @@ class ConfigboxModelApiTokens extends KenedoModel {
 			$db->setPreparedQuery("UPDATE `#__configbox_api_tokens` SET `revoked_at` = :now, `revoked_by` = :by, `revoked_by_user_id` = :user WHERE `id` = :id AND `revoked` = 1 AND `revoked_at` IS NULL", array(
 				'now'  => gmdate('Y-m-d H:i:s'),
 				'by'   => ConfigboxApiTokenHelper::REVOKED_BY_STORE,
-				'user' => (int) KenedoPlatform::p()->getUserId(),
+				'user' => (int) ConfigboxBackOfficeAccounts::getCurrentUserId(),
 				'id'   => (int) $id,
 			));
 			$db->query();
@@ -602,7 +602,8 @@ class ConfigboxModelApiTokens extends KenedoModel {
 		}
 
 		if ($via === ConfigboxApiTokenHelper::CREATED_VIA_BACKOFFICE) {
-			$name = (int) $record->made_by_user_id ? ConfigboxApprovals::getUserName((int) $record->made_by_user_id) : '';
+			// created_via `backoffice`: a back-office user (on Magento an admin user, never the customer with that number)
+			$name = ConfigboxBackOfficeAccounts::getFullName((int) $record->made_by_user_id);
 			return '<span class="cb-api-key-maker">'.hsc(($name !== '') ? $name : KText::_('API_TOKEN_KIND_STAFF', 'Back office')).'</span>';
 		}
 
@@ -640,7 +641,8 @@ class ConfigboxModelApiTokens extends KenedoModel {
 			switch ((string) $record->revoked_by) {
 				case ConfigboxApiTokenHelper::REVOKED_BY_STORE:
 					$by = KText::_('API_KEYS_REVOKED_BY_STORE', 'by the store');
-					$name = (int) $record->revoked_by_user_id ? ConfigboxApprovals::getUserName((int) $record->revoked_by_user_id) : '';
+					// revoked_by `store`: a back-office user (on Magento an admin user)
+					$name = ConfigboxBackOfficeAccounts::getFullName((int) $record->revoked_by_user_id);
 					if ($name !== '') {
 						$who = sprintf(KText::_('API_KEYS_REVOKED_BY_STORE_NAMED', 'by the store (%s)'), $name);
 					}

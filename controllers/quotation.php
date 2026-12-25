@@ -111,6 +111,16 @@ class ConfigboxControllerQuotation extends KenedoController {
 			
 			// Set the position to finished (so that it gets included in order record creation)
 			$db = KenedoPlatform::getDb();
+			$db->setQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = ".intval($cartPositionId));
+
+			try {
+				ConfigboxDraftVisibility::assertReleased((int) $db->loadResult());
+			}
+			catch (KenedoValidationException $e) {
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+				return false;
+			}
+
 			$query = "UPDATE `#__configbox_cart_positions` SET `finished` = '1' WHERE `id` = ".intval($cartPositionId)." AND `cart_id` = ".intval($cartId);
 			$db->setQuery($query);
 			$db->query();
@@ -255,7 +265,7 @@ class ConfigboxControllerQuotation extends KenedoController {
 			KenedoObserver::triggerEvent('onConfigBoxSetStatus', array($checkoutRecordId, 11));
 			
 			// Send feedback
-			KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We sent you an email with your quotation attached.'));
+			KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We sent you an email with your quotation attached.'), 'message');
 			
 			// Redirect to the right place
 			if (KRequest::getInt('from_cart')) {
@@ -287,7 +297,7 @@ class ConfigboxControllerQuotation extends KenedoController {
 	 */
 	protected function confirmRequest() {
 
-		KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We will process your request and get back to you.'));
+		KenedoPlatform::p()->sendSystemMessage( KText::_('Thank you for your quotation request. We will process your request and get back to you.'), 'message');
 
 		if (KRequest::getInt('from_configurator')) {
 			$link = KLink::getRoute('index.php?option=com_configbox&view=cart&task=editCartPosition&cart_position_id='.KRequest::getInt('cart_position_id'),false);

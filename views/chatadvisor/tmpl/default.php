@@ -10,12 +10,13 @@ defined('CB_VALID_ENTRY') or die();
  * ConfigboxViewChatadvisor, which also explains why only the cart supplies a binding.
  *
  * Overriding it: `data/customization/templates/chatadvisor/<part>.php`, for the parts `toggle` (the button),
- * `header` and `form`, or `default.php` for the whole panel.
+ * `header`, `notice` (that it is an AI, who processes the messages, the privacy policy, the "I agree" step) and
+ * `form`, or `default.php` for the whole panel.
  *
  * @var ConfigboxViewChatadvisor $this
  */
 ?>
-<div class="chatadvisor-panel" data-chatadvisor-surface="<?php echo hsc($this->getSurface());?>"<?php
+<div class="chatadvisor-panel" data-chatadvisor-surface="<?php echo hsc($this->getSurface());?>"<?php echo $this->asksForConsent() ? ' data-chatadvisor-ask-consent="1"' : '';?><?php
 
 	// THE BINDING, on the pages that carry one. The cart has no configurator view for the panel to
 	// read a cart position and product from, so it hands them over here; `lines` is the cart's own
@@ -26,6 +27,15 @@ defined('CB_VALID_ENTRY') or die();
 	data-chatadvisor-cart-position-id="<?php echo (int) $this->getCartPositionId();?>"
 	data-chatadvisor-product-id="<?php echo (int) $this->getProductId();?>"
 	data-chatadvisor-lines="<?php echo hsc(json_encode($this->getCartLines()));?>"<?php
+	}
+
+	// WHAT IS CHECKED OUT, on the checkout and the quote request
+	if ($this->isOnCheckout()) { ?>
+
+	data-chatadvisor-cart-id="<?php echo (int) $this->getCartId();?>"
+	data-chatadvisor-quote-id="<?php echo (int) $this->getQuoteId();?>"
+	data-chatadvisor-way="<?php echo hsc($this->getWay());?>"
+	data-chatadvisor-text-not-sent="<?php echo hsc(KText::_('AI_QUOTE_NOT_SENT', 'The request was not sent.'));?>"<?php
 	}
 
 	// WHERE THE PANEL IS, in the host page's own words (product finder) - see setPageContext().
@@ -43,6 +53,10 @@ defined('CB_VALID_ENTRY') or die();
 		aria-label="<?php echo hsc(KText::_('Product advisor'));?>">
 
 		<?php $this->renderView('header'); ?>
+
+		<?php // What the visitor is told before they type: an AI, who processes it, the privacy policy - and, when the
+		      // store asks for it, the "I agree" step (chatadvisor.js keeps the input off until then). ?>
+		<?php $this->renderView('notice'); ?>
 
 		<?php // Replies arrive without the visitor acting, so they have to be announced. "polite"
 		      // rather than "assertive": an answer is not an alert and must not cut off what a

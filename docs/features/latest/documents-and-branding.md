@@ -46,8 +46,10 @@ details, configuration) the documents should carry.
   address, contact, company and bank details on every page.
 - **E-mails in one frame**: 600 px wide, logo on top, store details at the bottom, a narrow layout for
   phones and a dark scheme. → [E-mails](../../technical/com_configbox_emails.md)
-- **The configuration code** (for example `CT-OAK-ABS-BLK-900`), built from the chosen answers, is
-  frozen on every line and can be printed on quotes, orders, invoices and order mails.
+- **The configuration code** (for example `CT-OAK-ABS-BLK-900`) is made for every configuration - from a pattern, from the
+  SKUs, or by a system of the store's own - and shows in the cart, on quotes, orders, invoices and order mails. When the
+  other system is down, the order still goes through, and staff fetch the code later with one click.
+  → [Configuration codes](../../admin-guide/products/configuration-codes.md) · [for developers](../../customization/com_configbox_configuration_codes.md)
 - **The PDF renderer runs no PHP or JavaScript** found in a document.
 
 **What sets it apart:**
@@ -63,9 +65,9 @@ documents.
 invoice moved onto the Commerce document templates the same day.
 
 **Visuals:**
-- [An e-mail in the store's frame](../../admin-guide/settings/img/store-information-in-an-email.jpeg)
-- [An invoice with logo and footer](../../admin-guide/settings/img/store-information-in-a-pdf.jpeg)
-- [The Store Information screen](../../admin-guide/settings/img/store-information.jpeg)
+- [An e-mail in the store's frame](../../admin-guide/settings/img/store-information-in-an-email.webp)
+- [An invoice with logo and footer](../../admin-guide/settings/img/store-information-in-a-pdf.webp)
+- [The Store Information screen](../../admin-guide/settings/img/store-information.webp)
 
 ---
 
@@ -79,7 +81,15 @@ invoice moved onto the Commerce document templates the same day.
   the same frame.
 - **Every PDF** carries the letterhead and footer; the address blocks name the parties (customer,
   sales partner, "for customer") and a details block holds number, dates, reference and cost centre.
-- **Print the configuration code** with a switch in Settings › Materials lists (off by default).
+- **Show the configuration code to customers** with a switch in Settings › Quote and order pages (off by default).
+- **Invoices for checkout (Commerce) orders** - made when the order is paid or with **Issue invoice**, one number
+  series with the classic invoices, downloadable by the customer under *Documents* on their order page; with an
+  **e-invoice** in the store's format (ZUGFeRD / Factur-X inside the PDF, XRechnung, Peppol BIS) and the buyer
+  reference (Leitweg-ID).
+  → [Admin Guide: e-invoicing](../../admin-guide/orders/e-invoicing.md)
+- **Refunds and credit notes** - mark order lines as refunded; your own credit note PDF goes to the customer's order
+  page; the One-Stop Shop return corrects the refund's quarter.
+  → [Admin Guide: refunds and credit notes](../../admin-guide/orders/refunds-and-credit-notes.md)
 - **Issue invoices** for classic-checkout orders - automatically when paid, after you release them, or
   uploaded - with a payment term that prints the due date.
   → [Admin Guide: issue invoices](../../admin-guide/orders/issue-invoices.md)
@@ -88,8 +98,9 @@ invoice moved onto the Commerce document templates the same day.
 
 - Use a wide logo, uploaded two to three times larger than shown, that reads on white.
 - PDF attachments of order notifications that a store wrote itself keep their own templates.
-- Invoices already released keep the look they were made with. The store makes no credit notes, and
-  Commerce orders get an order confirmation rather than an invoice.
+- Invoices already released keep the look they were made with. The store makes no credit notes itself: you upload
+  the one from your accounting program to the refund. An invoice with a second tax that is not VAT (GST + PST) gets
+  no e-invoice - EN 16931 knows VAT only. Peppol e-invoices are made, not sent (that needs an access point provider).
 
 ## Where to read more
 

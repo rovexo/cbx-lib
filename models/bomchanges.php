@@ -132,7 +132,7 @@ class ConfigboxModelBomChanges extends KenedoModel {
 			'listCellWidth'=>'100px',
 			'positionForm'=>600,
 			'apiTitle'=>'Record type',
-			'apiDescription'=>'`row`, `group`, `reference` or `product` (a change to the list\'s status or code pattern).',
+			'apiDescription'=>'`row`, `group`, `reference` or `product` (a change to the list\'s status or the product\'s configuration code).',
 		);
 
 		$propDefs['record_id'] = array(

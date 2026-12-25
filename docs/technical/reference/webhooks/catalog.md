@@ -2,64 +2,93 @@
 
 # Webhook events: Catalog
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`product.saved`](#product-saved) | A product was saved |
+| [`product.deleted`](#product-deleted) | A product was deleted |
 
 <a id="product-saved"></a>
 
 ## `product.saved`
 
-**A product was saved.** The product record as the API reads it.
+A product was saved - added or changed. The record is the product as the entity API reads it.
+
+**When it fires**
+
+- The back office: saving the product form.
+- The REST API: `POST /cbx-api/v1/product`, `PATCH /cbx-api/v1/product/{id}`; the MCP tools `cbx_create_entity`, `cbx_update_entity`.
+- A product import: the back office's product transfer, `configbox:product:import`, `cbx_import_product_package`, `cbx_restore_product_snapshot`.
+
+**When it does not fire**
+
+- Copying a product, publishing or unpublishing it.
+- Changes to its pages, questions, answers, rules or prices of answers.
+
+**What it is good for.** Keep a PIM, a marketplace feed, a search index or a price list in another system up to date.
+
+**Good to know.** Every save sends it, also one that changes nothing.
 
 | | |
 |---|---|
-| Carries | [`product`](payload-product.md) - the `product` record as `GET /v1/product/{id}` returns it |
+| Record (`resource`) | [`product`](payload-product.md) - the `product` record as `GET /cbx-api/v1/product/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/product/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-product.md) has it whole):
+**Related events**
+
+- [`product.deleted`](catalog.md#product-deleted) - When the product is deleted.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-product.md) shows it whole):
 
 ```json
 {
     "event": "product.saved",
-    "id": "product.saved:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "product.saved:7:1795511702",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "product",
-    "resourceId": 42,
+    "resourceId": 7,
     "resource": {
-        "ai_agent_advice": "ai_agent_advice",
-        "baseprice": 12.5,
+        "ai_agent_advice": "",
+        "baseprice": 1400,
         "baseprice_overrides": "[]",
-        "baseprice_recurring": 12.5,
+        "baseprice_recurring": 0,
         "baseprice_recurring_overrides": "[]",
-        "baseweight": 12.5,
-        "bom_revision": "0",
-        "bom_status": "draft",
-        "brand": "brand",
+        "baseweight": 38.5,
+        "bom_revision": 12,
+        "bom_status": "active",
+        "brand": "Example Works",
+        "configuration_code_generator": "none",
         "configuration_code_pattern": "",
-        "custom_price_text": "custom_price_text",
-        "custom_price_text_recurring": "custom_price_text_recurring",
-        "description": "description",
-        "dispatch_time": "0",
-        "eclass_code": "eclass_code",
+        "custom_price_text": "",
+        "custom_price_text_recurring": "",
+        "description": "A sturdy workbench, built to your measurements.",
+        "dispatch_time": 10,
+        "eclass_code": "",
         "enable_reviews": "2",
-        "external_reviews_id": "external_reviews_id",
+        "external_reviews_id": "",
         "gallery_ratio": "4-3",
-        "gtin": "gtin",
-        "id": "0",
-        "label": "label",
+        "gtin": "9001234567897",
+        "id": 7,
+        "label": "workbench",
         "layoutname": "default",
-        "longdescription": "longdescription",
-        "mpn": "mpn",
-        "order_unit": "order_unit",
-        "page_layout": "",
+        "longdescription": "<p>Steel or wooden frame, three surfaces, drawers on request.</p>",
+        "made_to_spec": 1,
+        "mpn": "EW-WB-1400",
+        "order_unit": "piece",
         "page_nav_block_on_missing_selections": "2",
         "page_nav_cart_button_last_page_only": "2",
         "page_nav_show_buttons": "2",
         "page_nav_show_tabs": "2",
-        "partner_commission_percent": 12.5,
-        "partner_overage_percent": 12.5,
+        "partner_commission_percent": null,
+        "partner_overage_percent": null,
         "pm_recurring_expand_categories": "3",
         "pm_recurring_show_categories": "2",
         "pm_recurring_show_overview": "2",
@@ -78,41 +107,48 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
         "pm_show_net_in_b2c": "2",
         "pm_show_payment_options": "2",
         "pm_show_regular_first": "2",
-        "pricelabel": "pricelabel",
-        "pricelabel_recurring": "pricelabel_recurring",
-        "prod_image": "prod_image",
-        "prod_image_href": "prod_image_href",
-        "prod_image_path": "prod_image_path",
+        "pricelabel": "Price",
+        "pricelabel_recurring": "",
+        "prod_image": "",
+        "prod_image_href": "",
+        "prod_image_path": "",
         "product_custom_1": "",
         "product_custom_2": "",
         "product_custom_3": "",
         "product_custom_4": "",
-        "product_custom_5": "product_custom_5",
-        "product_custom_6": "product_custom_6",
+        "product_custom_5": "",
+        "product_custom_6": "",
         "product_detail_panes_in_configurator_steps": "0",
         "product_detail_panes_in_product_pages": "1",
         "product_detail_panes_method": "tabs",
         "product_details_page_type": "none",
-        "product_details_url": "https://shop.example.com/example",
+        "product_details_url": "https://shop.example.com/en/workbench",
         "published": "1",
-        "recurring_interval": "recurring_interval",
+        "recurring_interval": "",
         "show_buy_as_shown": "1",
         "show_buy_button": "1",
         "show_product_details_button": "0",
-        "sku": "sku",
-        "taxclass_id": 42,
-        "taxclass_id_display_value": "taxclass_id_display_value",
-        "taxclass_recurring_id": 42,
-        "taxclass_recurring_id_display_value": "taxclass_recurring_id_display_value",
-        "title": "title",
-        "unspsc_code": "unspsc_code",
+        "sku": "WB-1400",
+        "taxclass_id": 1,
+        "taxclass_id_display_value": "Standard rate",
+        "taxclass_recurring_id": 1,
+        "taxclass_recurring_id_display_value": "Standard rate",
+        "title": "Workbench",
+        "tracking_category": "",
+        "tracking_google_category": "",
+        "tracking_group_id": "",
+        "tracking_item_id": "",
+        "tracking_item_name": "",
+        "tracking_linkedin_id": "",
+        "unspsc_code": "",
         "use_recurring_pricing": "0",
-        "visualization_base_image": "visualization_base_image",
-        "visualization_base_image_href": "visualization_base_image_href",
-        "visualization_base_image_path": "visualization_base_image_path",
+        "visualization_base_image": "",
+        "visualization_base_image_href": "",
+        "visualization_base_image_path": "",
+        "visualization_renderer": "store",
         "visualization_type": "none",
-        "was_price": 12.5,
-        "was_price_recurring": 12.5
+        "was_price": 0,
+        "was_price_recurring": 0
     }
 }
 ```
@@ -121,111 +157,47 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `product.deleted`
 
-**A product was deleted.** The id of the product that is gone.
+A product was deleted. `resource` is `null`; `context.before` holds only its id.
+
+**When it fires**
+
+- The back office: deleting the product.
+- The REST API: `DELETE /cbx-api/v1/product/{id}`; the MCP tools `cbx_delete_entity` and `cbx_delete_product_deep`.
+
+**What it is good for.** Take the product out of a PIM, a feed or a search index.
 
 | | |
 |---|---|
-| Carries | [`product`](payload-product.md) - the `product` record as `GET /v1/product/{id}` returns it |
+| Record (`resource`) | [`product`](payload-product.md) - `resource` is `null`, the record is gone; `context.before` holds it as it was |
+| Read it again | `GET /cbx-api/v1/product/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints) |
+| `changes` | none |
+| `context` | `before` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-product.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `before` | object | `{"id": <product id>}` - the record itself is gone. |
+
+**Example body**:
 
 ```json
 {
     "event": "product.deleted",
-    "id": "product.deleted:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "product.deleted:7:deleted",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "product",
-    "resourceId": 42,
-    "resource": {
-        "ai_agent_advice": "ai_agent_advice",
-        "baseprice": 12.5,
-        "baseprice_overrides": "[]",
-        "baseprice_recurring": 12.5,
-        "baseprice_recurring_overrides": "[]",
-        "baseweight": 12.5,
-        "bom_revision": "0",
-        "bom_status": "draft",
-        "brand": "brand",
-        "configuration_code_pattern": "",
-        "custom_price_text": "custom_price_text",
-        "custom_price_text_recurring": "custom_price_text_recurring",
-        "description": "description",
-        "dispatch_time": "0",
-        "eclass_code": "eclass_code",
-        "enable_reviews": "2",
-        "external_reviews_id": "external_reviews_id",
-        "gallery_ratio": "4-3",
-        "gtin": "gtin",
-        "id": "0",
-        "label": "label",
-        "layoutname": "default",
-        "longdescription": "longdescription",
-        "mpn": "mpn",
-        "order_unit": "order_unit",
-        "page_layout": "",
-        "page_nav_block_on_missing_selections": "2",
-        "page_nav_cart_button_last_page_only": "2",
-        "page_nav_show_buttons": "2",
-        "page_nav_show_tabs": "2",
-        "partner_commission_percent": 12.5,
-        "partner_overage_percent": 12.5,
-        "pm_recurring_expand_categories": "3",
-        "pm_recurring_show_categories": "2",
-        "pm_recurring_show_overview": "2",
-        "pm_recurring_show_prices": "2",
-        "pm_recurring_show_questionprices": "2",
-        "pm_recurring_show_questions": "2",
-        "pm_recurring_show_taxes": "2",
-        "pm_regular_expand_categories": "3",
-        "pm_regular_show_categories": "2",
-        "pm_regular_show_overview": "2",
-        "pm_regular_show_prices": "2",
-        "pm_regular_show_questionprices": "2",
-        "pm_regular_show_questions": "2",
-        "pm_regular_show_taxes": "2",
-        "pm_show_delivery_options": "2",
-        "pm_show_net_in_b2c": "2",
-        "pm_show_payment_options": "2",
-        "pm_show_regular_first": "2",
-        "pricelabel": "pricelabel",
-        "pricelabel_recurring": "pricelabel_recurring",
-        "prod_image": "prod_image",
-        "prod_image_href": "prod_image_href",
-        "prod_image_path": "prod_image_path",
-        "product_custom_1": "",
-        "product_custom_2": "",
-        "product_custom_3": "",
-        "product_custom_4": "",
-        "product_custom_5": "product_custom_5",
-        "product_custom_6": "product_custom_6",
-        "product_detail_panes_in_configurator_steps": "0",
-        "product_detail_panes_in_product_pages": "1",
-        "product_detail_panes_method": "tabs",
-        "product_details_page_type": "none",
-        "product_details_url": "https://shop.example.com/example",
-        "published": "1",
-        "recurring_interval": "recurring_interval",
-        "show_buy_as_shown": "1",
-        "show_buy_button": "1",
-        "show_product_details_button": "0",
-        "sku": "sku",
-        "taxclass_id": 42,
-        "taxclass_id_display_value": "taxclass_id_display_value",
-        "taxclass_recurring_id": 42,
-        "taxclass_recurring_id_display_value": "taxclass_recurring_id_display_value",
-        "title": "title",
-        "unspsc_code": "unspsc_code",
-        "use_recurring_pricing": "0",
-        "visualization_base_image": "visualization_base_image",
-        "visualization_base_image_href": "visualization_base_image_href",
-        "visualization_base_image_path": "visualization_base_image_path",
-        "visualization_type": "none",
-        "was_price": 12.5,
-        "was_price_recurring": 12.5
+    "resourceId": 7,
+    "resource": null,
+    "context": {
+        "before": {
+            "id": 7
+        }
     }
 }
 ```

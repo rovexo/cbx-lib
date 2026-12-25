@@ -1,9 +1,20 @@
 # Before you upgrade — pre-flight for a customized site
 
+> **Upgrading from CBX 3 to CBX 4 keeps your entire catalogue.** Products, pages, questions, answers, rules,
+> calculations, prices, pictures and translations are all migrated automatically during the update. You do not rebuild
+> anything. Customers, carts and orders stay, too.
+>
+> Not carried over: the settings of the ShapeDiver 3D viewer, which CBX 4 no longer has, and entries of the old
+> **Options** list that no question used.
+>
+> This page is for sites with custom code or database tables of their own. A store without them needs a backup and a
+> trial update on a copy.
+
 Everything else in this guide is about amending code **after** the new core is in place. This page is
 about the things that must happen — or at least be looked at — while the site still runs the **old**
 core. It was written after a migration of a heavily customized site (about 500 customization classes,
-3.5.0 → 3.8.37) in which every item below cost time, and two could not have been fixed afterwards.
+3.5.0 → 3.8.37) in which every item below cost time. Two of them, §2 and §3, the update has handled by itself
+since: every release of CBX 4.0 has both fixes.
 
 > **The one fact this page rests on: core update scripts run before customization update scripts.**
 > `ConfigboxUpdateHelper::applyUpdates()` collects both lists and runs
@@ -20,8 +31,8 @@ follows only shows up with years of real rows.
 | § | Check | If skipped |
 |---|---|---|
 | 1 | Forgotten local patches to core files | silently reverted by the upgrade |
-| 2 | Foreign keys **held by** stock columns you retyped | update 3.6.5 fails → all updates frozen |
-| 3 | Orphaned option strings | **wrong answer titles, unrecoverable** |
+| 2 | Foreign keys **held by** stock columns you retyped | nothing: the update leaves the column alone and logs it |
+| 3 | Orphaned option strings | nothing: the update discards them |
 | 4 | Your own FKs on the retiring tables | update 3.5.3 freezes (by design) |
 | 5 | SQL views, triggers, routines | invalid on first use, no error before |
 | 6 | SQL stored as data | reports/exports fail when next run |
@@ -63,7 +74,12 @@ POST), and move the registered URLs over time.
 Update `3.6.5` realigns 187 stock columns to their canonical types. For a column that another table's
 foreign key **points at**, it looks the referencing side up in `information_schema`, drops the key,
 moves both sides and restores it — including keys from your own tables (`$alterColumnWithReferences`).
-It does **not** look at the opposite direction: a key *held by* the column it is about to retype.
+A key *held by* the column it is about to retype is the opposite direction. The update **skips such a column**, keeps
+your type and your key, and names the constraint in the upgrade log.
+
+> **Only before 4.0:** development versions up to September 2026 did not look at this direction and froze, as described
+> below. With a release of CBX 4.0 you need neither the query nor the fix; the query still shows you which columns stay
+> as you made them.
 
 The shape that bites: a site turned a free stock column — `custom_1` … `custom_4` on the customers,
 products or questions table — into `INT UNSIGNED` and keyed it to a table of its own. 3.6.5 wants the
@@ -95,9 +111,16 @@ constraint, so the old core keeps working). *Post-upgrade script:* null the valu
 Longer term, move the reference into a side table of your own (`#__configbox_external_…`) — a stock
 column's type belongs to core.
 
-## 3. Orphaned option strings — do this or lose answer titles
+## 3. Orphaned option strings — handled by the update
 
-**What happens.** Update `3.5.3` re-keys the answer strings in `#__configbox_strings` (types 5 title,
+On long-lived sites, texts of options that were deleted years ago are still in the database. Update `3.5.3` moves every
+text that belongs to an answer, discards these leftovers and writes their number to the upgrade log. **There is nothing to
+do.**
+
+> **Only before 4.0:** development versions up to September 2026 let the leftovers replace the right titles. The rest of
+> this section describes that, for sites that were upgraded with such a version.
+
+**What happened.** Update `3.5.3` re-keyed the answer strings in `#__configbox_strings` (types 5 title,
 15 description, 28, 60, 61 custom) from the *option* id to the *answer* id, in three statements: stage
 the fanned-out rows (join to the xref), **delete the option-keyed rows by joining
 `#__configbox_options`**, insert the staged rows `WHERE NOT EXISTS` an identical key. The delete only
@@ -234,10 +257,9 @@ registers new extensions and, on Joomla, deletes the files this version retired
   `extension:discover:install`), and **enable** it in the plugin manager — a discovered plugin starts
   disabled.
 - **Nothing is deleted.** Remove what `helpers/retired_files.txt` lists, and — easy to miss — the old
-  core's **`*.min.js` / `*.min.css`** if your repository tracks them. CBX refuses a minified JS build
-  that is *older than its sources* (`ConfigboxViewHelper::minifiedJsBuildIsStale()` compares mtimes),
-  but a git checkout or an rsync without `-t` stamps old and new files alike, so a stale `.min.js`
-  passes as fresh and is served instead of the new source; minified CSS has no such check at all. Sync
+  core's **`*.min.js` / `*.min.css`** if your repository tracks them. With "use minified" on, CBX serves
+  the `.min` files as they are - it does not compare them with their sources - so an old `.min.js` left
+  behind is served instead of the new source. Sync
   with deletion (`rsync --delete` against the unpacked package, excluding `data/`), or rebuild the
   minified files.
 - **Migrations still do not announce themselves.** Run `configbox:migrate --status` after the sync
@@ -260,28 +282,20 @@ idempotent, every step guarded by what it finds.
 // data/customization/updates/<n>.php — PRE-UPGRADE. Deploy and run on the OLD core, as its own release.
 $db = KenedoPlatform::getDb();
 
-// §2: a key HELD BY a stock column steps aside (the post-upgrade script puts it back)
+// §4: a key of a table of your own onto a table update 3.5.3 drops (tables named #__configbox_external_* need nothing)
 $db->setQuery("SELECT `CONSTRAINT_NAME` FROM `information_schema`.`KEY_COLUMN_USAGE`
-	WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = '#__configbox_users'
-	  AND `COLUMN_NAME` = 'custom_2' AND `REFERENCED_TABLE_NAME` IS NOT NULL");
+	WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = '#__yourshop_option_extras'
+	  AND `COLUMN_NAME` = 'option_id' AND `REFERENCED_TABLE_NAME` IS NOT NULL");
 if ($name = $db->loadResult()) {
-	$db->setQuery("ALTER TABLE `#__configbox_users` DROP FOREIGN KEY `".$name."`");
-	$db->query();
-}
-
-// §3: strings of options that no longer exist - only while options still exist
-if (ConfigboxUpdateHelper::tableExists('#__configbox_options')) {
-	$db->setQuery("DELETE s FROM `#__configbox_strings` AS s
-		LEFT JOIN `#__configbox_options` AS o ON o.`id` = s.`key`
-		WHERE s.`type` IN (5, 15, 28, 60, 61) AND o.`id` IS NULL");
+	$db->setQuery("ALTER TABLE `#__yourshop_option_extras` DROP FOREIGN KEY `".$name."`");
 	$db->query();
 }
 ```
 
 ```php
 // data/customization/updates/<n+1>.php — POST-UPGRADE. Ships WITH the new core; runs after all core scripts.
-//  1. §2: retype the stock column again, clear dangling values, re-add the key
-//         (ConfigboxUpdateHelper::getFkConstraintName($table, $column) === '' is the guard)
+//  1. only after an upgrade with a version before 4.0, §2: retype the stock column again, clear dangling values,
+//         re-add the key (ConfigboxUpdateHelper::getFkConstraintName($table, $column) === '' is the guard)
 //  2. side-table value columns become NULLable                      (CHEATSHEET §10 Trap 3)
 //  3. option appends fan out onto the answers via answers.option_id  (deep dive §3.8)
 //  4. your own option-keyed strings are re-keyed - through a staging table, never in place:
@@ -306,7 +320,7 @@ catalogue and emits plain data — a product export, a JSON product description,
 question, answer label, SKU, custom attribute and rule. Build it on the old-core site and on the
 upgraded copy of the same database, normalise what legitimately differs (URLs, the renamed rule
 vocabulary), and diff. Zero unexplained differences is the strongest statement you can make about the
-collapse; §3's mislabelled answers, a dropped property file (CHEATSHEET §10 Trap 4) and a missed string
+collapse; a dropped property file (CHEATSHEET §10 Trap 4) and a missed string
 re-keying all show up here and nowhere else.
 
 **Baseline HTTP status codes before debugging any 500.** Request every menu path and every endpoint

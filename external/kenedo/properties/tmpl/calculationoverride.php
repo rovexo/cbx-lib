@@ -4,23 +4,8 @@ defined('CB_VALID_ENTRY') or die();
  * @var $this KenedoPropertyCalculationOverride
  */
 
-// Determine the product and page ID (currently we have calculations in questions and answers)
-if (isset($this->data->question_id)) {
-	$pageId = ConfigboxAssignmentsHelper::getPageIdForQuestion($this->data->question_id);
-	$productId = ConfigboxAssignmentsHelper::getProductIdForQuestion($this->data->question_id);
-	$type = 'answer';
-}
-// For questions we got a page id
-elseif (isset($this->data->page_id)) {
-	$pageId = $this->data->page_id;
-	$productId = ConfigboxAssignmentsHelper::getProductIdForPage($pageId);
-	$type = 'question';
-}
-else {
-	$productId = 0;
-	$pageId = 0;
-	$type = '';
-}
+// The product whose calculations are offered (currently we have calculations in questions and answers), published or not
+$productId = $this->getProductIdOfRecord($this->data);
 
 $overrides = $this->getOverrides();
 $groups = $this->getCustomerGroups();

@@ -113,6 +113,7 @@ never touch. What it can now hold:
 | A new rule condition | [custom rule conditions](../../customization/com_configbox_custom_rule_conditions.md) |
 | A new calculation building block | [custom calc term types](../../customization/com_configbox_custom_calc_term_types.md) |
 | A payment provider | [payment connectors](../../customization/com_configbox_payment_connectors.md) |
+| An image or a 3D model of each configuration (from CBX 4.1.0) | [visualization renderers](../../customization/com_configbox_visualization_renderers.md) · [the image endpoint](../../technical/com_configbox_visualization_endpoint.md) for a program outside CBX |
 | **Site-specific CLI commands** | [custom CLI commands](../../customization/com_configbox_custom_cli_commands.md) |
 | The admin's on-screen help | [help customization](../../customization/com_configbox_help_customization.md) |
 | Behaviour at defined points | [events & observers](../../customization/com_configbox_events_and_observers.md) · [system overrides & boot hooks](../../customization/com_configbox_system_overrides_and_boot_hooks.md) |

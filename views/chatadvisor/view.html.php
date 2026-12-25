@@ -31,7 +31,7 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewChatadvisor extends KenedoView {
 
-	/** @var string 'configurator', 'cart' or 'productlist' (also product and website pages) - where the panel is. */
+	/** @var string 'configurator', 'cart', 'productlist' (also product and website pages), 'checkout' or 'quoterequest' - where the panel is. */
 	protected $surface = 'configurator';
 
 	/** @var int The cart position a fresh conversation binds to. 0 when the page supplies none. */
@@ -48,6 +48,15 @@ class ConfigboxViewChatadvisor extends KenedoView {
 	 *             product list. See setPageContext().
 	 */
 	protected $pageContext = '';
+
+	/** @var int The cart that is checked out or requested as a quote (checkout, quoterequest) */
+	protected $cartId = 0;
+
+	/** @var int The quote that is checked out, 0 for a cart */
+	protected $quoteId = 0;
+
+	/** @var string What the quote request page was opened for (ConfigboxStepAddresses::WAYS) */
+	protected $way = '';
 
 	/** @var bool Whether the wrapper is printed: the template's parts go into it */
 	protected $isInWrapper = false;
@@ -69,6 +78,9 @@ class ConfigboxViewChatadvisor extends KenedoView {
 	function getJsInitCallsEach() {
 		$calls = parent::getJsInitCallsEach();
 		$calls[] = 'configbox/chatadvisor::initPanel';
+		if ($this->isOnCheckout()) {
+			$calls[] = 'configbox/chatcheckout::init';
+		}
 		return $calls;
 	}
 
@@ -121,7 +133,7 @@ class ConfigboxViewChatadvisor extends KenedoView {
 	}
 
 	/**
-	 * @param string $surface 'cart', 'productlist' or 'configurator'. Anything else is taken as
+	 * @param string $surface 'cart', 'productlist', 'checkout', 'quoterequest' or 'configurator'. Anything else is taken as
 	 *                        'configurator', the surface with no cart powers - an unrecognised value
 	 *                        must fall back to the more restricted one, never the other way round.
 	 *                        The helper owns that decision, so the panel and the endpoint cannot
@@ -189,6 +201,63 @@ class ConfigboxViewChatadvisor extends KenedoView {
 	}
 
 	/**
+	 * @param int $cartId
+	 * @return $this
+	 */
+	function setCartId($cartId) {
+		$this->cartId = (int) $cartId;
+		return $this;
+	}
+
+	/**
+	 * @return int
+	 */
+	function getCartId() {
+		return $this->cartId;
+	}
+
+	/**
+	 * @param int $quoteId
+	 * @return $this
+	 */
+	function setQuoteId($quoteId) {
+		$this->quoteId = (int) $quoteId;
+		return $this;
+	}
+
+	/**
+	 * @return int
+	 */
+	function getQuoteId() {
+		return $this->quoteId;
+	}
+
+	/**
+	 * @param string $way
+	 * @return $this
+	 */
+	function setWay($way) {
+		$this->way = (string) $way;
+		return $this;
+	}
+
+	/**
+	 * @return string
+	 */
+	function getWay() {
+		return $this->way;
+	}
+
+	/**
+	 * Whether the panel is on the checkout or the quote request, where it fills in a form (ConfigboxChatCheckoutHelper).
+	 *
+	 * @return bool
+	 */
+	function isOnCheckout() {
+		return ConfigboxChatCheckoutHelper::isCheckoutSurface($this->surface);
+	}
+
+	/**
 	 * Whether this panel carries a binding of its own.
 	 *
 	 * The configurator does not need one (the page has it); the cart does, and a cart with nothing
@@ -213,6 +282,14 @@ class ConfigboxViewChatadvisor extends KenedoView {
 
 		$settings = ConfigboxChatAdvisorHelper::getSettings();
 
+		// Before the store's own: that one offers to configure, and there is nothing to configure here
+		if ($this->surface === ConfigboxChatCheckoutHelper::SURFACE_CHECKOUT) {
+			return KText::_('AI_GREETING_CHECKOUT', 'Hi! I can fill in this page for you or explain what it asks for. How can I help?');
+		}
+		if ($this->surface === ConfigboxChatCheckoutHelper::SURFACE_QUOTE) {
+			return KText::_('AI_GREETING_QUOTE_REQUEST', 'Hi! I can fill in the quote request for you or explain what it asks for. How can I help?');
+		}
+
 		// A greeting the store WROTE wins on every surface. It is one setting shared by both panels,
 		// which is right for most stores - the voice is the shop's, not the feature's - but a shop
 		// that has written a configurator-specific greeting will see it on list pages too. That is
@@ -230,6 +307,37 @@ class ConfigboxViewChatadvisor extends KenedoView {
 
 		return KText::_('Hi! Ask me anything about this product - I can explain the options and set up the configuration for you.');
 
+	}
+
+	/**
+	 * The name of the company the visitor's messages go to - the provider of the store's chat model ('' for a model
+	 * this version does not know). The notice names it (EU AI Act Art. 50, GDPR Art. 13).
+	 *
+	 * @return string
+	 */
+	function getProviderName() {
+		$settings = ConfigboxChatAdvisorHelper::getSettings();
+		return ConfigboxAiModels::getProviderName((string) $settings['model']);
+	}
+
+	/**
+	 * @return string The store's privacy policy, or '' (the notice then has no link)
+	 * @see ConfigboxPrivacyLinks::getPrivacyPolicyUrl()
+	 */
+	function getPrivacyPolicyUrl() {
+		return ConfigboxPrivacyLinks::getPrivacyPolicyUrl();
+	}
+
+	/**
+	 * Whether the visitor has to agree before the first message (setting "Ask visitors to agree before the first
+	 * message", `ai_ask_consent`). The notice then shows "I agree" and the input stays off until it is clicked;
+	 * the endpoint refuses messages without the agreement.
+	 *
+	 * @return bool
+	 */
+	function asksForConsent() {
+		$settings = ConfigboxChatAdvisorHelper::getSettings();
+		return !empty($settings['askConsent']);
 	}
 
 }

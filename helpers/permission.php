@@ -89,6 +89,17 @@ class ConfigboxPermissionHelper {
 
 	}
 
+	/**
+	 * Whether the person may have a missing configuration code of a quote or order made again.
+	 *
+	 * @return bool
+	 */
+	static function canMakeConfigurationCodes() {
+		return KenedoPlatform::p()->isAdminArea()
+			&& KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20)
+			&& !ConfigboxCommerce2ManagerScope::isRestricted();
+	}
+
 	static function canEditOrders($userId = NULL) {
 		return KenedoPlatform::p()->isAuthorized('com_configbox.core.edit_orders', $userId, 23);
 	}

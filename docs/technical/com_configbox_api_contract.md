@@ -384,7 +384,10 @@ journey is asserted end to end by `tests/specs/api/headless-configurator.journey
 | What gates what | `configuratorpage/getDependencies` (`prod_id`) | `{questions[{dependsOn[], affects[]}], roots[], decisionOrder[], cycles[]}` |
 | What is still open | `configuratorpage/getOpenQuestions` (`cartPositionId`) | `{openQuestions[], count, complete}` |
 | Where things stand | `configuratorpage/getConfiguration` (`cartPositionId`) | `{selections[], openQuestions[], complete, price{}, quantity, finished}` |
+| What it looks like | `configuratorpage/getVisualization` (`cartPositionId`) | `{cartPositionId, productId, type, state, imageUrl, modelUrl, productImageUrl, alt}` |
 | Choose | `configuratorpage/setSelection` (`questionId`, `selection`) | `{accepted, question{}, previous{}, autoChanges{}, openQuestions[], price{}}` |
+| Make a link to the configuration | `configuratorpage/createConfigurationLink` (`cartPositionId`) | `{cartPositionId, url, shortUrl, shortUrlExpiresAt, message}` |
+| Open a link's configuration | `configuratorpage/openConfigurationLink` (`prod_id`, `code`) | `{status, cartPositionId, leftOut[], leftOutCount, leftOutQuestions[], message, html}` |
 | Finish the configuration | `configuratorpage/finishConfiguration` (`cartPositionId`) | `{cartPositionId, finished, cart{}, cartUrl}` |
 | Read the cart | `cart/getCart` | `{cartId, positions[], itemCount, totals{}}` |
 | Change quantity | `cart/setCartPositionQuantity` | `{cartPositionId, quantity, position{}, cart{}}` |

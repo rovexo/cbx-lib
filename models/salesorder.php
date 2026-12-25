@@ -96,6 +96,14 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 			'apiTitle'=>'Cost centre',
 			'apiDescription'=>'The cost centre the buyer books the purchase to. Free text (64 characters), printed on the document; the store does not interpret it.',
 		);
+		$propDefs['buyer_reference'] = array(
+			'name' => 'buyer_reference', 'nullable' => true, 'dataType' => 'varchar(255)',
+			'label' => KText::_('BUYER_REFERENCE_LABEL', 'Buyer reference (Leitweg-ID)'),
+			'tooltip' => KText::_('BUYER_REFERENCE_ORDER_TOOLTIP', 'The reference the buyer wants on its e-invoice - for German public authorities the Leitweg-ID. Leave it empty to use the one of the customer\'s company.'),
+			'type' => 'string', 'required' => 0, 'default' => null, 'positionForm' => 40160,
+			'apiTitle'=>'Buyer reference',
+			'apiDescription'=>'EN 16931 BT-10: the reference the buyer wants on its e-invoice; for German public-sector buyers the Leitweg-ID that XRechnung requires. Empty: the customer\'s company\'s buyer reference is used.',
+		);
 		$propDefs['buyer_note'] = array(
 			'name' => 'buyer_note', 'nullable' => true,
 			'label' => KText::_('COMMERCE2_LABEL_BUYER_NOTE', 'Note from the buyer'),
@@ -180,14 +188,42 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 		$propDefs['total_discount'] = ConfigboxCommerceHelper::money('total_discount', 'COMMERCE2_LABEL_TOTAL_DISCOUNT', 0, 61300, 'Discount total', 'Total reduction applied across the order. Stored as a decimal, in the document\'s currency.');
 
 		// How the document is taxed - decided by ConfigboxTaxTreatment when it is frozen, never by the form.
+		// Who bought: "I'm buying as" (ConfigboxBuyerType), frozen when the order was made - never by the form. Staff can correct an order's value with a reason (ConfigboxBuyerType::correctOrder()).
+		$propDefs['buyer_type'] = array(
+			'name' => 'buyer_type', 'nullable' => true, 'dataType' => 'varchar(16)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_BOUGHT_AS', 'Bought as'),
+			'type' => 'dropdown', 'choices' => ConfigboxBuyerType::getLabels(),
+			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61345,
+			'apiTitle' => 'Buyer type',
+			'apiDescription' => 'Whether the buyer said they buy as a private person (`private`: a consumer - prices with VAT, the consumer texts and the right of withdrawal) or for a company (`company`), frozen when the order was made; it never changes with the customer afterwards. Staff can correct it with a required reason; the prices stay. Null for orders made before this was recorded: then the old guess applies (a company name or VAT ID on the billing address, an intra-EU VAT-free delivery, PunchOut, a company account or sales partner make a business).',
+		);
+		$propDefs['buyer_type_source'] = array(
+			'name' => 'buyer_type_source', 'nullable' => true, 'dataType' => 'varchar(24)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_SOURCE', 'Buyer type set by'),
+			'type' => 'string', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61346,
+			'apiTitle' => 'Buyer type source',
+			'apiDescription' => 'Where `buyerType` came from: `checkout`, `quote_request`, `quote` (taken from the accepted quote), `company_account`, `partner`, `punchout`, `store_fixed` (the store sells to one side only), `staff`, `store` (a store\'s own code), `correction` (staff corrected it, see `buyerTypeNote`).',
+		);
+
+		$propDefs['buyer_type_note'] = array(
+			'name' => 'buyer_type_note', 'nullable' => true, 'dataType' => 'varchar(500)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_NOTE', 'Reason for the correction'),
+			'type' => 'string', 'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61347,
+			'apiTitle' => 'Buyer type correction reason',
+			'apiDescription' => 'Why staff corrected `buyerType` (required with a correction, also in the staff activity). Null when it was never corrected.',
+		);
+
 		$propDefs['tax_treatment'] = array(
 			'name' => 'tax_treatment', 'nullable' => true, 'dataType' => 'varchar(32)',
 			'label' => KText::_('TAX_TREATMENT_LABEL', 'VAT'),
 			'type' => 'dropdown', 'choices' => ConfigboxTaxTreatment::kindLabels(),
 			'default' => null, 'required' => 0, 'invisible' => true, 'positionForm' => 61350,
 			'apiTitle'=>'VAT treatment',
-			'apiDescription'=>'How the order is taxed, decided when it was made. `domestic`: delivered in the store\'s own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer\'s country). `exempt`: VAT-free by the country settings of a store outside the EU. Empty for documents made before the rules were recorded.',
+			'apiDescription'=>'How the order is taxed, decided when it was made. `domestic`: delivered in the store\'s own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer\'s country). `exempt`: VAT-free by the country settings of a store outside the EU. `customer_exempt`: the customer holds a valid tax exemption certificate (no tax; the certificate is named in the document\'s `taxPlace`). Empty for documents made before the rules were recorded.',
 		);
+
+		// The VIES check of the buyer's VAT ID the order was taxed with (ConfigboxVatIdValidation) - never by the form
+		$propDefs += ConfigboxVatIdValidation::getDocumentPropertyDefinitions('order', 61360);
 
 		// What the sales partner that raised the order earns on it. Written by
 		// Commerce2CommissionService, never by the form - hence invisible.
@@ -380,6 +416,10 @@ class ConfigboxModelSalesOrder extends KenedoModel {
 				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::ORDER_STATUS_CHANGED, $id, array('status' => array($before['status'], $after['status'])), array(), $after['status'].':'.time());
 				// Shipped and cancelled tell the customer (ConfigboxCommerce2OrderMail)
 				ConfigboxCommerce2OrderMail::statusChanged($id, (string) $before['status'], (string) $after['status']);
+				// Cancelled: the tax returns correct it from now on (ConfigboxTaxReport)
+				if ((string) $after['status'] === 'cancelled') {
+					ConfigboxTaxReport::markReversed('order', (int) $id);
+				}
 			}
 			// An order from a purchasing system: confirmation, ship notice and invoice go back to it.
 			ConfigboxPunchoutDocuments::onOrderChanged($id, (string) $before['status'], (string) $after['status'], !empty($before['paid']), !empty($after['paid']));

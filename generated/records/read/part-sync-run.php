@@ -30,7 +30,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int     $created_count           Created — How many parts the run created. [int NOT NULL]
  * @property ?string $finished_at             Finished at — When the run finished, empty while it runs. [datetime NULL]
  * @property int     $id                      ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
- * @property string  $message                 Message — The counts of a finished run, or the error of a failed one. [text NOT NULL]
+ * @property ?string $message                 Message — The counts of a finished run, or the error of a failed one. [text NOT NULL]
  * @property string  $mode                    Mode — `full` (the whole catalogue, and what was not seen goes obsolete) or `incremental` (what changed since the last successful run). [varchar(20) NOT NULL; logical: enum]
  * @property int     $obsoleted_count         Obsoleted — How many parts the run obsoleted. [int NOT NULL]
  * @property int     $seen_count              Seen — How many parts the run seen. [int NOT NULL]

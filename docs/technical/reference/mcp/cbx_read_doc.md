@@ -27,6 +27,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | `doc` | string | yes | The document's name. |
 | `collection` | string | no | Its collection. |
 | `title` | string | no | Its title. |
+| `url` | any | no | Its page on the public documentation website; null for an article of the store's own. |
 | `markdown` | string | yes | This part of the document. |
 | `length` | integer | no | The whole document's length in characters. |
 | `offset` | integer | no | Where this part starts. |
@@ -74,6 +75,7 @@ Answer:
             "doc": "doc",
             "collection": "collection",
             "title": "title",
+            "url": null,
             "markdown": "markdown",
             "length": 1,
             "offset": 1,

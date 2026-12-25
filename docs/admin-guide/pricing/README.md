@@ -26,19 +26,19 @@ and they compose, so one calculation can feed another:
 - **Area & measure pricing** — price from what the customer types. The formula below charges
   €89/m² from the entered width and height, rounded to cents — built entirely by drag-and-drop:
 
-  ![An area-price formula: Round((Width × Height) / 1,000,000 × 89, 2)](./img/calculation-formula.jpeg)
+  ![An area-price formula: Round((Width × Height) / 1,000,000 × 89, 2)](./img/calculation-formula.webp)
 
 - **Bracketed price tables** — a matrix looks a price up from two inputs (question entries,
   selections or other calculations), with exact or next-higher/next-lower bracket matching —
   and you can paste the whole grid from a spreadsheet:
 
-  ![A filled Width × Height price matrix with next-higher brackets](./img/calculation-matrix.jpeg)
+  ![A filled Width × Height price matrix with next-higher brackets](./img/calculation-matrix.webp)
 
 - **Typed expressions** — the Code style for when logic beats dragging: conditions, thresholds,
   and the results of other calculations in one line (here: 5% off the glazing price for builds
   from 4 m width):
 
-  ![A code expression chaining another calculation](./img/calculation-code.jpeg)
+  ![A code expression chaining another calculation](./img/calculation-code.webp)
 
 - Plus **quantity effects**, **per-customer-group math**, **recurring prices** and
   **weight-driven shipping** — each covered in its article below.

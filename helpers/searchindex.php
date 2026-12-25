@@ -759,8 +759,11 @@ class ConfigboxSearchIndexHelper {
 			// The host's own search (KenedoPlatform::updateSearchIndex(): Joomla's Smart Search, WordPress's search,
 			// Magento's Catalog Search), then any search a store feeds itself (an observer in its customization
 			// folder: onConfigboxSearchIndexUpdate($productIds), the documents from getDocument()).
-			KenedoPlatform::p()->updateSearchIndex($productIds);
-			KenedoObserver::triggerEvent('onConfigboxSearchIndexUpdate', array($productIds));
+			// The index is the public's, also when the request that changed something sees drafts
+			ConfigboxDraftVisibility::runWith(false, function() use ($productIds) {
+				KenedoPlatform::p()->updateSearchIndex($productIds);
+				KenedoObserver::triggerEvent('onConfigboxSearchIndexUpdate', array($productIds));
+			});
 
 		}
 		catch (Throwable $e) {

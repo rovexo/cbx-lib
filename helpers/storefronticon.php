@@ -31,8 +31,13 @@ class ConfigboxStorefrontIconHelper {
 		'lock' => '<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M6.8 9V6.2a3.2 3.2 0 0 1 6.4 0V9"/>',
 		'clock' => '<circle cx="10" cy="10" r="7.5"/><path d="M10 5.8V10l2.8 1.8"/>',
 		'alert' => '<circle cx="10" cy="10" r="8.5"/><path d="M10 5.5v5.5M10 13.8v.1"/>',
+		'warning' => '<path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.6v.1"/>',
 		'exclamation' => '<path d="M10 4v7.5M10 15.5v.1"/>',
 		'check' => '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
+		'pointer' => '<path d="M4.5 3.5l4.2 12.5 2-5.3 5.3-2z"/>',
+		'download' => '<path d="M10 3v9.5M5.5 8.5L10 13l4.5-4.5M4 16.5h12"/>',
+		'link' => '<path d="M8.3 11.7a3.2 3.2 0 0 0 4.6 0l3-3a3.2 3.2 0 0 0-4.6-4.6l-1 1M11.7 8.3a3.2 3.2 0 0 0-4.6 0l-3 3a3.2 3.2 0 0 0 4.6 4.6l1-1"/>',
+		'print' => '<path d="M6 7V3.5h8V7M6 14H4.5A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14"/><rect x="6" y="11.5" width="8" height="5" rx=".5"/>',
 	];
 
 	/**

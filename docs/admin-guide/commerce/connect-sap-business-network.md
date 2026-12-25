@@ -41,7 +41,7 @@ the buyer's.
 2. **In the shop**, open **Commerce** → **PunchOut and purchase orders**, section **Supplier network
    account (SAP Ariba)**:
 
-   ![The supplier network account](./img/punchout-network.jpeg)
+   ![The supplier network account](./img/punchout-network.webp)
 
    | Field | Enter |
    |---|---|

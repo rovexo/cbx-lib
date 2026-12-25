@@ -59,7 +59,7 @@ The same setting that decides about customers' AI assistants decides about syste
 3. Write a **Message to the person** if you like - it goes into the e-mail with your decision.
 4. Press **Approve** or **Decline**.
 
-![A request for a system access under Account requests](./img/system-access-request-card.jpeg)
+![A request for a system access under Account requests](./img/system-access-request-card.webp)
 
 On approval, the shop makes the system's account in the company and its client ID. The person who
 asked and the technical contact get an e-mail: they open the page, press **Create the secret** and
@@ -72,7 +72,7 @@ status, what it may do, its limits and its history: when it was asked for, when 
 decided, when it was ended and by whom, and when the system last signed in. Narrow the list by
 **Status** or by a name, a software or a company. **Requests waiting** leads to Account requests.
 
-![The System accesses screen](./img/system-access-list.jpeg)
+![The System accesses screen](./img/system-access-list.webp)
 
 ## End an access
 

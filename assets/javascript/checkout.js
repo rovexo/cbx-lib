@@ -8,7 +8,7 @@
  * turns busy, a chosen method shows a spinner where its fee is - and nothing jumps while it waits: the parts
  * that are reloaded keep their place until the new ones arrive.
  */
-define(['cbj', 'configbox/server', 'configbox/ga'], function(cbj, server, gaModule) {
+define(['cbj', 'configbox/server'], function(cbj, server) {
 
 	"use strict";
 
@@ -110,7 +110,7 @@ define(['cbj', 'configbox/server', 'configbox/ga'], function(cbj, server, gaModu
 		 * 5: Mind that actual payment is tracked server-side using the Measurement Protocol. 'order_placed' should
 		 *    NOT track a conversion or a transaction. For offline PSPs (like bank transfer) you can choose in the
 		 *    settings if order placement makes a conversion (and it gets tracked with the Measurement Protocol as well)
-		 *    See PHP: ObserverGoogleAnalytics class, that is where server-side tracking happens
+		 *    See PHP: ObserverConversionTracking class, that is where server-side tracking happens
 		 *
 		 * There is event data passed along (when you use jQuery's on method, you get them in the second parameter of
 		 * your callback function). Best console.log them to see each key/value.
@@ -140,11 +140,6 @@ define(['cbj', 'configbox/server', 'configbox/ga'], function(cbj, server, gaModu
 		 *
 		 */
 		initCheckoutPage: function() {
-
-			// Store the GA client ID
-			gaModule.getClientId(function(clientId) {
-				server.makeRequest('checkout', 'storeGaClientId', { gaClientId: clientId });
-			});
 
 			cbj(document).on('click', '.view-checkout .trigger-show-order-address-form', function() {
 				const section = cbj(this).closest('.wrapper-order-address');
@@ -306,7 +301,10 @@ define(['cbj', 'configbox/server', 'configbox/ga'], function(cbj, server, gaModu
 
 					// Place the order. It goes to AWAITING PAYMENT — never straight to 'ordered';
 					// the payments subsystem (or an admin) moves it on once money actually arrived.
-					server.placeOrder()
+					server.placeOrder({
+						agreement_terms: cbj('#agreement-terms').prop('checked') ? 1 : 0,
+						agreement_rp: cbj('#agreement-refund-policy').prop('checked') ? 1 : 0
+					})
 						.done(function(response) {
 
 							if (response.success === false) {

@@ -41,6 +41,14 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	public $isGuest = false;
 	/** @var string a visitor's "Your details" (views/commerce2guestdetails), '' for somebody signed in */
 	public $guestDetailsHtml = '';
+	/** @var string the forms of the sign-in in "Your details", printed after the page's form (views/commerce2guestdetails part 'signinforms') */
+	public $guestSignInFormsHtml = '';
+	/** @var string Who is signed in, for "Signed in as" (part 'signedin'), '' for a visitor */
+	public $signedInName = '';
+	/** @var string Their account's e-mail address, '' where it has none */
+	public $signedInEmail = '';
+	/** @var string Where "Sign out" leads (ConfigboxUserHelper::getSignOutTarget()) */
+	public $urlAfterSignOut = '';
 	/** @var string[] what a visitor typed before the page sent them back, field => value */
 	public $keptEntries = array();
 	/** @var string a sales partner ordering for its customer (a customer's quote): the customer's name - the order's e-mails go to the
@@ -62,6 +70,15 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	public $addressesToComplete = array();
 	/** @var array[] published countries for the add-address country <select> */
 	public $countryList = array();
+
+	/**
+	 * @var string The country a new address starts with (ISO 2): the store's own, where the checkout offers it ('' for
+	 * none) - as the phone field starts with its calling code. With geolocation on, the visitor's (applyVisitorPlace()).
+	 * A shopper's own entries kept from before replace it.
+	 */
+	public $newAddressCountryCode = '';
+	/** @var string The state a new address starts with (ISO 3166-2, US-CA), known by geolocation only */
+	public $newAddressSubdivisionCode = '';
 	/** @var array[] the states a new address can name, per country (ConfigboxCountryHelper::getSubdivisionLists()) */
 	public $subdivisions = array();
 	/** @var array[] the counties a new address can name, per state (ConfigboxAddressPlace::getCountyLists()); empty: no county field */
@@ -135,6 +152,10 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	public $figures;
 	/** @var object|null How the order would be taxed for the chosen addresses (ConfigboxTaxTreatment) */
 	public $taxTreatment;
+
+	/** @var object|null What VIES said about the customer's VAT ID (ConfigboxVatIdValidation::describe()) - the cart's part
+	 *                   summary_vatid, rendered in the summary with renderPartOf('cart', 'summary_vatid') */
+	public $summaryVatIdCheck = null;
 	/** @var array|null which address the summary's tax is for, in words (Commerce2FreezeService::previewBasis()) */
 	public $taxBasis;
 	/** @var int the delivery address the summary is priced for (0: none chosen) */
@@ -145,6 +166,59 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	public $showLineDetails = false;
 	/** @var bool whether item prices in the summary show net (B2B) or gross - ConfigboxPrices::showNetPrices() */
 	public $showNetPrices = false;
+
+	/** @var bool the review asks the customer to tick the box for the store's texts (ConfigboxLegalAcceptance::isRequired()) */
+	public $legalAcceptanceRequired = false;
+	/** @var string[] the store's legal pages: terms, privacy, withdrawal, withdrawalform, deliveryinfo, imprint => URL (ConfigboxLegalAcceptance::getPageUrls()) */
+	public $legalUrls = array();
+	/** @var string[] the titles of the products made to the customer's specification (ConfigboxWithdrawal): part 'madetospec' */
+	public $madeToSpecTitles = array();
+	/** @var bool Whether the buyer counts as a consumer for the addresses chosen (prepareConsumer(), ConfigboxWithdrawal::isConsumerOrder()):
+	 *            the withdrawal policy's link and the made-to-spec notice are for consumers only ([data-cb-consumer-only]) */
+	public $isConsumer = true;
+	/**
+	 * @var object|null "I'm buying as" (ConfigboxBuyerType::resolve()): type (private | company | '' not chosen yet),
+	 *                  source, fixed (no choice: a company account, a sales partner, PunchOut, a store selling to one
+	 *                  side only), companyName, vatId. Set by prepareBuyerType(); part 'buyertype' shows it.
+	 */
+	public $buyer = null;
+	/** @var bool the choice is asked (part 'buyertype'): not fixed, and not a quote's checkout (no switch at acceptance) */
+	public $buyerTypeAsked = true;
+	/** @var bool a signed-in customer who has chosen before: their choice shows as one line with "Change" */
+	public $buyerTypeKnown = false;
+	/** @var string a quote's checkout: "Quote for a company" / "Quote for a private person" (no switch), '' for none */
+	public $buyerTypeQuoteLine = '';
+	/** @var string the line for a fixed buyer type ("You buy for Musterbau GmbH (company account)"), '' for none */
+	public $buyerTypeFixedLine = '';
+	/** @var object|null what the EU's VIES service said about the VAT ID given with "a company" (ConfigboxVatIdValidation::describe()) */
+	public $buyerVatCheck = null;
+	/** @var string the summary's reserved line under the total: why the display changed ("Prices now include VAT,
+	 *               because you buy as a private person."), '' leaves it empty - its place is kept (part 'pricenote') */
+	public $priceNote = '';
+	/** @var string "Prices include VAT." / "Prices without VAT." under the total (part 'pricenote') */
+	public $pricesBasisText = '';
+
+	/** @var bool the summary's lines name the main selections (the checkout's pre-contract information) */
+	public $showSelections = true;
+	/** @var string included | extra: what the summary says about delivery costs (setting checkout_delivery_costs) */
+	public $deliveryCostsMode = 'included';
+	/** @var string the summary's delivery line (part 'delivery') */
+	public $deliveryCostsText = '';
+	/** @var string where the delivery line links to (the delivery information), '' for no link */
+	public $urlDeliveryInfo = '';
+	/**
+	 * @var array[] the store's texts the checkout links to (part 'legallinks' in the summary, part 'legal' in the box's
+	 *              wording, part 'legaldialogs'), key (terms, privacy, withdrawal) => array('title', 'url', 'html' - the
+	 *              text for the dialog, '' where the link opens the page instead (a privacy policy at an address of the
+	 *              store's own) -, 'date' - "Version of …", '' before the text has a version -, 'consumerOnly')
+	 */
+	public $legalLinks = array();
+	/** @var array the line the part 'legaldialogs' renders now: one of $legalLinks plus its 'key' */
+	public $legalDialog = array();
+	/** @var object the line the part 'reviewline' renders now: one of $this->cart->positions */
+	public $reviewPosition = null;
+	/** @var string the review line's key in $this->cart->positions (and $this->figures->lines) */
+	public $reviewPositionKey = '';
 
 	// Action URLs
 	public $urlPlaceOrder;
@@ -169,6 +243,7 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/kenedo/external/tom-select-2.6.2/css/tom-select.bootstrap5.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/storefront.css';
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/commerce2-checkout.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/buyertype.css';
 		// A visitor can open the sign-in on the page
 		if (KenedoPlatform::p()->isLoggedIn() == false) {
 			$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/login.css';
@@ -176,9 +251,42 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		return $urls;
 	}
 
+	function getTrackingData() {
+		if (!$this->hasItems || empty($this->cart->positions)) {
+			return array();
+		}
+		if ($this->quoteId) {
+			// A quote's lines carry its own prices
+			$withPrices = !ConfigboxTracking::isPartner();
+			$params = array('currency' => (string) $this->quote->currency, 'items' => array());
+			foreach ($this->cart->positions as $key => $position) {
+				$price = $withPrices ? $this->figures->lines[$key]->net / max(1, $position->quantity) : null;
+				$params['items'][] = ConfigboxTrackingIdentifiers::getItem($position->prod_id, $position->quantity, $price);
+			}
+			$params['items'] = array_values(array_filter($params['items']));
+			if ($withPrices) {
+				$params['value'] = round((float) $this->figures->net, 2);
+			}
+		}
+		else {
+			$params = ConfigboxTracking::getCartParams($this->cart);
+		}
+		$once = $this->quoteId ? 'quote-'.$this->quoteId : 'cart-'.(int) $this->cartId;
+		return array(
+			// Reloading the page starts no second checkout
+			'events'   => array(array('name' => 'begin_checkout', 'params' => $params, 'once' => 'begin_checkout-'.$once)),
+			'checkout' => $params,
+		);
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/commerce2checkout::initCheckoutPage';
+		// "Sign out" of "Signed in as" (part 'signedin')
+		$calls[] = 'configbox/signout::initSignOut';
+		// The review's folded configurations; the legal links' dialogs
+		$calls[] = 'configbox/disclosure::initOnce';
+		$calls[] = 'configbox/legalpages::initDialogLinks';
 		return $calls;
 	}
 
@@ -226,6 +334,33 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	}
 
 	/**
+	 * A tax line of the summary: "VAT 19%" under a net total, "incl. 19 % VAT" when the prices include it.
+	 *
+	 * @param array $tax One of $this->taxesByRate: rate, amount, name
+	 * @return string
+	 */
+	public function getTaxLineLabel($tax) {
+		return Commerce2QuoteService::taxLineLabel($tax, $this->showNetPrices);
+	}
+
+	/**
+	 * The review's line prices as the summary has them now - net or with VAT, as "I'm buying as" makes them
+	 * (commerce2checkout::summary() sends them, the page's script puts them into [data-cb-line-key]).
+	 *
+	 * @return string[] Formatted price per line key
+	 */
+	public function getLinePrices() {
+		$prices = array();
+		if (!$this->figures || empty($this->figures->lines)) {
+			return $prices;
+		}
+		foreach ($this->figures->lines as $key => $f) {
+			$prices[(string) $key] = $this->formatPrice($this->showNetPrices ? $f->net : $f->gross);
+		}
+		return $prices;
+	}
+
+	/**
 	 * A price as the summary shows it: in a quote's checkout in the quote's own currency (cbdocprice()), else in the
 	 * currency the buyer sees (cbprice()).
 	 *
@@ -243,6 +378,16 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	 *
 	 * @param object $quote A cbx_quote row
 	 */
+	/**
+	 * @param int $productId
+	 * @return int The product's dispatch time in days, 0 for none
+	 */
+	protected static function getProductDispatchTime($productId) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `dispatch_time` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		return (int) $db->loadResult();
+	}
+
 	public function prepareQuoteSummaryVars($quote, $billing = 0, $shipping = 0) {
 
 		$this->quote = $quote;
@@ -293,6 +438,8 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 				'quantity'     => (int) $line->quantity,
 				'productTitle' => (is_array($snap) && !empty($snap['title'])) ? $snap['title'] : ('#'.$line->id),
 				'selections'   => array(),
+				'prod_id'      => (int) $line->product_id,
+				'productData'  => (object) array('dispatch_time' => self::getProductDispatchTime((int) $line->product_id)),
 			);
 			$net = (float) $line->line_total_net;
 			$gross = $net + (float) $line->tax_amount;
@@ -315,9 +462,193 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 			'taxesByRate'   => array(),
 		);
 		foreach (Commerce2QuoteService::getTaxesByRate('quote', $this->quoteId) as $tax) {
-			$this->figures->taxesByRate[] = array('rate' => (float) $tax['rate'], 'amount' => (float) $tax['amount']);
+			$this->figures->taxesByRate[] = array('rate' => (float) $tax['rate'], 'amount' => (float) $tax['amount'], 'name' => isset($tax['kind']) ? (string) $tax['name'] : '');
 		}
 		$this->taxesByRate = $this->figures->taxesByRate;
+	}
+
+	/**
+	 * What the summary and the review say about delivery and the legal texts (ConfigboxLegalAcceptance,
+	 * ConfigboxWithdrawal): the delivery line, the pages of the texts, and the products made to the customer's
+	 * specification. For the page and for the summary's XHR alike.
+	 */
+	public function prepareLegalVars() {
+
+		$this->legalAcceptanceRequired = ConfigboxLegalAcceptance::isRequired();
+		$this->legalUrls = ConfigboxLegalAcceptance::getPageUrls();
+
+		$this->deliveryCostsMode = ((string) CbSettings::getInstance()->get('checkout_delivery_costs') === 'extra') ? 'extra' : 'included';
+		$this->urlDeliveryInfo = isset($this->legalUrls['deliveryinfo']) ? $this->legalUrls['deliveryinfo'] : '';
+		$this->deliveryCostsText = ($this->deliveryCostsMode === 'extra')
+			? KText::_('CHECKOUT_DELIVERY_EXTRA', 'plus shipping')
+			: KText::_('CHECKOUT_DELIVERY_INCLUDED', 'Included');
+
+		// The links of the summary and the box: the text in a dialog where CBX holds it, the page otherwise
+		$texts = ConfigboxLegalAcceptance::getTexts();
+		$titles = array(
+			'terms'      => KText::_('LEGAL_LINK_TERMS', 'Terms and conditions'),
+			'privacy'    => KText::_('LEGAL_LINK_PRIVACY', 'Privacy policy'),
+			'withdrawal' => KText::_('LABEL_SHOPDATA_WITHDRAWALPOLICY', 'Withdrawal policy'),
+			// Optional: only once the store wrote it (getPageUrls() has no page for an empty text)
+			'imprint'    => KText::_('LEGAL_LINK_IMPRINT', 'Imprint'),
+		);
+		$this->legalLinks = array();
+		foreach ($titles as $key => $title) {
+			if (empty($this->legalUrls[$key])) {
+				continue;
+			}
+			$external = ($key === 'privacy' && ConfigboxPrivacyLinks::isExternal());
+			$this->legalLinks[$key] = array(
+				'title'        => $title,
+				'url'          => $this->legalUrls[$key],
+				'html'         => (!$external && isset($texts[$key])) ? (string) $texts[$key] : '',
+				'date'         => $external ? '' : ConfigboxLegalTextVersions::getCurrentVersionDate($key),
+				'consumerOnly' => ($key === 'withdrawal'),
+			);
+		}
+
+		$this->madeToSpecTitles = array();
+		$positions = ($this->hasItems && !empty($this->cart->positions)) ? $this->cart->positions : array();
+		foreach ($positions as $position) {
+			$productId = isset($position->prod_id) ? (int) $position->prod_id : 0;
+			if ($productId && ConfigboxWithdrawal::isProductMadeToSpec($productId)) {
+				$this->madeToSpecTitles[$productId] = (string) $position->productTitle;
+			}
+		}
+	}
+
+	/**
+	 * Whether the buyer counts as a consumer for the billing address chosen - the same test the order gets
+	 * (ConfigboxWithdrawal::isConsumerOrder(), with its event): a company name or a VAT ID in the billing address, an
+	 * intra-EU exemption, an approved company or sales partner make it a business. Call after the summary's figures (it
+	 * reads their tax treatment).
+	 *
+	 * @param int|array $billing A saved address id (0: none) or a new address's fields as typed
+	 * @param int       $partyId The buyer
+	 */
+	public function prepareConsumer($billing, $partyId) {
+
+		if (is_array($billing)) {
+			$snapshot = json_encode($billing, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		}
+		else {
+			$snapshot = $billing ? Commerce2FreezeService::addressSnapshot((int) $billing) : null;
+		}
+
+		$treatment = !empty($this->taxTreatment->kind) ? (string) $this->taxTreatment->kind : (($this->quote && !empty($this->quote->tax_treatment)) ? (string) $this->quote->tax_treatment : '');
+		$customerPartyId = ($this->quote && !empty($this->quote->customer_party_id)) ? (int) $this->quote->customer_party_id : (int) $partyId;
+
+		// What the buyer says ("I'm buying as") decides; without an answer yet, the addresses (the old guess)
+		if ($this->buyer && $this->buyer->type !== '') {
+			$snapshot = ConfigboxBuyerType::applyToSnapshot($snapshot, $this->buyer, true);
+		}
+
+		$this->isConsumer = ConfigboxWithdrawal::isConsumerOrder((object) array(
+			'id'                       => 0,
+			'buyer_type'               => $this->buyer ? $this->buyer->type : '',
+			'source'                   => 'storefront',
+			'tax_treatment'            => $treatment,
+			'billing_address_snapshot' => (string) $snapshot,
+			'customer_party_id'        => $customerPartyId,
+			'author_party_id'          => (int) $partyId,
+		));
+	}
+
+	/**
+	 * @return int[] The products of the cart (or quote) made to the customer's specification
+	 */
+	public function getMadeToSpecProductIds() {
+		return array_keys($this->madeToSpecTitles);
+	}
+
+	/**
+	 * A line's delivery time ("Ships in 5 days"), from the product's dispatch time.
+	 *
+	 * @param object $position One of the cart's positions
+	 * @return string '' for a product without one
+	 */
+	public function getDispatchText($position) {
+		$days = (isset($position->productData) && isset($position->productData->dispatch_time)) ? (int) $position->productData->dispatch_time : 0;
+		return ($days > 0) ? sprintf(KText::_('PRICEBAR_DISPATCH_DAYS', 'Ships in %s days'), $days) : '';
+	}
+
+	/**
+	 * "I'm buying as" (ConfigboxBuyerType): what the page starts with and asks. The prices shown in this request follow
+	 * it (ConfigboxBuyerType::setCurrent(): a private person sees gross prices also in a net-price customer group).
+	 *
+	 * @param int        $partyId 0 for a visitor
+	 * @param array|null $posted  ConfigboxBuyerType::getPosted() - the live choice (summary XHR, kept entries)
+	 */
+	public function prepareBuyerType($partyId, $posted = null) {
+
+		// A quote's checkout: the quote's buyer type, no switch at acceptance
+		if ($this->quote) {
+			$this->buyer = ConfigboxBuyerType::forQuote($this->quote);
+			$this->buyerTypeAsked = false;
+			$this->buyerTypeQuoteLine = ConfigboxBuyerType::getQuoteLine($this->quote);
+			ConfigboxBuyerType::setCurrent($this->buyer->type);
+			$this->prepareBuyerNotes();
+			return;
+		}
+
+		$this->buyer = ConfigboxBuyerType::resolve((int) $partyId, $posted, 'checkout');
+		$this->buyerTypeAsked = !$this->buyer->fixed;
+		$this->buyerTypeKnown = !$this->buyer->fixed && $this->buyer->stored->type !== '' && $posted === null;
+		// A company account's member: "You buy for Musterbau GmbH (company account)"
+		$this->buyerTypeFixedLine = in_array($this->buyer->source, array('company_account', 'partner'), true) ? ConfigboxBuyerType::getFixedLine($this->buyer) : '';
+
+		ConfigboxBuyerType::setCurrent($this->buyer->type);
+		$this->prepareBuyerNotes();
+	}
+
+	/**
+	 * The block "I'm buying as" (ConfigboxViewCommerce2Buyertype) for the part 'buyertype'.
+	 *
+	 * @param string $part default: the whole block; vatnotice: the VAT ID's notice alone (the summary's answer)
+	 * @return string HTML
+	 */
+	public function getBuyerTypeHtml($part = 'default') {
+		if (!$this->buyer || ($this->quote && $part === 'default')) {
+			return '';
+		}
+		$view = KenedoView::getView('ConfigboxViewCommerce2Buyertype');
+		$view->buyer = $this->buyer;
+		$view->context = 'checkout';
+		$view->idPrefix = 'buyer';
+		$view->showKnown = $this->buyerTypeKnown;
+		$view->startOpen = false;
+		$view->fixedLine = $this->buyerTypeFixedLine;
+		$view->vatCheck = $this->buyerVatCheck;
+		$view->vatExempt = ($this->taxTreatment && !empty($this->taxTreatment->exempt));
+		$view->prepareTemplateVars();
+		return $view->getViewOutput($part);
+	}
+
+	/**
+	 * The VIES answer for the VAT ID given with "a company", and the summary's reserved line.
+	 */
+	protected function prepareBuyerNotes() {
+
+		$this->buyerVatCheck = null;
+		if ($this->buyer && $this->buyer->type === ConfigboxBuyerType::TYPE_COMPANY && !$this->buyer->fixed && $this->buyer->vatId !== '') {
+			try {
+				$this->buyerVatCheck = ConfigboxVatIdValidation::describe(ConfigboxVatIdValidation::check($this->buyer->vatId, 'checkout'));
+			}
+			catch (Exception $e) {
+				KLog::log('The VAT ID check at the checkout failed: '.$e->getMessage(), 'error');
+			}
+		}
+
+		$type = $this->buyer ? $this->buyer->type : '';
+		$groupNet = ConfigboxPrices::groupShowsNet(ConfigboxPermissionHelper::canGetB2BMode());
+		$showNet = ConfigboxPrices::groupShowsNet(ConfigboxPermissionHelper::canGetB2BMode(), $type);
+
+		$this->pricesBasisText = $showNet
+			? KText::_('BUYER_TYPE_PRICES_NET', 'Prices without VAT.')
+			: KText::_('BUYER_TYPE_PRICES_GROSS', 'Prices include VAT.');
+		$this->priceNote = ($groupNet && !$showNet)
+			? KText::_('BUYER_TYPE_PRICE_NOTE_PRIVATE', 'Prices now include VAT, because you buy as a private person.')
+			: '';
 	}
 
 	public function prepareSummaryVars($cartId, $partyId, $billing, $shipping) {
@@ -337,7 +668,8 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 			}
 			return $address ? Commerce2FreezeService::addressSnapshot((int) $address) : null;
 		};
-		$this->taxTreatment = $this->hasItems ? Commerce2FreezeService::treatmentForSnapshots($this->cart, $snapshot($billing), $snapshot($shipping), $partyId) : null;
+		$this->taxTreatment = $this->hasItems ? Commerce2FreezeService::treatmentForSnapshots($this->cart, $snapshot($billing), $snapshot($shipping), $partyId, $this->buyer) : null;
+		$this->summaryVatIdCheck = ($this->taxTreatment && !empty($this->taxTreatment->vatIdCheck)) ? $this->taxTreatment->vatIdCheck : null;
 
 		// In the currency the buyer sees (cbprice() prints its symbol; the figures are frozen in the base currency).
 		$this->figures = Commerce2FreezeService::figuresIn(Commerce2FreezeService::figuresForTreatment($positions, $this->taxTreatment), (float) ConfigboxCurrencyHelper::getCurrency()->multiplicator);
@@ -352,13 +684,38 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 	}
 
 	/**
+	 * What the customer pays, for the line under the order button: "You pay € 1,616.00 incl. VAT" ("You pay € 2,380.00"
+	 * without tax). The summary carries it as data-you-pay, so the line follows a summary priced for another address.
+	 *
+	 * @return string
+	 */
+	public function getYouPayText() {
+		if (!$this->figures) {
+			return '';
+		}
+		$amount = $this->formatPrice($this->figures->gross);
+		return ((float) $this->figures->tax > 0.0)
+			? sprintf(KText::_('CHECKOUT_YOU_PAY_INCL_VAT', 'You pay %s incl. VAT'), $amount)
+			: sprintf(KText::_('CHECKOUT_YOU_PAY', 'You pay %s'), $amount);
+	}
+
+	/**
 	 * A line's picture: the configured product's, as the cart shows it.
 	 *
 	 * @param object $position One of the cart's positions
 	 * @return string HTML, '' for a product without a picture
 	 */
 	public function getPictureHtml($position) {
-		$html = trim(ConfigboxProductImageHelper::getProductImageHtml($position));
+		// A quote's checkout lists the quote's lines: their ids are no cart positions, there is no configuration to draw
+		if (!empty($this->quote) || empty($position->id)) {
+			return '';
+		}
+		try {
+			$html = trim(ConfigboxProductImageHelper::getProductImageHtml($position));
+		}
+		catch (Exception $e) {
+			return '';
+		}
 		return (strpos($html, 'src=""') === false) ? $html : '';
 	}
 
@@ -392,6 +749,48 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		return $text;
 	}
 
+	/**
+	 * A line's selections for the review's folded list "Your configuration": every question shown in overviews with
+	 * its answer.
+	 *
+	 * @param object $position One of the cart's positions
+	 * @return array[] each array('label' => the question, 'value' => the answer), plain text
+	 */
+	public function getSelectionRows($position) {
+
+		$rows = array();
+
+		foreach ((array) $position->selections as $selection) {
+			$value = trim(html_entity_decode(strip_tags((string) $selection->outputValue), ENT_QUOTES, 'UTF-8'));
+			if ($selection->showInOverviews && $value !== '') {
+				$rows[] = array('label' => (string) $selection->questionTitle, 'value' => $value);
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * @param object $position One of the cart's positions
+	 * @return bool Whether the line's product is made to the customer's specification (part 'reviewline' marks it)
+	 */
+	public function isMadeToSpec($position) {
+		return isset($position->prod_id) && isset($this->madeToSpecTitles[(int) $position->prod_id]);
+	}
+
+	/**
+	 * The made-to-spec notice's sentence (part 'madetospec'), naming the products.
+	 *
+	 * @return string Plain text
+	 */
+	public function getMadeToSpecText() {
+		$titles = array_values($this->madeToSpecTitles);
+		if (count($titles) === 1) {
+			return sprintf(KText::_('MADE_TO_SPEC_NOTICE_ONE', '%s is made to your selections. Once you order it, it can\'t be returned under the right of withdrawal.'), $titles[0]);
+		}
+		return sprintf(KText::_('MADE_TO_SPEC_NOTICE_MANY', 'These products are made to your selections: %s. Once you order them, they can\'t be returned under the right of withdrawal.'), implode(', ', $titles));
+	}
+
 	function prepareTemplateVars() {
 
 		// Re-assert the gate: this view is never shown when the subsystem is off, nor to a visitor where the store wants the sign-in first or for a quote.
@@ -412,6 +811,8 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 			if (!$quote) {
 				throw new Exception(KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS'));
 			}
+			$this->quote = $quote;
+			$this->prepareBuyerType($this->partyId);
 			$this->prepareQuoteSummaryVars($quote);
 			$this->cartId = 0;
 			$this->quoteDaysLeft = Commerce2QuoteService::daysLeftText($quote);
@@ -425,6 +826,8 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 				throw new Exception(KText::_('COMMERCE2_STORE_CART_NOT_YOURS'));
 			}
 
+			// "I'm buying as" (part 'buyertype'); a visitor sent back gets their choice back from the kept entries (page script)
+			$this->prepareBuyerType($this->partyId);
 			$this->cart = $cartModel->getCartDetails($this->cartId);
 			$this->hasItems = (!empty($this->cart) && !empty($this->cart->positions));
 			$this->showNetPrices = ConfigboxPrices::showNetPrices();
@@ -439,7 +842,15 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		if (!is_array($this->countryList)) {
 			$this->countryList = array();
 		}
+		$storeCountry = ConfigboxPhoneHelper::getStoreCountryCode();
+		foreach ($this->countryList as $country) {
+			if ($storeCountry !== '' && strtoupper((string) $country['country_2_code']) === $storeCountry) {
+				$this->newAddressCountryCode = $storeCountry;
+				break;
+			}
+		}
 		$this->subdivisions = ConfigboxCountryHelper::getSubdivisionLists();
+		$this->applyVisitorPlace();
 		$this->counties = ConfigboxAddressPlace::getCountyLists();
 		$this->countyRequired = (ConfigboxAddressPlace::getCountyMode() === 'required');
 
@@ -449,15 +860,30 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		$this->contactEmail = ConfigboxCommerce2Party::getContactEmail($this->partyId);
 		$this->contactEmailKnown = ($this->contactEmail !== '');
 
+		// What was typed before the server sent the customer away with a message (placing the order was refused: a field,
+		// or a cart line that cannot be ordered as it is) - put back by the page's script (configbox/guestdetails
+		// restore(), the form's data-kept); the saved addresses and the method chosen are chosen here.
+		$this->keptEntries = ConfigboxGuestAccount::takeEntries();
+
 		// A visitor gives their e-mail address with their details
 		if ($this->isGuest) {
-			$this->keptEntries = ConfigboxGuestAccount::takeEntries();
 			$details = KenedoView::getView('ConfigboxViewCommerce2Guestdetails');
 			$details->purpose = ConfigboxGuestAccount::PURPOSE_ORDER;
 			$details->returnLink = ConfigboxStepAddresses::getCheckoutLink($this->cartId);
 			$details->entries = $this->keptEntries;
 			$details->prepareTemplateVars();
 			$this->guestDetailsHtml = $details->getViewOutput();
+			$this->guestSignInFormsHtml = $details->getSignInFormsHtml();
+		}
+		else {
+			// "Signed in as" above the saved addresses (part 'signedin')
+			$account = ConfigboxUserHelper::getUser();
+			$this->signedInEmail = $account ? trim((string) $account->billing_email) : '';
+			$this->signedInName = $account ? trim($account->billing_first_name.' '.$account->billing_last_name) : '';
+			if ($this->signedInName === '') {
+				$this->signedInName = $this->signedInEmail;
+			}
+			$this->urlAfterSignOut = ConfigboxUserHelper::getSignOutTarget()['return'];
 		}
 
 		// Preselect the default delivery address (the one the cart's tax was shown for -
@@ -489,7 +915,9 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 
 		// The enabled payment providers (published + installed + configured) drive the payment section.
 		$providerModel = KenedoModel::getModel('ConfigboxModelPaymentProvider');
-		$this->paymentProviders = $providerModel->getEnabledProviders();
+		// Only those that take the currency the order will be in (a quote's own, else the one the buyer sees)
+		$currency = $this->quote ? (string) ($this->quote->currency ?? '') : (string) (ConfigboxCurrencyHelper::getCurrency()->code ?? '');
+		$this->paymentProviders = $providerModel->getEnabledProviders(false, $currency);
 		$this->selectedProviderId = !empty($this->paymentProviders) ? (int) $this->paymentProviders[0]->id : 0;
 
 		// Back from a payment: what was chosen for it is chosen again
@@ -497,6 +925,9 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		$this->paymentNotice = in_array($notice, array('cancelled', 'failed'), true) ? $notice : '';
 		if ($this->paymentNotice !== '') {
 			$this->restoreChoices();
+		}
+		elseif ($this->keptEntries && !$this->quote) {
+			$this->restoreKeptChoices();
 		}
 
 		// The summary is priced for the addresses chosen (a quote's is fixed, but for the tax of one that names no address)
@@ -549,6 +980,10 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		$this->submitLabel = $paysOnline ? sprintf($this->payLabelPattern, $this->formatPrice($this->figures->gross)) : $this->placeOrderLabel;
 		$this->submitBusyLabel = $paysOnline ? $this->payingLabel : $this->placingLabel;
 
+		// The legal texts, the delivery line, the products made to the customer's specification - the last two for consumers
+		$this->prepareLegalVars();
+		$this->prepareConsumer($summaryBilling, (int) $this->partyId);
+
 		// The page's forms and requests keep their plain addresses
 		$base = 'index.php?option=com_configbox&controller=commerce2checkout'.($this->quote ? '&quote_id='.(int) $this->quoteId : '&cart_id='.(int) $this->cartId);
 		$this->urlPlaceOrder  = KLink::getRoute($base.'&task=placeOrder', false);
@@ -596,6 +1031,41 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 		foreach ($this->paymentProviders as $provider) {
 			if ((string) $provider->provider_key === (string) $order->payment_provider_key) {
 				$this->selectedProviderId = (int) $provider->id;
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Sent back with what was typed ($this->keptEntries, ConfigboxGuestAccount::keepEntries()): the saved addresses and the
+	 * payment method chosen then are chosen again, where they can still be. A new address is put back by the page's script.
+	 */
+	protected function restoreKeptChoices() {
+
+		$usable = array();
+		foreach ($this->addresses as $address) {
+			$usable[(int) $address->id] = true;
+		}
+
+		$kept = $this->keptEntries;
+		$shippingId = isset($kept['shipping_address_id']) ? (int) $kept['shipping_address_id'] : 0;
+		$billingId = isset($kept['billing_address_id']) ? (int) $kept['billing_address_id'] : 0;
+
+		if (isset($usable[$shippingId])) {
+			$this->selectedShippingId = $shippingId;
+		}
+		if (isset($kept['same_as_billing']) && $kept['same_as_billing'] === '1') {
+			$this->selectedBillingId = $this->selectedShippingId;
+		}
+		elseif (isset($usable[$billingId])) {
+			$this->selectedBillingId = $billingId;
+		}
+		$this->sameAsShipping = ($this->selectedBillingId === $this->selectedShippingId);
+
+		$providerId = isset($kept['payment_provider_id']) ? (int) $kept['payment_provider_id'] : 0;
+		foreach ($this->paymentProviders as $provider) {
+			if ((int) $provider->id === $providerId) {
+				$this->selectedProviderId = $providerId;
 				break;
 			}
 		}
@@ -678,6 +1148,30 @@ class ConfigboxViewCommerce2Checkout extends KenedoView {
 			return sprintf(hsc(KText::_('COMMERCE2_CHECKOUT_ORDER_MAILS_TO_YOU_NOT_CUSTOMER', 'The order e-mails go to you at %s, not to %s.')), $email, hsc($this->orderMailsForCustomer));
 		}
 		return sprintf(hsc(KText::_('COMMERCE2_CHECKOUT_ORDER_MAILS_TO_YOU', 'The order e-mails go to you at %s.')), $email);
+	}
+
+	/**
+	 * With "Enable IP Geolocation tracking" on, a new address starts with the country and state the visitor is in, where
+	 * the checkout offers them (Settings > IP Geolocation tracking). City and postal code are too often the provider's.
+	 */
+	protected function applyVisitorPlace() {
+
+		if (CbSettings::getInstance()->get('enable_geolocation') != '1') {
+			return;
+		}
+
+		$location = ConfigboxLocationHelper::getLocationByIp();
+
+		if (!$location || !in_array($location->countryCode, array_column($this->countryList, 'country_2_code'), true)) {
+			return;
+		}
+
+		$this->newAddressCountryCode = $location->countryCode;
+
+		$countryId = $location->stateFips ? ConfigboxCountryHelper::getCountryIdByCountry2Code($location->countryCode) : null;
+		$stateId = $countryId ? ConfigboxCountryHelper::getStateIdByFipsNumber($countryId, $location->stateFips) : null;
+		$state = $stateId ? ConfigboxCountryHelper::getState($stateId) : null;
+		$this->newAddressSubdivisionCode = $state ? (string) $state->iso_code : '';
 	}
 
 }

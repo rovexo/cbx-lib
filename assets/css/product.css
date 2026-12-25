@@ -23,7 +23,7 @@
 
 .cb-content.view-product a:focus-visible {
 	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
+	outline-offset: var(--cb-focus-offset);
 }
 
 /* ---- Breadcrumb -------------------------------------------------------------------------------- */
@@ -207,7 +207,7 @@
 
 .cb-content .cb-description-buy:focus-visible {
 	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
+	outline-offset: var(--cb-focus-offset);
 }
 
 .cb-content .cb-description-buy.is-busy {

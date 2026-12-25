@@ -1,0 +1,97 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/payment-provider.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a payment-provider list (GET /v1/payment-provider) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "created_at": {
+            "description": "Created — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "provider_key": {
+            "description": "Provider key — Identifier of the connector implementation this record configures. Must match a connector the store ships.",
+            "enum": [
+                "adyen",
+                "applepay",
+                "authorizenet",
+                "banktransfer",
+                "braintree",
+                "callbacktest",
+                "invoice",
+                "klarna",
+                "mollie",
+                "nexi",
+                "paypal",
+                "payu",
+                "postfinance",
+                "redsys",
+                "saferpay",
+                "sandbox",
+                "square",
+                "stripe",
+                "worldline"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "published": {
+            "default": "0",
+            "description": "Published — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "test_mode": {
+            "default": "1",
+            "description": "Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "title": {
+            "description": "Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 142,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "created_at",
+        "id",
+        "provider_key",
+        "published",
+        "test_mode",
+        "title"
+    ],
+    "title": "payment-provider list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "payment-provider",
+        "primaryKey": "id"
+    }
+}

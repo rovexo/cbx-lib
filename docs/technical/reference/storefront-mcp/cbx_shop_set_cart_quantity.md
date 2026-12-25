@@ -2,14 +2,14 @@
 
 # cbx_shop_set_cart_quantity
 
-Change how many of one cart line the customer wants. Refused when the cart is no longer editable - it became a quote or an order; the refusal names it - or when this product takes its quantity from a question in the configuration - in that case reopen the line with cbx_shop_edit_cart_line and answer that question instead. Requires a customer-bound token.
+Change how many of one cart line the customer wants (where the shop keeps its own cart: of a configuration from cbx_shop_start_configuration, which cbx_shop_request_quote then quotes in that quantity). Refused when the cart is no longer editable - it became a quote or an order; the refusal names it - or when this product takes its quantity from a question in the configuration - in that case reopen the line with cbx_shop_edit_cart_line and answer that question instead. Requires a customer-bound token.
 
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
 | Needs | `storefront:write` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
-| Offered when | the store lets assistants use the customer's cart; the cart is CBX's own (not the shop system's) |
+| Offered when | the store lets assistants use the customer's cart |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

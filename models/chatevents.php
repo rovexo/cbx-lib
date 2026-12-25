@@ -106,6 +106,10 @@ class ConfigboxModelChatEvents extends KenedoModel {
 			'label'=>KText::_('Event Type'),
 			'type'=>'dropdown',
 			'required'=>1,
+			// The choices are the advisor's events the admin filter offers. The agent journal and the
+			// back-office assistant write more (agent_call, agent_failure, navigate, snapshot, ...) into
+			// the same column, so the read schema lists these as known values, not as an enum.
+			'openChoices'=>true,
 			'choices'=>array(
 				'reasoning'            => KText::_('Reasoning'),
 				'tool_call'            => KText::_('Tool call'),

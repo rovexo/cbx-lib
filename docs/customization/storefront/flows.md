@@ -43,16 +43,7 @@ The whole shopper journey. Commerce off, evaluation or live (Settings) changes t
 1. Way out (US-4, 6.1, 5.5): **[Classic checkout](classic-checkout.md)** – In the cart page: address, delivery, payment, terms. Or the quote request, or Save cart
 1. Order (US-4.7 – 4.9, 5.1): **[Payment result](classic-checkout.md#the-payment-result-page)** – Paid, pending transfer, pending or failed *(ends here)*
 
-**`Evaluation`** – Commerce on, classic cart buttons kept.
-
-1. Browse (US-1.1 – 1.3, 8.1): **[Product list, product page](product-list.md)** – Unchanged
-1. Configure (US-2.1 – 2.10): **[Configurator](configurator.md)** – Unchanged
-1. Finish (US-2.11): **[Finish buttons](configurator.md#the-finish-buttons)** – §2: by visitor and sales partners
-1. Cart (US-3.1 – 3.5): **[Cart](cart.md)** – cart-exits-eval: the classic buttons, New checkout and New quote request (preview)
-1. Way out (US-4, 6.1, 5.5): **[Classic checkout or Checkout & quotes](classic-checkout.md)** – The visitor picks the old or the new way
-1. Order (US-4.7 – 4.9, 5.1): **[Payment result or Commerce order](classic-checkout.md#the-payment-result-page)** – Depends on the way taken *(ends here)*
-
-**`Live`** – Commerce on; evaluation without classic buttons looks the same.
+**`Live`** – Commerce on (evaluation looks the same: the cart offers Commerce's ways out only).
 
 1. Browse (US-1.1 – 1.3, 8.1): **[Product list, product page](product-list.md)** – Unchanged
 1. Configure (US-2.1 – 2.10): **[Configurator](configurator.md)** – Unchanged
@@ -187,14 +178,7 @@ The buttons in the cart's summary card, and where each leads.
 1. Next screen: **[Checkout in the cart page, or the quote form, or Save](classic-checkout.md)**
 1. Ends in: **[Payment result, rfqthankyou, or saved](classic-checkout.md#the-payment-result-page)** *(ends here)*
 
-**`cart-exits-eval`** – Commerce in evaluation, classic buttons kept.
-
-1. When (US-3.1): **[Cart](cart.md)**
-1. Buttons (US-4.1, 6.1, 5.5): **[The classic buttons · the two previews](cart.md#the-ways-out)** – New checkout, New quote request
-1. Next screen: **[Classic pages, or Checkout & quotes](classic-checkout.md)**
-1. Ends in: **[Classic result or Commerce order](classic-checkout.md#the-payment-result-page)** *(ends here)*
-
-**`cart-exits-commerce`** – Commerce live, or evaluation without classic buttons.
+**`cart-exits-commerce`** – Commerce on (evaluation or live).
 
 1. When (US-3.1): **[Cart](cart.md)** – "Tax may change with your address."
 1. Buttons (US-4.1, 6.1, 5.5): **[Checkout · Request a quote](cart.md#the-ways-out)** – And Save cart, Sign in under them

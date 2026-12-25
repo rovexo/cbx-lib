@@ -19,6 +19,10 @@ defined('CB_VALID_ENTRY') or die();
 			<?php echo $this->customerFormHtml;?>
 		</div>
 
+		<?php $this->renderView('vatidcheck');?>
+
+		<?php if (ConfigboxTaxReport::isOffered()) { $this->renderView('taxexemptions'); } ?>
+
 		<?php if (!empty($this->recordUsage)) { ?>
 			<div class="cb-item-usage">
 				<div class="cb-usage-message"><?php echo KText::_('The item is in use in the following entries:');?></div>
@@ -194,6 +198,8 @@ defined('CB_VALID_ENTRY') or die();
 		</div>
 	<?php } ?>
 
+	<?php $this->renderView('signinlock'); ?>
+
 	<?php if ($this->agentConnections) { ?>
 		<div class="card mt-3 cb-customer-agents">
 			<div class="card-body">
@@ -217,4 +223,6 @@ defined('CB_VALID_ENTRY') or die();
 			</div>
 		</div>
 	<?php } ?>
+
+	<?php $this->renderView('privacy'); ?>
 </div>

@@ -76,6 +76,9 @@ class KSession {
 	 */
 	static protected $keepAliveInterval = 300;
 
+	/** @var string|null The session id this request sent the cookie for (it is sent once per request) */
+	static protected $cookieSentFor = null;
+
 	/**
 	 * @var int Expired rows get removed on (on average) one request in this many. 1 for every request,
 	 * 0 for never (when a cron job calls purgeExpiredSessions() instead).
@@ -228,6 +231,43 @@ class KSession {
 	}
 
 	/**
+	 * Sends the session cookie, valid for the session's lifetime from now.
+	 *
+	 * LIFETIME. A session ends after self::$maxAge seconds without a request (one day); the row is refused
+	 * after that and nothing can be continued with the id - the cart of a visitor who is not signed in,
+	 * the sign-in itself and every other session value are gone with it. The cookie used to be set for a
+	 * YEAR on the first request and never renewed, so it outlived its session 364 times over and only
+	 * served to recognise the browser. Now it lasts as long as the session can (maxAge plus the keep-alive
+	 * interval, because the row's stamp is refreshed at most that often) and is renewed whenever the row's
+	 * stamp is (onStartup()). Nothing reads the cookie for anything but loading the session: carts of
+	 * signed-in customers belong to their account, not to the cookie. It is strictly necessary (HttpOnly,
+	 * no tracking), so it needs no consent; the GDPR guide's cookie list names it.
+	 */
+	protected static function sendCookie() {
+
+		self::$cookieSentFor = self::$sessionId;
+
+		$expiry = time() + self::$maxAge + self::$keepAliveInterval;
+
+		setcookie(self::$sessionName, self::$sessionId, array(
+			'expires'=>$expiry,
+			'path'=>'/',
+			'domain'=>'',
+			'secure'=>KenedoPlatform::p()->requestUsesHttps(),
+			'httponly'=>true,
+			'samesite'=> KenedoPlatform::p()->requestUsesHttps() ? 'None' : 'Lax',
+		));
+
+	}
+
+	/**
+	 * @return int Seconds the session cookie is valid for after the request that last renewed it
+	 */
+	public static function getCookieLifetime() {
+		return self::$maxAge + self::$keepAliveInterval;
+	}
+
+	/**
 	 * @return string Session name to use
 	 */
 	public static function getSessionName() {
@@ -262,25 +302,7 @@ class KSession {
 				return;
 			}
 
-			$expiry = time() + (1 * 365 * 24 * 60 * 60);
-
-			// Set the session id cookie
-			if (version_compare(phpversion(), '7.3', '>=')) {
-
-				setcookie(self::$sessionName, self::$sessionId, array(
-					'expires'=>$expiry,
-					'path'=>'/',
-					'domain'=>'',
-					'secure'=>KenedoPlatform::p()->requestUsesHttps(),
-					'httponly'=>true,
-					'samesite'=> KenedoPlatform::p()->requestUsesHttps() ? 'None' : 'Lax',
-				));
-
-			}
-			else {
-				$sameSiteTrick = KenedoPlatform::p()->requestUsesHttps() ? '/;SameSite=None' : '/;SameSite=Lax';
-				setcookie(self::$sessionName, self::$sessionId, $expiry, $sameSiteTrick, '', KenedoPlatform::p()->requestUsesHttps(), true);
-			}
+			self::sendCookie();
 
 		}
 
@@ -311,6 +333,15 @@ class KSession {
 		}
 
 		self::$loadedUpdated = ($record) ? (int) $record['updated'] : time();
+
+		// THE COOKIE SLIDES WITH THE ROW. When this request is the one that refreshes the row's stamp
+		// (keep-alive, see storeChanges()), the cookie gets the same new lease - so it ends when the
+		// session does, a day after the last visit, and not a year after the first.
+		// A cookie whose session was over (a new row starts under its id below) gets a new lease as well -
+		// which also replaces the one-year cookies of earlier versions on the visitor's next session.
+		if (!headers_sent() && self::$cookieSentFor !== self::$sessionId && (!$record || $record['updated'] < time() - self::$keepAliveInterval)) {
+			self::sendCookie();
+		}
 
 		if (!$record) {
 			// Either init if there is none..

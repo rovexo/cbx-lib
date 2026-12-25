@@ -205,14 +205,11 @@ class ConfigboxBuyingOptions {
 	 *
 	 * @param object $options          forCart()
 	 * @param bool   $pricesOnRequest  The cart says that prices come with a quote
-	 * @param bool   $isPreview        It stands beside the classic exits while the store tries Commerce
+	 * @param bool   $isPreview        Not read any more: the cart never shows a "preview" button beside the classic
+	 *                                 ones (ConfigboxCommerce2Settings::showsClassicCartButtons()). Kept for callers.
 	 * @return string
 	 */
 	public static function getCartExitLabel($options, $pricesOnRequest = false, $isPreview = false) {
-
-		if ($isPreview) {
-			return KText::_('COMMERCE2_STORE_EXIT_PREVIEW', 'New checkout (preview)');
-		}
 
 		if ($pricesOnRequest || ($options->mayQuote && $options->mayOrder == false)) {
 			return KText::_('COMMERCE2_STORE_EXIT_SELF_QUOTE');

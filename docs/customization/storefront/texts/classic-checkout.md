@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Classic checkout':
 
 # Default texts: Classic checkout
 
-177 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
+179 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -30,6 +30,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CHECKOUT_ADDRESS_USE` | `Use this address` | `Ennek a címnek a használata` (Hungarian) |
 | `CHECKOUT_SECTION_DELIVERY` | `Delivery` | `Lieferung` (German) |
 | `CHECKOUT_SECTION_PAYMENT` | `Payment` | `Pagamento` (Italian) |
+| `COMMERCE2_CHECKOUT_PLACE_ORDER` | `Order with obligation to pay` | `Fizetési kötelezettséggel járó megrendelés` (Hungarian) |
 | `COMMERCE2_CHECKOUT_PLACING` | `Placing your order…` | `Comanda dumneavoastră se plasează…` (Romanian) |
 | `COMMERCE2_FIELD_CITY_MISSING` | `Enter the city.` | `Prosimy podać miejscowość.` (Polish) |
 | `COMMERCE2_FIELD_COUNTRY_MISSING` | `Choose the country.` | `Válassza ki az országot.` (Hungarian) |
@@ -72,6 +73,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CUSTOMER_FORM_SIGN_IN_LEAD` | `Do you have an account? Sign in and we fill in your address.` | `Haben Sie ein Konto? Melden Sie sich an, dann füllen wir Ihre Adresse aus.` (German) |
 | `CUSTOMER_PREFS_LANGUAGE` | `E-mails in %s` | `Sähköpostit kielellä %s` (Finnish) |
 | `CUSTOMER_PREFS_TIMEZONE` | `times in %s` | `ajat aikavyöhykkeellä %s` (Finnish) |
+| `LEGAL_ACCEPT_MISSING_CLASSIC` | `Please agree to the terms and conditions and the withdrawal policy to place your order.` | `Pentru a plasa comanda, vă rugăm să fiți de acord cu termenii și condițiile și cu informațiile privind dreptul de retragere.` (Romanian) |
 | `LOGIN_SUBMIT` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `PAYMENTS_RESULT_BACK_TO_CHECKOUT` | `Back to checkout` | `Powrót do składania zamówienia` (Polish) |
 | `PAYMENTS_RESULT_CHECK_TEXT` | `The amount that arrived is not the amount of your order. Please do not pay again and contact us.` | `Der eingegangene Betrag stimmt nicht mit dem Betrag Ihrer Bestellung überein. Bitte zahlen Sie nicht noch einmal und kontaktieren Sie uns.` (German) |
@@ -184,7 +186,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | the English text | `Set up an account` | `Создать учетную запись` (Russian) |
 | the English text | `State` | `Stato/Provincia` (Italian) |
 | the English text | `System error: Could not set order address.` | `Systemfehler: Die Adresse der Bestellung konnte nicht gesetzt werden.` (German) |
-| the English text | `Terms and Conditions` | `Allgemeine Geschäftsbedingungen` (German) |
+| the English text | `Terms and conditions` | `Allgemeine Geschäftsbedingungen` (German) |
 | the English text | `Total including tax` | `Total taxes incluses` (French (Canada)) |
 | the English text | `VAT number` | `Número de identificação fiscal` (Portuguese (Brazil)) |
 | the English text | `You cannot checkout this cart anymore.` | `Non è più possibile procedere al checkout con questo carrello.` (Italian) |

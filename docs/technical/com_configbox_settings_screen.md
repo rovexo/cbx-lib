@@ -13,7 +13,7 @@ into something an owner can find their way through.
 
 ## 1. Sections and groups
 
-The groups are gathered into eight **sections**. A section is not a Kenedo group: it is a heading
+The groups are gathered into nine **sections**, *Legal and tax* first. A section is not a Kenedo group: it is a heading
 (`sectionTitle`, `sectionIntro`, optional `sectionNote`) that `addScreenLayout()` puts on the first
 group of the section that shows on this platform, and the groupstart template prints it **above**
 that group's box. Groups stay flat top-level groups, so every `&open=<group>` link keeps working -
@@ -25,13 +25,14 @@ group to the next section's first group. The heading carries `data-section="<key
 
 | Section key | Title | Groups (group key = the `open=` anchor) | Positions |
 |---|---|---|---|
+| `legal` | Legal and tax | `compliance_intro_start` (the country line and disclaimer), `compliance_start` (the switches, `formTemplate` complianceswitch), then **moved here** from their places: `legal_start`, `oss_start`, `vat_id_check_start`, `invoicestart`, `einvoicing_start`, `privacy_start` - each behind a one-line note while its feature is off (`addComplianceSection()`, package S, 2026-12-21; see `com_configbox_compliance_switches.md`) | defined at 4990-5099, moved to -10000 + index × 500 |
 | `basics` | Store basics | `wp_urls_start` (WordPress only), `lang_start`, `timezone_start`, `reference_lists_start`, `countries_start` (*Countries and regions*, was *Geography*) | 10-100 |
 | `catalog` | Configurator and catalog | `configuration_start` (contains `price_module_start`), `storefront_start`, `custom_fields_start`, `reviews_start`, `materials_start` | 105-450 |
 | `selling` | Quotes and prices | `quotes_start` (Commerce), `selections_start` | 455-567 |
-| `checkout` | Checkout and payments | `checkout_group`, `payment_methods_start`, `shipping_start`, `invoicestart`, `classic_checkout_start` (note while Commerce is on, see §3) | 570-715 |
+| `checkout` | Checkout and payments | `checkout_group`, `payment_methods_start`, `shipping_start`, `classic_checkout_start` (`invoicestart` moved to *Legal and tax*) (note while Commerce is on, see §3) | 570-715 |
 | `customers` | Customers and sales partners | `company_accounts_start` (Direct customers), `sales_partners_start` (Commerce), `customer_groups_start` (832-838, shows without Commerce - only where the host owns checkout (Magento) is it Commerce-only, like `countries_start`; moved from *Quotes and prices* 2026-12-13, key unchanged), `invitations_start`, `approvals_start` (Commerce), `login_page_start`, `signin_security_start` | 720-865 |
 | `ai` | AI assistants | `ai_start`, `agent_start`, `ai_admin_start` | 900-1320 |
-| `connections` | Connections and tracking | `connectors_start`, `structureddata_start`, `geolocation_start` | 1340-1425 |
+| `connections` | Connections and tracking | `connectors_start`, `structureddata_start`, `tracking_start` (*Conversion tracking*), `geolocation_start` | 1340-1425 |
 | `advanced` | Licence and maintenance | `sep3` (*Licence key*), `maintenance_start`, `debugging_start` | 1440-1590 |
 
 The exact `[start, end]` range of every group is the table at the top of
@@ -49,13 +50,13 @@ fields at 826.1-826.5 do the same).
 
 ```
 lang_start 30-45 · timezone_start 46-48 · reference_lists_start 50-70 · countries_start 75-100
-configuration_start 105-290 · storefront_start 291-294 · custom_fields_start 295-410 · reviews_start 415-430 · materials_start 435-450
+configuration_start 105-290 · storefront_start 291-294 · custom_fields_start 295-410 · reviews_start 415-430 · visualization_start 431-434 (decimals between) · materials_start 435-450
 quotes_start 455-545 · selections_start 565-567
 checkout_group 570-595 · payment_methods_start 600-615 · shipping_start 620-640 · invoicestart 645-675 · classic_checkout_start 680-715
 company_accounts_start 720-724 · sales_partners_start 735-830 · customer_groups_start 832-838 · invitations_start 840-842
 approvals_start 845-850 · login_page_start 855-857 · signin_security_start 860-865
 ai_start 900-1100 · agent_start 1110-1210 · ai_admin_start 1220-1320
-connectors_start 1340-1350 · structureddata_start 1355-1395 · geolocation_start 1400-1425
+connectors_start 1340-1350 · structureddata_start 1355-1395 · tracking_start 1396-1399 (decimals between) · geolocation_start 1400-1425
 sep3 1440-1455 · maintenance_start 1460-1485 · debugging_start 1490-1590
 ```
 
@@ -112,6 +113,7 @@ heading) with the appliesWhen, and adds a `note` row (`noteText`) gated on the s
 | `agent_enabled` | `agent_on` - the whole rest of the group, the protocols included (they require it) | AI agents |
 | `ai_admin_enabled` | `ai_admin_on` | generic |
 | `enable_geolocation` | `geolocation_on` | generic |
+| `geolocation_type` | `geolocation_database`, `geolocation_service_<key>` (one per provider), `geolocation_maxmind_account` | none - groups inside `geolocation_on`, so that a hidden service keeps its values ([providers](../customization/com_configbox_geolocation_providers.md)) |
 | Commerce mode `off` | the Commerce groups (`invisible`, as before) | section note on *Quotes and prices* and *Customers and sales partners*, with a link to `commerce2switch` |
 | Commerce mode `eval` or `live` | nothing - the classic checkout's settings stay (a store may go back) | note `classic_checkout_live_note` (681) as the first row of *Classic checkout*: "Not used: the new Commerce checkout is switched on...", link *Commerce switch* (`isEnabled()`, shown while Commerce mode is on). The mode is no field of the form, so the note is `invisible` from PHP, not appliesWhen. NB the storefront cart still offers the classic Checkout in both modes (`cartbuttons.php` reads `canCheckout`, not the mode) |
 

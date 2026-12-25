@@ -37,7 +37,7 @@
         "country_ids": {
             "description": "Available for these countries — Select the countries in which this payment method shall be available for. The system compares this with the billing address country of the customer. The customer group filter applies in addition to this filter.",
             "items": {
-                "type": "string"
+                "type": "integer"
             },
             "type": "array",
             "x-configbox-logical-type": "integer",
@@ -52,7 +52,7 @@
         "customer_group_ids": {
             "description": "Available for these customer groups — Select for which customer groups this payment method shall be available for. Mind that the country list below filters on top of this.",
             "items": {
-                "type": "string"
+                "type": "integer"
             },
             "type": "array",
             "x-configbox-logical-type": "integer",
@@ -66,7 +66,10 @@
         },
         "desc": {
             "description": "Description — Explanatory text shown with the option at checkout.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 47,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",

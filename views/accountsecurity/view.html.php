@@ -27,6 +27,10 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 	public $component = 'com_configbox';
 	public $controllerName = 'accountsecurity';
 
+	/** @var string "You downloaded your data on … You can download it again from …" while the customer has to wait
+	 *              (ConfigboxPrivacy::getCustomerDownloadWait()), '' when they may download - part 'yourdata' */
+	public $dataDownloadWaitText = '';
+
 	/** @var bool Shown inside an area: no page title of its own */
 	public $embedded = false;
 
@@ -75,6 +79,10 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 	/** @var string The page of its own's "Back to my account" */
 	public $urlAccount = '';
 
+	/** @var bool Whether the platform has the authenticator app or passkeys (ConfigboxAccountSecurity::isAvailable()).
+	 *            Without, the page holds the password and "Your data" only. */
+	public $securityAvailable = true;
+
 	/** @var string The form token (ConfigboxFormTokenHelper) */
 	public $formToken = '';
 
@@ -83,6 +91,9 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 	}
 
 	function getPageTitle() {
+		if (ConfigboxAccountSecurity::isAvailable() == false) {
+			return KText::_('ACCOUNT_PLAIN_TITLE', 'Your account');
+		}
 		return KText::_('ACCOUNT_SECURITY_TITLE', 'Account security');
 	}
 
@@ -97,6 +108,8 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/accountSecurity::initSection';
+		// Its "Your data" part: Download my data (ConfigboxControllerPrivacy).
+		$calls[] = 'configbox/dataDownload::initEach';
 		return $calls;
 	}
 
@@ -111,6 +124,10 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 
 		$cbUserId = (int) ConfigboxUserHelper::getUserId();
 
+		$wait = ConfigboxPrivacy::getCustomerDownloadWait($cbUserId);
+		$this->dataDownloadWaitText = $wait ? ConfigboxPrivacy::describeCustomerDownloadWait($wait) : '';
+
+		$this->securityAvailable = ConfigboxAccountSecurity::isAvailable();
 		$this->supportsSecondFactor = ConfigboxAccountSecurity::supportsSecondFactor();
 		$this->supportsPasskeys = ConfigboxAccountSecurity::supportsPasskeys();
 		$this->factors = ConfigboxAccountSecurity::getFactors($cbUserId);
@@ -127,7 +144,7 @@ class ConfigboxViewAccountsecurity extends KenedoView {
 		$this->policy = ConfigboxAccountSecurity::getPolicyFor($cbUserId);
 		$this->promptMode = ConfigboxAccountSecurity::getPromptMode($cbUserId);
 		// Required: the introduction stays, whether the address asked for it or not.
-		$this->showPrompt = ($this->promptMode === ConfigboxAccountSecurity::POLICY_REQUIRED) || (KRequest::getInt('prompt') === 1 && $this->promptMode !== '');
+		$this->showPrompt = $this->securityAvailable && ($this->promptMode === ConfigboxAccountSecurity::POLICY_REQUIRED) || (KRequest::getInt('prompt') === 1 && $this->promptMode !== '');
 
 		$state = ConfigboxAccountSecurity::getState($cbUserId);
 		$this->setupRequested = ($state && !empty($state->setup_requested_at) && !ConfigboxAccountSecurity::isProtected($cbUserId));

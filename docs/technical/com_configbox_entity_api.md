@@ -94,7 +94,11 @@ GET    /cbx-api/v1/                          what this store exposes
 GET    /cbx-api/v1/openapi.json              the OpenAPI 3.1 document (public)
 GET    /cbx-api/v1/docs                      Swagger UI over it (public)
 GET    /cbx-api/v1/schemas/read/product.json the committed read schema
+GET    /cbx-api/v1/schemas/list/product.json one row of the list
 GET    /cbx-api/v1/schemas/write/product.json the committed write schema
+GET    /cbx-api/v1/schemas/visualization/request.json what an image endpoint gets (response.json: what it answers)
+GET    /cbx-api/v1/visualizations            the store's own image renderers
+POST   /cbx-api/v1/visualizations/{renderer} an image or 3D model of a set of selections
 
 GET    /cbx-api/v1/{entity}                  a page of records
 POST   /cbx-api/v1/{entity}                  create                     -> 201
@@ -115,9 +119,26 @@ the entity list and the shipped schemas cannot disagree.
 | `<Entity>ListRow` | one row of `GET /{entity}` — the **listing columns only**, not the full record |
 
 A collection read deliberately returns less than a single read: a full record carries every joined and
-derived column, which is a lot of bytes for a caller deciding what to read next. `ListRow` is derived
-from the same `getPropertiesForListing()` the runtime uses, so the two cannot disagree — and
-`specs/api/api-description.spec.ts` asserts every `ListRow` against a real response.
+derived column, which is a lot of bytes for a caller deciding what to read next. `ListRow` is the
+committed `generated/schemas/list/<entity>.json`, made by the generator from the same listing
+definitions (`positionList`) the runtime's `getPropertiesForListing()` reads, every column required and
+described exactly as in the read schema — and `specs/api/api-description.spec.ts` asserts every
+`ListRow` against a real response. (Until 2026-12-21 it was assembled per request and named the
+columns without requiring them.)
+
+Both read schemas describe what is served, nulls and all: a field from a side table, an optional
+translatable and a column with old NULL rows are nullable; a choice field's `enum` is in the type the
+column arrives in (`"1"` on a varchar column, `1` on an int column); a rule field is the authoring
+form (`RuleAuthoring`), null, or `{raw, reason}` for a rule that form cannot express.
+
+**Record ids are JSON numbers, wherever they appear** (since 2026-12-22). An int column is an
+integer and a decimal column a number - the record's own (`id`, `page_id`) and the ones a join
+carries over from the parent chain (`joinedby_page_id_to_pages_product_id`, cast like the parent's
+own read casts the column; `KenedoProperty::getSelectCasts()`). A multiselect's ids
+(`product_list_ids`, `country_ids`) are an array of integers. What stays a string: text, a flag on a
+varchar column (`"1"`/`"0"`, also when joined), every `*_display_value`, language tags
+(`active_languages`), and the external identifiers that are text by nature (`tax_id`, `external_id`,
+`transaction_id`, `youtube_id`, …).
 
 **`PUT` is deliberately absent.** It means "replace the resource with this representation", and this
 API cannot honour that: the storage pipeline fills unsupplied fields from the stored record, so a PUT

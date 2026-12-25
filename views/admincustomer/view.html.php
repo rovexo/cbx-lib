@@ -12,6 +12,15 @@ class ConfigboxViewAdmincustomer extends KenedoView {
 	 */
 	public $customerFormHtml;
 
+	/** @var string The VAT ID check panel (ConfigboxViewAdminvatidcheck), '' for a customer without a VAT ID */
+	public $vatIdCheckHtml = '';
+
+	/**
+	 * @var string The customer's tax exemptions, a list (ConfigboxViewAdmintaxexemptions::getEmbeddedList()) - part
+	 *             taxexemptions
+	 */
+	public $taxExemptionsHtml = '';
+
 	/**
 	 * @var ConfigboxUserData
 	 */
@@ -51,6 +60,12 @@ class ConfigboxViewAdmincustomer extends KenedoView {
 
 	/** @var string admincustomers.resetSignInSecurity */
 	public $urlResetSignIn = '';
+
+	/** @var array|null The lock after wrong passwords, or the wrong passwords counted lately (ConfigboxSignInLockout::getStateForUser()); null: nothing to show */
+	public $signInLock = null;
+
+	/** @var string admincustomers.unlockSignIn */
+	public $urlUnlockSignIn = '';
 	public $urlCreateCompany = '';
 
 	/**
@@ -64,6 +79,16 @@ class ConfigboxViewAdmincustomer extends KenedoView {
 	 */
 	function getDefaultModel() {
 		return KenedoModel::getModel('ConfigboxModelCustomers');
+	}
+
+	/**
+	 * The "Data protection" card (part `privacy`) is a view of its own inside this one: its script is started here.
+	 * @return string[]
+	 */
+	function getJsInitCallsEach() {
+		$calls = parent::getJsInitCallsEach();
+		$calls[] = 'configbox/adminPrivacy::initEach';
+		return $calls;
 	}
 
 	function getPageTitle() {
@@ -91,6 +116,17 @@ class ConfigboxViewAdmincustomer extends KenedoView {
 		$view->useLoginForm = false;
 		$view->prepareTemplateVars();
 		$this->customerFormHtml = $view->getViewOutput();
+
+		// The VIES check of the customer's VAT ID (part vatidcheck)
+		if (!empty($this->record->id)) {
+			$this->vatIdCheckHtml = KenedoView::getView('ConfigboxViewAdminvatidcheck')->setDocument('customer', (int) $this->record->id)->getViewOutput('default');
+		}
+
+		// The customer's tax exemptions (part taxexemptions)
+		// Not while "Tax-exempt customers" is switched off (Settings, Legal and tax) - the records are kept
+		if (!empty($this->record->id) && ConfigboxUpdateHelper::tableExists('#__cbx_tax_exemption') && ConfigboxTaxExemption::isEnabled()) {
+			$this->taxExemptionsHtml = ConfigboxViewAdmintaxexemptions::getEmbeddedList('customer_id', (int) $this->record->id);
+		}
 
 		$this->recordUsage = $model->getRecordUsage($id);
 
@@ -125,6 +161,13 @@ class ConfigboxViewAdmincustomer extends KenedoView {
 			$this->signInKindLabel = isset($kinds[$kind]) ? $kinds[$kind] : $kind;
 			$this->signInPolicy = isset($policies[$policy]) ? $policies[$policy] : $policy;
 			$this->urlResetSignIn = KLink::getRoute('index.php?option=com_configbox&controller=admincustomers&task=resetSignInSecurity', false);
+		}
+
+		// The lock after wrong passwords (ConfigboxSignInLockout) - on every platform, shown while there is one
+		// or wrong passwords were counted lately. Template part `signinlock`.
+		if ($id && !empty($this->record->platform_user_id) && empty($this->record->is_temporary)) {
+			$this->signInLock = ConfigboxSignInLockout::getStateForUser($id);
+			$this->urlUnlockSignIn = KLink::getRoute('index.php?option=com_configbox&controller=admincustomers&task=unlockSignIn', false);
 		}
 
 		// The AI agents connected to this account, under the names the customer gave them.

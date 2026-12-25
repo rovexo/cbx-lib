@@ -61,7 +61,7 @@ class ConfigboxDomPdfHelper {
 	 * @param int $dpi How many CSS pixels make an inch (see DPI)
 	 * @return Dompdf\Dompdf $domPdf
 	 */
-	static function getDomPdfObject($dpi = self::DPI) {
+	static function getDomPdfObject($dpi = self::DPI, $pdfA = false) {
 
 		require_once(self::getLocation().'/autoload.inc.php');
 
@@ -91,6 +91,8 @@ class ConfigboxDomPdfHelper {
 		$options->setIsJavascriptEnabled(false);
 		$options->setChroot(self::getChrootFolders());
 		$options->setDpi($dpi);
+		// PDF/A (renderPdfA()): every font embedded, sRGB output intent, XMP metadata
+		$options->setIsPdfAEnabled((bool) $pdfA);
 
 		// The options go into the constructor: dompdf reads the paper size there and nowhere else, so
 		// options handed over later through setOptions() left every document on US Letter.
@@ -124,6 +126,61 @@ class ConfigboxDomPdfHelper {
 
 		return $domPdf;
 
+	}
+
+	/**
+	 * Makes a PDF/A-3 (level B) with files attached to it - the e-invoice in the invoice PDF (ZUGFeRD / Factur-X,
+	 * ConfigboxEInvoice). Like render(), with the page decoration; answers the PDF's bytes.
+	 *
+	 * @param string $html
+	 * @param KenedoView|null $decorationView
+	 * @param array[] $attachments each: content (string), name (file name in the PDF), description, mime,
+	 *                             relationship (AFRelationship: Alternative, Data, Source ...)
+	 * @param string $xmpRdf RDF descriptions added to the XMP metadata (the Factur-X extension schema)
+	 * @param string $title The document's title (XMP dc:title and the PDF's info)
+	 * @return string
+	 */
+	static function renderPdfA($html, $decorationView, array $attachments, $xmpRdf = '', $title = '') {
+
+		$domPdf = self::getDomPdfObject(self::DPI, true);
+		$domPdf->loadHtml(self::localizeUrls(self::stripScripts($html)), 'UTF-8');
+		$domPdf->render();
+
+		if ($decorationView !== null) {
+			self::addPageDecoration($domPdf, $decorationView);
+		}
+
+		/** @var Dompdf\Adapter\CPDF $canvas */
+		$canvas = $domPdf->getCanvas();
+		$cpdf = $canvas->get_cpdf();
+		if ($title !== '') {
+			$cpdf->addInfo('Title', $title);
+		}
+
+		$files = array();
+		try {
+			foreach ($attachments as $attachment) {
+				// The writer reads the attachment from a file while it writes the PDF
+				$file = tempnam(sys_get_temp_dir(), 'cbx-attach-');
+				if ($file === false || file_put_contents($file, (string) $attachment['content']) === false) {
+					throw new KenedoSystemException('Could not write a temporary file for the PDF attachment "'.$attachment['name'].'".');
+				}
+				$files[] = $file;
+				$cpdf->addEmbeddedFile($file, (string) $attachment['name'], (string) $attachment['description'], (string) $attachment['mime'],
+					array($cpdf->catalogId => (string) $attachment['relationship']));
+			}
+			if ($xmpRdf !== '') {
+				$cpdf->setAdditionalXmpRdf($xmpRdf);
+			}
+			return $domPdf->output();
+		}
+		finally {
+			foreach ($files as $file) {
+				if (is_file($file)) {
+					unlink($file);
+				}
+			}
+		}
 	}
 
 	/**

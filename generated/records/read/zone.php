@@ -26,8 +26,8 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/zone.json.
  *
- * @property string[] $countries Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones. [derived array of assigned ids, from the xref table; references country]
- * @property int      $id        ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
- * @property string   $label     Name — Identifies the zone where delivery and tax settings select one. A zone groups countries, states or counties. [varchar(255) NOT NULL; form-required]
+ * @property int[]  $countries Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones. [derived array of assigned ids, from the xref table; references country]
+ * @property int    $id        ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
+ * @property string $label     Name — Identifies the zone where delivery and tax settings select one. A zone groups countries, states or counties. [varchar(255) NOT NULL; form-required]
  */
 class ConfigboxRecordZone extends stdClass {}

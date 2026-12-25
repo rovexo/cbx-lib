@@ -240,7 +240,7 @@
 
 /* On the warning the link takes the alert's colour: the admin's link colour is unreadable on it in dark. */
 .cadv-journal .cadv-schedule.alert .cadv-schedule-help a,
-.cadv-journal .cadv-schedule.alert .cadv-schedule-givenup a { color: inherit; text-decoration: underline; }
+.cadv-journal .cadv-schedule.alert .cadv-schedule-givenup a { color: inherit; font-weight: 700; }
 
 .cadv-journal .cadv-schedule-run { margin-left: auto; white-space: nowrap; }
 

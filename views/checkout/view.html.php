@@ -133,13 +133,21 @@ class ConfigboxViewCheckout extends KenedoView {
 		return $urls;
 	}
 
+	/** Tied to the order record: reloading the page starts no second checkout */
+	function getTrackingData() {
+		if (empty($this->orderRecord) || empty($this->orderRecord->positions)) {
+			return array();
+		}
+		$params = ConfigboxTracking::getOrderRecordParams($this->orderRecord);
+		return array(
+			'events'   => array(array('name' => 'begin_checkout', 'params' => $params, 'once' => 'begin_checkout-order-'.(int) $this->orderRecord->id)),
+			'checkout' => $params,
+		);
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/checkout::initCheckoutPage';
-
-		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
-			$calls[] = 'configbox/ga::initEcCheckoutPage';
-		}
 
 		return $calls;
 	}
@@ -164,8 +172,8 @@ class ConfigboxViewCheckout extends KenedoView {
 			return;
 		}
 
-		// Check if GA tracking should used
-		$this->useGaEnhancedTracking = (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1');
+		// For templates of older versions; the tracking data is on the wrapper now, see getTrackingData()
+		$this->useGaEnhancedTracking = false;
 
 		$attributes = array(
 			'data-url-address-view' => KLink::getRoute('index.php?option=com_configbox&view=checkoutaddress&output_mode=view_only', false),

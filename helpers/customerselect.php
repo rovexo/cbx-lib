@@ -76,7 +76,8 @@ class ConfigboxCustomerSelectHelper {
 		$html .= '>';
 
 		if ($settings['placeholder'] !== '') {
-			$html .= '<option value="">'.hsc($settings['placeholder']).'</option>';
+			// A prompt, not a choice: Tom Select shows it in the empty field, not as a row of the list (configbox/tomselect)
+			$html .= '<option value="" data-placeholder>'.hsc($settings['placeholder']).'</option>';
 		}
 
 		foreach ($customers as $customer) {

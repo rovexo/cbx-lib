@@ -385,7 +385,8 @@ class ConfigboxStorefrontCatalogHelper {
 	 * The picture of ONE configuration: the product's visualization with the layers of the answers
 	 * chosen, merged into one image - what the customer sees beside the questions.
 	 *
-	 * Only for a product with a layered visualization (visualization_type composite). The file is
+	 * For a product with a generated image (visualization_type generated, ConfigboxVisualization) or a layered
+	 * visualization (composite). The latter's file is
 	 * made once per combination of layers and kept in the public position-images folder under a
 	 * name derived from that combination, so the same configuration asked for again costs nothing
 	 * and the address says nothing about a customer.
@@ -401,6 +402,11 @@ class ConfigboxStorefrontCatalogHelper {
 			$positionId = (int) $positionId;
 			$productId = (int) ConfigboxConfiguration::getInstance($positionId)->getProductId();
 			$product = $productId ? ConfigboxCacheHelper::getProduct($productId) : null;
+
+			if (ConfigboxVisualization::isGenerated($product)) {
+				$picture = ConfigboxVisualization::getForPosition($positionId, ConfigboxVisualization::MODE_VISITOR);
+				return ($picture->imageUrl === '') ? null : array('url' => self::absoluteUrl($picture->imageUrl), 'alt' => (string) $product->title);
+			}
 
 			if (!$product || !isset($product->visualization_type) || $product->visualization_type !== 'composite') {
 				return null;

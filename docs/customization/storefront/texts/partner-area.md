@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Sales partner area
 
 # Default texts: Sales partner area
 
-430 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
+433 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -18,6 +18,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENT_LABEL_UNNAMED` | `an AI agent` | `bir yapay zekâ ajanı` (Turkish) |
 | `AGENT_PAGE_TITLE` | `AI agents` | `Yapay zekâ ajanları` (Turkish) |
 | `AGENTLOG_TITLE` | `Agent activity` | `Aktivität der KI-Agenten` (German) |
+| `BUYER_TYPE_COMPANY_NAME_MISSING` | `Enter the name of the company.` | `Inserisca la ragione sociale dell'azienda.` (Italian) |
+| `BUYER_TYPE_MISSING` | `Choose whether you buy as a private person or for a company.` | `Prosimy wybrać, czy kupują Państwo jako osoba prywatna, czy dla firmy.` (Polish) |
+| `BUYER_TYPE_STORE_REFUSED` | `Your choice of private person or company could not be saved. Please check it and try again.` | `Ihre Wahl zwischen Privatperson und Firma konnte nicht gespeichert werden. Bitte prüfen Sie sie und versuchen Sie es erneut.` (German) |
 | `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
 | `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
 | `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |

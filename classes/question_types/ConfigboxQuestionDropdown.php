@@ -20,4 +20,9 @@ class ConfigboxQuestionDropdown extends ConfigboxQuestion {
 		return array('radiobuttons', 'dropdown', 'images', 'checkbox');
 	}
 
+	/** @inheritDoc The chosen answer's prices and weight price the question. */
+	public static function isPricedByAnswers() {
+		return true;
+	}
+
 }

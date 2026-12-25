@@ -165,6 +165,7 @@ a second vocabulary to keep in sync.
 | `author` | `catalog:write` | Building and maintaining the catalog. |
 | `fulfilment` | `orders:write`, `customers:read` | Working orders, and seeing who they belong to. |
 | `insights` | `catalog:read`, `conversations:read` | Learning from the advisor: what visitors ask, against what the catalog offers. |
+| `improve` | `catalog:write`, `store:write`, `conversations:write` | Working through the recommendations in one go. |
 | `production` | `materials:write`, `orders:read` | Feeding the parts catalogue from the ERP and reading the materials of orders. |
 | `operator` | `store:write`, `system:write` | Keeping the install healthy: migrations, charset, shipping and tax configuration. |
 | `everything` | every area but code, at write | A supervised session. Still cannot write PHP. |
@@ -417,6 +418,12 @@ id for the store, cb user id otherwise) and the store's `$reason`, and writes `r
 `revoked_by`, `revoked_by_user_id`, `revoke_reason` once (a second revoke keeps the first's facts).
 The form's Revoked box records the store too (`ConfigboxModelApiTokens::afterStore()`). The customer
 area shows "Revoked by the store" and the reason.
+
+The back-office ids are `ConfigboxBackOfficeAccounts::getCurrentUserId()` and are named with
+`ConfigboxBackOfficeAccounts::getFullName()`: `created_via` `backoffice` and `revoked_by` `store` already
+say that the id is a back-office user's, so no other column is needed. On **Magento** that is an admin
+user, apart from the customers (until 4.1 the storefront's customer - nobody in the admin - was recorded,
+and the list named nobody; those keys keep no name).
 
 **Revoke from the list.** Row button and the toolbar task `revokeKeys`, both through
 `configbox/adminApiTokens`: `revokePreview` (the active keys among the ids, by name and owner, and

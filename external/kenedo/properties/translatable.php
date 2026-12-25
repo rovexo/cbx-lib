@@ -23,6 +23,14 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 		return array('configbox/properties/translatable::initEach');
 	}
 
+	/**
+	 * A title (a product's, a question's, an answer's...) is text an employee typed: the list cell shows it
+	 * escaped, so that markup in it shows as typed and never runs for whoever reads the list.
+	 */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getDataFromTransferRecord(&$data, $transferRecord, $propertyFilePaths, $filesBaseDir) {
 
 		$languages = KenedoLanguageHelper::getActiveLanguages();
@@ -93,21 +101,67 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 		if ($this->isRequired() && $this->applies($data)) {
 
 			$languages = KenedoLanguageHelper::getActiveLanguages();
+			$emptyIn = $this->getLanguagesLeftEmpty($data, $languages);
 
-			foreach ($languages as $language) {
-
-				$dataFieldKey = KenedoLanguageHelper::getTranslationKey($this->propertyName, $language->tag);
-
-				if (empty($data->$dataFieldKey) && $data->$dataFieldKey !== '0') {
-					throw KenedoValidationException::forProperty($this, KText::sprintf('Field %s cannot be empty.', $this->propertyDefinition['label']));
-				}
-
+			if ($emptyIn) {
+				throw KenedoValidationException::forProperty($this, $this->getEmptyMessage($emptyIn, count($languages)));
 			}
 
 		}
 
 		return true;
 
+	}
+
+	/**
+	 * The active languages the field was left empty in. '0' is a text.
+	 *
+	 * @param object   $data
+	 * @param object[] $languages KenedoLanguageHelper::getActiveLanguages()
+	 * @return object[]
+	 */
+	protected function getLanguagesLeftEmpty($data, $languages) {
+
+		$emptyIn = array();
+
+		foreach ($languages as $language) {
+			$dataFieldKey = KenedoLanguageHelper::getTranslationKey($this->propertyName, $language->tag);
+			$value = $data->$dataFieldKey ?? null;
+			if (empty($value) && $value !== '0') {
+				$emptyIn[] = $language;
+			}
+		}
+
+		return $emptyIn;
+	}
+
+	/**
+	 * "Field Text to show cannot be empty (Deutsch)." - a field filled in one language and left empty in another
+	 * names the ones it lacks, as the field names them: a text area by its language switchers (each language in
+	 * itself, "Deutsch"), a line by its inputs' labels (in the reader's language, "Title - German"). A field that is
+	 * empty in every language, or a store with one language, keeps the plain message.
+	 *
+	 * @param object[] $emptyIn        The languages the field is empty in
+	 * @param int      $languageCount  How many languages are active
+	 * @return string
+	 */
+	protected function getEmptyMessage($emptyIn, $languageCount) {
+
+		$label = $this->propertyDefinition['label'];
+
+		if ($languageCount < 2 || count($emptyIn) === $languageCount) {
+			return KText::sprintf('Field %s cannot be empty.', $label);
+		}
+
+		$optionTags = $this->getPropertyDefinition('optionTags');
+		$hasSwitchers = (isset($optionTags['USE_TEXTAREA']) || isset($optionTags['USE_HTMLEDITOR']));
+
+		$names = array();
+		foreach ($emptyIn as $language) {
+			$names[] = $hasSwitchers ? KenedoLanguageHelper::getLabel($language, $language->tag) : KenedoLanguageHelper::getLabel($language);
+		}
+
+		return KText::sprintf('Field %s cannot be empty (%s).', $label, implode(', ', $names));
 	}
 
 	function store(&$data) {
@@ -497,6 +551,26 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 	 */
 	public function getStorageKind() {
 		return 'derived';
+	}
+
+	/**
+	 * The plain key comes from a LEFT JOIN on the strings table: a record with no text in the
+	 * requested language reads NULL there, and fillFromMainLanguage() only fills it when the main
+	 * language has a text. A field required everywhere always has that text, so only one that is
+	 * optional - or required only where its 'appliesWhen' holds, or only on some platforms - can be
+	 * NULL. (The per-language keys are '' when empty, never NULL.)
+	 *
+	 * @return bool
+	 */
+	public function getReadNullable() {
+
+		$definition = $this->getPropertyDefinition();
+
+		if (array_key_exists('readNullable', $definition)) {
+			return parent::getReadNullable();
+		}
+
+		return empty($definition['required']) || !empty($definition['appliesWhen']) || !empty($definition['platforms']);
 	}
 
 }

@@ -9,9 +9,11 @@
  *   - after 150 ms (a quicker switch shows nothing): the questions column swaps to the skeleton the
  *     page renders (.cb-page-skeleton, views/configuratorpage/tmpl/default.php), aria-busy on;
  *   - after 4 s: the skeleton's "Still loading…" line;
- *   - when the new page is in: it fades in (configurator.css, .cb-page-enter), the questions column
- *     (on a phone the step header) is scrolled into view, the page is announced in a polite live
- *     region and the focus moves to its heading.
+ *   - as soon as the switch is certain: the questions column (on a phone the step header) is scrolled
+ *     into view. Until that is over the page keeps its height, because the skeleton or a shorter page
+ *     would make the browser jump;
+ *   - when the new page is in: it fades in (configurator.css, .cb-page-enter), the page is announced
+ *     in a polite live region and the focus moves to its heading.
  *
  * The visualization and the overview are left alone throughout. Nothing here animates: the classes
  * do, and prefers-reduced-motion turns their motion off.
@@ -26,6 +28,9 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 	let timers = [];
 	let liveRegion = null;
 
+	/** The scroll of this switch: '' none, 'running', 'reached' */
+	let scrollState = '';
+
 	const clearTimers = function() {
 		timers.forEach(function(timer) {
 			window.clearTimeout(timer);
@@ -37,6 +42,45 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 		return document.querySelector('.view-configuratorpage .cb-configurator-main');
 	};
 
+	/** The document must not get shorter while the page is exchanged */
+	const holdHeight = function() {
+		const wrapper = configurator.getPageWrapper();
+		if (wrapper && !wrapper.style.minHeight) {
+			wrapper.style.minHeight = wrapper.offsetHeight + 'px';
+		}
+	};
+
+	const releaseHeight = function() {
+		configurator.getPageWrapper()?.style.removeProperty('min-height');
+	};
+
+	const scrollToTop = function() {
+		const phone = window.matchMedia('(max-width: 767.98px)').matches;
+		configurator.scrollToIfNeeded(phone ? '.view-configuratorpage .cb-configurator-head' : '.view-configuratorpage .cb-configurator-main');
+	};
+
+	/** The scroll of this switch goes on undisturbed; after it, the height is free and the place is checked once more */
+	const settleAfterScroll = function(scroll) {
+		if (configurator.runningScroll) {
+			window.requestAnimationFrame(function() {
+				settleAfterScroll(scroll);
+			});
+			return;
+		}
+		const isStopped = (scrollState === 'running');
+		scrollState = '';
+		releaseHeight();
+		if (scroll && !isStopped) {
+			scrollToTop();
+		}
+	};
+
+	cbj(document).on('cbScrollEnd', function() {
+		if (scrollState === 'running') {
+			scrollState = 'reached';
+		}
+	});
+
 	const pageloader = {
 
 		/**
@@ -46,6 +90,7 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 		start: function(trigger) {
 
 			clearTimers();
+			holdHeight();
 
 			if (trigger.classList.contains('cb-step')) {
 				trigger.classList.add('is-busy');
@@ -73,6 +118,7 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 		 */
 		cancel: function() {
 			clearTimers();
+			releaseHeight();
 			document.querySelectorAll('.view-configuratorpage .cb-step.is-busy').forEach(function(step) {
 				step.classList.remove('is-busy');
 				step.removeAttribute('aria-busy');
@@ -82,6 +128,13 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 				column.classList.remove('is-loading', 'is-loading-long');
 				column.removeAttribute('aria-busy');
 			}
+		},
+
+		/** Brings the place of the page into view while the new one is loading. */
+		scrollToPage: function() {
+			holdHeight();
+			scrollToTop();
+			scrollState = configurator.runningScroll ? 'running' : '';
 		},
 
 		/**
@@ -94,6 +147,7 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 
 			const column = main();
 			if (!column) {
+				releaseHeight();
 				return;
 			}
 
@@ -102,10 +156,8 @@ define(['cbj', 'configbox/configurator'], function(cbj, configurator) {
 				column.classList.remove('cb-page-enter');
 			}, {once: true});
 
-			if (scroll) {
-				const phone = window.matchMedia('(max-width: 767.98px)').matches;
-				configurator.scrollToIfNeeded(phone ? '.view-configuratorpage .cb-configurator-head' : '.view-configuratorpage .cb-configurator-main');
-			}
+			// Stopped on the way by the visitor's own wheel, touch or key: the page is theirs
+			settleAfterScroll(scroll);
 
 			pageloader.announce(column.getAttribute('data-page-announcement') || '');
 

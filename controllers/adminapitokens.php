@@ -66,7 +66,8 @@ class ConfigboxControllerAdminapitokens extends KenedoController {
 
 		try {
 			$minted = ConfigboxApiTokenHelper::mint($name, $scopes, ($expires !== '') ? $expires : null, $actsAs, ($orderLimit !== '') ? $orderLimit : null);
-			ConfigboxApiTokenHelper::recordMaker($minted['id'], ConfigboxApiTokenHelper::CREATED_VIA_BACKOFFICE, (int) KenedoPlatform::p()->getUserId());
+			// The back-office user: on Magento an admin user, not the storefront's customer (created_via says which table)
+			ConfigboxApiTokenHelper::recordMaker($minted['id'], ConfigboxApiTokenHelper::CREATED_VIA_BACKOFFICE, (int) ConfigboxBackOfficeAccounts::getCurrentUserId());
 		}
 		catch (KenedoValidationException $e) {
 			$this->sendValidationFailure($e);
@@ -184,7 +185,8 @@ class ConfigboxControllerAdminapitokens extends KenedoController {
 		}
 
 		$reason = mb_substr(trim(KRequest::getString('reason', '')), 0, 500);
-		$userId = (int) KenedoPlatform::p()->getUserId();
+		// The back-office user (revoked_by `store` says which table the id is from)
+		$userId = (int) ConfigboxBackOfficeAccounts::getCurrentUserId();
 		$model = $this->getDefaultModel();
 		$revoked = array();
 

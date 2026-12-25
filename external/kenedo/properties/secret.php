@@ -34,6 +34,15 @@ defined('CB_VALID_ENTRY') or die();
  */
 class KenedoPropertySecret extends KenedoPropertyString {
 
+	/**
+	 * The type's template places `helpText` itself.
+	 * @return bool
+	 */
+	protected function rendersHelpTextItself() {
+		return true;
+	}
+
+
 	/** Values shorter than this show no ending - four characters would give away too much of them. */
 	const MIN_LENGTH_FOR_ENDING = 12;
 

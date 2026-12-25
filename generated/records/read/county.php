@@ -36,13 +36,15 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $published                                            Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean]
  * @property int     $state_id                                             State — The state this county belongs to. [int unsigned NOT NULL; form-required; references state]
  * @property ?string $state_id_display_value                               derived; display value of the referenced record, NULL when unset
- * @property ?string $joinedby_state_id_to_states_country_id               derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
+ * @property ?int    $joinedby_state_id_to_states_country_id               derived; selected by the `state_id` property, cast like its source column, NULL when its join finds nothing
  * @property ?string $joinedby_state_id_to_states_country_id_display_value derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
  * @property ?string $joinedby_state_id_to_states_country_name             derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
  * @property ?string $name                                                 derived; selected by the `state_id` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax2_compound_tcr_1                                  derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax2_name_tcr_1                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax2_rate_tcr_1                                      derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  * @property ?string $tax_code_tcr_1                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
- * @property ?string $tax_code_tcr_2                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
+ * @property ?string $tax_name_tcr_1                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  * @property ?string $tax_rate_tcr_1                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
- * @property ?string $tax_rate_tcr_2                                       derived; selected by the `tax_class_rates` property, uncast, NULL when its join finds nothing
  */
 class ConfigboxRecordCounty extends stdClass {}

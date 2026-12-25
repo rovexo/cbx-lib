@@ -317,6 +317,7 @@ KenedoAutoload::registerClass('ConfigboxBomSpreadsheetHelper',	$appDir.'/helpers
 KenedoAutoload::registerClass('ConfigboxBomPushHelper',			$appDir.'/helpers/bompush.php');
 KenedoAutoload::registerClass('ConfigboxWebhookHelper',			$appDir.'/helpers/webhooks.php');
 KenedoAutoload::registerClass('ConfigboxWebhookEvents',			$appDir.'/classes/ConfigboxWebhookEvents.php');
+KenedoAutoload::registerClass('ConfigboxWebhookEventDocs',		$appDir.'/classes/ConfigboxWebhookEventDocs.php');
 KenedoAutoload::registerClass('ConfigboxApiResources',			$appDir.'/classes/ConfigboxApiResources.php');
 KenedoAutoload::registerClass('ConfigboxApiRepresentation',		$appDir.'/classes/ConfigboxApiRepresentation.php');
 KenedoAutoload::registerClass('ConfigboxApiResourceSchemas',	$appDir.'/classes/ConfigboxApiResourceSchemas.php');
@@ -326,6 +327,25 @@ KenedoAutoload::registerClass('ConfigboxBomRowKind',			$appDir.'/classes/Configb
 KenedoAutoload::registerClass('ConfigboxBomRowKindYield',		$appDir.'/classes/ConfigboxBomRowKind.php');
 KenedoAutoload::registerClass('ConfigboxBomRowKindContext',		$appDir.'/classes/ConfigboxBomRowKind.php');
 KenedoAutoload::registerClass('ConfigboxBomRowKindRegistry',	$appDir.'/classes/ConfigboxBomRowKindRegistry.php');
+KenedoAutoload::registerClass('ConfigboxVisualization',	$appDir.'/helpers/visualization.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationException',	$appDir.'/classes/ConfigboxVisualizationException.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationRenderer',	$appDir.'/classes/ConfigboxVisualizationRenderer.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationRendererEndpoint',	$appDir.'/classes/visualization_renderers/endpoint.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationRendererRegistry',	$appDir.'/classes/ConfigboxVisualizationRendererRegistry.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationRequest',	$appDir.'/classes/ConfigboxVisualizationRequest.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationResult',	$appDir.'/classes/ConfigboxVisualizationResult.php');
+KenedoAutoload::registerClass('ConfigboxVisualizationSchemas',	$appDir.'/classes/ConfigboxVisualizationSchemas.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodes',	$appDir.'/helpers/configurationcodes.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationLinks',	$appDir.'/helpers/configurationlinks.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodeGenerator',	$appDir.'/classes/ConfigboxConfigurationCodeGenerator.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodeContext',	$appDir.'/classes/ConfigboxConfigurationCodeContext.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodeGeneratorRegistry',	$appDir.'/classes/ConfigboxConfigurationCodeGeneratorRegistry.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodeGeneratorPattern',	$appDir.'/classes/configuration_code_generators/pattern.php');
+KenedoAutoload::registerClass('ConfigboxConfigurationCodeGeneratorAutomatic',	$appDir.'/classes/configuration_code_generators/automatic.php');
+KenedoAutoload::registerClass('ConfigboxOssExportFormat',		$appDir.'/classes/ConfigboxOssExportFormat.php');
+KenedoAutoload::registerClass('ConfigboxOssExportFormatRegistry',	$appDir.'/classes/ConfigboxOssExportFormatRegistry.php');
+KenedoAutoload::registerClass('ConfigboxDashboardQueueKind',		$appDir.'/classes/ConfigboxDashboardQueueKind.php');
+KenedoAutoload::registerClass('ConfigboxDashboardQueue',			$appDir.'/classes/ConfigboxDashboardQueue.php');
 KenedoAutoload::registerClass('ConfigboxProductVerificationHelper',	$appDir.'/helpers/productverification.php');
 KenedoAutoload::registerClass('ConfigboxProductSnapshotHelper',	$appDir.'/helpers/productsnapshot.php');
 KenedoAutoload::registerClass('ConfigboxImageFetchHelper',	$appDir.'/helpers/imagefetch.php');
@@ -357,6 +377,14 @@ KenedoAutoload::registerClass('ConfigboxAdminMenuHelper',	$appDir.'/helpers/admi
 KenedoAutoload::registerClass('ConfigboxOauthHelper',			$appDir.'/helpers/oauth.php');
 KenedoAutoload::registerClass('ConfigboxApiActivityHelper',	$appDir.'/helpers/apiactivity.php');
 KenedoAutoload::registerClass('ConfigboxAgentLogHelper',	$appDir.'/helpers/agentlog.php');
+KenedoAutoload::registerClass('ConfigboxPrivacy',		$appDir.'/helpers/privacy.php');
+KenedoAutoload::registerClass('ConfigboxStaffAudit',	$appDir.'/helpers/staffaudit.php');
+KenedoAutoload::registerClass('ConfigboxTrackingIdentifiers',	$appDir.'/helpers/trackingidentifiers.php');
+KenedoAutoload::registerClass('ConfigboxTracking',	$appDir.'/helpers/tracking.php');
+KenedoAutoload::registerClass('ConfigboxGoogleSetup',	$appDir.'/helpers/googlesetup.php');
+KenedoAutoload::registerClass('ConfigboxGoogleSetupException',	$appDir.'/helpers/googlesetup.php');
+KenedoAutoload::registerClass('ConfigboxTrackingDestination',	$appDir.'/classes/ConfigboxTrackingDestination.php');
+KenedoAutoload::registerClass('ConfigboxTrackingDestinationRegistry',	$appDir.'/classes/ConfigboxTrackingDestinationRegistry.php');
 KenedoAutoload::registerClass('ConfigboxAgentJournalHelper',	$appDir.'/helpers/agentjournal.php');
 KenedoAutoload::registerClass('ConfigboxAiGateway',		$appDir.'/helpers/aigateway.php');
 KenedoAutoload::registerClass('ConfigboxAiModels',		$appDir.'/helpers/aimodels.php');
@@ -366,7 +394,25 @@ KenedoAutoload::registerClass('ConfigboxAgentCheck',		$appDir.'/helpers/agentche
 KenedoAutoload::registerClass('ConfigboxConfiguratorApiHelper',	$appDir.'/helpers/configuratorapi.php');
 KenedoAutoload::registerClass('ConfigboxCommerceEnums',		$appDir.'/helpers/commerceenums.php');
 KenedoAutoload::registerClass('ConfigboxTaxTreatment',		$appDir.'/helpers/taxtreatment.php');
+KenedoAutoload::registerClass('ConfigboxVatIdValidation',	$appDir.'/helpers/vatidvalidation.php');
+KenedoAutoload::registerClass('ConfigboxVatIdProvider',		$appDir.'/vatid/core/ConfigboxVatIdProvider.php');
+KenedoAutoload::registerClass('ConfigboxVatIdProviderVies',	$appDir.'/vatid/providers/vies/provider.php');
 KenedoAutoload::registerClass('ConfigboxQuoteTaxRates',		$appDir.'/helpers/quotetaxrates.php');
+KenedoAutoload::registerClass('ConfigboxTaxRates',		$appDir.'/helpers/taxrates.php');
+KenedoAutoload::registerClass('ConfigboxEuVatRates',		$appDir.'/helpers/euvatrates.php');
+KenedoAutoload::registerClass('ConfigboxOss',			$appDir.'/helpers/oss.php');
+KenedoAutoload::registerClass('ConfigboxComplianceGate',	$appDir.'/helpers/compliancegate.php');
+KenedoAutoload::registerClass('ConfigboxComplianceRules',	$appDir.'/helpers/compliancerules.php');
+KenedoAutoload::registerClass('ConfigboxTaxReport',		$appDir.'/helpers/taxreport.php');
+KenedoAutoload::registerClass('ConfigboxCommerceInvoice',	$appDir.'/helpers/commerceinvoice.php');
+KenedoAutoload::registerClass('ConfigboxOrderRefund',		$appDir.'/helpers/orderrefund.php');
+KenedoAutoload::registerClass('ConfigboxEInvoice',		$appDir.'/helpers/einvoice.php');
+KenedoAutoload::registerClass('ConfigboxEInvoiceData',		$appDir.'/einvoice/core/ConfigboxEInvoiceData.php');
+KenedoAutoload::registerClass('ConfigboxEInvoiceFormat',	$appDir.'/einvoice/core/ConfigboxEInvoiceFormat.php');
+KenedoAutoload::registerClass('ConfigboxEInvoiceCii',		$appDir.'/einvoice/core/ConfigboxEInvoiceCii.php');
+KenedoAutoload::registerClass('ConfigboxEInvoiceUbl',		$appDir.'/einvoice/core/ConfigboxEInvoiceUbl.php');
+KenedoAutoload::registerClass('ConfigboxEcbRates',		$appDir.'/helpers/ecbrates.php');
+KenedoAutoload::registerClass('ConfigboxTaxExemption',		$appDir.'/helpers/taxexemption.php');
 KenedoAutoload::registerClass('ConfigboxCommerceHelper',		$appDir.'/helpers/commercehelper.php');
 KenedoAutoload::registerClass('ConfigboxCommerceTouch',		$appDir.'/helpers/commercetouch.php');
 KenedoAutoload::registerClass('ConfigboxDiscountSplit',		$appDir.'/helpers/discountsplit.php');
@@ -383,6 +429,7 @@ KenedoAutoload::registerClass('Commerce2ConvertService',		$appDir.'/helpers/comm
 KenedoAutoload::registerClass('ConfigboxCommerce2Company',	$appDir.'/helpers/commerce2company.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2Partner',	$appDir.'/helpers/commerce2partner.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2PartnerMail',	$appDir.'/helpers/commerce2partnermail.php');
+KenedoAutoload::registerClass('ConfigboxCompanyFromRequest',	$appDir.'/helpers/companyfromrequest.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2CompanyChange',	$appDir.'/helpers/commerce2companychange.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2CustomerArea',	$appDir.'/helpers/commerce2customerarea.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2CustomerMail',	$appDir.'/helpers/commerce2customermail.php');
@@ -402,6 +449,13 @@ KenedoAutoload::registerClass('Commerce2DealService',	$appDir.'/helpers/commerce
 KenedoAutoload::registerClass('ConfigboxInheritedValues',	$appDir.'/helpers/inheritedvalues.php');
 KenedoAutoload::registerClass('ConfigboxCalculationPrices',	$appDir.'/helpers/calculationprices.php');
 KenedoAutoload::registerClass('ConfigboxBuyingOptions',		$appDir.'/helpers/buyingoptions.php');
+// The legal checkout layer: accepted texts, the right of withdrawal, newsletter consent (docs/customization/com_configbox_legal_checkout.md)
+KenedoAutoload::registerClass('ConfigboxLegalAcceptance',	$appDir.'/helpers/legalacceptance.php');
+KenedoAutoload::registerClass('ConfigboxWithdrawal',		$appDir.'/helpers/withdrawal.php');
+KenedoAutoload::registerClass('ConfigboxBuyerType',		$appDir.'/helpers/buyertype.php');
+KenedoAutoload::registerClass('ConfigboxLegalTextVersions',	$appDir.'/helpers/legaltextversions.php');
+KenedoAutoload::registerClass('ConfigboxLegalPdf',		$appDir.'/helpers/legalpdf.php');
+KenedoAutoload::registerClass('ConfigboxConsentLog',		$appDir.'/helpers/consentlog.php');
 KenedoAutoload::registerClass('Commerce2QuoteService',		$appDir.'/helpers/commerce2quote.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2Mandate',	$appDir.'/helpers/commerce2mandate.php');
 KenedoAutoload::registerClass('ConfigboxCommerce2ApprovalRequired',	$appDir.'/helpers/commerce2mandate.php');
@@ -426,6 +480,18 @@ KenedoAutoload::registerClass('ConfigboxAgentCommerceWebhooks',	$appDir.'/helper
 KenedoAutoload::registerClass('ConfigboxAgentSignature',	$appDir.'/helpers/agentsignature.php');
 KenedoAutoload::registerClass('ConfigboxAgentPermission',	$appDir.'/helpers/agentpermission.php');
 KenedoAutoload::registerClass('ConfigboxAgentHandoff',		$appDir.'/helpers/agenthandoff.php');
+KenedoAutoload::registerClass('ConfigboxBuilderSession',	$appDir.'/helpers/buildersession.php');
+KenedoAutoload::registerClass('ConfigboxDraftVisibility',	$appDir.'/helpers/draftvisibility.php');
+KenedoAutoload::registerClass('ConfigboxAdminAssistantScreen',	$appDir.'/helpers/adminassistantscreen.php');
+KenedoAutoload::registerClass('ConfigboxAssistantApp',	$appDir.'/helpers/assistantapp.php');
+KenedoAutoload::registerClass('ConfigboxAssistantAppTools',	$appDir.'/helpers/assistantapptools.php');
+KenedoAutoload::registerClass('ConfigboxAssistantTabs',	$appDir.'/helpers/assistanttabs.php');
+KenedoAutoload::registerClass('ConfigboxAssistantPages',	$appDir.'/helpers/assistantpages.php');
+KenedoAutoload::registerClass('ConfigboxBuilderAssistant',	$appDir.'/helpers/builderassistant.php');
+KenedoAutoload::registerClass('ConfigboxBuilderRelease',	$appDir.'/helpers/builderrelease.php');
+KenedoAutoload::registerClass('ConfigboxBuilderWorkingCopy',	$appDir.'/helpers/builderworkingcopy.php');
+KenedoAutoload::registerClass('ConfigboxBuilderImport',	$appDir.'/helpers/builderimport.php');
+KenedoAutoload::registerClass('ConfigboxBuilderRecords',	$appDir.'/helpers/builderrecords.php');
 KenedoAutoload::registerClass('ConfigboxPageLayout',		$appDir.'/helpers/pagelayout.php');
 KenedoAutoload::registerClass('ConfigboxSelectionList',	$appDir.'/helpers/selectionlist.php');
 KenedoAutoload::registerClass('ConfigboxCartQuantity',	$appDir.'/helpers/cartquantity.php');
@@ -435,6 +501,7 @@ KenedoAutoload::registerClass('ConfigboxFormIssuesHelper',	$appDir.'/helpers/for
 KenedoAutoload::registerClass('ConfigboxFormTokenHelper',	$appDir.'/helpers/formtoken.php');
 KenedoAutoload::registerClass('ConfigboxLoginHelper',	$appDir.'/helpers/login.php');
 KenedoAutoload::registerClass('ConfigboxAccountSecurity',	$appDir.'/helpers/accountsecurity.php');
+KenedoAutoload::registerClass('ConfigboxSignInLockout',	$appDir.'/helpers/signinlockout.php');
 KenedoAutoload::registerClass('ConfigboxAccountSecurityMail',	$appDir.'/helpers/accountsecurity.php');
 KenedoAutoload::registerClass('ConfigboxSignInFactorStore',	$appDir.'/helpers/signinfactorstore.php');
 KenedoAutoload::registerClass('ConfigboxTotp',			$appDir.'/helpers/totp.php');
@@ -493,15 +560,22 @@ KenedoAutoload::registerClass('ConfigboxCatalogSearchHelper',	$appDir.'/helpers/
 KenedoAutoload::registerClass('ConfigboxCatalogSearchProvider',	$appDir.'/helpers/catalogsearchprovider.php');
 KenedoAutoload::registerClass('ConfigboxCatalogSearchBuiltinProvider',	$appDir.'/helpers/catalogsearchbuiltin.php');
 KenedoAutoload::registerClass('ConfigboxChatAdvisorHelper',	$appDir.'/helpers/chatadvisor.php');
+KenedoAutoload::registerClass('ConfigboxChatCheckoutHelper',	$appDir.'/helpers/chatcheckout.php');
 KenedoAutoload::registerClass('ConfigboxChatOutreachHelper',	$appDir.'/helpers/chatoutreach.php');
 KenedoAutoload::registerClass('ConfigboxChatReconcilerHelper',	$appDir.'/helpers/chatreconciler.php');
 KenedoAutoload::registerClass('ConfigboxChatAnalysisScheduleHelper',	$appDir.'/helpers/chatanalysisschedule.php');
+KenedoAutoload::registerClass('ConfigboxChatJournalHelper',	$appDir.'/helpers/chatjournal.php');
+KenedoAutoload::registerClass('ConfigboxChatOutcomeHelper',	$appDir.'/helpers/chatoutcome.php');
 KenedoAutoload::registerClass('ConfigboxChatReviewAttemptsHelper',	$appDir.'/helpers/chatreviewattempts.php');
 KenedoAutoload::registerClass('ConfigboxAiProviderException',	$appDir.'/helpers/aiproviderexception.php');
 KenedoAutoload::registerClass('ConfigboxScheduledJobsHelper',	$appDir.'/helpers/scheduledjobs.php');
 KenedoAutoload::registerClass('ConfigboxSetupChecks',	$appDir.'/helpers/setupchecks.php');
 KenedoAutoload::registerClass('ConfigboxUrlRewritingHelper',	$appDir.'/helpers/urlrewriting.php');
+KenedoAutoload::registerClass('ConfigboxPrivateFolders',	$appDir.'/helpers/privatefolders.php');
 KenedoAutoload::registerClass('ConfigboxSetupAssistant',	$appDir.'/helpers/setupassistant.php');
+KenedoAutoload::registerClass('ConfigboxSetupLegalTexts',	$appDir.'/helpers/setuplegaltexts.php');
+KenedoAutoload::registerClass('ConfigboxSetupStep',	$appDir.'/classes/ConfigboxSetupStep.php');
+KenedoAutoload::registerClass('ConfigboxSetupStepRegistry',	$appDir.'/classes/ConfigboxSetupStepRegistry.php');
 KenedoAutoload::registerClass('ConfigboxSetupGroups',	$appDir.'/helpers/setupgroups.php');
 KenedoAutoload::registerClass('ConfigboxSetupMenu',	$appDir.'/helpers/setupmenu.php');
 KenedoAutoload::registerClass('ConfigboxGroupAssignment',	$appDir.'/helpers/groupassignment.php');
@@ -528,6 +602,8 @@ KenedoAutoload::registerClass('ConfigboxProductDeleteHelper',	$appDir.'/helpers/
 KenedoAutoload::registerClass('ConfigboxCacheHelper',		$appDir.'/helpers/cache.php');
 KenedoAutoload::registerClass('ConfigboxUserHelper',		$appDir.'/helpers/user.php');
 KenedoAutoload::registerClass('ConfigboxTimeZoneHelper',	$appDir.'/helpers/timezone.php');
+KenedoAutoload::registerClass('ConfigboxDatesHelper',		$appDir.'/helpers/dates.php');
+KenedoAutoload::registerClass('ConfigboxCheckoutIssues',	$appDir.'/helpers/checkoutissues.php');
 KenedoAutoload::registerClass('ConfigboxDeviceHelper',		$appDir.'/helpers/device.php');
 KenedoAutoload::registerClass('ConfigboxStoreHelper',		$appDir.'/helpers/store.php');
 KenedoAutoload::registerClass('ConfigboxSystemVars',		$appDir.'/helpers/systemvars.php');
@@ -560,6 +636,7 @@ KenedoAutoload::registerClass('ConfigboxOption',			$appDir.'/classes/ConfigboxOp
 KenedoAutoload::registerClass('ConfigboxConfiguration',		$appDir.'/classes/ConfigboxConfiguration.php');
 KenedoAutoload::registerClass('ConfigboxQuestion',		    $appDir.'/classes/ConfigboxQuestion.php');
 KenedoAutoload::registerClass('ConfigboxQuestionField',	$appDir.'/classes/ConfigboxQuestionField.php');
+KenedoAutoload::registerClass('ConfigboxQuestionCalculatedinfo',	$appDir.'/classes/question_types/ConfigboxQuestionCalculatedinfo.php');
 KenedoAutoload::registerClass('ConfigboxAnswer',		    $appDir.'/classes/ConfigboxAnswer.php');
 KenedoAutoload::registerClass('ConfigboxInconsistency',		$appDir.'/classes/ConfigboxInconsistency.php');
 KenedoAutoload::registerClass('ConfigboxInconsistencyReason',$appDir.'/classes/ConfigboxInconsistencyReason.php');
@@ -602,7 +679,18 @@ KenedoAutoload::registerClass('ConfigboxJsonResponse',		$appDir.'/classes/Config
 KenedoAutoload::registerClass('ConfigboxApiResponse',		$appDir.'/classes/ConfigboxApiResponse.php');
 KenedoAutoload::registerClass('ConfigboxApiRecord',		$appDir.'/classes/ConfigboxApiRecord.php');
 KenedoAutoload::registerClass('ConfigboxLocation',		    $appDir.'/classes/ConfigboxLocation.php');
+KenedoAutoload::registerClass('ConfigboxGeolocation',	$appDir.'/helpers/geolocation.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationDatabase',	$appDir.'/helpers/geolocationdatabase.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationException',	$appDir.'/classes/ConfigboxGeolocationException.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProvider',	$appDir.'/classes/ConfigboxGeolocationProvider.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderRegistry',	$appDir.'/classes/ConfigboxGeolocationProviderRegistry.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderMaxmindGeoip2Db',	$appDir.'/classes/geolocation_providers/maxmind_geoip2_db.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderMaxmindGeoip2Web',	$appDir.'/classes/geolocation_providers/maxmind_geoip2_web.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderIpinfo',	$appDir.'/classes/geolocation_providers/ipinfo.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderIp2location',	$appDir.'/classes/geolocation_providers/ip2location.php');
+KenedoAutoload::registerClass('ConfigboxGeolocationProviderCloudflare',	$appDir.'/classes/geolocation_providers/cloudflare.php');
 KenedoAutoload::registerClass('CbSettings',		    		$appDir.'/classes/CbSettings.php');
+KenedoAutoload::registerClass('ConfigboxPrivacyLinks',		$appDir.'/helpers/privacylinks.php');
 
 if (function_exists('hsc') == false) {
 	function hsc($string) {
@@ -652,5 +740,15 @@ if (function_exists('cbtaxrate') == false) {
 // Times are stored in UTC and shown in the reader's zone - which ConfigBox decides (own setting, address,
 // browser, store default; see helpers/timezone.php). Asked lazily, the first time a time is formatted.
 KenedoTimeHelper::setOutputTimeZoneResolver(array('ConfigboxTimeZoneHelper', 'getReaderZoneName'));
+
+// Log file rotation: the size limit and how long put-aside files are kept are store settings (Data protection).
+// Asked lazily, the first time a line is logged; KLog falls back to its defaults when they cannot be read.
+KLog::setLimitProvider(function () {
+	$settings = CbSettings::getInstance();
+	return array(
+		'maxSizeMb' => $settings->get('log_max_size_mb', KLog::DEFAULT_MAX_SIZE_MB),
+		'retentionDays' => $settings->get('log_retention_days', KLog::DEFAULT_RETENTION_DAYS),
+	);
+});
 
 KenedoObserver::triggerEvent('onConfigboxInitialized');

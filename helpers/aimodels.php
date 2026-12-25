@@ -51,6 +51,12 @@ class ConfigboxAiModels {
 	const AUTH_BEARER = 'bearer';
 	const AUTH_GOOGLE = 'x-goog-api-key';
 
+	/** The provider processes the data in the EU/EEA. */
+	const REGION_EU = 'eu';
+
+	/** The provider processes the data outside the EU/EEA (or does not commit to a region). */
+	const REGION_OUTSIDE_EEA = 'outside_eea';
+
 	/**
 	 * The providers, in the order the settings list them.
 	 *
@@ -64,6 +70,8 @@ class ConfigboxAiModels {
 	 * keySetting   the settings field holding the key (all in #__configbox_config_ai)
 	 * cacheControl whether the endpoint takes Anthropic's cache_control markers (removed otherwise)
 	 * consoleUrl   where an admin gets an account and a key
+	 * dataRegion   REGION_EU when the provider processes the data in the EU/EEA, REGION_OUTSIDE_EEA otherwise
+	 *              (the settings warn about the latter; see getDataNote() and the provider guide's table)
 	 *
 	 * @return array[]
 	 */
@@ -79,6 +87,7 @@ class ConfigboxAiModels {
 				'keySetting' => 'ai_api_key',
 				'cacheControl' => true,
 				'consoleUrl' => 'https://platform.claude.com/settings/keys',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'openai' => array(
 				'id' => 'openai',
@@ -90,6 +99,7 @@ class ConfigboxAiModels {
 				'keySetting' => 'ai_key_openai',
 				'cacheControl' => false,
 				'consoleUrl' => 'https://platform.openai.com/api-keys',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'google' => array(
 				'id' => 'google',
@@ -103,6 +113,7 @@ class ConfigboxAiModels {
 				// Google answers an unknown key with 400 INVALID_ARGUMENT, not 401.
 				'refusedKey' => array('status' => 400, 'marker' => 'API key not valid'),
 				'consoleUrl' => 'https://aistudio.google.com/apikey',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'xai' => array(
 				'id' => 'xai',
@@ -116,6 +127,7 @@ class ConfigboxAiModels {
 				// xAI answers an unknown key with 400 "Incorrect API key provided".
 				'refusedKey' => array('status' => 400, 'marker' => 'Incorrect API key'),
 				'consoleUrl' => 'https://console.x.ai',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'mistral' => array(
 				'id' => 'mistral',
@@ -128,6 +140,7 @@ class ConfigboxAiModels {
 				'keySetting' => 'ai_key_mistral',
 				'cacheControl' => false,
 				'consoleUrl' => 'https://console.mistral.ai/api-keys',
+				'dataRegion' => self::REGION_EU,
 			),
 			'deepseek' => array(
 				'id' => 'deepseek',
@@ -140,6 +153,7 @@ class ConfigboxAiModels {
 				// Ignored there (caching is automatic) - removed rather than sent for nothing.
 				'cacheControl' => false,
 				'consoleUrl' => 'https://platform.deepseek.com/api_keys',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'moonshot' => array(
 				'id' => 'moonshot',
@@ -152,6 +166,7 @@ class ConfigboxAiModels {
 				// Only a top-level marker is documented; block markers are ignored.
 				'cacheControl' => false,
 				'consoleUrl' => 'https://platform.kimi.ai',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'minimax' => array(
 				'id' => 'minimax',
@@ -163,6 +178,7 @@ class ConfigboxAiModels {
 				'keySetting' => 'ai_key_minimax',
 				'cacheControl' => false,
 				'consoleUrl' => 'https://platform.minimax.io',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 			'qwen' => array(
 				'id' => 'qwen',
@@ -175,6 +191,7 @@ class ConfigboxAiModels {
 				'keySetting' => 'ai_key_qwen',
 				'cacheControl' => true,
 				'consoleUrl' => 'https://modelstudio.console.alibabacloud.com',
+				'dataRegion' => self::REGION_OUTSIDE_EEA,
 			),
 		);
 	}
@@ -192,16 +209,16 @@ class ConfigboxAiModels {
 		switch ($providerId) {
 
 			case 'anthropic':
-				return KText::_('AI_DATA_NOTE_ANTHROPIC', 'Processed by Anthropic in the USA. API data is not used for training. Anthropic offers a data processing addendum with EU standard contractual clauses.');
+				return KText::_('AI_DATA_NOTE_ANTHROPIC', 'Processed by Anthropic in the USA. What your store sends is not used for training. Anthropic offers a data processing addendum with EU standard contractual clauses.');
 
 			case 'openai':
-				return KText::_('AI_DATA_NOTE_OPENAI', 'Processed by OpenAI, in the USA unless your OpenAI project is set to the EU region, which OpenAI grants on request. API data is not used for training and is kept 30 days for abuse monitoring. OpenAI offers a data processing addendum.');
+				return KText::_('AI_DATA_NOTE_OPENAI', 'Processed by OpenAI, in the USA unless your OpenAI project is set to the EU region, which OpenAI grants on request. What your store sends is not used for training and is kept 30 days for abuse monitoring. OpenAI offers a data processing addendum.');
 
 			case 'google':
 				return KText::_('AI_DATA_NOTE_GOOGLE', 'Processed by Google; Google says data may be stored or cached in any country, and offers no EU-only option for this kind of key. Use a key of a project with billing: on the free tier Google uses what it is sent to improve its products and lets people read it, and Google allows only paid use for visitors in the EU, EEA, Switzerland and UK.');
 
 			case 'xai':
-				return KText::_('AI_DATA_NOTE_XAI', 'Processed by xAI, with no choice of region (the USA in practice). API data is not used for training without permission and is kept 30 days.');
+				return KText::_('AI_DATA_NOTE_XAI', 'Processed by xAI, with no choice of region (the USA in practice). What your store sends is not used for training without permission and is kept 30 days.');
 
 			case 'mistral':
 				return KText::_('AI_DATA_NOTE_MISTRAL', 'Processed by Mistral AI in the EU (France): ConfigBox uses its EU endpoint. Switch off the use of your data for model improvement in your Mistral admin settings, under Privacy - on a free plan Mistral may train on it.');
@@ -213,7 +230,7 @@ class ConfigboxAiModels {
 				return KText::_('AI_DATA_NOTE_MOONSHOT', 'Processed by Moonshot AI (Kimi), a company with roots in China, through a Singapore entity; its terms do not say in which country data is stored. Transfers rely on standard contractual clauses. Check with your data protection officer before choosing it.');
 
 			case 'minimax':
-				return KText::_('AI_DATA_NOTE_MINIMAX', 'Processed by MiniMax, a company with roots in China, through a Singapore entity; data is stored in the USA under the EU-US Data Privacy Framework. Its terms do not say whether API data is used for training. Check with your data protection officer before choosing it.');
+				return KText::_('AI_DATA_NOTE_MINIMAX', 'Processed by MiniMax, a company with roots in China, through a Singapore entity; data is stored in the USA under the EU-US Data Privacy Framework. Its terms do not say whether what your store sends is used for training. Check with your data protection officer before choosing it.');
 
 			case 'qwen':
 				return KText::_('AI_DATA_NOTE_QWEN', 'Processed by Alibaba Cloud on its international platform (Singapore), on servers outside mainland China. Data is kept at most 30 days and not used for training without your consent. Alibaba is a company based in China.');
@@ -475,6 +492,48 @@ class ConfigboxAiModels {
 	public static function thinksByDefault($choice) {
 		$route = self::resolve($choice);
 		return ($route !== null && !empty($route['model']['thinksByDefault']));
+	}
+
+	/**
+	 * Whether the provider processes what it is sent outside the EU/EEA (or names no region).
+	 *
+	 * @param string $providerId
+	 * @return bool
+	 */
+	public static function processesOutsideEea($providerId) {
+		$provider = self::getProvider($providerId);
+		return ($provider !== null && (isset($provider['dataRegion']) ? $provider['dataRegion'] : self::REGION_OUTSIDE_EEA) !== self::REGION_EU);
+	}
+
+	/**
+	 * Every model choice whose provider processes data outside the EU/EEA: choice => provider name. The settings
+	 * screen warns under the model pickers when one of these is chosen (adminSettings.js, data-ai-outside-eea).
+	 *
+	 * @return string[]
+	 */
+	public static function getOutsideEeaChoices() {
+
+		$choices = array();
+
+		foreach (self::getModels() as $choice => $model) {
+			if (self::processesOutsideEea($model['provider'])) {
+				$provider = self::getProvider($model['provider']);
+				$choices[$choice] = $provider['name'];
+			}
+		}
+
+		return $choices;
+	}
+
+	/**
+	 * The provider a model choice goes to, by name ('' for a choice this version does not offer).
+	 *
+	 * @param string $choice
+	 * @return string
+	 */
+	public static function getProviderName($choice) {
+		$route = self::resolve($choice);
+		return ($route === null) ? '' : (string) $route['provider']['name'];
 	}
 
 	/**

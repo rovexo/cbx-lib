@@ -57,6 +57,7 @@ class ConfigboxMcpOutputSchemas {
 				'returned' => self::int('How many records this page holds.'),
 				'fields'   => self::arr(self::str(''), 'The fields every record carries - the columns of the admin listing.'),
 				'records'  => self::arr(self::any('One record, keyed by the fields above.'), 'The records of this page.'),
+				'note'     => self::str('What a list leaves out.'),
 			)),
 
 			'cbx_get_entity' => self::obj(array('entity', 'id', 'record'), array(
@@ -95,6 +96,8 @@ class ConfigboxMcpOutputSchemas {
 				'width'  => self::any('Width in pixels.'),
 				'height' => self::any('Height in pixels.'),
 				'note'   => self::str('How it was stored.'),
+				'created' => self::bool('Whether the record was created with this call.'),
+				'warning' => self::str('Only when the field is not in use on this record: what it would need.'),
 			)),
 
 			'cbx_describe_authoring' => self::obj(array('order'), array(
@@ -218,6 +221,7 @@ class ConfigboxMcpOutputSchemas {
 			'cbx_import_product_package' => self::obj(array('mode', 'imported'), array(
 				'mode'                 => self::str('The mode imported in: exact or new.'),
 				'imported'             => self::any('What was imported: the products and their ids here.'),
+				'isHidden'             => self::bool('Whether the products are hidden until they are released in the product builder.'),
 				'warningsAcknowledged' => self::arr(self::any(''), 'The warning kinds the import went ahead despite.'),
 			)),
 
@@ -285,13 +289,14 @@ class ConfigboxMcpOutputSchemas {
 
 			'cbx_search_docs' => self::obj(array('query', 'results'), array(
 				'query'   => self::str('The words searched for.'),
-				'results' => self::arr(self::any('doc, collection, title, description, excerpt, score.'), 'The best matches, best first.'),
+				'results' => self::arr(self::any('doc, collection, title, description, excerpt, score, url (the page on the documentation website).'), 'The best matches, best first.'),
 			)),
 
 			'cbx_read_doc' => self::obj(array('doc', 'markdown'), array(
 				'doc'               => self::str('The document\'s name.'),
 				'collection'        => self::str('Its collection.'),
 				'title'             => self::str('Its title.'),
+				'url'               => self::any('Its page on the public documentation website; null for an article of the store\'s own.'),
 				'markdown'          => self::str('This part of the document.'),
 				'length'            => self::int('The whole document\'s length in characters.'),
 				'offset'            => self::int('Where this part starts.'),
@@ -369,6 +374,7 @@ class ConfigboxMcpOutputSchemas {
 
 			'cbx_describe_recommendations' => self::obj(array('statuses', 'groups', 'routing'), array(
 				'statuses' => self::arr(self::any('status, label, means.'), 'The statuses.'),
+				'howToWorkThem' => self::str('How to take recommendations from the list to done, step by step.'),
 				'groups'   => self::arr(self::any('group, label, about, receivedBy, worked.'), 'Who recommendations are for, and who receives each group.'),
 				'routing'  => self::any('mode (supervised or direct), supervisor, vendorReviewer, howToChange, settingsLink.', 'object'),
 				'you'      => self::any('The caller: groups, roles, what they may do and what waits for them.'),
@@ -418,13 +424,15 @@ class ConfigboxMcpOutputSchemas {
 			)),
 
 			// The store-setup screens (ConfigboxMcpStoreSetupHelper).
-			'cbx_get_store_health' => self::obj(array('warnings', 'setup'), array(
+			'cbx_get_store_health' => self::obj(array('legalAndTax'), array(
 				'warnings'  => self::arr(self::any('key, source (critical, warning, setup, licence, tip), level, title, problem, solution, who, details, link, ignored, fix (kind: here, tool, setting, host, server or developer, with what it takes).'), 'Everything the dashboard warns about.'),
 				'counts'    => self::any('How many items per source, ignored ones left out.', 'object'),
 				'setup'     => self::any('features chosen and available, and steps with their state, what is open and the settings each asks for.', 'object'),
 				'jobs'      => self::arr(self::any('job, name, state, warning, text.'), 'The scheduled jobs.'),
+				'legalAndTax' => self::any('For law and tax questions: country, rulesLastChecked, features (feature, label, setting, on, requiredByLaw - null without country rules, needs), buyerTypes, deliveryAreas, ossThreshold (EU stores), ordersThisYear (consumer, business, counted, capped), guide, howToChange.', 'object'),
 				'dashboard' => self::str('The dashboard.'),
 				'howToFix'  => self::str('How fixes are made.'),
+				'leftOut'   => self::str('Only where the back office\'s assistant may change the store\'s settings but not read its health: what is missing here and what opens it.'),
 			)),
 
 			'cbx_fix_store_issue' => self::obj(array('key', 'action', 'resolved'), array(

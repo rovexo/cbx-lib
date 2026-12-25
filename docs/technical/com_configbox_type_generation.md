@@ -41,6 +41,7 @@ schemas for the catalog entities, so after regenerating types run `configbox:doc
 | `components/com_configbox/generated/records/{read,write}/` | at generation time (dev/CI) | yes |
 | `components/com_configbox/generated/schemas/{read,write}/` | at generation time (dev/CI) | yes |
 | `components/com_configbox/generated/schemas/resources/` | at generation time (dev/CI) | yes |
+| `components/com_configbox/generated/schemas/visualization/` | at generation time (dev/CI) | yes |
 | `components/com_configbox/generated/js/` | at generation time (dev/CI) | yes |
 
 A production install never regenerates: `generated/` ships in the package and is read-only code
@@ -160,8 +161,9 @@ note lives in the record stubs, where humans are the audience.
 
 ## 2a-2. Read schemas and WRITE schemas
 
-Each entity now generates **three artifacts**: the record stub, the read schema
-(`schemas/read/<entity>.json`) and the **write schema** (`schemas/write/<entity>.json`).
+Each entity now generates **four artifacts**: the record stub, the read schema
+(`schemas/read/<entity>.json`), the list-row schema (`schemas/list/<entity>.json`, below) and the
+**write schema** (`schemas/write/<entity>.json`).
 
 **Read** describes a record as `getRecord()` returns it — numeric columns as real ints and floats
 (`KenedoModel::castRecordValues()` converts on read; everything else, including `'1'`/`'0'`
@@ -169,9 +171,15 @@ booleans, stays a string and is compared loosely as ever), and since 2026-07-27 
 and the `<name>_display_value` each reference carries, the `<name>_href`/`<name>_path` keys every
 image and file property emits (`''` when no file is set — the property emits them unconditionally
 since 2026-07-28, plus per-mutation variants where a definition declares mutations), a multiselect's
-value as the ARRAY it really is (the assigned ids as strings), and every FURTHER key a property's
-selects put on the record — a join's `joinedby_*` columns (recursively), `taxclassrates`' one rate
-per tax class — parsed out of the live `getSelectsForGetRecord()` fragments. Properties that never
+value as the ARRAY it really is (the assigned ids, cast like the key they point at -
+`KenedoPropertyMultiselect::getItemCast()`: numbers for record ids, strings for language tags), and
+every FURTHER key a property's selects put on the record — a join's `joinedby_*` columns
+(recursively), `taxclassrates`' one rate per tax class — parsed out of the live
+`getSelectsForGetRecord()` fragments. Since 2026-12-22 a joined column is typed the way its OWN
+model's read serves it: `KenedoProperty::getSelectCasts()` walks the same selects and names the cast
+of each (`getReadCast()` - the one rule castRecordValues() applies), so an id carried over by a join
+is a number, a varchar flag stays `'1'`/`'0'`, and a `*_display_value` stays a string. Keys no cast
+names (text, display values, `taxclassrates`' rates) stay strings. Properties that never
 reach a record at all (`childentries`) contribute no key. As of the same date a live record and its
 read schema agree at `additionalProperties: false` strictness.
 
@@ -194,6 +202,28 @@ from the install's languages — **add a language, re-run the generator**; `--ch
 honouring `appliesWhen`, and the field kinds that cannot be written this way — file uploads,
 images, child entries — named in `x-configbox.notWritable` instead of pretended. Rule fields are a
 placeholder; runtime consumers splice the live authoring vocabulary.
+
+**List rows** have a schema of their own since 2026-12-21: `schemas/list/<entity>.json`, served at
+`/cbx-api/v1/schemas/list/<entity>.json` and inlined in the OpenAPI document as `<Entity>ListRow`. A
+list (`GET /v1/<entity>`) does not return whole records: `ConfigboxEntityApiHelper::getManyForModel()`
+projects each row down to the table key and the listing columns (`'positionList'`, keyed by slot as
+`getPropertiesForListing()` does - of two fields in one slot the later defined wins), minus sensitive
+and `layout` fields. `buildListSchema()` makes the same selection and copies each field's read
+description, every one of them required. No per-language keys, display values or joined columns.
+
+**Nulls, choices and rules - what a read really serves** (2026-12-21, the A17 / API-RESP-07 findings).
+Whether a read can serve NULL is `KenedoProperty::getReadNullable()`, not `nullable`: a side-table
+field (`storeExternally`), an optional translatable's plain key and a column declared
+`'readNullable' => true` are nullable in the read schema, the record stubs and the TypeScript types,
+while `x-configbox-datatype` keeps saying what the column is. Choice values come in the column's
+type - `"enum": ["0", "1"]` on a varchar column, `[0, 1]` on an int column (they used to be the value
+set's PHP array keys, which PHP turns into ints, so a varchar field was described as `type: string,
+enum: [0, 1]`, which no value fits); an optional choice on a NOT NULL text column admits `""`; a field
+with `'openChoices' => true` lists its choices under `x-configbox-known-values` instead. A **rule** is
+described as what a read returns: `anyOf: [null, RuleAuthoring, RuleAuthoringRaw]` with the authoring
+vocabulary in the schema's `$defs` (`ConfigboxRuleAuthoringHelper::getReadSchemaDefinitions()`); the
+OpenAPI document lifts the `$defs` into its components. The keys are in
+`com_configbox_property_definition_settings.md` §17.
 
 **One producer.** The MCP server's tool schemas are this same `buildWriteSchema()` output with two
 MCP-specific decorations (the live rule vocabulary, the `cbx_list_entities` guidance sentence), and

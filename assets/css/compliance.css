@@ -1,0 +1,514 @@
+/**
+ * Legal and tax: the switches of Settings › Legal and tax (property templates complianceswitch, compliancesummary)
+ * and the setup assistant's "Your country and the law" (views/adminsetupassistant/tmpl/country*.php).
+ * Only --cb-* / --bs-* tokens, so light and dark both work. Low specificity: custom.css wins.
+ */
+
+/* ---- The badges: what the country rules say ---------------------------------------------------------------- */
+
+.cb-content .cb-compliance-badge {
+	font-weight:600;
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	border:1px solid transparent;
+	vertical-align:middle;
+	white-space:nowrap;
+}
+
+.cb-content .cb-compliance-badge--required {
+	background:var(--cb-danger);
+	color:var(--cb-text-inverse);
+}
+
+.cb-content .cb-compliance-badge--recommended {
+	background:var(--cb-primary);
+	color:var(--cb-primary-contrast);
+}
+
+.cb-content .cb-compliance-badge--choice,
+.cb-content .cb-compliance-badge--not_needed,
+.cb-content .cb-compliance-badge--not_for_country {
+	background:transparent;
+	color:var(--cb-text-muted);
+	border-color:var(--cb-border-strong);
+}
+
+.cb-content .cb-compliance-badge--builtin {
+	background:var(--cb-surface-3);
+	color:var(--cb-text-muted);
+	border-color:var(--cb-border);
+}
+
+/* The OSS badge ("Required past EUR 10,000") reads as a warning, not as the law right now */
+[data-compliance-feature="oss"] .cb-compliance-badge.cb-compliance-badge--required {
+	background:var(--cb-warning-bg);
+	color:var(--cb-warning-text);
+	border-color:var(--cb-warning-border);
+}
+
+/* ---- Rows --------------------------------------------------------------------------------------------------- */
+
+/* On Settings each row is a Kenedo field (property-type-complianceswitch, KenedoProperty: the drawn template names
+ * the class). The rows are one list with lines between them, not a tinted box each as other fields are
+ * (hosts/joomla-admin-atum-native.css): no box, the group's full width. */
+.cb-content .cb-form .cb-field.property-type-complianceswitch,
+.cb-content .cb-form .cb-field-group-body>.cb-field.property-type-complianceswitch {
+	width:auto;
+	max-width:calc(52 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:0;
+	background:none;
+}
+
+/* The summary is the content of its group's frame, edge to edge: no field box of its own inside the frame (the host's
+ * box is tinted and capped at 40rem, which left a box in a box) */
+.cb-content .cb-form .cb-field.cb-field.property-type-compliancesummary,
+.cb-content .cb-form .cb-field-group-body>.cb-field.cb-field.property-type-compliancesummary {
+	width:auto;
+	max-width:none;
+	margin-left:0;
+	margin-right:0;
+	padding-left:0;
+	padding-right:0;
+	background:none;
+}
+
+.cb-content .cb-compliance-group-title {
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	letter-spacing:0.06em;
+	text-transform:uppercase;
+	color:var(--cb-text-muted);
+	margin:calc(1.25 * var(--cbx-rem, 1rem)) 0 calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-row {
+	display:flex;
+	gap:calc(0.75 * var(--cbx-rem, 1rem));
+	align-items:flex-start;
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) 0;
+	border-bottom:1px solid var(--cb-border-subtle);
+}
+
+.cb-compliance-row--dependent {
+	margin-left:calc(1.25 * var(--cbx-rem, 1rem));
+	padding-left:calc(1 * var(--cbx-rem, 1rem));
+	border-left:2px solid var(--cb-border);
+}
+
+.cb-compliance-row-control {
+	flex:0 0 calc(2.75 * var(--cbx-rem, 1rem));
+	padding-top:calc(0.1 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-row-control .form-switch {
+	padding-left:0;
+	margin:0;
+	min-height:0;
+}
+
+.cb-compliance-row-control .form-switch .form-check-input {
+	width:calc(2.5 * var(--cbx-rem, 1rem));
+	height:calc(1.35 * var(--cbx-rem, 1rem));
+	margin:0;
+	cursor:pointer;
+}
+
+.cb-compliance-row-control .form-check-input:disabled {
+	cursor:not-allowed;
+}
+
+.cb-compliance-builtin-icon {
+	color:var(--cb-success);
+	padding-left:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-row-body {
+	flex:1 1 auto;
+	min-width:0;
+}
+
+/* The title runs as text and the badge follows its last word: a long title does not push the badge onto a line of
+ * its own */
+.cb-compliance-row-head {
+	display:block;
+}
+
+.cb-compliance-row-head .cb-compliance-badge {
+	margin-left:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-compliance-row-title {
+	font-weight:600;
+	color:var(--cb-text-strong);
+	margin:0;
+	cursor:pointer;
+}
+
+.cb-compliance-row--builtin .cb-compliance-row-title {
+	cursor:default;
+}
+
+.cb-compliance-row-text,
+.cb-compliance-row-why {
+	margin:calc(0.15 * var(--cbx-rem, 1rem)) 0 0;
+	color:var(--cb-text-muted);
+}
+
+.cb-compliance-row-reason {
+	margin:calc(0.35 * var(--cbx-rem, 1rem)) 0 0;
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.cb-compliance-row.is-blocked .cb-compliance-row-title {
+	color:var(--cb-text-muted);
+}
+
+.cb-compliance-row.is-blocked .cb-compliance-switch {
+	opacity:0.5;
+}
+
+/* ---- The summary on top ------------------------------------------------------------------------------------- */
+
+.cb-compliance-for {
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-change {
+	margin:0 0 calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-no-rules {
+	color:var(--cb-text-muted);
+}
+
+.cb-compliance-disclaimer {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.25 * var(--cbx-rem, 1rem)) calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0;
+}
+
+.cb-compliance-disclaimer > .fa-info-circle {
+	color:var(--cb-primary);
+	padding-top:calc(0.2 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-disclaimer-text {
+	flex:1 1 calc(20 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-disclaimer-confirmed,
+.cb-compliance-last-checked {
+	flex:1 0 100%;
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+	padding-left:calc(1.4 * var(--cbx-rem, 1rem));
+}
+
+.cb-compliance-disclaimer-confirmed .fa-check {
+	color:var(--cb-success);
+}
+
+/* ---- The dialog --------------------------------------------------------------------------------------------- */
+
+.cb-compliance-dialog .modal-title {
+	font-size:calc(1.15 * var(--cbx-rem, 1rem));
+	margin:0;
+}
+
+/* general.css takes the padding off every .cb-content .modal-body (the storefront's dialogs bring their own) */
+.cb-content .cb-compliance-dialog .modal-header,
+.cb-content .cb-compliance-dialog .modal-body,
+.cb-content .cb-compliance-dialog .modal-footer {
+	padding:calc(1 * var(--cbx-rem, 1rem)) calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-compliance-dialog .modal-content {
+	background:var(--cb-surface);
+	color:var(--cb-text);
+	border-color:var(--cb-border);
+}
+
+/* The dialog opens with the focus on the cautious button. The host's admin theme fills a focused outline button
+ * (Atum: grey), so "Keep on" looked like a filled button: a focused one keeps its outline look and gets the ring. */
+/* (0,6,0): joomla-admin-atum.css paints `.cb-content .modal .btn.btn:focus` with the hover colours */
+.cb-content .cb-compliance-dialog .btn.btn.btn-outline-secondary:focus:not(:hover),
+.cb-content .cb-compliance-dialog .btn.btn.btn-outline-danger:focus:not(:hover) {
+	background:transparent;
+	color:var(--bs-btn-color);
+}
+
+[data-bs-theme="dark"] .cb-compliance-dialog .btn-close {
+	filter:invert(1) grayscale(100%) brightness(200%);
+}
+
+/* ---- Save, busy ---------------------------------------------------------------------------------------------- */
+
+/* The toolbar's Save keeps its label and shows a spinner in its own text colour (the host skins the toolbar buttons
+ * with rules of high specificity, so the label is not hidden and no colour is assumed). */
+.cb-content .trigger-kenedo-form-task.cb-task-busy::after {
+	content:"";
+	display:inline-block;
+	width:0.9em;
+	height:0.9em;
+	margin-left:0.5em;
+	vertical-align:-0.1em;
+	border:2px solid currentColor;
+	border-right-color:transparent;
+	border-radius:50%;
+	animation:cb-compliance-spin 0.75s linear infinite;
+}
+
+@keyframes cb-compliance-spin {
+	to { transform:rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .trigger-kenedo-form-task.cb-task-busy::after {
+		animation-duration:2s;
+	}
+}
+
+/* ---- Setup assistant: Your country and the law -------------------------------------------------------------- */
+
+/* Three columns as on the board: the country, who buys, where you deliver; one under the other on a narrow screen */
+.cb-content .cb-sa-country-questions {
+	display:grid;
+	grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+	align-items:start;
+	gap:calc(1 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+@media (max-width: 900px) {
+	.cb-content .cb-sa-country-questions {
+		grid-template-columns:1fr;
+	}
+}
+
+/* admin.css draws every .cb-content fieldset with a border and every radio without width or border */
+.view-adminsetupassistant fieldset.cb-sa-choice-group {
+	border:0;
+	padding:0;
+	margin:0;
+}
+
+/* Plain radios and ticks, as the assistant's other steps draw them (setupassistant.css .cb-sa-choice-input) */
+.view-adminsetupassistant .cb-sa-country-questions input.form-check-input,
+.view-adminsetupassistant .cb-sa-disclaimer-tick input.form-check-input {
+	appearance:auto;
+	float:left;
+	width:16px;
+	height:16px;
+	margin:0.2em 0 0 -1.5em;
+	border:0;
+	background:none;
+	accent-color:var(--cb-primary);
+}
+
+.cb-sa-choice-group legend {
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	margin-bottom:calc(0.35 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-choice-chips {
+	display:flex;
+	flex-wrap:wrap;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-choice-chips .btn {
+	min-width:calc(7 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-result-heading {
+	font-size:calc(1 * var(--cbx-rem, 1rem));
+	font-weight:600;
+	margin:calc(1.25 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-result-intro {
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-sa-result-level {
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	line-height:1.4;
+	font-weight:600;
+	letter-spacing:0.06em;
+	text-transform:uppercase;
+	color:var(--cb-text-muted);
+	margin:calc(1 * var(--cbx-rem, 1rem)) 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-sa-result-differs {
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+	color:var(--cb-warning-text, var(--cb-text-muted));
+}
+
+.cb-content .cb-sa-disclaimer-tick {
+	margin-top:calc(1.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem)) calc(2.75 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--bs-border-radius, 0.375rem);
+	background:var(--cb-surface-2);
+}
+
+.cb-content .cb-sa-disclaimer-tick.is-invalid,
+.cb-content .cb-sa-disclaimer-tick:has(.cb-sa-field-error:not(:empty)) {
+	border-color:var(--cb-danger);
+	background:var(--cb-danger-bg);
+}
+
+.cb-content .cb-sa-disclaimer-tick .cb-sa-field-error {
+	color:var(--cb-danger-text);
+}
+
+.cb-sa-disclaimer-error {
+	color:var(--cb-danger);
+	margin:calc(0.35 * var(--cbx-rem, 1rem)) 0 0;
+}
+
+.cb-sa-a11y-lists {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(16 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* ---- Setup assistant: the legal and tax steps' own parts ------------------------------------------------------- */
+
+/* Number fields with a unit (Withdrawal period, Keep that record for, Keep orders for): short, the unit next to them */
+.view-adminsetupassistant .cb-sa-field .string-type-number.input-group {
+	width:auto;
+	max-width:calc(11 * var(--cbx-rem, 1rem));
+}
+
+/* The value and its unit in one size: the field's and the unit's own sizes differ per host (13px and 16px in WordPress) */
+.view-adminsetupassistant .cb-sa-field .string-type-number.input-group > .form-control,
+.view-adminsetupassistant .cb-sa-field .string-type-number.input-group > .input-group-text {
+	font-size:inherit;
+}
+
+/* EU tax: this year's sales against the EUR 10,000 threshold */
+.cb-content .cb-sa-threshold {
+	margin:0 0 calc(1.25 * var(--cbx-rem, 1rem));
+	padding:calc(0.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border);
+	border-radius:var(--bs-border-radius, 0.375rem);
+	background:var(--cb-surface-2, var(--bs-tertiary-bg));
+	max-width:calc(32 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-threshold p {
+	margin:0;
+}
+
+.cb-content .cb-sa-threshold-figures {
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.cb-content .cb-sa-threshold-what {
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-sa-threshold-bar {
+	display:block;
+	width:100%;
+	height:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(0.35 * var(--cbx-rem, 1rem));
+	border:0;
+	border-radius:999px;
+	overflow:hidden;
+	background:var(--bs-secondary-bg);
+	accent-color:var(--cb-primary);
+	--cb-sa-threshold-fill:var(--cb-primary);
+}
+
+.cb-content .cb-sa-threshold--near .cb-sa-threshold-bar {
+	--cb-sa-threshold-fill:var(--cb-warning);
+}
+
+.cb-content .cb-sa-threshold--exceeded .cb-sa-threshold-bar {
+	--cb-sa-threshold-fill:var(--cb-danger);
+}
+
+.cb-content .cb-sa-threshold-bar::-webkit-progress-bar {
+	background:var(--bs-secondary-bg);
+}
+
+.cb-content .cb-sa-threshold-bar::-webkit-progress-value {
+	background:var(--cb-sa-threshold-fill);
+	border-radius:999px;
+}
+
+.cb-content .cb-sa-threshold-bar::-moz-progress-bar {
+	background:var(--cb-sa-threshold-fill);
+	border-radius:999px;
+}
+
+/* EU tax: the store's own VAT ID */
+.cb-content .cb-sa-vatid {
+	margin:0 0 calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-vatid-label {
+	font-weight:600;
+	margin-bottom:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-vatid-line {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	margin:0 0 calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-vatid-value {
+	font-family:var(--bs-font-monospace);
+	color:var(--cb-text-strong);
+}
+
+/* Invoices: the line on the chosen format, the Leitweg-ID note, what Store information lacks */
+.cb-content .cb-sa-format-description {
+	margin:-0.5rem 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-leitweg {
+	margin:0 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-leitweg .fa {
+	color:var(--cb-info, var(--cb-primary));
+	margin-right:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-einvoice-missing {
+	margin:0 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+/* Privacy: whether the private folders can be opened from the web */
+.cb-content .cb-sa-folders {
+	margin:calc(0.5 * var(--cbx-rem, 1rem)) 0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-folders > .fa {
+	margin-right:calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-sa-folders--protected > .fa {
+	color:var(--cb-success);
+}
+
+/* Reachable: a quiet amber line, not an alarm (the setup assistant's privacy step) */
+.cb-content .cb-sa-folders--reachable > .fa {
+	color:var(--cb-warning);
+}
+
+.cb-content .cb-sa-folders--unknown > .fa {
+	color:var(--cb-text-muted);
+}

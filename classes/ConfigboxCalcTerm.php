@@ -230,4 +230,16 @@ abstract class ConfigboxCalcTerm {
 		return false;
 	}
 
+	/**
+	 * Whether the term's result is a date - which a formula carries as a timestamp, so that the number alone does not
+	 * say it. Decides how a result is shown to customers. A term type of your own that returns a date overrides this.
+	 *
+	 * @param array $termData
+	 * @return bool
+	 * @see ConfigboxDatesHelper::isDateCalculation()
+	 */
+	function returnsDate($termData) {
+		return false;
+	}
+
 }

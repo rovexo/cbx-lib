@@ -102,7 +102,13 @@ class ConfigboxCustomToolsHelper {
 	const EVENT = 'onConfigboxGetCustomTools';
 
 	/** Where a tool may be offered. The first three are the on-site advisor's panels; `mcp` is the customer's own agent. */
-	const SURFACES = array('configurator', 'cart', 'productlist', 'mcp');
+	const SURFACES = array('configurator', 'cart', 'productlist', 'mcp', 'checkout', 'quoterequest');
+
+	/**
+	 * Where a tool is offered that names no surfaces. The checkout and the quote request have to be named: there is no
+	 * configuration in hand there, and what is said on them is personal.
+	 */
+	const DEFAULT_SURFACES = array('configurator', 'cart', 'productlist', 'mcp');
 
 	/**
 	 * The name cap. 32 characters because an advisor tool call is journaled into
@@ -539,7 +545,7 @@ class ConfigboxCustomToolsHelper {
 
 		$surfaces = array();
 
-		foreach ((isset($declaration['surfaces']) ? (array) $declaration['surfaces'] : self::SURFACES) as $surface) {
+		foreach ((isset($declaration['surfaces']) ? (array) $declaration['surfaces'] : self::DEFAULT_SURFACES) as $surface) {
 
 			$surface = (string) $surface;
 

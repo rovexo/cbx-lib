@@ -23,17 +23,17 @@ second convention to learn:
     _screens/
         adminquestions.md          amend or replace that screen's note
         img/
-            our-fields.png         images for screen notes
+            our-fields.webp        images for screen notes
     customizations/
         _category_.json            the section's label and position
         README.md                  its landing page
         our-workflow.md            your own articles
         img/
-            workflow.png
+            workflow.webp
     settings/
         tour-the-settings-sections.md    SHADOWS the shipped article at that path
         img/
-            our-settings.png
+            our-settings.webp
 ```
 
 Three capabilities, one folder:
@@ -46,8 +46,8 @@ Three capabilities, one folder:
 | Take over a shipped article | `help/<system>/<same-filename>.md` | Yours is served; core's is not |
 
 **Images live with the content that uses them.** A customization file's images resolve against the
-customization directory, so `![](img/our-fields.png)` in `help/_screens/adminquestions.md` means
-`help/_screens/img/our-fields.png`. You never reference the component's folders, and the component
+customization directory, so `![](img/our-fields.webp)` in `help/_screens/adminquestions.md` means
+`help/_screens/img/our-fields.webp`. You never reference the component's folders, and the component
 never reaches into yours.
 
 ---
@@ -65,7 +65,7 @@ added, drop a file named after the screen's controller:
 - **Minimum width (mm)** — refuses a configuration narrower than this. Leave empty for no minimum.
 - **Cut-length warning** — shows the customer an advisory when a part would be under 250 mm.
 
-![The added fields](img/our-fields.png)
+![The added fields](img/our-fields.webp)
 ```
 
 That is the whole file. **No front matter is needed** — the default is to append, which is what
@@ -128,7 +128,7 @@ description: How orders move through Acme's approval steps.
 
 Orders here pass an approval step before they are released...
 
-![The approval panel](img/approval.png)
+![The approval panel](img/approval.webp)
 ```
 
 `README.md` becomes the section's landing page. Write these the way the shipped guide is
@@ -184,7 +184,11 @@ No cache clear, no registration, no database entry: the files are read at reques
 - **Images belong to their own layer.** A customization file cannot reference the component's
   images with a relative path, and does not need to: keep your own in your `img/` folders.
 - **The renderer is the guide's, not Markdown at large.** Headings, paragraphs, lists, tables,
-  blockquotes, fenced code, images, emphasis, inline code and relative links. **No inline HTML.**
+  blockquotes, admonitions (`:::note Title` … `:::`), fenced code, images, emphasis, inline code and
+  relative links. **No inline HTML.** An admonition is an `<aside class="cb-help-admonition
+  cb-help-admonition--note|tip|info|warning|danger">` (`caution` draws `warning`) with an optional
+  `.cb-help-admonition-title`; restyle a type in `custom.css` through its two tokens,
+  `--cb-help-admonition-accent` (the edge) and `--cb-help-admonition-bg` (the fill), set on the type's class.
 - **Shadowing hides core silently.** Nothing warns the reader that they are not seeing the
   shipped article — see §4.
 - **A replaced note loses core's front matter** unless you restate it: if the shipped note pointed

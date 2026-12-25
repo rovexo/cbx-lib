@@ -37,6 +37,7 @@
             "default": "",
             "description": "Event — The event key.",
             "enum": [
+                "",
                 "account_request.created",
                 "account_request.decided",
                 "agent_request.created",
@@ -132,7 +133,10 @@
         },
         "payload": {
             "description": "Payload — The JSON envelope as it was sent.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "mediumtext NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "json"
@@ -158,6 +162,7 @@
             "default": "pending",
             "description": "Status — `pending` (not yet attempted), `ok` (the receiver answered 2xx), `failed` (a retry is scheduled), `dead` (every retry failed).",
             "enum": [
+                "",
                 "dead",
                 "failed",
                 "ok",

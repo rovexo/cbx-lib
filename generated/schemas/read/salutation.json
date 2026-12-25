@@ -15,9 +15,10 @@
             "default": "0",
             "description": "Gender — Gender this salutation implies, used to select the right form of address in generated documents.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",

@@ -319,26 +319,88 @@ class ConfigboxWordpressHelper {
 		return $postId;
 	}
 
+	/**
+	 * The post of a record in a language - one of a request's many look-ups (every card of a product list links to
+	 * its product's post), so the posts of a kind are read once per request and kept in getPostIdMap(). One query
+	 * per card searched every post of the kind - WordPress keeps meta values without an index - and a list of 1,000
+	 * products took seconds.
+	 *
+	 * @param string $postType
+	 * @param string $recordKey The meta key that names the record (cb_product_id, type ...)
+	 * @param string|int $recordId
+	 * @param string $languageTag
+	 * @return string|null The post's ID, null when the record has no post in that language
+	 */
 	static function getPostId($postType, $recordKey, $recordId, $languageTag) {
+
+		$map = self::getPostIdMap($postType, $recordKey, $languageTag);
+
+		return isset($map[(string) $recordId]) ? $map[(string) $recordId] : null;
+
+	}
+
+	/** @var array[] Post IDs by record, per post type, meta key and language - see getPostIdMap() */
+	protected static $postIdMaps = array();
+
+	/**
+	 * The posts of a kind in a language: record (meta value) => post ID, the oldest post where a record has two.
+	 * Forgotten whenever WordPress saves or deletes a post, so a post made or removed during the request is seen.
+	 *
+	 * @param string $postType
+	 * @param string $recordKey
+	 * @param string $languageTag
+	 * @return string[]
+	 */
+	protected static function getPostIdMap($postType, $recordKey, $languageTag) {
+
+		$mapKey = $postType."\0".$recordKey."\0".$languageTag;
+
+		if (isset(self::$postIdMaps[$mapKey])) {
+			return self::$postIdMaps[$mapKey];
+		}
+
+		if (!self::$postIdMaps && function_exists('add_action') && !has_action('save_post', array(static::class, 'forgetPostIds'))) {
+			add_action('save_post', array(static::class, 'forgetPostIds'));
+			add_action('deleted_post', array(static::class, 'forgetPostIds'));
+		}
 
 		$db = KenedoPlatform::getDb();
 		$query = "
-		SELECT `meta_record_key`.`post_id`
+		SELECT `meta_record_key`.`meta_value`, `meta_record_key`.`post_id`
 		FROM `#__postmeta` AS `meta_record_key`
-		LEFT JOIN `#__postmeta` AS `meta_language` ON `meta_language`.`post_id` = `meta_record_key`.`post_id`
-		LEFT JOIN `#__posts` AS `posts` ON `posts`.`ID` = `meta_record_key`.`post_id`
-		
-		WHERE 
-			(`meta_record_key`.`meta_key` = '".$db->getEscaped($recordKey)."' and `meta_record_key`.`meta_value` = '".$db->getEscaped($recordId)."')
+		INNER JOIN `#__postmeta` AS `meta_language` ON `meta_language`.`post_id` = `meta_record_key`.`post_id`
+		INNER JOIN `#__posts` AS `posts` ON `posts`.`ID` = `meta_record_key`.`post_id`
+		WHERE
+			`meta_record_key`.`meta_key` = '".$db->getEscaped($recordKey)."'
 			AND
 			(`meta_language`.`meta_key` = 'language_tag' and `meta_language`.`meta_value` = '".$db->getEscaped($languageTag)."')
 			AND
 			(`posts`.`post_type` = '".$db->getEscaped($postType)."')
-			
+		ORDER BY `meta_record_key`.`post_id`
 		";
 		$db->setQuery($query);
-		return $db->loadResult();
 
+		$map = array();
+
+		foreach ((array) $db->loadAssocList() as $row) {
+			if (!isset($map[(string) $row['meta_value']])) {
+				$map[(string) $row['meta_value']] = (string) $row['post_id'];
+			}
+		}
+
+		self::$postIdMaps[$mapKey] = $map;
+
+		return $map;
+
+	}
+
+	/**
+	 * Forgets the posts read by getPostIdMap() - on WordPress's save_post and deleted_post.
+	 *
+	 * @return void
+	 */
+	static function forgetPostIds() {
+		self::$postIdMaps = array();
 	}
 
 }

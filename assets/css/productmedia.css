@@ -194,9 +194,42 @@
 	font-weight: 600;
 }
 
+/* The note under the play button: outside the button (it holds the privacy policy link), laid over the
+ * button's dark foot, so the label sits above it */
+.cb-content .cb-gallery-embed {
+	position: relative;
+}
+
+.cb-content .cb-gallery-embed .cb-gallery-play-text {
+	padding-bottom: calc(var(--cb-gap-md) + 2.6em);
+}
+
 .cb-content .cb-gallery-play-note {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	margin: 0;
+	padding: 0 var(--cb-gap-lg) var(--cb-gap-md);
+	color: rgb(255 255 255 / .85);
 	font-size: var(--cb-text-xs);
-	opacity: .85;
+	line-height: 1.3;
+	pointer-events: none;
+}
+
+.cb-content .cb-gallery-play-note[hidden] {
+	display: none;
+}
+
+.cb-content .cb-gallery-play-policy {
+	color: #fff;
+	text-decoration: underline;
+	pointer-events: auto;
+}
+
+.cb-content .cb-gallery-play-policy:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
 }
 
 /* Previous / next / enlarge: round buttons on the paper colour, over the picture */

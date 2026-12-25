@@ -307,4 +307,24 @@ abstract class ConfigboxCondition {
 		return $conditionData;
 	}
 
+	/**
+	 * What the runtime API's explainQuestion (and through it the AI assistant) says about the condition,
+	 * beyond its operator, value and verdict. Return any of:
+	 *
+	 *   question => array('id' =>, 'title' =>)  the question a customer would change - only a condition that
+	 *                                           names one is listed under `blockedBy`
+	 *   field, valueLabel, currentValue, currentValueLabel
+	 *
+	 * so that title, operator text and valueLabel read as one sentence: "Pick-up" "is or above" "14 days
+	 * after Delivery". Keys of your own are passed on as they are.
+	 *
+	 * @param array $conditionData
+	 * @param string[] $selections
+	 * @return array Empty: nothing to add
+	 * @see ConfigboxConfiguratorApiHelper::projectCondition()
+	 */
+	function getExplanation($conditionData, $selections) {
+		return array();
+	}
+
 }

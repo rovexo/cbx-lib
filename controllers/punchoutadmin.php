@@ -68,12 +68,12 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 	protected function mayAct() {
 
 		if (ConfigboxCommerce2ManagerScope::isRestricted()) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You are not permitted to do this.'), 'error');
 			return false;
 		}
 
 		if (!ConfigboxFormTokenHelper::requestHasValidToken()) {
-			KenedoPlatform::p()->sendSystemMessage(ConfigboxFormTokenHelper::getRefusalMessage());
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxFormTokenHelper::getRefusalMessage(), 'error');
 			return false;
 		}
 
@@ -111,7 +111,7 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 				KenedoPlatform::p()->sendSystemMessage(KText::_('PUNCHOUT_ADMIN_NETWORK_SAVED', 'The network account is saved.'), 'notice');
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($this->describe($e));
+				KenedoPlatform::p()->sendSystemMessage($this->describe($e), 'error');
 			}
 		}
 
@@ -138,7 +138,7 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 				KenedoPlatform::p()->sendSystemMessage(KText::_('PUNCHOUT_ADMIN_ACCOUNT_SAVED', 'The PunchOut settings are saved.'), 'notice');
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($this->describe($e));
+				KenedoPlatform::p()->sendSystemMessage($this->describe($e), 'error');
 			}
 		}
 
@@ -164,10 +164,10 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 				);
 				$accountId = (int) $account['id'];
 				$this->parkSecret('created', $account);
-				KLog::log('Back-office user '.(int) KenedoPlatform::p()->getUserId().' set up PunchOut account '.$accountId.' ('.$account['protocol'].', '.$account['identity'].').', 'info');
+				KLog::log('Back-office user '.ConfigboxBackOfficeAccounts::getCurrentUserId().' set up PunchOut account '.$accountId.' ('.$account['protocol'].', '.$account['identity'].').', 'info');
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($this->describe($e));
+				KenedoPlatform::p()->sendSystemMessage($this->describe($e), 'error');
 			}
 		}
 
@@ -181,10 +181,10 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 			try {
 				$account = ConfigboxPunchoutHelper::endAccount(KRequest::getInt('account_id'));
 				KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('PUNCHOUT_ADMIN_REVOKED', 'The PunchOut account %s is turned off. The purchasing system cannot sign in with it any more.'), $account['identity']), 'notice');
-				KLog::log('Back-office user '.(int) KenedoPlatform::p()->getUserId().' turned off PunchOut account '.(int) $account['id'].'.', 'info');
+				KLog::log('Back-office user '.ConfigboxBackOfficeAccounts::getCurrentUserId().' turned off PunchOut account '.(int) $account['id'].'.', 'info');
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($this->describe($e));
+				KenedoPlatform::p()->sendSystemMessage($this->describe($e), 'error');
 			}
 		}
 
@@ -202,10 +202,10 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 				$renewed = ConfigboxPunchoutHelper::renewSecret($accountId, KRequest::getInt('overlap', 0));
 				$this->parkSecret('renewed', $renewed);
 				$shown = true;
-				KLog::log('Back-office user '.(int) KenedoPlatform::p()->getUserId().' gave PunchOut account '.$accountId.' a new secret.', 'info');
+				KLog::log('Back-office user '.ConfigboxBackOfficeAccounts::getCurrentUserId().' gave PunchOut account '.$accountId.' a new secret.', 'info');
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($this->describe($e));
+				KenedoPlatform::p()->sendSystemMessage($this->describe($e), 'error');
 			}
 		}
 
@@ -255,7 +255,7 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 					: sprintf(KText::_('PUNCHOUT_ADMIN_TEST_FAILED', 'The test document was not taken: %s'), trim((isset($document['http_status']) ? $document['http_status'] : '').' '.(isset($document['response_excerpt']) ? $document['response_excerpt'] : ''))), $sent ? 'notice' : 'error');
 			}
 			catch (Exception $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			}
 		}
 
@@ -274,7 +274,7 @@ class ConfigboxControllerPunchoutadmin extends KenedoController {
 					: KText::_('PUNCHOUT_ADMIN_RETRY_FAILED', 'The document was not taken; it is tried again later.'), $sent ? 'notice' : 'error');
 			}
 			catch (Exception $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			}
 		}
 

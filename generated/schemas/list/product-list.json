@@ -1,0 +1,65 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/product-list.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a product-list list (GET /v1/product-list) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "layoutname": {
+            "default": "default",
+            "description": "Template — If you created special templates for product overviews you can choose it here.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(100) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "pseudojoin"
+        },
+        "ordering": {
+            "description": "Ordering — The list's place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "title": {
+            "description": "Title — The product list's name, shown as the heading of its storefront page.",
+            "type": "string",
+            "x-configbox-langtype": 20,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        }
+    },
+    "required": [
+        "id",
+        "layoutname",
+        "ordering",
+        "published",
+        "title"
+    ],
+    "title": "product-list list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-list",
+        "primaryKey": "id"
+    }
+}

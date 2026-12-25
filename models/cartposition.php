@@ -122,38 +122,7 @@ class ConfigboxModelCartPosition extends KenedoModel {
 	 */
 	function createPosition($cartId, $productId, $void = NULL, $selections = array()) {
 
-		if (!$cartId) {
-			throw new Exception('Could not create position, no cart id was passed');
-		}
-
-		if (!$productId) {
-			throw new Exception('Could not create position, no product id was passed');
-		}
-
-		$db = KenedoPlatform::getDb();
-
-		// Insert the position
-		try {
-			$time = KenedoTimeHelper::getFormattedOnly('NOW','datetime');
-			$query = "
-			INSERT INTO `#__configbox_cart_positions` 
-			SET 
-			    `cart_id` = ".intval($cartId).", 
-			    `prod_id` = ".intval($productId).", 
-			    `created` = '".$db->getEscaped($time)."',
-			    `finished` = 0";
-			$db->setQuery($query);
-			$db->query();
-		}
-		catch (Exception $e) {
-			throw new Exception('Could not create cart position row. Error was '.$e->getMessage());
-		}
-
-		$positionId = $db->insertid();
-
-		KLog::log('Created position with cart id "'.$cartId.'" and product id "'.$productId.'". Insert id was "'.$positionId.'".');
-		$this->setId($positionId);
-
+		$positionId = $this->createEmptyPosition($cartId, $productId);
 
 		// Init the selections
 
@@ -203,6 +172,52 @@ class ConfigboxModelCartPosition extends KenedoModel {
 		foreach ($autoSelects as $questionId => $autoSelect) {
 			$configuration->setSelection($questionId, $autoSelect->selection);
 		}
+
+		return $positionId;
+
+	}
+
+	/**
+	 * A new position without any selection, not even the starting answers. It becomes the current one.
+	 *
+	 * @param int $cartId CB cart ID
+	 * @param int $productId CB product ID
+	 * @return int The new cart position ID
+	 * @throws Exception
+	 */
+	public function createEmptyPosition($cartId, $productId) {
+
+		if (!$cartId) {
+			throw new Exception('Could not create position, no cart id was passed');
+		}
+
+		if (!$productId) {
+			throw new Exception('Could not create position, no product id was passed');
+		}
+
+		$db = KenedoPlatform::getDb();
+
+		// Insert the position
+		try {
+			$time = KenedoTimeHelper::getFormattedOnly('NOW','datetime');
+			$query = "
+			INSERT INTO `#__configbox_cart_positions` 
+			SET 
+			    `cart_id` = ".intval($cartId).", 
+			    `prod_id` = ".intval($productId).", 
+			    `created` = '".$db->getEscaped($time)."',
+			    `finished` = 0";
+			$db->setQuery($query);
+			$db->query();
+		}
+		catch (Exception $e) {
+			throw new Exception('Could not create cart position row. Error was '.$e->getMessage());
+		}
+
+		$positionId = $db->insertid();
+
+		KLog::log('Created position with cart id "'.$cartId.'" and product id "'.$productId.'". Insert id was "'.$positionId.'".');
+		$this->setId($positionId);
 
 		return $positionId;
 
@@ -737,7 +752,7 @@ class ConfigboxModelCartPosition extends KenedoModel {
 		$values = array();
 		foreach ($questionIds as $questionId) {
 			$question = ConfigboxQuestion::getQuestion($questionId);
-			if (!$question->calcmodel_id_min_val && !$question->calcmodel_id_max_val) {
+			if ($question->hasCalculatedLimits() == false) {
 				unset($question);
 				continue;
 			}
@@ -1235,6 +1250,9 @@ class ConfigboxModelCartPosition extends KenedoModel {
 
 	function removePosition($positionId) {
 
+		// Before anything is gone: what the line was can still be read
+		KenedoObserver::triggerEvent('onConfigboxBeforeCartPositionRemoved', array((int) $positionId));
+
 		// Discard the configuration: each question releases what its selection owns (the upload type
 		// its file), then the selections go from the session and the DB table
 		$configuration = ConfigboxConfiguration::getInstance($positionId);
@@ -1307,6 +1325,13 @@ class ConfigboxModelCartPosition extends KenedoModel {
 	function editPosition($positionId, $array) {
 
 		$db = KenedoPlatform::getDb();
+
+		// Finished is what puts a configuration into a cart, a quote or an order
+		if (!empty($array['finished'])) {
+			$db->setQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = ".intval($positionId));
+			ConfigboxDraftVisibility::assertReleased((int) $db->loadResult());
+		}
+
 		$set = array();
 		foreach ($array as $field=>$value) {
 			$set[] = "`".$field."` = '".$db->getEscaped($value)."'";
@@ -1322,9 +1347,18 @@ class ConfigboxModelCartPosition extends KenedoModel {
 			throw new Exception('Could not edit cart position data. See log files');
 		}
 
+		// In the cart: the conversation about this line got that far, whoever pressed the button
+		if (!empty($array['finished'])) {
+			ConfigboxChatOutcomeHelper::noteInCart((int) $positionId);
+		}
+
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 		$cartModel->forgetMemoizedData();
 		$this->forgetMemoizedData();
+
+		if (!empty($array['finished'])) {
+			KenedoObserver::triggerEvent('onConfigboxCartPositionFinished', array((int) $positionId));
+		}
 
 		return true;
 

@@ -27,11 +27,11 @@ defined('CB_VALID_ENTRY') or die();
  * receives is generated/schemas/read/page.json.
  *
  * @property string  $css_classes                                           CSS classes — Space-separated classes added to the page's wrapper element in the storefront. Presentation only. [varchar(255) NOT NULL]
- * @property string  $description                                           Intro content — Rich text rendered above the page's questions. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $description                                           Intro content — Rich text rendered above the page's questions. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $description_de_DE                                     derived; de-DE text of `description`
  * @property string  $description_en_US                                     derived; en-US text of `description`
  * @property int     $id                                                    ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
- * @property string  $label                                                 URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress]
+ * @property ?string $label                                                 URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress]
  * @property string  $label_de_DE                                           derived; de-DE text of `label`
  * @property string  $label_en_US                                           derived; en-US text of `label`
  * @property ?string $layoutname                                            Template — If you have custom templates for configurator pages set you can choose one here to display the page in a custom design. [varchar(100) NULL]

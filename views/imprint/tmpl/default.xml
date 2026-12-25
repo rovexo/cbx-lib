@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+	<layout title="Imprint Page">
+		<message><![CDATA[The store's imprint (legal notice), as written under Store information or in the setup assistant's legal texts. Optional: most sites have their imprint in their own content. While it is empty, the page answers "not found".]]></message>
+	</layout>
+</metadata>

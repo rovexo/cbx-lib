@@ -204,6 +204,30 @@ class KenedoPropertyCalculationbody extends KenedoProperty {
 	}
 
 	/**
+	 * The body this save is to write, or NULL for "leave it as it is".
+	 *
+	 * `{"formula": null}` is what appendDataForGetRecord() reads for an empty stored formula - one saved from
+	 * the editor with nothing on its canvas. An update seeds the request with the stored record's fields that
+	 * were not sent (KenedoController::seedRequestFromExistingRecord()), and the admin form never posts
+	 * `body` - so without this, the next save from the formula editor sent that empty body back and was
+	 * refused with "A formula needs at least one term", and the terms on the canvas were lost.
+	 *
+	 * @param object $data
+	 * @return array|string|null
+	 */
+	protected function getBodyToWrite($data) {
+
+		$body = isset($data->{$this->propertyName}) ? $data->{$this->propertyName} : NULL;
+
+		if (is_array($body) && count($body) === 1 && isset($data->type) && array_key_exists((string) $data->type, $body) && $body[(string) $data->type] === NULL) {
+			return NULL;
+		}
+
+		return $body;
+
+	}
+
+	/**
 	 * Every check of the body, before anything is stored - so a create with a bad body never makes
 	 * the calculation.
 	 *
@@ -213,7 +237,7 @@ class KenedoPropertyCalculationbody extends KenedoProperty {
 	 */
 	function check($data) {
 
-		$body = isset($data->{$this->propertyName}) ? $data->{$this->propertyName} : NULL;
+		$body = $this->getBodyToWrite($data);
 
 		if ($body === NULL) {
 			return true;
@@ -247,7 +271,7 @@ class KenedoPropertyCalculationbody extends KenedoProperty {
 	 */
 	function store(&$data) {
 
-		$body = isset($data->{$this->propertyName}) ? $data->{$this->propertyName} : NULL;
+		$body = $this->getBodyToWrite($data);
 		unset($data->{$this->propertyName});
 
 		if ($body === NULL) {

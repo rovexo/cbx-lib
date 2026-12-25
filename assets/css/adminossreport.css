@@ -1,0 +1,244 @@
+/*
+ * VAT reports (views/adminossreport). Scoped under .cb-content; colours from the --cb-* tokens so the dark scheme
+ * and a store's custom.css apply.
+ */
+
+.cb-content .cb-ossreport-intro {
+	max-width: 60rem;
+}
+
+/* Each part is a Bootstrap card (.cb-ossreport-card) */
+.cb-content .cb-ossreport-card {
+	margin: 1rem 0 1.5rem;
+	max-width: 60rem;
+}
+
+.cb-content .cb-ossreport-heading {
+	font-size: 1.25rem;
+	margin-bottom: 0.75rem;
+}
+
+.cb-content .cb-ossreport-subheading {
+	font-size: 1.05rem;
+	margin: 0 0 0.5rem;
+}
+
+.cb-content .cb-ossreport-threshold-warning {
+	border-color: var(--bs-warning-border-subtle);
+}
+
+.cb-content .cb-ossreport-threshold-danger {
+	border-color: var(--bs-danger-border-subtle);
+}
+
+/* The threshold bar: a <progress> drawn like Bootstrap's .progress, as on the dashboard tile */
+.cb-content .cb-ossreport-threshold {
+	--cb-ossreport-bar: var(--bs-primary);
+}
+
+.cb-content .cb-ossreport-threshold-warning {
+	--cb-ossreport-bar: var(--bs-warning);
+}
+
+.cb-content .cb-ossreport-threshold-danger {
+	--cb-ossreport-bar: var(--bs-danger);
+}
+
+.cb-content .cb-ossreport-progress {
+	display: block;
+	width: 100%;
+	height: 0.5rem;
+	margin: 0.5rem 0;
+	border: 0;
+	border-radius: 999px;
+	overflow: hidden;
+	appearance: none;
+	background: var(--bs-secondary-bg);
+}
+
+.cb-content .cb-ossreport-progress::-webkit-progress-bar {
+	background: var(--bs-secondary-bg);
+}
+
+.cb-content .cb-ossreport-progress::-webkit-progress-value {
+	background: var(--cb-ossreport-bar);
+	border-radius: 999px;
+}
+
+.cb-content .cb-ossreport-progress::-moz-progress-bar {
+	background: var(--cb-ossreport-bar);
+	border-radius: 999px;
+}
+
+.cb-content .cb-ossreport-total-row th,
+.cb-content .cb-ossreport-total-row td {
+	font-weight: 600;
+	border-bottom: 0;
+}
+
+.cb-content .cb-ossreport-rate-list {
+	list-style: none;
+	padding-left: 1rem;
+}
+
+.cb-content .cb-ossreport-rate-list li + li {
+	margin-top: 0.25rem;
+}
+
+.cb-content .cb-ossreport-scope {
+	margin: 0;
+}
+
+.cb-content .cb-ossreport-threshold-message {
+	margin: 0.5rem 0 0;
+}
+
+.cb-content .cb-ossreport-threshold-danger .cb-ossreport-threshold-message {
+	color: var(--bs-danger-text-emphasis);
+}
+
+.cb-content .cb-ossreport-period,
+.cb-content .cb-ossreport-manual {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+
+.cb-content .cb-ossreport-period .form-select {
+	width: auto;
+}
+
+.cb-content .cb-ossreport-period label {
+	margin: 0;
+}
+
+.cb-content .cb-ossreport-num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.cb-content .cb-ossreport-total {
+	font-weight: 600;
+}
+
+.cb-content .cb-ossreport-rate-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem 1.5rem;
+}
+
+.cb-content .cb-ossreport-manual {
+	margin: 0;
+}
+
+.cb-content .cb-ossreport-currency {
+	width: 5rem;
+	text-transform: uppercase;
+}
+
+.cb-content .cb-ossreport-rate-date {
+	width: 10rem;
+}
+
+.cb-content .cb-ossreport-rate {
+	width: 7rem;
+}
+
+/* The busy state while the ECB's rates are read: both labels ship from the server, the module toggles the class */
+.cb-content .cb-ossreport-fetch-busy {
+	display: none;
+}
+
+.cb-content .cb-ossreport-running .cb-ossreport-fetch-idle {
+	display: none;
+}
+
+.cb-content .cb-ossreport-running .cb-ossreport-fetch-busy {
+	display: inline;
+}
+
+/* The downloads of the return, one button per file format in the period row (parts ossexport, ossexportnotes) */
+.cb-content .cb-ossreport-exports {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: var(--cb-space-2, 0.5rem);
+	margin-left: auto;
+}
+
+.cb-content .cb-ossreport-export-busy {
+	display: none;
+}
+
+.cb-content .cb-ossreport-running .cb-ossreport-export-idle {
+	display: none;
+}
+
+.cb-content .cb-ossreport-running .cb-ossreport-export-busy {
+	display: inline;
+}
+
+.cb-content .cb-ossreport-export-description,
+.cb-content .cb-ossreport-export-status {
+	margin: 0 0 var(--cb-space-2, 0.5rem) 0;
+}
+
+/* What a row of the return was in another currency, and the refunds of earlier quarters as negative rows (part oss) */
+.cb-content .cb-ossreport-converted {
+	font-size: 0.875em;
+	white-space: nowrap;
+}
+
+.cb-content .cb-ossreport-refund-row td {
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cb-ossreport-refund-row td:last-child {
+	font-size: 0.875em;
+}
+
+/* The EC Sales List: a row counted although its VAT ID was not confirmed (part ecsaleslist, ecsl_unconfirmed=1) */
+.cb-content .cb-ossreport-unconfirmed-row .badge {
+	margin-left: 0.25rem;
+}
+
+/* A provisional return (part ossprovisional, ossexportconfirm): the ECB rate of the quarter's last day is not published
+   yet - the notice, the badges beside the heading, the converted rows and the total, the confirmation of a download */
+.cb-content .cb-ossreport-heading .cb-ossreport-provisional-badge {
+	margin-left: var(--cb-space-2, 0.5rem);
+	font-size: calc(0.75 * var(--cbx-rem, 1rem));
+	vertical-align: middle;
+}
+
+.cb-content .cb-ossreport-provisional p,
+.cb-content .cb-ossreport-export-confirm p {
+	margin: 0 0 var(--cb-space-2, 0.5rem) 0;
+}
+
+.cb-content .cb-ossreport-provisional p:last-child {
+	margin-bottom: 0;
+}
+
+.cb-content .cb-ossreport-provisional-row td:first-child {
+	box-shadow: inset 3px 0 0 var(--bs-warning);
+}
+
+.cb-content .cb-ossreport-converted .cb-ossreport-provisional-badge,
+.cb-content .cb-ossreport-total-row .cb-ossreport-provisional-badge {
+	margin-left: 0.25rem;
+	font-weight: 600;
+}
+
+.cb-content .cb-ossreport-export-confirm {
+	margin-top: var(--cb-space-2, 0.5rem);
+}
+
+.cb-content .cb-ossreport-export-confirm .btn + .btn {
+	margin-left: var(--cb-space-2, 0.5rem);
+}
+
+.cb-content .cb-ossreport-export-button.cb-ossreport-pending {
+	border-color: var(--bs-warning);
+}

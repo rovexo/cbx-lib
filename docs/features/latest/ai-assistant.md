@@ -8,7 +8,7 @@ description: "What's new in the configurator chat advisor — it acts through th
 
 > **Licence:** part of the add-on **AI agents, procurement and API** - not in the base licence. It can be tried free for 4 weeks.
 
-**An advisor on the configurator and the cart, running on the AI provider you choose — and, behind it,
+**An advisor from the first question to the checkout and the quote request, running on the AI provider you choose — and, behind it,
 the record of everything it did and everything it could not.** It is the largest single addition of this period, and it is
 deliberately not a chatbot bolted onto a product page: it is a second client of the API the page itself
 runs on, which is what makes it safe and what makes it useful.
@@ -29,6 +29,9 @@ left.
 **Key benefits:**
 - Visitors get answers and the configuration done for them — the assistant makes the selections,
   explains what is unavailable and adds the result to the cart.
+- It goes with them to the end: in the checkout and on the quote request it fills in the details, the addresses and the
+  payment method from what the visitor writes, says what is missing, and sends a quote request after a yes. Accepting the
+  terms and placing the order stay with the visitor.
 - A second assistant on product lists finds the right product among many and hands the visitor over.
 - It can never do anything the visitor could not do themselves, and never reveals prices a customer
   group may not see.
@@ -48,11 +51,14 @@ left.
   → [AI providers](../../technical/com_configbox_ai_providers.md)
 - **One state, two clients**: the assistant's tools are the same tasks the page's own JavaScript
   calls, in the visitor's own session. → [The concept](../../technical/com_configbox_chat_advisor.md#1-the-concept--one-state-two-clients)
-- **Every conversation is journaled**: each turn, each tool call, each attempted selection with its
-  outcome, with a retention setting.
+- **Conversations are journaled**: each turn, each tool call, each attempted selection with its
+  outcome, with a retention setting. What is said in the checkout and on the quote request is not kept.
+- **What the checkout form holds stays in the shop**: the AI provider gets what the visitor writes in the chat, and of the
+  form only which fields are filled, empty or wrong; saved addresses by name and city.
+  → [What reaches the AI provider](../../technical/com_configbox_chat_advisor.md#14-the-checkout-and-the-quote-request-checkout-quoterequest)
 - **Price hiding is enforced in the data**, not just in the prompt: a group that may not see prices
   gets no price fields at all. → [Where prices come from](../../admin-guide/pricing/where-prices-come-from.md)
-- **Three separate permissions** (may add to cart, may drive the page, may change the cart) and a
+- **Four separate permissions** (may add to cart, may drive the page, may change the cart, may help in the checkout) and a
   per-session rate limit.
 
 **What sets it apart:**
@@ -62,14 +68,17 @@ left.
 - Your product knowledge (manuals, technical data) can be plugged in, and the same knowledge reaches
   your customers' own AI assistants.
 
-**Platforms:** Joomla: built and tested · WordPress: ships (shared application), not separately
-verified · Magento 2: ships on the configurator page, not separately verified.
+**Platforms:** Joomla: built and tested · WordPress: ships (shared application); the checkout and the quote request are
+tested there · Magento 2: ships on the configurator page; the checkout is Magento's own, so the assistant is not in it,
+and its help on CBX's quote request page is not separately verified.
 
 **Visuals:**
-- [A conversation in the journal: signals and the full timeline](../../admin-guide/ai-assistant/img/conversation.jpeg) — dark version too
-- [The conversation journal](../../admin-guide/ai-assistant/img/journal.jpeg) — dark version too
-- [Recommendations, grouped with their evidence](../../admin-guide/ai-assistant/img/recommendations.jpeg) — dark version too
-- [The assistant's settings](../../admin-guide/settings/img/settings-ai-assistant.jpeg)
+- [One conversation: what was said, chosen and refused](../../admin-guide/ai-assistant/img/conversation.webp) — dark version too
+- [The conversations](../../admin-guide/ai-assistant/img/journal.webp) — dark version too
+- [A conversation that became a quote and an order](../../admin-guide/ai-assistant/img/conversation-order.webp) — dark version too
+- [One recommendation](../../admin-guide/ai-assistant/img/recommendation-detail.webp) — dark version too
+- [Recommendations, in the order to do them](../../admin-guide/ai-assistant/img/recommendations.webp) — dark version too
+- [The assistant's settings](../../admin-guide/settings/img/settings-ai-assistant.webp)
 
 ---
 
@@ -90,6 +99,22 @@ non-configurable product straight into the cart. It has its own switch, because 
 store has nothing to advise on and a store with thin catalog copy would rather not have an assistant
 improvising about it; everything else (key, model, persona, house rules, rate limit, journal) is
 shared with the configurator advisor.
+
+### In the checkout and on the quote request
+
+From the cart the assistant opens the checkout or the quote request, and stays. The visitor writes *"to our office in Graz,
+Mrs Huber, by invoice"*, and it fills in the form with the page's own controls:
+
+- private or company, contact details, the delivery and billing address (new or saved), the payment method, the reference and
+  the note. It asks for what is missing and does not make anything up: a value the visitor did not write is refused.
+- **A quote request** it sends itself, after the visitor said yes in a message of their own.
+- **An order** it only prepares. The box that accepts the terms and the order button are the visitor's; the assistant has no
+  tool for them. Nor for signing in and passwords.
+
+It has its own permission, on by default, and works in the Commerce checkout, not in the classic one.
+
+- [How it works, and what reaches the AI provider](../../technical/com_configbox_chat_advisor.md#14-the-checkout-and-the-quote-request-checkout-quoterequest)
+- [Change it for your store](../../customization/storefront/checkout-and-quotes.md#the-assistant-on-these-pages)
 
 While the store runs its [dealer locator](sales-partners.md#send-buyers-to-the-partner-near-them-the-dealer-locator),
 every assistant also finds the sales partners near the visitor - "is there a dealer near Linz?" -
@@ -158,7 +183,12 @@ Three layers sit over that:
   reports because a frozen duplicate of a self-maintaining list only invites reading a stale copy. New
   evidence against a *completed* recommendation opens it again, marked **Came back**: the fix did not
   hold.
-- **A workflow for people ** — each group's people as user accounts, optionally one
+- **A screen that says what to do first** — the open recommendations in order: waiting for your review, do
+  first, worth doing, can wait. Each has a page of its own with what to do, the visitors' words, who has it
+  and what happened so far. Changes save in place with their messages next to the field, and several can be
+  handed to the assistant or dismissed at once. Your own AI agent can deal with all of them over
+  [MCP](mcp-server.md).
+- **A workflow for people** — each group's people as user accounts, optionally one
   supervisor who hands items out with a deadline, a notes thread and a history per item, daily
   reminders, a dashboard panel, recommendations written by people next to the analysis' ones, and a
   review before the vendor's ones leave the store.
@@ -170,9 +200,15 @@ Three layers sit over that:
   [review what goes to the vendor](../../admin-guide/ai-assistant/review-what-goes-to-the-software-vendor.md)
 - [The recommendation workflow](../../technical/com_configbox_recommendation_workflow.md)
 
-## The journal
+## The conversations
 
-Every conversation, every turn, and every event inside a turn: the model's stated reasoning, each tool
+The store sees how far each conversation got: asked, configured, in the cart, on to checkout or quote, with a link to the quote or
+the order that came out of it. Its page reads like the conversation, and tells what the visitor chose from what the assistant chose.
+
+Behind it lies the full record:
+
+Every conversation up to the cart, every turn, and every event inside a turn (what is said in the checkout and on the quote
+request is not recorded): the model's stated reasoning, each tool
 call with its payload and outcome, each attempted selection with its previous value and whether it was
 accepted, each page action **with the reason the model gave**, each refused confirmation, each error.
 One card per action — a tool call and what it meant are two rows by design, and the timeline pairs them
@@ -182,7 +218,7 @@ It is gated **stricter than the admin area** — it shows visitors' words verbat
 retention setting.
 
 - [The journal's tables and event taxonomy](../../technical/com_configbox_chat_advisor.md#8-the-journal)
-- [Admin Guide: read the conversation journal](../../admin-guide/ai-assistant/read-the-conversation-journal.md)
+- [Admin Guide: read the conversations](../../admin-guide/ai-assistant/read-the-conversation-journal.md)
 
 ## Getting the findings to the people who can act
 
@@ -197,8 +233,8 @@ email, recorded with its exact text, flipping the covered items to *sent*.
 
 Settings live in the store settings' **AI Configurator Assistant** group: **two enable switches** —
 one for the configurator advisor, one for the product finder on list and product pages — the corner its button floats in, API key, chat model,
-analysis model, persona, greeting, house rules, three separate permissions (may add to cart, may drive
-the page, may change the cart), a per-session rate limit, journal switches and retention. The API key
+analysis model, persona, greeting, house rules, four separate permissions (may add to cart, may drive
+the page, may change the cart, may help in the checkout), a per-session rate limit, journal switches and retention. The API key
 never leaves the server.
 
 The product finder's switch defaults **off**, including on installs already running the advisor: it is
@@ -217,7 +253,7 @@ rather than a setting, because who should see an assistant is a policy no settin
 `onConfigboxChatAdvisorIsAvailable($surface)` returns `false` to withhold it, and it withholds
 properly: the panel does not render, its assets do not load, and the endpoint refuses. A CSS rule
 would leave a live API in front of anyone who reads the page source. The surface it receives is
-`configurator`, `cart` or `productlist`, so the two assistants can be rolled out separately.
+`configurator`, `cart`, `productlist`, `checkout` or `quoterequest`, so each can be rolled out separately.
 
 - [Events & observers → AI assistant](../../customization/com_configbox_events_and_observers.md)
 

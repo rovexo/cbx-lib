@@ -138,7 +138,7 @@ to the view as the `rule` request param.
    filter and a title filter.
 5. `prepareOtherConditions()` (`:214`): enumerates the condition types
    (`ConfigboxCondition::getConditionTypeNames()`, §5.1) in a fixed order for the stock ones
-   (`Calculation`, `CustomerGroup`) and then whatever the site added, skips a type whose
+   (`Calculation`, `DateDifference`, `CustomerGroup`) and then whatever the site added, skips a type whose
    `showPanel()` is false or whose panel is empty, and keeps title (`getTypeTitle()`) and panel
    (`getConditionsPanelHtml($this)`) per type. These become the entries under "Other conditions".
 
@@ -331,6 +331,14 @@ Every condition type is a subclass of the abstract `classes/ConfigboxCondition.p
   field of the group record (`ConfigboxUserHelper::getGroupData()`), e.g. a `custom_*` group field.
   A group id is specific to an install: a rule moved to another install by product transfer keeps
   the number and shows `[deleted customer group #N]` if no such group exists there.
+- **`DateDifference`** (`...ConditionDateDifference.php`) — whole days from one date to another compared
+  with a number: `{"type":"DateDifference","fromQuestionId":42,"toQuestionId":43,"operator":">=","value":"14"}`.
+  Either side may be the string `today` (the store's time zone), not both. A question qualifies when its
+  type declares `selected` as a date, custom types included (`isDateQuestion()`). With a date missing the
+  condition is not satisfied, whatever the operator. Days are counted by calendar date, so a change of
+  the clocks does not matter. In the authoring vocabulary (entity API, MCP) it is
+  `{"daysFrom":42,"daysTo":"today","operator":">=","value":14}`. Its explanation for `explainQuestion` comes
+  from `getExplanation()`.
 - **`Negation`** (`...ConditionNegation.php`) — pseudo-type: `showPanel()=false`,
   `getEvaluationResult()` throws (it's never evaluated as a condition), added by the editor JS and
   interpreted structurally by `getConditionsCode`.

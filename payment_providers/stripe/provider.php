@@ -23,6 +23,9 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	/** Shared Payment Tokens are a preview API: the version that knows payment_method_data[shared_payment_granted_token]. */
 	const SPT_VERSION = '2026-09-30.preview';
 
+	/** What the store reads of Stripe's webhooks; the settings form tells the admin to subscribe to these */
+	const WEBHOOK_EVENTS = array('checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'payment_intent.succeeded');
+
 	public function getKey() {
 		return 'stripe';
 	}
@@ -32,7 +35,46 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	}
 
 	public function getSettingKeys() {
-		return array('secret_key', 'publishable_key', 'webhook_secret', 'input_mode', 'agent_profile');
+		return array_merge(array('secret_key', 'publishable_key', 'webhook_secret', 'input_mode', 'agent_profile'), $this->getMethodSettingKeys());
+	}
+
+	/**
+	 * Stripe's ids, and the wallets, which are no methods of their own at Stripe: Apple Pay and Google Pay pay by card. Which
+	 * of them customers see also depends on the Stripe dashboard, the country, currency and amount.
+	 */
+	public function getMethodChoices() {
+		$titles = array(
+			'card' => KText::_('COMMERCE2_PAYMENT_METHOD_CARDS', 'Credit and debit cards'), 'applepay' => 'Apple Pay', 'googlepay' => 'Google Pay', 'link' => 'Link',
+			'paypal' => 'PayPal', 'klarna' => 'Klarna', 'ideal' => 'iDEAL', 'wero' => 'Wero', 'bancontact' => 'Bancontact', 'eps' => 'EPS', 'twint' => 'TWINT', 'p24' => 'Przelewy24',
+			'blik' => 'BLIK', 'sepa_debit' => KText::_('COMMERCE2_PAYMENT_METHOD_SEPA', 'SEPA Direct Debit'), 'pay_by_bank' => 'Pay by Bank', 'revolut_pay' => 'Revolut Pay',
+			'amazon_pay' => 'Amazon Pay', 'satispay' => 'Satispay', 'bizum' => 'Bizum', 'mb_way' => 'MB WAY', 'multibanco' => 'Multibanco', 'swish' => 'Swish', 'mobilepay' => 'MobilePay',
+			'alma' => 'Alma', 'billie' => 'Billie', 'affirm' => 'Affirm', 'afterpay_clearpay' => 'Afterpay / Clearpay', 'cashapp' => 'Cash App Pay', 'us_bank_account' => 'ACH Direct Debit',
+			'alipay' => 'Alipay', 'wechat_pay' => 'WeChat Pay',
+		);
+		$choices = array();
+		foreach ($titles as $id => $title) {
+			$choices[$id] = array('title' => $title);
+		}
+		$onPage = KText::_('COMMERCE2_PAYMENT_STRIPE_WALLET_HELP', 'Needs cards to be ticked, too. On Stripe\'s own payment page it cannot be left out.');
+		$choices['applepay']['help'] = $onPage;
+		$choices['googlepay']['help'] = $onPage;
+		return $choices;
+	}
+
+	/**
+	 * The methods left out, for a PaymentIntent or a Checkout Session.
+	 *
+	 * @param object $settings
+	 * @return array Request parameters; none where everything is offered, so such a store's requests stay as they were
+	 */
+	protected function getExcludedMethodParams($settings) {
+		$params = array();
+		foreach (array_keys($this->getMethodChoices()) as $id) {
+			if (!in_array($id, array('applepay', 'googlepay', 'link'), true) && !$this->isMethodOffered($id, $settings)) {
+				$params['excluded_payment_method_types['.count($params).']'] = $id;
+			}
+		}
+		return $params;
 	}
 
 	public function getSecretSettingKeys() {
@@ -55,7 +97,17 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		// The embedded Payment Element needs Stripe.js + the publishable key; the hosted redirect needs neither.
 		return array(
 			'scripts' => array('https://js.stripe.com/v3/'),
-			'config'  => array('publishableKey' => (string) $settings->get('publishable_key', '')),
+			// Apple Pay's code for the iPhone, Google Pay and others open a window that answers the page
+			'opensWindow' => true,
+			'config'  => array(
+				'publishableKey' => (string) $settings->get('publishable_key', ''),
+				// The Payment Element's option `wallets`, only what is left out
+				'wallets'        => (object) array_filter(array(
+					'applePay'  => $this->isMethodOffered('applepay', $settings) ? '' : 'never',
+					'googlePay' => $this->isMethodOffered('googlepay', $settings) ? '' : 'never',
+					'link'      => $this->isMethodOffered('link', $settings) ? '' : 'never',
+				)),
+			),
 		);
 	}
 
@@ -101,6 +153,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			'client_reference_id' => (string) $ctx->orderId,
 			'metadata[order_id]' => (string) $ctx->orderId,
 			'metadata[payment_id]' => (string) $ctx->paymentId,
+			'metadata[payment_key]' => Commerce2PaymentService::getRequestKey($ctx->paymentId),
 			'line_items[0][quantity]' => '1',
 			'line_items[0][price_data][currency]' => strtolower($ctx->currency),
 			'line_items[0][price_data][unit_amount]' => (string) $minor,
@@ -110,6 +163,11 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		$email = !empty($ctx->billing['email']) ? $ctx->billing['email'] : $ctx->payerEmail;
 		if ($email !== '') {
 			$params['customer_email'] = $email;
+		}
+
+		$params += $this->getExcludedMethodParams($ctx->settings);
+		if (!$this->isMethodOffered('link', $ctx->settings)) {
+			$params['wallet_options[link][display]'] = 'never';
 		}
 
 		$response = self::apiPost('/checkout/sessions', $params, $secret);
@@ -139,10 +197,13 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			'automatic_payment_methods[enabled]' => 'true',
 			'metadata[order_id]' => (string) $ctx->orderId,
 			'metadata[payment_id]' => (string) $ctx->paymentId,
+			'metadata[payment_key]' => Commerce2PaymentService::getRequestKey($ctx->paymentId),
 		);
 		if (!empty($ctx->billing['email'])) {
 			$params['receipt_email'] = $ctx->billing['email'];
 		}
+
+		$params += $this->getExcludedMethodParams($ctx->settings);
 
 		$intent = self::apiPost('/payment_intents', $params, $secret);
 		if ($intent === false || empty($intent['client_secret'])) {
@@ -174,6 +235,10 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		$intent = self::apiGet('/payment_intents/'.rawurlencode($intentId), $secret);
 		if ($intent === false) {
 			return Commerce2PaymentOutcome::pending($intentId, 'could not retrieve intent');
+		}
+		if (self::isPaymentOf($intent, (int) $ctx->orderId) == false) {
+			KLog::log('Stripe: PaymentIntent '.$intentId.' was sent for order '.(int) $ctx->orderId.' but belongs to another payment.', 'error');
+			return Commerce2PaymentOutcome::failed('the intent belongs to another payment');
 		}
 
 		$status = isset($intent['status']) ? $intent['status'] : '';
@@ -288,7 +353,8 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	/**
 	 * Normalize a Stripe return/webhook into an outcome.
 	 *  - webhook: verify the Stripe-Signature over the raw body (HMAC-SHA256), then read the event. Only
-	 *    checkout.session.completed / payment_intent.succeeded with paid status settle the order.
+	 *    checkout.session.completed / .async_payment_succeeded / payment_intent.succeeded with paid status settle
+	 *    the order.
 	 *  - return: the buyer came back with ?session_id=…; we retrieve the session and settle if it's paid (a
 	 *    convenience — the webhook is authoritative and idempotent, so a double-settle is a no-op).
 	 */
@@ -297,7 +363,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		$secret = trim((string) $req->settings->get('secret_key', ''));
 
 		if ($req->source === Commerce2PaymentCallback::SOURCE_WEBHOOK) {
-			return self::handleWebhook($req, $secret);
+			return self::handleWebhook($req, $secret, $this->getKey());
 		}
 		return self::handleReturn($req, $secret);
 	}
@@ -306,15 +372,26 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	// Webhook + return
 	// ================================================================================================
 
-	protected static function handleWebhook(Commerce2PaymentCallback $req, $secret) {
+	/**
+	 * @param Commerce2PaymentCallback $req
+	 * @param string $secret
+	 * @param string $providerKey Whose webhook address was called: this provider's, or one built on it (applepay)
+	 * @return Commerce2PaymentOutcome
+	 */
+	protected static function handleWebhook(Commerce2PaymentCallback $req, $secret, $providerKey = 'stripe') {
 
 		$signingSecret = trim((string) $req->settings->get('webhook_secret', ''));
 		$signature = $req->header('Stripe-Signature', '');
 
 		// Authenticity FIRST — a webhook we can't verify never touches an order.
-		if ($signingSecret === '' || self::verifySignature($req->rawBody, $signature, $signingSecret) == false) {
-			KLog::log('Stripe webhook signature verification failed.', 'error');
-			return Commerce2PaymentOutcome::failed('signature verification failed');
+		// Refused with a 400 and the reason, so the store's admin sees in Stripe what is wrong and Stripe sends it again.
+		if ($signingSecret === '') {
+			KLog::log('Stripe webhook refused: no webhook signing secret is stored for a published Stripe provider.', 'error');
+			return self::refuseWebhook('No webhook signing secret in the store');
+		}
+		if (self::verifySignature($req->rawBody, $signature, $signingSecret) == false) {
+			KLog::log('Stripe webhook refused: the signature does not match the stored webhook signing secret.', 'error');
+			return self::refuseWebhook('Signature verification failed');
 		}
 
 		$event = json_decode($req->rawBody, true);
@@ -323,13 +400,33 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		}
 
 		$object = isset($event['data']['object']) ? $event['data']['object'] : array();
+		// Stripe sends every event of the account to each of its endpoints: another shop's payments come here too
+		if (self::isPaymentOf($object) == false) {
+			$foreign = Commerce2PaymentOutcome::pending(null, 'not a payment of this store');
+			$foreign->ackBody = 'ignored: not a payment of this store';
+			return $foreign;
+		}
+
+		// A payment of another method on the same Stripe account (Apple Pay): its own webhook address settles it
+		if ((string) ($object['metadata']['provider'] ?? 'stripe') !== $providerKey) {
+			$foreign = Commerce2PaymentOutcome::pending(null, 'a payment of another payment method');
+			$foreign->ackBody = 'ignored: a payment of another payment method';
+			return $foreign;
+		}
+
 		$orderId = self::orderIdFromObject($object);
 		if ($orderId) {
 			$req->orderId = $orderId; // hand the resolved order id back to the controller
 		}
 
 		$type = $event['type'];
-		if ($type === 'checkout.session.completed') {
+		// async_payment_*: a method that takes days (SEPA debit, bank transfer). The session was completed unpaid before.
+		if ($type === 'checkout.session.async_payment_failed') {
+			$outcome = Commerce2PaymentOutcome::failed('the delayed payment failed', $event);
+			$outcome->transactionId = !empty($object['payment_intent']) ? $object['payment_intent'] : ($object['id'] ?? null);
+			return $outcome;
+		}
+		if ($type === 'checkout.session.completed' || $type === 'checkout.session.async_payment_succeeded') {
 			$paid = (isset($object['payment_status']) && $object['payment_status'] === 'paid');
 			if ($paid) {
 				$txn = !empty($object['payment_intent']) ? $object['payment_intent'] : (isset($object['id']) ? $object['id'] : null);
@@ -347,6 +444,17 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		$o = Commerce2PaymentOutcome::pending(null, 'ignored event '.$type, $event);
 		$o->ackBody = 'ignored';
 		return $o;
+	}
+
+	/**
+	 * @param string $reason Shown in Stripe's dashboard as the answer of the store
+	 * @return Commerce2PaymentOutcome
+	 */
+	protected static function refuseWebhook($reason) {
+		$outcome = Commerce2PaymentOutcome::failed($reason);
+		$outcome->ackBody = $reason;
+		$outcome->ackStatus = 400;
+		return $outcome;
 	}
 
 	/**
@@ -386,6 +494,9 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			if ($intent === false) {
 				return Commerce2PaymentOutcome::pending($intentId, 'could not retrieve intent');
 			}
+			if (self::isPaymentOf($intent, (int) $req->orderId) == false) {
+				return Commerce2PaymentOutcome::pending(null, 'the intent belongs to another payment');
+			}
 			$orderId = self::orderIdFromObject($intent);
 			if ($orderId) {
 				$req->orderId = $orderId;
@@ -413,6 +524,10 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		$session = self::apiGet('/checkout/sessions/'.rawurlencode($sessionId), $secret);
 		if ($session === false) {
 			return Commerce2PaymentOutcome::pending(null, 'could not retrieve session');
+		}
+
+		if (self::isPaymentOf($session, (int) $req->orderId) == false) {
+			return Commerce2PaymentOutcome::pending(null, 'the session belongs to another payment');
 		}
 
 		$orderId = self::orderIdFromObject($session);
@@ -490,6 +605,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 			'description'          => KText::sprintf('COMMERCE2_PAYMENT_STRIPE_LINE_NAME', $ctx->orderNumber),
 			'metadata[order_id]'   => (string) $ctx->orderId,
 			'metadata[payment_id]' => (string) $ctx->paymentId,
+			'metadata[payment_key]' => Commerce2PaymentService::getRequestKey($ctx->paymentId),
 			'metadata[channel]'    => 'agent_'.$credential->protocol,
 		);
 		$version = '2023-10-16';
@@ -592,6 +708,23 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 	// Helpers
 	// ================================================================================================
 
+	/**
+	 * Whether a session or intent is a payment of this store, and of the order if one is named. Two shops on one Stripe
+	 * account (live and staging) reach the same order numbers; the payment's random key (payment_key) tells them apart.
+	 *
+	 * @param array $object  Checkout Session or PaymentIntent
+	 * @param int   $orderId 0 where the object itself names the order (webhook)
+	 * @return bool True too for a payment without the key: one started before the store sent it
+	 */
+	protected static function isPaymentOf($object, $orderId = 0) {
+		$named = self::orderIdFromObject($object);
+		if ($orderId && $named && $named !== $orderId) {
+			return false;
+		}
+		$key = (string) ($object['metadata']['payment_key'] ?? '');
+		return $key === '' || hash_equals(Commerce2PaymentService::getRequestKey((int) ($object['metadata']['payment_id'] ?? 0)), $key);
+	}
+
 	/** Extract our order id from a Stripe object's metadata / client_reference_id. */
 	protected static function orderIdFromObject($object) {
 		if (!empty($object['metadata']['order_id'])) {
@@ -680,9 +813,12 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 		return is_array($decoded) ? $decoded : false;
 	}
 
-	/** Amount → the smallest currency unit (cents), honouring zero-decimal currencies. */
+	/**
+	 * Amount → the smallest currency unit (cents), honouring zero-decimal currencies. ISK and UGX have no decimals
+	 * either, but Stripe wants them in hundredths (docs.stripe.com/currencies, special cases): 5000 ISK is 500000.
+	 */
 	protected static function toMinorUnits($amount, $currency) {
-		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','VND','VUV','XAF','XOF','XPF');
 		if (in_array(strtoupper((string) $currency), $zeroDecimal, true)) {
 			return (int) round((float) $amount);
 		}
@@ -691,7 +827,7 @@ class Commerce2ProviderStripe extends Commerce2PaymentProviderBase implements Co
 
 	/** The smallest currency unit → a decimal amount. */
 	protected static function fromMinorUnits($minor, $currency) {
-		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		$zeroDecimal = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','VND','VUV','XAF','XOF','XPF');
 		if (in_array(strtoupper((string) $currency), $zeroDecimal, true)) {
 			return (float) $minor;
 		}

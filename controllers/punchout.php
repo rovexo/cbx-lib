@@ -348,9 +348,7 @@ class ConfigboxControllerPunchout extends KenedoController {
 		$landing = $this->getLandingUrl();
 
 		if (isset($session->operation) && $session->operation !== 'create') {
-			$hostCartUrl = (ConfigboxPunchoutHelper::getHostCart() && method_exists(KenedoPlatform::p(), 'getHostCartUrl')) ? (string) KenedoPlatform::p()->getHostCartUrl() : '';
-			$route = ($hostCartUrl !== '') ? $hostCartUrl : KLink::getShareableRoute('index.php?option=com_configbox&view=cart');
-			$landing = preg_match('#^https?://#i', $route) ? $route : rtrim(KenedoPlatform::p()->getUrlBase(), '/').'/'.ltrim($route, '/');
+			$landing = $this->getCartUrl();
 		}
 
 		KenedoPlatform::p()->redirect($landing, 303);
@@ -399,6 +397,16 @@ class ConfigboxControllerPunchout extends KenedoController {
 
 		$inspect = (isset($session->operation) && $session->operation === 'inspect');
 		$operationAllowed = 'create';
+
+		// The buyer orders in their own system, so this is the checkout: a date outside its limits by now is changed first
+		$issues = $inspect ? array() : ConfigboxCheckoutIssues::getForCart((int) $cartDetails->id);
+
+		if (count($issues) !== 0) {
+			// Back to the cart, which names the product and leads to the question - as the checkout does
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxCheckoutIssues::getSentence($issues), 'error');
+			KenedoPlatform::p()->redirect($this->getCartUrl(), 303);
+			return;
+		}
 
 		try {
 
@@ -504,6 +512,15 @@ class ConfigboxControllerPunchout extends KenedoController {
 		$db->setQuery("SELECT * FROM `#__cbx_punchout_account` WHERE `id` = ".(int) $accountId);
 		$account = $db->loadObject();
 		return $account ? $account : null;
+	}
+
+	/**
+	 * @return string The address of the cart the buyer fills: the host's where it keeps the cart, else ConfigBox's.
+	 */
+	protected function getCartUrl() {
+		$hostCartUrl = (ConfigboxPunchoutHelper::getHostCart() && method_exists(KenedoPlatform::p(), 'getHostCartUrl')) ? (string) KenedoPlatform::p()->getHostCartUrl() : '';
+		$route = ($hostCartUrl !== '') ? $hostCartUrl : KLink::getShareableRoute('index.php?option=com_configbox&view=cart');
+		return preg_match('#^https?://#i', $route) ? $route : rtrim(KenedoPlatform::p()->getUrlBase(), '/').'/'.ltrim($route, '/');
 	}
 
 	/**

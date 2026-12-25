@@ -123,8 +123,9 @@ class ConfigboxCommerce2ManagerScope {
 			// bulkSetCustomerGroup: the list's bulk action, for their own partners (the `ids` are checked
 			// like any record id) and behind the switch of the conditions. The website groups
 			// (bulkChangeWebsiteGroup) are never theirs.
-			'tasks'  => array('display', 'edit', 'getRecord', 'getRecords', 'store', 'apply', 'save', 'decide', 'decideAgentRequest', 'addPerson', 'removePerson', 'summary', 'territoryOverlaps', 'addTerritory', 'regions', 'sendWelcome', 'declineChangeRequest', 'resetPersonSignIn', 'bulkSetCustomerGroup'),
-			'params' => array('partner_id' => '#__cbx_company', 'existing_partner_id' => '#__cbx_company', 'employee_id' => '#__cbx_company_user'),
+			// companyForm: the form of the company an account request asks for (ConfigboxCompanyFromRequest).
+			'tasks'  => array('display', 'edit', 'getRecord', 'getRecords', 'store', 'apply', 'save', 'decide', 'companyForm', 'decideAgentRequest', 'addPerson', 'removePerson', 'summary', 'territoryOverlaps', 'addTerritory', 'regions', 'sendWelcome', 'declineChangeRequest', 'resetPersonSignIn', 'bulkSetCustomerGroup'),
+			'params' => array('partner_id' => '#__cbx_company', 'existing_partner_id' => '#__cbx_company', 'match_partner_id' => '#__cbx_company', 'employee_id' => '#__cbx_company_user'),
 			// The person taken out of a company is one of that company's people.
 			'children' => array(
 				'person_party_id' => array('table' => '#__cbx_company_user', 'column' => 'party_id', 'parentColumn' => 'company_id', 'parentParam' => 'partner_id'),
@@ -223,7 +224,7 @@ class ConfigboxCommerce2ManagerScope {
 	 * SCREENS alone.
 	 */
 	const TASK_SWITCHES = array(
-		'companies' => array('decide' => 'requests', 'decideAgentRequest' => 'requests', 'declineChangeRequest' => 'requests', 'addTerritory' => 'territories', 'resetPersonSignIn' => 'security_reset', 'bulkSetCustomerGroup' => 'conditions'),
+		'companies' => array('decide' => 'requests', 'companyForm' => 'requests', 'decideAgentRequest' => 'requests', 'declineChangeRequest' => 'requests', 'addTerritory' => 'territories', 'resetPersonSignIn' => 'security_reset', 'bulkSetCustomerGroup' => 'conditions'),
 		'parties' => array('bulkSetCustomerGroup' => 'conditions'),
 		'quotes' => array('releasePrices' => 'release_prices', 'declineQuote' => 'release_prices', 'setLinePrices' => 'release_prices'),
 		'machineaccesses' => array('decide' => 'requests'),
@@ -387,6 +388,11 @@ class ConfigboxCommerce2ManagerScope {
 	/** @return bool Whether the current user sees only their own sales partners */
 	public static function isRestricted() {
 		return self::getState()['restricted'];
+	}
+
+	/** Forgets whose scope it is: the request goes on as somebody else. */
+	public static function forget() {
+		self::$state = null;
 	}
 
 	// ----------------------------------------------------------------------------------------------
@@ -1045,7 +1051,10 @@ class ConfigboxCommerce2ManagerScope {
 				array('id', 'ids', 'cid'),
 				array_keys(isset($screen['params']) ? $screen['params'] : array()),
 				array_keys(isset($screen['children']) ? $screen['children'] : array()),
-				isset($screen['plain']) ? $screen['plain'] : array()
+				isset($screen['plain']) ? $screen['plain'] : array(),
+				// Approving for a new company sends that company's form: its fields, a store's own ones included.
+				// What the manager may not set is ignored (ConfigboxCompanyFromRequest::readPosted()).
+				($controllerName === 'companies' && $task === 'decide') ? array_keys(ConfigboxCompanyFromRequest::getFormProperties(ConfigboxApprovals::TYPE_SALES_PARTNER)) : array()
 			);
 
 			foreach (array_keys(array_merge($_GET, $_POST)) as $parameter) {
@@ -1212,6 +1221,32 @@ class ConfigboxCommerce2ManagerScope {
 	// On a write
 	// ----------------------------------------------------------------------------------------------
 
+	/** @var bool whileAddingRequestedCompany() runs */
+	protected static $addingRequestedCompany = false;
+
+	/**
+	 * A regional sales manager adds no companies - except the one an account request they decide on asks for.
+	 * Runs $store with that one exception: the new company is theirs to look after, whatever $store was given.
+	 * Only ConfigboxCompanyFromRequest::create() uses it, after the approval checked that the request is theirs.
+	 *
+	 * @param callable $store
+	 * @return mixed What $store answers
+	 */
+	public static function whileAddingRequestedCompany($store) {
+
+		$before = self::$addingRequestedCompany;
+		self::$addingRequestedCompany = true;
+
+		try {
+			return call_user_func($store);
+		}
+		finally {
+			self::$addingRequestedCompany = $before;
+			// The new company belongs to what they see from now on.
+			self::flushCache();
+		}
+	}
+
 	/**
 	 * Refuses a restricted user a write that is not theirs, and keeps what they may not change.
 	 * KenedoModel::store() calls this first. Nothing happens for other users and other tables.
@@ -1231,6 +1266,14 @@ class ConfigboxCommerce2ManagerScope {
 		$rule = self::TABLES[$tableName];
 		$key = $model->getTableKey();
 		$id = isset($data->$key) ? (int) $data->$key : 0;
+
+		// The company of an account request they approve, and the party that stands for it on documents.
+		if (self::$addingRequestedCompany && $id === 0 && in_array($tableName, array('#__cbx_company', '#__cbx_party'), true)) {
+			if ($tableName === '#__cbx_company') {
+				$data->regional_sales_manager_id = self::getCurrentManagerId();
+			}
+			return;
+		}
 
 		if (empty($rule['write']) || ($id === 0 && empty($rule['insert']))) {
 			throw new KenedoValidationException(KText::_('COMMERCE2_MANAGER_SCOPE_NO_WRITE', 'As a regional sales manager you cannot add or change this.'));

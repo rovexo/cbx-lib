@@ -13,7 +13,7 @@ also used with Commerce. US-5.3 to US-5.5, US-6.1 to US-6.3, US-7.1 to US-7.6.
 | **Views** | `user` (layouts `default`, `login`, `register`, `editprofile`; the card `loginform`), `userorder`, `position`, `rfq`, `rfqthankyou`, `saveorder`, `terms`, `refundpolicy`, `loginrequired` |
 | **Reached from** | The host's account and sign-in links; the [cart's](cart.md#the-ways-out) **Request a quote** and **Save cart for later**; a visitor's **Checkout** or **Request a quote** where the store wants the sign-in first ([Checkout & quotes](checkout-and-quotes.md#checkout--quotes) asks to sign in first); **Add to a quote** in the [configurator](configurator.md#the-finish-buttons) for a guest (the sign-in dialog); the [payment result page](classic-checkout.md#the-payment-result-page) (**View your order**) |
 | **Leads to** | After sign-in: the page the visitor came from, else the [partner area](partner-area.md#overview), the [customer area](customer-area.md#overview) or [the classic account](#the-classic-account); the [partner application](partner-area.md#states-before-the-area), the [company request page](customer-area.md#company) or registration; from the quote request the [thank-you page](#the-classic-quote-request); back to the [cart](cart.md) |
-| **Exists when** | Sign-in: always. Account and classic quotes: Commerce off, or in evaluation with classic buttons. Not on Magento. |
+| **Exists when** | Sign-in: always. Account and classic quotes: Commerce off. Not on Magento. |
 | **Look** | The quote request, its thank-you page, Save cart, the customer form, the address page and the registration are in the storefront design (`storefront.css`, `checkout.css`, `customerform.css`, `login.css`). The sign-in card uses the tokens (`login.css`) on Bootstrap controls. The order's page (`userorder`) is in the storefront design too. The account page is older Bootstrap markup, not yet in the storefront design. |
 | **Templates** | `views/user/tmpl/`: `default` (account, + `account_address`, `account_orders`, `account_links`, `account_connections`), `login`, `loginform` (the sign-in card, page and dialog), `register`, `editprofile`; `views/userorder/tmpl/default.php` (+ `buttons`, `orderaddress`, `notfound`); `views/position/tmpl/default.php` (a line's details); `rfq`, `rfqthankyou`: `default` + `tracking_code`; `saveorder`: `default` (+ `intro`, `tracking_code`) and the dialog over the cart `dialog` (+ `dialog_form`, `intro`, `dialog_sign_in_prompt`, `dialog_saving`, `dialog_saved`, `dialog_buttons`; see [Cart](cart.md#save-cart-in-a-dialog)); `terms`, `refundpolicy`, `loginrequired`: `default` |
 | **Root element** | `div.cb-content.kenedo-view.view-<view>` (`view-user`, `view-userorder`, `view-rfq` ...); sign-in card `.cb-login` (`.cb-login--modal` in the dialog) > `.cb-login-card`, `.cb-login-title`, `.cb-login-field`, `.cb-login-submit`, `.cb-login-passkey`, `.cb-login-register`; registration `.cb-register-form`; the rest Bootstrap (`btn`, `form-control`, `form-floating`) |
@@ -42,11 +42,11 @@ The wording of this screen, text by text: [Default texts](texts/classic-quotes-a
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
-![The sign-in card: e-mail, password with Forgot your password and a show-password button, Keep me signed in, Sign in, Sign in with a passkey, and under "New here?" the link cards Become a sales partner and Open a customer account.](img/sign-in-1440.jpeg)
+![The sign-in card: e-mail, password with Forgot your password and a show-password button, Keep me signed in, Sign in, Sign in with a passkey, and under "New here?" the link cards Become a sales partner and Open a customer account.](img/sign-in-1440.webp)
 
 *The sign-in card · wide screen, 1440 px*
 
-![The sign-in card on a phone, full width.](img/sign-in-390.jpeg)
+![The sign-in card on a phone, full width.](img/sign-in-390.webp)
 
 *The sign-in card · phone, 390 px wide*
 
@@ -195,8 +195,8 @@ The customer form on these pages behaves as in the checkout: **Same as billing**
 | Direction | Screen | When |
 |---|---|---|
 | From | The website's sign-in and account links | Always; setting **Sign-in page** decides whether ConfigBox's sign-in page or the website's is used |
-| From | [Cart](cart.md#the-ways-out), **Request a quote** → quote request | `cart-exits-classic`, `cart-exits-eval`, with **Enable Quotation Request** |
-| From | [Cart](cart.md#the-ways-out), **Save cart for later** → Save Cart | `cart-exits-classic`, `cart-exits-eval`, with **Enable Save Order** |
+| From | [Cart](cart.md#the-ways-out), **Request a quote** → quote request | `cart-exits-classic`, with **Enable Quotation Request** |
+| From | [Cart](cart.md#the-ways-out), **Save cart for later** → Save Cart | `cart-exits-classic`, with **Enable Save Order** |
 | From | [Checkout & quotes](checkout-and-quotes.md#checkout--quotes) → sign-in page | Only where the store wants visitors to sign in first and JavaScript is off; then back |
 | From | [Cart](cart.md#the-ways-out), **Sign in** → sign-in dialog | A visitor; also **Checkout** and **Request a quote** where the store wants the sign-in first |
 | From | [Configurator](configurator.md#states-and-messages) → `loginrequired` | **Configurator for signed-in customers only**, a guest |
@@ -296,7 +296,7 @@ Where a coding agent looks:
 - What the screens are for: [US-5.3 to US-5.5](../../functional/com_configbox_user_stories.md#epic-5--orders-invoices--post-purchase), [US-6.1 to US-6.3](../../functional/com_configbox_user_stories.md#epic-6--request-a-quote), [US-7.1 to US-7.6](../../functional/com_configbox_user_stories.md#epic-7--account--profile); what decides the variants: [the ways out of the cart](../../functional/com_configbox_storefront_screens.md#3-the-ways-out-of-the-cart) and [signed in or not, for the configurator](../../functional/com_configbox_storefront_screens.md#15-signed-in-or-not-for-the-configurator).
 
 - Tasks: `controller=user`: `loginUser`, `logoutUser`, `store` (profile), `registerUser` (form post), `getLoginForm` (dialog), password tasks (`sendPasswordChangeVerificationCode`, `changePasswordWithCode`) and passkey / second-step tasks; `controller=rfq&task=processQuotationRequest`; `controller=saveorder&task=saveOrder`, `controller=saveorder&task=getSaveDialog` (the dialog over the cart).
-- `loginform.php` is the one sign-in card: the page (`layout=login`) and the sign-in dialog (`controller=user&task=getLoginForm`, `$this->loginInModal`) both render it. Its `data-*` attributes (`data-busy-label`, `data-msg-cancelled`, `data-text-passkey` ...) carry texts for `loginForm.js`; keep them in an override.
+- `loginform.php` is the one sign-in card: the page (`layout=login`) and the sign-in dialog (`controller=user&task=getLoginForm`, `$this->loginInModal`) both render it; the sign-in in "Your details" of the Commerce checkout has parts of its own (`commerce2guestdetails/signin*.php`, see [Checkout & quotes](checkout-and-quotes.md#the-sign-in-in-your-details)). Its `data-*` attributes (`data-busy-label`, `data-msg-cancelled`, `data-text-passkey` ...) carry texts for `loginForm.js`; keep them in an override.
 - `loginrequired` is not reached by address: the configurator page (`controller=configuratorpage`, display) and on Magento `m2configurator` render it instead of the configurator when **Configurator for signed-in customers only** is on. Classes `.loginrequired-note`, `.loginrequired-login`.
 - `rfq` and `saveorder` embed the customer form (`.wrapper-customer-form`, see the classic checkout); their buttons are `.trigger-request-quotation` and `.trigger-save-order`.
 - `tracking_code.php` in `rfq`, `rfqthankyou`, `saveorder` is a place for a conversion snippet: empty in core, meant to be overridden.

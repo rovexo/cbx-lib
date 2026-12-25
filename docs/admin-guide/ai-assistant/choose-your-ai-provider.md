@@ -65,7 +65,7 @@ while they work, which is why its list is shorter.
 
 2. **Go to Settings, section AI assistants, and open the group AI providers.**
 
-   ![The AI providers group with the OpenAI and Google Gemini key fields, each with its Check key button and data protection note](img/ai-providers-keys.jpeg)
+   ![The AI providers group with the OpenAI and Google Gemini key fields, each with its Check key button and data protection note](img/ai-providers-keys.webp)
 
 3. **Paste the key into the provider's field**, for example **OpenAI API key**.
 
@@ -106,6 +106,26 @@ The note under each key field says what the provider's terms say. As of December
 
 This summary is not legal advice. Read the provider's own terms, and let your data protection
 officer decide.
+
+**A warning under the model pickers.** When the model you pick belongs to a provider that processes data outside
+the EU and EEA (every provider above except Mistral AI), the settings say so under the picker. It does not stop
+you: it reminds you that such a transfer needs a legal basis and that your privacy policy has to name it.
+
+## What visitors are told
+
+The chat window always shows a short note above the conversation:
+
+- that the visitor is chatting with an AI assistant, not a person (the EU AI Act requires this);
+- which company processes what they write - the provider of the model you picked;
+- not to type personal data such as their address or payment details;
+- a link to your privacy policy, when you entered its address under **Settings → Data protection → Privacy policy
+  address**.
+
+If your data protection officer wants an explicit agreement, switch on **Ask visitors to agree before the first
+message** (AI Configurator Assistant settings). The note then has an **I agree** button, and nothing can be sent
+before it is clicked. The browser remembers the agreement.
+
+You can change the wording of the note through the language overrides (keys starting with `AI_NOTICE_`).
 
 ## Good to know
 

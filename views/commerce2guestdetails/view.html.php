@@ -7,7 +7,12 @@ defined('CB_VALID_ENTRY') or die();
  *
  * Not routed on its own: the checkout (views/commerce2checkout) and the quote request (views/commerce2exit) render it
  * into their forms, and so does the configurator's dialog "Add to a quote": all show the same block and a store overrides
- * it once. configbox/guestdetails checks the address before the form is sent and opens the sign-in in place.
+ * it once. configbox/guestdetails checks the address before the form is sent and switches the block to the sign-in.
+ *
+ * The sign-in stands in the same card (part 'signin', with 'signin_password', 'signin_second', 'signin_recover'), hidden
+ * until it is used. Its fields belong to forms of their own - a form cannot stand in the page's form - which the page
+ * prints after its own form: getSignInFormsHtml() (part 'signinforms'). The fields name their form with the HTML
+ * attribute form="...", so a password manager sees e-mail and password as one sign-in form from the page load.
  */
 class ConfigboxViewCommerce2Guestdetails extends KenedoView {
 
@@ -36,6 +41,23 @@ class ConfigboxViewCommerce2Guestdetails extends KenedoView {
 	/** @var string What goes to the address */
 	public $emailHint = '';
 
+	/** @var string Where the sign-in is posted (user/loginUser) */
+	public $urlLoginTask = '';
+	/** @var string The data-msg-* attributes of the sign-in form (ConfigboxFormIssuesHelper) */
+	public $loginFormAttributes = '';
+	/** @var bool Whether "Sign in with a passkey" is offered (the platform has passkeys) */
+	public $offerPasskeySignIn = false;
+	/**
+	 * @var string[] The ids of the sign-in's forms (part 'signinforms'), by what they do: signin, second (the second
+	 * step), recover_request and recover_change (a forgotten password). The fields in the card name them in form="...".
+	 */
+	public $signInFormIds = array(
+		'signin' => 'cb_guest_signin_form',
+		'second' => 'cb_guest_second_form',
+		'recover_request' => 'cb_guest_recover_request_form',
+		'recover_change' => 'cb_guest_recover_change_form',
+	);
+
 	/**
 	 * @return NULL
 	 */
@@ -53,6 +75,24 @@ class ConfigboxViewCommerce2Guestdetails extends KenedoView {
 		$this->emailHint = ($this->purpose === ConfigboxGuestAccount::PURPOSE_QUOTE)
 			? KText::_('COMMERCE2_GUEST_EMAIL_HINT_QUOTE', 'We send your quote and the access to your customer account here.')
 			: KText::_('COMMERCE2_GUEST_EMAIL_HINT_ORDER', 'We send your order confirmation and the access to your customer account here.');
+
+		// The sign-in in the card (the same task and checks as the sign-in page's, views/user prepareLoginForm())
+		$this->urlLoginTask = KLink::getRoute('index.php?option=com_configbox&controller=user&task=loginUser&output_mode=view_only', false);
+		$this->offerPasskeySignIn = ConfigboxAccountSecurity::supportsPasskeys();
+		$this->loginFormAttributes = ConfigboxFormIssuesHelper::getFormAttributes(array(
+			'required' => KText::_('LOGIN_FIELD_REQUIRED', 'Fill in this field.'),
+			'email' => KText::_('LOGIN_EMAIL_INVALID', 'That e-mail address does not look right.'),
+		));
+	}
+
+	/**
+	 * The sign-in's own forms, empty but for their hidden fields: the page prints them after its own form (a form in a
+	 * form is dropped by the browser). Call after prepareTemplateVars().
+	 *
+	 * @return string HTML (part 'signinforms')
+	 */
+	function getSignInFormsHtml() {
+		return $this->getViewOutput('signinforms');
 	}
 
 	/**

@@ -30,7 +30,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $bom_revision                               Materials list revision — Read-only. Incremented by every change to the product's rows, groups or references; frozen onto order lines.
  * @property string          $bom_status                                 Materials list status — `draft` (the list is being built and is not frozen onto orders) or `active` (every order line of this product gets its resolved materials).
  * @property string          $brand                                      Brand — Brand or manufacturer name.
- * @property string          $configuration_code_pattern                 Configuration code pattern — A pattern with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code. Empty for none. The code is carried as the `configuration_code` attribute of every resolved and frozen materials line.
+ * @property string          $configuration_code_generator               Configuration code generator — What makes the product's configuration code: `none`, `pattern` (from `configuration_code_pattern`), `automatic` (the product's SKU and the chosen answers' SKUs, joined by `csetting_automatic_separator`) or the key of a generator this store added in its customization folder. Its settings are written as fields `csetting_<generator>_<setting>`. Giving a product without a generator its first pattern sets `pattern`.
+ * @property string          $configuration_code_pattern                 Configuration code pattern — For the generator `pattern`: a text with placeholders in braces naming the product's questions by internal name - `WB-{frame}-{width}` - filled from the chosen answers' SKUs (or the typed value) into a readable configuration code.
  * @property string|null     $custom_price_text_de_DE                    de-DE text of `custom_price_text`; NULL when the request did not carry it
  * @property string|null     $custom_price_text_en_US                    en-US text of `custom_price_text`; NULL when the request did not carry it
  * @property string|null     $custom_price_text_recurring_de_DE          de-DE text of `custom_price_text_recurring`; NULL when the request did not carry it
@@ -49,6 +50,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $layoutname                                 Layout — Template override used to render this product's configurator. Empty uses the store default.
  * @property string|null     $longdescription_de_DE                      de-DE text of `longdescription`; NULL when the request did not carry it
  * @property string|null     $longdescription_en_US                      en-US text of `longdescription`; NULL when the request did not carry it
+ * @property string          $made_to_spec                               Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out.
  * @property string          $mpn                                        Manufacturer part number — The manufacturer's own part number, where it differs from the SKU.
  * @property string          $order_unit                                 Order unit — Unit of measure as a UN/ECE Recommendation 20 code (C62 = piece). Empty means piece.
  * @property array           $page_layout                                Configurator page layout — Where the product picture (`visualization`), the selections overview (`overview`) and the questions (`configurator`) go on the configurator page, per screen size: a preset by name, or `custom` with `desktop`, `tablet` and `phone`. `{"preset":"default"}` uses the store's default (settings `page_layout`). Normalised on write: the questions are always visible, each block appears once, a left column width outside 3-9 becomes 7. A block hidden at every size is not rendered. Not used on Magento. A shape the property declares - see the JSON schema.
@@ -107,19 +109,28 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string|null $taxclass_recurring_id                      Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate.
  * @property string|null     $title_de_DE                                de-DE text of `title`; NULL when the request did not carry it
  * @property string|null     $title_en_US                                en-US text of `title`; NULL when the request did not carry it
+ * @property string          $tracking_category                          Tracking category — Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds.
+ * @property string          $tracking_google_category                   Google product category — Numeric ID of the Google product taxonomy.
+ * @property string          $tracking_group_id                          Item group ID — `item_group_id` in the Google and Meta catalogues.
+ * @property string          $tracking_item_id                           Tracking ID — `item_id` in GA4, `id` in the Google and Meta catalogues, `product_id` at Pinterest. 1-50 characters `A-Z a-z 0-9 - _`, unique. Generated from the title when empty.
+ * @property string          $tracking_item_name                         Tracking name — `item_name` in GA4. Taken from the title once, then independent of it.
+ * @property string          $tracking_linkedin_id                       LinkedIn conversion ID — ID of a LinkedIn conversion rule for this product.
  * @property string          $unspsc_code                                UNSPSC code — Classification code in the UNSPSC standard, eight digits.
  * @property bool|string     $use_recurring_pricing                      Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert.
  * @property string          $visualization_base_image                   Base image — Bottom layer of a `composite` visualisation, over which the selected answers' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
- * @property string          $visualization_type                         Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`.
+ * @property string          $visualization_renderer                     Visualization renderer — For the visualization type `generated`: what makes the image of the selections. `store` takes the renderer of the settings; `endpoint` posts the selections to a web address and shows what comes back; any other value is the key of a renderer this store added in its customization folder. A renderer's settings are written as fields `vsetting_<renderer>_<setting>`, for `endpoint`: `vsetting_endpoint_url`, `vsetting_endpoint_secret`, `vsetting_endpoint_authorization` and `vsetting_endpoint_timeout`.
+ * @property string          $visualization_type                         Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections.
  * @property float|string    $was_price                                  Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total.
  * @property float|string    $was_price_recurring                        Recurring reference price — Struck-through recurring price. Display only; never enters a total.
  *
  * Not part of this object - these property types assemble no value of their own:
+ *   - configuration_code_settings (codegeneratorsettings)
  *   - materials_groups (childentries)
  *   - materials_references (childentries)
  *   - materials_rows (childentries)
  *   - partner_group_rates (childentries)
  *   - product_detail_panes (childentries)
  *   - product_media (childentries)
+ *   - visualization_settings (visualizationsettings)
  */
 class ConfigboxWriteProduct extends stdClass {}

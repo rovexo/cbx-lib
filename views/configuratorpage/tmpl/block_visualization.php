@@ -1,7 +1,7 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
- * The page layout's visualization block: the product picture, or the composite / 3D visualization.
+ * The page layout's visualization block: the product picture, or the composite visualization.
  * Rendered only when the layout shows it at some screen size (ConfigboxPageLayout::showsBlock()).
  *
  * @var $this ConfigboxViewConfiguratorpage

@@ -82,9 +82,9 @@ core's `views/salespartnermap/tmpl/default.php`. The script `configbox/salesPart
   `.cb-period-option[data-period]`,
 - for the table below: `.cb-map-table` and `.cb-map-table-rows`.
 
-On the dashboard the map is part of the card `templates/admindashboard/territories.php`, built with
-`ConfigboxViewSalesPartnerMap::$embedded = true` (no title bar, no table) and `$initialMode = 'trend'`; see
-[Back-office screens](com_configbox_back_office_screens.md#2-the-dashboards-first-cards).
+The dashboard no longer shows the map (since December 2026); its card *Who sells* links to the map's screen. Another
+screen can embed it with `ConfigboxViewSalesPartnerMap::$embedded = true` (no title bar, no table) and
+`$initialMode = 'trend'`; see [Back-office screens](com_configbox_back_office_screens.md#2-the-dashboard).
 
 ## 3. Classes and attributes for your styles and scripts
 

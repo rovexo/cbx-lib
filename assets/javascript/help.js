@@ -32,8 +32,14 @@ define(['cbj', 'configbox/server', 'kenedo'], function(cbj, server, kenedo) {
 			const stored = module.getStoredState();
 			const startOpen = (stored === 'yes');
 
+			// Restored, it is simply there: sliding in on every page load moved it across the screen each time (and a
+			// page measured meanwhile found it half outside the window). Only the admin's click slides it.
 			if (startOpen && !drawer.hasClass('cb-help-drawer-off')) {
+				drawer.addClass('cb-help-drawer-restoring');
 				module.setDrawerOpen(drawer, true, false);
+				// Reading a size applies the open state now, while the transition is off
+				void drawer.find('.cb-help-drawer-body').prop('offsetWidth');
+				drawer.removeClass('cb-help-drawer-restoring');
 			}
 
 			cbj(document).on('click', '.cb-help-drawer-toggle', function() {

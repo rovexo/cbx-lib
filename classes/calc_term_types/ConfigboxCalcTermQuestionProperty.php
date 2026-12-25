@@ -100,6 +100,14 @@ class ConfigboxCalcTermQuestionProperty extends ConfigboxCalcTerm {
 	}
 
 	/**
+	 * @inheritDoc
+	 */
+	function returnsDate($termData) {
+		$field = $this->getFieldOf($termData);
+		return ($field !== null && $field->kind === ConfigboxQuestionField::KIND_DATE);
+	}
+
+	/**
 	 * @param array $termData
 	 * @return ConfigboxQuestionField|null
 	 */

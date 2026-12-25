@@ -12,7 +12,7 @@
  * Everything is delegated from the document: the form comes and goes with the admin's navigation.
  * Names of countries and regions are written with textContent.
  */
-define([], function() {
+define(['configbox/tomselect'], function(tomselect) {
 
 	"use strict";
 
@@ -118,7 +118,7 @@ define([], function() {
 		const button = root.querySelector('.cb-add-territory');
 		button.classList.toggle('cb-busy', busy);
 		button.querySelector('.spinner-border').classList.toggle('d-none', !busy);
-		button.disabled = busy || !root.querySelector('.cb-territory-country').value;
+		button.disabled = busy || !root.querySelector('select.cb-territory-country').value;
 		root.classList.toggle('cb-territories-checking', busy);
 	};
 
@@ -182,11 +182,13 @@ define([], function() {
 	 */
 	const loadRegions = async (root) => {
 
-		const country = root.querySelector('.cb-territory-country');
-		const region = root.querySelector('.cb-territory-region');
+		const country = root.querySelector('select.cb-territory-country');
+		const region = root.querySelector('select.cb-territory-region');
 		const button = root.querySelector('.cb-add-territory');
 
 		region.replaceChildren(new Option(region.dataset.labelAll, ''));
+		// The form of a new company makes searchable lists of its selects.
+		tomselect.refresh(region);
 		button.disabled = !country.value;
 
 		if (!country.value) {
@@ -216,6 +218,7 @@ define([], function() {
 		}
 
 		region.disabled = false;
+		tomselect.refresh(region);
 	};
 
 	/**
@@ -223,8 +226,8 @@ define([], function() {
 	 */
 	const addChosen = (root) => {
 
-		const country = root.querySelector('.cb-territory-country');
-		const region = root.querySelector('.cb-territory-region');
+		const country = root.querySelector('select.cb-territory-country');
+		const region = root.querySelector('select.cb-territory-region');
 
 		if (!country.value) {
 			country.focus();
@@ -247,6 +250,7 @@ define([], function() {
 
 		// Ready for the next one: the country stays (several states of one country are the usual case).
 		region.value = '';
+		tomselect.refresh(region);
 
 		applyTerritories(root, territories);
 	};

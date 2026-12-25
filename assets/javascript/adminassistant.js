@@ -14,10 +14,20 @@
  * against the journal rows the server writes AS IT GOES (getActivity). No streaming, nothing holding
  * an FPM worker open, and a trail that is still there if the admin closes the tab and comes back.
  *
+ * WHAT IT DOES ON THE PAGE is in configbox/adminassistantpage: reading the screen for the model, outlining a part,
+ * proposing values in the form, inserting a drafted legal text. This module is the conversation.
+ *
+ * EVENTS a store's own script can listen to (bubbling, on .cb-assistant unless said otherwise):
+ *   cbx:assistant-open, cbx:assistant-close       the panel opened or closed
+ *   cbx:assistant-send       detail {text, context}  a message goes out
+ *   cbx:assistant-turn-done  detail {turnId, reply}  an answer came back
+ *   cbx:assistant-proposal, cbx:assistant-pointed, cbx:assistant-draft-inserted - see configbox/adminassistantpage
+ *
  * @module configbox/adminassistant
  * @see helpers/adminassistant.php  the loop, the tools and the journal
+ * @see views/adminassistant        the panel's parts, each overridable
  */
-define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(cbj, server, kenedo, productTree) {
+define(['cbj', 'configbox/server', 'configbox/adminassistantpage', 'configbox/backofficeaddress'], function(cbj, server, page, address) {
 	"use strict";
 
 	/** Where the open/closed preference lives. A preference, not conversation state - hence local. */
@@ -29,6 +39,29 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 	/** How often the activity trail is re-read while a turn runs. */
 	const pollInterval = 1200;
 
+	/** How many steps a running turn shows; the older ones are behind "+ N more". */
+	const visibleSteps = 6;
+
+	/** An answer taller than this (px, about 14 lines) is folded. */
+	const foldHeight = 300;
+
+	/**
+	 * What differs by the place the panel stands in. Null in the back office; the builder on the storefront
+	 * (configbox/builder) sets its own with startPanel():
+	 *
+	 *   layoutKey          where "open" is remembered
+	 *   getPlace()         what the administrator looks at and pointed at, sent with a message
+	 *   getSeesLabel()     what the header says the assistant sees ("Builder · Oak desk"), optional
+	 *   navigate(url)      follows a link of the steps or of an answer
+	 *   onEvent(event)     a step, once, while its turn runs or when the page finds it after a reload
+	 *   onSend()           a message goes out
+	 */
+	let host = null;
+
+	const getLayoutKey = function() {
+		return host?.layoutKey ?? layoutKey;
+	};
+
 	const state = {
 		reference: '',
 		messages: [],
@@ -36,6 +69,8 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		bubbles: [],
 		/** Whether the transcript should follow new content down - see scrollToEnd(). */
 		followingTail: true,
+		/** Where the transcript stood at its last scroll - see rememberScrollPosition(). */
+		lastScrollTop: 0,
 		lastEventId: 0,
 		running: false,
 		followAlong: true,
@@ -48,6 +83,69 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		/** Which listConversations answer is the current one - see loadHistory(). */
 		historySeq: 0,
 		historyTimer: null,
+		/** The last message sent, for "Try again" and "Ask another provider instead". */
+		lastText: '',
+		/** When the running turn started (ms, this browser's clock) - the live line's timer */
+		turnStarted: 0,
+		timer: null,
+		/** The draft events, by event id - the cards' buttons find their draft here. */
+		drafts: {},
+		/** Whether the screen chip goes with the next message (× drops it until the screen changes) */
+		sendScreen: true,
+	};
+
+	/**
+	 * @param {string} name Of the panel's icon set (part icons)
+	 * @returns {string} SVG markup, or '' when the set has no such icon
+	 */
+	const icon = function(name) {
+		const set = document.querySelector('.cb-assistant .cb-assistant-icon-set');
+		return set?.content.querySelector(`[data-icon="${name}"]`)?.innerHTML ?? '';
+	};
+
+	/**
+	 * @param {string} name The template's class without the prefix: steps, changes, draft, down, key, …
+	 * @returns {jQuery} A fresh copy of the template's element
+	 */
+	const fromTemplate = function(name) {
+		const template = document.querySelector('.cb-assistant .cb-assistant-tpl-' + name);
+		return template ? cbj(template.content.firstElementChild.cloneNode(true)) : cbj();
+	};
+
+	const getTemplate = function(name) {
+		return document.querySelector('.cb-assistant .cb-assistant-tpl-' + name);
+	};
+
+	/**
+	 * @param {HTMLElement|jQuery} target
+	 * @param {string} name
+	 * @param {Object} [detail]
+	 */
+	const emit = function(target, name, detail) {
+		const element = target?.jquery ? target.get(0) : target;
+		element?.dispatchEvent(new CustomEvent(name, {bubbles: true, detail: detail ?? {}}));
+	};
+
+	/**
+	 * "18 s", "1 min 12 s"
+	 *
+	 * @param {number} ms
+	 * @returns {string}
+	 */
+	const formatDuration = function(ms) {
+		const seconds = Math.max(0, Math.round(ms / 1000));
+		return (seconds < 60) ? seconds + ' s' : Math.floor(seconds / 60) + ' min ' + (seconds % 60) + ' s';
+	};
+
+	/**
+	 * "0:42"
+	 *
+	 * @param {number} ms
+	 * @returns {string}
+	 */
+	const formatClock = function(ms) {
+		const seconds = Math.max(0, Math.floor(ms / 1000));
+		return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 	};
 
 	/**
@@ -58,6 +156,129 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		/**
 		 * Wire the panel up. Runs once per full page load, declared by ConfigboxViewAdmin.
 		 */
+		/**
+		 * Starts the panel somewhere else than in the back office.
+		 *
+		 * @param {Object} otherHost See `host`
+		 */
+		startPanel: function(otherHost) {
+			host = otherHost;
+			module.initPanel();
+		},
+
+		/** @returns {boolean} */
+		isRunning: function() {
+			return state.running;
+		},
+
+		/**
+		 * Puts a text into the box and the caret behind it. Sending stays with the administrator.
+		 *
+		 * @param {String} text
+		 */
+		prepareMessage: function(text) {
+			module.setOpen(true, true);
+			const input = cbj('.cb-assistant-input');
+			if (text) {
+				input.val(text);
+			}
+			module.fitComposer();
+			input.trigger('focus');
+		},
+
+		/**
+		 * Shows the intro line and the suggestions made for the screen under the panel (data-suggestions-for: a JSON
+		 * list of controller, controller:step or adminhelp:<folder of the guide page>), else the ones with an empty
+		 * list. The screen is read from the view in the admin's content area, so it is right after an AJAX screen
+		 * change too.
+		 */
+		updateSuggestions: function() {
+
+			const parts = cbj('.cb-assistant .cb-assistant-intro [data-suggestions-for]');
+			if (parts.length === 0) {
+				return;
+			}
+
+			const view = document.querySelector('.configbox-ajax-target [data-view-id]');
+			const controller = String(view?.dataset.viewId ?? '') || cbj('.cb-assistant').attr('data-screen') || '';
+			const step = view?.dataset.step ?? '';
+			const article = String(document.querySelector('.configbox-ajax-target .cb-help-article[data-article]')?.dataset.article ?? '');
+			const here = [controller];
+			if (step !== '') {
+				here.push(controller + ':' + step);
+			}
+			if (article.includes('/')) {
+				here.push(controller + ':' + article.split('/')[0]);
+			}
+
+			let match = null;
+			parts.each(function() {
+				const list = this.dataset.suggestionsFor;
+				if (match === null && list && JSON.parse(list).some((name) => here.includes(name))) {
+					match = this;
+				}
+			});
+
+			// None for this screen: the family without screens, the general one
+			match = match ?? parts.filter(function() {
+				return (this.dataset.suggestionsFor || '[]') === '[]';
+			}).get(0) ?? null;
+
+			parts.each(function() {
+				this.hidden = (this !== match);
+			});
+		},
+
+		/**
+		 * @returns {jQuery} The suggestions shown for the screen under the panel
+		 */
+		getSuggestions: function() {
+			return cbj('.cb-assistant .cb-assistant-intro-set:not([hidden]) .cb-assistant-suggestion');
+		},
+
+		/**
+		 * The header's "Sees: Settings › Legal and tax" and the composer's chip "This screen: Legal and tax ×".
+		 */
+		updateSees: function() {
+
+			const panel = cbj('.cb-assistant');
+
+			if (panel.attr('data-connected') !== '1' && !panel.hasClass('cb-assistant-has-app')) {
+				return;
+			}
+
+			const sees = host?.getSeesLabel?.() ?? page.getSeesLabel();
+			const crumb = host ? [] : page.getCrumb();
+
+			panel.find('.cb-assistant-sees').text(sees ? state.labels.labelSees.replace('%s', sees) : '');
+
+			// In the builder the chip is the place pointed at (configbox/builder puts it in .cb-assistant-context)
+			if (host) {
+				return;
+			}
+
+			const context = panel.find('.cb-assistant-context');
+			context.find('.cb-assistant-context-chip').remove();
+
+			// The chip names the screen (or its tab, or the open dialog), not the section scrolled to
+			const screenCrumb = crumb.filter((part) => part !== page.getSectionLabel());
+			const last = screenCrumb[screenCrumb.length - 1] ?? '';
+
+			if (last === '' || !state.sendScreen) {
+				return;
+			}
+
+			const chip = cbj('<span class="cb-assistant-context-chip"></span>');
+			chip.append(icon('eye'));
+			chip.append(cbj('<span class="cb-assistant-context-text"></span>').text(state.labels.labelThisScreen.replace('%s', last)));
+			chip.append(cbj('<button type="button" class="cb-assistant-context-remove"></button>')
+				.attr({'aria-label': state.labels.labelLeaveOut, title: state.labels.labelLeaveOut})
+				.html(icon('close')));
+
+			context.append(chip);
+
+		},
+
 		initPanel: function() {
 
 			const panel = cbj('.cb-assistant');
@@ -66,36 +287,195 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				return;
 			}
 
+			// Once per panel: bound twice, the launcher would open and close it again in one click
+			if (panel.attr('data-cb-assistant-bound') === '1') {
+				return;
+			}
+			panel.attr('data-cb-assistant-bound', '1');
+
 			state.labels = panel.data();
 			state.followAlong = (panel.attr('data-follow-along') === '1');
 
-			module.restoreConversation();
-
+			// The launcher works first of all, in every state - "not set up" included, where the panel is the only way to
+			// the provider picker. Nothing that follows may leave it disabled: a step that fails is reported, not fatal.
 			panel.on('click', '.cb-assistant-toggle', function() {
-				module.setOpen(true, true);
+				module.setOpen(!panel.hasClass('cb-assistant-is-open'), true);
 			});
 
-			panel.on('click', '.cb-assistant-close', function() {
+			// Closing works as surely as opening: bound here, not in bindPanel(), so that a step there failing (a host's
+			// page the panel cannot read) cannot leave an open panel without its x - and the stored "open" bringing it
+			// back on every page.
+			panel.on('click', '.cb-assistant-close, .cb-assistant-back', function(event) {
+				event.preventDefault();
 				module.setOpen(false, true);
 			});
 
+			try {
+				module.bindPanel(panel);
+			}
+			catch (e) {
+				window.console?.error('Assistant panel:', e);
+			}
+
+			panel.find('.cb-assistant-toggle').prop('disabled', false);
+
+			// Restored, it is simply there, the page beside it too: only the admin's click slides it in
+			if (module.getStoredOpen()) {
+				const body = cbj('body');
+				panel.addClass('cb-assistant-restoring');
+				body.addClass('cb-assistant-restoring');
+				module.setOpen(true, false);
+				// Reading a size applies the open state now, while the transitions are off
+				void panel.find('.cb-assistant-window').prop('offsetWidth');
+				void body.prop('offsetWidth');
+				panel.removeClass('cb-assistant-restoring');
+				body.removeClass('cb-assistant-restoring');
+			}
+
+		},
+
+		/**
+		 * Everything else of the panel: its handlers, the restored conversation, the suggestions and the header.
+		 *
+		 * @param {jQuery} panel
+		 */
+		bindPanel: function(panel) {
+
+			module.restoreConversation();
+
+			// Ctrl / (⌘ / on a Mac) opens and closes the panel from anywhere; Escape closes it from inside
+			cbj(document).on('keydown.cbAssistant', function(event) {
+				if (event.key === '/' && (event.ctrlKey || event.metaKey) && !event.altKey) {
+					event.preventDefault();
+					module.setOpen(!panel.hasClass('cb-assistant-is-open'), true);
+				}
+			});
+
+			panel.on('keydown', '.cb-assistant-window', function(event) {
+				if (event.key === 'Escape' && !cbj(event.target).closest('dialog').length) {
+					module.setOpen(false, true);
+					panel.find('.cb-assistant-toggle').trigger('focus');
+				}
+			});
+
+			// Beside an open dialog (the legal text editor, a details form) the panel is above its backdrop (CSS).
+			// Bootstrap's focus trap listens for focusin on the document and takes the caret back into the dialog:
+			// the panel's own focus stops at the panel, so the box can be typed in while the dialog stays open.
+			panel.get(0).addEventListener('focusin', function(event) {
+				if (document.body.classList.contains('modal-open')) {
+					event.stopPropagation();
+				}
+			});
+
+			// What the panel says it sees follows a dialog opening and closing (Bootstrap's events are native)
+			['shown.bs.modal', 'hidden.bs.modal'].forEach(function(name) {
+				document.addEventListener(name, function() {
+					module.updateSees();
+				});
+			});
+
+			module.bindCards(panel);
+			module.bindConnect(panel);
+
+			// The administrator's own Claude app (part ownapp); not there where the store or the platform has none
+			if (panel.find('.cb-assistant-app').length) {
+				cbrequire(['configbox/assistantapppanel'], function(appPanel) {
+					appPanel.start(panel, module);
+				});
+			}
+
 			panel.on('click', '.cb-assistant-restart', function() {
 				module.restart();
+			});
+
+			panel.on('click', '.cb-assistant-open-builder', function() {
+				module.openBuilder(cbj(this));
+			});
+
+			// The builder sheet's grip: a click folds or unfolds, a drag down folds, a drag up unfolds
+			let gripFrom = null;
+			panel.on('pointerdown', '.cb-assistant-grip', function(event) {
+				gripFrom = event.clientY;
+			});
+			panel.on('pointerup', '.cb-assistant-grip', function(event) {
+				const moved = (gripFrom === null) ? 0 : event.clientY - gripFrom;
+				gripFrom = null;
+				if (Math.abs(moved) > 24) {
+					this.dataset.dragged = '1';
+					module.setPeeked(moved > 0);
+				}
+			});
+			panel.on('click', '.cb-assistant-grip', function() {
+				if (this.dataset.dragged === '1') {
+					delete this.dataset.dragged;
+					return;
+				}
+				module.setPeeked(!panel.hasClass('cb-assistant-peeked'));
+			});
+			// Folded, the line itself pulls the sheet up
+			panel.on('click', '.cb-assistant-peeked .cb-assistant-heading', function() {
+				module.setPeeked(false);
 			});
 
 			panel.on('click', '.cb-assistant-follow', function() {
 				module.setFollowAlong(!state.followAlong);
 			});
 
+			// The suggestions fit the screen under the panel - on a full page load and after every screen change
+			module.updateSuggestions();
+			module.updateSees();
+			cbj(document).on('cbViewInjected', function() {
+				state.sendScreen = true;
+				page.forgetGone();
+				page.clearPointed();
+				module.updateSuggestions();
+				module.updateSees();
+			});
+
+			// The header follows the section scrolled to (once per frame, and only while the panel is open)
+			let seesFrame = 0;
+			window.addEventListener('scroll', function() {
+				if (seesFrame || !document.body.classList.contains('cb-assistant-open')) {
+					return;
+				}
+				seesFrame = window.requestAnimationFrame(function() {
+					seesFrame = 0;
+					module.updateSees();
+				});
+			}, {passive: true, capture: true});
+
+			// A suggestion is sent at once, or put in the box to be finished ("Add an option to this product: ")
 			panel.on('click', '.cb-assistant-suggestion', function() {
+				const prompt = this.dataset.prompt || cbj(this).text().trim();
+				if (this.dataset.send === '1' && !state.running) {
+					module.send(prompt);
+					return;
+				}
 				const input = panel.find('.cb-assistant-input');
-				input.val(cbj(this).text().trim());
+				input.val(prompt);
+				module.fitComposer();
 				input.trigger('focus');
+				const end = prompt.length;
+				input.get(0)?.setSelectionRange?.(end, end);
+			});
+
+			panel.on('click', '.cb-assistant-context-remove', function() {
+				state.sendScreen = false;
+				cbj(this).closest('.cb-assistant-context-chip').remove();
+			});
+
+			// Any screen may offer a message for the assistant: a button with data-cb-assistant-prompt
+			// opens the panel with that text in the box. The admin reads it and sends it.
+			cbj(document).on('click', '[data-cb-assistant-prompt]', function() {
+				module.offerMessage(cbj(this).attr('data-cb-assistant-prompt'));
 			});
 
 			// Delegated because rows arrive as the turn runs: a handler bound at init cannot know
 			// about a link the assistant has not created yet.
 			panel.on('click', '.cb-assistant-step-link', function(event) {
+				if (this.dataset.external === '1') {
+					return;
+				}
 				event.preventDefault();
 				module.navigate(cbj(this).attr('href'));
 			});
@@ -107,7 +487,16 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 				const href = cbj(this).attr('href') || '';
 
-				if (module.isBackOfficeLink(href)) {
+				// [Show me](#cb-part-p3): outlines a part of the screen the answer is about. Taken in any form the model
+				// writes it - "#cb-part-p3" or a whole address of the screen with that fragment.
+				const part = module.getLinkedPart(href);
+				if (part !== '') {
+					event.preventDefault();
+					module.showPart(part, (href.charAt(0) === '#') ? (this.dataset.cbScreenUrl || '') : href);
+					return;
+				}
+
+				if (!host && module.isBackOfficeLink(href)) {
 					event.preventDefault();
 					module.navigate(href);
 					return;
@@ -149,7 +538,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			// image paste is taken over - pasting text has to behave exactly as it always did.
 			panel.on('paste', '.cb-assistant-input', function(event) {
 
-				const files = module.imageFilesOf(event.originalEvent.clipboardData);
+				const files = module.filesOf(event.originalEvent.clipboardData);
 
 				if (files.length) {
 					event.preventDefault();
@@ -188,7 +577,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 				panel.removeClass('cb-assistant-dropping');
 
-				const files = module.imageFilesOf(event.originalEvent.dataTransfer);
+				const files = module.filesOf(event.originalEvent.dataTransfer);
 
 				if (!files.length || state.running) {
 					return;
@@ -220,7 +609,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				module.deleteConversation(cbj(this).closest('.cb-assistant-history-row').attr('data-reference'));
 			});
 
-			panel.on('click', '.cb-assistant-status-jump', function() {
+			panel.on('click', '.cb-assistant-latest', function() {
 				module.jumpToSteps();
 			});
 
@@ -233,7 +622,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				module.rememberScrollPosition();
 			});
 
-			panel.on('click', '.cb-assistant-stop', function() {
+			panel.on('click', '.cb-assistant-stop, .cb-assistant-stop-compose', function() {
 				module.stop();
 			});
 
@@ -255,6 +644,12 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				module.send();
 			});
 
+			// The steps' "+ N more" and the pill open the whole list
+			panel.on('click', '.cb-assistant-steps-more', function() {
+				cbj(this).closest('.cb-assistant-steps').addClass('cb-assistant-steps-all');
+				cbj(this).remove();
+			});
+
 			// Enter sends, Shift+Enter breaks the line. The composer is two rows high and most
 			// messages are one sentence, so the newline is the rarer intent.
 			panel.on('keydown', '.cb-assistant-input', function(event) {
@@ -264,11 +659,17 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				}
 			});
 
-			panel.find('.cb-assistant-toggle').prop('disabled', false);
+			// Proposals on the form: Accept and Undo in the field's frame
+			cbj(document).on('click.cbAssistant', '.cb-assistant-proposal-accept', function() {
+				page.accept(cbj(this).closest('[data-cb-assistant-proposed]').attr('data-cb-assistant-proposed'), getTemplate('pending'));
+				module.updateProposalButtons();
+			});
 
-			if (module.getStoredOpen()) {
-				module.setOpen(true, false);
-			}
+			cbj(document).on('click.cbAssistant', '.cb-assistant-proposal-undo', function() {
+				page.undo(cbj(this).closest('[data-cb-assistant-proposed]').attr('data-cb-assistant-proposed'), getTemplate('pending'));
+				module.updateProposalButtons();
+			});
+
 
 			// A turn that was still running when the page was left carries on server-side (the
 			// endpoint sets ignore_user_abort), so pick the trail back up rather than showing a
@@ -297,18 +698,26 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			const panel = cbj('.cb-assistant');
 
+			const was = panel.hasClass('cb-assistant-is-open');
+
 			panel.toggleClass('cb-assistant-is-open', open);
 			panel.find('.cb-assistant-toggle').attr('aria-expanded', open ? 'true' : 'false');
 			cbj('body').toggleClass('cb-assistant-open', open);
 
 			if (open) {
-				panel.find('.cb-assistant-input').trigger('focus');
+				panel.find('.cb-assistant-badge').prop('hidden', true).text('');
+				module.updateSees();
+				panel.find('.cb-assistant-input, .cb-assistant-connect-key').first().trigger('focus');
 				module.scrollToEnd();
+			}
+
+			if (open !== was) {
+				emit(panel, open ? 'cbx:assistant-open' : 'cbx:assistant-close');
 			}
 
 			if (remember) {
 				try {
-					localStorage.setItem(layoutKey, open ? 'yes' : 'no');
+					localStorage.setItem(getLayoutKey(), open ? 'yes' : 'no');
 				}
 				catch (e) {
 					// A browser refusing storage is not a reason to refuse the panel.
@@ -318,15 +727,81 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		},
 
 		/**
+		 * Opens the panel with a message in the box, not sent. What the admin was typing stays, above it.
+		 *
+		 * @param {string} text
+		 */
+		offerMessage: function(text) {
+
+			module.setHistoryOpen(false);
+			module.setOpen(true, true);
+
+			const input = cbj('.cb-assistant .cb-assistant-input');
+			const typed = String(input.val() || '').trim();
+
+			if (!typed.includes(text)) {
+				input.val(typed === '' ? text : typed + '\n\n' + text);
+			}
+
+			module.fitComposer();
+			input.trigger('focus');
+
+		},
+
+		/**
 		 * @returns {boolean}
 		 */
 		getStoredOpen: function() {
 
 			try {
-				return localStorage.getItem(layoutKey) === 'yes';
+				return localStorage.getItem(getLayoutKey()) === 'yes';
 			}
 			catch (e) {
 				return false;
+			}
+
+		},
+
+		/**
+		 * Opens the builder on the storefront in a new tab, at the product whose form is open here.
+		 *
+		 * The tab is opened before the link is asked for: after an answer from the server a browser takes it for a
+		 * popup and blocks it.
+		 *
+		 * @param {jQuery} button
+		 * @param {number} [openProductId] Another product
+		 */
+		openBuilder: async function(button, openProductId) {
+
+			const here = module.readAddress(window.location.href);
+			const productId = openProductId || ((here?.controller === 'adminproducts') ? (here.params.id || '') : '');
+			const tab = window.open('', '_blank');
+
+			button.prop('disabled', true).attr('aria-busy', 'true');
+
+			try {
+
+				const response = await server.request('adminassistant', 'createBuilderLink', {productId: productId});
+
+				if (!response.ok) {
+					throw new Error(response.errors.join(' '));
+				}
+
+				if (tab) {
+					tab.opener = null;
+					tab.location.href = response.data.url;
+				}
+				else {
+					window.location.href = response.data.url;
+				}
+
+			}
+			catch (e) {
+				tab?.close();
+				module.renderError(e.message || state.labels.labelError);
+			}
+			finally {
+				button.prop('disabled', false).removeAttr('aria-busy');
 			}
 
 		},
@@ -337,19 +812,28 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		setFollowAlong: function(on) {
 
 			state.followAlong = on;
+			// configbox/assistantapp reads it here
+			cbj('.cb-assistant').attr('data-follow-along', on ? '1' : '0');
 
 			const button = cbj('.cb-assistant-follow');
 
 			button.attr('aria-pressed', on ? 'true' : 'false');
 			button.toggleClass('cb-assistant-follow-on', on);
-			button.attr('title', on ? button.attr('data-label-on') : button.attr('data-label-off'));
+			button.text(on ? button.attr('data-label-on') : button.attr('data-label-off'));
+			cbj('.cb-assistant-app-follow').prop('checked', on);
+
+			const text = cbj('.cb-assistant-follow-text');
+			text.text(on ? text.attr('data-label-on') : text.attr('data-label-off'));
 
 		},
 
 		/**
 		 * Sends the composer's contents as the next message.
+		 *
+		 * @param {string} [given] A message from a button (a suggestion, Continue, Try again) instead of the box's
+		 * @param {string} [model] Another model for this message only ("Ask Google Gemini instead")
 		 */
-		send: async function() {
+		send: async function(given, model) {
 
 			if (state.running) {
 				return;
@@ -357,8 +841,9 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			const panel = cbj('.cb-assistant');
 			const input = panel.find('.cb-assistant-input');
-			const text = (input.val() || '').trim();
-			const attachments = module.readyAttachments();
+			const fromBox = (typeof given !== 'string');
+			const text = (fromBox ? (input.val() || '') : given).trim();
+			const attachments = fromBox ? module.readyAttachments() : [];
 
 			// An image on its own is a message ("use this for the desk"); nothing at all is not.
 			if (text === '' && attachments.length === 0) {
@@ -372,11 +857,19 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				return;
 			}
 
-			input.val('');
-			module.fitComposer();
+			if (fromBox) {
+				input.val('');
+				module.fitComposer();
+			}
+
+			state.lastText = text;
+			cbj('.cb-assistant-next').remove();
 
 			module.addMessage('user', text, module.escape(text) + module.attachmentsHtml(attachments), attachments);
-			module.clearPending();
+
+			if (fromBox) {
+				module.clearPending();
+			}
 
 			const steps = module.openStepsBlock();
 
@@ -422,10 +915,21 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			module.startPolling();
 
+			const place = JSON.stringify(host?.getPlace() ?? {});
+			host?.onSend();
+
+			// What the admin looks at, read now: the model explains it, points at its parts and fills its fields
+			const context = (host || !state.sendScreen) ? {} : page.readScreen();
+
+			emit(panel, 'cbx:assistant-send', {text: text, context: context});
+
 			server.request('adminassistant', 'sendMessage', {
 				messages: JSON.stringify(state.messages),
 				reference: state.reference,
+				place: place,
 				screen: panel.attr('data-screen') || '',
+				context: JSON.stringify(context),
+				model: model || '',
 			})
 				.then(function(response) {
 
@@ -437,7 +941,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 					// successful build into a reported failure.
 					if (!response.ok) {
 						module.finishTurn(steps);
-						module.renderError(response.errors.join(' ') || state.labels.labelError);
+						module.renderFailure(response);
 						return;
 					}
 
@@ -449,15 +953,17 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 					// One last read: the poll runs on a timer, so the final few events almost always
 					// land after its last tick and before this resolves.
 					module.applyEvents(data.events || []);
-					module.finishTurn(steps);
+					module.finishTurn(steps, data.durationMs);
 
-					if (data.reply) {
+					if (data.reply && !data.stoppedEarly) {
 						module.addMessage('assistant', data.reply, data.replyHtml || module.escape(data.reply));
 					}
 
 					if (data.stoppedEarly) {
-						module.renderNotice(state.labels.labelStopped);
+						module.renderPaused(data.replyHtml || module.escape(data.reply || ''), data.reply || '');
 					}
+
+					module.afterAnswer(steps, data);
 
 					module.persist();
 
@@ -518,7 +1024,8 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			const button = cbj('.cb-assistant-stop');
 
-			button.prop('disabled', true).text(button.attr('data-label-stopping'));
+			button.prop('disabled', true).find('span').text(button.attr('data-label-stopping'));
+			cbj('.cb-assistant-stop-compose').prop('disabled', true);
 
 			// REMEMBERED, NOT DROPPED. The busy strip goes up the instant a turn starts, but on the
 			// first message of a conversation the reference the stop is ADDRESSED to only exists once
@@ -570,6 +1077,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 					}
 
 					module.applyEvents(response.data.events || []);
+					module.updateLive(response.data);
 
 					// The server is the authority on whether the work is finished - the browser may
 					// have been away while it ran, and if it was, this is where the turn ends.
@@ -598,11 +1106,14 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		finishResumedTurn: function(data) {
 
 			module.stopPolling();
-			module.finishTurn(cbj('.cb-assistant-steps').last());
+			const steps = cbj('.cb-assistant-steps').last();
+			module.finishTurn(steps, data.durationMs);
 
 			if (data.reply) {
 				module.addMessage('assistant', data.reply, data.replyHtml || module.escape(data.reply));
 			}
+
+			module.afterAnswer(steps, data);
 
 			state.stopWanted = false;
 
@@ -644,6 +1155,29 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				state.lastEventId = event.id;
 
 				module.renderStep(event);
+				module.applyPageEvent(event, state.running);
+
+				if (state.running && (event.type === 'scroll' || event.type === 'refresh')) {
+					cbrequire(['configbox/assistantapp'], function(assistantApp) {
+						assistantApp.showStep(event);
+					});
+					return;
+				}
+
+				// Into the builder on the storefront, or back
+				if (event.type === 'navigate' && event.leaves) {
+					if (state.running && state.followAlong) {
+						window.location.href = event.url;
+					}
+					return;
+				}
+
+				if (host) {
+					if (state.running) {
+						host.onEvent(event);
+					}
+					return;
+				}
 
 				if (event.type === 'navigate' && state.followAlong) {
 
@@ -670,29 +1204,239 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		},
 
 		/**
-		 * Whether a link leads into this back office's ConfigBox screens - same site, same back-office
-		 * entry point, a ConfigBox screen - so it can open as a subview.
+		 * What a step does beyond its row: a part outlined, values proposed in the form (both only while the turn
+		 * runs - a conversation brought back later does not change the form again), a draft card.
+		 *
+		 * @param {Object} event
+		 * @param {boolean} live
+		 */
+		applyPageEvent: function(event, live) {
+
+			if (!event.data || host) {
+				return;
+			}
+
+			if (event.type === 'point' && live) {
+				page.point(event.data.part, getTemplate('pointed'));
+			}
+
+			if (event.type === 'propose' && live) {
+				const count = page.propose(event.data.proposals, {frame: getTemplate('frame'), was: getTemplate('was'), pending: getTemplate('pending')});
+				if (count) {
+					module.renderProposalButtons();
+				}
+			}
+
+			if (event.type === 'draft') {
+				state.drafts[event.id] = event.data;
+				module.renderDraft(event);
+				// Asked from inside the open editor dialog: the draft lands there at once (unsaved, with its banner)
+				if (live && document.querySelector(`.cb-sa-legal-dialog.show[data-legal-text="${CSS.escape(String(event.data.text || ''))}"]`)) {
+					const insert = cbj(`.cb-assistant-draft[data-event="${event.id}"] .cb-assistant-draft-insert`).first();
+					module.insertDraft(event.id, insert);
+				}
+			}
+
+		},
+
+		/**
+		 * The live line of the running turn: what it does right now, and for how long.
+		 *
+		 * @param {Object} data getActivity's answer
+		 */
+		updateLive: function(data) {
+
+			const block = cbj('.cb-assistant-steps-running').last();
+
+			if (!block.length || !data.running) {
+				return;
+			}
+
+			if (data.now) {
+				block.find('.cb-assistant-now').text(data.now);
+			}
+
+			// The server knows when the turn began; a reloaded page picks the clock up from there
+			if (data.elapsedMs) {
+				state.turnStarted = Date.now() - data.elapsedMs;
+			}
+
+		},
+
+		startTimer: function() {
+
+			module.stopTimer();
+
+			if (!state.turnStarted) {
+				state.turnStarted = Date.now();
+			}
+
+			const tick = function() {
+				cbj('.cb-assistant-steps-running .cb-assistant-timer').last().text(formatClock(Date.now() - state.turnStarted));
+				module.updatePeek();
+			};
+
+			tick();
+			state.timer = window.setInterval(tick, 1000);
+
+		},
+
+		stopTimer: function() {
+			if (state.timer) {
+				window.clearInterval(state.timer);
+				state.timer = null;
+			}
+			module.updatePeek();
+		},
+
+		/**
+		 * The folded sheet's one line: what the running turn does now and for how long, or nothing when it is done.
+		 */
+		updatePeek: function() {
+			const running = cbj('.cb-assistant-steps-running').last();
+			const now = running.length ? [running.find('.cb-assistant-now').text(), running.find('.cb-assistant-timer').text()].filter(Boolean).join(' · ') : '';
+			cbj('.cb-assistant-peek-now').text(now);
+			cbj('.cb-assistant').toggleClass('cb-assistant-peek-live', now !== '');
+		},
+
+		/**
+		 * Folds the builder's sheet down to its header line, or pulls it up again.
+		 *
+		 * @param {boolean} folded
+		 */
+		setPeeked: function(folded) {
+			const panel = cbj('.cb-assistant');
+			const grip = panel.find('.cb-assistant-grip');
+			panel.toggleClass('cb-assistant-peeked', folded);
+			grip.attr({'aria-expanded': folded ? 'false' : 'true', 'aria-label': grip.attr(folded ? 'data-label-unfold' : 'data-label-fold')});
+			module.updatePeek();
+			emit(panel, 'cbx:assistant-peek', {folded: folded});
+		},
+
+		/**
+		 * Reads an address of this back office the way the platform writes it (configbox/backofficeaddress, with the form
+		 * the panel carries in data-cb-backoffice-address).
+		 *
+		 * @param {String} href
+		 * @returns {{params: Object, controller: String, focus: String, part: String}|null} null for an address outside
+		 */
+		readAddress: function(href) {
+			const form = address.getFormOf(document.querySelector('.cb-assistant'), window.location.href);
+			return address.read(href, form, window.location.href);
+		},
+
+		/**
+		 * Whether a link leads into this back office's ConfigBox screens - same site, the back office's entry point, a
+		 * ConfigBox screen - so it can open as a subview.
 		 *
 		 * @param {String} href
 		 * @returns {Boolean}
 		 */
 		isBackOfficeLink: function(href) {
+			return module.readAddress(href) !== null;
+		},
 
-			let target;
+		/**
+		 * The part a link of an answer points at: "#cb-part-p3", or an address in this back office ending in that
+		 * fragment (models sometimes put the screen's address in front, and an admin's copied link has it too).
+		 *
+		 * @param {String} href
+		 * @returns {String} The part's id, '' when the link is no "Show me"
+		 */
+		getLinkedPart: function(href) {
+			const read = module.readAddress(href);
+			return read?.part ?? '';
+		},
 
-			try {
-				target = new URL(href, window.location.href);
-			}
-			catch (e) {
+		/**
+		 * Whether an address is the screen the admin has in front of them: same screen and record, whatever the
+		 * address says besides (a group to open, a field to point at, a fragment, Magento's secret key).
+		 *
+		 * @param {String} url
+		 * @returns {Boolean}
+		 */
+		isCurrentScreen: function(url) {
+
+			const target = module.readAddress(url);
+			const here = module.readAddress(window.location.href);
+
+			if (target === null || here === null) {
 				return false;
 			}
 
-			// "/administrator/" and "/administrator/index.php" are the same entry point.
-			const entryPoint = (path) => path.replace(/index\.php$/, '');
+			const view = String(document.querySelector('.configbox-ajax-target [data-view-id]')?.dataset.viewId ?? '');
 
-			return target.origin === window.location.origin
-				&& entryPoint(target.pathname) === entryPoint(window.location.pathname)
-				&& (target.searchParams.get('option') === 'com_configbox' || target.pathname === window.location.pathname);
+			// The back office's own start page has no controller: it is whatever view is shown
+			const controllerOf = (read) => read.controller || view;
+
+			return ['task', 'id', 'product_id', 'article'].every((key) => (target.params[key] || '') === (here.params[key] || ''))
+				&& controllerOf(target) === controllerOf(here);
+
+		},
+
+		/**
+		 * "Show me": outlines a part of the screen. A part of another screen (the answer was about the screen the admin
+		 * has since left) opens that screen first; part ids are given in the order of the screen, so they hold again.
+		 *
+		 * @param {String} part The part's id (data-cb-part)
+		 * @param {String} screenUrl The screen the part belongs to; '' for the one shown
+		 */
+		showPart: function(part, screenUrl) {
+
+			const pointHere = function() {
+				page.readScreen();
+				page.point(part, getTemplate('pointed'));
+			};
+
+			const url = String(screenUrl || '').replace(/#.*$/, '');
+
+			if (url === '' || host || module.isCurrentScreen(url) || !module.isBackOfficeLink(url)) {
+				pointHere();
+				return;
+			}
+
+			// A screen draws parts of itself after it is shown (the dashboard's Commerce figures render once their script ran,
+			// replacing what was outlined): for a few seconds, outline the part again whenever it is not.
+			module.navigate(url, function() {
+				let tries = 0;
+				const attempt = function() {
+					const element = document.querySelector(`.configbox-ajax-target [data-cb-part="${CSS.escape(part)}"]`);
+					if (!element) {
+						page.readScreen();
+					}
+					if (!element?.classList.contains('cb-assistant-pointed')) {
+						page.point(part, getTemplate('pointed'));
+					}
+					if (++tries < 12) {
+						window.setTimeout(attempt, 250);
+					}
+				};
+				attempt();
+			});
+
+		},
+
+		/**
+		 * Puts the address of the screen shown into every "Show me" (#cb-part-…) link of an answer, so that the link
+		 * still finds its part after the admin moved on to another screen. Done before the answer is kept, so a
+		 * restored conversation keeps it too.
+		 *
+		 * @param {String} html
+		 * @returns {String}
+		 */
+		stampPartLinks: function(html) {
+
+			if (host || String(html).indexOf('#cb-part-') === -1) {
+				return html;
+			}
+
+			const box = document.createElement('div');
+			box.innerHTML = html;
+			box.querySelectorAll('a.cb-model-link[href^="#cb-part-"]:not([data-cb-screen-url])').forEach(function(link) {
+				link.dataset.cbScreenUrl = window.location.href.replace(/#.*$/, '');
+			});
+
+			return box.innerHTML;
 
 		},
 
@@ -700,21 +1444,45 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		 * Loads a back-office screen into the admin's content area, leaving the panel alone.
 		 *
 		 * @param {String} url
+		 * @param {Function=} done Called once the screen is there (not for a page load)
 		 */
-		navigate: function(url) {
+		navigate: function(url, done) {
 
 			if (!url) {
 				return;
 			}
 
-			try {
-				kenedo.loadSubview(url);
+			if (host) {
+				host.navigate(url);
+				return;
 			}
-			catch (e) {
-				// A screen that cannot be loaded as a subview is still reachable the ordinary way,
-				// and a broken navigation must not take the conversation down with it.
+
+			// Leads out of the back office, into the shop
+			if (/openBuilder/.test(url)) {
 				window.location.href = url;
+				return;
 			}
+
+			cbrequire(['kenedo'], function(kenedo) {
+				try {
+					kenedo.loadSubview(url, undefined, function() {
+						// A new screen starts at its top, as a page load would - unless it points at one of its fields,
+						// which scrolls there itself. Left as it was, a long screen left at its bottom showed the new one's
+						// end, and the link seemed to do nothing.
+						if ((module.readAddress(url)?.focus ?? '') === '') {
+							window.scrollTo({top: 0});
+						}
+						if (typeof done === 'function') {
+							done();
+						}
+					});
+				}
+				catch (e) {
+					// A screen that cannot be loaded as a subview is still reachable the ordinary way,
+					// and a broken navigation must not take the conversation down with it.
+					window.location.href = url;
+				}
+			});
 
 		},
 
@@ -743,7 +1511,9 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			const named = tree.open
 				&& ((tree.open.products || []).length || (tree.open.pages || []).length || (tree.open.questions || []).length);
 
-			productTree.reloadTree(named ? tree.open : null, tree.activeType, tree.activeId);
+			cbrequire(['configbox/productTree'], function(productTree) {
+				productTree.reloadTree(named ? tree.open : null, tree.activeType, tree.activeId);
+			});
 
 		},
 
@@ -867,7 +1637,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			row.append(cbj('<button type="button" class="cb-assistant-history-delete"></button>')
 				.attr('title', state.labels.labelDelete)
 				.attr('aria-label', state.labels.labelDelete)
-				.append(cbj('<span class="fa fa-trash" aria-hidden="true"></span>')));
+				.html(icon('trash')));
 
 			row.append(cbj('<span class="cb-assistant-history-ask"></span>')
 				.append(cbj('<span></span>').text(state.labels.labelConfirmDelete))
@@ -897,10 +1667,21 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			const today = new Date();
 			const sameDay = when.toDateString() === today.toDateString();
 
-			return sameDay
-				? when.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
-				: when.toLocaleDateString([], {day: 'numeric', month: 'short'})
-					+ ' ' + when.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+			// In the back office's language, not the browser's: an en-GB admin reads 14:05, not 2:05 PM
+			const locale = [cbj('.cb-assistant').attr('data-locale') || document.documentElement.lang || undefined].filter(Boolean);
+			const time = {hour: '2-digit', minute: '2-digit'};
+
+			try {
+				return sameDay
+					? when.toLocaleTimeString(locale, time)
+					: when.toLocaleDateString(locale, {day: 'numeric', month: 'short'}) + ' ' + when.toLocaleTimeString(locale, time);
+			}
+			catch (e) {
+				// A tag the browser does not know
+				return sameDay
+					? when.toLocaleTimeString([], time)
+					: when.toLocaleDateString([], {day: 'numeric', month: 'short'}) + ' ' + when.toLocaleTimeString([], time);
+			}
 
 		},
 
@@ -958,9 +1739,14 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 						(turn.events || []).forEach(function(event) {
 							state.lastEventId = Math.max(state.lastEventId, event.id);
 							module.renderStep(event);
+							module.applyPageEvent(event, false);
 						});
 
-						module.finishTurn(block);
+						if (turn.running) {
+							return;
+						}
+
+						module.finishTurn(block, turn.durationMs);
 
 						if (turn.reply) {
 							module.addMessage('assistant', turn.reply, turn.replyHtml || module.escape(turn.reply));
@@ -1024,22 +1810,22 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		 */
 		openStepsBlock: function() {
 
-			const block = cbj(
-				'<div class="cb-assistant-steps cb-assistant-steps-running">'
-				+ '<button type="button" class="cb-assistant-steps-summary" aria-expanded="true">'
-				+ '<span class="cb-assistant-steps-count"></span>'
-				+ '</button>'
-				+ '<ol class="cb-assistant-steps-list"></ol>'
-				+ '</div>'
-			);
+			const block = fromTemplate('steps');
 
 			block.on('click', '.cb-assistant-steps-summary', function() {
 				const open = !block.hasClass('cb-assistant-steps-collapsed');
 				block.toggleClass('cb-assistant-steps-collapsed', open);
+				block.toggleClass('cb-assistant-steps-all', !open);
 				cbj(this).attr('aria-expanded', open ? 'false' : 'true');
 			});
 
+			// Hidden, not removed: its suggestions are offered again as "Next" after each answer
+			cbj('.cb-assistant-intro').prop('hidden', true);
 			cbj('.cb-assistant-transcript').append(block);
+
+			// ONE follow-along line with Stop, moved into the turn that runs - tests and stores find it by its class
+			const status = cbj('.cb-assistant .cb-assistant-status');
+			block.append(status);
 
 			return block;
 
@@ -1048,27 +1834,69 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		/**
 		 * @param {jQuery} block
 		 */
-		finishTurn: function(block) {
+		/**
+		 * @param {jQuery} block
+		 * @param {number} [durationMs] How long the turn took, from the server
+		 */
+		finishTurn: function(block, durationMs) {
+
+			const wasRunning = block.hasClass('cb-assistant-steps-running');
 
 			block.removeClass('cb-assistant-steps-running');
 
-			// Finished work collapses itself: the interesting thing once a turn is over is the
-			// assistant's summary, not forty rows of tool calls - and they stay one click away.
-			if (block.find('.cb-assistant-step').length > 2) {
-				block.addClass('cb-assistant-steps-collapsed');
-				block.find('.cb-assistant-steps-summary').attr('aria-expanded', 'false');
+			if (durationMs || (wasRunning && state.turnStarted)) {
+				block.attr('data-duration', durationMs || (Date.now() - state.turnStarted));
 			}
 
+			// The follow-along line goes back where it waits for the next turn
+			cbj('.cb-assistant .cb-assistant-status-home').append(block.find('.cb-assistant-status'));
+
+			// Finished work collapses itself into the pill ("7 steps · 18 s"): the interesting thing once a
+			// turn is over is the answer, not forty rows of tool calls - and they stay one click away.
+			block.addClass('cb-assistant-steps-collapsed').removeClass('cb-assistant-steps-all');
+			block.find('.cb-assistant-steps-summary').attr('aria-expanded', 'false');
+			block.find('.cb-assistant-steps-more').remove();
+			block.toggleClass('cb-assistant-steps-empty', block.find('.cb-assistant-step').length === 0);
+
+			module.stopTimer();
+			state.turnStarted = 0;
+
 			module.updateStepCount();
+			module.renderChanges(block);
 
 		},
 
 		updateStepCount: function() {
 
 			cbj('.cb-assistant-steps').each(function() {
+
 				const block = cbj(this);
-				const count = block.find('.cb-assistant-step').length;
-				block.find('.cb-assistant-steps-count').text(count + ' ' + state.labels.labelSteps);
+				const rows = block.find('.cb-assistant-step');
+				const count = rows.length;
+				const duration = parseInt(block.attr('data-duration'), 10) || 0;
+
+				const pill = (count === 1 && state.labels.labelPillOne) ? state.labels.labelPillOne : state.labels.labelPill;
+				block.find('.cb-assistant-steps-count').text(duration
+					? pill.replace('%1$s', count).replace('%2$s', formatDuration(duration))
+					: pill.replace('%1$s', count).replace(' · %2$s', '').replace('%2$s', ''));
+
+				// While it runs, the newest few; "+ N more" opens the rest
+				if (block.hasClass('cb-assistant-steps-running') && !block.hasClass('cb-assistant-steps-all')) {
+					rows.each(function(index) {
+						this.classList.toggle('cb-assistant-step-older', index < count - visibleSteps);
+					});
+					const hidden = Math.max(0, count - visibleSteps);
+					let more = block.find('.cb-assistant-steps-more');
+					if (hidden && !more.length) {
+						more = cbj('<button type="button" class="cb-assistant-link cb-assistant-steps-more"></button>');
+						block.find('.cb-assistant-steps-list').before(more);
+					}
+					more.text(state.labels.labelMore.replace('%s', hidden)).prop('hidden', hidden === 0);
+				}
+				else {
+					rows.removeClass('cb-assistant-step-older');
+				}
+
 			});
 
 		},
@@ -1086,14 +1914,43 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				return;
 			}
 
+			if (event.type === 'record_written' && event.verb !== 'deleted') {
+				const written = block.data('written') || [];
+				written.push(event);
+				block.data('written', written);
+			}
+
+			if (event.type === 'undo') {
+				(block.data('written') || []).forEach((item) => { item.undone = true; });
+				cbj('.cb-assistant-changes[data-turn="' + event.turnId + '"]').find('.cb-assistant-undo-all').remove();
+				return;
+			}
+
+			block.find('.cb-assistant-steps-list').append(module.getStepRow(event));
+
+			if (event.type === 'reasoning' && block.hasClass('cb-assistant-steps-running')) {
+				// Its first sentence: up to the first . ! ? or : followed by a space (no lookbehind - the minified build is ES2016)
+				const now = cbj('<div>').html(event.detailHtml || module.escape(event.detail)).text();
+				block.find('.cb-assistant-now').text((now.match(/^[\s\S]*?[.!?:](?=\s)/) || [now])[0].slice(0, 200));
+			}
+
+		},
+
+		/**
+		 * One step as a row of a list: icon, what was done, and a link to it.
+		 *
+		 * @param {Object} event
+		 * @returns {jQuery} An <li>
+		 */
+		getStepRow: function(event) {
+
 			const row = cbj('<li class="cb-assistant-step"></li>').addClass('cb-assistant-step-' + event.type);
 
 			if (event.outcome === 'error') {
 				row.addClass('cb-assistant-step-failed');
 			}
 
-			row.append(cbj('<span class="cb-assistant-step-icon fa" aria-hidden="true"></span>')
-				.addClass(module.iconFor(event)));
+			row.append(cbj('<span class="cb-assistant-step-icon" aria-hidden="true"></span>').html(icon(module.iconFor(event))));
 
 			const body = cbj('<span class="cb-assistant-step-body"></span>');
 
@@ -1128,10 +1985,23 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			row.append(body);
 
-			if (event.url) {
+			if (event.url && event.external) {
+				// The store's website, read for a proposal: opens in a tab of its own
+				row.append(cbj('<a class="cb-assistant-step-link" data-external="1" target="_blank" rel="noopener"></a>')
+					.attr('href', event.url)
+					.text(state.labels.labelShowShort));
+			}
+			else if (event.url) {
 				row.append(cbj('<a class="cb-assistant-step-link"></a>')
 					.attr('href', event.url)
-					.text(state.labels.labelShow));
+					.text(state.labels.labelShowShort));
+			}
+			else if (event.type === 'point' && event.data?.part && !host) {
+				row.append(cbj('<button type="button" class="cb-assistant-step-link"></button>')
+					.text(state.labels.labelShowShort)
+					.on('click', function() {
+						page.point(event.data.part, getTemplate('pointed'));
+					}));
 			}
 			else if (event.tree) {
 
@@ -1140,7 +2010,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				// event is captured rather than serialised into an attribute: the row is built here
 				// and the handler can simply keep it.
 				row.append(cbj('<button type="button" class="cb-assistant-step-link"></button>')
-					.text(state.labels.labelShow)
+					.text(state.labels.labelShowShort)
 					.on('click', function() {
 						module.openTreeBranch(event.tree);
 					}));
@@ -1157,7 +2027,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 					.text(state.labels.labelRestore));
 			}
 
-			block.find('.cb-assistant-steps-list').append(row);
+			return row;
 
 		},
 
@@ -1168,25 +2038,37 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		iconFor: function(event) {
 
 			if (event.outcome === 'error') {
-				return 'fa-exclamation-triangle';
+				return 'alert';
 			}
 
 			switch (event.type) {
 				case 'reasoning':
-					return 'fa-comment-o';
+					return 'sparkle';
 				case 'navigate':
-					return 'fa-location-arrow';
+					return 'eye';
 				case 'record_written':
-					return (event.verb === 'deleted') ? 'fa-trash' : 'fa-check';
+					return (event.verb === 'deleted') ? 'trash' : 'pencil';
 				case 'snapshot':
-					return 'fa-archive';
+					return 'lock';
 				case 'stop_requested':
 				case 'stopped':
-					return 'fa-hand-paper-o';
+					return 'pause';
 				case 'error':
-					return 'fa-exclamation-triangle';
+					return 'alert';
+				case 'point':
+					return 'target';
+				case 'propose':
+					return 'pencil';
+				case 'draft':
+					return 'file';
 				default:
-					return 'fa-search';
+					if (/verify|check|health/.test(event.tool || '')) {
+						return 'check';
+					}
+					if (event.external || /website|get_entity|read/.test(event.tool || '')) {
+						return 'eye';
+					}
+					return 'search';
 			}
 
 		},
@@ -1246,8 +2128,12 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			// The server looks each id up in the caller's own uploads.
 			if (attachments && attachments.length) {
 				message.attachments = attachments.map(function(attachment) {
-					return {id: attachment.id, name: attachment.name, width: attachment.width, height: attachment.height};
+					return {id: attachment.id, name: attachment.name, width: attachment.width, height: attachment.height, bytes: attachment.bytes};
 				});
+			}
+
+			if (role === 'assistant') {
+				html = module.stampPartLinks(html);
 			}
 
 			state.messages.push(message);
@@ -1263,13 +2149,40 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		 */
 		renderMessage: function(role, html) {
 
-			cbj('.cb-assistant-intro').remove();
+			// Hidden, not removed: its suggestions are offered again as "Next" after each answer
+			cbj('.cb-assistant-intro').prop('hidden', true);
 
-			cbj('.cb-assistant-transcript').append(
-				cbj('<div class="cb-assistant-message"></div>')
-					.addClass('cb-assistant-message-' + role)
-					.append(cbj('<div class="cb-assistant-bubble"></div>').html(html))
-			);
+			const message = cbj('<div class="cb-assistant-message"></div>')
+				.addClass('cb-assistant-message-' + role)
+				.append(cbj('<div class="cb-assistant-bubble"></div>').html(html));
+
+			// The answer comes first, then what was changed (the card is drawn when the steps finish)
+			const transcript = cbj('.cb-assistant-transcript');
+			const changes = (role === 'assistant') ? transcript.children().last().filter('.cb-assistant-changes') : cbj();
+			if (changes.length) {
+				changes.before(message);
+			}
+			else {
+				transcript.append(message);
+			}
+
+			if (role === 'assistant') {
+
+				message.append(fromTemplate('meta'));
+
+				// A long answer is folded; "Show the whole answer" unfolds it
+				const bubble = message.find('.cb-assistant-bubble');
+				if (bubble.prop('scrollHeight') > foldHeight * 1.3) {
+					message.addClass('cb-assistant-message-folded');
+					const unfold = fromTemplate('unfold');
+					unfold.on('click', function() {
+						message.removeClass('cb-assistant-message-folded');
+						unfold.remove();
+					});
+					bubble.after(unfold);
+				}
+
+			}
 
 			module.scrollToEnd();
 
@@ -1282,7 +2195,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			cbj('.cb-assistant-transcript').append(
 				cbj('<div class="cb-assistant-alert cb-assistant-alert-error"></div>')
-					.append(cbj('<span class="fa fa-exclamation-triangle" aria-hidden="true"></span>'))
+					.append(cbj('<span class="cb-assistant-alert-icon" aria-hidden="true"></span>').html(icon('alert')))
 					.append(cbj('<span></span>').text(text || state.labels.labelError))
 			);
 
@@ -1297,7 +2210,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			cbj('.cb-assistant-transcript').append(
 				cbj('<div class="cb-assistant-alert cb-assistant-alert-notice"></div>')
-					.append(cbj('<span class="fa fa-info-circle" aria-hidden="true"></span>'))
+					.append(cbj('<span class="cb-assistant-alert-icon" aria-hidden="true"></span>').html(icon('info')))
 					.append(cbj('<span></span>').text(text))
 			);
 
@@ -1320,13 +2233,23 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			panel.toggleClass('cb-assistant-busy', busy);
 			panel.find('.cb-assistant-status').prop('hidden', !busy);
-			module.updateJumpVisibility();
+			panel.find('.cb-assistant-send').prop('hidden', busy);
+			panel.find('.cb-assistant-stop-compose').prop('hidden', !busy).prop('disabled', false);
+
+			if (busy) {
+				module.startTimer();
+			}
+			else {
+				module.stopTimer();
+			}
+			// The strip takes its height from the transcript: back to the end, for an admin who was there.
+			module.scrollToEnd();
 			panel.find('.cb-assistant-input').prop('disabled', busy);
 			module.updateSendState();
 
 			// Back to an armed Stop for the next turn - the label is swapped in place when it is used.
 			const stop = panel.find('.cb-assistant-stop');
-			stop.prop('disabled', false).text(stop.attr('data-label-stop'));
+			stop.prop('disabled', false).find('span').text(stop.attr('data-label-stop'));
 
 			// THE CURSOR GOES BACK IN THE BOX when the work is done, so the next message needs no
 			// click. After prop('disabled') above, because focusing a disabled field does nothing.
@@ -1393,10 +2316,26 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		 * away from the tail the moment it arrives - and the panel stops following its own work, for
 		 * good. The question is where the admin was standing BEFORE it arrived, and the only event
 		 * that changes that answer is a scroll.
+		 *
+		 * ONLY A SCROLL UPWARDS LEAVES THE TAIL. The browser reports a scroll late, and scrollToEnd()'s
+		 * own one too: by then the busy strip may have made the transcript shorter, or the answer may
+		 * be there, and "not at the bottom" would be read as the admin having left. The answer to every
+		 * message after the first then arrived out of sight.
 		 */
 		rememberScrollPosition: function() {
-			state.followingTail = module.isAtBottom();
+
+			const scrollTop = cbj('.cb-assistant-transcript').scrollTop() || 0;
+
+			if (module.isAtBottom()) {
+				state.followingTail = true;
+			}
+			else if (scrollTop < state.lastScrollTop) {
+				state.followingTail = false;
+			}
+
+			state.lastScrollTop = scrollTop;
 			module.updateJumpVisibility();
+
 		},
 
 		/**
@@ -1413,6 +2352,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			// admin was at the tail before this arrived.
 			if (transcript.length && (force || state.followingTail)) {
 				transcript.scrollTop(transcript.prop('scrollHeight'));
+				state.lastScrollTop = transcript.scrollTop();
 				state.followingTail = true;
 			}
 
@@ -1443,7 +2383,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		 * nothing when pressed teaches the admin to stop pressing it.
 		 */
 		updateJumpVisibility: function() {
-			cbj('.cb-assistant-status-jump').prop('hidden', state.followingTail);
+			cbj('.cb-assistant-latest').prop('hidden', state.followingTail);
 		},
 
 		/**
@@ -1469,6 +2409,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			state.followingTail = true;
 			state.lastEventId = 0;
 			state.running = false;
+			state.drafts = {};
 
 			module.persist();
 
@@ -1536,6 +2477,597 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 		},
 
+
+		/**
+		 * The cards' buttons - delegated, the cards arrive with the answers.
+		 *
+		 * @param {jQuery} panel
+		 */
+		bindCards: function(panel) {
+
+			// Provider down: the same message again, or the same message to another provider
+			panel.on('click', '.cb-assistant-retry', function() {
+				cbj(this).closest('.cb-assistant-card').remove();
+				module.resend();
+			});
+
+			panel.on('click', '.cb-assistant-error-other', function() {
+				const model = this.dataset.model;
+				cbj(this).closest('.cb-assistant-card').remove();
+				module.resend(model);
+			});
+
+			// Key refused: a new key, checked and stored, then the message again
+			// (the card is a div with the form inside: a host's reset of <form> must not take the card's padding)
+			panel.on('submit', '.cb-assistant-error-key form', async function(event) {
+				event.preventDefault();
+				const form = cbj(this).closest('.cb-assistant-error-key');
+				const connected = await module.connect(form, form.attr('data-provider'), form.find('.cb-assistant-key-input').val());
+				if (connected) {
+					form.remove();
+					module.resend();
+				}
+			});
+
+			// Paused after the round limit
+			panel.on('click', '.cb-assistant-continue', function() {
+				cbj(this).closest('.cb-assistant-card').remove();
+				module.send(state.labels.labelContinuePrompt);
+			});
+
+			panel.on('click', '.cb-assistant-show-done', function() {
+				const block = cbj(this).closest('.cb-assistant-card').prevAll('.cb-assistant-steps').first();
+				block.removeClass('cb-assistant-steps-collapsed').addClass('cb-assistant-steps-all');
+				block.find('.cb-assistant-steps-summary').attr('aria-expanded', 'true');
+				block.get(0)?.scrollIntoView({block: 'start', behavior: 'smooth'});
+			});
+
+			// What I changed
+			panel.on('click', '.cb-assistant-undo-all', function() {
+				module.undoTurn(cbj(this).closest('.cb-assistant-changes'));
+			});
+
+			panel.on('click', '.cb-assistant-change-show', function(event) {
+				event.preventDefault();
+				const place = this.dataset.place;
+				if (place && host?.showPlace) {
+					host.showPlace(JSON.parse(place), cbj(this).attr('href') === '#' ? '' : cbj(this).attr('href'));
+					return;
+				}
+				module.navigate(cbj(this).attr('href'));
+			});
+
+			// Proposals on the form, all at once
+			panel.on('click', '.cb-assistant-accept-all', function() {
+				page.acceptAll(getTemplate('pending'));
+				module.updateProposalButtons();
+			});
+
+			panel.on('click', '.cb-assistant-undo-proposals', function() {
+				page.undoAll(getTemplate('pending'));
+				module.updateProposalButtons();
+			});
+
+			// Drafts
+			panel.on('click', '.cb-assistant-draft .cb-assistant-draft-preview', function() {
+				module.openPreview(cbj(this).closest('.cb-assistant-draft').attr('data-event'));
+			});
+
+			panel.on('click', '.cb-assistant-draft .cb-assistant-draft-insert', function() {
+				module.insertDraft(cbj(this).closest('.cb-assistant-draft').attr('data-event'), cbj(this));
+			});
+
+		},
+
+		/**
+		 * The part connect: a provider and a key, checked with the provider and stored in Settings › AI. Also the copy
+		 * note for whoever may not connect one.
+		 *
+		 * @param {jQuery} panel
+		 */
+		bindConnect: function(panel) {
+
+			panel.on('change', 'input[name="cb-assistant-provider"]', function() {
+				const form = cbj(this).closest('form');
+				form.find('label[for="cb-assistant-connect-key"]').text(this.dataset.keyLabel);
+				form.find('.cb-assistant-connect-console').attr('href', this.dataset.console).prop('hidden', !this.dataset.console);
+				form.find('.cb-assistant-connect-data').text(this.dataset.note);
+				form.find('.cb-assistant-connect-result').prop('hidden', true).text('');
+			});
+
+			panel.on('click', '.cb-assistant-connect-more', function() {
+				const open = this.getAttribute('aria-expanded') !== 'true';
+				this.setAttribute('aria-expanded', open ? 'true' : 'false');
+				cbj(this).closest('form').find('.cb-assistant-provider[data-more]').prop('hidden', !open);
+			});
+
+			panel.on('submit', '.cb-assistant-connect', async function(event) {
+				event.preventDefault();
+				const form = cbj(this);
+				const provider = form.find('input[name="cb-assistant-provider"]:checked').val() || '';
+				if (await module.connect(form, provider, form.find('.cb-assistant-connect-key').val())) {
+					// The panel is rendered for a connected assistant on the next page load - the screen stays
+					window.location.reload();
+				}
+			});
+
+			panel.on('click', '.cb-assistant-copy-note', async function() {
+				const button = cbj(this);
+				const url = new URL(this.dataset.url || '', window.location.href).href;
+				const text = String(this.dataset.note || '').replace('%s', url);
+				try {
+					await navigator.clipboard.writeText(text);
+					button.find('span').text(state.labels.labelCopied);
+				}
+				catch (e) {
+					window.prompt('', text);
+				}
+			});
+
+		},
+
+		/**
+		 * Checks a key with the provider and stores it (task connectProvider), with a busy state on the form.
+		 *
+		 * @param {jQuery} form
+		 * @param {string} provider
+		 * @param {string} key
+		 * @returns {Promise<boolean>}
+		 */
+		connect: async function(form, provider, key) {
+
+			const result = form.find('.cb-assistant-connect-result');
+			const button = form.find('button[type="submit"]');
+
+			if (!String(key || '').trim()) {
+				form.find('input[type="password"]').trigger('focus');
+				return false;
+			}
+
+			form.addClass('cb-assistant-running').attr('aria-busy', 'true');
+			button.prop('disabled', true);
+			result.prop('hidden', true).text('');
+
+			let response;
+			try {
+				response = await server.request('adminassistant', 'connectProvider', {provider: provider, key: String(key).trim()});
+			}
+			catch (e) {
+				response = {ok: false, errors: [e.message]};
+			}
+
+			form.removeClass('cb-assistant-running').removeAttr('aria-busy');
+			button.prop('disabled', false);
+
+			if (!response.ok) {
+				result.text(response.errors.join(' ') || state.labels.labelError).prop('hidden', false);
+				return false;
+			}
+
+			if (response.data.modelLabel) {
+				cbj('.cb-assistant-model').text(response.data.modelLabel);
+			}
+
+			return true;
+
+		},
+
+		/**
+		 * Sends the last message again - after a failure, nothing of it reached the conversation's answer side.
+		 *
+		 * @param {string} [model]
+		 */
+		resend: function(model) {
+
+			if (!state.lastText || state.running) {
+				return;
+			}
+
+			// The failed message is still the last one; it goes again instead of twice
+			const last = state.messages[state.messages.length - 1];
+			if (last && last.role === 'user') {
+				state.messages.pop();
+				state.bubbles.pop();
+				cbj('.cb-assistant-message-user').last().remove();
+				cbj('.cb-assistant-steps').last().remove();
+			}
+
+			module.send(state.lastText, model);
+
+		},
+
+		/**
+		 * A failed message: the provider did not answer, refused the key, or something else.
+		 *
+		 * @param {Object} response Normalised
+		 */
+		renderFailure: function(response) {
+
+			const failure = response.problem?.assistant ?? null;
+
+			if (!failure) {
+				module.renderError(response.errors.join(' ') || state.labels.labelError);
+				return;
+			}
+
+			let card;
+
+			if (failure.kind === 'key') {
+				card = fromTemplate('key');
+				card.attr('data-provider', failure.providerId);
+				const text = card.find('.cb-assistant-error-text');
+				text.text(text.attr('data-label').replace('%s', failure.provider));
+				const label = card.find('.cb-assistant-key-label');
+				label.text(label.attr('data-label').replace('%s', failure.provider));
+				card.find('.cb-assistant-key-form').prop('hidden', !failure.mayReplaceKey);
+				card.find('.cb-assistant-key-ask').prop('hidden', !!failure.mayReplaceKey);
+			}
+			else {
+				card = fromTemplate('down');
+				const title = card.find('.cb-assistant-error-title');
+				title.text(title.attr('data-label').replace('%s', failure.provider));
+				card.find('.cb-assistant-error-details').text(failure.details || response.errors.join(' '));
+				const other = card.find('.cb-assistant-error-other');
+				if (failure.alternative) {
+					other.text(other.attr('data-label').replace('%s', failure.alternative.provider))
+						.attr('data-model', failure.alternative.model)
+						.prop('hidden', false);
+				}
+			}
+
+			cbj('.cb-assistant-transcript').append(card);
+			module.scrollToEnd(true);
+
+		},
+
+		/**
+		 * The round limit: what it said so far, Continue and Show what is done.
+		 *
+		 * @param {string} html
+		 * @param {string} text
+		 */
+		renderPaused: function(html, text) {
+
+			const card = fromTemplate('paused');
+			card.find('.cb-assistant-paused-text').html(html);
+
+			// The reply is part of the conversation all the same: the model reads it on Continue
+			state.messages.push({role: 'assistant', content: text});
+			state.bubbles.push({role: 'assistant', html: html});
+
+			cbj('.cb-assistant-transcript').append(card);
+			module.scrollToEnd();
+
+		},
+
+		/**
+		 * After an answer: the screen's other suggestions, the badge on a closed panel, the event for a store.
+		 *
+		 * @param {jQuery} steps
+		 * @param {Object} data
+		 */
+		/**
+		 * A text reduced to its words, for telling whether two texts say the same: lower case, no punctuation.
+		 *
+		 * @param {string} text
+		 * @returns {string}
+		 */
+		sameWords: function(text) {
+			return String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+		},
+
+		afterAnswer: function(steps, data) {
+
+			const panel = cbj('.cb-assistant');
+
+			if (!host) {
+				// Never what was just done or asked for: a suggestion whose prompt or title is one of the admin's own
+				// messages in this conversation ("Draft our privacy notice" right after the draft) is left out
+				const said = new Set(state.messages.filter((message) => message.role === 'user')
+					.map((message) => module.sameWords(Array.isArray(message.content) ? message.content.map((part) => part?.text ?? '').join(' ') : message.content)));
+				said.add(module.sameWords(state.lastText || ''));
+				const offered = module.getSuggestions().filter(function() {
+					const title = cbj(this).find('.cb-assistant-suggestion-title').text() || cbj(this).text();
+					return !said.has(module.sameWords(this.dataset.prompt || '')) && !said.has(module.sameWords(title));
+				}).slice(0, 2);
+				if (offered.length) {
+					const next = fromTemplate('next');
+					offered.each(function() {
+						next.find('.cb-assistant-suggestions').append(cbj(this).clone());
+					});
+					cbj('.cb-assistant-transcript').append(next);
+				}
+			}
+
+			// A long job that finished while the panel was closed: a dot on the launcher
+			if (!panel.hasClass('cb-assistant-is-open')) {
+				const badge = panel.find('.cb-assistant-badge');
+				badge.text(String((parseInt(badge.text(), 10) || 0) + 1)).prop('hidden', false);
+			}
+
+			emit(panel, 'cbx:assistant-turn-done', {turnId: data.turnId ?? 0, reply: data.reply ?? ''});
+
+			module.scrollToEnd();
+
+		},
+
+		/**
+		 * "What I changed" under a finished turn: every record it wrote, with before and after, and Undo all.
+		 *
+		 * @param {jQuery} block The turn's steps
+		 */
+		renderChanges: function(block) {
+
+			const written = block.data('written') || [];
+
+			if (!written.length) {
+				return;
+			}
+
+			const card = fromTemplate('changes');
+			card.attr('data-turn', written[0].turnId);
+
+			written.forEach(function(event) {
+
+				// An update names the fields it changed, as the form does ("Withdrawal button  Off → On"), one row
+				// each; something created or deleted names the record with its verb
+				const changes = (event.changes || []).filter((change) => change.before !== null && change.after !== null);
+				const rows = (event.verb === 'updated' && changes.length) ? changes.slice(0, 3) : [null];
+
+				rows.forEach(function(change, index) {
+
+					const row = fromTemplate('change');
+
+					if (change) {
+						row.find('.cb-assistant-change-what').text(change.label || change.field);
+						row.find('.cb-assistant-change-before').text(change.before === '' ? state.labels.labelEmpty : change.before.slice(0, 60));
+						row.find('.cb-assistant-change-after').text(change.after === '' ? state.labels.labelEmpty : change.after.slice(0, 60));
+						if (index === rows.length - 1 && changes.length > rows.length) {
+							row.find('.cb-assistant-change-after').append(cbj('<span class="cb-assistant-change-more"></span>').text(' ' + state.labels.labelMore.replace('%s', changes.length - rows.length)));
+						}
+					}
+					else {
+						// The server's plain sentence ('Added the price calculation "Desk price"'), else verb and label
+						const verb = module.verbFor(event);
+						row.find('.cb-assistant-change-what').text(event.sentence || ((verb ? verb + ' ' : '') + (event.label || event.detail)));
+						row.find('.cb-assistant-change-values').remove();
+					}
+
+					// In the builder: the place in the shop, shown on the page
+					if (host?.showPlace && event.place) {
+						row.find('.cb-assistant-change-show').attr({href: event.url || '#', 'data-place': JSON.stringify(event.place)});
+					}
+					else if (event.url) {
+						row.find('.cb-assistant-change-show').attr('href', event.url);
+					}
+					else {
+						row.find('.cb-assistant-change-show').remove();
+					}
+
+					card.find('.cb-assistant-changes-list').append(row);
+
+				});
+
+			});
+
+			if (written.some((event) => event.undone)) {
+				card.find('.cb-assistant-undo-all').remove();
+			}
+
+			block.after(card);
+
+		},
+
+		/**
+		 * Undo all: the turn's changes written back (task undoTurn).
+		 *
+		 * @param {jQuery} card
+		 */
+		undoTurn: async function(card) {
+
+			const button = card.find('.cb-assistant-undo-all');
+			const result = card.find('.cb-assistant-changes-result');
+
+			button.prop('disabled', true).addClass('cb-assistant-running').attr('aria-busy', 'true');
+
+			let response;
+			try {
+				response = await server.request('adminassistant', 'undoTurn', {reference: state.reference, turnId: card.attr('data-turn')});
+			}
+			catch (e) {
+				response = {ok: false, errors: [e.message]};
+			}
+
+			button.removeClass('cb-assistant-running').removeAttr('aria-busy');
+
+			if (!response.ok) {
+				button.prop('disabled', false);
+				result.text(response.errors.join(' ') || state.labels.labelError).prop('hidden', false);
+				return;
+			}
+
+			button.remove();
+			card.addClass('cb-assistant-changes-undone');
+
+			const lines = [state.labels.labelUndone.replace('%s', response.data.undone)];
+			if ((response.data.left || []).length) {
+				lines.push(state.labels.labelNotUndone.replace('%s', response.data.left.join('; ')));
+			}
+			result.text(lines.join(' ')).prop('hidden', false);
+
+			// The screen under the panel may show what was just put back: read again, without a new history entry
+			if (host) {
+				host.refresh?.();
+			}
+			else if (document.querySelector('.configbox-ajax-target')) {
+				cbrequire(['kenedo'], function(kenedo) {
+					kenedo.loadSubview(window.location.href, undefined, undefined, true);
+				});
+			}
+
+		},
+
+		/**
+		 * Accept all / Undo all under the answer that proposed values.
+		 */
+		renderProposalButtons: function() {
+			if (!cbj('.cb-assistant-transcript .cb-assistant-proposals').length) {
+				cbj('.cb-assistant-transcript').append(fromTemplate('proposals'));
+			}
+			module.updateProposalButtons();
+		},
+
+		updateProposalButtons: function() {
+			const count = page.countProposals();
+			const box = cbj('.cb-assistant-transcript .cb-assistant-proposals').last();
+			box.find('.cb-assistant-accept-all').text(state.labels.labelAcceptAll.replace('%s', count.waiting)).prop('hidden', count.waiting === 0);
+			box.find('.cb-assistant-undo-proposals').prop('hidden', count.waiting + count.accepted === 0);
+			box.prop('hidden', count.waiting + count.accepted === 0);
+		},
+
+		/**
+		 * A draft's card: what it is built from, its gaps, Preview, Insert.
+		 *
+		 * @param {Object} event
+		 */
+		renderDraft: function(event) {
+
+			const draft = event.data;
+			const card = fromTemplate('draft').attr('data-event', event.id);
+
+			const title = card.find('.cb-assistant-draft-title');
+			title.text(title.attr('data-label').replace('%s', draft.title));
+
+			const lang = card.find('.cb-assistant-draft-lang');
+			lang.text(lang.attr('data-label').replace('%1$s', draft.languageLabel).replace('%2$s', (draft.sections || []).length));
+
+			(draft.sources || []).forEach(function(source) {
+				card.find('.cb-assistant-draft-sources').append(cbj('<span class="cb-assistant-source"></span>').text(source));
+			});
+
+			const gaps = draft.gaps || [];
+			const gapsTitle = card.find('.cb-assistant-draft-gaps-title');
+			gapsTitle.text(gapsTitle.attr('data-label').replace('%s', gaps.length)).prop('hidden', gaps.length === 0);
+			gaps.forEach(function(gap) {
+				const item = cbj('<li class="cb-assistant-draft-gap"></li>');
+				item.append(cbj('<span class="cb-assistant-draft-gap-label"></span>').text(gap.label));
+				if (gap.why) {
+					item.append(cbj('<span class="cb-assistant-draft-gap-why"></span>').text(' – ' + gap.why));
+				}
+				card.find('.cb-assistant-draft-gaps').append(item);
+			});
+
+			// After the answer, or where the steps block of the turn ends
+			const block = cbj('.cb-assistant-steps').last();
+			const holder = block.data('drafts') || [];
+			holder.push(card);
+			block.data('drafts', holder);
+
+			if (block.hasClass('cb-assistant-steps-running')) {
+				block.after(card);
+			}
+			else {
+				cbj('.cb-assistant-transcript').append(card);
+			}
+
+		},
+
+		/**
+		 * The draft's preview: the whole text, sources marked, gaps highlighted.
+		 *
+		 * @param {string|number} eventId
+		 */
+		openPreview: function(eventId) {
+
+			const draft = state.drafts[eventId];
+
+			if (!draft) {
+				return;
+			}
+
+			cbj('.cb-assistant-preview').each(function() {
+				this.close?.();
+				this.remove();
+			});
+
+			const dialog = fromTemplate('preview');
+			const title = dialog.find('.cb-assistant-preview-title');
+			title.text(title.attr('data-label').replace('%s', draft.title));
+			dialog.find('.cb-assistant-preview-heading').text(draft.title);
+			const sub = dialog.find('.cb-assistant-preview-sub');
+			sub.text(sub.attr('data-label').replace('%1$s', draft.storeName).replace('%2$s', draft.date));
+
+			const text = dialog.find('.cb-assistant-preview-text');
+			(draft.sections || []).forEach(function(section) {
+				const part = cbj('<section class="cb-assistant-preview-section"></section>');
+				part.append(cbj('<h4></h4>').text(section.heading));
+				part.append(cbj('<div class="cb-assistant-preview-section-text"></div>').html(section.html));
+				if ((section.sources || []).length) {
+					// The section's sources as chips at the end of its text, as on the board
+					const chips = cbj('<span class="cb-assistant-preview-sources"></span>');
+					section.sources.forEach((source) => chips.append(cbj('<span class="cb-assistant-source"></span>').text(source), ' '));
+					const last = part.find('.cb-assistant-preview-section-text').children().last();
+					(last.length && last.is('p') ? last : part.find('.cb-assistant-preview-section-text')).append(' ', chips);
+				}
+				text.append(part);
+			});
+
+			dialog.attr('data-event', eventId);
+			dialog.on('click', '.cb-assistant-preview-close', function() {
+				dialog.get(0).close();
+			});
+			dialog.on('click', '.cb-assistant-draft-insert', function() {
+				dialog.get(0).close();
+				module.insertDraft(eventId, cbj(this));
+			});
+			dialog.on('close', function() {
+				dialog.remove();
+			});
+
+			cbj('.cb-assistant').append(dialog);
+			dialog.get(0).showModal();
+
+		},
+
+		/**
+		 * Into the legal text editor - opened on the legal step if it is not open - as a draft, never saved.
+		 *
+		 * @param {string|number} eventId
+		 * @param {jQuery} button
+		 */
+		insertDraft: async function(eventId, button) {
+
+			const draft = state.drafts[eventId];
+
+			if (!draft || host) {
+				return;
+			}
+
+			const panel = cbj('.cb-assistant');
+			const languages = JSON.parse(panel.attr('data-languages') || '[]');
+			const other = languages.find((language) => language.tag !== draft.language) ?? null;
+
+			button.prop('disabled', true).attr('aria-busy', 'true');
+
+			const done = await page.insertDraft(draft, {
+				stepUrl: panel.attr('data-legal-step-url') || '',
+				banner: getTemplate('legal-banner'),
+				navigate: module.navigate,
+				otherLanguage: other,
+				onOther: function(language) {
+					module.setOpen(true, true);
+					module.send(state.labels.labelDraftOther.replace('%1$s', draft.title).replace('%2$s', language.label));
+				},
+			});
+
+			button.prop('disabled', false).removeAttr('aria-busy');
+
+			if (!done) {
+				module.renderError(state.labels.labelError);
+			}
+
+		},
+
 		/**
 		 * @param {String} text
 		 * @returns {String}
@@ -1545,15 +3077,16 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 		},
 
 		/**
-		 * The image files in a paste or a drop. Anything else - text, a link, a PDF - is left to the
-		 * browser's own handling.
+		 * The files in a paste or a drop. Text and links are left to the browser's own handling, and so is
+		 * a paste that carries text beside a file: a copied table or paragraph brings its picture along.
 		 *
 		 * @param {DataTransfer} transfer
 		 * @returns {File[]}
 		 */
-		imageFilesOf: function(transfer) {
+		filesOf: function(transfer) {
+			const hasText = Array.from(transfer?.types || []).indexOf('text/plain') !== -1;
 			return Array.from(transfer?.files || []).filter(function(file) {
-				return /^image\//.test(file.type);
+				return /^image\//.test(file.type) || !hasText;
 			});
 		},
 
@@ -1605,9 +3138,10 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				name: file.name || 'image',
 				width: 0,
 				height: 0,
+				bytes: file.size || 0,
 				uploading: true,
 				// A thumbnail from the file the browser already has - nothing is fetched back.
-				previewUrl: window.URL?.createObjectURL ? window.URL.createObjectURL(file) : '',
+				previewUrl: (window.URL?.createObjectURL && /^image\//.test(file.type)) ? window.URL.createObjectURL(file) : '',
 			};
 
 			state.pending.push(item);
@@ -1660,6 +3194,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			item.name = upload.name;
 			item.width = upload.width;
 			item.height = upload.height;
+			item.bytes = upload.bytes;
 			item.uploading = false;
 
 			module.renderPending();
@@ -1683,7 +3218,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 					chip.append(cbj('<img class="cb-assistant-attachment-thumb" alt="">').attr('src', item.previewUrl));
 				}
 				else {
-					chip.append('<span class="cb-assistant-attachment-thumb fa fa-picture-o" aria-hidden="true"></span>');
+					chip.append(cbj('<span class="cb-assistant-attachment-thumb" aria-hidden="true"></span>').html(icon('file')));
 				}
 
 				chip.append(cbj('<span class="cb-assistant-attachment-name"></span>').text(item.name));
@@ -1693,7 +3228,7 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 				}
 
 				chip.append(
-					cbj('<button type="button" class="cb-assistant-attachment-remove"><span class="fa fa-times" aria-hidden="true"></span></button>')
+					cbj('<button type="button" class="cb-assistant-attachment-remove"></button>').html(icon('close'))
 						.attr('title', state.labels.labelRemoveImage)
 						.attr('aria-label', state.labels.labelRemoveImage + ': ' + item.name)
 				);
@@ -1795,10 +3330,14 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 			}
 
 			const items = attachments.map(function(attachment) {
+				const isImage = parseInt(attachment.width, 10) > 0;
+				const size = isImage
+					? parseInt(attachment.width, 10) + ' × ' + (parseInt(attachment.height, 10) || 0)
+					: Math.max(1, Math.ceil((parseInt(attachment.bytes, 10) || 0) / 1024)) + ' KB';
 				return '<li class="cb-assistant-message-image">'
-					+ '<span class="fa fa-picture-o" aria-hidden="true"></span>'
+					+ '<span class="cb-assistant-message-image-icon" aria-hidden="true">' + icon(isImage ? 'eye' : 'file') + '</span>'
 					+ '<span class="cb-assistant-message-image-name">' + module.escape(attachment.name) + '</span>'
-					+ '<span class="cb-assistant-message-image-size">' + (parseInt(attachment.width, 10) || 0) + ' × ' + (parseInt(attachment.height, 10) || 0) + '</span>'
+					+ '<span class="cb-assistant-message-image-size">' + size + '</span>'
 					+ '</li>';
 			});
 
@@ -1817,8 +3356,8 @@ define(['cbj', 'configbox/server', 'kenedo', 'configbox/productTree'], function(
 
 			const attachments = [];
 
-			const clean = String(text || '').replace(/^\[Image upload ([a-f0-9]{32}): ([^\]\r\n]*), (\d+) x (\d+) px\]$/gm, function(match, id, name, width, height) {
-				attachments.push({id: id, name: name, width: width, height: height});
+			const clean = String(text || '').replace(/^\[(?:Image|File) upload ([a-f0-9]{32}): ([^\]\r\n]*), (?:(\d+) x (\d+) px|(\d+) KB)\]$/gm, function(match, id, name, width, height, kb) {
+				attachments.push({id: id, name: name, width: width || 0, height: height || 0, bytes: (kb || 0) * 1024});
 				return '';
 			});
 

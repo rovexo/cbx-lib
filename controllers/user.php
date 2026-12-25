@@ -85,7 +85,7 @@ class ConfigboxControllerUser extends KenedoController {
 		$revoked = ConfigboxApiActivityHelper::revokeForCustomer($tokenId, (int) ConfigboxUserHelper::getUserId());
 
 		if ($revoked) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('That assistant can no longer use your account.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('That assistant can no longer use your account.'), 'message');
 		}
 		else {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('That access was already turned off, or is not yours.'), 'error');
@@ -105,7 +105,7 @@ class ConfigboxControllerUser extends KenedoController {
 		
 		// Bounce if no ids where found
 		if (count($cids) == 0) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('No orders chosen for removal.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('No orders chosen for removal.'), 'warning');
 			return false;
 		}
 		
@@ -123,7 +123,7 @@ class ConfigboxControllerUser extends KenedoController {
 		
 		// Bounce if nothing is there
 		if (!$removalItems) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('No orders chosen for removal.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('No orders chosen for removal.'), 'warning');
 			return false;
 		}
 		
@@ -135,14 +135,14 @@ class ConfigboxControllerUser extends KenedoController {
 			if ($item->user_id != $userId) {
 				$platformUserId = KenedoPlatform::p()->getUserId();
 				if (ConfigboxPermissionHelper::canEditOrders($platformUserId) == false) {
-					KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot remove orders of other customers.'));
+					KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot remove orders of other customers.'), 'error');
 					return false;
 				}
 			}
 			if (ConfigboxPermissionHelper::isPermittedAction('removeOrderRecord', $item) == false) {
 				$platformUserId = KenedoPlatform::p()->getUserId();
 				if (ConfigboxPermissionHelper::canEditOrders($platformUserId) == false) {
-					KenedoPlatform::p()->sendSystemMessage(KText::sprintf('You cannot remove order %s because if its status.',$item->id));
+					KenedoPlatform::p()->sendSystemMessage(KText::sprintf('You cannot remove order %s because if its status.',$item->id), 'error');
 					return false;
 				}
 			}
@@ -159,10 +159,10 @@ class ConfigboxControllerUser extends KenedoController {
 
 		try {
 			$model->delete($orderIds);
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Order removed.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Order removed.'), 'message');
 		}
 		catch (KenedoException $e) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('An error occurred during order deletion. Please try again later.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('An error occurred during order deletion. Please try again later.'), 'error');
 		}
 		
 		// Redirect to the customer account page
@@ -227,6 +227,9 @@ class ConfigboxControllerUser extends KenedoController {
 	 *  - 422 VALIDATION_FAILED with validationIssues on `email` / `password` when one is empty
 	 *  - 401 LOGIN_FAILED with an issue on `password` when the two do not match an account
 	 *  - 429 TOO_MANY_ATTEMPTS when this address tried too often
+	 *  - 429 ACCOUNT_LOCKED with an issue on `password` when the account had too many wrong passwords
+	 *    and is locked for a while (ConfigboxSignInLockout) - the right password too, and an address
+	 *    without an account the same way
 	 *  - 403 ACCOUNT_SUSPENDED (no field issue) when the password was right but an
 	 *    administrator of the person's company suspended the account
 	 *  - 200 with loggedIn false and secondStep {methods} when the password was right and the account
@@ -294,6 +297,15 @@ class ConfigboxControllerUser extends KenedoController {
 
 		if ($outcome === ConfigboxLoginHelper::SIGNIN_LIMITED) {
 			$this->sendTooManyAttempts();
+			return;
+		}
+
+		// Too many wrong passwords for the account: the same answer whether the address has one or not.
+		if ($outcome === ConfigboxLoginHelper::SIGNIN_LOCKED) {
+			$message = ConfigboxSignInLockout::getLockedMessage();
+			ConfigboxApiResponse::problem(429, 'ACCOUNT_LOCKED', $message)
+				->addIssue('password', 'ACCOUNT_LOCKED', $message)
+				->sendOrRedirect('', $this->getLoginFailureUrl());
 			return;
 		}
 
@@ -594,14 +606,12 @@ class ConfigboxControllerUser extends KenedoController {
 	/**
 	 * The sign-in form for the sign-in modal (assets/javascript/loginModal.js): the same markup as the
 	 * sign-in page (views/user/tmpl/loginform.php). Answers {html, loggedIn}; somebody signed in
-	 * already gets loggedIn true and the "signed in as" panel instead of the form. in_place=1: the card for under an
-	 * e-mail field (configbox/guestdetails).
+	 * already gets loggedIn true and the "signed in as" panel instead of the form.
 	 */
 	function getLoginForm() {
 
 		$view = KenedoView::getView('ConfigboxViewUser');
-		$inPlace = (KRequest::getInt('in_place', 0) === 1);
-		$view->prepareLoginForm(KRequest::getString('return_success', ''), !$inPlace, $inPlace);
+		$view->prepareLoginForm(KRequest::getString('return_success', ''), true);
 
 		ConfigboxApiResponse::ok(array(
 			'html' => $view->getViewOutput('loginform'),

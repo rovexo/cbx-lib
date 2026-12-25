@@ -17,6 +17,8 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			'startConfiguration'     => KenedoController::GUARD_API,
 			'finishConfiguration'    => KenedoController::GUARD_API,
 			'addConfigurationToCart' => KenedoController::GUARD_API,
+			'createConfigurationLink' => KenedoController::GUARD_API,
+			'openConfigurationLink'  => KenedoController::GUARD_API,
 		);
 	}
 
@@ -188,6 +190,17 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			postMakeSelection($response);
 		}
 
+		// What the page's questions show of the configuration as it stands now (ConfigboxQuestion::getDisplayValues()).
+		// Nothing was stored when the engine refused the selection or asks to confirm it.
+		if (is_array($response) && empty($response['error']) && empty($response['confirmationText'])) {
+			$displayValues = ConfigboxQuestion::getPageDisplayValues(KRequest::getInt('pageId', 0));
+			if (count($displayValues)) {
+				$response['displayValues'] = $displayValues;
+			}
+			// For the address bar and the button "Copy link" (configbox/configurationlinks)
+			$response['configurationLinkCode'] = ConfigboxConfigurationLinks::getCodeForPage((int) KenedoModel::getModel('ConfigboxModelCartposition')->getId());
+		}
+
 		// Selections leave in their public form - an upload record without the server path
 		$response = ConfigboxConfiguratorApiHelper::publicMakeSelectionResponse($response);
 
@@ -280,6 +293,10 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			$url = KLink::getRoute($cartDetails->redirectURL, false);
 
 			echo ConfigboxJsonResponse::makeOne()->setSuccess(true)->setCustomData('redirectUrl', $url)->toJson();
+		}
+		catch (KenedoValidationException $e) {
+			// Refused, and the message says why (a product nobody released yet)
+			echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback($e->getMessage())->toJson();
 		}
 		catch (Exception $e) {
 			KLog::logException($e);
@@ -517,7 +534,7 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			$productModel = KenedoModel::getModel('ConfigboxModelProduct');
 			$product = $productModel->getProduct($productId);
 
-			if (!$product) {
+			if (!$product || ConfigboxDraftVisibility::isHidden('product', $product)) {
 
 				ConfigboxApiResponse::notFound('PRODUCT_NOT_FOUND', KText::sprintf('Product %s does not exist.', $productId))->send();
 
@@ -610,6 +627,10 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 		}
 
 		try {
+
+			if (ConfigboxDraftVisibility::isHidden('product', ConfigboxCacheHelper::getProduct($productId))) {
+				throw new Exception('Product '.$productId.' does not exist.', 404);
+			}
 
 			ConfigboxApiResponse::ok(ConfigboxConfiguratorApiHelper::getStructure($productId, $positionId))->send();
 
@@ -768,6 +789,66 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 
 		}
 
+	}
+
+	/**
+	 * The picture of the configuration as it is now: the generated image or 3D model, or the merged layers of a composite
+	 * image. A generated one that is not there yet is made now, so this can take as long as the program behind it.
+	 *
+	 * Request:  GET controller=configuratorpage&task=getVisualization&cartPositionId=<int>
+	 * Response: 200 {cartPositionId, productId, type, state, imageUrl, modelUrl, productImageUrl, alt}
+	 *
+	 * No picture is no error: `state` says so, and `productImageUrl` is what the shop shows then.
+	 */
+	function getVisualization() {
+
+		if (!$this->applyRequestedLanguage()) {
+			return;
+		}
+
+		$position = $this->requireOwnedPosition();
+
+		if (!$position) {
+			return;
+		}
+
+		try {
+			ConfigboxApiResponse::ok(ConfigboxConfiguratorApiHelper::getVisualization($position->id))->send();
+		}
+		catch (Exception $e) {
+
+			KLog::logException($e);
+
+			ConfigboxApiResponse::serverError('VISUALIZATION_FAILED', $e->getMessage())->send();
+
+		}
+
+	}
+
+	/**
+	 * For an <img> in the cart or the checkout: sends the browser on to the picture of getVisualization(), or to the
+	 * product image when there is none.
+	 *
+	 * Request:  GET controller=configuratorpage&task=showVisualization&cartPositionId=<int>
+	 * Response: 302
+	 */
+	function showVisualization() {
+
+		$position = $this->requireOwnedPosition();
+
+		if (!$position) {
+			return;
+		}
+
+		$picture = ConfigboxConfiguratorApiHelper::getVisualization($position->id);
+		$url = $picture['imageUrl'] ?? $picture['productImageUrl'];
+
+		if (!$url) {
+			ConfigboxApiResponse::notFound('NO_VISUALIZATION', KText::_('VISUALIZATION_NO_IMAGE', 'There is no image of this configuration.'))->send();
+			return;
+		}
+
+		KenedoPlatform::p()->redirect($url, 302);
 	}
 
 	/**
@@ -1261,12 +1342,114 @@ class ConfigboxControllerConfiguratorpage extends KenedoController {
 			))->send();
 
 		}
+		catch (KenedoValidationException $e) {
+
+			ConfigboxApiResponse::conflict('PRODUCT_NOT_RELEASED', $e->getMessage())->send();
+
+		}
 		catch (Exception $e) {
 
 			KLog::logException($e);
 
 			ConfigboxApiResponse::serverError('FINISH_FAILED', $e->getMessage())->send();
 
+		}
+
+	}
+
+	/**
+	 * A link that opens the configurator with this configuration.
+	 *
+	 * Request:  POST controller=configuratorpage&task=createConfigurationLink&cartPositionId=<int>
+	 * Response: 201 {cartPositionId, url, shortUrl, shortUrlExpiresAt, message}
+	 *           404 CART_POSITION_NOT_FOUND / 429 TOO_MANY_LINKS / 500 LINK_FAILED
+	 */
+	function createConfigurationLink() {
+
+		if (!$this->applyRequestedLanguage()) {
+			return;
+		}
+
+		$position = $this->requireOwnedPosition();
+
+		if (!$position) {
+			return;
+		}
+
+		$allowed = ConfigboxRateLimitHelper::hit('configuration_link');
+
+		if (!$allowed['allowed']) {
+			ConfigboxApiResponse::problem(429, 'TOO_MANY_LINKS', KText::_('CONFIGURATION_LINK_TOO_MANY', 'Too many links in a short time. Please try again in a few minutes.'))->send();
+			return;
+		}
+
+		try {
+
+			$payload = ConfigboxConfigurationLinks::getPayload((int) $position->id);
+			$short = ConfigboxConfigurationLinks::hasShortLinks() ? ConfigboxConfigurationLinks::createShortLink((int) $position->id) : null;
+
+			ConfigboxApiResponse::created(array(
+				'cartPositionId'    => (int) $position->id,
+				'url'               => ConfigboxConfigurationLinks::getPageUrl((int) $position->prod_id, ConfigboxConfigurationLinks::encode($payload)),
+				'shortUrl'          => $short ? $short['url'] : null,
+				'shortUrlExpiresAt' => $short ? str_replace(' ', 'T', $short['expiresAt']).'Z' : null,
+				'message'           => $short ? sprintf(KText::_('CONFIGURATION_LINK_WORKS_UNTIL', 'The short link works until %s.'), KenedoTimeHelper::getFormatted($short['expiresAt'], 'date')) : '',
+			))->send();
+
+		}
+		catch (Exception $e) {
+			KLog::logException($e);
+			ConfigboxApiResponse::serverError('LINK_FAILED', KText::_('CONFIGURATION_LINK_FAILED', 'The link could not be made. Please try again.'))->send();
+		}
+
+	}
+
+	/**
+	 * Opens the configuration of a link as a new one. The visitor's current configuration stays as it is.
+	 *
+	 * Request:  POST controller=configuratorpage&task=openConfigurationLink&prod_id=<int>&code=<what stands after #cfg->
+	 * Response: 200 {status: opened|unchanged|expired|invalid, cartPositionId, leftOut[], leftOutCount, leftOutQuestions[],
+	 *           message, html} - message and html (the note above the questions) are '' when there is nothing to say
+	 *           400 NO_PRODUCT / 404 PRODUCT_NOT_FOUND / 429 TOO_MANY_LINKS / 500 LINK_FAILED
+	 */
+	function openConfigurationLink() {
+
+		if (!$this->applyRequestedLanguage()) {
+			return;
+		}
+
+		$productId = KRequest::getInt('prod_id', 0);
+
+		if (!$productId) {
+			ConfigboxApiResponse::badRequest('NO_PRODUCT', KText::_('No product id provided.'))->send();
+			return;
+		}
+
+		$product = KenedoModel::getModel('ConfigboxModelProduct')->getProduct($productId);
+
+		if (!$product || $product->published != '1' || ConfigboxDraftVisibility::isHidden('product', $product)) {
+			ConfigboxApiResponse::notFound('PRODUCT_NOT_FOUND', KText::sprintf('Product %s does not exist.', $productId))->send();
+			return;
+		}
+
+		$allowed = ConfigboxRateLimitHelper::hit('configuration_link_open');
+
+		if (!$allowed['allowed']) {
+			ConfigboxApiResponse::problem(429, 'TOO_MANY_LINKS', KText::_('CONFIGURATION_LINK_TOO_MANY', 'Too many links in a short time. Please try again in a few minutes.'))->send();
+			return;
+		}
+
+		try {
+			$result = ConfigboxConfigurationLinks::open($productId, KRequest::getString('code', ''));
+			/** @var ConfigboxViewConfiguratorpage $view */
+			$view = KenedoView::getView('ConfigboxViewConfiguratorpage');
+			$result['message'] = $view->getOpenedLinkMessage($result);
+			$result['html'] = $view->getOpenedLinkHtml($result);
+			ConfigboxApiResponse::ok($result)->send();
+		}
+		catch (Exception $e) {
+			KLog::logException($e);
+			ConfigboxApiResponse::serverError('LINK_FAILED', KText::_('CONFIGURATION_LINK_NOT_OPENED', 'The configuration of this link could not be opened. Please try again.'))->send();
 		}
 
 	}

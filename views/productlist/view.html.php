@@ -257,6 +257,39 @@ class ConfigboxViewProductlist extends KenedoView {
 
 	}
 
+	function getTrackingData() {
+
+		if (empty($this->productList)) {
+			return array();
+		}
+
+		// What is on the page, not what "Show more" would bring
+		$shown = array_merge($this->featuredProduct ? array($this->featuredProduct) : array(), $this->shownProducts);
+
+		$items = array();
+		foreach ($shown as $product) {
+			$item = ConfigboxTrackingIdentifiers::getItem((int) $product->id, 1, ConfigboxTracking::getShownPrice($product->id), (int) $this->productList->id);
+			if ($item) {
+				$item['index'] = count($items);
+				$items[(int) $product->id] = $item;
+			}
+		}
+		if (!$items) {
+			return array();
+		}
+
+		$first = reset($items);
+		$params = array(
+			'item_list_id'   => $first['item_list_id'],
+			'item_list_name' => $first['item_list_name'],
+			'currency'       => ConfigboxTracking::getCurrencyCode(),
+			// Google Analytics takes 200 items per event
+			'items'          => array_slice(array_values($items), 0, 200),
+		);
+
+		return array('events' => array(array('name' => 'view_item_list', 'params' => $params)), 'products' => $items);
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/productlist::initListPage';
@@ -264,10 +297,6 @@ class ConfigboxViewProductlist extends KenedoView {
 		// The per-product Buy buttons are POST forms to the cart task; the cart module sends them through
 		// the envelope endpoint and navigates on the response - see configbox/cart::initLinkTasks.
 		$calls[] = 'configbox/cart::initLinkTasks';
-
-		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
-			$calls[] = 'configbox/ga::initEcListPage';
-		}
 
 		return $calls;
 	}
@@ -307,8 +336,8 @@ class ConfigboxViewProductlist extends KenedoView {
 			return;
 		}
 
-		// Check if GA tracking should used
-		$this->useGaEnhancedTracking = (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1');
+		// For templates of older versions; the tracking data is on the wrapper now, see getTrackingData()
+		$this->useGaEnhancedTracking = false;
 
 		$this->showPricing = ConfigboxConfiguratorApiHelper::canSeePricing();
 		$this->showPricesOnRequest = ConfigboxConfiguratorApiHelper::showsPricesOnRequestNote();
@@ -341,50 +370,69 @@ class ConfigboxViewProductlist extends KenedoView {
 			usort($this->products, array('ConfigboxModelProductlist', 'sortProductsByTitle'));
 		}
 
-		// Augment product data
-		foreach ($this->products as $product) {
+		$this->prepareBrowsing();
+		$this->prepareDocumentTitle();
 
-			// Process description with content plugins
-			$product->description = trim(KenedoPlatform::p()->processContentModifiers($product->description));
-			ConfigboxViewHelper::processRelativeUrls($product->description);
+	}
 
-			$this->teasers[$product->id] = ConfigboxStorefrontCatalogHelper::plainText($product->description);
-			$this->prices[$product->id] = ConfigboxStorefrontCatalogHelper::getPriceDisplay($product);
+	/**
+	 * What one card needs: its teaser, its price and its addresses. Only for the cards this request shows (and the
+	 * featured product) - not for every product of the list. A card's price runs the configurator once per product
+	 * (getPriceDisplay(): the starting configuration), and a list of a thousand priced every one on every request:
+	 * once the products no longer fitted the PHP cache, a page took seconds (G05 of the journeys). Sorting by price is
+	 * the one case that needs every price, and asks for them itself (sortByPrice()).
+	 *
+	 * Fills $teasers, $prices, $urlsProductPage, $urlsConfiguratorPage, $urlsReviewsPage, $urlsAddToCart, $urlsBuy and
+	 * $urlsProductLink under the product's id. A store's template that shows more than $shownProducts and
+	 * $featuredProduct calls this for the others.
+	 *
+	 * @param ConfigboxProductData $product
+	 * @return void
+	 */
+	protected function prepareCard($product) {
 
-			$this->urlsProductPage[$product->id] = '';
+		if (isset($this->urlsProductLink[$product->id])) {
+			return;
+		}
 
-			if ($product->product_details_page_type == 'configbox_page') {
-				$this->urlsProductPage[$product->id] = KLink::getRoute('index.php?option=com_configbox&view=product&prod_id='.$product->id, false);
-			}
-			elseif ($product->product_details_page_type == 'cms_page') {
-				$url = (string) $product->product_details_url;
-				if ($url === '') {
-					KLog::log('Product ID '.$product->id.' has detail page type cms_page, but no URL set. Linking to its configurator instead.', 'warning');
-				}
-				else {
-					$this->urlsProductPage[$product->id] = (strpos($url, 'http') === 0) ? $url : KenedoPlatform::p()->getUrlBase().'/'.ltrim($url, '/');
-				}
-			}
 
-			// Set URLs
-			$this->urlsConfiguratorPage[$product->id] = KenedoPlatform::p()->getConfiguratorPageUrl((int) $product->id, (int) $product->firstPageId);
-			$this->urlsReviewsPage[$product->id] = $product->showReviews ? ConfigboxRatingsHelper::getReviewsUrl($product->id) : '';
-			$this->urlsAddToCart[$product->id] = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.$product->id, false);
-			$this->urlsBuy[$product->id] = ConfigboxStorefrontCatalogHelper::canBuyAsShown($product) ? $this->urlsAddToCart[$product->id] : '';
+		// Process description with content plugins
+		$product->description = trim(KenedoPlatform::p()->processContentModifiers($product->description));
+		ConfigboxViewHelper::processRelativeUrls($product->description);
 
-			if ($this->urlsProductPage[$product->id] !== '') {
-				$this->urlsProductLink[$product->id] = $this->urlsProductPage[$product->id];
-			}
-			elseif ($product->isConfigurable) {
-				$this->urlsProductLink[$product->id] = $this->urlsConfiguratorPage[$product->id];
+		$this->teasers[$product->id] = ConfigboxStorefrontCatalogHelper::plainText($product->description);
+		$this->prices[$product->id] = ConfigboxStorefrontCatalogHelper::getPriceDisplay($product);
+
+		$this->urlsProductPage[$product->id] = '';
+
+		if ($product->product_details_page_type == 'configbox_page') {
+			$this->urlsProductPage[$product->id] = KLink::getRoute('index.php?option=com_configbox&view=product&prod_id='.$product->id, false);
+		}
+		elseif ($product->product_details_page_type == 'cms_page') {
+			$url = (string) $product->product_details_url;
+			if ($url === '') {
+				KLog::log('Product ID '.$product->id.' has detail page type cms_page, but no URL set. Linking to its configurator instead.', 'warning');
 			}
 			else {
-				$this->urlsProductLink[$product->id] = $this->urlsAddToCart[$product->id];
+				$this->urlsProductPage[$product->id] = (strpos($url, 'http') === 0) ? $url : KenedoPlatform::p()->getUrlBase().'/'.ltrim($url, '/');
 			}
 		}
 
-		$this->prepareBrowsing();
-		$this->prepareDocumentTitle();
+		// Set URLs
+		$this->urlsConfiguratorPage[$product->id] = KenedoPlatform::p()->getConfiguratorPageUrl((int) $product->id, (int) $product->firstPageId);
+		$this->urlsReviewsPage[$product->id] = $product->showReviews ? ConfigboxRatingsHelper::getReviewsUrl($product->id) : '';
+		$this->urlsAddToCart[$product->id] = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.$product->id, false);
+		$this->urlsBuy[$product->id] = ConfigboxStorefrontCatalogHelper::canBuyAsShown($product) ? $this->urlsAddToCart[$product->id] : '';
+
+		if ($this->urlsProductPage[$product->id] !== '') {
+			$this->urlsProductLink[$product->id] = $this->urlsProductPage[$product->id];
+		}
+		elseif ($product->isConfigurable) {
+			$this->urlsProductLink[$product->id] = $this->urlsConfiguratorPage[$product->id];
+		}
+		else {
+			$this->urlsProductLink[$product->id] = $this->urlsAddToCart[$product->id];
+		}
 
 	}
 
@@ -519,6 +567,11 @@ class ConfigboxViewProductlist extends KenedoView {
 		$this->shownCount = min($this->matchCount, max($this->pageSize, $requestedShow));
 		$this->shownProducts = array_slice($matches, 0, $this->shownCount);
 
+		// The cards of this request, nothing more (prepareCard())
+		foreach (array_merge($this->featuredProduct ? array($this->featuredProduct) : array(), $this->shownProducts) as $product) {
+			$this->prepareCard($product);
+		}
+
 		// "Show more" lands on the first card it added (the page reloads without JavaScript).
 		if ($this->shownCount < $this->matchCount) {
 			$nextShow = $this->shownCount + $this->pageSize;
@@ -633,7 +686,7 @@ class ConfigboxViewProductlist extends KenedoView {
 	 */
 	protected function opensInPlace($listId) {
 
-		if (KenedoPlatform::getName() !== 'joomla' || $this->useGaEnhancedTracking) {
+		if (KenedoPlatform::getName() !== 'joomla') {
 			return false;
 		}
 
@@ -712,6 +765,10 @@ class ConfigboxViewProductlist extends KenedoView {
 		$keyed = array();
 
 		foreach (array_values($products) as $position => $product) {
+			// Only the price: the rest of a card is prepared for the cards shown
+			if (!isset($this->prices[$product->id])) {
+				$this->prices[$product->id] = ConfigboxStorefrontCatalogHelper::getPriceDisplay($product);
+			}
 			$amount = $this->prices[$product->id]['amount'];
 			$keyed[] = array($amount === null ? 1 : 0, $amount === null ? 0 : $amount, $position, $product);
 		}

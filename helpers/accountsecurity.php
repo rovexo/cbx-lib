@@ -75,7 +75,20 @@ class ConfigboxAccountSecurity {
 	}
 
 	/**
-	 * @return bool Whether there is an account security section at all
+	 * Whether customers have the Account page (tab "Account" in the areas, link on the account page): password, "Your
+	 * data" (the GDPR data download) and - where isAvailable() - the second sign-in step and passkeys. Always, since the
+	 * data download must be reachable on every store; a customization can override it.
+	 *
+	 * @return bool
+	 */
+	public static function isAccountPageOffered() {
+		return true;
+	}
+
+	/**
+	 * @return bool Whether the authenticator app or passkeys exist here - the security sections of the Account page and
+	 *              the second sign-in step. The Account page itself (password, "Your data") is there either way, see
+	 *              isAccountPageOffered().
 	 */
 	public static function isAvailable() {
 		return self::supportsSecondFactor() || self::supportsPasskeys();
@@ -633,10 +646,12 @@ class ConfigboxAccountSecurity {
 
 		$platform = KenedoPlatform::p();
 		$actorId = (string) $platform->getBackOfficeUserId();
+		$actorName = ($actorId !== '' && $actorId !== '0') ? ConfigboxBackOfficeAccounts::getFullName($actorId) : '';
 		if ($actorId === '' || $actorId === '0') {
+			// No back-office user in this request: the website's account (getUserFullName() names that one)
 			$actorId = (string) $platform->getUserId();
+			$actorName = ($actorId !== '' && $actorId !== '0') ? trim((string) $platform->getUserFullName($actorId)) : '';
 		}
-		$actorName = ($actorId !== '' && $actorId !== '0') ? trim((string) $platform->getUserFullName($actorId)) : '';
 		if ($actorName === '') {
 			$actorName = (PHP_SAPI === 'cli') ? 'Command line' : 'Store staff';
 		}

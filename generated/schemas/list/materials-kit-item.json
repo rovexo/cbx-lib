@@ -1,0 +1,59 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/materials-kit-item.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a materials-kit-item list (GET /v1/materials-kit-item) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position within the kit.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "part_id": {
+            "description": "Part — The part, by its catalogue id.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part.json"
+            }
+        },
+        "quantity": {
+            "default": "1",
+            "description": "Quantity per kit — How many of the part one kit holds, in the part's unit. Must be positive.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "id",
+        "ordering",
+        "part_id",
+        "quantity"
+    ],
+    "title": "materials-kit-item list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-kit-item",
+        "primaryKey": "id"
+    }
+}

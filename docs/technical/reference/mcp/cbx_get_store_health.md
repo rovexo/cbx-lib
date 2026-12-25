@@ -21,12 +21,14 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 
 | Field | Type | Always present | Description |
 |---|---|---|---|
-| `warnings` | array of any | yes | Everything the dashboard warns about. |
+| `warnings` | array of any | no | Everything the dashboard warns about. |
 | `counts` | object | no | How many items per source, ignored ones left out. |
-| `setup` | object | yes | features chosen and available, and steps with their state, what is open and the settings each asks for. |
+| `setup` | object | no | features chosen and available, and steps with their state, what is open and the settings each asks for. |
 | `jobs` | array of any | no | The scheduled jobs. |
+| `legalAndTax` | object | yes | For law and tax questions: country, rulesLastChecked, features (feature, label, setting, on, requiredByLaw - null without country rules, needs), buyerTypes, deliveryAreas, ossThreshold (EU stores), ordersThisYear (consumer, business, counted, capped), guide, howToChange. |
 | `dashboard` | string | no | The dashboard. |
 | `howToFix` | string | no | How fixes are made. |
+| `leftOut` | string | no | Only where the back office's assistant may change the store's settings but not read its health: what is missing here and what opens it. |
 
 ## Errors
 
@@ -72,8 +74,10 @@ Answer:
             "jobs": [
                 null
             ],
+            "legalAndTax": {},
             "dashboard": "dashboard",
-            "howToFix": "howToFix"
+            "howToFix": "howToFix",
+            "leftOut": "leftOut"
         },
         "isError": false
     }

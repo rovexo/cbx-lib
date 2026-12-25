@@ -3,6 +3,14 @@ defined('CB_VALID_ENTRY') or die();
 
 class KenedoPropertyString extends KenedoProperty {
 
+	public function getStoredValueAsRequestValue($value) {
+		$stringType = $this->getPropertyDefinition('stringType', 'string');
+		if ($stringType == 'number' || $stringType == 'price' || $stringType == 'stringOrNumber') {
+			return KenedoPropertyNumber::writeStoredForRequest($value);
+		}
+		return $value;
+	}
+
 	function getDataFromRequest(&$data) {
 
 		parent::getDataFromRequest($data);
@@ -43,6 +51,56 @@ class KenedoPropertyString extends KenedoProperty {
 			}
 		}
 
+		// A nullable numeric or date column behind a plain string field (vat_id_check_id was one until it became a
+		// number field; a recommendation's deadline is one): the '' an untouched form posts means "no value", and ''
+		// into such a column is refused under strict SQL - the whole record's save failed with "Incorrect integer
+		// value: ''". Applies where the definition declares the column's dataType.
+		elseif (isset($data->{$this->propertyName}) && $data->{$this->propertyName} === '' && $this->getNullable()
+			&& preg_match('/^(tiny|small|medium|big)?int\b|^decimal\b|^float\b|^double\b|^date|^time|^year\b/i', (string) $this->getDataType())) {
+			$data->{$this->propertyName} = NULL;
+		}
+
+		// A text field whose definition says 'nullable' => true: the form posts '' for NULL and for '' alike, so a save
+		// that changed nothing must keep what the row holds - NULL stays NULL, '' stays '' (no-op-save, the order and
+		// quote forms). Only for an existing record stored in the model's own table.
+		elseif (isset($data->{$this->propertyName}) && $data->{$this->propertyName} === ''
+			&& $this->getPropertyDefinition('nullable') === true && !$this->getPropertyDefinition('storeExternally')
+			&& $this->model && !$this->usesValueCallbacks()) {
+			if ($this->isStoredNull($data)) {
+				$data->{$this->propertyName} = NULL;
+			}
+		}
+
+	}
+
+	/**
+	 * @param object $data The record being stored
+	 * @return bool Whether the record's column holds NULL now (false for a new record)
+	 */
+	protected function isStoredNull($data) {
+		$key = $this->model->getTableKey();
+		$id = isset($data->{$key}) ? (int) $data->{$key} : 0;
+		if (!$id) {
+			return false;
+		}
+		$db = KenedoPlatform::getDb();
+		try {
+			$db->setPreparedQuery('SELECT '.$db->getQuoted($this->propertyName).' IS NULL FROM '.$db->getQuoted($this->model->getTableName()).' WHERE '.$db->getQuoted($key).' = :id', array('id' => $id));
+			return ((string) $db->loadResult() === '1');
+		}
+		catch (Exception $e) {
+			// A field without a column of its own in the table: nothing stored to keep
+			return false;
+		}
+	}
+
+	/**
+	 * The stored text, escaped (see KenedoProperty::getTextCellContent()).
+	 *
+	 * @inheritDoc
+	 */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
 	}
 
 	function getOutputValueFromRecordData($record) {

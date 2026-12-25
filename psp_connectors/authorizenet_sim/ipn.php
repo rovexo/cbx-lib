@@ -106,7 +106,7 @@ class IpnAuthorizenet_sim {
 			$return = 'Thank you for your order.';
 		}
 		else {
-			KenedoPlatform::p()->sendSystemMessage($this->getErrorMessage());
+			KenedoPlatform::p()->sendSystemMessage($this->getErrorMessage(), 'error');
 			$url = KLink::getRoute('index.php?option=com_configbox&view=checkout', false, true);
 			$return = 'Your transaction has not been processed. Please try again and confirm that the credit card number, expiration date and billing address entered are correct.';
 		}

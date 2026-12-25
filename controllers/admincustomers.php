@@ -44,11 +44,41 @@ class ConfigboxControllerAdmincustomers extends KenedoController {
 		$isPost = (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST');
 
 		if ($isPost == false || ConfigboxFormTokenHelper::requestHasValidToken() == false) {
-			KenedoPlatform::p()->sendSystemMessage(ConfigboxFormTokenHelper::getRefusalMessage());
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxFormTokenHelper::getRefusalMessage(), 'error');
 		}
 		else {
 			$result = ConfigboxAccountSecurity::resetFactors($customerId, KRequest::getString('reason', ''));
-			KenedoPlatform::p()->sendSystemMessage($result['ok'] ? KText::_('ACCOUNT_SECURITY_RESET_DONE', 'The second sign-in step is reset. The customer was e-mailed and signs in with their password now; they are asked to set it up again.') : $result['message'], $result['ok'] ? 'notice' : NULL);
+			KenedoPlatform::p()->sendSystemMessage($result['ok'] ? KText::_('ACCOUNT_SECURITY_RESET_DONE', 'The second sign-in step is reset. The customer was e-mailed and signs in with their password now; they are asked to set it up again.') : $result['message'], $result['ok'] ? 'notice' : 'error');
+		}
+
+		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=admincustomers&task=edit&id='.$customerId, false));
+		$this->redirect();
+	}
+
+	/**
+	 * "Unlock now" on the customer record: the account had too many wrong passwords and is locked (or
+	 * close to it). The lock and the count go; the customer can sign in with their password at once.
+	 * Params: customer_id.
+	 *
+	 * @see ConfigboxSignInLockout::clearForPlatformUser()
+	 */
+	function unlockSignIn() {
+
+		$customerId = KRequest::getInt('customer_id');
+		$isPost = (isset($_SERVER['REQUEST_METHOD']) && strtoupper((string) $_SERVER['REQUEST_METHOD']) === 'POST');
+
+		if ($isPost == false || ConfigboxFormTokenHelper::requestHasValidToken() == false) {
+			KenedoPlatform::p()->sendSystemMessage(ConfigboxFormTokenHelper::getRefusalMessage(), 'error');
+		}
+		else {
+			$platformUserId = ConfigboxAccountSecurity::getPlatformUserId($customerId);
+			if ($platformUserId) {
+				ConfigboxSignInLockout::clearForPlatformUser($platformUserId, 'staff');
+				KenedoPlatform::p()->sendSystemMessage(KText::_('SIGNIN_LOCK_ADMIN_UNLOCKED', 'The account is unlocked. The customer can sign in with their password again.'), 'notice');
+			}
+			else {
+				KenedoPlatform::p()->sendSystemMessage(KText::_('SIGNIN_LOCK_ADMIN_NO_ACCOUNT', 'This customer has no account to unlock.'), 'error');
+			}
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=admincustomers&task=edit&id='.$customerId, false));

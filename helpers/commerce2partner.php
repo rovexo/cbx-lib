@@ -689,8 +689,15 @@ class ConfigboxCommerce2Partner {
 	/** What can be done with a quote or an order by its address: act => the task that does it. */
 	const DOCUMENT_ACTS = array(
 		'quote' => array('' => 'showQuote', 'pdf' => 'downloadPdf', 'customer-pdf' => 'downloadPdf', 'accept' => 'acceptQuote', 'prices' => 'setCustomerPrices', 'approval' => 'decideApproval', 'details' => 'saveQuoteDetails', 'amend' => 'amendQuote', 'copy' => 'copyQuote', 'deal' => 'setDeal', 'customer' => 'setQuoteCustomer'),
-		'order' => array('' => 'showOrder', 'pdf' => 'downloadPdf'),
+		'order' => array('' => 'showOrder', 'pdf' => 'downloadPdf', 'invoice' => 'downloadInvoice', 'einvoice' => 'downloadInvoiceXml', 'credit-note' => 'downloadCreditNote'),
 	);
+
+	/**
+	 * The acts that show or download a document - the ones a customer's own area routes too (the rest change a quote
+	 * and keep their plain form targets). The invoice, its e-invoice and a refund's credit note (with refund_id) are
+	 * ConfigboxCommerceInvoice's and ConfigboxOrderRefund's.
+	 */
+	const DOCUMENT_READ_ACTS = array('', 'pdf', 'invoice', 'einvoice', 'credit-note');
 
 	/**
 	 * @return string[] The partner area's tabs, tab => label
@@ -719,8 +726,9 @@ class ConfigboxCommerce2Partner {
 			$tabs['agents'] = KText::_('AGENT_PAGE_TITLE', 'AI agents');
 		}
 
-		// "Account security": password, authenticator app, backup codes, passkeys (ConfigboxViewAccountsecurity holds the content).
-		if (ConfigboxAccountSecurity::isAvailable()) {
+		// "Account": password, "Your data" and, where the platform has them, authenticator app, backup codes and passkeys
+		// (ConfigboxViewAccountsecurity holds the content).
+		if (ConfigboxAccountSecurity::isAccountPageOffered()) {
 			$tabs['security'] = KText::_('ACCOUNT_TAB_TITLE', 'Account');
 		}
 
@@ -753,7 +761,7 @@ class ConfigboxCommerce2Partner {
 
 		// Somebody who buys for themselves finds the same pages inside the customer area. Its
 		// addresses know what is shown and downloaded; the forms keep their plain targets.
-		if (in_array($act, array('', 'pdf'), true) && ConfigboxCommerce2CustomerArea::isCurrentUserInArea()) {
+		if (in_array($act, self::DOCUMENT_READ_ACTS, true) && ConfigboxCommerce2CustomerArea::isCurrentUserInArea()) {
 			$area = array($type.'_id' => (int) $id);
 			if ($act !== '') {
 				$area['act'] = $act;
@@ -807,7 +815,7 @@ class ConfigboxCommerce2Partner {
 			return self::getAreaLink($type.'s', $area);
 		}
 
-		if ($partyId && in_array($act, array('', 'pdf'), true) && ConfigboxCommerce2Settings::isEnabled()) {
+		if ($partyId && in_array($act, self::DOCUMENT_READ_ACTS, true) && ConfigboxCommerce2Settings::isEnabled()) {
 			return ConfigboxCommerce2CustomerArea::getAreaLink($type.'s', $area);
 		}
 
@@ -1143,25 +1151,7 @@ class ConfigboxCommerce2Partner {
 		}
 
 		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
-		$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_company');
-
-		$partner = new stdClass();
-
-		foreach (self::getApplicationFields(false) as $name => $field) {
-			// What they wrote to the store about themselves is the request's, not the company's.
-			if ($name !== 'application_note' && isset($columns[$name]) && isset($employee->info[$name])) {
-				$partner->$name = (string) $employee->info[$name];
-			}
-		}
-
-		if (!empty($partner->country_code) && isset($columns['country_id'])) {
-			$partner->country_id = ConfigboxCommerce2Company::getCountryIdForCode($partner->country_code);
-		}
-
-		// The preferred currency asked for - if the store still has it enabled.
-		if (isset($partner->preferred_currency_id)) {
-			$partner->preferred_currency_id = ConfigboxDocumentCurrency::getEnabled((int) $partner->preferred_currency_id) ? (int) $partner->preferred_currency_id : null;
-		}
+		$partner = (object) ConfigboxCompanyFromRequest::getRequestValues(ConfigboxApprovals::TYPE_SALES_PARTNER, $employee);
 
 		$partner->id = null;
 		$partner->company_type = ConfigboxCommerce2Company::TYPE_SALES_PARTNER;

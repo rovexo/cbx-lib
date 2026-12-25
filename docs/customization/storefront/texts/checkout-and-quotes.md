@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Checkout & quotes,
 
 # Default texts: Checkout & quotes, and the Commerce checkout
 
-197 of the texts CBX ships, for the screen [Checkout & quotes, and the Commerce checkout](../checkout-and-quotes.md).
+307 of the texts CBX ships, for the screen [Checkout & quotes, and the Commerce checkout](../checkout-and-quotes.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -12,8 +12,59 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 
 | Key | English | Longest |
 |---|---|---|
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_COMPANY_ACCOUNT` | `guessed from the company account:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_COMPANY_NAME` | `guessed from the company name:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_INTRA_EU` | `guessed from the VAT-free EU delivery:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_PARTNER` | `guessed from the sales partner:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_PUNCHOUT` | `guessed from the purchasing system:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_FROM_VAT_ID` | `guessed from the VAT ID:` | – |
+| `BUYER_TYPE_ADMIN_GUESSED_NOTHING` | `guessed, nothing points to a business:` | – |
+| `BUYER_TYPE_COMPANY_NAME_MISSING` | `Enter the name of the company.` | `Inserisca la ragione sociale dell'azienda.` (Italian) |
+| `BUYER_TYPE_FIXED_COMPANY` | `You buy as a company.` | `Vous achetez en tant que société.` (French (Canada)) |
+| `BUYER_TYPE_FIXED_COMPANY_ACCOUNT` | `You buy for %s (company account)` | `Ön a következő cég számára vásárol: %s (céges fiók)` (Hungarian) |
+| `BUYER_TYPE_FIXED_STORE_BUSINESSES` | `This store sells to businesses only.` | `Cette boutique vend uniquement aux professionnels.` (French) |
+| `BUYER_TYPE_FIXED_STORE_CONSUMERS` | `This store sells to private persons only.` | `Bu mağaza yalnızca bireysel müşterilere satış yapar.` (Turkish) |
+| `BUYER_TYPE_GUESS_COMPANY_ACCOUNT` | `The customer belongs to a company account.` | `El cliente pertenece a una cuenta de empresa.` (Spanish) |
+| `BUYER_TYPE_GUESS_COMPANY_NAME` | `The billing address has a company name.` | `L'indirizzo di fatturazione contiene una ragione sociale.` (Italian) |
+| `BUYER_TYPE_GUESS_INTRA_EU` | `It was a VAT-free delivery to a business in another EU country.` | `Il s'agissait d'une livraison exonérée de TVA à une entreprise d'un autre pays de l'UE.` (French (Canada)) |
+| `BUYER_TYPE_GUESS_NOTHING` | `Nothing points to a business.` | `Nic nenasvědčuje tomu, že jde o firmu.` (Czech) |
+| `BUYER_TYPE_GUESS_PARTNER` | `The customer is a sales partner.` | `Le client est un partenaire commercial.` (French (Canada)) |
+| `BUYER_TYPE_GUESS_PUNCHOUT` | `It came from a purchasing system.` | `L'ordine proveniva da un sistema di acquisto.` (Italian) |
+| `BUYER_TYPE_GUESS_VAT_ID` | `The billing address has a VAT ID.` | `L'indirizzo di fatturazione contiene una partita IVA.` (Italian) |
+| `BUYER_TYPE_MISSING` | `Choose whether you buy as a private person or for a company.` | `Prosimy wybrać, czy kupują Państwo jako osoba prywatna, czy dla firmy.` (Polish) |
+| `BUYER_TYPE_PRICE_NOTE_PRIVATE` | `Prices now include VAT, because you buy as a private person.` | `Les prix incluent maintenant les taxes, car vous achetez en tant que particulier.` (French (Canada)) |
+| `BUYER_TYPE_PRICES_GROSS` | `Prices include VAT.` | `Az árak tartalmazzák az áfát.` (Hungarian) |
+| `BUYER_TYPE_PRICES_NET` | `Prices without VAT.` | `Az árak áfa nélkül értendők.` (Hungarian) |
+| `BUYER_TYPE_QUOTE_FOR_COMPANY` | `Quote for a company` | `Коммерческое предложение для компании` (Russian) |
+| `BUYER_TYPE_QUOTE_FOR_PRIVATE` | `Quote for a private person · prices include VAT` | `Presupuesto para un particular · precios con IVA incluido` (Spanish) |
+| `BUYER_TYPE_SOURCE_ACCOUNT` | `chosen in the customer area` | `elegido en el área de cliente` (Spanish) |
+| `BUYER_TYPE_SOURCE_CHECKOUT` | `chosen at checkout` | `wybrane przy składaniu zamówienia` (Polish) |
+| `BUYER_TYPE_SOURCE_COMPANY_ACCOUNT` | `a company account` | `учетная запись компании` (Russian) |
+| `BUYER_TYPE_SOURCE_CORRECTION` | `corrected by staff` | `gecorrigeerd door een medewerker` (Dutch) |
+| `BUYER_TYPE_SOURCE_PARTNER` | `a sales partner` | `un partenaire commercial` (French (Canada)) |
+| `BUYER_TYPE_SOURCE_PUNCHOUT` | `a purchasing system` | `un sistema di acquisto` (Italian) |
+| `BUYER_TYPE_SOURCE_QUOTE` | `taken from the quote` | `взято из коммерческого предложения` (Russian) |
+| `BUYER_TYPE_SOURCE_QUOTE_REQUEST` | `chosen when the quote was requested` | `gekozen bij het aanvragen van de offerte` (Dutch) |
+| `BUYER_TYPE_SOURCE_STAFF` | `set by staff` | `personel tarafından belirlendi` (Turkish) |
+| `BUYER_TYPE_SOURCE_STORE` | `set by the store` | `mağaza tarafından belirlendi` (Turkish) |
+| `BUYER_TYPE_SOURCE_STORE_FIXED` | `the store sells to one side only` | `la boutique vend uniquement aux particuliers ou uniquement aux professionnels` (French) |
+| `BUYER_TYPE_STORE_REFUSED` | `Your choice of private person or company could not be saved. Please check it and try again.` | `Ihre Wahl zwischen Privatperson und Firma konnte nicht gespeichert werden. Bitte prüfen Sie sie und versuchen Sie es erneut.` (German) |
 | `CART_NO_TOTAL` | `There is no total, because not every price is shown here.` | `Es gibt keine Gesamtsumme, weil hier nicht jeder Preis angezeigt wird.` (German) |
 | `CART_NO_TOTAL_QUOTE` | `There is no total, because not every price is shown here. You receive it with your quote.` | `Es gibt keine Gesamtsumme, weil hier nicht jeder Preis angezeigt wird. Sie erhalten sie mit Ihrem Angebot.` (German) |
+| `CHECKOUT_DELIVERY_EXTRA` | `plus shipping` | `Spese di spedizione escluse` (Italian) |
+| `CHECKOUT_DELIVERY_EXTRA_NOTE` | `We tell you the delivery cost before we ship, and you can still cancel then.` | `Nous vous indiquons les frais de livraison avant l’expédition, et vous pouvez encore annuler à ce moment-là.` (French (Canada)) |
+| `CHECKOUT_DELIVERY_INCLUDED` | `Included` | `Az árban benne` (Hungarian) |
+| `CHECKOUT_DELIVERY_LABEL` | `Delivery` | `Spedizione` (Italian) |
+| `CHECKOUT_EXEMPTION_CERTIFICATE` | `Certificate %s` | `Bescheinigung %s` (German) |
+| `CHECKOUT_EXEMPTION_CERTIFICATE_UNTIL` | `Certificate %1$s · valid until %2$s` | `Belge %1$s · %2$s tarihine kadar geçerli` (Turkish) |
+| `CHECKOUT_ISSUES_INTRO` | `Something in your cart can no longer be ordered as it is. Please change it first.` | `Ceva din coșul dumneavoastră nu mai poate fi comandat așa cum este. Vă rugăm să modificați mai întâi.` (Romanian) |
+| `CHECKOUT_LINE_CONFIGURATION` | `Your configuration (%s selections)` | `Configurația dumneavoastră (%s opțiuni alese)` (Romanian) |
+| `CHECKOUT_LINE_QUANTITY` | `Quantity %s` | `Quantidade %s` (Portuguese (Brazil)) |
+| `CHECKOUT_TAX_EXEMPT` | `Tax exempt` | `Освобождено от налога` (Russian) |
+| `CHECKOUT_TAX_INCL` | `incl. tax` | `impuestos incl.` (Spanish) |
+| `CHECKOUT_TOTAL_WITHOUT_DELIVERY` | `Total without delivery` | `Yhteensä ilman toimitusta` (Finnish) |
+| `CHECKOUT_YOU_PAY` | `You pay %s` | `Ödeyeceğiniz tutar: %s` (Turkish) |
+| `CHECKOUT_YOU_PAY_INCL_VAT` | `You pay %s incl. VAT` | `Você paga %s com impostos inclusos` (Portuguese (Brazil)) |
 | `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
 | `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
 | `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |
@@ -48,7 +99,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_CHECKOUT_PAY_AMOUNT` | `Pay %s` | `Zahlungspflichtig bestellen · %s` (German) |
 | `COMMERCE2_CHECKOUT_PAYING` | `Opening the payment…` | `Die Zahlung wird geöffnet…` (German) |
 | `COMMERCE2_CHECKOUT_PAYMENT_REQUIRED` | `Please choose a payment method.` | `Vă rugăm să alegeți o metodă de plată.` (Romanian) |
-| `COMMERCE2_CHECKOUT_PLACE_ORDER` | `Place order` | `Zahlungspflichtig bestellen` (German) |
+| `COMMERCE2_CHECKOUT_PLACE_ORDER` | `Order with obligation to pay` | `Fizetési kötelezettséggel járó megrendelés` (Hungarian) |
 | `COMMERCE2_CHECKOUT_PLACING` | `Placing your order…` | `Comanda dumneavoastră se plasează…` (Romanian) |
 | `COMMERCE2_CHECKOUT_REVIEW_ADDRESS_NONE` | `Enter in step %d` | `Introdúzcala en el paso %d` (Spanish) |
 | `COMMERCE2_CHECKOUT_REVIEW_BILL_TO` | `Bill to` | `Facturare către` (Romanian) |
@@ -58,6 +109,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_CHECKOUT_SAME_AS_SHIPPING` | `Billing address same as shipping` | `Adresse de facturation identique à l'adresse de livraison` (French (Canada)) |
 | `COMMERCE2_CHECKOUT_SECURE_BADGE` | `Secure checkout` | `Finalizare securizată a comenzii` (Romanian) |
 | `COMMERCE2_CHECKOUT_SELECT_COUNTRY` | `Select a country…` | `Sélectionnez un pays…` (French (Canada)) |
+| `COMMERCE2_CHECKOUT_SIGN_OUT` | `Sign out` | `Terminar sessão` (Portuguese) |
+| `COMMERCE2_CHECKOUT_SIGNING_OUT` | `Signing out...` | `Kirjaudutaan ulos…` (Finnish) |
 | `COMMERCE2_CHECKOUT_STEP_BILLING` | `Billing address` | `Indirizzo di fatturazione` (Italian) |
 | `COMMERCE2_CHECKOUT_STEP_PAYMENT` | `Payment` | `Pagamento` (Italian) |
 | `COMMERCE2_CHECKOUT_STEP_REVIEW` | `Review & place order` | `Kontrol et ve siparişi tamamla` (Turkish) |
@@ -107,6 +160,13 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_EMAIL_INVALID` | `That e-mail address is not valid.` | `Esa dirección de correo electrónico no es válida.` (Spanish) |
 | `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
 | `COMMERCE2_PARTNER_OPTIONAL` | `optional` | `необязательно` (Russian) |
+| `COMMERCE2_PAYMENT_APPLEPAY_BUSY` | `Your payment is being confirmed…` | `Votre paiement est en cours de confirmation…` (French (Canada)) |
+| `COMMERCE2_PAYMENT_APPLEPAY_HOW` | `Confirm with Face ID, Touch ID or your passcode. You stay in our shop.` | `Подтвердите с помощью Face ID, Touch ID или код-пароля. Вы остаётесь в нашем магазине.` (Russian) |
+| `COMMERCE2_PAYMENT_APPLEPAY_TESTHINT` | `Test mode: no money moves. Pay with a real card in your Wallet, it is not charged.` | `Testtilstand: Der flyttes ingen penge. Betal med et rigtigt kort i din Wallet, der trækkes ikke noget på det.` (Danish) |
+| `COMMERCE2_PAYMENT_APPLEPAY_TO_PAY` | `To pay` | `Ödenecek tutar` (Turkish) |
+| `COMMERCE2_PAYMENT_APPLEPAY_TRUST` | `Your card number is not shared with the shop.` | `Il numero della Sua carta non viene condiviso con il negozio.` (Italian) |
+| `COMMERCE2_PAYMENT_APPLEPAY_UNAVAILABLE_TEXT` | `Open the shop in Safari on an iPhone, iPad or Mac with a card in the Wallet, or choose another way to pay. No money was taken.` | `Ouvrez la boutique dans Safari sur un iPhone, un iPad ou un Mac avec une carte dans Wallet, ou choisissez un autre moyen de paiement. Aucun montant n'a été débité.` (French) |
+| `COMMERCE2_PAYMENT_APPLEPAY_UNAVAILABLE_TITLE` | `Apple Pay is not available here` | `Apple Pay ei ole käytettävissä täällä` (Finnish) |
 | `COMMERCE2_PAYMENT_BACK_TO_CHECKOUT` | `Back to checkout` | `Retour à la validation de la commande` (French (Canada)) |
 | `COMMERCE2_PAYMENT_BANK_CHECK_TEXT` | `Your bank wants to be sure it is you. Follow the steps below.` | `Su banco quiere asegurarse de que es usted. Siga los pasos que se indican a continuación.` (Spanish) |
 | `COMMERCE2_PAYMENT_BANK_CHECK_TITLE` | `Confirm with your bank` | `Confirmation auprès de votre banque` (French (Canada)) |
@@ -121,6 +181,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PAYMENT_CARD_EXPIRY_INVALID` | `Enter month and year, for example 08/29.` | `Bitte geben Sie Monat und Jahr ein, zum Beispiel 08/29.` (German) |
 | `COMMERCE2_PAYMENT_CARD_EXPIRY_PAST` | `This date has passed.` | `Dieses Datum liegt in der Vergangenheit.` (German) |
 | `COMMERCE2_PAYMENT_CARD_FORM_TITLE` | `Card details` | `Datos de la tarjeta` (Spanish) |
+| `COMMERCE2_PAYMENT_CARD_HOLDER` | `Name on the card` | `Imię i nazwisko na karcie` (Polish) |
 | `COMMERCE2_PAYMENT_CARD_NUMBER` | `Card number` | `Numero della carta` (Italian) |
 | `COMMERCE2_PAYMENT_CARD_NUMBER_INVALID` | `Enter all digits of the card number.` | `Bitte geben Sie alle Ziffern der Kartennummer ein.` (German) |
 | `COMMERCE2_PAYMENT_CARD_PAY_AMOUNT` | `Pay %s` | `Zaplatit %s` (Czech) |
@@ -129,12 +190,38 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PAYMENT_DECLINED_TEXT` | `No money was taken. Check the details or use another card.` | `Es wurde kein Geld abgebucht. Prüfen Sie die Angaben oder verwenden Sie eine andere Karte.` (German) |
 | `COMMERCE2_PAYMENT_DECLINED_TITLE` | `The card was declined.` | `La tarjeta ha sido rechazada.` (Spanish) |
 | `COMMERCE2_PAYMENT_FAILED_TITLE` | `The payment did not go through.` | `Il pagamento non è andato a buon fine.` (Italian) |
+| `COMMERCE2_PAYMENT_KLARNA_BUSY` | `Waiting for Klarna…` | `En attente de Klarna…` (French (Canada)) |
+| `COMMERCE2_PAYMENT_KLARNA_REFUSED` | `Klarna is not available for this order. Please choose another payment method.` | `Klarna n'est pas disponible pour cette commande. Veuillez choisir un autre mode de paiement.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_KLARNA_WINDOW` | `Klarna opens in a window. Choose there how you want to pay - you stay in our shop.` | `Klarna öffnet sich in einem Fenster. Dort wählen Sie, wie Sie bezahlen möchten – Sie bleiben in unserem Shop.` (German) |
+| `COMMERCE2_PAYMENT_METHOD_AT_BANK` | `You confirm the payment on the next page and then come back to the shop.` | `Sie bestätigen die Zahlung auf der nächsten Seite und kommen dann zurück in den Shop.` (German) |
+| `COMMERCE2_PAYMENT_METHODS_TITLE` | `How would you like to pay?` | `Comment souhaitez-vous payer ?` (French) |
+| `COMMERCE2_PAYMENT_MOLLIE_TESTHINT` | `Test mode: no money moves. Use the test card 4543 4740 0224 9996 with any later date and any code. On the next page you choose how the payment ends.` | `Testmodus: Es fließt kein Geld. Nehmen Sie die Testkarte 4543 4740 0224 9996 mit einem beliebigen späteren Datum und beliebiger Prüfnummer. Auf der nächsten Seite wählen Sie, wie die Zahlung ausgeht.` (German) |
+| `COMMERCE2_PAYMENT_NEXI_TESTHINT` | `Test mode: no money moves. Use the test card 4268 2700 8737 4847 with any later date and any three digits.` | `Testovací režim: peniaze sa neprevádzajú. Použite testovaciu kartu 4268 2700 8737 4847 s ľubovoľným neskorším dátumom a ľubovoľnými tromi číslicami.` (Slovak) |
 | `COMMERCE2_PAYMENT_NOT_STARTED_TEXT` | `No money was taken. Try again later or contact us.` | `No se ha cobrado ningún importe. Inténtelo más tarde o póngase en contacto con nosotros.` (Spanish) |
 | `COMMERCE2_PAYMENT_NOT_STARTED_TITLE` | `The payment could not be started.` | `Non è stato possibile avviare il pagamento.` (Italian) |
+| `COMMERCE2_PAYMENT_PAYPAL_CHOOSE` | `Choose how to pay` | `Proszę wybrać sposób płatności` (Polish) |
+| `COMMERCE2_PAYMENT_PAYPAL_DECLINED_TEXT` | `No money was taken. Try again or choose another way to pay.` | `Es wurde nichts abgebucht. Versuchen Sie es erneut oder bezahlen Sie auf andere Weise.` (German) |
+| `COMMERCE2_PAYMENT_PAYPAL_OR_CARD` | `Or pay by card` | `Oder mit Karte bezahlen` (German) |
 | `COMMERCE2_PAYMENT_PROVIDER_UNAVAILABLE` | `That payment method is currently unavailable.` | `Denne betalingsmåten er ikke tilgjengelig for øyeblikket.` (Norwegian) |
+| `COMMERCE2_PAYMENT_REDSYS_ERROR_CVV` | `Please check the security code.` | `Kérjük, ellenőrizze a biztonsági kódot.` (Hungarian) |
+| `COMMERCE2_PAYMENT_REDSYS_ERROR_EXPIRY` | `Please check the expiry date.` | `Lütfen son kullanma tarihini kontrol edin.` (Turkish) |
+| `COMMERCE2_PAYMENT_REDSYS_ERROR_NUMBER` | `Please check the card number.` | `Veuillez vérifier le numéro de carte.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_REDSYS_ERROR_OTHER` | `The card could not be checked. Please try again.` | `Die Karte konnte nicht geprüft werden. Bitte versuchen Sie es erneut.` (German) |
+| `COMMERCE2_PAYMENT_REDSYS_TESTHINT` | `Test mode: no money moves. Use the test card 4548 8100 0000 0003 with the date 12/49 and the code 123. With the code 172 the bank declines.` | `Modo de teste: não é movimentado dinheiro. Utilize o cartão de teste 4548 8100 0000 0003 com a data 12/49 e o código 123. Com o código 172, o banco recusa o pagamento.` (Portuguese) |
 | `COMMERCE2_PAYMENT_START_FAILED` | `We couldn't start the payment. Please try again or choose another method.` | `Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.` (German) |
 | `COMMERCE2_PAYMENT_STRIPE_LINE_NAME` | `Order %s` | `Objednávka %s` (Czech) |
 | `COMMERCE2_PAYMENT_TIMEOUT` | `This takes longer than usual. You may close this page. Your order shows the payment as soon as it has arrived.` | `Das dauert länger als üblich. Sie können diese Seite schließen. Ihre Bestellung zeigt die Zahlung, sobald sie eingegangen ist.` (German) |
+| `COMMERCE2_PAYMENT_TWINT_DECLINED` | `No money was taken. Press Pay for a new code, or choose another way to pay.` | `Es wurde kein Geld abgebucht. Klicken Sie auf Bezahlen, um einen neuen Code zu erhalten, oder wählen Sie eine andere Zahlart.` (German) |
+| `COMMERCE2_PAYMENT_TWINT_EXPIRED` | `The code has expired. Show a new code to pay.` | `Der Code ist abgelaufen. Lassen Sie einen neuen Code anzeigen, um zu bezahlen.` (German) |
+| `COMMERCE2_PAYMENT_TWINT_INTRO` | `Press Pay and a code appears here. Scan it with the TWINT app, or type the code in, and confirm the payment in the app. You stay on this page.` | `Klicken Sie auf Bezahlen, dann erscheint hier ein Code. Scannen Sie ihn mit der TWINT-App oder tippen Sie den Code ein und bestätigen Sie die Zahlung in der App. Sie bleiben auf dieser Seite.` (German) |
+| `COMMERCE2_PAYMENT_TWINT_QR_ALT` | `QR code for the TWINT app` | `QR-koodi TWINT-sovellusta varten` (Finnish) |
+| `COMMERCE2_PAYMENT_TWINT_RENEW` | `Show a new code` | `Afficher un nouveau code` (French (Canada)) |
+| `COMMERCE2_PAYMENT_TWINT_STEP_CONFIRM` | `Confirm the payment in the app.` | `Confirmez le paiement dans l'application.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_TWINT_STEP_OPEN` | `Open the TWINT app on your phone.` | `Ouvrez l'application TWINT sur votre téléphone.` (French (Canada)) |
+| `COMMERCE2_PAYMENT_TWINT_STEP_SCAN` | `Scan the QR code, or enter the code below.` | `Scansioni il codice QR oppure inserisca il codice qui sotto.` (Italian) |
+| `COMMERCE2_PAYMENT_TWINT_TESTHINT` | `Test mode: no money moves. Worldline's TWINT simulator approves the payment by itself after a short while.` | `Modo de teste: nenhum dinheiro é movimentado. O simulador TWINT da Worldline aprova o pagamento sozinho depois de alguns instantes.` (Portuguese (Brazil)) |
+| `COMMERCE2_PAYMENT_TWINT_TOKEN_LABEL` | `Code to enter in the app` | `Kode som skal skrives inn i appen` (Norwegian) |
+| `COMMERCE2_PAYMENT_TWINT_WAITING` | `Waiting for your confirmation in the TWINT app...` | `En attente de votre confirmation dans l'application TWINT…` (French (Canada)) |
 | `COMMERCE2_PAYMENT_UNKNOWN_TEXT` | `Please do not pay again. We keep asking the payment provider, and this page tells you as soon as we know.` | `Veuillez ne pas payer une deuxième fois. Nous continuons d'interroger le prestataire de paiement, et cette page affichera le résultat dès que nous le connaîtrons.` (French (Canada)) |
 | `COMMERCE2_PAYMENT_UNKNOWN_TITLE` | `We do not know yet whether the payment went through` | `Non sappiamo ancora se il pagamento è andato a buon fine` (Italian) |
 | `COMMERCE2_PAYMENT_WAITING_TEXT` | `This can take a minute. You may close this page or go back to your order, the payment goes on.` | `Das kann eine Minute dauern. Sie können diese Seite schließen oder zur Bestellung zurückgehen, die Zahlung läuft weiter.` (German) |
@@ -199,13 +286,36 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CUSTOMER_SELECT_MORE` | `There are more customers. Type a name to find them.` | `Es gibt weitere Kunden. Tippen Sie einen Namen ein, um sie zu finden.` (German) |
 | `CUSTOMER_SELECT_NO_MATCH` | `No customer found` | `No se ha encontrado ningún cliente` (Spanish) |
 | `CUSTOMER_SELECT_SEARCH` | `Name, company or email` | `Nombre, empresa o correo electrónico` (Spanish) |
+| `FORM_ERROR_SUMMARY_MANY` | `Please check %s things` | `Skontrolujte, prosím, údaje: %s` (Slovak) |
+| `FORM_ERROR_SUMMARY_ONE` | `Please check 1 thing` | `Kérjük, ellenőrizzen 1 adatot` (Hungarian) |
+| `LABEL_SHOPDATA_WITHDRAWALPOLICY` | `Withdrawal policy` | `Informații privind dreptul de retragere` (Romanian) |
+| `LEGAL_ACCEPT_BUSINESS_TEXT` | `I accept the {terms}terms and conditions{/terms}.` | `Elfogadom az {terms}általános szerződési feltételeket{/terms}.` (Hungarian) |
+| `LEGAL_ACCEPT_CONSUMER_TEXT` | `I accept the {terms}terms and conditions{/terms} and have read the {withdrawal}withdrawal policy{/withdrawal}.` | `Bu siparişle {terms}satış koşullarını{/terms} kabul ediyor ve {withdrawal}cayma hakkı bilgilendirmesini{/withdrawal} okuduğumu onaylıyorum.` (Turkish) |
+| `LEGAL_ACCEPT_MISSING_TERMS` | `Please accept the terms and conditions to place your order.` | `A rendelés leadásához kérjük, fogadja el az általános szerződési feltételeket.` (Hungarian) |
+| `LEGAL_ACCEPT_PRIVACY_TEXT` | `Our {privacy}privacy policy{/privacy} explains how we use your data.` | `{privacy}Politica noastră de confidențialitate{/privacy} explică modul în care folosim datele dumneavoastră.` (Romanian) |
+| `LEGAL_LINK_PRIVACY` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
+| `LEGAL_LINK_TERMS` | `Terms and conditions` | `Általános Szerződési Feltételek` (Hungarian) |
+| `LEGAL_LINKS_TITLE` | `Legal` | `Informations légales` (French (Canada)) |
+| `LEGAL_PAGE_DELIVERY` | `Delivery information` | `Informazioni sulla consegna` (Italian) |
+| `LEGAL_PRINT_OR_PDF` | `Print or save as PDF` | `Tulosta tai tallenna PDF-tiedostona` (Finnish) |
+| `LEGAL_VERSION_OF` | `Version of %s` | `Versiunea din %s` (Romanian) |
+| `MADE_TO_SPEC_BADGE` | `Made to your specification` | `Valmistettu yksilöllisten toiveidesi mukaan` (Finnish) |
+| `MADE_TO_SPEC_NOTICE_MANY` | `These products are made to your selections: %s. Once you order them, they can't be returned under the right of withdrawal.` | `Ces produits sont confectionnés selon vos choix : %s. Une fois la commande passée, vous ne pourrez pas les retourner au titre du droit de rétractation.` (French (Canada)) |
+| `MADE_TO_SPEC_NOTICE_ONE` | `%s is made to your selections. Once you order it, it can't be returned under the right of withdrawal.` | `Le produit %s est confectionné selon vos choix. Une fois la commande passée, vous ne pourrez pas le retourner au titre du droit de rétractation.` (French (Canada)) |
 | `PAYMENTS_RESULT_NO_MONEY` | `No money was taken.` | `Non è stato addebitato alcun importo.` (Italian) |
 | `PAYMENTS_RESULT_NOT_COMPLETED_TITLE` | `Your payment was not completed` | `Plata dumneavoastră nu a fost finalizată` (Romanian) |
+| `PRICEBAR_DISPATCH_DAYS` | `Ships in %s days` | `Afsendes inden for %s dage` (Danish) |
 | `PRICES_ON_REQUEST_NOTE` | `Prices on request – you receive them with your quote.` | `Цены по запросу — Вы получите их вместе с коммерческим предложением.` (Russian) |
 | `PRICES_ON_REQUEST_ORDER_REFUSED` | `Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.` | `Ihre Preise erhalten Sie mit einem Angebot, deshalb kann dieser Warenkorb nicht direkt bestellt werden. Fordern Sie ein Angebot an – sobald der Shop die Preise freigegeben hat, können Sie es annehmen.` (German) |
 | `SELECTIONS_MAIL_MORE` | `and %s more selections` | `и еще выбранных параметров: %s` (Russian) |
 | `SELECTIONS_MAIL_ONE_MORE` | `and 1 more selection` | `и еще 1 выбранный параметр` (Russian) |
+| `SIGNED_IN_BAR_AS` | `Signed in as %s` | `Accesso effettuato come %s` (Italian) |
+| `SIGNED_IN_BAR_LOG_OUT` | `Log out` | `Terminar sessão` (Portuguese) |
+| `SIGNED_IN_BAR_LOGGING_OUT` | `Logging out...` | `Kirjaudutaan ulos…` (Finnish) |
 | `XHRFORM_FAILED` | `That did not work. Please try again.` | `Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.` (German) |
+| the English text | `Close` | `Schließen` (German) |
 | the English text | `Continue Shopping` | `Continuă cumpărăturile` (Romanian) |
 | the English text | `Country` | `Krajina` (Slovak) |
+| the English text | `County` | `Maakunta` (Finnish) |
 | the English text | `Select a state` | `Seleccione una provincia` (Spanish) |
+| the English text | `Select county` | `Sélectionner un comté` (French (Canada)) |

@@ -164,6 +164,25 @@ class ConfigboxViewProduct extends KenedoView {
 		return $urls;
 	}
 
+	function getTrackingData() {
+
+		if (empty($this->product)) {
+			return array();
+		}
+
+		$price = ConfigboxTracking::getShownPrice($this->product->id);
+		$item = ConfigboxTrackingIdentifiers::getItem((int) $this->product->id, 1, $price);
+		if (!$item) {
+			return array();
+		}
+		$params = array('currency' => ConfigboxTracking::getCurrencyCode(), 'items' => array($item));
+		if ($price !== null) {
+			$params['value'] = $item['price'];
+		}
+
+		return array('events' => array(array('name' => 'view_item', 'params' => $params)));
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/productmedia::initGalleries';
@@ -173,10 +192,6 @@ class ConfigboxViewProduct extends KenedoView {
 		// Buy is a POST form to the cart task; the cart module sends it through the envelope endpoint
 		// and navigates on the response - see configbox/cart::initLinkTasks.
 		$calls[] = 'configbox/cart::initLinkTasks';
-
-		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
-			$calls[] = 'configbox/ga::initEcProductPage';
-		}
 
 		return $calls;
 	}
@@ -190,11 +205,14 @@ class ConfigboxViewProduct extends KenedoView {
 		$this->product = $this->getDefaultModel()->getProduct($this->productId);
 
 		if (!$this->product || $this->product->published != '1') {
+			// A product switched off is gone like one that never was: renderView() answers 410 with the part "notfound",
+			// without the title. Kept, it rendered as an empty product page that answered 200.
+			$this->product = null;
 			return;
 		}
 
-		// Check if GA tracking should used
-		$this->useGaEnhancedTracking = (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1');
+		// For templates of older versions; the tracking data is on the wrapper now, see getTrackingData()
+		$this->useGaEnhancedTracking = false;
 
 		// Prepare some variables that aren't practical to set up in the model
 		$this->urlAddToCart = KLink::getRoute('index.php?option=com_configbox&controller=cart&task=addProductToCart&prod_id='.$this->product->id, false);

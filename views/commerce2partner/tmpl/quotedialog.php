@@ -4,7 +4,8 @@ defined('CB_VALID_ENTRY') or die();
  * The dialog "Add to a quote" the configurator page opens: one of the open quotes, or a new one made right
  * here. Somebody of a sales partner chooses among the company's quotes and says which customer a new one is
  * for (quotedialog_customer.php); everybody else has their own quotes, told apart by their reference, and can
- * give a new one a reference and a note (quotedialog_reference.php). Rendered on request (ConfigboxControllerCommerce2Partner::getQuoteDialog),
+ * give a new one a reference and a note (quotedialog_reference.php), and says whether they buy as a private person or
+ * a company (quotedialog_buyertype.php - the checkout's block). Rendered on request (ConfigboxControllerCommerce2Partner::getQuoteDialog),
  * driven by assets/javascript/commerce2quotedialog.js.
  *
  * More than ten open quotes come with a search field; the list then scrolls by itself, so "A new quote"
@@ -19,7 +20,7 @@ $searchLabel = $this->dialogAsksCustomer
 	? KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_SEARCH', 'Number or customer')
 	: KText::_('QUOTE_DIALOG_SEARCH_OWN', 'Number or reference');
 ?>
-<div class="modal commerce2-quote-dialog" tabindex="-1" aria-labelledby="commerce2-quote-dialog-title" aria-hidden="true">
+<div class="modal fade commerce2-quote-dialog" tabindex="-1" aria-labelledby="commerce2-quote-dialog-title" aria-hidden="true">
 	<div class="modal-dialog modal-dialog-scrollable">
 		<form class="modal-content commerce2-quote-dialog-form" method="post" data-failed="<?php echo hsc(KText::_('COMMERCE2_PARTNER_QUOTE_ADD_FAILED', 'The configuration could not be put in a quote. Please try again.'));?>" novalidate>
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
@@ -85,9 +86,13 @@ $searchLabel = $this->dialogAsksCustomer
 					<p class="commerce2-quote-dialog-none"><?php echo KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_NONE_TO_ADD', 'You have no quote you can still add to - this starts a new one.');?></p>
 				<?php } ?>
 
-				<?php if ($this->dialogAsksCustomer || $this->dialogAsksReference) { ?>
+				<?php if ($this->dialogAsksCustomer || $this->dialogAsksReference || $this->dialogBuyerTypeHtml !== '') { ?>
 					<div class="commerce2-quote-dialog-new-fields"<?php echo $hasQuotes ? ' hidden' : '';?>>
 						<?php
+						// "I'm buying as" for a new quote of the buyer's own (an open quote keeps its own)
+						if ($this->dialogBuyerTypeHtml !== '') {
+							$this->renderView('quotedialog_buyertype');
+						}
 						if ($this->dialogAsksCustomer) {
 							$this->renderView('quotedialog_customer');
 						}
@@ -111,5 +116,7 @@ $searchLabel = $this->dialogAsksCustomer
 			</div>
 
 		</form>
+		<?php // The sign-in of the visitor's "Your details" has forms of its own: they cannot stand in the form above ?>
+		<?php echo $this->dialogGuestSignInFormsHtml; ?>
 	</div>
 </div>

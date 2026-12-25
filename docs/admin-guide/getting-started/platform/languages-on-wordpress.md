@@ -17,7 +17,7 @@ developer. To install the add-on and add a language, see
 
 | | CBX Languages | WPML |
 |---|---|---|
-| **Who makes it** | Rovexo, the makers of CBX | Another developer, OnTheGoSystems. WPML is not part of CBX. |
+| **Who makes it** | CBCRV LLC, the licensor of CBX | Another developer, OnTheGoSystems. WPML is not part of CBX. |
 | **Cost** | Free, included with CBX for WordPress | Bought separately at [wpml.org](https://wpml.org) |
 | **How to get it** | One click in the WordPress admin: **CBX → Website languages → Install and activate** | Buy, download and set it up yourself |
 | **What it is for** | The basics: your WordPress pages, menus, header, footer and site texts in several languages, and CBX in the visitor's language | A full multilingual plugin, with tools such as a translation editor and machine translation |

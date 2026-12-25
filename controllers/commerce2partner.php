@@ -222,7 +222,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 				if (!$document) {
 					KenedoPlatform::p()->sendSystemMessage(($type === 'quote')
 						? KText::_('COMMERCE2_STORE_QUOTE_NOT_YOURS', 'That quote is not available to you.')
-						: KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS', 'That order could not be found.'));
+						: KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS', 'That order could not be found.'), 'error');
 					$this->redirectToArea($tab);
 					return true;
 				}
@@ -468,7 +468,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage(), array('preferred_currency_id' => $e->getMessage())));
 				return;
 			}
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToArea('company');
 			return;
 		}
@@ -489,7 +489,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($message, array('timezone' => $message)));
 				return;
 			}
-			KenedoPlatform::p()->sendSystemMessage($message);
+			KenedoPlatform::p()->sendSystemMessage($message, 'error');
 			$this->redirectToArea('company');
 			return;
 		}
@@ -526,7 +526,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToArea($tab);
 	}
 
@@ -747,7 +747,9 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 	 * them is refused, whoever's it is), or a new one made on the spot (quote_id empty). Somebody of a sales
 	 * partner makes it for a customer the company keeps (customer_id), a customer named right here
 	 * (customer_name) or - where the store allows it - nobody named; everybody else for themselves, with a
-	 * reference (customer_reference) and a note (buyer_note) if they like - a customer sent along is ignored.
+	 * reference (customer_reference) and a note (buyer_note) if they like - a customer sent along is ignored - and,
+	 * for a new quote, "I'm buying as" (buyer_type, buyer_company_name, buyer_vat_id; ConfigboxBuyerType), which is
+	 * kept on the customer and frozen into the quote; a missing answer is refused with buyerIssues.
 	 *
 	 * The configuration becomes a line the way every line does (Commerce2FreezeService), and leaves
 	 * the cart: it is in the quote now. Answers JSON with the quote's address in the partner area.
@@ -782,10 +784,26 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			}
 
 			$quoteId = KRequest::getInt('quote_id');
+			if ($context['isGuest']) {
+				$quoteId = 0;
+			}
+
+			// "I'm buying as" for a new quote of the buyer's own, as in the quote request (ConfigboxBuyerType): checked
+			// before anything is written, frozen into the quote. Somebody of a sales partner quoting for a customer is not
+			// asked (a company, as always); an open quote keeps the type it has.
+			$buyer = null;
+			$quotesForOwn = ($quoteId === 0 && (int) $partyId && ConfigboxCommerce2Partner::getApprovedPartnerForParty($partyId)) ? false : ($quoteId === 0);
+			if ($quotesForOwn && ConfigboxUpdateHelper::tableFieldExists('#__cbx_party', 'buyer_type')) {
+				$buyer = ConfigboxBuyerType::resolve($context['isGuest'] ? 0 : (int) $partyId, ConfigboxBuyerType::getPosted(), 'quote_request');
+				$buyerIssues = ConfigboxBuyerType::getIssues($buyer);
+				if ($buyerIssues) {
+					echo ConfigboxJsonResponse::makeOne()->setSuccess(false)->setFeedback(implode(' ', array_column($buyerIssues, 'message')))->setCustomData('buyerIssues', $buyerIssues)->toJson();
+					return;
+				}
+			}
 
 			// A visitor: their account is made now, when nothing else stands against the quote
 			if ($context['isGuest']) {
-				$quoteId = 0;
 				$details = ConfigboxGuestAccount::getPosted();
 				$issues = ConfigboxGuestAccount::getIssues($details);
 				if ($issues) {
@@ -793,6 +811,17 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 					return;
 				}
 				$partyId = ConfigboxGuestAccount::create($details, ConfigboxGuestAccount::PURPOSE_QUOTE);
+			}
+
+			// The answer is the customer's latest: kept for their next checkout and quote request (a store's observer may
+			// refuse it, with its own message)
+			if ($buyer) {
+				try {
+					ConfigboxBuyerType::storeForParty((int) $partyId, $buyer, 'quote_request');
+				}
+				catch (KenedoValidationException $e) {
+					throw new KenedoValidationException(ConfigboxBuyerType::getRefusalMessage($e));
+				}
 			}
 
 			// Who a new quote is for - decided before anything is written.
@@ -827,6 +856,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 			}
 
 			// A configuration counts as finished from here on - what a line is frozen from.
+			ConfigboxTracking::markPassingCartLine($positionId);
 			$positionModel->editPosition($positionId, array('finished' => 1));
 			KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 
@@ -839,6 +869,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 						'positionIds'       => array($positionId),
 						'customerReference' => KRequest::getString('customer_reference', ''),
 						'buyerNote'         => KRequest::getString('buyer_note', ''),
+						'buyer'             => $buyer,
 					));
 					$message = KText::_('COMMERCE2_PARTNER_QUOTE_STARTED', 'The new quote %s starts with your configuration.');
 				}
@@ -979,7 +1010,7 @@ class ConfigboxControllerCommerce2Partner extends KenedoController {
 
 			// Nobody types a company's details twice: the form comes back filled in (not the password).
 			KSession::set('commerce2_partner_application', array_merge($fields, $account));
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			$this->redirectToArea();
 			return;
 		}

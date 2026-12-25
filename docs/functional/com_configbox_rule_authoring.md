@@ -71,8 +71,8 @@ You can also **copy/paste** a rule between questions/answers, and **delete** it 
 > *"Hide the question if these conditions are met:"*; combinators are **AND** / **OR**; and the toolbar
 > buttons are **Put in parentheses**, **Remove selected**, **Limit condition width**, **Save**,
 > **Cancel**. The picker is headed **"Conditions"** with the prompt *"Pick a question to see its
-> conditions"*; the entries under **"Other conditions"** are **"Results of calculations"** and
-> **"Customer"** (§3).
+> conditions"*; the entries under **"Other conditions"** are **"Results of calculations"**,
+> **"Days between two dates"** (with a calendar question in the product) and **"Customer"** (§3).
 
 ---
 
@@ -100,6 +100,16 @@ Ask **which customer group** the customer is in ("Customer group is *Trade partn
 or compare a **customer-group field** to a value (e.g. show trade-only options when the group's flag
 is set). Lets rules depend on *who* the customer is rather than what they selected.
 
+### "Days between two dates"
+Compare the number of days **from one date to another** with a number, e.g. "Days from *Delivery* to
+*Pick-up* is or above 14". Each of the two dates is picked from a dropdown: a calendar question of the
+product, or **today**. The entry shows only for a product with a calendar question.
+- The number is **negative** when the second date is earlier, and 0 on the same day.
+- The condition is **not met while one of the dates is not picked**. Mind this in a "Hide … if" rule:
+  the question shows until both dates are there.
+
+"Only when delivery is less than a week away" is *Days from today to Delivery is below 7*.
+
 ### Custom condition types
 A developer can add condition types for things that are not a question (a stock level, external
 availability); they appear as further entries under **Other conditions**, each with its own list. A
@@ -115,6 +125,7 @@ flowchart TD
     Q --> A["Another question's answer,<br>entered value, price or<br>a part of its selection"] --> T1["That question,<br>in the picker"]
     Q --> B["A computed number<br>(weight, total, dimension)"] --> T2["Results of calculations"]
     Q --> C["Who the customer is<br>(their group)"] --> T3["Customer"]
+    Q --> E["The time between<br>two dates"] --> T5["Days between two dates"]
     Q --> D["Something else<br>(stock, external data)"] --> T4["A custom condition type<br>(under Other conditions)"]
 ```
 

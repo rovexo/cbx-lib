@@ -6,21 +6,22 @@ defined('CB_VALID_ENTRY') or die();
 // shortcut that puts the ticked ones into a group of the store (configbox/setupAssistant, assignAccounts).
 $setupGroups = array_filter($this->websiteGroupChoices, function ($choice) { return $choice['setupRole'] !== ''; });
 $otherGroups = array_filter($this->websiteGroupChoices, function ($choice) { return $choice['setupRole'] === ''; });
-$dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASSIGN_UNKNOWN', 'not known')).'">-</span>';
+$dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASSIGN_UNKNOWN', 'not known')).'">–</span>';
 ?>
-<section class="cb-sa-accounts" aria-labelledby="cb-sa-accounts-title">
+<section class="card cb-sa-card cb-sa-accounts" aria-labelledby="cb-sa-accounts-title">
+	<div class="card-body">
 
-	<h2 class="cb-sa-accounts-title" id="cb-sa-accounts-title"><?php echo KText::_('SETUP_ASSIGN_TITLE', 'Accounts in no group of your shop');?> <span class="badge rounded-pill cb-sa-accounts-count"><?php echo count($this->unplaced);?></span></h2>
-	<p class="cb-sa-accounts-intro"><?php echo KText::_('SETUP_ASSIGN_INTRO', 'When the groups were set up, these accounts had no quote, order, saved address or company in the shop, so they were left as they are. They may be readers of your website or customers from before the shop. Put the customers among them into a group - everybody who signs in or orders later is placed by the shop.');?></p>
+	<h3 class="cb-sa-card-title cb-sa-accounts-title" id="cb-sa-accounts-title"><?php echo KText::_('SETUP_ASSIGN_TITLE', 'Accounts in no group of your shop');?> <span class="badge rounded-pill text-bg-warning cb-sa-accounts-count"><?php echo count($this->unplaced);?></span></h3>
+	<p class="visually-hidden" id="cb-sa-accounts-intro"><?php echo KText::_('SETUP_ASSIGN_INTRO', 'When the groups were set up, these accounts had no quote, order, saved address or company in the shop, so they were left as they are. They may be readers of your website or customers from before the shop. Put the customers among them into a group – everybody who signs in or orders later is placed by the shop.');?></p>
 
 	<?php if ($this->mayAssign) { ?>
 		<div class="cb-sa-assign" role="group" aria-labelledby="cb-sa-assign-label">
-			<p class="cb-sa-assign-label" id="cb-sa-assign-label"><?php echo KText::_('SETUP_ASSIGN_BAR_LABEL', 'Put the ticked accounts into');?></p>
+			<p class="visually-hidden" id="cb-sa-assign-label"><?php echo KText::_('SETUP_ASSIGN_BAR_LABEL', 'Put the ticked accounts into');?></p>
 			<div class="cb-sa-assign-fields">
 				<div class="cb-sa-assign-field" data-field="website_group_id">
 					<label class="form-label" for="cb-sa-assign-website"><?php echo KText::_('SETUP_ASSIGN_WEBSITE_GROUP', 'Website group');?></label>
 					<select class="form-select cb-sa-assign-website" id="cb-sa-assign-website" aria-describedby="cb-sa-assign-website-error">
-						<option value=""><?php echo KText::_('SETUP_ASSIGN_CHOOSE', 'Choose...');?></option>
+						<option value=""><?php echo KText::_('SETUP_ASSIGN_CHOOSE', 'Choose…');?></option>
 						<?php if ($setupGroups) { ?>
 							<optgroup label="<?php echo hsc(KText::_('BULK_GROUP_WEBSITE_SETUP_GROUPS', 'Your kinds of account'));?>">
 								<?php foreach ($setupGroups as $choice) { ?>
@@ -47,19 +48,21 @@ $dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASS
 						<?php } ?>
 					</select>
 					<div class="invalid-feedback cb-sa-assign-error" id="cb-sa-assign-customer-error"></div>
-					<button type="button" class="btn btn-link btn-sm cb-sa-manage-groups"><span class="fa fa-users-cog" aria-hidden="true"></span> <?php echo KText::_('SETUP_ASSIGN_MANAGE_GROUPS', 'Manage customer groups');?></button>
+				</div>
+				<div class="cb-sa-assign-new">
+					<button type="button" class="btn btn-outline-secondary btn-sm cb-sa-dialog-open" data-dialog="cb-sa-customergroup-dialog"><span class="fa fa-plus" aria-hidden="true"></span> <?php echo KText::_('SETUP_ASSIGN_NEW_CUSTOMER_GROUP', 'New customer group');?></button>
 				</div>
 				<div class="cb-sa-assign-action">
 					<button type="button" class="btn btn-primary cb-sa-assign-run" disabled>
 						<span class="cb-sa-idle"><?php echo KText::_('SETUP_ASSIGN_BUTTON_NONE', 'Put into the group');?></span>
-						<span class="cb-sa-busy"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <?php echo KText::_('SETUP_CHECK_WORKING', 'Working...');?></span>
+						<span class="cb-sa-busy"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <?php echo KText::_('SETUP_CHECK_WORKING_ELLIPSIS', 'Working…');?></span>
 					</button>
 				</div>
 			</div>
 			<div class="invalid-feedback cb-sa-assign-error d-block" data-field-error="ids" role="alert"></div>
 		</div>
 	<?php } else { ?>
-		<p class="cb-sa-note"><?php echo KText::_('SETUP_ASSIGN_NOT_ALLOWED', 'You may not change the groups of the website\'s users, so you cannot put them into a group here.');?></p>
+		<p class="cb-sa-note"><?php echo KText::_('SETUP_ASSIGN_NOT_ALLOWED', 'You may not change the groups of the website’s users, so you cannot put them into a group here.');?></p>
 	<?php } ?>
 
 	<div class="cb-sa-assign-result" role="status" aria-live="polite" hidden></div>
@@ -72,8 +75,10 @@ $dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASS
 						<th scope="col" class="cb-sa-accounts-check"><input type="checkbox" class="form-check-input cb-sa-accounts-all" aria-label="<?php echo hsc(KText::_('SETUP_ASSIGN_SELECT_ALL', 'Tick all'));?>"></th>
 					<?php } ?>
 					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_ACCOUNT', 'Account');?></th>
-					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_DATES', 'Registered, last signed in');?></th>
-					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_DETAILS', 'Company, country, groups now');?></th>
+					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_REGISTERED', 'Registered');?></th>
+					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_COMPANY', 'Company, country');?></th>
+					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_WEBSITE_GROUP', 'Website group');?></th>
+					<th scope="col"><?php echo KText::_('SETUP_ASSIGN_COL_PRICES', 'Prices');?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -90,26 +95,25 @@ $dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASS
 							<?php } ?>
 						</td>
 						<td class="cb-sa-account-date">
-							<span class="cb-sa-account-registered"><?php echo ($account['registered'] !== '') ? hsc($account['registered']) : $dash;?></span>
+							<?php if ($account['registered'] !== '') { ?>
+								<?php echo hsc(sprintf(KText::_('SETUP_ASSIGN_REGISTERED_ON', 'registered %s'), $account['registered']));?>
+							<?php } else { echo $dash; } ?>
 							<span class="cb-sa-account-last-visit">
 								<?php if ($account['lastVisit'] !== '') { ?>
-									<?php echo hsc($account['lastVisit']);?>
+									<?php echo hsc(sprintf(KText::_('SETUP_ASSIGN_LAST_SIGNED_IN', 'last signed in %s'), $account['lastVisit']));?>
 								<?php } elseif ($account['lastVisitKnown']) { ?>
 									<?php echo KText::_('SETUP_ASSIGN_NEVER_SIGNED_IN', 'never signed in');?>
-								<?php } else { ?>
-									<?php echo $dash;?>
 								<?php } ?>
 							</span>
 						</td>
+						<td class="cb-sa-account-where">
+							<?php echo ($account['company'] !== '') ? hsc($account['company']) : $dash;?> · <?php echo ($account['country'] !== '') ? hsc($account['country']) : $dash;?>
+						</td>
 						<td class="cb-sa-account-groups">
-							<?php if ($account['company'] !== '') { ?><span class="cb-sa-account-company"><?php echo hsc($account['company']);?></span><?php } ?>
-							<?php if ($account['country'] !== '') { ?><span class="cb-sa-account-country"><?php echo hsc($account['country']);?></span><?php } ?>
-							<?php if ($account['websiteGroups']) { ?>
-								<span class="cb-sa-account-website-groups"><?php echo hsc(implode(', ', $account['websiteGroups']));?></span>
-							<?php } ?>
-							<?php if ($account['customerGroup'] !== '') { ?>
-								<span class="cb-sa-account-customer-group"><?php echo KText::_('SETUP_ASSIGN_PRICES', 'Prices');?>: <?php echo hsc($account['customerGroup']);?></span>
-							<?php } ?>
+							<span class="cb-sa-account-website-groups"><?php echo $account['websiteGroups'] ? hsc(implode(', ', $account['websiteGroups'])) : $dash;?></span>
+						</td>
+						<td class="cb-sa-account-prices">
+							<span class="cb-sa-account-customer-group"><?php echo ($account['customerGroup'] !== '') ? hsc($account['customerGroup']) : $dash;?></span>
 						</td>
 					</tr>
 				<?php } ?>
@@ -117,10 +121,6 @@ $dash = '<span class="cb-sa-accounts-none" aria-label="'.hsc(KText::_('SETUP_ASS
 		</table>
 	</div>
 
-	<?php if ($this->urlUserList !== '') { ?>
-		<p class="cb-sa-accounts-more">
-			<a href="<?php echo hsc($this->urlUserList);?>" target="_blank" rel="noopener" class="cb-sa-user-list"><?php echo KText::_('SETUP_CHECK_BACKFILL_FIX', 'Open the user list');?><span class="visually-hidden"> <?php echo KText::_('SETUP_ASSISTANT_NEW_TAB', '(opens in a new tab)');?></span></a>
-		</p>
-	<?php } ?>
-
+	</div>
 </section>
+<?php if ($this->mayAssign) { $this->renderView('customergroup_dialog'); } ?>

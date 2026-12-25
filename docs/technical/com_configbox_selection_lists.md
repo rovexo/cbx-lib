@@ -9,7 +9,7 @@ the first *N* and "and 17 more selections". Documents (PDFs) are never shortened
 The Commerce 2 quote and order pages of the customer and partner areas do it differently: the first *N*
 answers as one summary line ("and 5 more selections"), and **Your selections**, a disclosure that opens
 every question with its answer by the product's pages, in the reader's language, with the answer's
-price where it may show and the configuration code at the end - see [A line's selections in the quote
+price where it may show - see [A line's selections in the quote
 and order pages](#a-lines-selections-on-the-commerce-2-quote-and-order-pages).
 
 ## The pieces
@@ -41,8 +41,8 @@ everywhere.
 
 | View | Where the user sees it | Variant |
 |---|---|---|
-| `views/quote/tmpl/default.php` | back office, Commerce 2 quote (lines card) | list; also prints the line's configuration code above it |
-| `views/commerce2quote/tmpl/default.php` | customer area and partner area quote page | template `line`: summary + **Your selections**; the configuration code at the end of the list when `show_configuration_code` is on |
+| `views/quote/tmpl/default.php` | back office, Commerce 2 quote (lines card) | list; the line's configuration code stands under its SKU (view `configurationcodeline`) |
+| `views/commerce2quote/tmpl/default.php` | customer area and partner area quote page | template `line`: summary + **Your selections**; the configuration code under the title (`renderCode()`, template `code`) when `show_configuration_code` is on |
 | `views/commerce2order/tmpl/default.php` | customer area and partner area order page | the same |
 | `views/position/tmpl/default.php`, purpose `popup` | the order's **Details** in the classic order record: checkout confirmation, the customer's order history (`userorder`), the back office's classic order | table rows + toggle row |
 | `views/position/tmpl/default.php`, purpose `emailNotification` | order overview in notification mails (`observers/notifications/elements/order_overview.html.php`) | first *N* rows, then "and K more selections"; the customer's mail links to the order page (`ConfigboxAccountSecurityMail::storefrontUrl()` of `view=userorder`), the store's has no link |

@@ -5,6 +5,11 @@ class KenedoPropertyRadio extends KenedoProperty {
 
 	protected $choices;
 
+	/** The chosen label: escaped text, as the form prints it. */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getOutputValueFromRecordData($record) {
 
 		$choices = $this->getPropertyDefinition('choices', array());

@@ -65,8 +65,12 @@ class ConfigboxBackOfficePermissions {
 	 */
 	const CONTROLLERS = array(
 		'adminconfig'           => self::SETTINGS,
+		'adminstaffaudit'       => self::SETTINGS,
+		'admintrackingevents'   => self::SETTINGS,
+		'admingooglesetup'      => self::SETTINGS,
 		'admincurrencies'       => self::SETTINGS,
 		'admintaxclasses'       => self::SETTINGS,
+		'admineuvatrates'       => self::SETTINGS,
 		'adminsalutations'      => self::SETTINGS,
 		'admindealstages'       => self::SETTINGS,
 		'admincustomergroups'   => self::SETTINGS,
@@ -85,11 +89,18 @@ class ConfigboxBackOfficePermissions {
 		'adminsetupassistant'   => self::SETTINGS,
 		'commerce2switch'       => self::SETTINGS,
 		'admincustomerwebhooks' => self::SETTINGS,
+		// A key works on its own and can carry the right to change the settings
+		'adminapitokens'        => self::SETTINGS,
 		'adminchatrecommendations' => self::RECOMMENDATIONS,
 	);
 
 	/** @var bool[] capability => answer, for the current user of this request */
 	protected static $memo = array();
+
+	/** Forgets what the current user may do: the request goes on as somebody else. */
+	public static function forget() {
+		self::$memo = array();
+	}
 
 	/**
 	 * Whether the back-office user of this request has a capability.

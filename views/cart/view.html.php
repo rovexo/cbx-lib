@@ -3,6 +3,9 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxViewCart extends KenedoView {
 
+	/** @var object|null The VIES check of the customer's VAT ID for the summary (part summary_vatid), set by summary.php */
+	public $summaryVatIdCheck = null;
+
 	public $component = 'com_configbox';
 	public $controllerName = 'cart';
 
@@ -70,6 +73,18 @@ class ConfigboxViewCart extends KenedoView {
 	 * Array is grouped per position.
 	 */
 	public $positionUrls;
+
+	/**
+	 * @var array[][] $checkoutIssues Selections that cannot be ordered any more, by position id
+	 *      (ConfigboxCheckoutIssues::getForCart(), with urlChange: the way to the question). Empty for a customer
+	 *      who cannot order the cart anyway.
+	 */
+	public $checkoutIssues = array();
+
+	/**
+	 * @var array[] $lineIssues Those of the line being shown, for the part "lineissues"
+	 */
+	public $lineIssues = array();
 
 	/**
 	 * @var string[] $quantityFields Holds HTML for each position's quantity input (visibility and type of input depends
@@ -140,8 +155,8 @@ class ConfigboxViewCart extends KenedoView {
 	public $canCheckout;
 
 	/**
-	 * @var bool Whether Save cart, Request quote and Checkout are offered (no in Commerce 2 live, the store's
-	 * choice in eval) - ConfigboxCommerce2Settings::showsClassicCartButtons()
+	 * @var bool Whether the classic Save cart, Request quote and Checkout are offered: only with Commerce off -
+	 * ConfigboxCommerce2Settings::showsClassicCartButtons()
 	 */
 	public $showClassicCartButtons = true;
 
@@ -212,8 +227,7 @@ class ConfigboxViewCart extends KenedoView {
 	public $urlCommerce2Exit = '';
 
 	/**
-	 * @var string The Commerce 2 exit's label: "New checkout (preview)" in eval beside the classic exits, else
-	 *             what the customer may do there: "Checkout", "Request a quote" or both
+	 * @var string The Commerce 2 exit's label: what the customer may do there: "Checkout", "Request a quote" or both
 	 *             (ConfigboxBuyingOptions::getCartExitLabel())
 	 */
 	public $commerce2ExitLabel = '';
@@ -316,6 +330,13 @@ class ConfigboxViewCart extends KenedoView {
 		return $urls;
 	}
 
+	function getTrackingData() {
+		if (empty($this->cart) || empty($this->cart->positions)) {
+			return array();
+		}
+		return array('events' => array(array('name' => 'view_cart', 'params' => ConfigboxTracking::getCartParams($this->cart))));
+	}
+
 	function getJsInitCallsOnce() {
 		$calls = parent::getJsInitCallsOnce();
 		$calls[] = 'configbox/cart::initCartPage';
@@ -324,10 +345,6 @@ class ConfigboxViewCart extends KenedoView {
 		// "Save cart for later" opens its dialog over the cart
 		if (ConfigboxPermissionHelper::canSaveOrder()) {
 			$calls[] = 'configbox/saveorder::initSaveCartDialog';
-		}
-
-		if (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1') {
-			$calls[] = 'configbox/ga::initEcCartPage';
 		}
 
 		return $calls;
@@ -431,8 +448,8 @@ class ConfigboxViewCart extends KenedoView {
 			}
 		}
 
-		// Check if GA tracking should used
-		$this->useGaEnhancedTracking = (CbSettings::getInstance()->get('use_ga_enhanced_ecommerce') == '1');
+		// For templates of older versions; the tracking data is on the wrapper now, see getTrackingData()
+		$this->useGaEnhancedTracking = false;
 
 
 		// Get page heading stuff
@@ -549,7 +566,7 @@ class ConfigboxViewCart extends KenedoView {
 		}
 
 		// For convenience, store if we deal with B2B mode
-		$this->isB2b = ConfigboxPrices::groupShowsNet($this->cart->groupData->b2b_mode);
+		$this->isB2b = ConfigboxPrices::groupShowsNet($this->cart->groupData->b2b_mode, ConfigboxBuyerType::getCurrent());
 
 		// Prepare all permissions
 		$this->canCheckout = ConfigboxPermissionHelper::isPermittedAction('checkoutOrder', $this->cart);
@@ -639,6 +656,9 @@ class ConfigboxViewCart extends KenedoView {
 				foreach (array('delivery', 'payment') as $method) {
 					if ($this->cart->$method) {
 						$this->totalPayable -= $this->cart->$method->priceGross;
+						// Its tax goes with it: the cart model put it in the tax rows, and a guest (no Commerce
+						// preview) is shown those rows - 20 % on a 49.00 delivery the total does not contain
+						$this->removeFeeTax($this->cart->$method);
 						$this->cart->$method = null;
 					}
 				}
@@ -664,6 +684,15 @@ class ConfigboxViewCart extends KenedoView {
 				}
 			}
 
+		}
+
+		$this->checkoutIssues = array();
+		if ($this->inPunchout || $this->canCheckout || $this->buyingOptions->mayOrder) {
+			foreach (ConfigboxCheckoutIssues::getForCart($this->cart->id) as $issue) {
+				// A product that is switched off cannot be changed any more, only removed
+				$issue['urlChange'] = ($this->canEditOrder && $issue['questionId']) ? KLink::getRoute('index.php?option=com_configbox&controller=cart&task=editCartPosition&cart_position_id='.intval($issue['positionId']).'&page_id='.intval($issue['pageId']), false) : '';
+				$this->checkoutIssues[$issue['positionId']][] = $issue;
+			}
 		}
 
 		$this->waysOut = $this->getWaysOut($hasClassicExit);
@@ -706,9 +735,6 @@ class ConfigboxViewCart extends KenedoView {
 
 		$isCommerce = ConfigboxCommerce2Settings::isEnabled();
 		$isLoggedIn = KenedoPlatform::p()->isLoggedIn();
-		// Beside the classic buttons the new ones are a preview and say so
-		$isPreview = ($hasClassicExit && ConfigboxCommerce2Settings::isLive() == false);
-
 		if ($isCommerce && $this->buyingOptions->mayOrder && $this->showPricesOnRequest == false) {
 
 			// A sales partner's person and staff say who the order is for first, everybody else is in the checkout at once
@@ -717,11 +743,11 @@ class ConfigboxViewCart extends KenedoView {
 
 			$ways['checkout'] = array(
 				'kind' => 'button',
-				'label' => $isPreview ? KText::_('COMMERCE2_STORE_EXIT_PREVIEW', 'New checkout (preview)') : KText::_('Checkout'),
+				'label' => KText::_('Checkout'),
 				'barLabel' => KText::_('CART_PHONEBAR_CHECKOUT', 'Checkout'),
 				'href' => KLink::getRoute($link, false),
-				'cssClass' => $isPreview ? 'button-commerce2-checkout-preview' : 'button-commerce2-checkout-direct',
-				'icon' => $isPreview ? '' : 'arrow-right',
+				'cssClass' => 'button-commerce2-checkout-direct',
+				'icon' => 'arrow-right',
 				'attributes' => ($isLoggedIn || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_ORDER)) ? array() : array('data-cb-sign-in-first' => '1'),
 			);
 		}
@@ -729,10 +755,10 @@ class ConfigboxViewCart extends KenedoView {
 		if ($isCommerce && $this->buyingOptions->mayQuote) {
 			$ways['quote'] = array(
 				'kind' => 'button',
-				'label' => $isPreview ? KText::_('CART_REQUEST_QUOTE_PREVIEW', 'New quote request (preview)') : KText::_('CART_REQUEST_QUOTE', 'Request a quote'),
+				'label' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'),
 				'barLabel' => KText::_('CART_REQUEST_QUOTE', 'Request a quote'),
 				'href' => KLink::getRoute(ConfigboxStepAddresses::getExitLink($this->cart->id, ConfigboxStepAddresses::WAY_QUOTE), false),
-				'cssClass' => $isPreview ? 'button-commerce2-quote-preview' : 'button-commerce2-quote-direct',
+				'cssClass' => 'button-commerce2-quote-direct',
 				'icon' => '',
 				'attributes' => ($isLoggedIn || ConfigboxGuestAccount::isAllowed(ConfigboxGuestAccount::PURPOSE_QUOTE)) ? array() : array('data-cb-sign-in-first' => '1'),
 			);
@@ -789,6 +815,40 @@ class ConfigboxViewCart extends KenedoView {
 	}
 
 	/**
+	 * Takes a delivery or payment fee's tax out of the cart's tax rows ($this->cart->taxes), for a fee the
+	 * page does not charge. ConfigboxModelCart::addGroupedTaxes() adds the fee's priceTax to the row of its
+	 * rate; this takes the same amount off again, and drops a row that is left with nothing.
+	 *
+	 * Without it the summary of a Commerce cart without a preview (a guest) printed the classic delivery's tax
+	 * while its net and payable amount left the delivery out: tax 313.80 on a net of 1,520.00, total 1,824.00.
+	 *
+	 * @param object $fee $this->cart->delivery or $this->cart->payment
+	 * @return void
+	 */
+	protected function removeFeeTax($fee) {
+
+		if (!$fee || empty($this->cart->taxes) || (float) $fee->taxRate == 0.0) {
+			return;
+		}
+
+		$key = number_format((float) $fee->taxRate, 2, '.', '');
+
+		if (!isset($this->cart->taxes[$key])) {
+			return;
+		}
+
+		$this->cart->taxes[$key]['regular'] -= (float) $fee->priceTax;
+
+		if (abs($this->cart->taxes[$key]['regular']) < 0.005 && abs((float) $this->cart->taxes[$key]['recurring']) < 0.005) {
+			unset($this->cart->taxes[$key]);
+		}
+		elseif (abs($this->cart->taxes[$key]['regular']) < 0.005) {
+			$this->cart->taxes[$key]['regular'] = 0;
+		}
+
+	}
+
+	/**
 	 * The tax rows of the summary with Commerce on: the lines' tax and, at the rate of each, the tax on
 	 * delivery and payment - so the rows add up to the payable amount.
 	 *
@@ -797,9 +857,14 @@ class ConfigboxViewCart extends KenedoView {
 	protected function getCommerceTaxRows() {
 
 		$amounts = array();
+		$names = array();
 
 		foreach ($this->commerceFigures->taxesByRate as $tax) {
-			$amounts[ConfigboxDiscountSplit::rateKey($tax['rate'])] = (float) $tax['amount'];
+			// A tax with a name of its own (GST, PST ...: ConfigboxTaxRates) is a row of its own
+			$name = isset($tax['name']) ? (string) $tax['name'] : '';
+			$key = ConfigboxDiscountSplit::rateKey($tax['rate']).(($name !== '') ? '|'.$name : '');
+			$amounts[$key] = (isset($amounts[$key]) ? $amounts[$key] : 0.0) + (float) $tax['amount'];
+			$names[$key] = $name;
 		}
 
 		foreach (array_filter(array($this->cart->delivery, $this->cart->payment)) as $fee) {
@@ -810,11 +875,13 @@ class ConfigboxViewCart extends KenedoView {
 			$amounts[$key] = (isset($amounts[$key]) ? $amounts[$key] : 0.0) + (float) $fee->priceTax;
 		}
 
-		ksort($amounts, SORT_NUMERIC);
+		if (!array_filter($names)) {
+			ksort($amounts, SORT_NUMERIC);
+		}
 
 		$rows = array();
-		foreach ($amounts as $rate => $amount) {
-			$rows[] = array('rate' => (float) $rate, 'amount' => $amount);
+		foreach ($amounts as $key => $amount) {
+			$rows[] = array('rate' => (float) explode('|', (string) $key)[0], 'amount' => $amount, 'name' => isset($names[$key]) ? $names[$key] : '');
 		}
 
 		return $rows;

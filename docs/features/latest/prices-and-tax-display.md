@@ -64,8 +64,8 @@ data or an AI assistant. And a configurable product whose base price is 0 reads 
 still show prices, and taxes come from Magento.
 
 **Visuals:**
-- [A customer group: tax display mode and permissions](../../admin-guide/commerce/img/customer-group-edit.jpeg) — dark version too
-- [The quote screen where staff release prices](../../admin-guide/orders/img/commerce-quote.jpeg) — dark version too
+- [A customer group: tax display mode and permissions](../../admin-guide/commerce/img/customer-group-edit.webp) — dark version too
+- [The quote screen where staff release prices](../../admin-guide/orders/img/commerce-quote.webp) — dark version too
 
 ---
 

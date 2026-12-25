@@ -268,6 +268,9 @@ class KLog {
 
 		$line = "\n". $timeString ."\t". $logLevel ."\t". $identifier ."\t".  $backTrace['class'].'->'.$backTrace['method'].' (Line '.$backTrace['line'].')' ."\t". $messageInternal;
 
+		// A file past the size limit is put aside under a dated name and this line starts a new one.
+		self::rotateIfTooBig($logPath, $logFile);
+
 		if (!is_file($logPath.'/'.$logFile)) {
 			touch($logPath.'/'.$logFile);
 		}
@@ -310,6 +313,170 @@ class KLog {
 			return false;
 		}
 
+	}
+
+	// =============================================================================================
+	// ROTATION. Log files can hold e-mail and IP addresses, so they must not grow and stay forever.
+	// A file that reaches the size limit is renamed to <name>.<YYYY-mm-dd-HHii>.log and the next line
+	// starts a new one; removeRotatedFiles() (the daily clean-up, ConfigboxModelCleanup::pruneLogFiles())
+	// deletes put-aside files older than the retention. Only put-aside files are ever deleted - the
+	// file being written stays, however old.
+	//
+	// The limits come from the store settings (log_max_size_mb, log_retention_days - "Data protection")
+	// through a provider, so Kenedo does not read CBX settings itself: the component sets the provider
+	// (KLog::setLimitProvider()) at init. KLog runs in the oddest moments - during the settings' own
+	// query, in error handlers, before the DB exists - so the limits are asked for once per request, a
+	// call from inside that question gets the defaults, and any failure there means the defaults too.
+	// =============================================================================================
+
+	/** Default size limit in MB when no setting can be read. */
+	const DEFAULT_MAX_SIZE_MB = 20;
+
+	/** Default age in days of put-aside files when no setting can be read. */
+	const DEFAULT_RETENTION_DAYS = 90;
+
+	/** @var callable|null Returns array('maxSizeMb' => int, 'retentionDays' => int) */
+	static protected $limitProvider = null;
+
+	/** @var array|null The limits, once asked for in this request */
+	static protected $limits = null;
+
+	/** @var bool True while the provider is being asked (a log line from inside it gets the defaults) */
+	static protected $resolvingLimits = false;
+
+	/** @var bool[] Files already checked for size in this request, by name */
+	static protected $sizeChecked = array();
+
+	/**
+	 * @param callable|null $provider Returns array('maxSizeMb' => int, 'retentionDays' => int); 0 = no limit
+	 */
+	static public function setLimitProvider($provider) {
+		self::$limitProvider = $provider;
+		self::$limits = null;
+	}
+
+	/**
+	 * @return int[] maxSizeMb, retentionDays (0 = no limit)
+	 */
+	static public function getLimits() {
+
+		if (self::$limits !== null) {
+			return self::$limits;
+		}
+
+		$defaults = array('maxSizeMb' => self::DEFAULT_MAX_SIZE_MB, 'retentionDays' => self::DEFAULT_RETENTION_DAYS);
+
+		if (self::$resolvingLimits || !self::$limitProvider) {
+			return $defaults;
+		}
+
+		self::$resolvingLimits = true;
+
+		try {
+			$limits = call_user_func(self::$limitProvider);
+			self::$limits = array(
+				'maxSizeMb' => isset($limits['maxSizeMb']) ? max(0, (int) $limits['maxSizeMb']) : $defaults['maxSizeMb'],
+				'retentionDays' => isset($limits['retentionDays']) ? max(0, (int) $limits['retentionDays']) : $defaults['retentionDays'],
+			);
+		}
+		catch (Throwable $e) {
+			self::$limits = $defaults;
+		}
+
+		self::$resolvingLimits = false;
+
+		return self::$limits;
+	}
+
+	/**
+	 * Puts the file aside when it reached the size limit. Checked once per file and request.
+	 *
+	 * @param string $logPath
+	 * @param string $logFile
+	 * @return string|null The name the file was put aside under, null if it was not
+	 */
+	static public function rotateIfTooBig($logPath, $logFile) {
+
+		if (isset(self::$sizeChecked[$logFile])) {
+			return null;
+		}
+		self::$sizeChecked[$logFile] = true;
+
+		try {
+			$limits = self::getLimits();
+
+			if ($limits['maxSizeMb'] <= 0) {
+				return null;
+			}
+
+			$path = $logPath.'/'.$logFile;
+			$size = is_file($path) ? @filesize($path) : 0;
+
+			if ($size === false || $size < $limits['maxSizeMb'] * 1024 * 1024) {
+				return null;
+			}
+
+			$base = preg_replace('/\.log$/', '', $logFile);
+			$target = $base.'.'.gmdate('Y-m-d-Hi').'.log';
+			$n = 1;
+			while (is_file($logPath.'/'.$target)) {
+				$target = $base.'.'.gmdate('Y-m-d-Hi').'-'.$n++.'.log';
+			}
+
+			return @rename($path, $logPath.'/'.$target) ? $target : null;
+		}
+		catch (Throwable $e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Deletes put-aside log files (<name>.<YYYY-mm-dd-HHii>[-n].log) older than the retention.
+	 *
+	 * @param int|null $retentionDays null = the setting; 0 = keep everything
+	 * @param bool $dryRun
+	 * @return string[] The names removed (or that would be)
+	 */
+	static public function removeRotatedFiles($retentionDays = null, $dryRun = false) {
+
+		if ($retentionDays === null) {
+			$limits = self::getLimits();
+			$retentionDays = $limits['retentionDays'];
+		}
+
+		$retentionDays = (int) $retentionDays;
+
+		if ($retentionDays <= 0) {
+			return array();
+		}
+
+		$logPath = KenedoPlatform::p()->getLogPath().'/configbox';
+
+		if (!is_dir($logPath)) {
+			return array();
+		}
+
+		$cutoff = time() - $retentionDays * 86400;
+		$removed = array();
+
+		foreach ((array) scandir($logPath) as $name) {
+
+			if (!preg_match('/^[A-Za-z0-9_-]+\.([0-9]{4})-([0-9]{2})-([0-9]{2})-([0-9]{4})(-[0-9]+)?\.log$/', (string) $name, $m)) {
+				continue;
+			}
+
+			$path = $logPath.'/'.$name;
+			$stamp = @filemtime($path);
+
+			if ($stamp !== false && $stamp < $cutoff) {
+				if ($dryRun || @unlink($path)) {
+					$removed[] = $name;
+				}
+			}
+
+		}
+
+		return $removed;
 	}
 
 	/**

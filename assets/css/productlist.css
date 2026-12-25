@@ -22,7 +22,7 @@
 
 .cb-content.view-productlist a:focus-visible {
 	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
+	outline-offset: var(--cb-focus-offset);
 }
 
 /* ---- Heading and sort ------------------------------------------------------------------------ */
@@ -480,7 +480,7 @@
 
 .cb-content .cb-product-card-cta:focus-visible {
 	outline: var(--cb-focus-ring);
-	outline-offset: 2px;
+	outline-offset: var(--cb-focus-offset);
 }
 
 .cb-content .cb-product-card-cta:hover {

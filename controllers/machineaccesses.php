@@ -62,14 +62,30 @@ class ConfigboxControllerMachineaccesses extends KenedoController {
 				throw new KenedoValidationException(KText::_('COMMERCE2_PARTNER_DECIDE_INVALID', 'Choose to approve or to decline.'));
 			}
 
-			$access = ConfigboxMachineAccess::decide((int) $access->id, ($decision === 'approve'), KRequest::getString('decision_note', ''), (int) KenedoPlatform::p()->getUserId());
+			// The back-office user (on Magento an admin user, not the storefront's customer), marked as one
+			$access = ConfigboxMachineAccess::decide((int) $access->id, ($decision === 'approve'), KRequest::getString('decision_note', ''), ConfigboxApprovals::getDeciderUserId());
+			ConfigboxApprovals::recordWhereDecided(ConfigboxApprovals::TYPE_MACHINE_ACCESS, (int) $access->id, ConfigboxApprovals::decidesInBackOffice());
 
-			KenedoPlatform::p()->sendSystemMessage(sprintf(($decision === 'approve')
+			$message = sprintf(($decision === 'approve')
 				? KText::_('MACHINE_ACCESS_APPROVED_MESSAGE', 'The access for %s is approved. The customer was told by e-mail and creates the secret themselves.')
-				: KText::_('MACHINE_ACCESS_DECLINED_MESSAGE', 'The request for %s was declined. The customer was told by e-mail.'), $access->name), 'notice');
+				: KText::_('MACHINE_ACCESS_DECLINED_MESSAGE', 'The request for %s was declined. The customer was told by e-mail.'), $access->name);
+
+			// Sent in the background by the Account requests screen (configbox/requestRows).
+			if (KRequest::getInt('ajax', 0) === 1) {
+				$this->sendJsonResponse(ConfigboxXhrFormHelper::getDecidedAnswer($message));
+				return;
+			}
+
+			KenedoPlatform::p()->sendSystemMessage($message, 'notice');
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+
+			if (KRequest::getInt('ajax', 0) === 1) {
+				$this->sendJsonResponse(ConfigboxXhrFormHelper::getRefusedAnswer($e->getMessage()));
+				return;
+			}
+
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 
 		$type = KRequest::getKeyword('request_type', '');
@@ -95,7 +111,7 @@ class ConfigboxControllerMachineaccesses extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage(sprintf(KText::_('MACHINE_ACCESS_REVOKED_MESSAGE', 'The access of %s has ended. The customer was told by e-mail.'), $access->name), 'notice');
 		}
 		catch (Exception $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=machineaccesses', false));

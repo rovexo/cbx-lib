@@ -1,0 +1,77 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/order-line.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a order-line list (GET /v1/order-line) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "line_total_net": {
+            "default": "0",
+            "description": "Line total — Unit price times quantity, before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "order_id": {
+            "description": "Order — The order this line belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "sales-order",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/sales-order.json"
+            }
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "quantity": {
+            "default": "1",
+            "description": "Quantity — Units ordered on this line.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "unit_price_net": {
+            "default": "0",
+            "description": "Unit price — Price of one unit before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "id",
+        "line_total_net",
+        "order_id",
+        "ordering",
+        "quantity",
+        "unit_price_net"
+    ],
+    "title": "order-line list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "order-line",
+        "primaryKey": "id"
+    }
+}

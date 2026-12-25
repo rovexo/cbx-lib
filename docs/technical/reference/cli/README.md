@@ -2,7 +2,7 @@
 
 # CLI commands
 
-The `configbox:*` console commands: **44 commands** for deploys, cron, support and development. These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the same work underneath; how each is called is below, and which commands each host offers is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):
+The `configbox:*` console commands: **48 commands** for deploys, cron, support and development. These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the same work underneath; how each is called is below, and which commands each host offers is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):
 
 | Platform | How to call `configbox:cache:clear` |
 |---|---|
@@ -28,6 +28,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:config:get`](config-get.md) | Print the value of one CBX setting |  |
 | [`configbox:config:list`](config-list.md) | List the CBX settings with their type, value and whether the CLI can set them |  |
 | [`configbox:config:set`](config-set.md) | Change one CBX setting, checked exactly like a save in the admin |  |
+| [`configbox:configurationlinks:prune`](configurationlinks-prune.md) | Tidy up the short links to a configuration whose time is up |  |
 | [`configbox:custom`](custom.md) | Run, or list, the site's own commands from the customization layer |  |
 | [`configbox:docs:reference`](docs-reference.md) | Write the reference pages for the MCP tools, webhook events and CLI commands (--check to verify) |  |
 | [`configbox:engine:status`](engine-status.md) | Show which engine this install runs and whether its encoded bundles match it |  |
@@ -50,6 +51,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:run-task`](run-task.md) | Run a CBX controller task from the CLI, as the /cbx-api/ endpoint runs it | yes |
 | [`configbox:sampledata:seed`](sampledata-seed.md) | Fill a dev or demo store with the sample data every platform shares | yes |
 | [`configbox:secrets:rotate`](secrets-rotate.md) | Re-encrypt the stored payment and part-source credentials after the site secret changed |  |
+| [`configbox:strings:check`](strings-check.md) | Check that every translatable field has a language type of its own |  |
 | [`configbox:strings:purge`](strings-purge.md) | Remove translation rows whose record no longer exists |  |
 | [`configbox:sysvar:get`](sysvar-get.md) | Print one internal system variable (bookkeeping, not a setting) |  |
 | [`configbox:sysvar:list`](sysvar-list.md) | List the internal system variables (bookkeeping, not settings) |  |
@@ -58,7 +60,9 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:token:mint`](token-mint.md) | Issue an API key for the REST API and MCP over HTTP (shown once) |  |
 | [`configbox:token:revoke`](token-revoke.md) | Turn an API key off for good |  |
 | [`configbox:token:scopes`](token-scopes.md) | Show the scopes an API key can hold: the areas, the presets and the rules |  |
+| [`configbox:tracking:send`](tracking-send.md) | Send the conversion events that are waiting to Google Analytics or your server container |  |
 | [`configbox:uploads:sweep`](uploads-sweep.md) | Remove the upload files no cart position, order or session names any more |  |
+| [`configbox:vatids:recheck`](vatids-recheck.md) | Check the VAT IDs of quotes and orders again whose VIES check got no answer |  |
 | [`configbox:webhooks:deliver`](webhooks-deliver.md) | Send the webhook deliveries that are due (queued, and failed ones up for a retry) |  |
 
 ## Options every command takes

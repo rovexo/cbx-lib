@@ -39,7 +39,7 @@ class ConfigboxViewCommerce2dashboard extends KenedoView {
 
 	function prepareTemplateVars() {
 
-		$this->panel = ConfigboxCommerce2Dashboard::getPanel();
+		$this->panel = ConfigboxCommerce2Dashboard::getPanelOnce();
 
 		$this->valueBasis = $this->panel->showsNet
 			? sprintf(KText::_('DASHBOARD_C2_VALUES_NET', 'Values are net, in %s.'), $this->panel->currency)

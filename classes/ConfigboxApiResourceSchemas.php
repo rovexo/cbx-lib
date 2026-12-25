@@ -291,7 +291,7 @@ class ConfigboxApiResourceSchemas {
 			'productId' => self::int('The product, if it still exists.'),
 			'title' => self::str('The product title, frozen with the line.', false),
 			'sku' => self::str('The product\'s SKU, frozen with the line.', false),
-			'configurationCode' => self::str('The configuration code (the product\'s code pattern filled from the selections).'),
+			'configurationCode' => self::str('The configuration code, made by the product\'s generator (`configuration_code_generator`) and frozen with the line. NULL when the product has none or it could not be made.'),
 			'quantity' => self::int('How many.', false),
 			'unitPrice' => self::ref('Money', 'Price of one unit - an override by the store if there is one.'),
 			'lineTotal' => self::ref('Money', 'The line total, net and with its tax.'),
@@ -360,7 +360,21 @@ class ConfigboxApiResourceSchemas {
 			'rate' => self::dec('Rate in percent.', false),
 			'taxable' => self::dec('Net amount taxed at this rate, in the document\'s currency.', false),
 			'amount' => self::dec('Tax at this rate, in the document\'s currency.', false),
-		), 'Tax at one rate.'), 'The tax per rate, from the document\'s frozen rates. Empty for a tax-free document.');
+			'kind' => self::enum(array('primary', 'secondary'), 'primary: the tax of the rate (VAT, GST, HST ...); secondary: a second tax the place charges besides it (PST, QST, RST ...) - each its own entry with its own name and rate. A combined rate without a second tax is one primary entry.', false),
+		), 'Tax at one rate.'), 'The tax per rate, from the document\'s frozen rates - a rate made of two taxes (GST 5 % + PST 7 %) as two entries. Empty for a tax-free document.');
+	}
+
+	/**
+	 * @return array
+	 */
+	protected static function taxPlaceSchema() {
+		return self::obj(array(
+			'taxationCountry' => self::str('ISO code of the country whose tax rate was charged - the store\'s own for a sale to a consumer in another EU country while the One-Stop Shop does not apply; null where no tax is due or for documents made before 3.8.406.'),
+			'deliveryCountry' => self::str('ISO code of the delivery country (XI for Northern Ireland), or null.'),
+			'oss' => self::bool('Taxed at another EU member state\'s rate under the One-Stop Shop - declared in the store\'s OSS return.'),
+			'exemptionId' => self::int('The customer\'s tax exemption the document was made with, or null.'),
+			'exemptionCertificate' => self::str('Its certificate number as it was when the document was made, or null.'),
+		), 'Where the document is taxed, and the customer\'s tax exemption.', false);
 	}
 
 	/**
@@ -464,6 +478,7 @@ class ConfigboxApiResourceSchemas {
 			'discountPercent' => self::dec('The quote\'s own discount in percent of the lines\' net, or null. `discount` is this plus any customer-group discount from the cart. Set with the action line-prices.'),
 			'discountReason' => self::str('Why the discount was granted.'),
 			'taxes' => self::taxesSchema(),
+			'taxPlace' => self::taxPlaceSchema(),
 			'partner' => self::partnerSchema(),
 			'deal' => self::dealSchema(),
 			'approval' => self::obj(array(
@@ -533,6 +548,7 @@ class ConfigboxApiResourceSchemas {
 			'discountByRate' => self::discountByRateSchema(),
 			'discountPercent' => self::dec('The quote\'s own discount in percent, copied from it, or null.'),
 			'taxes' => self::taxesSchema(),
+			'taxPlace' => self::taxPlaceSchema(),
 			'partner' => self::partnerSchema(),
 			'payment' => self::obj(array(
 				'providerKey' => self::str('The payment provider that handled it.'),

@@ -5,8 +5,10 @@ class ConfigboxOrderPositionData {
 	public $order_id = 315;
 	public $product_id = 8;
 	public $product_sku = 'COMPUTER';
-	/** @var string|null The configuration code frozen with the position, NULL without a code pattern */
+	/** @var string|null The configuration code frozen with the position, NULL when the product has none or it could not be made (then the problem says why) */
 	public $configuration_code = null;
+	public $configuration_code_problem = null;
+	public $configuration_code_problem_at = null;
 	public $product_image = '315-346.png';
 	public $quantity = 1;
 	public $weight = 9.000;

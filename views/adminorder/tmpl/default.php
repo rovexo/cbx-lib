@@ -64,6 +64,8 @@ $order = $this->orderRecord;
 
 	<?php $this->renderView('address');?>
 
+	<?php $this->renderView('vatidcheck');?>
+
 	<form id="adminForm" name="adminForm" method="post">
 		<div>
 			<input type="hidden" name="task" value="" />

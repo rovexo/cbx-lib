@@ -41,7 +41,7 @@ class ConfigboxMcpStoreSetupHelper {
 				'description' => 'Everything the back-office dashboard warns about, each with a stable key and its fix: critical issues and warnings (the server, the licence key, the store\'s country, a failed upgrade, folders, URL rewriting, the character set, materials lists, part sources, scheduled jobs ...), the setup checklist (ignored items flagged), the licence\'s notices and performance tips. Each item\'s fix says how: "here" (cbx_fix_store_issue makes it), "tool" (the tool and arguments that do it), "setting" (a setting or record to change, with the link to point the administrator at), "host", "server" or "developer" (who can, and exactly what - paths, the scheduler line per job). Also the setup assistant\'s steps for the features this store uses, with what is open in each and the settings a step asks for, and the scheduled jobs. Start here for "is everything set up", "what is wrong" and "what is left to do".',
 				'parameters'  => array(),
 				'required'    => array(),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ),
+				'scope'       => self::getStoreHealthScope(),
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runStoreHealth'),
 			),
@@ -149,10 +149,36 @@ class ConfigboxMcpStoreSetupHelper {
 	}
 
 	/**
+	 * What cbx_get_store_health needs: system:read. In the back office's assistant, changing the store's settings is
+	 * enough too - whoever may change the legal and tax switches gets the figures to decide them by, and only those
+	 * (runStoreHealth()). An API key needs system:read as before.
+	 *
+	 * @return string|string[] Several mean any of them
+	 */
+	protected static function getStoreHealthScope() {
+
+		$systemRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ);
+
+		if (!ConfigboxMcpBackOfficeHelper::forCurrentUser()) {
+			return $systemRead;
+		}
+
+		return array($systemRead, ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE));
+
+	}
+
+	/**
 	 * @param array $args
-	 * @return array
+	 * @return array Everything the dashboard warns about; without system:read the law and tax figures alone
 	 */
 	public static function runStoreHealth(array $args) {
+
+		if (!ConfigboxMcpHelper::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ))) {
+			return array(
+				'legalAndTax' => self::getLegalAndTaxFacts(),
+				'leftOut'     => 'The dashboard\'s warnings, the setup checklist and the scheduled jobs: this store\'s assistant may not read them. "The store\'s health and the installation" under "What the assistant may also read" (Settings, AI) opens them.',
+			);
+		}
 
 		$items = ConfigboxStoreHealth::getItems();
 
@@ -216,9 +242,80 @@ class ConfigboxMcpStoreSetupHelper {
 				'steps'     => $steps,
 			),
 			'jobs'      => $jobs,
+			'legalAndTax' => self::getLegalAndTaxFacts(),
 			'dashboard' => ConfigboxApprovals::getBackOfficeUrl('index.php?option=com_configbox&controller=admindashboard'),
 			'howToFix'  => 'Each warning carries its fix. Kind "here": cbx_fix_store_issue. Kind "tool": the tool and arguments named. Kind "setting": the entity tools, and cbx_backoffice_link to point the administrator at it. Host, server and developer items: say who can and exactly what - you cannot change them.',
 		);
+	}
+
+	/**
+	 * The figures an assistant answers a law or tax question with (briefing "LAW AND TAX"): the store's country and its
+	 * answers to the setup assistant's country step, the legal and tax switches (on, required by law), the One-Stop
+	 * Shop threshold, and this year's checkout orders by kind of buyer.
+	 *
+	 * @return array
+	 */
+	protected static function getLegalAndTaxFacts() {
+
+		$settings = CbSettings::getInstance();
+		$facts = ConfigboxComplianceGate::getSwitchesForAgent();
+		$facts['buyerTypes'] = (string) $settings->get('buyer_types', '');
+		$facts['deliveryAreas'] = (string) $settings->get('delivery_areas', '');
+
+		if (ConfigboxTaxReport::isOffered() && ConfigboxTaxTreatment::isEuCountry($facts['country'])) {
+			$status = ConfigboxOss::thresholdStatus();
+			$facts['ossThreshold'] = array(
+				'year'          => (int) $status->year,
+				'thisYearEur'   => (float) $status->current,
+				'lastYearEur'   => (float) $status->previous,
+				'thresholdEur'  => (float) $status->threshold,
+				'exceeded'      => (bool) $status->exceeded,
+				'mode'          => ConfigboxOss::getMode(),
+				'what'          => 'Net sales to consumers in other EU countries, in EUR. Past the threshold in this or last year, the customer\'s country\'s VAT applies.',
+			);
+		}
+
+		$facts['ordersThisYear'] = self::countOrdersByBuyer();
+		$facts['guide'] = 'guide/legal-and-tax/README.md';
+		$facts['howToChange'] = 'A switch changes with cbx_update_entity (entity settings, id 1) and confirm_compliance_change: true - only after the administrator\'s explicit yes, and never off where requiredByLaw is true: link the switch instead.';
+
+		return $facts;
+
+	}
+
+	/**
+	 * This calendar year's checkout orders, as consumers' and businesses' - the same test as the withdrawal button
+	 * (ConfigboxWithdrawal::isConsumerOrder()). The newest 2,000 at most, so a big store's health call stays quick.
+	 *
+	 * @return array{consumer: int, business: int, counted: int, capped: bool}
+	 */
+	protected static function countOrdersByBuyer() {
+
+		$counts = array('consumer' => 0, 'business' => 0, 'counted' => 0, 'capped' => false);
+
+		if (!ConfigboxUpdateHelper::tableExists('#__cbx_order')) {
+			return $counts;
+		}
+
+		$limit = 2000;
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_order` WHERE `created_at` >= :from AND `status` <> 'cancelled' ORDER BY `id` DESC LIMIT ".($limit + 1),
+			array('from' => gmdate('Y').'-01-01 00:00:00'));
+		$orders = (array) $db->loadObjectList();
+
+		if (count($orders) > $limit) {
+			$orders = array_slice($orders, 0, $limit);
+			$counts['capped'] = true;
+		}
+
+		foreach ($orders as $order) {
+			$counts[ConfigboxWithdrawal::isConsumerOrder($order) ? 'consumer' : 'business']++;
+		}
+
+		$counts['counted'] = count($orders);
+
+		return $counts;
+
 	}
 
 	/**
@@ -263,8 +360,13 @@ class ConfigboxMcpStoreSetupHelper {
 			case 'confirm':
 			case 'skip':
 				$steps = ConfigboxSetupAssistant::getStepsForStore();
+				// Keys of earlier versions (groups, approvals ...) name the step that took them in.
+				$stepKey = ConfigboxSetupAssistant::resolveKey($stepKey);
 				if (!isset($steps[$stepKey])) {
 					throw new KenedoValidationException('There is no step "'.$stepKey.'" for this store. Its steps: '.implode(', ', array_keys($steps)).'.');
+				}
+				if ($action === 'skip' && !empty($steps[$stepKey]['required'])) {
+					throw new KenedoValidationException('The step "'.$stepKey.'" is required: the store cannot sell without it, so it cannot be set up later.');
 				}
 				if ($action === 'confirm') {
 					ConfigboxSetupAssistant::markDone($stepKey);

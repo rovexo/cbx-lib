@@ -1,0 +1,120 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/tracking-event.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one tracking-event record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "buyer_role": {
+            "default": "",
+            "description": "Buyer role — `guest`, `direct` or `sales_partner`.",
+            "enum": [
+                "direct",
+                "guest",
+                "sales_partner"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "created_at": {
+            "description": "Created at — When it happened (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "document_id": {
+            "description": "Document id — The order or quote the event belongs to.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "event_name": {
+            "default": "",
+            "description": "Event name — GA4's name of the event, or a store's own.",
+            "enum": [
+                "add_payment_info",
+                "add_shipping_info",
+                "add_to_cart",
+                "begin_checkout",
+                "configure_complete",
+                "configure_page",
+                "configure_start",
+                "generate_lead",
+                "login",
+                "purchase",
+                "quote_accepted",
+                "quote_request_start",
+                "refund",
+                "remove_from_cart",
+                "save_cart",
+                "select_item",
+                "sign_up",
+                "view_cart",
+                "view_item",
+                "view_item_list"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_id": {
+            "description": "Product id — The product of the event's first item.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "sales_channel": {
+            "default": "",
+            "description": "Sales channel — `direct` or `sales_partner`: whose sale it is.",
+            "enum": [
+                "direct",
+                "sales_partner"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "send_status": {
+            "default": "none",
+            "description": "Send status — `none` (the browser reports), `queued`, `sending`, `sent`, `failed` or `skipped`.",
+            "enum": [
+                "failed",
+                "none",
+                "queued",
+                "sending",
+                "sent",
+                "skipped"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "value": {
+            "description": "Value — Net, without tax and shipping.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "patternProperties": [],
+    "required": [],
+    "title": "tracking-event (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tracking-event",
+        "kind": "write",
+        "notWritable": [],
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/tracking-event.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

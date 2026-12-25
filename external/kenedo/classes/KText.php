@@ -201,7 +201,8 @@ class KText {
 		// Commerce 2 backend: quotes / salesorders / parties / addresses / commerce2switch). Those genuinely run in
 		// the administrator app, so honour the actual area too — otherwise backend.ini never loads for them and their
 		// labels render as raw upper-case keys. isAdminArea() is false on the site app, so this never fires on the front end.
-		$onAdminPage = ( ( KRequest::getString('controller') == NULL && KRequest::getString('view') == NULL) || strpos(KRequest::getString('controller', ''), 'admin') === 0 || strpos(KRequest::getString('view', ''), 'admin') === 0 || KenedoPlatform::p()->isAdminArea() );
+		// 'backoffice' is the address of the administrators' own AI apps: on the site app, but it speaks of back-office records.
+		$onAdminPage = ( KRequest::getString('controller', '') === 'backoffice' || ( KRequest::getString('controller') == NULL && KRequest::getString('view') == NULL) || strpos(KRequest::getString('controller', ''), 'admin') === 0 || strpos(KRequest::getString('view', ''), 'admin') === 0 || KenedoPlatform::p()->isAdminArea() );
 
 		// Every English file before every file of the language: loaded as en-front, de-front, en-back, de-back,
 		// the English backend.ini wrote over German front-end texts the German backend.ini does not repeat -

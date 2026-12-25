@@ -124,6 +124,10 @@ already; one that needs a link for a stored line uses the store's cart or order 
 - **Sweep** (`sweepOrphanedFiles()`, maintenance cleanup and `configbox:uploads:sweep`): a file is
   referenced when its name appears as a record's `file` value or after `file_uploads/` in an old
   record, plain or JSON-escaped, in any of those places.
+- **Links to a configuration** ([how they work](../customization/com_configbox_configuration_links.md)) name the
+  stored file, only one with a random name. Opening a link copies the file for the new position. A short link is a kept
+  record until it expires. For a file only full links name, the sweep waits as many days as a short link works
+  (`ConfigboxConfigurationLinks::getUploadGraceSeconds()`), while the store offers full links.
 - **Quotes and orders** show the file as a link in "Your Selections", to the customer and in the back
   office, as long as it exists (`getDownloadUrl()`, see
   [selection lists](com_configbox_selection_lists.md#a-lines-selections-on-the-commerce-2-quote-and-order-pages)).

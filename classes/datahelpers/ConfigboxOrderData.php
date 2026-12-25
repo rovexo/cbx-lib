@@ -32,6 +32,13 @@ class ConfigboxOrderData {
 	public $ga_client_id = '';
 
 	/**
+	 * @var int|string|null 1 when the visitor granted statistics in the store's cookie banner as the client id was
+	 *                      handed over, NULL when nobody asked (the store does not wait for consent)
+	 * @see ConfigboxModelOrderrecord::storeGaClientId()
+	 */
+	public $tracking_consent = null;
+
+	/**
 	 * @var ConfigboxUserData
 	 */
 	public $orderAddress;

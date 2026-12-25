@@ -109,8 +109,17 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 						<dd class="commerce2-meta-value"><span class="cb-badge commerce2-order-paid status-unpaid"><?php echo KText::_('COMMERCE2_PAYMENT_PAID_NO');?></span></dd>
 					<?php } ?>
 				</div>
+				<?php if ($this->documents && $this->documents['refundState']->state !== 'none') { ?>
+					<div class="cb-fact commerce2-order-meta-item commerce2-order-refund-state">
+						<dt class="cb-eyebrow commerce2-meta-label"><?php echo KText::_('COMMERCE2_ORDER_REFUND_LABEL', 'Refund');?></dt>
+						<dd class="commerce2-meta-value"><span class="cb-badge cb-badge-strong commerce2-order-refund-badge status-<?php echo hsc($this->documents['refundState']->state);?>"><?php echo ($this->documents['refundState']->state === 'full') ? KText::_('COMMERCE2_ORDER_REFUNDED', 'Refunded') : KText::_('COMMERCE2_ORDER_PARTLY_REFUNDED', 'Refunded in part');?></span></dd>
+					</div>
+				<?php } ?>
 			</dl>
 		</section>
+
+		<?php // What the store refunded (ConfigboxOrderRefund) ?>
+		<?php if ($this->documents && $this->documents['refunds']) { $this->renderView('refund_notice'); } ?>
 
 		<div class="commerce2-card-grid">
 			<section class="cb-card commerce2-card">
@@ -144,12 +153,23 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 						<tr class="commerce2-line">
 							<td class="col-item">
 								<strong class="commerce2-line-title"><?php echo hsc($title);?></strong>
-								<?php // The selections, with the configuration code at the end of their list ?>
+								<?php if (!empty($this->madeToSpecLineIds[(int) $line->id])) { ?>
+									<span class="cb-badge commerce2-made-to-spec-badge"><?php echo hsc(KText::_('MADE_TO_SPEC_BADGE', 'Made to your specification'));?></span>
+								<?php } ?>
+								<?php
+								// When it left or leaves: shipped on its day, otherwise the delivery time the checkout said (frozen)
+								$deliveryNote = !empty($this->order->shipped_at)
+									? sprintf(KText::_('COMMERCE2_ORDER_LINE_SHIPPED_ON', 'Shipped on %s'), KenedoTimeHelper::getFormatted((string) $this->order->shipped_at, 'date'))
+									: ((is_array($snap) && !empty($snap['dispatch_time'])) ? sprintf(KText::_('PRICEBAR_DISPATCH_DAYS', 'Ships in %s days'), (int) $snap['dispatch_time']) : '');
+								if ($deliveryNote !== '') { ?>
+									<span class="cb-hint commerce2-line-delivery"><?php echo hsc($deliveryNote);?></span>
+								<?php } ?>
+								<?php echo ConfigboxSelectionList::renderCode($line->configuration_code);?>
 								<?php echo $this->getLineSelectionsHtml($line);?>
 							</td>
 							<td class="col-qty" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_QTY'));?>"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($line->quantity);?></td>
 							<td class="col-num" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_NET'));?>"><?php echo cbdocprice($line->line_total_net, $this->order);?></td>
-							<td class="col-num commerce2-tax-rate" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate'));?>"><?php echo ($line->tax_rate !== null) ? cbtaxrate(round((float) $line->tax_rate, 2)) : '';?></td>
+							<td class="col-num commerce2-tax-rate" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate'));?>"><?php echo ($line->tax_rate !== null) ? cbtaxrate(round((float) $line->tax_rate, 4)) : '';?></td>
 							<td class="col-num commerce2-line-tax" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX'));?>"><?php echo cbdocprice($line->tax_amount, $this->order);?></td>
 						</tr>
 					<?php } ?>
@@ -179,7 +199,7 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 						<?php foreach ($this->taxesByRate as $tax) { ?>
 							<tr class="commerce2-order-tax-rate">
 								<td colspan="3" class="commerce2-total-spacer"></td>
-								<th scope="row" class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></th>
+								<th scope="row" class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate'], isset($tax['name']) ? $tax['name'] : ''));?></th>
 								<td class="col-num commerce2-total-value commerce2-total-tax"><?php echo cbdocprice($tax['amount'], $this->order);?></td>
 							</tr>
 						<?php } ?>
@@ -214,6 +234,11 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 			</table>
 
 		</section>
+
+		<?php // The invoice, its e-invoice and the credit notes (ConfigboxCommerceInvoice, ConfigboxOrderRefund) ?>
+		<?php if ($this->documents) { $this->renderView('documents'); } ?>
+
+		<?php $this->renderView('withdrawal'); ?>
 
 		<div class="commerce2-order-actions commerce2-doc-buttons">
 			<?php

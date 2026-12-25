@@ -368,9 +368,32 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		else {
 			$statusString = '';
 		}
+		$this->handOverMessages();
 		header('HTTP/1.1 '.$httpCode.' '. $statusString);
 		header('Location: '.$url);
 		die();
+	}
+
+	/**
+	 * On the storefront, messages sent with sendSystemMessage() go to the next page in Magento's "mage-messages" cookie, as
+	 * Magento's own results do (Magento\Theme\Controller\Result\MessagePlugin): redirect() ends the request before any result is
+	 * rendered, so they would wait in the session - and a page served from the full page cache (a product page) never
+	 * takes them from there.
+	 */
+	protected function handOverMessages() {
+		try {
+			$om = $this->getM2ObjectManager();
+			// Magento's admin shows the session's messages when it renders a page: there they stay in the session
+			if ((string) $om->get('Magento\Framework\App\State')->getAreaCode() !== 'frontend') {
+				return;
+			}
+			$plugin = $om->get('Magento\Theme\Controller\Result\MessagePlugin');
+			$result = $om->get('Magento\Framework\Controller\Result\RedirectFactory')->create();
+			$plugin->afterRenderResult($result, $result);
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not hand the messages over to the next page: '.$e->getMessage(), 'warning');
+		}
 	}
 
 	/**
@@ -424,7 +447,7 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		KSession::delete('user_id', 'com_configbox');
 
 		$this->dropPrivateContentCookie();
-		$this->dropPageCacheContext();
+		$this->dropPageCacheContext(false);
 
 	}
 
@@ -435,17 +458,26 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 	 * left the header showing the previous visitor until something else invalidated it.
 	 */
 	/**
-	 * Makes this response drop Magento's X-Magento-Vary cookie, so the next page is not taken from the page
+	 * Makes this response replace Magento's X-Magento-Vary cookie, so the next page is not taken from the page
 	 * cache for the visitor kind of before. The cookie names the kind of visitor (signed in, customer group,
 	 * ConfigBox's price gate and buying options) and is written at the end of every response from the HTTP
 	 * context, which was filled at the START of the request - for a sign-in or sign-out made by ConfigBox
 	 * mid-page, by XHR, that is the visitor of before. The next full page then came from the cache as a guest's
 	 * (the "Sign In" link, the guest's prices and buttons) for somebody signed in, or the other way round.
-	 * With the context empty Magento deletes the cookie (PageCache HttpPlugin, sendVary()); the next page is
-	 * rendered for whoever is signed in then, and sets the right one. Magento's own LoginPost gets the same from
-	 * the page it redirects to, which the page cache never serves.
+	 *
+	 * A page requested WITHOUT the cookie is looked up under the key of a guest: guests take their own values
+	 * as the defaults (the module's Observer\BuyingOptionsContext, PricesOnRequestContext), so their pages are
+	 * cached without any vary. So:
+	 *  - signed out: the cookie goes (with the context empty Magento deletes it, PageCache HttpPlugin
+	 *    sendVary()); the next page is a guest's, which is right.
+	 *  - signed in: the cookie must NOT just go, or the next page is the guest's from the cache. It gets a
+	 *    value no page is cached under (context cbx_signed_in, which no request sets); the next page misses the
+	 *    cache, is rendered for whoever is signed in, and sets the right one. Magento's own LoginPost gets the
+	 *    same from the page it redirects to, which the page cache never serves.
+	 *
+	 * @param bool $signedIn Whether this was a sign-in (true) or a sign-out (false)
 	 */
-	protected function dropPageCacheContext() {
+	protected function dropPageCacheContext($signedIn = false) {
 		try {
 			/** @var \Magento\Framework\App\Http\Context $context */
 			$context = $this->getM2ObjectManager()->get('Magento\Framework\App\Http\Context');
@@ -454,8 +486,17 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 			}
 			// And now, for an answer that leaves without Magento's response object (ConfigBox's XHR answers)
 			$cookies = $this->getM2ObjectManager()->get('Magento\Framework\Stdlib\Cookie\PhpCookieManager');
-			if ($cookies->getCookie('X-Magento-Vary')) {
-				$metadata = $this->getM2ObjectManager()->get('Magento\Framework\Stdlib\Cookie\CookieMetadataFactory')->createCookieMetadata();
+			$factory = $this->getM2ObjectManager()->get('Magento\Framework\Stdlib\Cookie\CookieMetadataFactory');
+			if ($signedIn) {
+				$context->setValue('cbx_signed_in', '1', '0');
+				$metadata = $factory->createSensitiveCookieMetadata(array(
+					\Magento\Framework\Stdlib\Cookie\CookieMetadata::KEY_DURATION => (int) $this->getM2ObjectManager()->get('Magento\Framework\Session\Config\ConfigInterface')->getCookieLifetime(),
+					\Magento\Framework\Stdlib\Cookie\CookieMetadata::KEY_SAME_SITE => 'Lax',
+				))->setPath('/');
+				$cookies->setSensitiveCookie('X-Magento-Vary', (string) $context->getVaryString(), $metadata);
+			}
+			elseif ($cookies->getCookie('X-Magento-Vary')) {
+				$metadata = $factory->createCookieMetadata();
 				$metadata->setPath('/');
 				$cookies->deleteCookie('X-Magento-Vary', $metadata);
 			}
@@ -609,7 +650,7 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 			$session->setCustomerDataAsLoggedIn($customer);
 			$session->regenerateId();
 			$this->dropPrivateContentCookie();
-			$this->dropPageCacheContext();
+			$this->dropPageCacheContext(true);
 			// Magento threw the form key away at the sign-in. The page that stays open gets the new one
 			// (configbox/m2, on cbLogin), and the next one must not invent another.
 			if (class_exists('Rovexo\\Cbx\\Model\\FormKeyCookie')) {
@@ -627,7 +668,8 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 	 * A message for the next page the visitor sees, through Magento's message manager (the storefront's
 	 * and the admin's message block show it, also after a redirect). Joomla's types map onto Magento's:
 	 * error, warning, notice; anything else - Joomla's default 'message' - is a success message.
-	 * Magento escapes a plain message when it renders it.
+	 * Magento escapes a plain message when it renders it; one with markup goes as the module's complex message
+	 * configboxText, which keeps links and simple emphasis (Rovexo_Cbx::messages/text.phtml).
 	 *
 	 * Never fatal: on the console, or where Magento keeps no session, the message is dropped (as it
 	 * always was here) and the caller goes on.
@@ -641,6 +683,26 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		try {
 			/** @var \Magento\Framework\Message\ManagerInterface $messages */
 			$messages = $this->getM2ObjectManager()->get('Magento\Framework\Message\ManagerInterface');
+
+			// A message with markup (a link to the record it is about) goes as the module's complex message
+			// configboxText, whose template keeps links and simple emphasis: Magento escapes a plain one whole.
+			if (strpos((string) $text, '<') !== false) {
+				$data = array('text' => (string) $text);
+				switch ((string) $type) {
+					case 'error':
+						$messages->addComplexErrorMessage('configboxText', $data);
+						break;
+					case 'warning':
+						$messages->addComplexWarningMessage('configboxText', $data);
+						break;
+					case 'notice':
+						$messages->addComplexNoticeMessage('configboxText', $data);
+						break;
+					default:
+						$messages->addComplexSuccessMessage('configboxText', $data);
+				}
+				return;
+			}
 
 			switch ((string) $type) {
 				case 'error':
@@ -700,6 +762,41 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 	}
 
 	/**
+	 * Where the development AI provider mock answers, below the site's URL - for the same reason as
+	 * getLicenceMockPath(): the dev site's customization module includes build/ai-mock/server.php. No shop
+	 * has that route; the gateway uses the mock only on development hosts with ai_provider_mock on.
+	 *
+	 * @return string
+	 */
+	public function getAiMockPath() {
+		return '/cbxaimock/index/index?p=';
+	}
+
+	/**
+	 * Where the development VIES mock answers, below the site's URL - for the same reason as getLicenceMockPath():
+	 * the dev site's customization module includes build/vies-mock/server.php. No shop has that route; the VIES
+	 * provider uses the mock only on development hosts.
+	 *
+	 * @return string
+	 */
+	public function getViesMockPath() {
+		return '/cbxviesmock/index/index?p=/check-vat-number';
+	}
+
+	/**
+	 * Where the test automation's unguarded fixture servers (the webhook receiver, the key set, the REST
+	 * fixture) answer, below the site's URL, followed by their task. Magento refuses a POST without its
+	 * form key before ConfigBox sees it, so a webhook could not reach the receiver; the dev site's
+	 * customization module serves them on a route of its own. No shop has that route, and the test
+	 * automation controller is absent from release packages.
+	 *
+	 * @return string
+	 */
+	public function getTestReceiverPath() {
+		return '/cbxtestreceiver/index/index?';
+	}
+
+	/**
 	 * The store's time zone (Stores > Configuration > General > Locale Options > Timezone,
 	 * general/locale/timezone, read in the scope of the current store view). ConfigBox stores times in
 	 * UTC and shows them in the reader's zone; this is the site's. Magento has no per-customer time zone.
@@ -730,12 +827,61 @@ class KenedoPlatformMagento2 implements InterfaceKenedoPlatform {
 		return $memo = 'UTC';
 	}
 
+	/**
+	 * The sender CBX mails fall back to while Store information has no sales address or name: the store's
+	 * "General Contact" (Stores > Configuration > General > Store Email Addresses), as WordPress falls back
+	 * to the site's name and admin address.
+	 *
+	 * @return string
+	 */
 	public function getMailerFromName() {
-		return '';
+		return $this->getStoreEmailIdentity('name');
 	}
 
+	/**
+	 * The store's name (Stores > Configuration > General > Store Information > Store Name, else the store view's
+	 * name) - what the setup assistant proposes as the store's name while Store information has none
+	 * (InterfaceKenedoPlatform::getSiteName()).
+	 *
+	 * @return string
+	 */
+	public function getSiteName() {
+		try {
+			$name = $this->getM2ObjectManager()->get('Magento\Framework\App\Config\ScopeConfigInterface')
+				->getValue('general/store_information/name', \Magento\Store\Model\ScopeInterface::SCOPE_STORE);
+			if (trim((string) $name) !== '') {
+				return trim((string) $name);
+			}
+			return trim((string) $this->getM2ObjectManager()->get('Magento\Store\Model\StoreManagerInterface')->getStore()->getFrontendName());
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not read the store name: '.$e->getMessage(), 'warning');
+			return '';
+		}
+	}
+
+	/**
+	 * @see getMailerFromName()
+	 * @return string
+	 */
 	public function getMailerFromEmail() {
-		return '';
+		return $this->getStoreEmailIdentity('email');
+	}
+
+	/**
+	 * @param string $field name or email
+	 * @return string
+	 */
+	protected function getStoreEmailIdentity($field) {
+		try {
+			$value = $this->getM2ObjectManager()->get('Magento\Framework\App\Config\ScopeConfigInterface')
+				->getValue('trans_email/ident_general/'.$field, \Magento\Store\Model\ScopeInterface::SCOPE_STORE);
+			return trim((string) $value);
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not read the store e-mail address: '.$e->getMessage(), 'warning');
+			return '';
+		}
 	}
 
 	public function getTmpPath() {
@@ -1106,6 +1252,20 @@ public function autoload($className, $classPath) {
 		$this->generatorTag = (string) $string;
 	}
 
+	/**
+	 * A configuration's short link: /cbx-api/c/<code>, which the module's router (Controller/Router.php) hands to
+	 * ConfigboxControllerC. ConfigboxConfigurationLinks::getShortUrl() needs it here: the endpoint addresses carry the
+	 * visitor's form key, which must not go into a link that is shared.
+	 *
+	 * @param string $code
+	 * @return string
+	 */
+	public function getConfigurationShortLinkUrl($code) {
+		// URL_TYPE_LINK, not getUrlBase()'s URL_TYPE_WEB: it carries the store code (/de/), so the link keeps the language
+		$base = rtrim((string) $this->getM2StoreManager()->getStore()->getBaseUrl(\Magento\Framework\UrlInterface::URL_TYPE_LINK), '/');
+		return $base.'/cbx-api/c/'.rawurlencode((string) $code);
+	}
+
 	public function getUrlBase() {
         $baseUrl = $this->getM2StoreManager()->getStore()->getBaseUrl(\Magento\Framework\UrlInterface::URL_TYPE_WEB);
 		return rtrim($baseUrl, '/');
@@ -1318,6 +1478,16 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
+	 * The host site's own privacy policy page, absolute - '' when the host has none it can name. Optional for a
+	 * platform (ConfigboxPrivacyLinks asks with method_exists()); WordPress names its Settings > Privacy page.
+	 *
+	 * @return string
+	 */
+	public function getPrivacyPolicyUrl() {
+		return '';
+	}
+
+	/**
 	 * @param int|null $userId Magento customer id; defaults to the signed-in one
 	 * @return string "First Last", '' for a guest or an unknown id
 	 */
@@ -1527,12 +1697,40 @@ public function autoload($className, $classPath) {
 		}
 	}
 
+    /**
+     * In the admin area everybody who got there may (Magento's ACL let them in). On the storefront nobody may: Magento does
+     * not show the admin session there. The one exception is the admin user a request acts as (actAsUser(), the product
+     * builder): they may what they may in the back office - open ConfigBox. $userId is answered for only when it is that
+     * user: on the storefront ids are customers' (getUserId()), and a customer with an admin user's number is somebody else.
+     *
+     * @param string   $task
+     * @param int|null $userId
+     * @param int|null $minGroupId
+     * @return bool
+     */
     public function isAuthorized($task, $userId = NULL, $minGroupId = NULL) {
-        // Since M2 not exposing admin cookie to frontend
         if ($this->isAdminArea()) {
             return true;
         }
+        if ($this->actingUserId && ($userId === NULL || (int) $userId === $this->actingUserId)) {
+            return $this->canBackOfficeUser('configbox', $this->actingUserId);
+        }
         return false;
+    }
+
+    /** @var int The admin user this request works as, 0 for none - see actAsUser() */
+    protected $actingUserId = 0;
+
+    /**
+     * Lets the rest of this request work as an admin user who is not signed in here (the product builder on the storefront,
+     * ConfigboxBuilderSession::actAsAdministrator(), which has checked that the request may). getBackOfficeUserId() and
+     * isAuthorized() answer for them; getUserId() stays the storefront customer, whose ids are another user store. Nothing
+     * reaches a session: the next request is the visitor's again.
+     *
+     * @param int $userId admin_user.user_id, 0 to stop
+     */
+    public function actAsUser($userId) {
+        $this->actingUserId = max(0, (int) $userId);
     }
 
 	/**
@@ -1932,6 +2130,26 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
+	 * Puts the lines of a ConfigBox cart into this browser's Magento cart, each line with its configuration
+	 * and quantity - for "Copy into a new quote" on a quote, whose copy is a ConfigBox cart
+	 * (Commerce2QuoteService::copyToCart()): on Magento the cart is Magento's (hostOwnsCart()), and ConfigBox's
+	 * own cart page plays no part. Optional platform method, asked for with method_exists()
+	 * (ConfigboxControllerCommerce2quotes::putIntoCart()).
+	 *
+	 * @param int $cbCartId
+	 * @return bool false with a module version that cannot do it yet
+	 * @throws KenedoValidationException when a product is not sold in this store view
+	 */
+	public function fillHostCart($cbCartId) {
+		$cart = $this->getPunchoutHostCart();
+		if (!$cart || !method_exists($cart, 'fill')) {
+			return false;
+		}
+		$cart->fill((int) $cbCartId);
+		return true;
+	}
+
+	/**
 	 * Customer accounts are opened on Magento's own form (customer/account/create), not on ConfigBox's
 	 * registration page: it is where Magento asks for what its accounts carry and sends its confirmation
 	 * mail. Optional, read with method_exists() by ConfigboxLoginHelper::getRegisterLinks().
@@ -2177,6 +2395,27 @@ public function autoload($className, $classPath) {
 	 */
 	public function getHostOrderWeeklyCounts($since) {
 		return $this->getHostOrderDashboardStats()->weeklyCounts($since);
+	}
+
+	/**
+	 * Magento's own page of one of its orders, for a back-office link (a conversation's order, for one). '' when there
+	 * is no such order or no admin URL can be built here.
+	 *
+	 * @param string $hostOrderRef the order's number (its increment id)
+	 * @return string
+	 */
+	public function getHostOrderAdminUrl($hostOrderRef) {
+		try {
+			$resource = $this->getM2ObjectManager()->get('Magento\Framework\App\ResourceConnection');
+			$connection = $resource->getConnection();
+			$entityId = (int) $connection->fetchOne(
+				$connection->select()->from($resource->getTableName('sales_order'), array('entity_id'))->where('increment_id = ?', (string) $hostOrderRef)->limit(1)
+			);
+			return $entityId ? (string) $this->getM2BackendUrl()->getUrl('sales/order/view', array('order_id' => $entityId)) : '';
+		}
+		catch (\Throwable $e) {
+			return '';
+		}
 	}
 
 	/**
@@ -2432,13 +2671,32 @@ public function autoload($className, $classPath) {
 	}
 
 	/**
+	 * Lifts Magento's own lock of a customer (its count of wrong passwords, Customer > Account Information > Lock), as
+	 * Magento's admin does. Called by ConfigboxSignInLockout::clearForPlatformUser() on an unlock in the back office and
+	 * on a new password. Optional hook, not on the interface; never throws.
+	 *
+	 * @param int|string $platformUserId Magento's customer id
+	 */
+	public function clearPlatformSignInLock($platformUserId) {
+		try {
+			/** @var \Magento\Customer\Model\AuthenticationInterface $authentication */
+			$authentication = $this->getM2ObjectManager()->get('Magento\Customer\Model\AuthenticationInterface');
+			$authentication->unlock((int) $platformUserId);
+		}
+		catch (\Throwable $e) {
+			KLog::log('Could not lift Magento\'s lock of customer '.(int) $platformUserId.': '.$e->getMessage(), 'warning');
+		}
+	}
+
+	/**
 	 * The back office's absolute address of a ConfigBox link, from anywhere (a mail sent on the
 	 * storefront, the console, cron) - Magento's admin route configbox/admin/index with the link's
 	 * parameters. Optional, not on the interface: the mail helpers ask for it with method_exists().
 	 *
 	 * WITHOUT Magento's secret key: the key belongs to one admin session, and a mail outlives every
 	 * session. The module's admin controller (Controller/Adminhtml/Admin/Index::_processUrlKeys())
-	 * turns a key-less request that only DISPLAYS a screen into a redirect to the same screen with the
+	 * turns a key-less request that only DISPLAYS a screen (a list, task=edit of an existing record, or the builder's
+	 * openBuilder) into a redirect to the same screen with the
 	 * reader's own key; anything that does something still needs the key. A reader who is not signed
 	 * in signs in first and lands there.
 	 *
@@ -2450,11 +2708,25 @@ public function autoload($className, $classPath) {
 		$query = array();
 		parse_str((string) parse_url((string) $link, PHP_URL_QUERY), $query);
 		$query['option'] = 'com_configbox';
-		unset($query['form_key'], $query['key'], $query['task']);
+		// A record's form (task=edit with its id) only displays, and the admin controller lets it through key-less. So does
+		// the way into the product builder (adminbuilderassistant, task openBuilder): a plain link for a person, a chat and
+		// their own Claude app alike (ConfigboxAssistantPages::getOpenBuilderLink()).
+		$task = isset($query['task']) ? (string) $query['task'] : '';
+		$isBuilderWay = ($task === 'openBuilder' && isset($query['controller']) && $query['controller'] === 'adminbuilderassistant');
+		$keepTask = ($task === 'edit' && !empty($query['id']) && (int) $query['id'] > 0) || $isBuilderWay;
+		unset($query['form_key'], $query['key']);
+		if (!$keepTask) {
+			unset($query['task']);
+		}
 
 		try {
 			/** @var \Magento\Backend\Model\Url $url */
 			$url = $this->getM2ObjectManager()->create('Magento\Backend\Model\Url');
+			// The builder's way in as a query string: whoever has it adds &id=<product id> at the end (the own Claude app
+			// is told so), which a path of Magento's route parameters does not take
+			if ($isBuilderWay) {
+				return (string) $url->getUrl('configbox/admin/index', array('_nosecret' => true, '_query' => $query));
+			}
 			return (string) $url->getUrl('configbox/admin/index', array_merge($query, array('_nosecret' => true)));
 		}
 		catch (\Throwable $e) {
@@ -2601,6 +2873,14 @@ public function autoload($className, $classPath) {
 		}
 
 		$params['form_key'] = $this->getM2FormKey()->getFormKey();
+
+		// Magento's route parameters are path segments and take no arrays (te[event]=...): those go in the query.
+		foreach ($params as $name => $value) {
+			if (is_array($value)) {
+				$params['_query'][$name] = $value;
+				unset($params[$name]);
+			}
+		}
 
 		if ($secure !== NULL) {
 			$params['_secure'] = $secure;
@@ -2905,7 +3185,9 @@ public function autoload($className, $classPath) {
 
             $label = $allLanguages[$language] . ' (' . $allCountries[$country] . ')';
 
-            $languages[] = new KenedoObject(array('tag'=>$tag, 'label'=>$label, 'urlCode'=>$tag));
+            // Keyed by tag, as the interface and the other platforms do: the setup assistant's prices step,
+            // getLanguageByTag() and getUrlCodeForLanguageTag() look languages up by their tag.
+            $languages[$tag] = new KenedoObject(array('tag'=>$tag, 'label'=>$label, 'urlCode'=>$tag));
         }
         return $languages;
     }
@@ -3311,6 +3593,20 @@ public function autoload($className, $classPath) {
 
 
 	/**
+	 * Magento keeps its own orders and carts: an order item names the customer's stored files in its product_options
+	 * ("file":"<stored name>"), a cart item in its options. Read by ConfigboxQuestionUpload::getDocumentSources(), so that
+	 * an order's file stays when its ConfigBox product and the positions are gone.
+	 *
+	 * @return array<string, string> table (with #__) => column
+	 */
+	public function getUploadDocumentSources() {
+		return array(
+			'#__sales_order_item' => 'product_options',
+			'#__quote_item_option' => 'value',
+		);
+	}
+
+	/**
 	 * The back office on Magento is the ADMIN user store (Magento\Backend\Model\Auth\Session), never
 	 * the customer getUserId() answers with. The three methods together: the signed-in admin user; the
 	 * active admin users whose role reaches ConfigBox (all resources, or Rovexo_Cbx::configbox /
@@ -3323,6 +3619,11 @@ public function autoload($className, $classPath) {
 	 * @return int
 	 */
 	public function getBackOfficeUserId() {
+
+		// The admin user a storefront request acts as (actAsUser()).
+		if ($this->actingUserId) {
+			return $this->actingUserId;
+		}
 
 		// The ADMIN session: on Magento getUserId() is the storefront customer, a different user store.
 		try {
@@ -3554,6 +3855,16 @@ public function autoload($className, $classPath) {
 	 * @return bool Whether anybody but the all-resources roles holds it: a customer through the attribute,
 	 *              or an admin role through the ACL resource Rovexo_Cbx::<capability>
 	 */
+	/**
+	 * Where CBX's permissions are given on Magento: the admin user roles, whose resource tree carries
+	 * CBX's capabilities (Rovexo_Cbx::<capability>).
+	 *
+	 * @return string
+	 */
+	public function getPermissionsUrl() {
+		return (string) $this->getM2BackendUrl()->getUrl('adminhtml/user_role/index');
+	}
+
 	public function isCapabilityGrantedToAnyGroup($capability) {
 
 		if (!preg_match('/^[a-z_]+$/', (string) $capability)) {

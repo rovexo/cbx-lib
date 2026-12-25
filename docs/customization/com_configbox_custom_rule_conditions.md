@@ -159,6 +159,13 @@ docs/customization/examples/CustomConditionExample.php   (read this — the anno
 data/customization/rule_condition_types/CustomConditionWeekday.php
 ```
 
+CBX's own **Days between two dates** (`classes/rule_condition_types/ConfigboxConditionDateDifference.php`)
+is a second example, with two dropdowns in the chip and a panel in a view of its own. A store can change it
+without a new type: its panel template is overridden by
+`data/customization/templates/adminruleeditor_datedifference/default.php` (it has `$this->conditions`, the
+chips offered, and `$this->dateQuestionIds`), its texts by `overrides.ini`, and a custom question type takes
+part as soon as it declares its `selected` rule field as a date.
+
 The rest of this guide explains the contract that example satisfies, so you understand what to change.
 
 ---
@@ -226,6 +233,7 @@ several optional hooks with working defaults.
 | `showPanel()` (`:254`) | `true` | your type should exist but get no entry (the negation marker; the question condition, whose chips are listed per question). |
 | `containsQuestionId()` / `containsAnswerId()` / `containsCalculationId()` (`:267`,`:281`,`:295`) | `false` | your condition references a question/answer/calculation — so the engine knows the rule blocks deleting that entity. **Implement these if your `conditionData` holds such ids.** |
 | `getCopiedConditionData($conditionData, $copyIds)` (`:306`) | returns data unchanged | your condition stores ids that must be remapped when a product is **copied** (see `ConfigboxConditionQuestionProperty::remapReferences()` for the pattern, and `KenedoModel::getCopiedId()`). The transfer import remaps the keys `questionId`, `answerId` and `calcId` of every type generically (`ConfigboxRulesJsonHelper::remapReferences()`). |
+| `getExplanation($conditionData, $selections)` | empty array | the runtime API's `explainQuestion` and the AI assistant should be able to say what is missing: return `question` (`id`, `title`), `valueLabel`, `currentValueLabel`. Only a condition that names a question appears under `blockedBy`. |
 
 ---
 

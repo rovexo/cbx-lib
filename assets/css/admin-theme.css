@@ -72,15 +72,28 @@ body.admin.com_configbox,
 	--cb-brand:             #025a8d;
 	--cb-brand-contrast:    #ffffff;
 
+	/* Welcome hero (setup assistant): a deep blue gradient with light text, in both schemes */
+	--cb-hero-from:         #2f5d93;
+	--cb-hero-to:           #1c355c;
+	--cb-hero-text:         #ffffff;
+	--cb-hero-muted:        rgba(255, 255, 255, 0.82);
+	--cb-hero-line:         rgba(255, 255, 255, 0.6);
+	--cb-hero-pill:         rgba(255, 255, 255, 0.14);
+	/* The Help and Assistant tabs on the window's edge */
+	--cb-edge-bg:           var(--cb-brand);
+	--cb-edge-text:         var(--cb-brand-contrast);
+
 	/* Links / interactive accent */
 	--cb-link:              var(--bs-link-color, #025a8d);
 	--cb-link-hover:        var(--bs-link-hover-color, #014a74);
+	--cb-link-text:         var(--cb-link);   /* a small link (12px) in running text; a host whose link blue is too light re-points it */
 	--cb-accent:            #1861ff;   /* action blue (matrix links etc.) */
 	--cb-code-color:        #ab296a;   /* inline code: Bootstrap's pink at 4.1:1 on white, this one 6.3:1 */
 
 	/* Semantic states */
 	--cb-success:           #5cb85c;
 	--cb-success-bg:        #dff0d8;
+	--cb-success-text:      #1e6b34;   /* success as text (6.6:1 on white) */
 	/* Warning: a warm amber, not Bootstrap's lemon. --cb-warning is the accent (icons, rules, meters;
 	   4.6:1 on white, so it may carry text too), --cb-warning-text the text on the soft fill (7:1). */
 	--cb-warning:           #b45f06;
@@ -100,6 +113,18 @@ body.admin.com_configbox,
 	--cb-required:          #ce4844;   /* required-field indicator */
 	--cb-info:              #428bca;
 	--cb-info-bg:           #e7f1f8;
+
+	/* The back-office assistant (adminassistant.css): its violet, the second colour of its gradient, the soft
+	   fill and border of what it shows (live activity, proposals, drafts), and the gaps it marks in a draft. */
+	--cb-ai:                #6941c6;
+	--cb-ai-2:              #2a69b8;
+	--cb-ai-contrast:       #ffffff;
+	--cb-ai-solid:          #6941c6;   /* a filled AI surface under a white icon (avatar, send) */
+	--cb-ai-solid-2:        #2a69b8;
+	--cb-ai-bg:             #f5f1ff;
+	--cb-ai-border:         #d9cdfa;
+	--cb-ai-highlight:      #fff7d6;
+	--cb-ai-shadow:         rgba(16, 24, 40, 0.10);
 
 	/* Solid badges (.badge.text-bg-*), one set for both schemes: white text reaches 6:1 and more, where
 	   Bootstrap's own fills stop at 4.5:1. Primary, info and warning keep Bootstrap's. */
@@ -227,15 +252,26 @@ body.admin.com_configbox,
 	--cb-brand:             #4dabf7;
 	--cb-brand-contrast:    #10233a;
 
+	--cb-hero-from:         #1d3a5f;
+	--cb-hero-to:           #0f1d33;
+	--cb-hero-text:         #f1f5fb;
+	--cb-hero-muted:        rgba(241, 245, 251, 0.8);
+	--cb-hero-line:         rgba(241, 245, 251, 0.55);
+	--cb-hero-pill:         rgba(241, 245, 251, 0.12);
+	--cb-edge-bg:           #1d3a5f;
+	--cb-edge-text:         #f1f5fb;
+
 	/* Links / accent */
 	--cb-link:              var(--bs-link-color, #6ea8fe);
 	--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
+	--cb-link-text:         var(--cb-link);
 	--cb-accent:            #6ea8fe;
 	--cb-code-color:        #e685b5;
 
 	/* Semantic states — deepen the tinted backgrounds, keep the accent hues */
 	--cb-success:           #75b798;
 	--cb-success-bg:        #1c3329;
+	--cb-success-text:      #75b798;
 	/* Warning: the same amber, lifted for the dark surface; the soft fill is the amber at low alpha
 	   over whatever surface it sits on - a hint of warmth, not a yellow block. Text 7.9:1 on it. */
 	--cb-warning:           #e8a33d;
@@ -270,6 +306,16 @@ body.admin.com_configbox,
 	--cb-primary-hover:     #5a9cfd;
 	--cb-primary-hover-border: #5a9cfd;
 	--cb-primary-contrast:  #1a1d20;   /* 5.2:1 on this lighter blue, where white stops at 3.3:1 */
+
+	--cb-ai:                #c4b0ff;
+	--cb-ai-2:              #3aa6d8;
+	--cb-ai-contrast:       #1a1d20;
+	--cb-ai-solid:          #7552d9;   /* white on it 5.4:1; --cb-ai is the pale TEXT violet here */
+	--cb-ai-solid-2:        #2b6cb0;
+	--cb-ai-bg:             #1e1932;
+	--cb-ai-border:         #4b3f7d;
+	--cb-ai-highlight:      #3a3214;
+	--cb-ai-shadow:         rgba(0, 0, 0, 0.45);
 
 	/* Buttons (secondary/default) */
 	--cb-btn-bg:            #2b3035;
@@ -350,13 +396,24 @@ body.admin.com_configbox,
 		--cb-brand:             #4dabf7;
 		--cb-brand-contrast:    #10233a;
 
+		--cb-hero-from:         #1d3a5f;
+		--cb-hero-to:           #0f1d33;
+		--cb-hero-text:         #f1f5fb;
+		--cb-hero-muted:        rgba(241, 245, 251, 0.8);
+		--cb-hero-line:         rgba(241, 245, 251, 0.55);
+		--cb-hero-pill:         rgba(241, 245, 251, 0.12);
+		--cb-edge-bg:           #1d3a5f;
+		--cb-edge-text:         #f1f5fb;
+
 		--cb-link:              var(--bs-link-color, #6ea8fe);
 		--cb-link-hover:        var(--bs-link-hover-color, #8bb9fe);
+		--cb-link-text:         var(--cb-link);
 		--cb-accent:            #6ea8fe;
 		--cb-code-color:        #e685b5;
 
 		--cb-success:           #75b798;
 		--cb-success-bg:        #1c3329;
+		--cb-success-text:      #75b798;
 		--cb-warning:           #e8a33d;
 		--cb-warning-text:      #f2c47e;
 		--cb-warning-bg:        rgba(232, 163, 61, 0.10);
@@ -385,6 +442,16 @@ body.admin.com_configbox,
 		--cb-primary-hover:     #5a9cfd;
 		--cb-primary-hover-border: #5a9cfd;
 		--cb-primary-contrast:  #1a1d20;
+
+		--cb-ai:                #c4b0ff;
+		--cb-ai-2:              #3aa6d8;
+		--cb-ai-contrast:       #1a1d20;
+		--cb-ai-solid:          #7552d9;   /* white on it 5.4:1; --cb-ai is the pale TEXT violet here */
+		--cb-ai-solid-2:        #2b6cb0;
+		--cb-ai-bg:             #1e1932;
+		--cb-ai-border:         #4b3f7d;
+		--cb-ai-highlight:      #3a3214;
+		--cb-ai-shadow:         rgba(0, 0, 0, 0.45);
 
 		--cb-btn-bg:            #2b3035;
 		--cb-btn-text:          #dee2e6;
@@ -437,6 +504,13 @@ body.admin.com_configbox,
  * The same overrides apply whether dark was requested explicitly (data-bs-theme="dark") or via the OS
  * (prefers-color-scheme). The two blocks below are identical apart from their trigger.
  * =================================================================================================== */
+
+/* The typed letters marked in the matches: the warning tint of the scheme, not Tom Select's fixed yellow, which is
+ * unreadable on a dark list */
+.cb-content .ts-dropdown [data-selectable] .highlight {
+	background: var(--cb-warning-bg);
+	color: var(--cb-warning-text, inherit);
+}
 
 /* --- Explicit dark ------------------------------------------------------------------------------- */
 [data-bs-theme="dark"] .cb-content .ts-dropdown,

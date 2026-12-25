@@ -714,13 +714,10 @@ class ConfigboxViewCommerce2Quote extends KenedoView {
 	 */
 	function getLineSelectionsHtml($line) {
 		$items = isset($this->selectionsByLine[$line->id]) ? $this->selectionsByLine[$line->id] : array();
-		$code = (!empty($line->configuration_code) && CbSettings::getInstance()->get('show_configuration_code') == '1') ? (string) $line->configuration_code : '';
-		// A line without selections still names its code
 		if (count($items) === 0) {
-			return ($code === '') ? '' : '<div class="cb-hint commerce2-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+			return '';
 		}
 		return ConfigboxSelectionList::renderLineDetails($items, array(
-			'configurationCode' => $code,
 			'showPrices' => ConfigboxSelectionList::linePricesShown($line, $this->selectionPricesShown),
 			'doc' => $this->quote,
 			'listClass' => 'commerce2-line-config',

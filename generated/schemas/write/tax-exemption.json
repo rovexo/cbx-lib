@@ -1,0 +1,138 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/tax-exemption.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one tax-exemption record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "certificate_number": {
+            "description": "Certificate number — The number of the exemption certificate; documents print it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "created_at": {
+            "description": "Created — When the exemption was entered (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "customer_id": {
+            "description": "Customer — The customer (customer id) the exemption belongs to; null for an exemption of a customer group. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer.json"
+            }
+        },
+        "exemption_type": {
+            "default": "resale",
+            "description": "Kind — Why the customer is exempt: `resale`, `government`, `nonprofit`, `diplomatic`, `manufacturing`, `agricultural`, `other` - or a kind a store adds (event onConfigboxGetTaxExemptionTypes).",
+            "enum": [
+                "agricultural",
+                "diplomatic",
+                "government",
+                "manufacturing",
+                "nonprofit",
+                "other",
+                "resale"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "expires_on": {
+            "description": "Expires on — The last day (Y-m-d) it counts; null for no end.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "group_id": {
+            "description": "Customer group — The customer group whose customers are exempt; null for an exemption of one customer. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer-group",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
+            }
+        },
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "issuing_region": {
+            "description": "Issued by — The state or province (or authority) that issued the certificate.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "note": {
+            "description": "Internal note — For the store only; never printed.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "published": {
+            "default": 1,
+            "description": "Active — Whether the exemption counts at all.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "reason": {
+            "description": "Reason — The legal reason, free text.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "scope_taxes": {
+            "default": "all",
+            "description": "Exempt from — `all` - no tax at all; `secondary` - only the second tax of a rate (PST, QST ...), the first is charged.",
+            "enum": [
+                "all",
+                "secondary"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "updated_at": {
+            "description": "Changed — When it was last changed (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "valid_from": {
+            "description": "Valid from — The first day (Y-m-d) it counts; null for no start.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "certificate_number",
+        "exemption_type",
+        "scope_taxes"
+    ],
+    "title": "tax-exemption (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tax-exemption",
+        "kind": "write",
+        "notWritable": {
+            "scope_countries": "codelist",
+            "scope_states": "codelist"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-exemption.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

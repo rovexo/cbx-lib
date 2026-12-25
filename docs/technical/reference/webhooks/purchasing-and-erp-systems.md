@@ -2,50 +2,86 @@
 
 # Webhook events: Purchasing and ERP systems
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`machine_access.requested`](#machine-access-requested) | An access for a purchasing or ERP system was requested |
+| [`machine_access.decided`](#machine-access-decided) | A request for a system access was approved or declined |
+| [`machine_access.created`](#machine-access-created) | A system access got its first secret and can be used |
+| [`machine_access.secret_rotated`](#machine-access-secret-rotated) | A system access got a new secret |
+| [`machine_access.revoked`](#machine-access-revoked) | A system access was ended |
 
 <a id="machine-access-requested"></a>
 
 ## `machine_access.requested`
 
-**An access for a purchasing or ERP system was requested.** Waiting for a decision - which system, for which company, what it may do and its limits. Never a secret.
+A customer asked for an access for their purchasing or ERP system (a "system access") - which system, for which company, what it may do and its order limits. The record never holds a secret.
+
+**When it fires**
+
+- The customer area, **AI agents** tab: a person who may manage system accesses (for a company: its administrator) asks for one.
+
+**When it does not fire**
+
+- Changing the limits or the allowed addresses of an existing access.
+
+**What it is good for.** Keep an IT or security log of which outside systems may order for which company, open a ticket for the person who connects the system, or tell the customer's purchasing team in your CRM. Where the store decides each request, this is the cue to look at it.
 
 | | |
 |---|---|
-| Carries | [`machine-access`](payload-machine-access.md) - as `GET /v1/commerce/machine-accesses/{id}` returns it |
+| Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `what` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-machine-access.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `what` | string | Always `requested`. |
+
+**Related events**
+
+- [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) - Where the store lets every customer connect systems without asking, the access is active at once and `machine_access.created` follows in the same request; no `machine_access.decided` comes.
+- [`machine_access.decided`](purchasing-and-erp-systems.md#machine-access-decided) - Follows when somebody at the store approves or declines the request.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-machine-access.md) shows it whole):
 
 ```json
 {
     "event": "machine_access.requested",
-    "id": "machine_access.requested:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.requested:12:requested:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "pending",
+        "clientId": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": null,
+        "secretSetAt": null,
+        "revokedAt": null,
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "requested"
     }
 }
 ```
@@ -54,44 +90,75 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `machine_access.decided`
 
-**A request for a system access was approved or declined.** With the note of the decision.
+Somebody at the store approved or declined a request for a system access.
+
+**When it fires**
+
+- The back office: the request's card under **Account requests**, or the **Approvals** page - by staff, or by a regional sales manager allowed to decide for that company.
+
+**When it does not fire**
+
+- Where the store lets every customer connect systems without asking - nobody decides there.
+- A second decision on a request somebody decided a moment before.
+- Approving does not fire `machine_access.created`: the access has no secret yet.
+
+**What it is good for.** Keep an IT or security log of which outside systems may order for which company, open a ticket for the person who connects the system, or tell the customer's purchasing team in your CRM.
 
 | | |
 |---|---|
-| Carries | [`machine-access`](payload-machine-access.md) - as `GET /v1/commerce/machine-accesses/{id}` returns it |
+| Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `what`, `note` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-machine-access.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `what` | string | `approved` or `declined`. |
+| `note` | string | The note of the decision. Only when one was given. |
+
+**Related events**
+
+- [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) - Comes later, when the customer makes the first client secret of the approved access.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-machine-access.md) shows it whole):
 
 ```json
 {
     "event": "machine_access.decided",
-    "id": "machine_access.decided:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.decided:12:approved:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "active",
+        "clientId": "cbxm_Q7d2kLx9VbN4pR1s",
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": "2026-11-24T09:15:02Z",
+        "secretSetAt": null,
+        "revokedAt": null,
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "approved",
+        "note": "Limits as agreed on the phone."
     }
 }
 ```
@@ -100,44 +167,73 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `machine_access.created`
 
-**A system access got its first secret and can be used.** Never the secret itself.
+A system access got its first client secret and can be used. Never the secret itself.
+
+**When it fires**
+
+- The customer area, **AI agents** tab: the customer makes the first client secret of an approved access (also by choosing the sign-in method *client secret*).
+- Right after `machine_access.requested`, where the store lets every customer connect systems without asking.
+
+**When it does not fire**
+
+- When the first credential of the access is a private key, an API key or the PunchOut secret: that sends `machine_access.secret_rotated`, and `machine_access.created` never comes for that access.
+- For a new client secret after the first: that is `machine_access.secret_rotated`.
+
+**What it is good for.** Tell the purchasing or ERP team that the connection can be set up now; start monitoring the system's orders.
 
 | | |
 |---|---|
-| Carries | [`machine-access`](payload-machine-access.md) - as `GET /v1/commerce/machine-accesses/{id}` returns it |
+| Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `what` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-machine-access.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `what` | string | Always `client`. |
+
+**Related events**
+
+- [`machine_access.secret_rotated`](purchasing-and-erp-systems.md#machine-access-secret-rotated) - Every later secret, and a first credential that is not a client secret.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-machine-access.md) shows it whole):
 
 ```json
 {
     "event": "machine_access.created",
-    "id": "machine_access.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.created:12:client:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "active",
+        "clientId": "cbxm_Q7d2kLx9VbN4pR1s",
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": "2026-11-24T09:10:00Z",
+        "secretSetAt": "2026-11-24T09:15:02Z",
+        "revokedAt": null,
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "client"
     }
 }
 ```
@@ -146,44 +242,76 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `machine_access.secret_rotated`
 
-**A system access got a new secret.** Which secret (the access or its PunchOut account) and until when the old one still works. Never the secret itself.
+A system access got a new secret or a new way to sign in. Never the secret itself.
+
+**When it fires**
+
+- The customer area, **AI agents** tab: a new client secret (after the first), a PunchOut secret (also the first one), or a new API key.
+- The customer area: the sign-in method changed to a private key or an API key.
+
+**When it does not fire**
+
+- The first client secret: that is `machine_access.created`.
+- When the old secret's overlap ends - no event marks that moment.
+- Changing the limits or the allowed addresses.
+
+**What it is good for.** Remind the team that runs the purchasing system to put the new secret in before the old one stops working; keep a security log.
 
 | | |
 |---|---|
-| Carries | [`machine-access`](payload-machine-access.md) - as `GET /v1/commerce/machine-accesses/{id}` returns it |
+| Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `what`, `previousUntil` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-machine-access.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `what` | string | `client`, `punchout` or `api_key` for a new secret; `sign_in:private_key_jwt` or `sign_in:api_key` for a new sign-in method. |
+| `previousUntil` | string or null | Until when the old secret still works, as `YYYY-MM-DD HH:MM:SS` in UTC (not ISO 8601); `null` when it stopped at once, and always `null` for `api_key`. Missing for `sign_in:*`. |
+
+**Related events**
+
+- [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) - The first client secret.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-machine-access.md) shows it whole):
 
 ```json
 {
     "event": "machine_access.secret_rotated",
-    "id": "machine_access.secret_rotated:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.secret_rotated:12:client:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "active",
+        "clientId": "cbxm_Q7d2kLx9VbN4pR1s",
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": "2026-11-02T10:00:00Z",
+        "secretSetAt": "2026-11-24T09:15:02Z",
+        "revokedAt": null,
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "client",
+        "previousUntil": "2026-11-25 09:15:02"
     }
 }
 ```
@@ -192,44 +320,70 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `machine_access.revoked`
 
-**A system access was ended.** Its secrets and tokens stopped working.
+A system access was ended, or a request for one was withdrawn. Its secrets and tokens stopped working.
+
+**When it fires**
+
+- The customer area, **AI agents** tab: the customer ends the access or withdraws the request.
+- The back office: somebody at the store ends it on its card.
+- The store revokes the API key of a system access - in the back office under API keys, with the MCP tool `cbx_revoke_api_key` or with `configbox:token:revoke`.
+- A person is taken out of a company or a sales partner's team: their personal system accesses end with them.
+
+**When it does not fire**
+
+- Ending the PunchOut account of a system access on its own - the back office refuses that; end the access instead.
+
+**What it is good for.** Keep an IT or security log of which outside systems may order for which company, open a ticket for the person who connects the system, or tell the customer's purchasing team in your CRM. An ERP that keeps a list of connected systems takes this one off.
 
 | | |
 |---|---|
-| Carries | [`machine-access`](payload-machine-access.md) - as `GET /v1/commerce/machine-accesses/{id}` returns it |
+| Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `what` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-machine-access.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `what` | string | `customer` (the customer ended it) or `store` (somebody at the store, revoking the API key, or a person taken out of a company). |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-machine-access.md) shows it whole):
 
 ```json
 {
     "event": "machine_access.revoked",
-    "id": "machine_access.revoked:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.revoked:12:store:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "revoked",
+        "clientId": "cbxm_Q7d2kLx9VbN4pR1s",
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": "2026-11-02T10:00:00Z",
+        "secretSetAt": "2026-11-02T10:05:00Z",
+        "revokedAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "store"
     }
 }
 ```

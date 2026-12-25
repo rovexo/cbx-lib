@@ -143,8 +143,14 @@ class ConfigboxCalculationPrices {
 
 		$db = KenedoPlatform::getDb();
 
+		// The calculations whose results a question shows in its text count as other uses, too
+		$infoColumns = '';
+		foreach (ConfigboxQuestionCalculatedinfo::getCalculationProperties(true) as $column) {
+			$infoColumns .= ', q.`'.$column.'`';
+		}
+
 		$db->setQuery("
-			SELECT q.`calcmodel`, q.`calcmodel_recurring`, q.`calcmodel_weight`, q.`calcmodel_id_min_val`, q.`calcmodel_id_max_val`, q.`text_calcmodel`
+			SELECT q.`calcmodel`, q.`calcmodel_recurring`, q.`calcmodel_weight`, q.`calcmodel_id_min_val`, q.`calcmodel_id_max_val`, q.`calendar_calc_min`, q.`calendar_calc_max`, q.`text_calcmodel`".$infoColumns."
 			FROM `#__configbox_questions` AS q
 			INNER JOIN `#__configbox_pages` AS p ON p.id = q.page_id
 			WHERE p.`product_id` = ".(int) $productId);

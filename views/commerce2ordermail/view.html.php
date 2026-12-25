@@ -67,6 +67,15 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 	/** @var string What happens next - one or two sentences (the store's own text where it wrote one) */
 	public $nextText = '';
 
+	/**
+	 * @var string The order confirmation's opening: whom it is for, which order, and that this mail confirms the contract -
+	 * the confirmation on a durable medium the law asks for. Stays whatever text the store wrote for "what happens next".
+	 */
+	public $greetingText = '';
+
+	/** @var string What delivery costs, as the checkout said it: "Included" or "plus shipping" (setting checkout_delivery_costs) */
+	public $deliveryCostsText = '';
+
 	/** @var string The approver or the store's acceptance of an AI agent's order, '' for none */
 	public $contextText = '';
 
@@ -112,6 +121,38 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 	public $trackingNumber = '';
 	/** @var string The carrier's tracking page for the number, '' when the carrier is not known */
 	public $trackingUrl = '';
+
+	/** @var bool The order confirmation carries the legal part (part 'legal'): the seller, the note about the attached
+	 *            texts (ConfigboxLegalPdf), the made-to-spec notice */
+	public $showLegal = false;
+	/** @var bool A consumer's order (ConfigboxWithdrawal::isConsumerOrder()): the withdrawal policy, the model form and the
+	 *            made-to-spec notice are for consumers only */
+	public $isConsumer = false;
+	/** @var string The heading of the legal part */
+	public $legalHeading = '';
+	/** @var string The line that says which texts are attached */
+	public $legalAttachedNote = '';
+	/** @var string[] The names of the attached PDFs (ConfigboxLegalPdf::getDocuments()), key => file name with .pdf */
+	public $legalFileNames = array();
+	/** @var string[] The seller: name, address, managing director, company register, VAT ID, contact - label => value (Store information) */
+	public $sellerFacts = array();
+	/** @var string[] The store's texts: terms, withdrawal => HTML (ConfigboxLegalAcceptance::getTexts()) - attached as PDFs,
+	 *              no longer printed; kept for templates of a store that print them */
+	public $legalTexts = array();
+	/** @var string[] The pages of the texts, key => absolute URL */
+	public $legalUrls = array();
+	/** @var string The model withdrawal form as text (ConfigboxViewWithdrawalform::getFormText()), '' for a business order -
+	 *            attached as a PDF, no longer printed; kept for templates of a store that print it */
+	public $withdrawalFormText = '';
+	/** @var string[] The lines made to the customer's specification, about which the checkout told them */
+	public $madeToSpecTitles = array();
+	/** @var int[] The ids of the lines made to the customer's specification (a consumer's order confirmation): part 'lines' marks them */
+	public $madeToSpecLineIds = array();
+	/** @var string The consumer's order confirmation: the sentence on withdrawing online, a pattern with %1$s for the days and %2$s for the
+	 *              link to $withdrawalUrl; '' otherwise */
+	public $withdrawalNote = '';
+	/** @var string Where that is done: the order's page in the customer area */
+	public $withdrawalUrl = '';
 
 	/** @var string The colours of the mails, as ConfigboxMailHelper uses them */
 	public $accent = ConfigboxMailHelper::ACCENT;
@@ -173,6 +214,93 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 		}
 
 		$this->prepareTexts();
+
+		if ($this->kind === ConfigboxCommerce2OrderMail::CUSTOMER_RECEIVED) {
+			$this->prepareLegal();
+		}
+	}
+
+	/**
+	 * The order confirmation's legal part, a durable record of the contract for the customer: who the seller is, the
+	 * terms and the withdrawal policy as they stood, the model withdrawal form (a consumer's order only), and the notice
+	 * for products made to the customer's specification. The texts in the mail's language.
+	 */
+	protected function prepareLegal() {
+
+		$this->showLegal = true;
+		$store = ConfigboxStoreHelper::getStoreRecord();
+
+		$address = array_filter(array(
+			trim((string) $store->shopaddress1),
+			trim((string) $store->shopaddress2),
+			trim($store->shopzipcode.' '.$store->shopcity),
+			$store->country_id ? (string) ConfigboxCountryHelper::getCountryName($store->country_id) : '',
+		), 'strlen');
+
+		$this->sellerFacts = array_filter(array(
+			KText::_('ORDER_MAIL_SELLER_NAME', 'Seller') => ConfigboxStoreHelper::getLegalName($store),
+			KText::_('ORDER_MAIL_SELLER_ADDRESS', 'Address') => implode(', ', $address),
+			KText::_('SELLER_MANAGING_DIRECTOR', 'Managing director') => trim((string) $store->shopowner),
+			KText::_('SELLER_COMPANY_REGISTER', 'Company register') => trim((string) $store->shopcomreg),
+			KText::_('ORDER_MAIL_SELLER_VAT', 'VAT ID') => trim((string) $store->shopuid),
+			KText::_('ORDER_MAIL_SELLER_EMAIL', 'E-mail') => trim((string) ($store->shopemailsupport ?: $store->shopemailsales)),
+			KText::_('ORDER_MAIL_SELLER_PHONE', 'Phone') => trim((string) ($store->shopphonesupport ?: $store->shopphonesales)),
+		), 'strlen');
+
+		$texts = ConfigboxLegalAcceptance::getTexts();
+		$this->legalTexts = array_intersect_key($texts, array('terms' => 1, 'withdrawal' => 1));
+		$this->legalUrls = ConfigboxLegalAcceptance::getPageUrls(true);
+
+		$isConsumer = ConfigboxWithdrawal::isConsumerOrder($this->order);
+		$this->isConsumer = $isConsumer;
+		$this->withdrawalFormText = $isConsumer ? ConfigboxViewWithdrawalform::getFormText() : '';
+		if (!$isConsumer) {
+			unset($this->legalTexts['withdrawal'], $this->legalUrls['withdrawal'], $this->legalUrls['withdrawalform']);
+		}
+
+		// The texts go as PDFs (ConfigboxLegalPdf, attached by ConfigboxCommerce2OrderMail) - the body says so
+		$this->legalHeading = $isConsumer
+			? KText::_('ORDER_MAIL_LEGAL_HEADING_CONSUMER', 'Terms and your right of withdrawal')
+			: KText::_('Terms and conditions');
+		$this->legalAttachedNote = $isConsumer
+			? KText::_('ORDER_MAIL_LEGAL_ATTACHED_CONSUMER', 'Attached are the terms and conditions, the withdrawal policy and the model withdrawal form – the versions you accepted.')
+			: KText::_('ORDER_MAIL_LEGAL_ATTACHED_BUSINESS', 'Attached are the terms and conditions – the version you accepted.');
+
+		try {
+			foreach (ConfigboxLegalPdf::getDocuments($this->order) as $key => $document) {
+				$this->legalFileNames[$key] = ConfigboxLegalPdf::safeFileName((string) $document['fileName'], (string) $key).'.pdf';
+			}
+		}
+		catch (Throwable $e) {
+			KLog::logException($e);
+		}
+
+		if (!$isConsumer) {
+			// Business customers have no right of withdrawal, so the notice about its exception says nothing to them
+			return;
+		}
+
+		$acceptance = ConfigboxLegalAcceptance::getForDocument('order', (int) $this->order->id);
+		$madeToSpec = ($acceptance && $acceptance->made_to_spec_products) ? (array) json_decode((string) $acceptance->made_to_spec_products, true) : array();
+		foreach ($this->lines as $line) {
+			if (in_array((int) $line->product_id, array_map('intval', $madeToSpec), true)) {
+				// Each product named once, also when it is ordered in two configurations
+				$title = $this->getLineTitle($line);
+				if (!in_array($title, $this->madeToSpecTitles, true)) {
+					$this->madeToSpecTitles[] = $title;
+				}
+				$this->madeToSpecLineIds[] = (int) $line->id;
+			}
+		}
+
+		// Where the consumer withdraws: online on the order's page, while there is something to withdraw from
+		if (ConfigboxWithdrawal::isEnabled() && count($this->madeToSpecLineIds) < count($this->lines)) {
+			$this->withdrawalUrl = $this->buttonUrl;
+			// %s the days, {link}…{/link} the words that link to the order's page (part 'legal', ConfigboxLegalAcceptance::linkMarkedText())
+			$this->withdrawalNote = $this->madeToSpecLineIds
+				? KText::_('ORDER_MAIL_WITHDRAW_OTHERS_TEXT', 'You can withdraw from the contract for the other items within %s days of receiving them – online in {link}your customer area{/link}.')
+				: KText::_('ORDER_MAIL_WITHDRAW_ALL_TEXT', 'You can withdraw from the contract within %s days of receiving the goods – online in {link}your customer area{/link}.');
+		}
 	}
 
 	/**
@@ -224,7 +352,7 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 		if (!$this->paymentDetails) {
 			$note = ($provider && method_exists($provider, 'getPaymentNote')) ? (string) $provider->getPaymentNote($row ? Commerce2PaymentService::settingsOf($row) : new KStorage(array())) : '';
 			if ($note === '' && $key === '') {
-				$note = KText::_('ORDER_MAIL_ON_ACCOUNT', 'You pay on account - the invoice follows.');
+				$note = KText::_('ORDER_MAIL_ON_ACCOUNT', 'You pay on account – the invoice follows.');
 			}
 			// The store words it per method and order, as on the order page
 			KenedoObserver::triggerEvent('onCbxPaymentNote', array(&$note, $key, $this->order));
@@ -278,21 +406,28 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 
 			case ConfigboxCommerce2OrderMail::CUSTOMER_RECEIVED:
 				$subject = sprintf(KText::_('ORDER_MAIL_RECEIVED_SUBJECT', 'Your order %s'), $number);
+				$name = isset($this->recipient['name']) ? trim((string) $this->recipient['name']) : '';
+				$this->greetingText = ($name !== '')
+					? sprintf(KText::_('ORDER_MAIL_CONFIRMS_CONTRACT_NAMED', 'Hello %1$s, we have received your order %2$s of %3$s. This e-mail confirms the contract.'), $name, $number, $this->orderDate)
+					: sprintf(KText::_('ORDER_MAIL_CONFIRMS_CONTRACT', 'Hello, we have received your order %1$s of %2$s. This e-mail confirms the contract.'), $number, $this->orderDate);
+				$this->deliveryCostsText = ((string) CbSettings::getInstance()->get('checkout_delivery_costs') === 'extra')
+					? KText::_('CHECKOUT_DELIVERY_EXTRA', 'plus shipping')
+					: KText::_('CHECKOUT_DELIVERY_INCLUDED', 'Included');
 				if ($this->isPaid) {
-					$this->heading = KText::_('ORDER_MAIL_RECEIVED_PAID_HEADING', 'Thank you - we have received your order and your payment');
+					$this->heading = KText::_('ORDER_MAIL_RECEIVED_PAID_HEADING', 'Thank you for your order and your payment');
 					$next = KText::_('ORDER_MAIL_RECEIVED_PAID_NEXT', 'We are preparing your order now and let you know when it is on its way.');
 				}
 				else {
-					$this->heading = KText::_('ORDER_MAIL_RECEIVED_HEADING', 'Thank you - we have received your order');
+					$this->heading = KText::_('ORDER_MAIL_RECEIVED_HEADING', 'Thank you for your order');
 					$next = ($this->paymentDetails || $this->paymentNote === '')
-						? KText::_('ORDER_MAIL_RECEIVED_OPEN_NEXT', 'Your payment is still open. We start on your order as soon as it has arrived - the details are below.')
+						? KText::_('ORDER_MAIL_RECEIVED_OPEN_NEXT', 'Your payment is still open. We start on your order as soon as it has arrived – the details are below.')
 						: $this->paymentNote.' '.KText::_('ORDER_MAIL_RECEIVED_OPEN_NOTE_NEXT', 'We let you know when your order is on its way.');
 				}
 				break;
 
 			case ConfigboxCommerce2OrderMail::CUSTOMER_PAID:
 				$subject = sprintf(KText::_('ORDER_MAIL_PAID_SUBJECT', 'Payment received for your order %s'), $number);
-				$this->heading = KText::_('ORDER_MAIL_PAID_HEADING', 'Thank you - we have received your payment');
+				$this->heading = KText::_('ORDER_MAIL_PAID_HEADING', 'Thank you – we have received your payment');
 				$next = KText::_('ORDER_MAIL_PAID_NEXT', 'Your order is paid in full. We let you know when it is on its way.');
 				break;
 
@@ -362,6 +497,9 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 
 		$lines = array($this->heading);
 
+		if ($this->greetingText !== '') {
+			$lines[] = $this->greetingText;
+		}
 		if ($this->contextText !== '') {
 			$lines[] = $this->contextText;
 		}
@@ -379,6 +517,21 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 			$lines[] = $this->buttonLabel.': '.$this->buttonUrl;
 		}
 
+		if ($this->showLegal) {
+			$lines[] = '';
+			foreach ($this->sellerFacts as $label => $value) {
+				$lines[] = $label.': '.$value;
+			}
+			if ($this->madeToSpecTitles) {
+				$lines[] = KText::_('MADE_TO_SPEC_CHECKOUT_NOTICE', 'These products are made to your specification. The right of withdrawal doesn\'t apply to them:').' '.implode(', ', $this->madeToSpecTitles);
+			}
+			$lines[] = '';
+			$lines[] = $this->legalHeading.': '.$this->legalAttachedNote;
+			if ($this->legalFileNames) {
+				$lines[] = implode(', ', $this->legalFileNames);
+			}
+		}
+
 		return implode("\n", $lines);
 	}
 
@@ -389,6 +542,45 @@ class ConfigboxViewCommerce2Ordermail extends KenedoView {
 	public function getLineTitle($line) {
 		$snap = json_decode((string) $line->product_snapshot, true);
 		return (is_array($snap) && !empty($snap['title'])) ? (string) $snap['title'] : ('#'.(int) $line->id);
+	}
+
+	/**
+	 * @param object $line
+	 * @return string "Ships in N days" as the checkout said it (frozen with the line), '' where the product named no time
+	 */
+	public function getLineDispatchText($line) {
+		$snap = json_decode((string) $line->product_snapshot, true);
+		$days = (is_array($snap) && isset($snap['dispatch_time'])) ? (int) $snap['dispatch_time'] : 0;
+		return ($days > 0) ? sprintf(KText::_('PRICEBAR_DISPATCH_DAYS', 'Ships in %s days'), $days) : '';
+	}
+
+	/**
+	 * @param object $line
+	 * @return string The line's configuration code; '' for none, and in a customer's mail while the setting
+	 *                `show_configuration_code` is off
+	 */
+	public function getLineCode($line) {
+		if (!ConfigboxCommerce2OrderMail::isStoreKind($this->kind) && CbSettings::getInstance()->get('show_configuration_code') != '1') {
+			return '';
+		}
+		return isset($line->configuration_code) ? (string) $line->configuration_code : '';
+	}
+
+	/**
+	 * All codes of the order in one text, for the store's short mail: the codes alone, or with the products' names when
+	 * there are several lines.
+	 *
+	 * @return string '' for none
+	 */
+	public function getCodesText() {
+		$codes = array();
+		foreach ($this->lines as $line) {
+			$code = $this->getLineCode($line);
+			if ($code !== '') {
+				$codes[] = (count($this->lines) > 1) ? $this->getLineTitle($line).': '.$code : $code;
+			}
+		}
+		return implode(', ', $codes);
 	}
 
 	/**

@@ -238,6 +238,7 @@
             "default": "open",
             "description": "Status — The workflow (3.8.290): open, in_progress, ready_for_review, completed, dismissed. Writing it runs the workflow like the back office does: who may set which status is checked against the token's user (assignee, supervisor, audience recipients), dismissing needs a `status_note`, the history gets a row, the people concerned are e-mailed and the webhook recommendation.status_changed fires. Before 3.8.290: done (now completed), sent and regressed (now open).",
             "enum": [
+                "",
                 "completed",
                 "dismissed",
                 "in_progress",

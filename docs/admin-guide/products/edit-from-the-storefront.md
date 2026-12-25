@@ -19,7 +19,7 @@ form.
   the CBX back office).
 - Open the product on the storefront and start configuring it:
 
-  ![The Shirt Configurator on the storefront](img/storefront-editing.jpeg)
+  ![The Shirt Configurator on the storefront](img/storefront-editing.webp)
 
 ## Steps
 

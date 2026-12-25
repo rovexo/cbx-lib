@@ -68,6 +68,11 @@ $quoteId = (int) $this->quote->id;
 			<a class="cb-link commerce2-back-link button-commerce2-quote-back-top" href="<?php echo hsc($this->urlBack);?>"><?php echo ConfigboxStorefrontIconHelper::get('chevron-left');?><?php echo hsc($this->labelBack);?></a>
 			<div class="commerce2-quote-head">
 				<h1 class="page-title commerce2-quote-title"><?php echo hsc($this->getPageTitle());?> <?php echo hsc($this->quote->quote_number);?></h1>
+				<?php // "Quote for a company" / "Quote for a private person · prices include VAT" (ConfigboxBuyerType) - kept when it is accepted ?>
+				<?php $buyerTypeLine = ConfigboxBuyerType::getQuoteLine($this->quote); ?>
+				<?php if ($buyerTypeLine !== '') { ?>
+					<p class="cb-hint commerce2-quote-buyer-type" data-cb-buyer-type-quote="<?php echo hsc($this->quote->buyer_type);?>"><?php echo hsc($buyerTypeLine);?></p>
+				<?php } ?>
 				<?php if ($this->isPartnerQuote || $this->revision > 1) { ?>
 					<div class="commerce2-quote-badges">
 						<?php if ($this->isPartnerQuote) { ?>
@@ -226,16 +231,16 @@ $quoteId = (int) $this->quote->id;
 								<tr class="commerce2-line commerce2-quote-line">
 									<td class="col-item commerce2-line-item">
 										<strong class="commerce2-line-title"><?php echo hsc($title);?></strong>
+										<?php echo ConfigboxSelectionList::renderCode($line->configuration_code);?>
 										<?php if ($this->showPrices && $line->quantity > 1) { ?>
 											<div class="cb-hint commerce2-line-unit-price"><?php echo sprintf(KText::_('RECORD_PRICE_EACH', '%s each'), cbdocprice(Commerce2QuoteService::effectiveUnitNet($line), $this->quote));?></div>
 										<?php } ?>
-										<?php // The selections, with the configuration code at the end of their list ?>
 										<?php echo $this->getLineSelectionsHtml($line);?>
 									</td>
 									<td class="col-qty commerce2-line-qty" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_QTY'));?>"><?php echo ConfigboxCurrencyHelper::getFormattedInteger($line->quantity);?></td>
 									<?php if ($this->showPrices) { ?>
 										<td class="col-num commerce2-line-net" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_NET'));?>"><?php echo cbdocprice($line->line_total_net, $this->quote);?></td>
-										<td class="col-num commerce2-tax-rate" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate'));?>"><?php echo ($line->tax_rate !== null) ? cbtaxrate(round((float) $line->tax_rate, 2)) : '';?></td>
+										<td class="col-num commerce2-tax-rate" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX_RATE', 'Tax rate'));?>"><?php echo ($line->tax_rate !== null) ? cbtaxrate(round((float) $line->tax_rate, 4)) : '';?></td>
 										<td class="col-num commerce2-line-tax" data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_LINE_TAX'));?>"><?php echo cbdocprice($line->tax_amount, $this->quote);?></td>
 									<?php } ?>
 								</tr>
@@ -266,7 +271,7 @@ $quoteId = (int) $this->quote->id;
 								<?php foreach ($this->taxesByRate as $tax) { ?>
 									<tr class="commerce2-quote-totals commerce2-quote-tax-rate">
 										<td colspan="3" class="commerce2-total-spacer"></td>
-										<th scope="row" class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></th>
+										<th scope="row" class="commerce2-total-label"><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate'], isset($tax['name']) ? $tax['name'] : ''));?></th>
 										<td class="col-num commerce2-total-value commerce2-total-tax"><?php echo cbdocprice($tax['amount'], $this->quote);?></td>
 									</tr>
 								<?php } ?>

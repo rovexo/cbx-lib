@@ -56,14 +56,14 @@ Magento's own flyout menu (since 2026-12-12); the skin is being brought to the J
 screens and behaviour are the same on all three.
 
 **Visuals:**
-- [The dashboard inside the Joomla admin](../../admin-guide/getting-started/img/dashboard.jpeg) — dark version too
-- [The CBX menu and product tree in Joomla's sidebar](../../admin-guide/getting-started/img/joomla-sidebar-cbx.jpeg) — dark version too
-- [A list with its filters opened](../../admin-guide/getting-started/img/list-filters.jpeg) — dark version too
-- [A form with collapsible groups](img/admin-form-groups.jpeg) — dark version too
-- [The rule editor](img/admin-rule-editor.jpeg) — dark version too
-- [The Commerce panel on the dashboard](../../admin-guide/getting-started/img/dashboard-commerce.jpeg)
-- [The setup assistant: what will the store use?](../../admin-guide/getting-started/img/setup-assistant-features.jpeg) — dark version too
-- [A setup assistant step: who prices quotes](../../admin-guide/getting-started/img/setup-assistant-fields-quotes.jpeg) — dark version too
+- [The dashboard inside the Joomla admin](../../admin-guide/getting-started/img/dashboard.webp) — dark version too
+- [The CBX menu and product tree in Joomla's sidebar](../../admin-guide/getting-started/img/joomla-sidebar-cbx.webp) — dark version too
+- [A list with its filters opened](../../admin-guide/getting-started/img/list-filters.webp) — dark version too
+- [A form with collapsible groups](img/admin-form-groups.webp) — dark version too
+- [The rule editor](img/admin-rule-editor.webp) — dark version too
+- [The Commerce panel on the dashboard](../../admin-guide/getting-started/img/dashboard-commerce.webp)
+- [The setup assistant: what will the store use?](../../admin-guide/getting-started/img/setup-assistant-features.webp) — dark version too
+- [A setup assistant step: how quotes get their prices](../../admin-guide/getting-started/img/setup-assistant-fields-quotes.webp) — dark version too
 
 ---
 
@@ -77,7 +77,7 @@ have left it when they open CBX.
 **Who it is for.** The people who work in the back office every day — and agencies who hand a store
 over to a client and do not want to explain a second user interface.
 
-![The CBX dashboard inside the Joomla admin, in Joomla's own look](../../admin-guide/getting-started/img/dashboard.jpeg)
+![The CBX dashboard inside the Joomla admin, in Joomla's own look](../../admin-guide/getting-started/img/dashboard.webp)
 
 **Where it stands, per host — stated plainly:**
 
@@ -105,7 +105,7 @@ On Joomla, the CBX menu — the **product tree** included — sits in Joomla's o
 **Components › CBX**, instead of in a column of its own beside the content. The sidebar is wider on
 CBX screens so the tree has room, the current screen is highlighted, and its group opens by itself.
 
-![The CBX menu with the product tree inside Joomla's admin sidebar](../../admin-guide/getting-started/img/joomla-sidebar-cbx.jpeg)
+![The CBX menu with the product tree inside Joomla's admin sidebar](../../admin-guide/getting-started/img/joomla-sidebar-cbx.webp)
 
 A switch brings the column back: the option **ConfigBox menu in the admin sidebar** of the plugin
 **System - ConfigBox**. On Magento the menu sits in Magento's own flyout; on WordPress in the
@@ -137,7 +137,7 @@ Every list screen in the back office got the same set of improvements:
   group**, **Add to website group** or **Remove from website group**; the list says how many changed
   and why any were skipped. → [Bulk group assignment, technically](../../technical/com_configbox_bulk_group_assignment.md)
 
-![A list with its filters opened from the Filters button](../../admin-guide/getting-started/img/list-filters.jpeg)
+![A list with its filters opened from the Filters button](../../admin-guide/getting-started/img/list-filters.webp)
 
 - [A tour of the admin screens](../../admin-guide/getting-started/the-admin-screens.md)
 
@@ -147,7 +147,7 @@ Every field in every form sits in a named, collapsible group, so a long form —
 the settings — reads as a handful of headings rather than a wall of fields. On the Commerce screens,
 a quote or an order is grouped as **The quote** / **The order**, **Addresses** and **Amounts**.
 
-![A form with its fields in collapsible groups](img/admin-form-groups.jpeg)
+![A form with its fields in collapsible groups](img/admin-form-groups.webp)
 
 Everything that folds shows that it does before the click: a chevron at the start of the heading that
 turns when it opens, and where a panel holds settings, **Show settings** / **Hide settings**. The
@@ -172,6 +172,15 @@ partners*.
 - [Admin Guide: tour the Settings sections](../../admin-guide/settings/tour-the-settings-sections.md)
 - [The Settings screen, technically](../../technical/com_configbox_settings_screen.md)
 
+### Where a visitor is
+
+- **Five geolocation services to choose from**: MaxMind's database file on the server, MaxMind's web service, IPinfo,
+  IP2Location.io or Cloudflare. Only the chosen one's settings show, and **Try it** checks them before saving.
+- **MaxMind's file by upload or download** from the Settings, with its date and a warning when it is out of date. No more FTP.
+- The checkout starts with the visitor's country and state. A developer can
+  [add another service](../../customization/com_configbox_geolocation_providers.md).
+  → [Locate visitors by IP address](../../admin-guide/settings/locate-visitors-by-ip-address.md)
+
 ## Times in the reader's own time zone
 
 Every date and time is stored in UTC and shown in the zone of whoever reads it: a customer's own
@@ -194,7 +203,7 @@ were reworked:
 - **A dropped term stays where it was dropped**, an emptied canvas shows its hint again, and a
   question that has nothing to offer the formula says so.
 
-![The rule editor: a condition built from a question, an operator and an answer](img/admin-rule-editor.jpeg)
+![The rule editor: a condition built from a question, an operator and an answer](img/admin-rule-editor.webp)
 
 - [Build a rule](../../admin-guide/rules/build-a-rule.md) ·
   [build a calculation](../../admin-guide/pricing/build-a-calculation.md)
@@ -217,7 +226,7 @@ the **account requests** that wait for a decision.
   and through sales partners, against the period before); and the latest quotes and orders. A
   regional sales manager gets the same panel on **My sales partners**, narrowed to their partners.
 
-![The Commerce panel on the dashboard](../../admin-guide/getting-started/img/dashboard-commerce.jpeg)
+![The Commerce panel on the dashboard](../../admin-guide/getting-started/img/dashboard-commerce.webp)
 
 - [Admin Guide: read the dashboard](../../admin-guide/getting-started/check-the-dashboard.md) ·
   [set up the store: the checklist](../../admin-guide/getting-started/set-up-the-store-the-checklist.md)
@@ -299,16 +308,15 @@ misbehaves. Payment methods, shipping and countries are set up once, so they are
   [set up payment methods](../../admin-guide/commerce/set-up-payment-methods.md) ·
   [choose a provider](../../admin-guide/commerce/payment-providers.md)
 
-### The assistant's journal and its reports
+### The assistant's conversations and its reports
 
-If the store runs the [AI assistant](ai-assistant.md), the admin gets the record of it: every
-conversation with its turns, the model's stated reasons, every selection it attempted and every one the
-guards refused — plus a wishlist of what visitors asked for and the assistant could not do, and an
-insights report over the whole corpus. Each of the journal's signal filters has an info icon saying
-what it counts, and every filter, search and page link updates the list in place, with Back and
-Forward restoring it.
+If the store runs the [AI assistant](ai-assistant.md), the admin reads what visitors asked it: one row per
+conversation with how far the visitor got – asked, configured, in the cart, on to checkout or quote – and what
+went wrong. The page of a conversation tells what the visitor chose, what the assistant chose, what was not possible and
+why, and links the quote and the order that came out of it. Every filter updates the list in place, with Back and
+Forward restoring it. What the conversations teach becomes recommendations.
 
-- [Read the conversation journal](../../admin-guide/ai-assistant/read-the-conversation-journal.md)
+- [Read the conversations](../../admin-guide/ai-assistant/read-the-conversation-journal.md)
 - [Work the wishlist](../../admin-guide/ai-assistant/work-the-wishlist.md) ·
   [work on recommendations](../../admin-guide/ai-assistant/send-recommendations-to-your-team.md) ·
   [decide who acts on them](../../admin-guide/ai-assistant/decide-who-acts-on-recommendations.md)
@@ -342,14 +350,22 @@ Products referenced by past orders should be retired rather than deleted, and th
 
 ## Setup, health and the recurring jobs
 
-- [Set up the store](../../admin-guide/getting-started/run-the-setup-wizard.md) — two parts. The
-  **first steps** run once, the first time CBX is opened: licence key, languages, tax basis, store
-  information, currencies. Then the **setup assistant** asks **what the store will use** — an online
-  shop, quotes for business customers, sales partners, company accounts, the AI assistant,
-  customers' AI agents, purchasing systems — and goes only through the steps those need, each showing
-  live whether it is *Done* or *Needs you*. Where a step needs a person (who decides requests, who
-  prices quotes) it asks **You**, **Somebody else**, **Keep as it is** or **Decide later**. It can be
-  run again from the dashboard's **Store setup** card; unticking a feature switches nothing off.
+- [Set up the store](../../admin-guide/getting-started/run-the-setup-wizard.md) — one **setup
+  assistant** in six phases (from CBX 4.1.0; 4.0.x has the earlier one in two parts): **Your store**,
+  **Legal and tax**, **Selling**, **Customers and partners**, **AI** and **Go live**. It opens by itself
+  the first time CBX is opened, starting with an optional AI helper that explains each step and drafts
+  a first version of the legal texts. *What will you use?* — an online shop, quotes for business
+  customers, sales partners, company accounts, the AI assistant, customers' AI agents, purchasing
+  systems, a bill of materials — decides which steps follow, and *Your country and the law* which legal
+  and tax steps. The steps of *Your store* are required, *Payment and shipping* when the store sells
+  online, and the store is ready to sell once the legal texts its checkout shows are written; everything
+  else can be **set up later**. Each step says in one line what it is for, works on its own page
+  (other screens open in a panel beside it) and shows live whether it is *Done* or what is missing.
+  Where a step needs a person (who decides requests, who prices quotes) it asks **You**, **Somebody
+  else**, **Keep as it is** or **Decide later**. After an update the welcome lists the steps that are
+  new. It opens again from the menu or the dashboard's **Store setup** card; unticking a feature
+  switches nothing off. Step by step:
+  [the setup assistant, step by step](../../admin-guide/getting-started/setup-assistant-step-by-step.md).
   → [The setup assistant, technically](../../technical/com_configbox_setup_assistant.md)
 - [Fill a demo store](../../admin-guide/getting-started/fill-a-demo-store.md) — the Fjordholm sample
   store: a workshop range, sales partners in every region with their managers, customers in several

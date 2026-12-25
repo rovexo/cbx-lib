@@ -41,6 +41,12 @@
             "x-configbox-logical-type": "datetime",
             "x-configbox-property-type": "datetime"
         },
+        "buyer_reference": {
+            "description": "Buyer reference — EN 16931 BT-10: the reference the company wants on its e-invoices; for German public-sector buyers the Leitweg-ID that XRechnung requires. An order can carry its own.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "change_requested": {
             "default": 0,
             "description": "Change requested — Read-only. 1 while the sales partner has asked to change its company details and the store has not decided yet; the request itself is decided in the company form (saving applies it) or declined.",

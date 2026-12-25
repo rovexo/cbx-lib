@@ -6,6 +6,12 @@ defined('CB_VALID_ENTRY') or die();
  * @var $this ConfigboxViewQuestion_Checkbox
  */
 $answerPresentation = reset($this->answers);
+
+// Its answer is not made yet, or not published: there is nothing to tick
+if (!$answerPresentation) {
+	return;
+}
+
 $answer = $answerPresentation->answer;
 $this->currentAnswer = $answerPresentation;
 ?>

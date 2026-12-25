@@ -44,7 +44,7 @@ PunchOut account, the purchase orders received and the documents sent.
 
 Open an account's fold:
 
-![A PunchOut account's settings](./img/punchout-account.jpeg)
+![A PunchOut account's settings](./img/punchout-account.webp)
 
 | Setting | What it does |
 |---|---|
@@ -84,7 +84,7 @@ order while it is not shipped yet. The same purchase order sent twice never make
 | Set it to **shipped** - enter the **carrier** and the **tracking number** on the order first | a ship notice with them |
 | The order is paid (by the payment provider, or you mark it paid) | an invoice with the order's lines and totals |
 
-![The documents sent to purchasing systems](./img/punchout-documents.jpeg)
+![The documents sent to purchasing systems](./img/punchout-documents.webp)
 
 A document the purchasing system does not take is tried again: after 1 minute, 5 minutes,
 30 minutes, 2 hours, 6 hours and a day. A refusal is not tried again by itself - read the **Last
@@ -103,13 +103,13 @@ For a customer who does not set PunchOut up in your shop's account area, make th
    (cXML). Agree on it with the customer.
 5. **Name** - for your own list; empty means the identity. Press **Set up the account**.
 
-![New PunchOut account](./img/punchout-new-account.jpeg)
+![New PunchOut account](./img/punchout-new-account.webp)
 
 The shop makes the **secret** and shows it **once**, with a **Copy** button and everything to give the
 customer. Copy it now - the shop keeps no readable copy, and after you leave the page nobody can show it
 again.
 
-![The secret, shown once, with what to give the customer](./img/punchout-secret-once.jpeg)
+![The secret, shown once, with what to give the customer](./img/punchout-secret-once.webp)
 
 Give the customer:
 

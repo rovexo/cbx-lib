@@ -107,9 +107,9 @@
             "default": "1",
             "description": "Interval matching — How a value falling between two rows is resolved - to the row above or below. Only applies to interval axes.",
             "enum": [
-                0,
-                1,
-                2,
+                "0",
+                "1",
+                "2",
                 null
             ],
             "type": [

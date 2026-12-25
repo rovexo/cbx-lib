@@ -110,10 +110,10 @@ class ConfigboxControllerCommerce2Addresses extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVED'), 'notice');
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED').' '.implode(' ', $e->getMessages()));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED').' '.implode(' ', $e->getMessages()), 'error');
 		}
 		catch (KenedoSystemException $e) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ADDRESS_SAVE_FAILED'), 'error');
 		}
 
 		$cartId = KRequest::getInt('cart_id');

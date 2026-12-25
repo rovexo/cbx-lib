@@ -2,8 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * ConfigboxRecommendationVendorSend - sends ONE recommendation to the software vendor, now, because a
- * person read it and pressed "Send to the software vendor" (3.8.290).
+ * ConfigboxRecommendationVendorSend - sends one recommendation (sendOne()) or several chosen ones (sendMany())
+ * to the software vendor, now, because a person pressed "Send to the software vendor" (3.8.290).
  *
  * While the automatic relay (`ai_vendor_relay`) is off, the vendor's recommendations wait in the list
  * for the supervisor or the account named to review them (ConfigboxRecommendationWorkflow). They edit
@@ -73,6 +73,129 @@ class ConfigboxRecommendationVendorSend extends ConfigboxChatVendorRelayHelper {
 
 		return array('ok' => false, 'hubId' => null, 'status' => 'failed',
 			'message' => sprintf(KText::_('RECOMMENDATION_VENDOR_FAILED', 'It could not be sent - try again later. %s'), (string) $outcome['error']));
+	}
+
+	/**
+	 * Sends several in as few requests as they fit in (the relay's own batches: up to MAX_PER_BATCH of them and
+	 * MAX_BATCH_BYTES each), so 60 of them are one request. The hub takes 30 requests a minute from a store: a
+	 * run stops at MAX_REQUESTS_PER_RUN, and when the hub asks to wait, nothing is sent until then.
+	 *
+	 * @param int[] $ids
+	 * @return array{sent: array<int, int|null>, failed: array<int, string>} sent: id => the hub's number;
+	 *                                                                      failed: id => why
+	 */
+	public static function sendMany(array $ids) {
+
+		$ids = array_values(array_unique(array_map('intval', $ids)));
+		$result = array('sent' => array(), 'failed' => array());
+
+		$config = ConfigboxChatAdvisorHelper::getConfigRow();
+		$base = isset($config->ai_vendor_relay_url) ? trim((string) $config->ai_vendor_relay_url) : '';
+
+		$problem = ($base === '')
+			? KText::_('RECOMMENDATION_VENDOR_NO_URL', 'No address to send to is set - see Settings › AI assistant › Vendor recommendations.')
+			: (string) self::checkUrl($base);
+
+		$waitUntil = (string) ConfigboxSystemVars::getVar('vendor_relay_retry_after');
+
+		if ($problem === '' && $waitUntil > gmdate('Y-m-d H:i:s')) {
+			$problem = self::getWaitText($waitUntil);
+		}
+
+		if ($problem !== '') {
+			$result['failed'] = array_fill_keys($ids, $problem);
+			return $result;
+		}
+
+		self::adoptIdentity();
+
+		$rows = array();
+		foreach ($ids as $id) {
+			$row = self::loadRow($id);
+			if ($row) {
+				$rows[] = $row;
+			}
+			else {
+				$result['failed'][$id] = KText::_('RECOMMENDATION_NOT_FOUND', 'This recommendation does not exist.');
+			}
+		}
+
+		$includeVerbatim = self::sendsVerbatim();
+		$install = self::getInstallEnvelopePart();
+		$url = rtrim($base, '/').'/v1/recommendations';
+		$requests = 0;
+		$stopped = '';
+
+		foreach (self::cutBatches($rows, $includeVerbatim, $install) as $batch) {
+
+			$batchIds = array_map(function($row) { return (int) $row->id; }, $batch['rows']);
+
+			if ($stopped === '' && $requests >= self::MAX_REQUESTS_PER_RUN) {
+				$stopped = KText::_('RECOMMENDATION_VENDOR_NOT_TRIED', 'Not sent yet. Try again in a minute.');
+			}
+
+			if ($stopped !== '') {
+				$result['failed'] += array_fill_keys($batchIds, $stopped);
+				continue;
+			}
+
+			$outcome = self::sendBatch($url, $install, $batch, $includeVerbatim);
+			$requests += $outcome['requests'];
+
+			if ($outcome['error'] !== null) {
+
+				$stopped = sprintf(KText::_('RECOMMENDATION_VENDOR_FAILED', 'It could not be sent - try again later. %s'), $outcome['error']);
+
+				// The hub is busy: whoever tries next, here or the automatic relay, waits as it asked.
+				if ($outcome['retryAfter'] !== null && preg_match('/^HTTP (429|503)/', $outcome['error'])) {
+					$waitUntil = gmdate('Y-m-d H:i:s', time() + $outcome['retryAfter']);
+					ConfigboxSystemVars::setVar('vendor_relay_retry_after', $waitUntil);
+					$stopped = self::getWaitText($waitUntil);
+				}
+			}
+
+			$logs = self::loadLogs($batchIds);
+
+			foreach ($batchIds as $id) {
+				$log = isset($logs[$id]) ? $logs[$id] : null;
+				if ($log && $log->status === 'sent') {
+					$result['sent'][$id] = ($log->hub_id !== null) ? (int) $log->hub_id : null;
+				}
+				elseif ($log && $log->status === 'rejected') {
+					$result['failed'][$id] = sprintf(KText::_('RECOMMENDATION_VENDOR_REJECTED', 'The software vendor did not take it: %s'), (string) $log->last_error);
+				}
+				else {
+					$result['failed'][$id] = ($stopped !== '') ? $stopped : sprintf(KText::_('RECOMMENDATION_VENDOR_FAILED', 'It could not be sent - try again later. %s'), $log ? (string) $log->last_error : '');
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param string $until UTC
+	 * @return string
+	 */
+	protected static function getWaitText($until) {
+		return sprintf(KText::_('RECOMMENDATION_VENDOR_WAIT', 'The software vendor asked to wait. Try again after %s.'), KenedoTimeHelper::getFormatted($until, 'H:i'));
+	}
+
+	/**
+	 * @param int[] $ids
+	 * @return array<int, object> What the relay's log says about each
+	 */
+	protected static function loadLogs(array $ids) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `recommendation_id`, `status`, `last_error`, `hub_id` FROM `#__configbox_chat_recommendation_relays` WHERE `recommendation_id` IN (?)", array($ids));
+
+		$logs = array();
+		foreach ((array) $db->loadObjectList() as $log) {
+			$logs[(int) $log->recommendation_id] = $log;
+		}
+
+		return $logs;
 	}
 
 	/**

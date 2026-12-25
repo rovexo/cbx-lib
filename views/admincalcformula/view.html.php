@@ -95,6 +95,19 @@ class ConfigboxViewAdmincalcformula extends KenedoView {
         return $urls;
     }
 
+	/**
+	 * Prepares and renders the editor seeing every record as published: the editor builds a formula for a product
+	 * that may not be published yet, or that refers to an unpublished page, question or answer, and has to name
+	 * and offer those like any other (the storefront's reading path would leave them out).
+	 *
+	 * @see ConfigboxDraftVisibility::runShowingEverything()
+	 */
+	function display() {
+		ConfigboxDraftVisibility::runShowingEverything(function() {
+			parent::display();
+		});
+	}
+
     function prepareTemplateVars() {
 
 		// Get the id of the requested calculation

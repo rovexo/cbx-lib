@@ -46,6 +46,7 @@ flowchart LR
 | Languages | **Magento** (store views) | CBX derives its language list from the locales of your Magento store views; translatable CBX content gets one tab per store-view language. |
 | Shipping & payment methods | **Magento** | CBX's shipping/payment screens are hidden. |
 | Discounts & promotions | **Magento** (cart rules) | CBX pricing produces the item price; Magento cart price rules apply on top. |
+| Product details | **Magento** | The product page is Magento's, with Magento's own description and detail tabs; the configurator sits in it. CBX's **detail panes** are not shown on Magento, whatever the product's display settings say. |
 
 ## 2. Installing and updating
 

@@ -47,8 +47,8 @@ anyone who needs the "why", not yet the "how". For the how: the [Admin Guide](..
 **→ [The product configurator, in full](product-configurator.md)**
 
 Customers compose products step by step — pages, questions, answers — with a **live price** at every
-click, conditional show/hide logic, quantity and text inputs, image uploads, and optional **2D/3D
-visualization** (2D layered images). Configurations are first-class objects:
+click, conditional show/hide logic, quantity and text inputs, image uploads, and an optional **live
+picture** of the product, built from layered images. Configurations are first-class objects:
 they can be saved, re-edited from the cart, and they freeze into the order exactly as configured.
 
 - [Building a product: Product → Pages → Questions → Answers](../functional/com_configbox_configurator_building.md)
@@ -218,7 +218,7 @@ layer — one child article per area, same linking rule.
 | [The MCP server](latest/mcp-server.md) | Typed tools that let an AI assistant read, author and operate a store |
 | [The agentic storefront](latest/agentic-storefront.md) | Customers shop through their own AI assistant, with their prices and OAuth 2.1 consent |
 | [Agentic procurement](latest/agentic-procurement.md) | Assistants and machine clients that request quotes and order within a mandate; purchasing systems via PunchOut and purchase orders - four end to end, two for the cart |
-| [The AI assistant](latest/ai-assistant.md) | The configurator chat advisor and the product finder |
+| [The AI assistant](latest/ai-assistant.md) | The configurator chat advisor, up to the checkout and the quote request, and the product finder |
 | [Payments & commerce](latest/payments-and-commerce.md) | The payment ledger and state machine, fourteen providers, and the commerce module for quotes, orders and companies |
 | [Sales partners](latest/sales-partners.md) | The dealer channel: requests, approval, company records, commission and overage, automatic or manual quote pricing, prices in layers, partner area, managers, territories and the map |
 | [Companies (B2B accounts)](latest/b2b-companies.md) | Company records, members with roles, spending limits and approvals |
@@ -227,6 +227,7 @@ layer — one child article per area, same linking rule.
 | [Materials lists](latest/materials-lists.md) | A bill of materials resolved from the configuration and frozen onto every order |
 | [Webhooks](latest/webhooks.md) | Signed, retried JSON events to other systems |
 | [Prices & tax display](latest/prices-and-tax-display.md) | Net or gross by customer group, the tax rate next to every amount, EU VAT by the document's addresses, documents in the customer's currency, prices on request |
+| [Legal, tax & data protection (GDPR)](latest/legal-and-data-protection.md) | From CBX 4.1.0: GDPR tools (the customer's data download, export and anonymising on request, staff activity, cookie consent), the legal checkout and withdrawal, the EU One-Stop Shop, invoices and e-invoices, a country guide - not legal or tax advice |
 | [Accounts & sign-in](latest/accounts-and-sign-in.md) | A sign-in page and modal, a second sign-in step and passkeys, invitations, customer and partner areas, one signed-in state |
 | [Documents & branding](latest/documents-and-branding.md) | Logo and store details on every e-mail and A4 PDF, the configuration code on each line |
 | [Platform & extensibility](latest/platform-and-extensibility.md) | Generated types, prepared statements, exceptions, and what the customization layer can extend |
@@ -277,7 +278,7 @@ not verified*, *not available*, or a short note (for example "Magento owns the c
 **Status:** Only when part of the feature is not finished: what is shipped, what is in progress.
 
 **Visuals:**
-- [What the picture shows](relative/path/to/image.jpeg) — light version; say "dark version too"
+- [What the picture shows](relative/path/to/image.webp) — light version; say "dark version too"
   when a `-dark` twin exists.
 ```
 
@@ -304,7 +305,7 @@ platform availability, then links to the documentation. Latest-features pages al
 
 Pictures live with the documentation that owns them: `../admin-guide/<system>/img/` (and
 `latest/img/` for pictures only this track uses). Admin screenshots come in a light and a dark
-version (`name.jpeg` and `name-dark.jpeg`); the storefront has no dark mode. Link to them by relative
+version (`name.webp` and `name-dark.webp`, WebP like every documentation picture); the storefront has no dark mode. Link to them by relative
 path — never copy a picture into this track when the Admin Guide already has it.
 
 ---

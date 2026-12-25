@@ -26,7 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/product-detail-pane.json.
  *
- * @property string  $content                    Content — Rich text shown in the pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $content                    Content — Rich text shown in the pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $content_de_DE              derived; de-DE text of `content`
  * @property string  $content_en_US              derived; en-US text of `content`
  * @property string  $css_classes                CSS classes — Space-separated classes added to the pane's wrapper element. Presentation only. [varchar(255) NOT NULL]

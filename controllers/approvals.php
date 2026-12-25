@@ -54,6 +54,12 @@ class ConfigboxControllerApprovals extends KenedoController {
 			return;
 		}
 
+		// The form of a new company, for the dialog: the form itself, and what its territories field asks.
+		if (in_array(KRequest::getKeyword('act', ''), array('company_form', 'territory_regions', 'territory_overlaps'), true)) {
+			$this->answerCompanyForm(KRequest::getKeyword('act', ''));
+			return;
+		}
+
 		if (KRequest::getKeyword('act', '') === 'decide') {
 			if ($this->isPost()) {
 				$this->decide();
@@ -68,8 +74,54 @@ class ConfigboxControllerApprovals extends KenedoController {
 	}
 
 	/**
+	 * "A new company" for an account request: `act=company_form` answers with the whole company form, filled in
+	 * from the request (view companyrequestform); the other two answer the territories field in it, as the
+	 * back office's tasks companies.regions and companies.territoryOverlaps do. All only for somebody who may
+	 * decide the request `approval_type` / `approval_id` now.
+	 *
+	 * @param string $act
+	 */
+	protected function answerCompanyForm($act) {
+
+		$type = KRequest::getKeyword('approval_type', '');
+		$id = KRequest::getInt('approval_id');
+		$request = ConfigboxCompanyFromRequest::isCompanyRequestType($type) ? ConfigboxApprovals::getRow($type, $id) : null;
+
+		if (!$request || ConfigboxApprovals::getBlocker($type, $request) !== '') {
+			throw new Exception(KText::_('APPROVALS_NOT_YOURS', 'This approval is not yours to give.'), 403);
+		}
+
+		if ($act === 'territory_regions') {
+			$this->sendJsonResponse((object) ConfigboxCommerce2Territory::getRegions(KRequest::getString('country', '')));
+			return;
+		}
+
+		if ($act === 'territory_overlaps') {
+			$this->sendJsonResponse(ConfigboxCommerce2Territory::describeTerritories(0, KenedoPropertySalesterritories::cleanCodes(KRequest::getString('codes', ''))));
+			return;
+		}
+
+		$link = ConfigboxApprovals::getPageLink();
+		$named = '&approval_type='.$type.'&approval_id='.$id.'&output_mode=view_only';
+
+		$view = KenedoView::getView('ConfigboxViewCompanyrequestform');
+		$view->prepareFor($type, $request, KLink::getRoute($link, false), array(
+			'act'           => 'decide',
+			'approval_type' => $type,
+			'approval_id'   => $id,
+			'decision'      => 'approve',
+			'mode'          => 'new',
+		), array(
+			'regions'  => KLink::getRoute($link.'&act=territory_regions'.$named, false),
+			'overlaps' => KLink::getRoute($link.'&act=territory_overlaps'.$named, false),
+		));
+		$view->display();
+	}
+
+	/**
 	 * Approve or decline one approval: `approval_type`, `approval_id`, `decision` (approve | decline),
-	 * `decision_note`; for account requests `mode` (existing | new), `existing_partner_id`, `company_name`.
+	 * `decision_note`; for account requests which company (readMode(), readChosenCompanyId()), and with
+	 * `company_form=1` the new company's form.
 	 */
 	protected function decide() {
 
@@ -116,9 +168,10 @@ class ConfigboxControllerApprovals extends KenedoController {
 			}
 
 			$result = ConfigboxApprovals::decide($type, $id, ($decision === 'approve'), KRequest::getString('decision_note', ''), array(
-				'mode'                => KRequest::getKeyword('mode', 'existing'),
-				'existing_partner_id' => KRequest::getInt('existing_partner_id'),
-				'company_name'        => KRequest::getString('company_name', ''),
+				'mode'                => $this->readMode(),
+				'existing_partner_id' => $this->readChosenCompanyId(),
+				'company_name'        => KRequest::getString('company_name', $this->getRequestedCompanyName($type, $id)),
+				'company_data'        => $this->readCompanyForm($type, $id),
 				'reason'              => 'approvals_page',
 				'outcome'             => $outcome,
 			));
@@ -150,6 +203,44 @@ class ConfigboxControllerApprovals extends KenedoController {
 			KLog::log('Deciding approval '.$type.' '.$id.' on the Approvals page failed: '.$e->getMessage(), 'error');
 			$this->refuse(KText::_('APPROVALS_DECIDE_FAILED', 'That did not work. Please try again, or decide it in the back office.'));
 		}
+	}
+
+	/**
+	 * The page sends `company_choice` (match | new | other); `mode` (existing | new) with `existing_partner_id` says
+	 * the same for a client of its own.
+	 *
+	 * @return string existing | new
+	 */
+	protected function readMode() {
+		$choice = KRequest::getKeyword('company_choice', '');
+		return ($choice === '') ? KRequest::getKeyword('mode', 'existing') : (($choice === 'new') ? 'new' : 'existing');
+	}
+
+	/** @return int The store's company the person is approved for */
+	protected function readChosenCompanyId() {
+		return (KRequest::getKeyword('company_choice', '') === 'match') ? KRequest::getInt('match_partner_id') : KRequest::getInt('existing_partner_id');
+	}
+
+	/** @return string What the person called their company, '' where the request is not about an account */
+	protected function getRequestedCompanyName($type, $id) {
+		$request = ConfigboxCompanyFromRequest::isCompanyRequestType($type) ? ConfigboxApprovals::getRow($type, $id) : null;
+		return $request ? (string) $request->company_name : '';
+	}
+
+	/**
+	 * @param string $type
+	 * @param int    $id
+	 * @return object|null The company as its form was filled in; null when the form was not part of the request
+	 */
+	protected function readCompanyForm($type, $id) {
+
+		if (KRequest::getInt('company_form', 0) !== 1 || !ConfigboxCompanyFromRequest::isCompanyRequestType($type)) {
+			return null;
+		}
+
+		$request = ConfigboxApprovals::getRow($type, $id);
+
+		return $request ? ConfigboxCompanyFromRequest::readPosted($type, $request) : null;
 	}
 
 	/**
@@ -211,6 +302,12 @@ class ConfigboxControllerApprovals extends KenedoController {
 	 */
 	protected function done($message, $link = '') {
 
+		// Decided on its row (configbox/requestRows): the row says it, the page stays.
+		if (KRequest::getInt('ajax', 0) === 1) {
+			$this->sendJsonResponse(ConfigboxXhrFormHelper::getDecidedAnswer($message));
+			return;
+		}
+
 		$link = ($link !== '') ? $link : ConfigboxApprovals::getPageLink();
 
 		if (ConfigboxXhrFormHelper::isXhr()) {
@@ -234,7 +331,7 @@ class ConfigboxControllerApprovals extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectToPage();
 	}
 

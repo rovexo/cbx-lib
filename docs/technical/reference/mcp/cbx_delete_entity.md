@@ -15,7 +15,7 @@ Delete one record by id. Refused, with an explanation, if other records still re
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | Which entity to act on. Only the entities this connection may delete are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `customer-group`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `shipper`, `shipping-method`, `state`, `tax-class`, `webhook`, `zone` |
+| `entity` | string | yes | Which entity to act on. Only the entities this connection may delete are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `customer-group`, `eu-vat-rate`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `shipper`, `shipping-method`, `state`, `tax-class`, `tax-exemption`, `webhook`, `zone` |
 | `id` | integer | yes | The record to delete. | at least 1 |
 
 ## Output

@@ -1,8 +1,8 @@
 /**
  * @module configbox/adminChatConversation
  *
- * The conversation detail's interactive parts: the lessons-learned analysis; and the journal
- * list's: clickable rows, the filters that load the list in place, and the button that runs the
+ * One conversation's interactive part: reading it once more for what it taught us; and the list's:
+ * the filters that load it in place, "What happened", days of one's own, and the button that runs the
  * scheduled analysis once.
  *
  * The analysis is a live model call that takes seconds. It used to be a plain form POST, which
@@ -14,7 +14,7 @@
  *
  * The plain POST is still what the form does without JavaScript; this only intercepts it.
  */
-define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, server, periodPicker) {
+define(['cbj', 'configbox/server'], function(cbj, server) {
 
 	"use strict";
 
@@ -25,55 +25,78 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 
 		initConversationOnce: function() {
 			cbj(document).on('submit', '[data-cadv-analyze-form]', module.onAnalyzeSubmit);
-			// The staleness banner's button is the same action as the header's, said where the
-			// reader learns the review is out of date.
-			cbj(document).on('click', '[data-cadv-analyze-again]', module.onAnalyzeAgain);
 		},
 
+		/** Whether "What happened" is open, and on a phone all filters: they stay so while the list changes behind them. */
+		signalsOpen: false,
+		filtersOpen: false,
+
 		/**
-		 * The journal LIST: the whole row opens the conversation, not just the small reference
-		 * link (a real manager clicked the row, got nothing, and read it as broken). Clicks on
-		 * real links inside the row keep their own behavior.
-		 *
-		 * EVERY FILTER APPLIES IN PLACE. The filter row is still a plain GET form and every page,
-		 * source and clear control a plain link - that is what works without JavaScript and what makes
-		 * a filtered journal an address one can send. Here they are intercepted: the same address is
+		 * The LIST. EVERY FILTER APPLIES IN PLACE. The filters are still a plain GET form and every tab,
+		 * figure, chip and "Show more" a plain link - that is what works without JavaScript and what makes
+		 * a filtered list an address one can send. Here they are intercepted: the same address is
 		 * requested as an XHR, the server renders the view from its own template, and the view is
 		 * swapped (loadJournal). Nothing about the list is rendered in JS.
 		 *
-		 * Bound to the document, so they hold for every copy of the view that is swapped in; what
-		 * has to be bound to the elements themselves is in initJournalList().
+		 * Bound to the document, so it holds for every copy of the view that is swapped in.
 		 */
 		initJournalListOnce: function() {
-			cbj(document).on('click', 'tr[data-cadv-open]', function(event) {
-				if (cbj(event.target).closest('a').length) {
-					return;
-				}
-				window.location.href = cbj(this).attr('data-cadv-open');
-			});
 
-			// A signal or the product applies as it is chosen. The pill shows its new state at once -
-			// the request may take a moment, and a pill that stays as it was reads as a missed click.
-			cbj(document).on('change', '.view-adminchatconversations .cadv-journal-filters [data-cadv-autosubmit]', function() {
-				if (this.type === 'checkbox') {
-					cbj(this).closest('.cadv-filter-pill').toggleClass('cadv-filter-pill-active', this.checked);
-				}
+			const inView = (selector) => selector.split(', ').map((part) => '.view-adminchatconversations ' + part).join(', ');
+
+			// A tick, the product or the customer applies as it is chosen.
+			cbj(document).on('change', inView('.cadv-journal-filters [data-cadv-autosubmit]'), function() {
 				module.loadJournalForm(this.form, this);
 			});
 
-			// The search: its button, or Enter in the box.
-			cbj(document).on('submit', '.view-adminchatconversations .cadv-journal-filters', function(event) {
+			// The period too - except for days of one's own, which are chosen first.
+			cbj(document).on('change', inView('[data-cbc-period]'), function() {
+				const range = this.form.querySelector('[data-cbc-range]');
+				if (this.value === 'custom') {
+					range.hidden = false;
+					range.querySelector('[data-cbc-from]').focus();
+					return;
+				}
+				range.hidden = true;
+				this.form.elements.filter_period.value = this.value;
+				module.loadJournalForm(this.form, this);
+			});
+
+			cbj(document).on('click', inView('[data-cbc-range-apply]'), function() {
+				module.applyRange(this.form, this);
+			});
+
+			// The search: Enter in the box, or its own little cross.
+			cbj(document).on('submit', inView('.cadv-journal-filters'), function(event) {
 				event.preventDefault();
+				const range = this.querySelector('[data-cbc-range]');
+				if (range.contains(document.activeElement)) {
+					module.applyRange(this, document.activeElement);
+					return;
+				}
 				module.loadJournalForm(this, document.activeElement);
 			});
-
-			cbj(document).on('change', '.view-adminchatconversations [data-cadv-limit]', function() {
-				module.loadJournal(cbj(this).attr('data-url').replace('__LIMIT__', encodeURIComponent(this.value)), {trigger: this});
+			cbj(document).on('search', inView('.cadv-search'), function() {
+				if (this.value === '' && this.defaultValue !== '') {
+					module.loadJournalForm(this.form, this);
+				}
 			});
 
-			// Humans / Agents / Both, Clear all filters, and the page links. A click meant for a new
-			// tab or window stays the browser's.
-			cbj(document).on('click', '.view-adminchatconversations [data-cb-source], .view-adminchatconversations .cadv-filters-clear, .view-adminchatconversations .cb-pagination-pages a.page-link', function(event) {
+			cbj(document).on('click', inView('[data-cbc-toggle-signals], [data-cbc-signals-done]'), function() {
+				module.signalsOpen = !module.signalsOpen;
+				if (!module.signalsOpen) {
+					module.filtersOpen = false;
+				}
+				module.showPanels(this.closest('.view-adminchatconversations'));
+			});
+			cbj(document).on('click', inView('[data-cbc-toggle-filters]'), function() {
+				module.filtersOpen = !module.filtersOpen;
+				module.signalsOpen = module.filtersOpen;
+				module.showPanels(this.closest('.view-adminchatconversations'));
+			});
+
+			// Tabs, figures, chips, "Show more". A click meant for a new tab or window stays the browser's.
+			cbj(document).on('click', inView('[data-cb-source], [data-cbc-load]'), function(event) {
 				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
 					return;
 				}
@@ -94,36 +117,48 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 		},
 
 		/**
-		 * Each copy of the list view, as it comes in.
-		 *
-		 * @param {jQuery} view
-		 */
-		initJournalList: function(view) {
-			module.bindJournalPeriod(cbj(view).get(0));
-		},
-
-		/**
-		 * The period of last activity: the picker reports the choice, the form carries it.
-		 *
-		 * periodPicker.bind() adds a listener to the document for each picker it binds, and one is
-		 * bound per swapped-in view. Those of views that are gone only ever find their popover closed
-		 * and do nothing - not worth a teardown API.
-		 *
 		 * @param {HTMLElement} view
 		 */
-		bindJournalPeriod: function(view) {
+		showPanels: function(view) {
 
-			const form = view ? view.querySelector('.cadv-journal-filters') : null;
-			const control = form ? form.querySelector('.cb-period') : null;
+			const signals = view.querySelector('[data-cbc-signals]');
 
-			if (!control) {
+			if (!signals) {
 				return;
 			}
 
-			periodPicker.bind(control, (period) => {
-				form.elements.filter_period.value = (period === 'all') ? '' : period;
-				module.loadJournalForm(form, document.activeElement);
-			});
+			signals.hidden = !module.signalsOpen;
+			view.querySelector('.cadv-journal-filters').classList.toggle('cbc-filters--open', module.filtersOpen);
+			view.querySelector('[data-cbc-toggle-signals]').setAttribute('aria-expanded', String(module.signalsOpen));
+			view.querySelector('[data-cbc-toggle-filters]').setAttribute('aria-expanded', String(module.filtersOpen));
+
+			if (!module.signalsOpen && view.contains(document.activeElement) && document.activeElement.offsetParent === null) {
+				const toggles = [view.querySelector('[data-cbc-toggle-signals]'), view.querySelector('[data-cbc-toggle-filters]')];
+				toggles.find((toggle) => toggle.offsetParent !== null)?.focus();
+			}
+		},
+
+		/**
+		 * Days of one's own, once both are there and in order.
+		 *
+		 * @param {HTMLFormElement} form
+		 * @param {Element} trigger
+		 */
+		applyRange: function(form, trigger) {
+
+			const from = form.querySelector('[data-cbc-from]').value;
+			const to = form.querySelector('[data-cbc-to]').value;
+			const problem = form.querySelector('[data-cbc-range-problem]');
+
+			problem.textContent = (!from || !to) ? problem.dataset.textIncomplete : ((from > to) ? problem.dataset.textBackwards : '');
+			problem.hidden = (problem.textContent === '');
+
+			if (!problem.hidden) {
+				return;
+			}
+
+			form.elements.filter_period.value = from + '..' + to;
+			module.loadJournalForm(form, trigger);
 		},
 
 		/**
@@ -144,9 +179,9 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 			const url = new URL(form.getAttribute('action'), window.location.href);
 
 			// What the browser would send, without the empty fields - an empty parameter in the
-			// address says nothing. The page starts at 1 again: the form carries no limitstart.
+			// address says nothing.
 			new FormData(form).forEach((value, key) => {
-				if (value !== '') {
+				if (value !== '' && value !== '0') {
 					url.searchParams.set(key, value);
 				}
 			});
@@ -158,13 +193,12 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 		 * Loads the journal at an address and swaps it in for the one on show.
 		 *
 		 * The address is requested as it is (the server reads the same parameters from the XHR as
-		 * from a page load) and the server renders the whole view - filter row, stat cards, table,
-		 * pagination - from its template: every control comes back in the state that address means,
+		 * from a page load) and the server renders the whole view - figures, filters, list - from its
+		 * templates: every control comes back in the state that address means,
 		 * which is also what Back and Forward need. The address bar then gets the address the server
 		 * says the list has (data-cadv-list-url), so getListUrl() alone decides how it reads.
 		 *
-		 * While it loads, the results dim under a spinner and the pill that was used shows that it is
-		 * pending; the controls stay usable - a further click sends a newer request. If anything goes
+		 * While it loads, the results dim under a spinner; the controls stay usable - a further click sends a newer request. If anything goes
 		 * wrong, the address is loaded as a page: slower, but what the user asked for.
 		 *
 		 * @param {string} url
@@ -186,24 +220,12 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 			const focusKey = module.getJournalFocusKey(settings.trigger);
 
 			view.addClass('cadv-loading').attr('aria-busy', 'true');
-			view.find('.cadv-filter-pill-pending').removeClass('cadv-filter-pill-pending');
-			if (settings.trigger) {
-				cbj(settings.trigger).closest('.cadv-filter-pill-wrap').addClass('cadv-filter-pill-pending');
-			}
-			if (settings.trigger && settings.trigger.closest && settings.trigger.closest('.cb-period')) {
-				view.find('.cb-period-busy').prop('hidden', false);
-			}
-
 			const data = {};
 			new URL(url, window.location.href).searchParams.forEach((value, key) => {
 				data[key] = value;
 			});
 			// fetchHtml() sets these itself; Joomla's own would only get in the way.
 			['option', 'controller', 'task', 'output_mode', 'format', 'tmpl'].forEach((key) => delete data[key]);
-
-			// Filters the user has open stay open - also once "Clear all filters" took away what kept
-			// them open. Same as a refreshed stock list (kenedo.sendListRefresh).
-			const filtersShown = view.find('.cadv-journal-filters').is(':visible');
 
 			server.fetchHtml('adminchatconversations', 'display', data)
 				.done((html) => {
@@ -220,17 +242,13 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 						return;
 					}
 
-					if (filtersShown) {
-						freshView.find('.cb-filters--collapsible').first().addClass('cb-filters--shown');
-					}
-
-					module.closeJournalPopups(view);
+					module.showPanels(freshView.get(0));
 
 					const current = cbj('.view-adminchatconversations').first();
 					current.replaceWith(freshView);
 
 					if (settings.push) {
-						const listUrl = new URL(freshView.find('.cadv-journal-filters').attr('data-cadv-list-url') || url, window.location.href).toString();
+						const listUrl = new URL(freshView.find('[data-cadv-list-url]').attr('data-cadv-list-url') || url, window.location.href).toString();
 						if (listUrl !== window.location.href) {
 							window.history.pushState({cadvJournal: true}, '', listUrl);
 						}
@@ -283,30 +301,28 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 
 			const $element = cbj(element);
 
-			// Gone once the filters are cleared: the first signal is where the hand was.
-			if ($element.is('.cadv-filters-clear')) {
-				return '.cadv-filter-pills input[type=checkbox]';
-			}
 			if ($element.closest('.ts-wrapper').length) {
-				return 'select[name="filter_product_id"]';
-			}
-			if ($element.is('[data-cadv-limit]')) {
-				return '[data-cadv-limit]';
+				return 'select.cb-list-filter';
 			}
 			if ($element.is('[data-cb-source]')) {
 				return '[data-cb-source="' + element.getAttribute('data-cb-source') + '"]';
 			}
-			if ($element.is('.cb-period-option')) {
-				return '.cb-period-option[data-period="' + element.getAttribute('data-period') + '"]';
+			if ($element.is('[data-cbc-stage]')) {
+				return '[data-cbc-stage="' + element.getAttribute('data-cbc-stage') + '"]';
 			}
-			if ($element.closest('.cb-period').length) {
-				return '.cb-period-custom';
+			if ($element.closest('[data-cbc-range]').length || $element.is('[data-cbc-period]')) {
+				return '[data-cbc-period]';
 			}
-			if ($element.is('.page-link')) {
-				return '.cb-pagination-pages .page-item.active .page-link';
+			// The first of the conversations that came in
+			if ($element.is('[data-cbc-more]')) {
+				return '.cbc-row:eq(' + cbj('.view-adminchatconversations .cbc-row').length + ') .cbc-row-title';
 			}
-			if ($element.is('.cb-list-filter-btn')) {
-				return '.cadv-journal-filters .cb-list-filter-btn';
+			if ($element.is('[data-cbc-clear-signals]')) {
+				return '[data-cbc-signals-done]';
+			}
+			// Gone once it is used: the search box is where one goes on
+			if ($element.is('[data-cbc-load]')) {
+				return '.cadv-search';
 			}
 			if (element.name) {
 				return '.cadv-journal-filters [name="' + element.name + '"]';
@@ -359,21 +375,9 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 		},
 
 		/**
-		 * An open explanation belongs to an icon of the view being replaced - it would stay on
-		 * screen with nothing to close it (Kenedo's popups are clones appended to the body).
-		 *
-		 * @param {jQuery} view
-		 */
-		closeJournalPopups: function(view) {
-			view.find('.kenedo-popup-trigger').each(function() {
-				cbj('#' + this.id.replace('kenedo-popup-trigger-', 'kenedo-popup-')).remove();
-			});
-		},
-
-		/**
 		 * Runs once what the scheduled job does, and says how it went. The answer's wording comes
 		 * from the server; a run that analysed something ends in a reload, because the list, the
-		 * stat cards and the status line all changed.
+		 * figures and the status line all changed.
 		 *
 		 * @param {Event} event
 		 * @returns {Promise<void>}
@@ -423,13 +427,6 @@ define(['cbj', 'configbox/server', 'configbox/periodPicker'], function(cbj, serv
 
 			bar.removeClass('cadv-running');
 			button.prop('disabled', false);
-		},
-
-		/**
-		 * @param {Event} event
-		 */
-		onAnalyzeAgain: function(event) {
-			cbj(event.currentTarget).closest('[data-cadv-lessons]').find('[data-cadv-analyze-form]').submit();
 		},
 
 		/**

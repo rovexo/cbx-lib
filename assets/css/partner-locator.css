@@ -650,6 +650,126 @@
 	transition: opacity 0.3s ease;
 }
 
+/* Google Maps waiting for the visitor's consent (template part map_consent) */
+.cb-locator-map.is-waiting-for-consent .cb-locator-map-loading {
+	display: none;
+}
+
+.cb-locator-map-consent {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	padding: 24px;
+	text-align: center;
+	color: var(--cb-locator-muted);
+	background: inherit;
+}
+
+.cb-locator-map-consent[hidden] {
+	display: none;
+}
+
+/* The card on the waiting map (board StorefrontPrivacy): provider, what loading sends, the privacy policy, the button */
+.cb-locator-map-consent {
+	background: repeating-linear-gradient(135deg, var(--cb-locator-sea) 0 14px, var(--cb-locator-sea-light) 14px 28px);
+}
+
+.cb-locator-map-consent-card {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 10px;
+	width: min(100%, 26rem);
+	padding: 20px 22px;
+	border-radius: var(--cb-radius-popover, 12px);
+	background: var(--cb-locator-surface);
+	box-shadow: 0 1px 3px color-mix(in srgb, var(--cb-text) 12%, transparent);
+	text-align: start;
+}
+
+.cb-locator-map-consent-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-weight: 600;
+	color: var(--cb-locator-text);
+}
+
+.cb-locator-map-consent-icon {
+	flex: none;
+}
+
+.cb-locator-map-consent-text {
+	max-width: 34em;
+	margin: 0;
+	color: var(--cb-locator-text);
+}
+
+.cb-locator-map-consent-policy {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.cb-locator-map-consent-note {
+	max-width: 34em;
+	margin: 0;
+	font-size: 0.875em;
+}
+
+/* "Always load maps on this site" under the button, and the note once a kept choice loaded the map */
+.cb-locator-map-consent-remember {
+	min-height: 0;
+	padding: 0;
+	font-size: 0.875em;
+	color: var(--cb-locator-text);
+}
+
+.cb-locator-map-consent-kept {
+	position: absolute;
+	left: 12px;
+	bottom: 12px;
+	z-index: 4;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	max-width: calc(100% - 24px);
+	margin: 0;
+	padding: 6px 12px;
+	border-radius: var(--cb-radius-pill, 999px);
+	background: var(--cb-locator-surface);
+	box-shadow: 0 1px 3px color-mix(in srgb, var(--cb-text) 18%, transparent);
+	font-size: 0.8125em;
+	color: var(--cb-locator-muted);
+}
+
+.cb-locator-map-consent-kept[hidden],
+.cb-locator-map-consent-kept [hidden] {
+	display: none;
+}
+
+.cb-locator-map-consent-forget {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-weight: 600;
+	color: var(--cb-locator-text);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.cb-locator-map-consent-forget:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 2px;
+}
+
 .cb-locator-map.is-ready .cb-locator-map-loading {
 	opacity: 0;
 	pointer-events: none;

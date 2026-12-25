@@ -22,6 +22,31 @@ defined('CB_VALID_ENTRY') or die();
  */
 class KenedoPropertySalesterritories extends KenedoProperty {
 
+	/** @var string[] Other addresses for what the field asks the server: 'regions', 'overlaps' (setTaskUrls()) */
+	protected $taskUrls = array();
+
+	/**
+	 * The field asks the companies controller for a country's regions and for overlaps - a back-office screen.
+	 * A form shown elsewhere (the storefront page Approvals) names its own addresses.
+	 *
+	 * @param string[] $urls 'regions' and 'overlaps', routed
+	 */
+	public function setTaskUrls(array $urls) {
+		$this->taskUrls = $urls;
+	}
+
+	/**
+	 * @param string $what 'regions' | 'overlaps'
+	 * @return string
+	 */
+	public function getTaskUrl($what) {
+		if (!empty($this->taskUrls[$what])) {
+			return (string) $this->taskUrls[$what];
+		}
+		$task = ($what === 'regions') ? 'regions' : 'territoryOverlaps';
+		return KLink::getRoute('index.php?option=com_configbox&controller=companies&task='.$task.'&output_mode=view_only&format=raw', false);
+	}
+
 	/** @var array[]|null partner id => codes, read once per request */
 	protected static $codesByPartner;
 
@@ -53,6 +78,15 @@ class KenedoPropertySalesterritories extends KenedoProperty {
 	}
 
 	/**
+	 * The hidden input the template posts next to the inputs, so that nothing chosen is a choice, not "unchanged".
+	 *
+	 * @return string
+	 */
+	public function getRequestMarkerName() {
+		return $this->propertyName.'_submitted';
+	}
+
+	/**
 	 * The form posts one `<name>[]` per territory and a marker, so that a form without any territory
 	 * reads as "none" and a request that never showed the field as "unchanged".
 	 *
@@ -60,7 +94,7 @@ class KenedoPropertySalesterritories extends KenedoProperty {
 	 */
 	function getDataFromRequest(&$data) {
 
-		if (KRequest::getVar($this->propertyName.'_submitted', NULL) === NULL) {
+		if (KRequest::getVar($this->getRequestMarkerName(), NULL) === NULL) {
 			$data->{$this->propertyName} = NULL;
 			return;
 		}

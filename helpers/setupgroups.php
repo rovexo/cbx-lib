@@ -145,6 +145,23 @@ class ConfigboxSetupGroups {
 	}
 
 	/**
+	 * @param string $role
+	 * @return string What the group is for, in a few words ("Approve requests") - the label beside its name in the
+	 *                setup assistant's dialog "Create the website groups"
+	 */
+	public static function getKindLabel($role) {
+		switch ($role) {
+			case 'customers':       return KText::_('SETUP_GROUP_KIND_CUSTOMERS', 'Direct customers');
+			case 'partners':        return KText::_('SETUP_GROUP_KIND_PARTNERS', 'Sales partners');
+			case 'approvers':       return KText::_('SETUP_GROUP_KIND_APPROVERS', 'Approvals on the website');
+			case 'store_approvers': return KText::_('SETUP_GROUP_KIND_STORE_APPROVERS', 'Approve requests');
+			case 'pricers':         return KText::_('SETUP_GROUP_KIND_PRICERS', 'Price quotes');
+			case 'managers':        return KText::_('SETUP_GROUP_KIND_MANAGERS', 'Regional sales managers');
+			default:                return KText::_('SETUP_GROUP_KIND_STAFF', 'Store staff');
+		}
+	}
+
+	/**
 	 * @param string $role One of LEVEL_ROLES
 	 * @return string The title of the access level of that kind
 	 */
@@ -165,11 +182,11 @@ class ConfigboxSetupGroups {
 		switch ($role) {
 			case 'customers': return KText::_('SETUP_GROUP_CUSTOMERS_PURPOSE', 'People who buy for themselves. They can sign in to the website.');
 			case 'partners':  return KText::_('SETUP_GROUP_PARTNERS_PURPOSE', 'The people of your sales partners. They can sign in to the website.');
-			case 'approvers': return KText::_('SETUP_GROUP_APPROVERS_PURPOSE', 'Everybody who decides approvals on the website: your own approvers and the approvers of your customers\' companies. The Approvals page is shown to them.');
-			case 'store_approvers': return KText::_('SETUP_GROUP_STORE_APPROVERS_PURPOSE', 'People who decide your store\'s approvals on the website - account requests, orders of AI agents, prices - without working in the back office.');
-			case 'pricers':   return KText::_('SETUP_GROUP_PRICERS_PURPOSE', 'People who price quotes that wait for prices (manual pricing), on the website - without working in the back office.');
-			case 'managers':  return KText::_('SETUP_GROUP_MANAGERS_PURPOSE', 'Back-office users who look after their own sales partners only. They can open ConfigBox, but not its settings.');
-			default:          return KText::_('SETUP_GROUP_STAFF_PURPOSE', 'Your staff. They can open ConfigBox in the back office, but not its settings.');
+			case 'approvers': return KText::_('SETUP_GROUP_APPROVERS_PURPOSE', 'Everybody who decides approvals on the website: your own approvers and the approvers of your customers’ companies. The Approvals page is shown to them.');
+			case 'store_approvers': return KText::_('SETUP_GROUP_STORE_APPROVERS_PURPOSE', 'People who decide your store’s approvals on the website – account requests, orders of AI agents, prices – without working in the back office.');
+			case 'pricers':   return KText::_('SETUP_GROUP_PRICERS_PURPOSE', 'People who price quotes that wait for prices (manual pricing), on the website – without working in the back office.');
+			case 'managers':  return KText::_('SETUP_GROUP_MANAGERS_PURPOSE', 'Back-office users who look after their own sales partners only. They can open CBX, but not its settings.');
+			default:          return KText::_('SETUP_GROUP_STAFF_PURPOSE', 'Your staff. They can open CBX in the back office, but not its settings.');
 		}
 	}
 
@@ -284,10 +301,12 @@ class ConfigboxSetupGroups {
 	 * group of a kind the store needs (made or found - so accounts land in them from now on), and puts
 	 * the linked users of the regional sales managers into theirs. Running it again changes nothing.
 	 *
+	 * @param string[] $titles role => the title the owner gave the new group (the setup assistant's dialog
+	 *                         "Create the website groups"); a role left out gets getTitle()
 	 * @return array created (titles), assigned (number of managers put in their group), failed (titles)
 	 */
-	public static function createMissing() {
-		return self::ensureRoles(self::getWantedRoles());
+	public static function createMissing(array $titles = array()) {
+		return self::ensureRoles(self::getWantedRoles(), $titles);
 	}
 
 	/**
@@ -303,9 +322,10 @@ class ConfigboxSetupGroups {
 
 	/**
 	 * @param string[] $roles
+	 * @param string[] $titles role => title of a group made now (else getTitle())
 	 * @return array
 	 */
-	protected static function ensureRoles(array $roles) {
+	protected static function ensureRoles(array $roles, array $titles = array()) {
 
 		$result = array('created' => array(), 'assigned' => 0, 'failed' => array(), 'missingParent' => array(), 'levels' => array(), 'granted' => array(), 'siteLogin' => array());
 
@@ -334,13 +354,14 @@ class ConfigboxSetupGroups {
 					continue;
 				}
 
-				$groupId = $platform->createPlatformGroupForRole($role, self::getTitle($role));
+				$title = (isset($titles[$role]) && trim((string) $titles[$role]) !== '') ? trim((string) $titles[$role]) : self::getTitle($role);
+				$groupId = $platform->createPlatformGroupForRole($role, $title);
 
 				if ($groupId) {
-					$result['created'][] = self::getTitle($role);
+					$result['created'][] = $title;
 				}
 				else {
-					$result['failed'][] = self::getTitle($role);
+					$result['failed'][] = $title;
 					continue;
 				}
 			}

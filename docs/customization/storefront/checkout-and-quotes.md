@@ -14,7 +14,7 @@ US-4, US-6.1, US-6a.4.
 | | |
 |---|---|
 | **Views** | `commerce2exit` (with `commerce2customerpicker`), `commerce2checkout`, `commerce2payment`, `commerce2addresses` |
-| **Reached from** | **Checkout** and **Request a quote** in the [cart](cart.md#the-ways-out) (`cart-exits-commerce`, `cart-exits-on-request`), **New checkout (preview)** and **New quote request (preview)** (`cart-exits-eval`) |
+| **Reached from** | **Checkout** and **Request a quote** in the [cart](cart.md#the-ways-out) (`cart-exits-commerce`, `cart-exits-on-request`) |
 | **Leads to** | [The Commerce checkout](#the-commerce-checkout), then the payment provider, [the payment page](#the-payment-page) or [the order page](quote-and-order.md#the-order); [the quote page](quote-and-order.md#the-quote); the [partner area's Quotes](partner-area.md#quotes) after an order for a customer; [the address book](#the-address-book); back to the [cart](cart.md) |
 | **Exists when** | Commerce is on. Visitors sign in first only where the store wants it (`onConfigboxCommerceGuestAllowed`). Not on Magento, where Magento checks out. |
 | **Look** | Checkout & quotes, the Commerce checkout and the payment page: storefront design (`storefront.css`, `commerce2-checkout.css`; plus `commerce2-exit.css` and `payment.css` for the first and the last). The address book: older markup without styles, not yet in the storefront design. |
@@ -45,19 +45,19 @@ The wording of this screen, text by text: [Default texts](texts/checkout-and-quo
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). A signed-in customer with one saved address; the Commerce checkout is shown down to its billing section ("Review & place order" follows below it). The page "Checkout & quotes" has no picture yet.
 
-![The Commerce checkout on a wide screen: Back to cart, the title "Checkout" with the badge "Secure checkout", section 1 "Shipping address" with the contact e-mail, the saved address chosen and "Add a new address", section 2 "Billing address" with "Billing address same as shipping"; on the right the order summary with the line, net total, VAT 19 %, total, "Tax for delivery to Linz, Austria." and "Your details are handled securely."](img/checkout-1440.jpeg)
+![The Commerce checkout on a wide screen: Back to cart, the title "Checkout" with the badge "Secure checkout", section 1 "Shipping address" with the contact e-mail, the saved address chosen and "Add a new address", section 2 "Billing address" with "Billing address same as shipping"; on the right the order summary with the line, net total, VAT 19 %, total, "Tax for delivery to Linz, Austria." and "Your details are handled securely."](img/checkout-1440.webp)
 
 *The Commerce checkout · wide screen, 1440 px*
 
-![The Commerce checkout on a phone: Back to cart, title and badge, "Show order summary" folded with the total, then the shipping section with the saved address and the billing section.](img/checkout-390.jpeg)
+![The Commerce checkout on a phone: Back to cart, title and badge, "Show order summary" folded with the total, then the shipping section with the saved address and the billing section.](img/checkout-390.webp)
 
 *The Commerce checkout · phone, 390 px wide*
 
-![The payment page on a wide screen: Back to checkout, the title "Complete your payment", the card "Card details" with the test card line, Card number, Expiry date and Security code as fields with their labels inside, and Pay with the amount; on the right "Your order" with the line, net total, VAT and total.](img/payment-page-1440.jpeg)
+![The payment page on a wide screen: Back to checkout, the title "Complete your payment", the card "Card details" with the test card line, Card number, Expiry date and Security code as fields with their labels inside, and Pay with the amount; on the right "Your order" with the line, net total, VAT and total.](img/payment-page-1440.webp)
 
 *The payment page (the demo card provider) · wide screen, 1440 px*
 
-![The payment page on a phone: Back to checkout, the title, "Your order" shrunk to its total and standing first, then the card details with Pay.](img/payment-page-390.jpeg)
+![The payment page on a phone: Back to checkout, the title, "Your order" shrunk to its total and standing first, then the card details with Pay.](img/payment-page-390.webp)
 
 *The payment page · phone, 390 px wide*
 
@@ -72,7 +72,7 @@ The former choice between the two is gone. Its addresses (`/en/cart/checkout-or-
 
 | Variant | Visitor | Content |
 |---|---|---|
-| `exit-guest` | Visitors, for a quote | "Already have an account? **Sign in**", then their details: e-mail address, first and last name, company and phone (the last two optional), reference and note. An address that has an account opens the sign-in under the field, and what was typed stays. Sending makes the account, signs the visitor in and sends the e-mail with the link to choose a password (view `commerce2guestdetails`) |
+| `exit-guest` | Visitors, for a quote | "Your details" with "Have an account? **Sign in**" on its title row, then their details: e-mail address, first and last name, company and phone (the last two optional), reference and note. **Sign in** switches the card to the [sign-in](#the-sign-in-in-your-details), and what was typed stays; an address that has an account gets a notice under the field with its own **Sign in**. Sending makes the account, signs the visitor in and sends the e-mail with the link to choose a password (view `commerce2guestdetails`) |
 | `exit-self` | Customers and company members | The quote request with "A quote is non-binding. You accept it when you are ready.", billing and shipping address ("Manage addresses", or "You have no saved addresses yet. You can request the quote without one." with **Add an address**), "Your reference (optional)" and "Note (optional)" where the group allows quotes. With prices on request the quote card says so |
 | `exit-for-customer` | Partner people and store staff | "Who is this for?" with **A customer** (chosen first) and **Yourself**, and only the chosen part below (see under the table). Opened with **Checkout** it offers the order only, with **Request a quote** the quote only. The customer part: one searchable select that binds the customer as soon as one is chosen, a chosen customer by name with **Change**, **Add a customer** with name, e-mail and "Withhold this customer's details" (folded; open when there are none yet), then reference, note, and **Create quote for customer** or **Create order for customer** (the latter only where the partner may order and its pricing is automatic), which waits until a customer is chosen ("Choose a customer above first."). **Yourself** holds the quote request of `exit-self`, or **Check out now** into the checkout. Somebody who acts for customers but may neither order nor ask for a quote for themselves gets the customer part alone, under the title *For a customer* |
 | `exit-blocked` | Neither ordering nor quoting is allowed | No card: "Your account can't order or request quotes online. Please contact us." and **Back to cart** |
@@ -131,6 +131,10 @@ One page, two columns from 992px:
 4. **Order summary** on the right (`cb-summary-card`, stays in view while scrolling): "N items", the
    lines, subtotal, discount, net total, tax per rate, total, a tax-exempt note where it applies,
    and "Your details are handled securely."
+
+A visitor gets **Your details** above the sections (view `commerce2guestdetails`), with the
+[sign-in](#the-sign-in-in-your-details) in the same card. A customer who is signed in gets "Signed in as **name** ·
+e-mail" with **Sign out** at the top of the shipping section, above the saved addresses (part `signedin`).
 
 Field errors under each field: "Enter your e-mail address.", "Enter a valid e-mail address, like
 name@example.com.", "Enter the street and house number.", "Enter the postal code.", "Enter the
@@ -205,6 +209,43 @@ quote stays open. A shop that runs its own checkout (Magento, WooCommerce) keeps
 A row that never got paid is dropped after
 `provisional_order_retention_days` (Commerce settings, default 7) by the store's housekeeping; one with a
 payment that is paid or pending never is.
+
+### The sign-in in "Your details"
+
+The same card on the checkout, the quote request and the configurator's dialog "Add to a quote" (view
+`commerce2guestdetails`):
+
+1. **Your details**, and on the title row the quiet line "Have an account? **Sign in**". Without JavaScript it is a link
+   to the sign-in page, which leads back. With it, it switches the card.
+2. **Sign in**: the title says "Sign in", the details are hidden (kept as typed) and the card shows the lead "Use your
+   saved addresses and your prices. Your cart stays as it is.", the e-mail address (the one typed as a guest, carried
+   over), the password with "Forgot your password?" on its label row and the eye, **Sign in** across the card, "or",
+   **Sign in with a passkey** where the platform has passkeys, and "No account? **Continue as a guest**", which switches
+   back.
+3. A wrong password: the card's own alert says so, and the password is emptied and marked "Enter your password again.".
+4. The second step, when the account has one: the title "Confirm it is you", the account's address, the code of the
+   authenticator app (`autocomplete="one-time-code"`, `inputmode="numeric"`), **Confirm and sign in**, then **Use a
+   passkey instead** and **Use a backup code instead** where the account has them, the help line and **Back to sign
+   in**. An account whose only factors the platform checks on its own page (Joomla's MFA methods other than the
+   authenticator app) gets **Continue to confirm** in place of the code field, and that page.
+5. An address typed as a guest that has an account gets a notice under the field once it is left: "This address has
+   an account. Sign in to use your saved addresses and prices." with **Sign in** (part `accountnotice`, read out
+   politely). **Sign in** switches the card with that address and the lead "There is already a customer account with
+   this e-mail address..."; "Use another e-mail address" leads back to an empty address field. The visitor may carry on
+   with the details instead; the order or quote itself is refused for that address and opens the sign-in.
+6. Signed in, the page opens again as the customer's: saved addresses, their prices, the same cart, what was typed.
+
+**For password managers** the sign-in is a form of its own, in the page from the start and only hidden: a visible
+`<input type="email" name="email" autocomplete="username webauthn">`, `<input type="password"
+autocomplete="current-password">` and a real `<button type="submit">`, in a `<form method="post" action>` to
+`user/loginUser`. A form cannot stand in another form, so the forms (sign-in, second step, the two of a forgotten
+password) are printed **after** the page's form (part `signinforms`) and hold nothing but the form token. The fields in
+the card name them with the HTML attribute `form="<id>"`, so `form.elements` of the sign-in holds e-mail and password
+one after the other; each part of the card that holds such fields carries `data-form-part="<id>"`. `configbox/loginForm`
+still sends the form over XHR. The guest address stays `autocomplete="email"`. A store's override of a host template
+(`commerce2checkout/default.php`, `commerce2exit/self.php`, `commerce2partner/quotedialog.php`) must keep printing the
+forms after its form (`$this->guestSignInFormsHtml`, `$this->dialogGuestSignInFormsHtml`); without them the line stays
+the link to the sign-in page.
 
 ## The payment page
 
@@ -331,7 +372,7 @@ form posts as it is, and the server checks everything again.
 
 | Direction | Screen | When |
 |---|---|---|
-| From | [Cart](cart.md#the-ways-out) → [Checkout & quotes](#checkout--quotes) | **Request a quote** in `cart-exits-commerce`, `cart-exits-on-request` and (preview) `cart-exits-eval`; **Checkout** for people who act for customers |
+| From | [Cart](cart.md#the-ways-out) → [Checkout & quotes](#checkout--quotes) | **Request a quote** in `cart-exits-commerce` and `cart-exits-on-request`; **Checkout** for people who act for customers |
 | From | [Cart](cart.md#the-ways-out) → [Commerce checkout](#the-commerce-checkout) | **Checkout**, for everybody else |
 | From | [Sign-in page](classic-quotes-and-account.md#sign-in) → [Checkout & quotes](#checkout--quotes) | Only without JavaScript, and only where the store wants visitors to sign in first; with it the sign-in opens over the cart |
 | From | [Checkout & quotes](#checkout--quotes) → [Commerce checkout](#the-commerce-checkout) | **Check out now**, where the visitor may order directly |
@@ -407,7 +448,8 @@ with the figures for the addresses sent.
 | `clientAssets`, `clientPayload` (`commerce2payment`) | The provider's scripts and their config; the latest attempt's client data (client secret, next action …) | the provider's `getClientAssets()`; the `raw_response` of the order's latest row in `#__cbx_payment` | Plain arrays (`clientPayload` may be `null`); the template writes them into `#commerce2-payment-bridge-data` |
 | `isTestMode` (`commerce2payment`) | Payments are only simulated: the line with the test card numbers shows | the provider's `isTestMode()` | Boolean |
 | `lines`, `taxesByRate` (`commerce2payment`) | The order's lines and its tax per rate; both empty where the reader must not see the store's prices (the customer of a sales partner) | `ConfigboxModelSalesOrder::getOrderLines()`, `Commerce2QuoteService::getTaxesByRate()` | Rows of `#__cbx_order_line`; a list of `{rate, amount}` |
-| `flow`, `showCardForm`, `providerDrawsFields` (`commerce2payment`) | What the script does (`tokenize`, `element`, `stripe`, else it waits); whether a card is entered here; whether the fields are the provider's | the provider's config, else the attempt | String, booleans |
+| `showNetPrices` (`commerce2payment`) | "Your order" shows the prices without tax (the customer group's B2B mode and the order's buyer type, as on the checkout); `aside.commerce2-payment-order[data-cb-prices="net\|gross"]` says which. The template's figures come from the view's `getLineAmount($line)`, `getSubtotal()`, `getDiscount()` and `getTaxLineLabel($tax)` ("VAT 19%" under a net total, "incl. 19% VAT" otherwise, in the page's language: `Commerce2QuoteService::taxLineLabel()`) - use them in an override of the part `order` instead of the raw columns | `ConfigboxPrices::groupShowsNet()`, `ConfigboxBuyerType::forDocument()` | Boolean |
+| `flow`, `showCardForm`, `providerDrawsFields` (`commerce2payment`) | What the script does (`tokenize`, `element`, `stripe`, `klarna`, `postfinance`, else it waits); whether a card is entered here; whether the fields are the provider's | the provider's config, else the attempt | String, booleans |
 | `returnUrl`, `cancelUrl`, `urlConfirm`, `urlStatus`, `partyId` (`commerce2payment`) | Back from the provider, **Back to your order**, the `confirm` and `status` requests | `KLink::getRoute()` | Strings, id |
 | `billingDetails` (`commerce2payment`) | The order's billing address as payment providers name it, for Stripe's fields to start with | the order's frozen billing address (`getBillingDetails()`) | `{name, email, phone, address: {line1, line2, city, postal_code, state, country}}`, empty values left out |
 | `urlAddAddress`, `addedAddressId` (`commerce2exit`) | **Add an address** / **Manage addresses**: the customer area's Addresses tab and back; the address just added there, chosen for both selects | `ConfigboxCommerce2CustomerArea::getAddAddressLink()`, the request's `address_id` | String; id, 0 for none |
@@ -457,10 +499,28 @@ added value from `$this` in your template override.
 | `commerce2checkout/addressmissing.php` | The store's own required address fields that a saved address has no value for | `addressesToComplete`, `addressGroup`, `selectedShippingId`, `selectedBillingId` | `data-address-missing` with the address's id, `hidden`, the fields' prefix (`ConfigboxAddressStoreFields::getMissingPrefix()`) |
 | `commerce2checkout/newaddress.php` | The new address of one section | `addressGroup`, `newAddressPrefix`, `addresses`, `countryList`, `counties`, `countyRequired` | `.commerce2-county-row` with `<prefix>_county_id` (a script fills and shows it), the field names `<prefix>_…`, the hidden `<group>_address_new`, `details.commerce2-newaddress[data-address-group]` |
 | `commerce2checkout/summary.php`, `summarylines.php` | The order summary; its lines (also on Checkout & quotes) | `figures`, `taxesByRate`, `cart`, `showNetPrices`, `showLineDetails`, `taxTreatment`, `taxBasis` | `.commerce2-summary-figures` |
+| `commerce2guestdetails/default.php` | "Your details": title row with "Have an account? Sign in", the guest fields, the sign-in | `isCard`, `urlSignIn`, `urlCheck`, `urlReturn`, `emailHint`, `asksCompany`, `purpose`, `getEntry()` | `section.commerce2-guest-details` with `data-check-url` and `data-return-url`, the title's id `commerce2-section-title-guest` and its `data-text-details` / `-signin` / `-second` / `-recover`, `a.commerce2-guest-signin-link` (its href is the way without script), `.commerce2-guest-fields`, the field names `guest_*` and their `<id>_error`, the calls of `accountnotice` and `signin` |
+| `commerce2guestdetails/accountnotice.php` | "This address has an account..." with **Sign in**, under the e-mail field | nothing | the outer `aria-live` element, `.commerce2-guest-account-notice` (hidden until needed), `.commerce2-guest-account-signin` |
+| `commerce2guestdetails/signin.php` | The sign-in's card, hidden until used, and its three parts | nothing | `#commerce2-guest-signin.cb-login.cb-login--inplace.cb-login--section.commerce2-guest-signin-card`, `.cb-login-card`, the calls of the parts |
+| `commerce2guestdetails/signin_password.php` | Lead, alert, e-mail, password, Sign in, the passkey, "Continue as a guest" | `signInFormIds['signin']`, `offerPasskeySignIn`, `urlReturn` | `.cb-login-panel--signin`, `.commerce2-guest-signin-lead` with `data-text-open` / `-exists`, `.cb-login-form[data-form-part]`, `form="..."` on every field, `name="email"` with `autocomplete="username webauthn"`, `name="password"` with `current-password`, `button[type=submit][name=submitform]`, the hidden `return_success`, `.cb-login-summary[data-form-issues-summary]`, `.cb-login-forgot`, `.cb-login-reveal`, `.cb-login-passkey`, `.commerce2-guest-signin-close`, `.cb-login-other-email` |
+| `commerce2guestdetails/signin_second.php` | The second step | `signInFormIds['second']` | `.cb-login-panel--second`, `.cb-login-second-form[data-form-part]`, the lead's `data-text-<method>`, `.cb-login-second-account-name`, `input[name=code]`, the hidden `method`, `.cb-login-second-submit`, `.cb-login-second-passkey`, `.cb-login-second-continue`, `.cb-login-second-switch[data-method]`, `.cb-login-second-elsewhere`, `.cb-login-second-back` |
+| `commerce2guestdetails/signin_recover.php` | "Forgot your password?": code by e-mail, new password | `signInFormIds['recover_request']`, `['recover_change']` | `.cb-login-panel--recover`, `.cb-login-recover-request` / `-change` with `data-form-part`, `recover_email`, `verification_code`, `new_password`, `.cb-login-back` |
+| `commerce2guestdetails/signinforms.php` | The sign-in's forms, after the page's form | `signInFormIds`, `urlLoginTask`, `loginFormAttributes` | each form's `id` (the fields name it) and class (`cb-login-form`, `cb-login-second-form`, `cb-login-recover-request`, `cb-login-recover-change`), the sign-in form's `data-msg-*` including `data-msg-password-again` |
+| `commerce2checkout/signedin.php` | "Signed in as" with Sign out, above the saved addresses | `signedInName`, `signedInEmail`, `urlAfterSignOut` | `.cb-sign-out` with `data-return` and `data-busy-label` (configbox/signout) |
 | `commerce2payment/cardfields.php` | Card number, expiry date, security code | nothing | `input[data-card]`, the `data-message-*` texts, `.cb-error-text` |
 | `commerce2payment/message.php` | Declined, or not started | nothing | `.commerce2-bridge-error` with `.cb-payment-message-title` and `-text` |
 | `commerce2payment/waiting.php` | Waiting for the provider | `showCardForm` | `.commerce2-bridge-processing` with `.cb-payment-state-title` and `-text` |
 | `commerce2payment/order.php` | The order beside the card form | `order`, `lines`, `taxesByRate` | nothing |
+
+**Script events of the sign-in.** Native and bubbling, so a script of the store's can listen on the card or the page:
+`cb-guest-mode` on `.commerce2-guest-details` whenever the card switches (`detail.mode` `details` or `signin`,
+`detail.exists` whether the address typed has an account); `cb-guest-account-notice` on the card when the notice under
+the address shows or goes (`detail.shown`); `cb-login-panel` on the sign-in's card when it shows another
+step (`detail.panel` `signin`, `second` or `recover`, `detail.method` for the second step); `cb-login-success` once
+signed in (`detail` the answer's data). Texts: `COMMERCE2_GUEST_ACCOUNT_NOTICE`, `COMMERCE2_GUEST_SIGNIN_QUESTION`, `COMMERCE2_GUEST_SIGNIN_LEAD`,
+`COMMERCE2_GUEST_NO_ACCOUNT`, `COMMERCE2_GUEST_CONTINUE_AS_GUEST`, `LOGIN_PASSWORD_AGAIN`,
+`LOGIN_SECOND_STEP_LEAD_ELSEWHERE`, `LOGIN_SECOND_STEP_CONTINUE_ELSEWHERE`, `COMMERCE2_CHECKOUT_SIGN_OUT`,
+`COMMERCE2_CHECKOUT_SIGNING_OUT` and the sign-in card's `LOGIN_*`.
 
 **Data and rules.** Which addresses a person may use is the event `onConfigboxGetUsableAddresses(&$addresses, $partyId)`:
 what an observer takes out is neither offered nor accepted, what it adds is both
@@ -486,6 +546,15 @@ customer cancels. Where both payments went through
 all the same, both orders stay, and the store reads in its e-mail and on the order's page that one needs a refund;
 `onConfigboxCommercePaidTwice($orderId, $otherOrderId)` tells your own code.
 
+**Payments nobody reports.** The job "Check on open payments" (`configbox:payments:poll`, see
+[Schedule the recurring scripts](../../admin-guide/getting-started/schedule-the-recurring-scripts.md#check-on-open-payments))
+asks each open payment that has not changed for half an hour about its state. A provider of your own answers in
+`settleOpenPayment($ctx)` (the base class reads `getPaymentStatus($ctx)`). Only there may it take money the customer
+approved where nothing tells the store, such as PayPal's card fields, with the same checks as its payment page. If
+its payments need the job, `needsScheduledCheck($settings)` returns true: the setup assistant then lists the job and
+the dashboard warns while it does not run (the base class returns false). Both are asked for with `method_exists()`,
+so a provider without the base class needs neither.
+
 `onConfigboxCommerceQuoteRequested($quoteId, $revision)` says that somebody asked for a quote, once it is complete; the
 other quote events (prices saved and released, returned, declined, accepted) are on the same page. The general
 `onAfterStoreRecord` fires earlier, before a quote's totals and address copies are written.
@@ -497,6 +566,27 @@ Its HTML is the part `commerce2customer/address_store_fields.php`.
 
 **Not open today.** The address fields of Checkout & quotes for an AI agent or a quote request (`addressfields.php`) are
 fixed; a field of your own is asked for in the checkout and the areas. The address book is one template without styles.
+
+### The assistant on these pages
+
+With the AI assistant and its permission **Assistant may help in the checkout** on, the chat panel is in the Commerce
+checkout and on the quote request and fills in the form. A store can change:
+
+- **What it knows and may fill in:** the event
+  [`onConfigboxGetChatCheckoutPage`](../com_configbox_events_and_observers.md#ai-assistant).
+- **Address fields of your own** are known to it without more, by their label.
+- **Tools of your own:** a [custom tool](../com_configbox_custom_tools.md) that names `checkout` or `quoterequest` in
+  `surfaces`.
+- **Where it is shown:** `onConfigboxChatAdvisorIsAvailable($surface)`.
+- **Its look and texts:** the panel's parts, as in the configurator ([Customizing the
+  advisor](configurator.md#customizing-the-advisor)); `isOnCheckout()` tells a part where it is. Texts:
+  `AI_GREETING_CHECKOUT`, `AI_GREETING_QUOTE_REQUEST`, `AI_NOTICE_CHECKOUT_DATA`, `AI_QUOTE_NOT_SENT`.
+- **Script events** (bubbling): `cbChatCheckoutState` from the form, `detail.state`, before the form's state goes to the
+  server; `cbChatCheckoutApplied` from the view, `detail.commands`, after it filled something in.
+
+It works with the controls' names (`ship_line1`, `payment_provider_id`, `buyer_type` in `[data-cb-buyer-type]`, ...), `data-required` and
+`.commerce2-section[data-section]`: keep them in a template of your own. Not open to change: it never accepts the terms
+and never places an order.
 
 ## Technical details
 
@@ -519,8 +609,80 @@ Where a coding agent looks:
 - Checkout & quotes: the two paths are `section.commerce2-exit-path.commerce2-exit-self` and `.commerce2-exit-agent`; inside them the cards `.commerce2-exit-card` (`.commerce2-exit-checkout`, the quote card `form.commerce2-exit-form`), the picker `.commerce2-customer-picker` (`.has-bound-customer`) with `form.commerce2-bind-customer-form[data-bound-customer-id]` and `form.commerce2-add-customer-form` (opened by `.commerce2-add-customer-toggle`). A bound customer sits in `details.commerce2-change-customer` > `summary.commerce2-change-customer-toggle` (`.commerce2-exit-bound-name`, `.commerce2-change-customer-label` with **Change**), the bind form inside it. The agent's form is `form.commerce2-exit-agent-form`; while nobody is bound its buttons are printed `disabled` with `p.commerce2-pick-customer-hint`.
 - "Who is this for?": `div.commerce2-exit-whofor[data-exit-choice]` > `fieldset.commerce2-exit-choice` (legend `.commerce2-exit-choice-title`, `.cb-options.commerce2-exit-choice-options[role=radiogroup]` with `label.cb-option.commerce2-exit-choice-option.commerce2-exit-choice-<customer|self>`), then `div.commerce2-exit-for.commerce2-exit-for-<customer|self>[data-exit-for]`. `commerce2-exit.css` shows the part of the checked radio with `:has()`; `.is-chosen` (set by the server on the first choice, and by the script) does it for a browser without `:has()`. Restyle the choice through `.cb-option` and the tokens; keep the radios' name and values and the parts' `data-exit-for`.
 - `configbox/commerce2exit`: `initWhoFor` toggles `.is-chosen` and `data-exit-choice`, copies every `[data-keep-typed]` field to its namesake in the other part on `input`, and keeps the choice in `sessionStorage` while the person follows **Add an address** (`.commerce2-add-address-link`). `initCustomerPicker` makes the select a Tom Select that always searches (`data-always-search`), gives the bind form `.is-auto` (which hides **Use this customer**) and sends it with `requestSubmit()` on a change, the form `.is-busy` and `aria-busy` meanwhile, the state line filled from `data-text-busy`; **Change** opened puts the focus into the select. `initKeepTyped` keeps the reference and the note in `sessionStorage` while the bind or add-customer form reloads the page, and while the person adds an address. A store's script that changes the picker keeps the bind form a real form: without the script it is what sends the choice. Buttons `.button-commerce2-checkout`, `.button-commerce2-self-quote`, `.button-commerce2-agent-quote`, `.button-commerce2-agent-order`, `.button-commerce2-bind-customer`, `.button-commerce2-add-customer`. The cart is `aside.commerce2-exit-cart`; its figures sit in `.commerce2-exit-summary[data-summary-url]` (`.commerce2-summary-figures` is replaced), the phone line is `.commerce2-summary-toggle` with `.commerce2-summary-toggle-total`; the address selects are `select[name=billing_address_id]`, `select[name=shipping_address_id]` in the self path's form.
-- The payment page serves every provider from one template: the flow (`tokenize`, `element`, `stripe`, `poll`) comes from `#commerce2-payment-bridge-data`; parts `.commerce2-card-form`, `.commerce2-card-fields`, `.commerce2-3ds-container`, `.commerce2-bridge-processing`, `.commerce2-bridge-error`. Our own fields are `.cb-float` (label + `input[data-card]`) in a `.cb-card-field` with its `.cb-error-text`; `configbox/cardfields` formats and checks them. `.commerce2-pay-button` is printed `disabled` and opened by the script: a custom template keeps that, or a press before the script is there sends the plain form.
+- The payment page serves every provider from one template: the flow (`tokenize`, `element`, `stripe`, `klarna`, `paypal`, `form`, `postfinance`, `poll`) comes from `#commerce2-payment-bridge-data`; parts `.commerce2-card-form`, `.commerce2-card-fields`, `.commerce2-3ds-container`, `.commerce2-bridge-processing`, `.commerce2-bridge-error`. Our own fields are `.cb-float` (label + `input[data-card]`) in a `.cb-card-field` with its `.cb-error-text`; `configbox/cardfields` formats and checks them. `.commerce2-pay-button` is printed `disabled` and opened by the script: a custom template keeps that, or a press before the script is there sends the plain form.
+- **PayPal in the shop** is the part `paypal.php` (override it in `templates/commerce2payment/`): `[data-paypal="wallet"]` takes PayPal's buttons, `[data-paypal="number|expiry|cvv"]` the card fields, each in a `[data-paypal-field]` with its `.cb-error-text[data-message]`; keep these attributes and `.commerce2-paypal-card-form`. The Pay button is the part `paybutton.php`, shared with the other card forms. The card form shows only where the PayPal account takes cards.
+- **PayPal's options:** `cbx:paypal-options` bubbles from `[data-paypal="wallet"]` before PayPal's script loads. `event.detail.sdk` are the script's parameters (`disable-funding`, `enable-funding`, `locale` …), `event.detail.button` the style of the buttons (`color`, `height`, `borderRadius`, `label`), `event.detail.card` the style of the card fields. Register the listener on `document` before the payment page's script runs:
+
+  ```js
+  document.addEventListener('cbx:paypal-options', (event) => {
+    event.detail.sdk['disable-funding'] = 'paylater';
+    event.detail.button.color = 'black';
+  });
+  ```
+- PostFinance Checkout in the shop is the part `postfinance.php` of `commerce2payment`: a `.commerce2-postfinance-method` per method with its radio button `postfinance_method` and the place for PostFinance's fields, `.commerce2-postfinance-fields[data-method]` (needs an `id`). The methods are in `$this->clientPayload['methods']` (`id`, `title`, `description`, `image`). The fields are in PostFinance's frame, where `custom.css` doesn't reach; their look is set in PostFinance.
+- **A provider's own form on the payment page** is the flow `form`. The provider's `getClientAssets()` returns `config.part` (a template part of `commerce2payment`, with `$this->methods` and the rest of the payload) and `config.module` (an AMD module with `init(page)`). The module opens the Pay button, and on a press calls the page's `confirm()` with what the provider needs. A provider with steps of its own between the press and the end (Redsys: 3-D Secure) calls `page.send(credential)` for each step - it posts to `/confirm` and answers what came back, `null` when nothing did - and hands the last answer to `page.handleAnswer(answer)`, which shows it as `confirm()` would. `/confirm` takes a free-form `data` field besides `intent_id`, `token`, `nonce` and `method`: the provider reads it in `confirmPayment()` as `$client['data']` (Redsys sends JSON there). Mollie and Redsys are built this way; a provider in the customization folder can use it, too. Its `handleCallback()` may answer the webhook with a page instead of plain text - for a frame that a bank posts into, as Redsys's 3-D Secure frames: set `ackBody` and `ackContentType = 'text/html; charset=utf-8'` on the `Commerce2PaymentOutcome` (only `text/plain` and `text/html` are sent; anything else goes out as `text/plain`).
+- **Mollie** is the part `mollie.php` (override it in `templates/commerce2payment/`): the methods are radios `input[name="method"]` in `.commerce2-mollie-methods` with a `[data-method]` on each label; `.commerce2-mollie-card` holds the card's fields, a `[data-mollie-field="cardHolder|cardNumber|expiryDate|verificationCode"]` each, with `.cb-hosted-field-input` for Mollie's frame and an `.cb-error-text`. Leave a field out by leaving out its box. The methods themselves come from the event `onCbxMollieMethods`.
+- **Braintree** is the part `braintree.php` of `commerce2payment` (override it in `templates/commerce2payment/`): the test-mode notice `.commerce2-braintree-testhint` and `[data-braintree-dropin]`, where `configbox/payments/braintreedropin` mounts Braintree's Drop-in with the attempt's client token (`$this->clientPayload['clientToken']`). The Drop-in's own markup takes the `--cb-*` tokens in `payment.css` (`.commerce2-braintree-dropin .braintree-…`); the card's inputs are in Braintree's frames, where `custom.css` doesn't reach. `cbx:braintree-options` bubbles from `[data-braintree-dropin]` before the Drop-in is made (again when the page turns light or dark): `event.detail.options` are the options of `braintree.dropin.create()` (`card.overrides.styles` starts with the page's colours; add `paypal`, `googlePay`, `card.cardholderName.required` and so on; leave `authorization` and `container` alone). `cbx:braintree-request` bubbles before each Pay: `event.detail.options` are those of `requestPaymentMethod()`, with `threeDSecure` (`amount`, `email`, `billingAddress` from the order; add `additionalInformation`). A bank that could not confirm the buyer gets no charge. On the server, `onCbxBraintreeChargeRequest(&$input, $ctx)` changes the input of the charge (`chargePaymentMethod`: `paymentMethodId`, `transaction`; keep `amount` and `orderId`), and `onCbxBraintreeNotification($kind, $subject, $orderId)` fires for every verified webhook (`$subject` is the notification's `SimpleXMLElement`, `$orderId` 0 where the transaction is not this store's) - for a store's own handling of disputes:
+
+  ```js
+  document.addEventListener('cbx:braintree-options', (event) => {
+    event.detail.options.card.cardholderName = { required: true };
+  });
+  ```
+- **Square** is the part `square.php` of `commerce2payment` (override it in `templates/commerce2payment/`): the test-mode notice `.commerce2-square-testhint` and `[data-square-card]`, where `configbox/payments/squarecard` attaches Square's card form (Web Payments SDK) with the attempt's application id and location (`$this->clientPayload['applicationId']`, `['locationId']`). The card's inputs are in Square's frame, where `custom.css` doesn't reach; the box itself is `.commerce2-square-card` in `payment.css`. `cbx:square-options` bubbles from `[data-square-card]` before the form is made (again when the page turns light or dark): `event.detail.options` are the options of Square's `payments.card()` (`style` starts with the page's colours under Square's selectors `input`, `.input-container`, `.message-text` and so on; `postalCode` with the billing postcode). `cbx:square-verification` bubbles before each Pay: `event.detail.details` are the verification details of `card.tokenize()` (`amount`, `currencyCode`, `intent`, `billingContact` from the order, `customerInitiated`, `sellerKeyedIn`), with which Square runs the bank's check. On the server, `onCbxSquarePaymentRequest(&$request, $ctx)` changes the CreatePayment request (`source_id`, `amount_money`, `location_id`, `reference_id`, `note`, `buyer_email_address`; keep `amount_money`, `reference_id` and `idempotency_key`), and `onCbxSquareNotification($type, $event, $orderId)` fires for every verified webhook (`$event` the decoded notification, `$orderId` 0 where the payment is not this store's):
+
+  ```js
+  document.addEventListener('cbx:square-options', (event) => {
+    event.detail.options.style['.input-container'].borderRadius = '12px';
+  });
+  ```
+- Nexi Checkout in the shop is the part `nexi.php` of `commerce2payment`: the test-mode notice `.commerce2-nexi-testhint` and the frame's place `#commerce2-nexi-checkout[data-nexi-checkout]` (keep the `id`: Nexi's script mounts into it). `configbox/payments/nexicheckout` adds `has-provider-button` to `.commerce2-card-form`, which hides `.commerce2-pay-button`: the frame has Nexi's own Pay button. The fields are in Nexi's frame, where `custom.css` doesn't reach.
+- **The look of Nexi's checkout:** `cbx:nexi-options` bubbles from `#commerce2-nexi-checkout` before the frame is made; `event.detail.options` are the options of `Dibs.Checkout` (`checkoutKey`, `paymentId`, `containerId`, `language`, `theme`). The `theme` starts with the page's `--cb-text`, `--cb-primary`, `--cb-link`, `--cb-radius-control` and font; Nexi's keys are `textColor`, `primaryColor`, `linkColor`, `backgroundColor`, `fontFamily`, `buttonRadius`, `buttonTextColor` and others. A theme set in Nexi's portal wins over it. Leave `checkoutKey`, `paymentId` and `containerId` alone:
+
+  ```js
+  document.addEventListener('cbx:nexi-options', (event) => {
+    event.detail.options.theme.buttonRadius = '999px';
+  });
+  ```
+
+- **The look of Mollie's card fields:** they sit in Mollie's frames and take the `--cb-*` tokens, light and dark. `cbx:mollie-options` bubbles before the fields are made, and again when the page turns light or dark: `event.detail.styles` are the `styles` of Mollie's components (`base`, `valid`, `invalid`), `event.detail.options` the options of `Mollie()` (`locale`, `testmode`; first time only). Register the listener on `document` before the payment page's script runs:
+
+  ```js
+  document.addEventListener('cbx:mollie-options', (event) => {
+    event.detail.styles.base.fontSize = '18px';
+  });
+  ```
+
+- **Apple Pay** is the part `applepay.php` (the amount) with `applepaybutton.php` in it (Apple's button and the texts around it; Mollie's part uses it, too). `.commerce2-applepay[data-state]` is `loading`, `ready`, `busy` or `unavailable`, and `payment.css` shows the parts of a state. `[data-applepay-button]` is the button's place. `cbx:applepay-options` bubbles from there before the button is made, and again when the page turns light or dark: `event.detail.button` is Apple's button. With Stripe these are the options of the Express Checkout Element, and `event.detail.elements` those of Stripe's `elements()` (first time only). With Mollie they are `{style, type, locale}` of `<apple-pay-button>`, and `event.detail.request` is Apple's `ApplePayPaymentRequest` for the sheet; the amount that is charged stays the order's. Keep Apple's rules for its button. Register the listener on `document` before the payment page's script runs:
+
+  ```js
+  document.addEventListener('cbx:applepay-options', (event) => {
+    event.detail.button.buttonType = { applePay: 'order' }; // Stripe; with Mollie: event.detail.button.type = 'order'
+  });
+  ```
+
+- **Another processor for Apple Pay:** a folder `applepay_processors/<key>/` in the customization folder with a `processor.php`, whose class `Commerce2ApplepayProcessor<Key>` extends `Commerce2PaymentProviderBase` (`getKey()` returns `applepay`). `getTitle()` and `renderSettings($settings)` are its choice and its fields in the settings, `getSettingKeys()` the names of those fields, `getClientAssets()` names in `config.module` the AMD module that puts the button into its place, and `startPayment()`, `confirmPayment()` and `handleCallback()` are a provider's. `ownsWebhook(Commerce2PaymentCallback $req)` says which webhook calls are its own. A folder with the key `stripe` or `mollie` replaces ours.
+- **Which methods of a provider the store offers:** a provider that returns a list from `getMethodChoices()` (`id => {title, default, help}`) gets the tick list with `renderMethodChoices($settings)` in its settings, stores it as `method_<id>` (add `getMethodSettingKeys()` to `getSettingKeys()`) and asks `isMethodOffered($id, $settings)`. A provider in the customization folder can use it. To add a method to the list of a shipped one, extend its class there.
+- **Redsys** is the part `redsys.php` (override it in `templates/commerce2payment/`): the methods are radios `input[name="method"]` (`card`, `bizum`, or `redsys` for Redsys's page) in `.commerce2-redsys-methods` with a `[data-method]` on each label; `.commerce2-redsys-card` holds the card's fields, a `[data-redsys-field="card-number|card-expiration|cvv"]` each, with the element `#redsys-card-number`, `#redsys-card-expiration`, `#redsys-cvv` for Redsys's frame. Keep those ids, the hidden `#redsys-token` and `#redsys-error` (Redsys's script writes into them) and `#redsys-pay-button`, where Redsys's own pay button sits hidden: the page's Pay presses it. Redsys's error codes of the fields show in `.commerce2-redsys-field-error`, in the texts of the panel's `data-errors` (keys `COMMERCE2_PAYMENT_REDSYS_ERROR_*`).
+- **The look of Redsys's card fields:** Redsys takes CSS text for its frames, which `configbox/payments/redsysinsite` makes from the `--cb-*` tokens. `cbx:redsys-options` bubbles from `.commerce2-redsys-card` before the fields are made (for every try, and when the page turns light or dark): `event.detail.styles` holds `box` (the card number's container), `input` (the card number), `field` (expiry and code) and `button` (Redsys's hidden button), `event.detail.placeholders` holds `number`, `expiry` and `cvv`. Each frame's page keeps the browser's 8 px margin, which the default styles take back with `margin:-8px`. Register the listener on `document` before the payment page's script runs:
+
+  ```js
+  document.addEventListener('cbx:redsys-options', (event) => {
+    event.detail.styles.input += 'font-size:18px;';
+    event.detail.placeholders.number = '';
+  });
+  ```
+
 - Stripe's card fields are in Stripe's own frame, where `custom.css` doesn't reach. They take the `--cb-*` tokens (`--cb-primary`, `--cb-surface`, `--cb-text`, `--cb-text-muted`, `--cb-field-border`, `--cb-danger`, `--cb-radius-control`), light and dark. To change more, listen for `cbx:stripe-options`, which bubbles from `#commerce2-stripe-element` (on the classic payment result page from `.stripe-element-slot`) before the fields are made and again when the page turns light or dark: `event.detail.elements` are the options of Stripe's `elements()` (`appearance`, `locale`, `fonts` - empty by default), `event.detail.payment` those of the Payment Element (`layout`, `wallets`, `defaultValues.billingDetails` with the order's billing address …; first time only). Register the listener on `document` before the payment page's script runs.
+- **TWINT (Worldline)** is the part `worldlinetwint.php` of `commerce2payment` (override it in `templates/commerce2payment/`), with `configbox/payments/worldlinetwint` as its module. Keep the hooks: `[data-twint-root]` around it, the steps `[data-twint-step="start"]` and `[data-twint-step="code"]`, the image `[data-twint-qr]`, the code `[data-twint-token]`, the line `[data-twint-status]`, the button `[data-twint-renew]` and the texts in `script.commerce2-twint-texts`. An open code is in `$this->clientPayload['twint']` (`qrCode` as a data URI, `pairingToken`, `shownAt`), so a reload shows it again. Two events bubble from `[data-twint-root]`: `cbx:twint-code-shown` (`detail.pairingToken`, `detail.qrCode`) when a code appears and `cbx:twint-code-expired` when the wait for the app ran out. The QR code stands on white in both schemes, as scanners need; everything else takes the `--cb-*` tokens. The request to Worldline: event `onCbxWorldlinePaymentRequest`.
+- **Saferpay** pays on the shop's page by default (input_mode `embedded`): the part `saferpayfields.php` of `commerce2payment` (override it in `templates/commerce2payment/`) holds the test hint `.commerce2-saferpay-testhint` and `[data-saferpay-form]` with one box `[data-saferpay-field="cardnumber|expiration|cvc"]` per field. Its placeholders keep Saferpay's ids `fields-card-number`, `fields-expiration` and `fields-cvc` and need a height; `configbox/payments/saferpayfields` replaces them with Saferpay Fields' frames, where `custom.css` doesn't reach (the boxes are `.cb-hosted-field` in `payment.css`, `.is-focused` / `.is-invalid` set by the module, the error line `.commerce2-saferpay-field-error`). `cbx:saferpay-options` bubbles from `[data-saferpay-form]` before the fields are made and again when the page turns light or dark: `event.detail.options` are the options of `SaferpayFields.init()` (`style` - CSS text per Saferpay selector, starting with the `--cb-text`, `--cb-text-muted` and `--cb-danger` colours -, `language`, `placeholders`; add `cssUrl` for a style sheet of your own). `[data-saferpay-drawn]` counts the drawings. Where the bank asks for its check, Saferpay's 3-D Secure page opens in `.commerce2-saferpay-challenge` inside `#commerce2-3ds-container`; its end comes back to the webhook address with `sfp_frame=1` and tells the page by `postMessage`. On the server, `onCbxSaferpayTransactionRequest(&$request, $ctx)` changes the `Transaction/Initialize` request (`Payment`, `Payer`, `ReturnUrl`, `RedirectNotifyUrls`, `Authentication`; keep `PaymentMeans` and the addresses). With input_mode `hosted` the customer pays on Saferpay's page (ACTION_REDIRECT) instead; its look is Saferpay's - a *Payment Page configuration* in the Saferpay Backoffice, named in the request's `ConfigSet` through the event `onCbxSaferpayPaymentPageRequest`, which changes the request to `PaymentPage/Initialize`. The return and the notification name the ledger row (`payment_id`) and a key only the store can make (`sfp_key`).
+- **Authorize.net** pays on the shop's page by default (input_mode `embedded`, Accept.js): the part `authorizenetcard.php` of `commerce2payment` (override it in `templates/commerce2payment/`) holds the test hint `.commerce2-authorizenet-testhint` and `[data-authorizenet-card]` with the shop's own card fields - it renders the shared part `cardfields` (`#cc_number`, `#cc_exp`, `#cc_cvc`) and adds the billing postcode `#cc_zip` (`data-card="zip"`, filled from `$this->clientPayload['postalCode']`). These are page inputs, styled by `custom.css` like any other. `configbox/payments/authorizenetaccept` sends them with Accept.js: before that the bubbling, cancelable event `cbx:authorizenet-card` fires on the part (`event.detail.secureData` - `authData` and `cardData` as `Accept.dispatchData()` takes them; `preventDefault()` stops the payment), after it `cbx:authorizenet-nonce` (`event.detail.response`, Accept.js's answer). On the server, `onCbxAuthorizenetTransactionRequest(&$request, $ctx)` changes the `createTransactionRequest` that charges the nonce (keep `payment.opaqueData`, `amount` and `order.invoiceNumber`). With input_mode `hosted` the part is `authorizenet` (`views/commerce2payment/tmpl/authorizenet.php`, the test hint and the line before the customer is sent on) with the module `configbox/payments/authorizenethosted`, which posts the form token to Authorize.net's payment form. Before posting it fires the bubbling, cancelable DOM event `cbx:authorizenet-form` on the part (`detail`: `action`, `fields`, `target`); `preventDefault()` keeps the customer on the page, e.g. to open the form in a frame of your own with the token in `fields.token`. The request for the token goes through `onCbxAuthorizenetHostedPageRequest`. Authorize.net's webhook address has no query string: the shared webhook asks the published providers' `recognizesWebhook($req)` when a message names no `provider_key` - a provider of your own with the same restriction implements it. Its return and cancel addresses carry no `&` either (Authorize.net cuts them there): they go through the task `commerce2payment.relay`, whose one parameter `to` is the base64url-encoded query of the handleReturn or cancel address (`Commerce2ProviderAuthorizenet::relayUrl()`).
+- **Why a card was declined.** A provider's declined outcome may carry a reason code; the payment page shows the matching text of `texts.declineReasons` in its bridge data (`incorrect_cvc`, `expired_card`, `insufficient_funds`, `invalid_card`, `authentication_required`, `card_not_supported` - keys `COMMERCE2_PAYMENT_DECLINED_CVC`, `_EXPIRED`, `_FUNDS`, `_INVALID_CARD`, `_AUTHENTICATION`, `_NOT_SUPPORTED`, overridable in `overrides.ini`) and the general text for any other code.
+- **PayU** is the part `payu.php` of `commerce2payment` (override it in `templates/commerce2payment/`): the test-mode notice `.commerce2-payu-testhint`, the panel `[data-payu-form]` (its `data-error` is the line for a card PayU could not read, key `COMMERCE2_PAYMENT_PAYU_ERROR_CARD`), the fields `[data-payu-field="number|date|cvv"]` with the elements `#payu-number`, `#payu-date` and `#payu-cvv`, where `configbox/payments/payusecureform` renders PayU's Secure Form inputs (keep those ids), and `.commerce2-payu-field-error`. The inputs are PayU's frames, where `custom.css` doesn't reach: their colours come from the `--cb-*` tokens and follow the page's light or dark scheme. `cbx:payu-options` bubbles from `[data-payu-form]` before the fields are made: `event.detail.options` is what every field gets (`style` with `basic`, `invalid` and `placeholder`, `lang`; add `fonts`), `event.detail.fields.number|date|cvv` what one field gets (e.g. `placeholder`, `label`, `cardIcon`) - see PayU's Secure Form documentation. Pay tokenizes the card and posts the token to `/confirm`; PayU's page of 3-D Secure (`payload.step` `threeds`) loads in a hidden frame `.commerce2-payu-challenge` in `#commerce2-3ds-container` and shows instead of the form only when the bank asks the customer. On the server, `onCbxPayuOrderRequest(&$request, $ctx)` changes the body of `POST /api/v2_1/orders` (e.g. `description`, `buyer`, `products`, `additionalDescription`; keep `totalAmount`, `currencyCode`, `extOrderId`, `notifyUrl`, `continueUrl` and `payMethods`), and `onCbxPayuNotification($order, $orderId)` fires for every notification whose signature is the POS's (`$order` the notification's `order` array, `$orderId` 0 where it is not this store's order). Its extOrderId names the ledger row and a key only the store can make (`Commerce2ProviderPayu::extOrderIdOf()`).
+- **A provider offered in some currencies only** answers `getCurrencies($settings)` with the ISO codes it takes (TWINT: `['CHF']`; Saferpay: its setting **Currencies**; Authorize.net and PayU: their setting **Currency**); the checkout leaves it out for an order in another currency. A provider without the method is offered in every currency.
+- **The payment page's form flow, per provider:** `config.formTitle` replaces the page's heading, and `config.waitSeconds` how long the page keeps asking for the result after Pay (the default is about two minutes) - TWINT waits five minutes, the time the customer has to confirm in the app.
+- Klarna is the part `klarna.php` of `commerce2payment`: the sentence above and `#commerce2-klarna-widget`, where Klarna draws its own frame (`custom.css` doesn't reach into it). An own part keeps the element with that id. `configbox/payments/klarna` fills it and opens Klarna's window. To change what Klarna is asked for, listen on `document` for `cbx:klarna-options`, which bubbles from `#commerce2-klarna-widget` once, before the widget is made: `event.detail.load` are the options of `Klarna.Payments.load()` (`payment_method_categories`, `instance_id` ...), `event.detail.authorize` those of `authorize()`. Example: `event.detail.load.payment_method_categories = ['pay_later'];`
+- A provider whose window reports back to the page that opened it sets `opensWindow` in `getClientAssets()`. The payment page then goes out with `Cross-Origin-Opener-Policy: same-origin-allow-popups`, whatever the site sends otherwise.
 - **The store's own font in Stripe's fields.** By default Stripe gets no font file and draws its fields in the system font. A store whose server sends its font files with `Access-Control-Allow-Origin` (Stripe loads them from `https://js.stripe.com`), or that has a stylesheet with `@font-face` rules on a host that allows it, hands it over in the event - one font file, or `cssSrc` for a stylesheet:
 
   ```js

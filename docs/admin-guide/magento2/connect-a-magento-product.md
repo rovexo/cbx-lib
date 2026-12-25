@@ -31,7 +31,7 @@ customer configures right on the product page and adds the result to the normal 
    product to attach.
 5. **Save** the product.
 
-![A product's custom option of type CBX Configuration](img/magento-product-custom-option.jpeg)
+![A product's custom option of type CBX Configuration](img/magento-product-custom-option.webp)
 
 ## What happens next
 
@@ -39,7 +39,7 @@ The configurator renders automatically on that product's storefront page — the
 product-options area, the visual preview in the image/gallery area. There is nothing to place,
 no widget and no page edit: the custom option is the only attachment point, and it is enough.
 
-![The storefront product page with the CBX configurator in the product-options area and the visual preview in the gallery](img/magento-storefront-configurator.jpeg)
+![The storefront product page with the CBX configurator in the product-options area and the visual preview in the gallery](img/magento-storefront-configurator.webp)
 
 The price above the questions is the CBX-calculated total, updated live as the customer
 chooses; **Add to Cart** is Magento's own button, unchanged.

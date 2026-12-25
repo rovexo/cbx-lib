@@ -47,7 +47,7 @@ The wording of this screen, text by text: [Default texts](texts/customer-area.md
 
 ## The frame, on every tab
 
-![The customer area's frame and Overview tab on a wide screen: on one line the title "Customer area", the company name and the button Configure a product; under it the tab row Overview, Quotes, Orders, Approvals with a count, Addresses, Company, Agent activity, AI agents, Account.](img/customer-overview-1440.jpeg)
+![The customer area's frame and Overview tab on a wide screen: on one line the title "Customer area", the company name and the button Configure a product; under it the tab row Overview, Quotes, Orders, Approvals with a count, Addresses, Company, Agent activity, AI agents, Account.](img/customer-overview-1440.webp)
 
 *The customer area's frame and Overview tab · wide screen, 1440 px*
 
@@ -76,7 +76,7 @@ The head is the part `portal_head.php` with the class
 `.c2p-portal-head-folds`; an override without that class keeps the head on a phone (and the Overview's
 own button then stays hidden). The same holds for the [partner area](partner-area.md).
 
-![The tab menu opened on a phone: a button "Overview" with the count 1, and below it the list Overview, Quotes, Orders, Approvals 1, Addresses, Company, Agent activity, AI agents, Account and, set apart at the end, Log out.](img/customer-tabs-phone-menu-390.jpeg)
+![The tab menu opened on a phone: a button "Overview" with the count 1, and below it the list Overview, Quotes, Orders, Approvals 1, Addresses, Company, Agent activity, AI agents, Account and, set apart at the end, Log out.](img/customer-tabs-phone-menu-390.webp)
 
 *The tab menu opened · phone, 390 px wide*
 
@@ -130,7 +130,7 @@ waits), the **Preferred currency** with Change (only with more than one store cu
 company?". Then **Latest quotes** and **Latest orders**, five each, with **All quotes** and **All
 orders**.
 
-![The Overview tab on a phone: the tab button first, Configure a product, tiles two per row, then the latest quotes as cards.](img/customer-overview-390.jpeg)
+![The Overview tab on a phone: the tab button first, Configure a product, tiles two per row, then the latest quotes as cards.](img/customer-overview-390.webp)
 
 *The Overview tab · phone, 390 px wide*
 
@@ -162,7 +162,7 @@ Everything on the Overview is a link; nothing changes data here.
 | **Data** | `$this->quotes` (the newest 25, or as many as `show` asks for, at most 1000; `loadDocuments()` with the filters of `filterSql()`: rows of `#__cbx_quote`), `$this->filters` (`status`, `q`), `$this->paging` (`total`, `shown`, `urlMore`, `''` once all are shown; from `ConfigboxStorefrontCommerceHelper::makePaging()`), `$this->quoteStatusLabels` (`ConfigboxStorefrontCommerceHelper::getQuoteStatusFilter()`), `quoteUrls`, `quotePdfUrls`, `showsNet`. Each row's badge comes from `ConfigboxStorefrontCommerceHelper::getQuoteState()` in `list_quotes.php`. See [Data](#data) |
 | **Texts** | `COMMERCE2_CUSTOMER_FILTER_*`, `COMMERCE2_PARTNER_FILTER_*`, `COMMERCE2_FILTER_TOGGLE`, `COMMERCE2_FILTER_ACTIVE_COUNT`, `COMMERCE2_LIST_SHOWING`, `COMMERCE2_LIST_SHOW_MORE`, `COMMERCE2_LIST_LOADING`, `COMMERCE2_CUSTOMER_NO_QUOTES*`, `COMMERCE2_CUSTOMER_COLUMN_*`, `COMMERCE2_STORE_QUOTE_*`, `COMMERCE2_STORE_TOTAL_*` |
 
-![The Quotes tab: a filter bar with Search ("Number, reference or colleague"), Status ("Every status") and Show; the table Quote (number, date and reference), Status (badges such as Price requested, Open with "Waits for approval", Ready to accept, Ordered, Expired), Created by, Net total ("follows" while the price is requested), Valid until, and View and PDF per row.](img/customer-quotes-1440.jpeg)
+![The Quotes tab: a filter bar with Search ("Number, reference or colleague"), Status ("Every status") and Show; the table Quote (number, date and reference), Status (badges such as Price requested, Open with "Waits for approval", Ready to accept, Ordered, Expired), Created by, Net total ("follows" while the price is requested), Valid until, and View and PDF per row.](img/customer-quotes-1440.webp)
 
 *The Quotes tab · wide screen, 1440 px*
 
@@ -175,7 +175,7 @@ Everything on the Overview is a link; nothing changes data here.
   by, Net total (company members) or Total (private customers), Valid until, **View** and **PDF**.
 - The newest 25, then "Showing %s of %s" and **Show more**, which adds the next 25 under the list.
 
-![The Quotes tab on a phone: a Filter button that opens the filters, then each quote as a card with labelled lines (Status, Created by, Net total, Valid until) and View and PDF.](img/customer-quotes-390.jpeg)
+![The Quotes tab on a phone: a Filter button that opens the filters, then each quote as a card with labelled lines (Status, Created by, Net total, Valid until) and View and PDF.](img/customer-quotes-390.webp)
 
 *The Quotes tab · phone, 390 px wide*
 
@@ -210,7 +210,7 @@ filtered list can be bookmarked and Back returns to the list before.
 | **Data** | `$this->orders` (the newest 25, or as many as `show` asks for; `loadDocuments()`: rows of `#__cbx_order`), `filters`, `paging`, `$this->orderStatusLabels` (`ConfigboxCommerceEnums::orderStatus()`), `orderUrls`, `orderPdfUrls`; where the host shop places the orders (Magento) `$this->hostOrderRefs` (order id => the shop's number, `ConfigboxStorefrontCommerceHelper::hostOrderRefsOf()`) and `$this->hostCharges` (order id => what the shop charges, `hostOrderCharges()`). See [Data](#data) |
 | **Texts** | As Quotes, with `COMMERCE2_CUSTOMER_NO_ORDERS*`, `COMMERCE2_PARTNER_ORDER_NUMBER`, `COMMERCE2_PARTNER_PAID`, `COMMERCE2_STORE_HOST_*` |
 
-![The Orders tab: Search and Status filters and Show; the table Order no. (with reference), Status (Confirmed, Shipped with "paid", Completed with "paid"), Ordered by, Net total, Date, View and PDF.](img/customer-orders-1440.jpeg)
+![The Orders tab: Search and Status filters and Show; the table Order no. (with reference), Status (Confirmed, Shipped with "paid", Completed with "paid"), Ordered by, Net total, Date, View and PDF.](img/customer-orders-1440.webp)
 
 *The Orders tab · wide screen, 1440 px*
 
@@ -246,7 +246,7 @@ the newest 25 orders with **Show more**, and links to each order and its PDF.
 | **Data** | `$this->pending` (`ConfigboxCommerce2Mandate::getPendingFor()`: rows of `#__cbx_quote` plus `requested_by_name`, `customer_name`, `may_decide` and `decision_blocker`), `quoteUrls`, and `tabCounts['approvals']` (how many this person may decide). Prepared on every tab, for the count. The same list as an AI agent reads it: [`cbx_shop_list_approvals`](../../technical/reference/storefront-mcp/cbx_shop_list_approvals.md). See [Data](#data) |
 | **Texts** | `COMMERCE2_CUSTOMER_APPROVAL*`, `COMMERCE2_COMPANY_APPROVALS`, `COMMERCE2_COMPANY_DECIDE`, `COMMERCE2_COMPANY_LIMIT`, `COMMERCE2_APPROVAL_MAIL_REQUESTED_BY`, `COMMERCE2_CUSTOMER_NO_APPROVALS`, `APPROVALS_ALL_ON_PAGE` |
 
-![The Approvals tab: "Waiting for an approval" with a count, the group "For you to decide" with one quote (number and the requester's note), Requested by, Waiting since, Net total, Limit and the button "Look at it and decide"; under it "Open a quote to see what is ordered, then approve or decline it there" and the link "All approvals that wait for you, on one page".](img/customer-approvals-1440.jpeg)
+![The Approvals tab: "Waiting for an approval" with a count, the group "For you to decide" with one quote (number and the requester's note), Requested by, Waiting since, Net total, Limit and the button "Look at it and decide"; under it "Open a quote to see what is ordered, then approve or decline it there" and the link "All approvals that wait for you, on one page".](img/customer-approvals-1440.webp)
 
 *The Approvals tab · wide screen, 1440 px*
 
@@ -287,7 +287,7 @@ Approving and declining happen on the quote page, not here; this tab only leads 
 | **Data** | `$this->addresses` (`ConfigboxStorefrontCommerceHelper::projectAddresses()`: arrays with `addressId`, `label`, `recipientName`, `organization`, `line1`, `line2`, `postalCode`, `city`, `countryCode`, `phone`, `isDefaultBilling`, `isDefaultShipping`, plus `regionLine`, `urlEdit`, `urlDelete`, `urlDefault`), `$this->companyAddresses` (the same, with `regionLine`), `editAddress`, `$this->addressForm` (the form's values and its country, state, county and city), `$this->addressFieldModes` (field => hidden, optional or required, `ConfigboxStorefrontCommerceHelper::getAccountFieldModes()`), `showAddressForm`, `savedAddressId`, `savedAddressIsNew`, `addressRemoved` (the request's `address_saved`, `address_added`, `address_removed` the save sends back with), `ownTimeZone`, `$this->currencyState` (`ConfigboxDocumentCurrency::getPreferenceState()`: `target`, `canEdit`, `currentId`, `companyName`); all from `prepareAddresses()` and `prepareCurrency()`. The same addresses as an AI agent reads them: [`cbx_shop_list_addresses`](../../technical/reference/storefront-mcp/cbx_shop_list_addresses.md). See [Data](#data) |
 | **Texts** | `COMMERCE2_CUSTOMER_ADDRESS_*`, `COMMERCE2_CUSTOMER_ADD_ADDRESS`, `COMMERCE2_CUSTOMER_EDIT_ADDRESS`, `COMMERCE2_CUSTOMER_NO_ADDRESSES`, `COMMERCE2_CUSTOMER_COMPANY_ADDRESSES_*`, `COMMERCE2_ADDRESS_*`, `TIMEZONE_CARD_*`, `TIMEZONE_FIELD_*`, `CURRENCY_CARD_*`, `CURRENCY_PREFERRED_*` |
 
-![The Addresses tab: "Your addresses" with Add an address, the note "No addresses of your own yet…", "Your company's addresses" with the billing address card and its badges Invoice and Delivery, the form "Add an address" (Name of the address, Recipient, Company, Address lines, ZIP Code, City, Country, Save), and "Your time zone" with a select and Save.](img/customer-addresses-1440.jpeg)
+![The Addresses tab: "Your addresses" with Add an address, the note "No addresses of your own yet…", "Your company's addresses" with the billing address card and its badges Invoice and Delivery, the form "Add an address" (Name of the address, Recipient, Company, Address lines, ZIP Code, City, Country, Save), and "Your time zone" with a select and Save.](img/customer-addresses-1440.webp)
 
 *The Addresses tab · wide screen, 1440 px*
 
@@ -366,7 +366,7 @@ The tab changes most with who is looking:
 | `company-member` | Buyer or approver | The company's facts, **What you may order** (role, limit per order and per month, what is used), the colleagues, and "Roles and limits are set by your company's administrator." |
 | `company-admin` | Administrator | Also the currency, **Edit** / **Suspend** / **Remove** per colleague, **Add a colleague, or change what one may do**, and **Edit company details** |
 
-![The Company tab for an administrator: "The company" (name, address, contact person, e-mail) with Edit company details; "What you may order" (role Administrator, no limit per order and per month); "Your company's currency" with a select and Save; "Accounts in this company" (name and e-mail, Role badge, Per order, Per month, AI agent, Edit, Suspend, Remove); and "Add a colleague, or change what one may do" (E-mail, Role, limits, May set up AI agents, Save).](img/customer-company-admin-1440.jpeg)
+![The Company tab for an administrator: "The company" (name, address, contact person, e-mail) with Edit company details; "What you may order" (role Administrator, no limit per order and per month); "Your company's currency" with a select and Save; "Accounts in this company" (name and e-mail, Role badge, Per order, Per month, AI agent, Edit, Suspend, Remove); and "Add a colleague, or change what one may do" (E-mail, Role, limits, May set up AI agents, Save).](img/customer-company-admin-1440.webp)
 
 *The Company tab for an administrator · wide screen, 1440 px*
 
@@ -380,15 +380,15 @@ The tab changes most with who is looking:
   request first. While one waits: "Change requested on %s - waiting for review"; later "…was
   applied" or "…was declined".
 
-![The Edit company details dialog over the dimmed page: an introduction ("Change what is not right any more… We check your request before anything changes"), Your company (name, website, e-mail, phone, VAT ID, registration number), Address, Who we talk to, a message, Cancel and Send the request.](img/customer-company-edit-1440.jpeg)
+![The Edit company details dialog over the dimmed page: an introduction ("Change what is not right any more… We check your request before anything changes"), Your company (name, website, e-mail, phone, VAT ID, registration number), Address, Who we talk to, a message, Cancel and Send the request.](img/customer-company-edit-1440.webp)
 
 *The Edit company details dialog over the dimmed page · wide screen, 1440 px*
 
-![The Company tab for a private customer while company accounts are on request: "Company account" explains the three roles, then "Request a company account" (Your company, Address, Who we talk to, What you need, Send request).](img/customer-company-request-1440.jpeg)
+![The Company tab for a private customer while company accounts are on request: "Company account" explains the three roles, then "Request a company account" (Your company, Address, Who we talk to, What you need, Send request).](img/customer-company-request-1440.webp)
 
 *The Company tab for a private customer while company accounts are on request · wide screen, 1440 px*
 
-![The administrator's Company tab on a phone: blocks stacked, each colleague as a card.](img/customer-company-admin-390.jpeg)
+![The administrator's Company tab on a phone: blocks stacked, each colleague as a card.](img/customer-company-admin-390.webp)
 
 *The administrator's Company tab · phone, 390 px wide*
 
@@ -396,7 +396,7 @@ The **company request page** for guests (`commerce2customerrequest`) is the same
 introduction, the three steps "Send your request", "We get back to you", "Order as a company", and a
 "Your account" block (names, e-mail, password twice, time zone, "Have an account already? Sign in").
 
-![The company request page for guests: an introduction with the three steps, then the form with Your account and Your company.](img/company-request-1440.jpeg)
+![The company request page for guests: an introduction with the three steps, then the form with Your account and Your company.](img/company-request-1440.webp)
 
 *The company request page for guests · wide screen, 1440 px*
 
@@ -463,7 +463,7 @@ page sends guests to sign in and then to the Company tab, where the account is s
 | **Data** | The activity view's: `$this->rows` and `$this->total` (`ConfigboxAgentLogHelper::findForUser()`: rows of `#__configbox_agent_log`, the signed-in customer's own only), `offset`, `filters`, `entriesHtml`, `showMenuHtml`, `agentsMenuHtml`, `outcomeChoices`, `connectionChoices` (connection key => name), `ledToText`, `dayFrom`, `dayTo`, `isFiltered`, `urlEntries`; all from its `prepareTemplateVars()` |
 | **Texts** | `AGENTLOG_*` |
 
-![The Agent activity tab with nothing in it yet: "What your AI assistants did in this store as you, the latest day on top. Only you see this list.", filters From–To, Show ("Everything except Configurator selections"), Notable only, How it ended, and the empty message.](img/customer-activity-1440.jpeg)
+![The Agent activity tab with nothing in it yet: "What your AI assistants did in this store as you, the latest day on top. Only you see this list.", filters From–To, Show ("Everything except Configurator selections"), Notable only, How it ended, and the empty message.](img/customer-activity-1440.webp)
 
 *The Agent activity tab with nothing in it yet · wide screen, 1440 px*
 
@@ -513,7 +513,7 @@ this tab with that one agent ticked.
 | **Data** | The agent view's: `$this->state` (off, enabled, blocked, not_allowed, request, pending, rejected; `ConfigboxAgentAccess::getState()`), `request`, `reason`, `mcpUrl`, `$this->connections` (`ConfigboxAgentAccess::getConnections()`: rows of `ConfigboxApiActivityHelper::getConnectionsForCustomer()` plus `limit_order`, `limit_month`, `store_limit`, `may_order`), `$this->apiKeys` (`ConfigboxCustomerApiKeys::getKeysFor()`), `apiKeyPresets`, `apiKeyIssued` (shown once), `$this->webhooks` (`ConfigboxCustomerWebhooks::getFor()`, each with its `log`), `webhookEvents`, `webhookCreated`, `webhookDocsUrl` (the reference; empty while customer webhooks are off); plain objects and arrays, described in `views/agentaccess/view.html.php`'s doc comments. `systems.php` reads its own data in the template (`ConfigboxMachineAccess::getContext()`, `getForContext()`). A system access as the Commerce API and webhooks give it: [machine access](../../technical/reference/webhooks/payload-machine-access.md) |
 | **Texts** | `AGENT_*`, `API_*`, `MACHINE_*`, `CWH_*` (webhooks), `OAUTH_*` |
 
-![The AI agents tab: a notice "Your account can use AI agents", four jump cards (Connect your AI agent, Connect your purchasing or ERP system, API keys, Webhooks), an explanation with what an agent can do (Find and configure, Prepare quotes, Order only if you allow it), "Connect your agent" with the address to copy, then the sections for a purchasing or ERP system, API keys and webhooks.](img/customer-ai-agents-1440.jpeg)
+![The AI agents tab: a notice "Your account can use AI agents", four jump cards (Connect your AI agent, Connect your purchasing or ERP system, API keys, Webhooks), an explanation with what an agent can do (Find and configure, Prepare quotes, Order only if you allow it), "Connect your agent" with the address to copy, then the sections for a purchasing or ERP system, API keys and webhooks.](img/customer-ai-agents-1440.webp)
 
 *The AI agents tab · wide screen, 1440 px*
 
@@ -580,7 +580,7 @@ tab shows the connection once it exists.
 | **Data** | The security view's: `$this->factors` (`ConfigboxAccountSecurity::getFactors()`: the platform's sign-in factors as arrays), split into `apps`, `passkeys`, `backupCodes` and `otherFactors`; `supportsSecondFactor`, `supportsPasskeys`, `policy`, `promptMode`, `showPrompt`, `setupRequested`, `urlContinue`, `returnEncoded`, `formToken`; described in `views/accountsecurity/view.html.php`'s doc comments |
 | **Texts** | `ACCOUNT_SECURITY_*`, `LOGIN_*` (the second step and passkey messages) |
 
-![The Account tab: the badge "Password only" with a hint; Authenticator app (Set up an authenticator app), Backup codes (only after an app is set up), Passkeys (a name field and Add a passkey), Password (current and new, Change password), a note for a lost phone, and at the end "Signed in as" with Log out.](img/customer-account-1440.jpeg)
+![The Account tab: the badge "Password only" with a hint; Authenticator app (Set up an authenticator app), Backup codes (only after an app is set up), Passkeys (a name field and Add a passkey), Password (current and new, Change password), a note for a lost phone, and at the end "Signed in as" with Log out.](img/customer-account-1440.webp)
 
 *The Account tab · wide screen, 1440 px*
 

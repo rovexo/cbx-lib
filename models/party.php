@@ -129,13 +129,76 @@ class ConfigboxModelParty extends KenedoModel {
 			'apiDescription'=>'Primary contact number for the party.',
 		);
 
+		// "I'm buying as" (ConfigboxBuyerType): what the customer said last - decides net or gross display and the
+		// consumer texts of their next orders and quotes. Placed documents keep their own (frozen) value.
+		$propDefs['buyer_type'] = array(
+			'name' => 'buyer_type', 'nullable' => true, 'dataType' => 'varchar(16)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_LABEL', 'Buys as'),
+			'tooltip' => KText::_('BUYER_TYPE_ADMIN_TOOLTIP', 'Decides how prices are shown and whether the consumer texts and the withdrawal button apply. Not chosen yet: asked at the next checkout. Orders already placed keep what they were placed with.'),
+			'type' => 'radio',
+			'choices' => ConfigboxBuyerType::getChoices(),
+			// One under the other, "Not chosen yet" with what it means; the lines under it are buyer_type_info's
+			'stacked' => true,
+			'choiceHints' => array('' => KText::_('BUYER_TYPE_ADMIN_HINT_NOT_CHOSEN', 'Asked at the next checkout')),
+			'default' => null,
+			'required' => 0,
+			'appliesWhen' => array('kind' => 'person'),
+			'addDropdownFilter' => true,
+			'positionForm' => 38000,
+			'apiTitle' => 'Buys as',
+			'apiDescription' => 'What the customer said at checkout, in the quote request or in the customer area ("I\'m buying as"): `private` (a consumer: prices with VAT, consumer rights such as withdrawal) or `company` (a business). Null: not chosen yet - asked at the next checkout. Company accounts, sales partners and PunchOut buyers are always treated as `company`, whatever this says. Changing it never changes orders or quotes already made; they keep their own `buyerType`.',
+		);
+
+		$propDefs['buyer_company_name'] = array(
+			'name' => 'buyer_company_name', 'nullable' => true, 'dataType' => 'varchar(255)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_COMPANY_NAME', 'Company name'),
+			'tooltip' => KText::_('BUYER_TYPE_ADMIN_COMPANY_NAME_TOOLTIP', 'The company the customer buys for, given when they buy as a company. Printed on the billing address of their orders.'),
+			'type' => 'string', 'default' => null, 'required' => 0,
+			'appliesWhen' => array('kind' => 'person'),
+			'positionForm' => 39000,
+			'apiTitle' => 'Company name',
+			'apiDescription' => 'The company a person buys for, given with buyer type `company`. Copied onto the billing address of new orders and quotes. Not the name of a company account (see companies).',
+		);
+
+		$propDefs['buyer_type_source'] = array(
+			'name' => 'buyer_type_source', 'nullable' => true, 'dataType' => 'varchar(24)',
+			'label' => KText::_('BUYER_TYPE_ADMIN_SOURCE', 'Buyer type set by'),
+			'type' => 'string', 'default' => null, 'required' => 0, 'invisible' => true,
+			'positionForm' => 40150,
+			'apiTitle' => 'Buyer type set by',
+			'apiDescription' => 'Where `buyerType` was set last: `checkout`, `quote_request`, `account` (customer area), `staff` (back office), `store` (a store\'s own code). Written by the store, never send it.',
+		);
+
+		$propDefs['buyer_type_changed_at'] = array(
+			'name' => 'buyer_type_changed_at', 'type' => 'datetime', 'default' => null, 'required' => 0, 'invisible' => true,
+			'label' => KText::_('BUYER_TYPE_ADMIN_CHANGED_AT', 'Buyer type set on'),
+			'positionForm' => 40160,
+			'apiTitle' => 'Buyer type set at',
+			'apiDescription' => 'When `buyerType` was set last, UTC. Written by the store, never send it.',
+		);
+
+		// The lines under "Buys as": what it decides, and who set it last and when ("Last chosen by the customer at
+		// checkout on ...")
+		$propDefs['buyer_type_info'] = array(
+			'name' => 'buyer_type_info',
+			'label' => '',
+			'type' => 'buyertypeinfo',
+			'hideAdminLabel' => true,
+			'appliesWhen' => array('kind' => 'person'),
+			'positionForm' => 38500,
+			'apiTitle' => 'Buyer type history',
+			'apiDescription' => 'Back-office form chrome only (who set the buyer type last, and when); no value.',
+		);
+
 		$propDefs['tax_id'] = array(
 			'name' => 'tax_id', 'nullable' => true,
-			'label' => KText::_('COMMERCE2_LABEL_TAX_ID'),
+			// "VAT ID" on the customer form, beside "Buys as" (the API keeps calling it a tax ID)
+			'label' => KText::_('PARTY_LABEL_VAT_ID', 'VAT ID'),
 			'tooltip' => KText::_('COMMERCE2_TOOLTIP_PARTY_TAX_ID'),
 			'type' => 'string',
 			'required' => 0,
 			'positionForm' => 40000,
+			'apiTitle' => 'Tax ID',
 		);
 
 		$propDefs['tax_id_type'] = array(
@@ -151,6 +214,16 @@ class ConfigboxModelParty extends KenedoModel {
 		);
 
 		// Cross/self FKs: pseudo-joins (see class doc). Display only; not a source of an automatic SQL join.
+		$propDefs['buyer_reference'] = array(
+			'name' => 'buyer_reference', 'nullable' => true, 'dataType' => 'varchar(255)',
+			'label' => KText::_('BUYER_REFERENCE_LABEL', 'Buyer reference (Leitweg-ID)'),
+			'tooltip' => KText::_('BUYER_REFERENCE_CUSTOMER_TOOLTIP', 'The reference this customer wants on its e-invoices - for German public authorities the Leitweg-ID. Printed on its invoices and written into XRechnung and Peppol e-invoices. The customer can change it in the customer area.'),
+			'type' => 'string', 'default' => null, 'required' => 0,
+			'positionForm' => 40200,
+			'apiTitle'=>'Buyer reference',
+			'apiDescription'=>'EN 16931 BT-10: the reference the customer wants on its e-invoices; for German public-sector buyers the Leitweg-ID that XRechnung requires. An order can carry its own; empty here falls back to the customer\'s company.',
+		);
+
 		$propDefs['owner_agent_party_id'] = array(
 			'name' => 'owner_agent_party_id', 'nullable' => true,
 			'label' => KText::_('COMMERCE2_PARTY_LABEL_CUSTOMER_OF', 'Customer of'),
@@ -236,6 +309,20 @@ class ConfigboxModelParty extends KenedoModel {
 			'apiDescription' => 'The addresses of this party (see address, `party_id`).',
 		);
 
+		// The data protection card: download all data, anonymise on a deletion request (ConfigboxPrivacy). A person's
+		// card only - a company's data is the business's.
+		$propDefs['privacy_actions'] = array(
+			'name' => 'privacy_actions',
+			'label' => KText::_('PRIVACY_CARD_TITLE', 'Data protection'),
+			'type' => 'privacyactions',
+			'subjectParam' => 'party_id',
+			'hideAdminLabel' => true,
+			'appliesWhen' => array('kind' => 'person'),
+			'positionForm' => 80000,
+			'apiTitle' => 'Data protection actions',
+			'apiDescription' => 'Back-office form chrome only (download all data, anonymise on a deletion request); no value.',
+		);
+
 		// Timestamps: declared as (invisible) properties so KenedoModel::store()'s base-data loop persists
 		// them — store() only writes columns that have a property. Filled in prepareForStorage().
 		$propDefs['created_at'] = array(
@@ -300,6 +387,20 @@ class ConfigboxModelParty extends KenedoModel {
 		}
 
 		ConfigboxCommerceHelper::stampTimestamps($data);
+
+		// "Buys as": '' is "not chosen yet". Changed here (staff, the API), it says so - where it came from and when.
+		if (property_exists($data, 'buyer_type')) {
+			$data->buyer_type = (ConfigboxBuyerType::normalize($data->buyer_type) !== '') ? ConfigboxBuyerType::normalize($data->buyer_type) : null;
+			$current = !empty($data->id) ? ConfigboxBuyerType::getStored((int) $data->id) : null;
+			if (!$current || (string) $current->type !== (string) $data->buyer_type) {
+				$data->buyer_type_source = ($data->buyer_type !== null) ? 'staff' : null;
+				$data->buyer_type_changed_at = ($data->buyer_type !== null) ? gmdate('Y-m-d H:i:s') : null;
+			}
+			else {
+				$data->buyer_type_source = ($current->source !== '') ? $current->source : null;
+				$data->buyer_type_changed_at = ($current->changedAt !== '') ? $current->changedAt : null;
+			}
+		}
 
 		return parent::prepareForStorage($data);
 	}
@@ -385,14 +486,15 @@ class ConfigboxModelParty extends KenedoModel {
 		$ownerId = isset($record->owner_agent_party_id) ? (int) $record->owner_agent_party_id : 0;
 
 		if ($ownerId) {
-			return isset($names[$ownerId]) ? $names[$ownerId] : KText::_('COMMERCE2_PARTY_OWNER_UNKNOWN', 'A sales partner');
+			// HTML (a listValue draws the cell): the partner's name is the partner's own text
+			return hsc(isset($names[$ownerId]) ? $names[$ownerId] : KText::_('COMMERCE2_PARTY_OWNER_UNKNOWN', 'A sales partner'));
 		}
 
 		if (isset($record->id) && isset($names[(int) $record->id])) {
-			return KText::_('COMMERCE2_PARTY_IS_PARTNER', 'Sales partner');
+			return hsc(KText::_('COMMERCE2_PARTY_IS_PARTNER', 'Sales partner'));
 		}
 
-		return KText::_('COMMERCE2_PARTY_IS_DIRECT', 'Direct');
+		return hsc(KText::_('COMMERCE2_PARTY_IS_DIRECT', 'Direct'));
 	}
 
 	/**

@@ -26,13 +26,13 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/product-list.json.
  *
- * @property string  $description                       Description — Rich text rendered above the products. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
+ * @property ?string $description                       Description — Rich text rendered above the products. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $description_de_DE                 derived; de-DE text of `description`
  * @property string  $description_en_US                 derived; en-US text of `description`
  * @property ?int    $featured_product_id               Featured product — The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list. [int unsigned NULL; references product]
  * @property ?string $featured_product_id_display_value derived; display value of the referenced record, NULL when unset
  * @property int     $id                                ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
- * @property string  $label                             URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress]
+ * @property ?string $label                             URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress]
  * @property string  $label_de_DE                       derived; de-DE text of `label`
  * @property string  $label_en_US                       derived; en-US text of `label`
  * @property ?string $layoutname                        Template — If you created special templates for product overviews you can choose it here. [varchar(100) NULL]
@@ -42,5 +42,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $title                             Title — The product list's name, shown as the heading of its storefront page. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_de_DE                       derived; de-DE text of `title`
  * @property string  $title_en_US                       derived; en-US text of `title`
+ * @property ?string $tracking_category                 Tracking category — Category path for products without one of their own. [varchar(500) NULL]
+ * @property ?string $tracking_list_id                  Tracking ID — `item_list_id` in GA4. Generated from the title when empty. [varchar(50) NULL]
+ * @property ?string $tracking_list_name                Tracking name — `item_list_name` in GA4. [varchar(100) NULL]
  */
 class ConfigboxRecordProductList extends stdClass {}

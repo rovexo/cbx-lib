@@ -1,0 +1,81 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/part.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a part list (GET /v1/part) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "part_number": {
+            "description": "Part number — The ERP's article number. Unique across the catalogue, and what product packages and imports match a part by. A string - leading zeros are kept.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(100) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "source_id": {
+            "description": "Part source — The import this part came from, or empty for a part made by hand.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "part-source",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/part-source.json"
+            }
+        },
+        "status": {
+            "default": "active",
+            "description": "Status — `active`, `provisional` (created by hand, adopted by the next import that delivers the same part number) or `obsolete` (no longer in its source; kept because rows may point at it).",
+            "enum": [
+                "active",
+                "obsolete",
+                "provisional"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "title": {
+            "description": "Title — The part's description as the ERP has it. A plain string, not translatable.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "unit": {
+            "default": "pc",
+            "description": "Unit of measure — The unit quantities of this part are counted in, as the ERP names it: pc, m, m2, kg, l. Free text.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "part_number",
+        "source_id",
+        "status",
+        "title",
+        "unit"
+    ],
+    "title": "part list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "part",
+        "primaryKey": "id"
+    }
+}

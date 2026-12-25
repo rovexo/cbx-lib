@@ -33,6 +33,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string     $published           Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
  * @property string|null     $title_de_DE         de-DE text of `title`; NULL when the request did not carry it
  * @property string|null     $title_en_US         en-US text of `title`; NULL when the request did not carry it
+ * @property string          $tracking_category   Tracking category — Category path for products without one of their own.
+ * @property string          $tracking_list_id    Tracking ID — `item_list_id` in GA4. Generated from the title when empty.
+ * @property string          $tracking_list_name  Tracking name — `item_list_name` in GA4.
  *
  * Not part of this object - these property types assemble no value of their own:
  *   - product_assignments (childentries)

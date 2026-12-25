@@ -27,7 +27,7 @@ view. Nothing plays by itself, and a video stops when the visitor moves on.
 1. Open the product (**Products**, click the product) and unfold its **Media gallery** section.
    The list shows each item with a preview, its title, its type and whether it is shown:
 
-   ![The Media gallery section of a product](img/product-media-list.jpeg)
+   ![The Media gallery section of a product](img/product-media-list.webp)
 
 2. Click **Add**, or click an item's title to change it.
 3. Choose the **Type**, then fill what that type needs:
@@ -39,7 +39,7 @@ view. Nothing plays by itself, and a video stops when the visitor moves on.
    - **Embedded page, e.g. Vimeo** — paste the player's address into **Address of the page to
      embed** (it must start with `https://`) and, ideally, upload a **Still picture**.
 
-   ![A YouTube item in the gallery](img/product-media-item-youtube.jpeg)
+   ![A YouTube item in the gallery](img/product-media-item-youtube.webp)
 
 4. Give the item a **Title** (shown under the slide) and a **Description for people who cannot see
    it** (read out by screen readers). Both are per language; without a description the title is
@@ -52,13 +52,13 @@ view. Nothing plays by itself, and a video stops when the visitor moves on.
 The product's page shows the slideshow, with the product's details beside it on a wide screen and
 underneath it on a phone:
 
-![The slideshow on the product page](img/storefront-product-gallery.jpeg)
+![The slideshow on the product page](img/storefront-product-gallery.webp)
 
 YouTube videos and embedded pages show their still picture with a play button. Only when the
 visitor presses it is the video loaded — until then, the page has not contacted YouTube or the
 other site at all:
 
-![A YouTube video waiting to be played](img/storefront-gallery-youtube.jpeg)
+![A YouTube video waiting to be played](img/storefront-gallery-youtube.webp)
 
 (The still in these screenshots is from *Big Buck Bunny*, © Blender Foundation, CC BY 3.0.)
 

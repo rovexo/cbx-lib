@@ -61,7 +61,7 @@ class ConfigboxQuotePricing {
 	 */
 	public static function getModeChoices() {
 		return array(
-			self::MODE_MANAGER  => KText::_('QUOTE_PRICING_MODE_MANAGER', 'The sales partner\'s regional sales manager - else the people chosen below'),
+			self::MODE_MANAGER  => KText::_('QUOTE_PRICING_MODE_MANAGER', 'The sales partner’s regional sales manager – else the people chosen below'),
 			self::MODE_ACCOUNTS => KText::_('QUOTE_PRICING_MODE_ACCOUNTS', 'The people chosen below'),
 		);
 	}
@@ -145,6 +145,16 @@ class ConfigboxQuotePricing {
 	 */
 	public static function mayPrice($platformUserId = null) {
 
+		// Where the back office has accounts of its own (Magento: admin users), a person signed in there
+		// is asked as that admin user, as ConfigboxApprovals::mayDecideStore() does: the storefront's
+		// current user is somebody else, or nobody. A regional sales manager prices there.
+		if ($platformUserId === null && ConfigboxBackOfficeAccounts::areSeparate() && !ConfigboxApprovals::isActingForSomebody()) {
+			$backOfficeUserId = (int) KenedoPlatform::p()->getBackOfficeUserId();
+			if ($backOfficeUserId) {
+				return self::backOfficeUserMayPrice($backOfficeUserId);
+			}
+		}
+
 		if ($platformUserId === null) {
 			$platformUserId = ConfigboxApprovals::getCurrentUserId();
 		}
@@ -173,6 +183,31 @@ class ConfigboxQuotePricing {
 		}
 		catch (Throwable $e) {
 			KLog::log('Quote pricing: the platform could not say whether user '.$key.' may price quotes, taken as no. '.$e->getMessage(), 'error');
+			$may = false;
+		}
+
+		return self::$may[$key] = $may;
+	}
+
+	/**
+	 * Whether an admin user of a back office with accounts of its own (Magento) holds the permission.
+	 *
+	 * @param int $backOfficeUserId
+	 * @return bool
+	 */
+	public static function backOfficeUserMayPrice($backOfficeUserId) {
+
+		$key = 'backoffice:'.(int) $backOfficeUserId;
+
+		if (isset(self::$may[$key])) {
+			return self::$may[$key];
+		}
+
+		try {
+			$may = (bool) KenedoPlatform::p()->canBackOfficeUser(self::CAPABILITY, (int) $backOfficeUserId);
+		}
+		catch (Throwable $e) {
+			KLog::log('Quote pricing: the platform could not say whether back-office user '.(int) $backOfficeUserId.' may price quotes, taken as no. '.$e->getMessage(), 'error');
 			$may = false;
 		}
 
@@ -245,8 +280,17 @@ class ConfigboxQuotePricing {
 		if ($quote && self::getMode() === self::MODE_MANAGER) {
 			$managerUserId = self::getManagerUserIdOfQuote($quote);
 			// The store's switch for its managers ("Release the prices of quotes") still applies.
-			if ($managerUserId && self::mayPrice($managerUserId) && ConfigboxCommerce2ManagerScope::isSwitchedOn('release_prices')) {
-				$ids[] = $managerUserId;
+			if ($managerUserId && ConfigboxCommerce2ManagerScope::isSwitchedOn('release_prices')) {
+				// A regional sales manager is a back-office account: on Magento an admin user, never a customer.
+				if (ConfigboxBackOfficeAccounts::areSeparate()) {
+					$manager = self::backOfficeUserMayPrice($managerUserId) ? self::backOfficeRecipient($managerUserId) : null;
+					if ($manager) {
+						return array($manager);
+					}
+				}
+				elseif (self::mayPrice($managerUserId)) {
+					$ids[] = $managerUserId;
+				}
 			}
 		}
 
@@ -265,6 +309,32 @@ class ConfigboxQuotePricing {
 		}
 
 		return array_values($out);
+	}
+
+	/**
+	 * An admin user as a recipient of the pricing mails (ConfigboxApprovalRecipients' shape).
+	 *
+	 * @param int $backOfficeUserId
+	 * @return object|null null for an unknown or blocked admin user
+	 */
+	protected static function backOfficeRecipient($backOfficeUserId) {
+
+		$account = ConfigboxBackOfficeAccounts::getAccount((int) $backOfficeUserId);
+
+		if (!$account || !empty($account->blocked) || (string) $account->email === '') {
+			return null;
+		}
+
+		$recipient = new stdClass();
+		$recipient->email = (string) $account->email;
+		$recipient->name = (string) $account->name;
+		$recipient->platformUserId = (int) $account->id;
+		$recipient->canDecide = true;
+		$recipient->language = isset($account->language) ? (string) $account->language : '';
+		$recipient->zone = ConfigboxTimeZoneHelper::getZoneForEmail((string) $account->email);
+		$recipient->backOffice = true;
+
+		return $recipient;
 	}
 
 	/**
@@ -334,6 +404,15 @@ class ConfigboxQuotePricing {
 		$detail = self::getDetail($quoteId);
 		$quote = $detail['quote'];
 		$url = self::getStorefrontUrl(self::getPageLink((int) $quoteId));
+
+		// An admin user of a back office with accounts of its own (Magento) prices in the back office's quote screen
+		$platform = KenedoPlatform::p();
+		if (!empty($recipient->backOffice) && method_exists($platform, 'getBackOfficeUrl')) {
+			$backOfficeUrl = (string) $platform->getBackOfficeUrl('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId);
+			if ($backOfficeUrl !== '') {
+				$url = $backOfficeUrl;
+			}
+		}
 
 		$subject = sprintf(KText::_('QUOTE_PRICING_MAIL_SUBJECT', 'Quote %s waits for your prices'), $quote->quote_number);
 
@@ -703,7 +782,7 @@ class ConfigboxQuotePricing {
 			'declinedBy'     => isset($quote->declined_by_user_id) ? self::getUserName($quote->declined_by_user_id) : '',
 			'requestedAt'    => isset($quote->requested_at) && $quote->requested_at ? $quote->requested_at : ($quote->pricing_mode === 'on_request' ? $quote->created_at : null),
 			'releasedAt'     => $quote->released_at,
-			'releasedBy'     => self::getUserName($quote->released_by_user_id),
+			'releasedBy'     => self::getReleaserName($quote),
 			'internalNote'   => isset($quote->internal_note) ? (string) $quote->internal_note : '',
 			'internalNoteBy' => isset($quote->internal_note_updated_by_user_id) ? self::getUserName($quote->internal_note_updated_by_user_id) : '',
 			'internalNoteAt' => isset($quote->internal_note_updated_at) ? $quote->internal_note_updated_at : null,
@@ -835,6 +914,24 @@ class ConfigboxQuotePricing {
 	/**
 	 * @param int|string|null $platformUserId
 	 * @return string The account's name, '' for nobody
+	 */
+	public static function getReleaserName($quote) {
+
+		if (empty($quote->released_by_user_id)) {
+			return '';
+		}
+
+		if (!empty($quote->released_in_back_office)) {
+			$account = ConfigboxBackOfficeAccounts::getAccount((int) $quote->released_by_user_id);
+			return ($account && isset($account->name)) ? (string) $account->name : '#'.(int) $quote->released_by_user_id;
+		}
+
+		return self::getUserName($quote->released_by_user_id);
+	}
+
+	/**
+	 * @param int $platformUserId
+	 * @return string The name of a platform account (a customer on Magento), '' for none
 	 */
 	public static function getUserName($platformUserId) {
 
@@ -975,7 +1072,7 @@ class ConfigboxQuotePricing {
 		$total = (int) $db->loadResult();
 
 		$db->setPreparedQuery("SELECT q.`id`, q.`quote_number`, q.`status`, q.`pricing_mode`, q.`created_at`, ".$requested." AS `requested_at`,
-				q.`released_at`, q.`released_by_user_id`, q.`valid_until`, q.`total_net`, q.`currency`, q.`revision`,
+				q.`released_at`, q.`released_by_user_id`, q.`released_in_back_office`, q.`valid_until`, q.`total_net`, q.`currency`, q.`revision`,
 				c.`display_name` AS `customer_name`, sp.`id` AS `partner_id`, sp.`company_name` AS `partner_name`, sp.`partner_code`,
 				m.`id` AS `manager_id`, m.`display_name` AS `manager_name`, sp.`country_code`
 			".$from."
@@ -984,7 +1081,7 @@ class ConfigboxQuotePricing {
 		$rows = (array) $db->loadObjectList();
 
 		foreach ($rows as $row) {
-			$row->released_by = self::getUserName($row->released_by_user_id);
+			$row->released_by = self::getReleaserName($row);
 		}
 
 		return array('rows' => $rows, 'total' => $total);
@@ -1017,7 +1114,7 @@ class ConfigboxQuotePricing {
 
 		// The values inline, escaped - in one pass, so a value can never be read as a placeholder.
 		$params = $conditions['params'];
-		$sql = preg_replace_callback('/:([A-Za-z][A-Za-z0-9]*)/', function($match) use ($params, $db) {
+		$sql = preg_replace_callback('/:([A-Za-z_][A-Za-z0-9_]*)/', function($match) use ($params, $db) {
 			if (!array_key_exists($match[1], $params)) {
 				return $match[0];
 			}

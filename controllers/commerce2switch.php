@@ -63,7 +63,7 @@ class ConfigboxControllerCommerce2Switch extends KenedoController {
 		$mode = KRequest::getString('mode');
 
 		if (ConfigboxCommerce2Settings::setMode($mode) === false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_SWITCH_INVALID_MODE'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_SWITCH_INVALID_MODE'), 'error');
 		}
 		else {
 			$labels = ConfigboxCommerceEnums::commerceMode();
@@ -71,24 +71,6 @@ class ConfigboxControllerCommerce2Switch extends KenedoController {
 			KenedoPlatform::p()->sendSystemMessage(KText::sprintf('COMMERCE2_SWITCH_MODE_SET', $label), 'notice');
 			KLog::log('Commerce 2 mode switched to "'.$mode.'".', 'debug');
 		}
-
-		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch', false));
-		$this->redirect();
-	}
-
-	/**
-	 * During evaluation: whether the cart still offers the classic buttons next to the Commerce 2 one
-	 * (posted `classic_cart_buttons`, 1 or 0). See ConfigboxCommerce2Settings::showsClassicCartButtons().
-	 */
-	function setClassicCartButtons() {
-
-		$show = (KRequest::getInt('classic_cart_buttons', 0) === 1);
-		ConfigboxCommerce2Settings::set('classic_cart_buttons', $show ? '1' : '0');
-
-		$message = $show
-			? KText::_('COMMERCE2_SWITCH_CLASSIC_BUTTONS_ON', 'The cart offers the classic buttons too.')
-			: KText::_('COMMERCE2_SWITCH_CLASSIC_BUTTONS_OFF', 'The cart offers only the Commerce 2 button.');
-		KenedoPlatform::p()->sendSystemMessage($message, 'notice');
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch', false));
 		$this->redirect();

@@ -21,7 +21,7 @@ $quote = $this->quote;
 		<?php } ?>
 		<div>
 			<?php echo ConfigboxCommerceHelper::getAmountRowsHtml(ConfigboxCommerceHelper::getTotalsRows($quote['totals'], 'cb-quote'), $quote['currency'], 'cb-quote-totals');?>
-			<?php echo ConfigboxCommerceHelper::getTaxTreatmentHtml(ConfigboxTaxTreatment::forQuote((int) $quote['quoteId']), 'cb-quote-tax-treatment');?>
+			<?php echo ConfigboxCommerceHelper::getTaxTreatmentHtml(ConfigboxTaxTreatment::forQuote((int) $quote['quoteId']), 'cb-quote-tax-treatment', $quote['totals']);?>
 		</div>
 	</div>
 <?php } ?>

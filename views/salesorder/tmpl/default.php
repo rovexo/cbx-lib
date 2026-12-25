@@ -14,10 +14,13 @@ if ($this->order) { ?>
 			<?php
 			$this->renderView('head');
 			$this->renderView('facts');
+			$this->renderView('buyertype');
 			$this->renderView('payment');
 			$this->renderView('notes');
+			$this->renderView('legal');
 			$this->renderView('lines');
 			$this->renderView('amounts');
+			$this->renderView('vatidcheck');
 			?>
 		</div>
 	</div>
@@ -27,6 +30,15 @@ if ($this->order) { ?>
 // folded under "Edit the order" (part editform).
 if (!$this->isProvisional) {
 	$this->renderView('editform');
+}
+
+// The invoice (ConfigboxCommerceInvoice) and the refunds with their credit notes (ConfigboxOrderRefund) - forms of
+// their own, so outside the record's form
+if ($this->invoiceCard) {
+	$this->renderView('invoice');
+}
+if ($this->refundCard) {
+	$this->renderView('refund');
 }
 
 // The order's e-mails, with Send again (ConfigboxCommerce2OrderMail) - none for an order that waits for its payment

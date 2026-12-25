@@ -59,7 +59,7 @@ class KenedoPropertyPagelayout extends KenedoPropertyJson {
 					'items' => array(
 						'type' => 'object',
 						'properties' => array(
-							'block' => array('type' => 'string', 'enum' => $blockEnum, 'description' => 'visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions.'),
+							'block' => array('type' => 'string', 'enum' => $blockEnum, 'description' => 'visualization: the product picture; overview: the selections and prices; configurator: the questions.'),
 							'place' => array('type' => 'string', 'enum' => ConfigboxPageLayout::PLACES, 'description' => 'top: full width above the columns; left or right: a column.'),
 							'visible' => array('type' => 'boolean', 'description' => 'Whether the block shows at this size. Always true for the configurator.'),
 						),
@@ -86,7 +86,7 @@ class KenedoPropertyPagelayout extends KenedoPropertyJson {
 							'items' => array(
 								'type' => 'object',
 								'properties' => array(
-									'block' => array('type' => 'string', 'enum' => $blockEnum, 'description' => 'visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions.'),
+									'block' => array('type' => 'string', 'enum' => $blockEnum, 'description' => 'visualization: the product picture; overview: the selections and prices; configurator: the questions.'),
 									'visible' => array('type' => 'boolean', 'description' => 'Whether the block shows on a phone. Always true for the configurator.'),
 								),
 								'required' => array('block', 'visible'),

@@ -35,7 +35,7 @@ where formulas turn unreadable.
    stays open while you use it and shows what the axis is set to; click anywhere else or press
    **Esc** to close it:
 
-   ![The axis picker, with the Questions and Calculations tabs](img/matrix-axis-picker.jpeg)
+   ![The axis picker, with the Questions and Calculations tabs](img/matrix-axis-picker.webp)
 
    - **Questions** — pick a question. This is the usual choice. The questions are listed page by
      page, in the order they have in the product. A greyed-out question cannot stand for an axis —
@@ -64,7 +64,7 @@ where formulas turn unreadable.
 3. **Fill the grid.** Type the value into each cell. The **+** button to the right of the grid adds
    a column; the one below adds a row.
 
-   ![The matrix grid: the row and column values in the grey header cells, a value in every cell](img/calculation-matrix.jpeg)
+   ![The matrix grid: the row and column values in the grey header cells, a value in every cell](img/calculation-matrix.webp)
 
    It works like a spreadsheet:
 
@@ -117,7 +117,7 @@ where formulas turn unreadable.
 
 5. **Set the lookup behaviour** under **Advanced Settings** (collapsed by default):
 
-   ![The matrix Advanced Settings, expanded](img/matrix-advanced-settings.jpeg)
+   ![The matrix Advanced Settings, expanded](img/matrix-advanced-settings.webp)
 
    | Setting | What it does |
    |---|---|

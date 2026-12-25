@@ -102,7 +102,7 @@ class ConfigboxControllerCart extends KenedoController {
 				$link = 'index.php?option=com_configbox&view=cart';
 			}
 			catch (KenedoValidationException $e) {
-				KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+				KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 			}
 		}
 
@@ -125,7 +125,7 @@ class ConfigboxControllerCart extends KenedoController {
 		$positionId = KRequest::getInt('cart_position_id');
 
 		if (!$positionId) {
-			KenedoPlatform::p()->sendSystemMessage('No cart position id provided.');
+			KenedoPlatform::p()->sendSystemMessage('No cart position id provided.', 'error');
 			return;
 		}
 
@@ -135,7 +135,7 @@ class ConfigboxControllerCart extends KenedoController {
 
 		$position = $positionModel->getPosition($positionId);
 		if (!$position) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Configuration not found.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Configuration not found.'), 'error');
 			return;
 		}
 
@@ -148,7 +148,13 @@ class ConfigboxControllerCart extends KenedoController {
 		}
 
 		// Set position's flag to finished
-		$positionModel->editPosition($positionId, array('finished'=>1));
+		try {
+			$positionModel->editPosition($positionId, array('finished'=>1));
+		}
+		catch (KenedoValidationException $e) {
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
+			return;
+		}
 
 		// Fire the 'add to cart' event
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
@@ -179,7 +185,7 @@ class ConfigboxControllerCart extends KenedoController {
 		$text .= '</ul>';
 
 		// Send the feedback
-		KenedoPlatform::p()->sendSystemMessage($text);
+		KenedoPlatform::p()->sendSystemMessage($text, 'warning');
 
 		// Get the info for the first missing element
 		$firstMissing = $missingElements[0];
@@ -227,6 +233,18 @@ class ConfigboxControllerCart extends KenedoController {
 			$response = ConfigboxJsonResponse::makeOne();
 			$response->setSuccess(false);
 			$response->setErrors(array(ConfigboxBuyingOptions::getNoCheckoutSentence($cartDetails)));
+			echo $response->toJson();
+			return;
+
+		}
+
+		// A date in it that is outside its limits by now has to be changed first
+		$issues = ConfigboxCheckoutIssues::getForCart($cartId);
+		if (count($issues) !== 0) {
+
+			$response = ConfigboxJsonResponse::makeOne();
+			$response->setSuccess(false);
+			$response->setErrors(array(ConfigboxCheckoutIssues::getSentence($issues)));
 			echo $response->toJson();
 			return;
 
@@ -294,14 +312,14 @@ class ConfigboxControllerCart extends KenedoController {
 
 		// Check if the position exists
 		if ($positionModel->getPosition($positionId) == null) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Position does not exist.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Position does not exist.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
 
 		// Check if the user owns this position
 		if ($positionModel->userOwnsPosition($positionId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot remove this position.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot remove this position.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -310,7 +328,7 @@ class ConfigboxControllerCart extends KenedoController {
 		// asks before it renders the link at all ($this->canEditOrder), asked again here because the
 		// template is not the only way to reach this task.
 		if ($this->cartIsEditable($positionModel->getPosition($positionId)->cart_id) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -321,7 +339,7 @@ class ConfigboxControllerCart extends KenedoController {
 		// Get the right feedback text
 		$message = ($success) ? KText::_('Product removed from order') : KText::_('Could not remove product from order');
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, $success ? 'message' : 'error');
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 
 	}
@@ -340,7 +358,7 @@ class ConfigboxControllerCart extends KenedoController {
 
 		// Check if the user owns this position
 		if ($positionModel->userOwnsPosition($positionId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -350,7 +368,7 @@ class ConfigboxControllerCart extends KenedoController {
 		$positionData = $positionModel->getPosition($positionId);
 
 		if (!$positionData) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -359,7 +377,7 @@ class ConfigboxControllerCart extends KenedoController {
 		// status decides. Without this the link reopened a line of an order that had already been
 		// placed - the cart template hides it then, but the URL stayed reachable.
 		if ($this->cartIsEditable($positionData->cart_id) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -532,13 +550,13 @@ class ConfigboxControllerCart extends KenedoController {
 		// ownership), but the write landed. Its twin copyPosition() had both checks from the
 		// start; this one now asks the same two questions.
 		if ($positionModel->userOwnsPosition($positionId) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Order not found.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
 
 		if ($this->cartIsEditable($positionModel->getPosition($positionId)->cart_id) == false) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('You cannot edit this order anymore.'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			return;
 		}
@@ -609,7 +627,7 @@ class ConfigboxControllerCart extends KenedoController {
 			}
 			$text .= '</ul>';
 
-			KenedoPlatform::p()->sendSystemMessage($text);
+			KenedoPlatform::p()->sendSystemMessage($text, 'warning');
 
 			$firstMissing = $missingSelections[0];
 			$redirectUrl = KLink::getRoute('index.php?option=com_configbox&view=configuratorpage&prod_id='.(int) $firstMissing['productId'].'&page_id='.(int) $firstMissing['pageId'], false);
@@ -624,7 +642,14 @@ class ConfigboxControllerCart extends KenedoController {
 			return;
 		}
 
-		$positionModel->editPosition($positionId, array('finished'=>1));
+		try {
+			$positionModel->editPosition($positionId, array('finished'=>1));
+		}
+		catch (KenedoValidationException $e) {
+			ConfigboxApiResponse::conflict('PRODUCT_NOT_RELEASED', $e->getMessage())->sendOrRedirect('', $cameFrom);
+			return;
+		}
+
 		$cartDetails = $cartModel->getCartDetails($cartId);
 		KenedoObserver::triggerEvent('onConfigBoxAddToCart',array(&$cartDetails));
 

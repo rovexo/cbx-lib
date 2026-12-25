@@ -15,7 +15,7 @@ Create a new record of a ConfigBox catalog entity. Call cbx_describe_entity firs
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | Which entity to act on. Only the entities this connection may create are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `customer-group`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `shipper`, `shipping-method`, `state`, `tax-class`, `webhook`, `zone` |
+| `entity` | string | yes | Which entity to act on. Only the entities this connection may create are listed. | one of `address`, `answer`, `calculation`, `city`, `country`, `county`, `currency`, `customer`, `customer-group`, `eu-vat-rate`, `example`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `page`, `part`, `part-source`, `payment-method`, `product`, `product-detail-pane`, `product-list`, `product-list-assignment`, `product-media`, `question`, `review`, `salutation`, `shipper`, `shipping-method`, `state`, `tax-class`, `tax-exemption`, `webhook`, `zone` |
 | `fields` | object | yes | Field name => value. Use the EXACT names cbx_describe_entity reports — translatable fields are one field per language, keyed like "title_en_GB", and a plain "title" is not a field and will be ignored. |  |
 
 ## Output

@@ -700,8 +700,14 @@ class ConfigboxEntityApiHelper {
 
 		ConfigboxCacheHelper::purgeCache();
 
+		// A model that stores a whole set of rows rather than one record (the customer fields, the
+		// settings-style screens) has no table key, and so no id to give back. Reading $data->{''}
+		// would warn, which a host that turns warnings into errors (Magento's developer mode)
+		// answers with a 500 after the store had already succeeded.
+		$key = (string) $model->getTableKey();
+
 		return array(
-			'id'        => (int) $data->{$model->getTableKey()},
+			'id'        => ($key !== '' && isset($data->$key)) ? (int) $data->$key : 0,
 			'wasInsert' => $wasInsert,
 			'notices'   => $model->takeStoreNotices(),
 		);

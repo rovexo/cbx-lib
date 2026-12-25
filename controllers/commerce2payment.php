@@ -72,8 +72,18 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			return;
 		}
 
-		// Ordered in another window meanwhile: that order, not a second payment
-		$replacement = ($order && ConfigboxCommerce2Provisional::isProvisional($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+		// Ordered in another window meanwhile: that order, not a second payment. Unless this window's payment is under
+		// way (back from the provider, waiting=1): then the page waits for it (Commerce2PaymentService::mayLeaveForReplacement())
+		$waits = $order && KRequest::getInt('waiting') === 1 && Commerce2PaymentService::mayLeaveForReplacement($order) === false;
+		$replacement = ($order && !$waits && ConfigboxCommerce2Provisional::isProvisional($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+		// Its own payment may have brought money without word from the provider (the customer left the waiting page,
+		// no webhook): ask once before leading to the other order, so this money gets its order and not the other one
+		if ($replacement && Commerce2PaymentService::hasOpenAttempt($order) && !Commerce2PaymentService::isWithdrawn($order)
+			&& ConfigboxCommerce2Provisional::reconcile($order) === 'paid') {
+			$this->setRedirect($this->confirmationUrl($order->id));
+			$this->redirect();
+			return;
+		}
 		if ($replacement) {
 			$this->setRedirect(KLink::getRoute($replacement->getDocumentLink(), false));
 			$this->redirect();
@@ -100,7 +110,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		$orderModel = KenedoModel::getModel('ConfigboxModelSalesOrder');
 		$order = $orderModel->getPayableOrderForParty($orderId, $partyId);
 		if (!$order) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=commerce2quotes', false));
 			$this->redirect();
 			return;
@@ -108,7 +118,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 
 		$provider = Commerce2PaymentProviderRegistry::getProvider($order->payment_provider_key);
 		if ($provider) {
-			$providerRow = $this->providerRowFor($order->payment_provider_key);
+			$providerRow = Commerce2PaymentService::providerRowForOrder($order);
 			$callback = $this->buildCallback(Commerce2PaymentCallback::SOURCE_RETURN, $providerRow, $orderId);
 			try {
 				$outcome = $provider->handleCallback($callback);
@@ -130,7 +140,8 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 				$this->setRedirect(KLink::getRoute($back, false));
 			}
 			else {
-				$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getPaymentLink($orderId), false));
+				// Under way: the payment page waits for the provider's word (waiting=1) and offers no second payment
+				$this->setRedirect(KLink::getRoute(ConfigboxStepAddresses::getPaymentLink($orderId).'&waiting=1', false));
 			}
 			$this->redirect();
 			return;
@@ -157,7 +168,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		$order = KenedoModel::getModel('ConfigboxModelSalesOrder')->getPayableOrderForParty($orderId, $partyId);
 
 		if (!$order) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_STORE_ORDER_NOT_YOURS'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return;
@@ -205,6 +216,28 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	}
 
 	/**
+	 * The way back for a provider that keeps only one query parameter of an address: Authorize.net cuts its return and
+	 * cancel addresses at the first "&". `to` is the query of this controller's handleReturn or cancel address,
+	 * base64url-encoded (Commerce2ProviderAuthorizenet::relayUrl()); the customer is sent on to it. Those two tasks
+	 * only - they check the order and its nonce themselves; anything else goes to the cart.
+	 */
+	function relay() {
+		$query = base64_decode(strtr(KRequest::getString('to', ''), '-_', '+/'), true);
+		$params = array();
+		parse_str((string) $query, $params);
+		$allowed = isset($params['option'], $params['controller'], $params['task'])
+			&& $params['option'] === 'com_configbox' && $params['controller'] === 'commerce2payment'
+			&& in_array($params['task'], array('handleReturn', 'cancel'), true);
+		if (!$allowed) {
+			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
+			$this->redirect();
+			return;
+		}
+		$this->setRedirect(ConfigboxStorefrontCommerceHelper::absoluteUrl('index.php?'.http_build_query($params)));
+		$this->redirect();
+	}
+
+	/**
 	 * @param int $orderId
 	 * @return string The status of the order's latest payment attempt, '' for none
 	 */
@@ -228,6 +261,10 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		}
 
 		$providerKey = Commerce2PaymentProviderRegistry::sanitizeKey(KRequest::getString('provider_key', ''));
+		// An address without provider_key (Authorize.net takes none with a query string): the provider that knows the message
+		if ($providerKey === '') {
+			$providerKey = $this->recognizeWebhookProvider();
+		}
 		$provider = Commerce2PaymentProviderRegistry::getProvider($providerKey);
 		if (!$provider) {
 			KLog::log('Commerce 2 webhook for unknown provider "'.$providerKey.'".', 'error');
@@ -253,14 +290,14 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			Commerce2PaymentService::applyOutcome($orderId, $outcome, $providerKey, $callback->paymentId ? (int) $callback->paymentId : null);
 		}
 
-		$this->sendAck($outcome && $outcome->ackBody !== null ? $outcome->ackBody : 'OK', 200);
+		$this->sendAck($outcome && $outcome->ackBody !== null ? $outcome->ackBody : 'OK', $outcome ? (int) $outcome->ackStatus : 200, $outcome ? (string) $outcome->ackContentType : '');
 	}
 
 	/**
 	 * ON-PAGE confirm (AJAX). The bridge's client handler posts an opaque credential (a Stripe PaymentIntent
 	 * id, a token nonce, …) after the buyer finished the on-page fields + any 3DS. Session-gated + ownership-
 	 * scoped. The provider finalizes server-side (it NEVER trusts the client's "success" — it re-checks with the
-	 * processor) and we settle through applyOutcome. Returns JSON {status: paid|pending|failed, redirect}.
+	 * processor) and we settle through applyOutcome. Returns JSON {status: paid|pending|failed|requires_action, redirect, code}; requires_action: the browser goes to redirect (the bank).
 	 */
 	function confirm() {
 
@@ -280,7 +317,12 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		}
 
 		$provider = Commerce2PaymentProviderRegistry::getProvider($order->payment_provider_key);
-		$ctx = Commerce2PaymentService::contextForOrder($order);
+		// With the addresses: a provider that creates its payment only now hands them over now
+		$ctx = Commerce2PaymentService::contextForOrder($order, array(
+			'returnUrl'  => ConfigboxStorefrontCommerceHelper::paymentReturnUrl((int) $order->id),
+			'webhookUrl' => ConfigboxStorefrontCommerceHelper::paymentWebhookUrl(),
+			'cancelUrl'  => ConfigboxStorefrontCommerceHelper::absoluteUrl(ConfigboxCommerce2Provisional::cancelLink($order)),
+		));
 		if (!$provider || !$ctx) {
 			$this->sendJson(array('status' => 'failed', 'error' => 'provider_unavailable'));
 			return;
@@ -292,6 +334,10 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			'intent_id' => KRequest::getString('intent_id', ''),
 			'token'     => KRequest::getString('token', ''),
 			'nonce'     => KRequest::getString('nonce', ''),
+			// The method chosen on the page, where the provider offers several
+			'method'    => KRequest::getString('method', ''),
+			// A provider's own fields of a step, as JSON (Redsys: the step of 3-D Secure, the browser's data)
+			'data'      => KRequest::getString('data', ''),
 		);
 
 		// One payment at a time for a cart or a quote. Ordered in another window meanwhile: that order, and no charge.
@@ -318,6 +364,12 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			return;
 		}
 
+		// The customer goes on at the bank (3-D Secure, EPS, iDEAL): the attempt waits, the browser is sent there
+		$nextActionUrl = ($outcome && $outcome->status === 'requires_action') ? (string) $outcome->nextActionUrl : '';
+		if ($nextActionUrl !== '') {
+			$outcome->status = 'pending';
+		}
+
 		if ($outcome && $outcome->status) {
 			Commerce2PaymentService::applyOutcome((int) $order->id, $outcome, $order->payment_provider_key, $ctx->paymentId);
 		}
@@ -326,10 +378,23 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			ConfigboxCommerce2Provisional::unlock($order);
 		}
 
+		// The provider's message marked it paid while this request asked: never "declined" for a paid order
+		if ((!$outcome || $outcome->status !== 'paid') && Commerce2PaymentService::isPaidNow((int) $order->id)) {
+			$this->sendJson(array('status' => 'paid', 'redirect' => $this->confirmationUrl($order->id)));
+			return;
+		}
+
+		if ($nextActionUrl !== '') {
+			$this->sendJson(array('status' => 'requires_action', 'redirect' => $nextActionUrl));
+			return;
+		}
+
 		$this->sendJson(array(
 			'status'   => $outcome ? $outcome->status : 'pending',
+			// Why not, where the provider says: card_declined, processing_error (the payment could not be started) ...
+			'code'     => $outcome ? (string) $outcome->declineCode : '',
 			'redirect' => KLink::getRoute(ConfigboxCommerce2Partner::getDocumentLink('order', $order->id, '', array('placed' => 1)), false),
-		));
+		) + (!empty($outcome->clientPayload) ? array('payload' => $outcome->clientPayload) : array()));
 	}
 
 	/**
@@ -372,8 +437,10 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			}
 		}
 
-		// Still waiting, and ordered in another window meanwhile: the waiting page leaves for that order
-		$replacement = ($status !== 'paid' && ConfigboxCommerce2Provisional::isProvisional($order)) ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
+		// Ordered in another window meanwhile: the waiting page leaves for that order - once its own payment cannot
+		// bring money any more. While the provider says pending it keeps asking: that money gets an order of its own.
+		$leaves = $status !== 'paid' && ConfigboxCommerce2Provisional::isProvisional($order) && Commerce2PaymentService::mayLeaveForReplacement($order, $status);
+		$replacement = $leaves ? ConfigboxCommerce2Provisional::getReplacement($order) : null;
 		if ($replacement) {
 			$this->sendJson(array('status' => 'paid', 'redirect' => KLink::getRoute($replacement->getDocumentLink(), false)));
 			return;
@@ -430,6 +497,24 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 		return $db->loadObject();
 	}
 
+	/**
+	 * The published provider whose recognizesWebhook() claims the message, for a webhook address without provider_key.
+	 *
+	 * @return string Its key, '' for none
+	 */
+	protected function recognizeWebhookProvider() {
+		$probe = $this->buildCallback(Commerce2PaymentCallback::SOURCE_WEBHOOK, null, 0);
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT DISTINCT `provider_key` FROM `#__cbx_payment_provider` WHERE `published` = 1 ORDER BY `provider_key`");
+		foreach ((array) $db->loadResultList() as $key) {
+			$provider = Commerce2PaymentProviderRegistry::getProvider((string) $key);
+			if ($provider && method_exists($provider, 'recognizesWebhook') && $provider->recognizesWebhook($probe)) {
+				return (string) $key;
+			}
+		}
+		return '';
+	}
+
 	/** Build a normalized callback object from the current request. */
 	protected function buildCallback($source, $providerRow, $orderId) {
 		$callback = new Commerce2PaymentCallback();
@@ -463,7 +548,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 	}
 
 	/** Echo a raw ack body + status back to the provider (webhook), then stop. */
-	protected function sendAck($body, $status = 200) {
+	protected function sendAck($body, $status = 200, $contentType = '') {
 		// END the request, hard — the same fix the new paymentgateway ack carries: returning hands
 		// the buffered output to the host's document pipeline, which stamps ITS OWN 200 over
 		// whatever status was set here. Latent for years because these IPNs never used status
@@ -472,7 +557,7 @@ class ConfigboxControllerCommerce2Payment extends KenedoController {
 			ob_end_clean();
 		}
 		http_response_code($status);
-		header('Content-Type: text/plain; charset=utf-8');
+		header('Content-Type: '.(preg_match('#^text/(plain|html)(; charset=utf-8)?$#', $contentType) ? $contentType : 'text/plain; charset=utf-8'));
 		echo (string) $body;
 		die;
 	}

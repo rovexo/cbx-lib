@@ -10,6 +10,20 @@ class KenedoDatabase {
 	protected $failedQueryCount = 0;
 	protected $failedQueryLog = array();
 
+	/**
+	 * TRUE from the moment the server took the transaction away by itself until the outermost level here has
+	 * rolled back. A deadlock (error 1213) ends with the server rolling back the WHOLE transaction of one
+	 * side, not the statement and not a savepoint. The levels of startTransaction() are still open in this
+	 * object then, and with autocommit on every statement sent afterwards would be kept at once, without
+	 * the rest of the transaction - and the outermost commitTransaction() would run the work queued for
+	 * after the commit for rows that are gone. So nothing is sent while this is TRUE (query() throws, with
+	 * the code 1213): code that caught the deadlock at an inner level and went on fails at its next
+	 * statement, and the failure reaches the level that opened the transaction, whose rollback ends it.
+	 * @var bool
+	 * @see refuseAfterLostTransaction()
+	 */
+	protected $transactionLost = false;
+
 	protected $queryList = array();
 
 	protected $link;
@@ -296,6 +310,8 @@ class KenedoDatabase {
 			throw new Exception('Query called, but no query set with setQuery().');
 		}
 
+		$this->refuseAfterLostTransaction();
+
 		// Replace the table prefix
 		$query = str_replace('#__', $this->prefix, $this->query);
 
@@ -315,8 +331,16 @@ class KenedoDatabase {
 			$this->lastStmtAffectedRows = NULL;
 			$this->lastStmtInsertId = NULL;
 
-			// Do the query
-			$this->result = mysqli_query($this->link, $query, MYSQLI_STORE_RESULT);
+			// Do the query. Where the driver throws by itself (PHP's default since 8.1) a refused statement
+			// is logged and counted here as the others are, and the driver's exception goes to the caller as it is.
+			try {
+				$this->result = mysqli_query($this->link, $query, MYSQLI_STORE_RESULT);
+			}
+			catch (mysqli_sql_exception $e) {
+				$this->recordQueryFailure($query, $e->getCode(), $e->getMessage());
+				$this->noteLostTransaction($e->getCode());
+				throw $e;
+			}
 		}
 
 		// If it's a query that returns no result set, then log it right here
@@ -333,6 +357,36 @@ class KenedoDatabase {
 	}
 
 	/**
+	 * Throws while the transaction this object still has levels open for is gone on the server
+	 * ($transactionLost says why). Nothing is sent, so nothing is kept without the transaction.
+	 *
+	 * @return void
+	 * @throws Exception with the code 1213, as the deadlock itself had
+	 */
+	protected function refuseAfterLostTransaction() {
+
+		if ($this->transactionLost) {
+			throw new Exception('The database rolled back this transaction after a deadlock (error 1213). No statement is sent until the transaction has been rolled back here too (rollbackTransaction() of the level that started it): what is written now would be kept without the rest.', 1213);
+		}
+
+	}
+
+	/**
+	 * A statement was refused: a deadlock (1213) inside a transaction means the server has rolled back the
+	 * whole transaction. See $transactionLost.
+	 *
+	 * @param int|string $errorNum The server's error number
+	 * @return void
+	 */
+	protected function noteLostTransaction($errorNum) {
+
+		if ((int) $errorNum === 1213 && count($this->savepointIds) > 0) {
+			$this->transactionLost = true;
+		}
+
+	}
+
+	/**
 	 * Logs a failed query (with the calling code figured out from the backtrace) and throws.
 	 *
 	 * @param string $query The SQL as sent to the server (prefix already replaced)
@@ -343,6 +397,27 @@ class KenedoDatabase {
 	 * @throws Exception always
 	 */
 	protected function handleQueryFailure($query, $errorNum, $errorMsg, $params = NULL) {
+
+		$logEntry = $this->recordQueryFailure($query, $errorNum, $errorMsg, $params);
+
+		$this->noteLostTransaction($errorNum);
+
+		throw new Exception($logEntry, $errorNum);
+
+	}
+
+	/**
+	 * Writes a failed query into the database error log (with the calling code figured out from the backtrace),
+	 * counts it and keeps it in the list of failed queries. It does not throw: handleQueryFailure() does, and where
+	 * the driver has thrown already, the caller gets the driver's exception.
+	 *
+	 * @param string $query The SQL as sent to the server (prefix already replaced)
+	 * @param int $errorNum
+	 * @param string $errorMsg
+	 * @param array|NULL $params The bound parameters, if the query was a prepared one
+	 * @return string The log entry
+	 */
+	protected function recordQueryFailure($query, $errorNum, $errorMsg, $params = NULL) {
 
 		// Get the backtrace
 		$stack = debug_backtrace(false);
@@ -393,7 +468,7 @@ class KenedoDatabase {
 
 		KLog::log($logEntry, 'db_error');
 
-		throw new Exception($logEntry, $data['error_num']);
+		return $logEntry;
 
 	}
 
@@ -1323,12 +1398,27 @@ class KenedoDatabase {
 		// rollback. A level that has rolled back is finished either way, and its caller is about to
 		// roll back its own.
 		if (count($this->savepointIds) == 1) {
+			// The level that started the transaction ends a lost one too ($transactionLost): from here on
+			// statements are sent again. The ROLLBACK itself undoes nothing then, and harms nothing.
+			$this->transactionLost = false;
 			$this->setQuery('ROLLBACK');
 			$this->query();
 		}
+		elseif ($this->transactionLost) {
+			// The savepoint went with the transaction: nothing to send, the level just closes
+		}
 		else {
-			$this->setQuery('ROLLBACK TO SAVEPOINT ' . end($this->savepointIds));
-			$this->query();
+			try {
+				$this->setQuery('ROLLBACK TO SAVEPOINT ' . end($this->savepointIds));
+				$this->query();
+			}
+			catch (Throwable $e) {
+				// 1305: there is no such savepoint. After a deadlock MySQL has rolled back the WHOLE transaction,
+				// so there is nothing left to undo - and throwing here would hide the deadlock from the caller.
+				if ((int) $e->getCode() !== 1305) {
+					throw $e;
+				}
+			}
 		}
 
 		array_pop($this->savepointIds);

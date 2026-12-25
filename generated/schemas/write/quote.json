@@ -30,6 +30,22 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "buyer_type": {
+            "description": "Buyer type — Whether the buyer said they buy as a private person (`private`: a consumer - prices with VAT, the consumer texts and the right of withdrawal) or for a company (`company`), frozen when the quote was made; it never changes with the customer afterwards. Carried into the order when the quote is accepted - no switch at acceptance. Null for quotes made before this was recorded: then the old guess applies (a company name or VAT ID on the billing address, an intra-EU VAT-free delivery, PunchOut, a company account or sales partner make a business).",
+            "enum": [
+                "company",
+                "private"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "buyer_type_source": {
+            "description": "Buyer type source — Where `buyerType` came from: `checkout`, `quote_request`, `quote` (taken from the accepted quote), `company_account`, `partner`, `punchout`, `store_fixed` (the store sells to one side only), `staff`, `store` (a store's own code).",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "cart_discount": {
             "description": "Discount from the cart — The customer-group discount the cart carried, a fixed amount. The quote's discount is this plus discount_pct of the lines' net.",
             "type": "number",
@@ -269,6 +285,13 @@
             "x-configbox-logical-type": "datetime",
             "x-configbox-property-type": "datetime"
         },
+        "released_in_back_office": {
+            "default": 0,
+            "description": "Released in the back office — True when the prices were released by a back-office user (Magento's admin user), whose id releasedById is then. Always false where back-office users and website accounts are one (Joomla, WordPress).",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "requested_at": {
             "description": "Prices requested at — When the buyer asked for prices of a quote priced by hand (the last time, after an amendment). Empty for a quote priced automatically.",
             "type": "string",
@@ -325,8 +348,9 @@
             "x-configbox-property-type": "dropdown"
         },
         "tax_treatment": {
-            "description": "VAT treatment — How the quote is taxed, decided when it was made. `domestic`: delivered in the store's own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer's country). `exempt`: VAT-free by the country settings of a store outside the EU. Empty for documents made before the rules were recorded.",
+            "description": "VAT treatment — How the quote is taxed, decided when it was made. `domestic`: delivered in the store's own country, VAT charged. `intra_eu_exempt`: delivered to another EU member state, to a buyer with a VAT ID of that state - VAT-free intra-Community supply. `export_exempt`: delivered outside the EU - VAT-free export. `standard`: VAT charged (a consumer in another member state, or a VAT ID that does not match the buyer's country). `exempt`: VAT-free by the country settings of a store outside the EU. `customer_exempt`: the customer holds a valid tax exemption certificate (no tax; the certificate is named in the document's `taxPlace`). Empty for documents made before the rules were recorded.",
             "enum": [
+                "customer_exempt",
                 "domestic",
                 "exempt",
                 "export_exempt",
@@ -376,6 +400,45 @@
             "type": "string",
             "x-configbox-logical-type": "datetime",
             "x-configbox-property-type": "datetime"
+        },
+        "vat_id_check_id": {
+            "description": "VAT ID check record — The stored check (the name and address VIES has on record are kept there). Engine-owned.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "vat_id_check_ref": {
+            "description": "VIES consultation number — The consultation number (requestIdentifier) VIES gave for the check - the proof that it was made. Only a check that named the store's own VAT ID gets one; null otherwise.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "vat_id_check_status": {
+            "description": "VAT ID check — What the VIES check of the buyer's VAT ID said when the quote was taxed: `valid` (VIES confirmed the VAT ID), `invalid`, `unavailable` (VIES did not answer - VAT charged unless the store accepts and flags; checked again by the scheduled job), `bad_input` (not shaped as a VAT ID of its country), `unsupported` (no service checks IDs of that country), `unchecked`. Null when the quote needed no check (no intra-Community exemption was in question).",
+            "enum": [
+                "bad_input",
+                "invalid",
+                "unavailable",
+                "unchecked",
+                "unsupported",
+                "valid"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "vat_id_checked_at": {
+            "description": "VAT ID checked at — When the VIES check was made (UTC).",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "vat_id_not_verified": {
+            "default": 0,
+            "description": "VAT ID not verified — True when the quote would have been a VAT-free intra-Community supply but VIES did not confirm the VAT ID when it was made. VAT was charged - unless the store's policy is to accept and flag. Stays true after a later re-check confirms the ID: the quote was made without the confirmation.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
         }
     },
     "patternProperties": [],

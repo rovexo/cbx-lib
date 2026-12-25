@@ -8,6 +8,14 @@ description: Everything that waits for the store's yes or no - the lists of peop
 
 > **Audience:** store admins · **Scope:** the Settings section **Approvals** (who decides), the permission **Decide approvals**, the storefront page **Approvals**, the website groups and the setup checklist items that go with them · **Last reviewed:** 2026-12-14
 
+:::note CBX 4.0 looks a bit different
+This guide shows CBX 4.1. CBX 4.0 does the same, but on your website's **Approvals** page each item is
+open from the start, and the recent decisions are at the bottom under **Decided lately** instead of on a tab.
+A new company is created from the request at once, and you complete it in its record afterwards. The company
+form that opens while you approve comes with 4.1.
+
+:::
+
 **What this does** — Several things in your store wait for somebody's yes or no: a company that
 wants to become a sales partner, a customer who asks for a company account, a partner that wants
 its company details changed, a customer who asks to use an AI agent, an order an AI agent placed,
@@ -114,31 +122,31 @@ is not signed in is asked to sign in first.
 
 The page shows **exactly what the signed-in person may decide** - nothing more:
 
-- The waiting items, grouped by kind, with the number waiting. When more than one kind waits, tabs
-  at the top show **All** or one kind at a time. When nothing waits, the page says so.
-- Each item shows its facts as labels with their values right next to them (stacked on a phone):
-  **Requested on** (date and time in the reader's language), **Requested by**, the request's
-  details and **Their message** - the requester's own words. The amount is on the right where there
-  is one. **Look at it in full** opens the item itself (a quote opens on the pricing page); every
-  page opened from here has **Back to approvals**.
-- A request for a sales partner account or a company account has a choice: **Approve as an
-  employee of** (or **Approve for the company account**) one of your companies, or a new company
-  under the name from the request. The list is searchable - type a few letters of the name.
-- **Message to the person who asked (optional)**, then **Approve** and **Decline**. The person
-  who asked gets the decision by e-mail.
-- A quote waiting for prices has **Release prices to the customer** (with **Valid until**,
-  prefilled with your usual validity), **Return for changes** and **Decline**. The field **Message
-  to the customer** is needed to return or decline.
-- **Adjust before deciding**, under a quote waiting for prices: the lines' **Unit price, net** next
-  to their list prices, the **Discount on the quote** and the **Internal note**. **Apply** saves them
-  without deciding; releasing takes what the fields hold. It is the same saving as the back-office
-  quote and the **Quotes** pricing page: the same rules (your setting for own prices, a warning
-  below the list price), and the back office shows the prices with who set them. Only people who
-  may price the quote see the price fields; the others get the note alone.
-- **All quotes waiting for prices** at the top of that group opens the **Quotes** pricing list.
-- **Decided lately**, at the bottom: the recent decisions, with the kind, what it was, the
-  decision, by whom and when. A quote links to its pricing page; an account or another request
-  links to its back-office screen (in a new tab) for your staff who work in the back office.
+![The Approvals page: tabs with counts, one line per request, and an open request with the company to choose, Approve and Decline](./img/approvals-page.webp)
+
+- **Tabs** at the top: **All**, one per kind that has something waiting (**Accounts**, **Quotes**, **Orders** and so
+  on), and **Decided**. Each says how many wait.
+- **One line per request**: who asked, what for, the amount where there is one, and how long ago. The oldest comes
+  first. Click a line to see the details and decide; click it again to close it.
+- **A request for an account** shows their own words and what they told you, and asks which company it is for:
+  - the company of yours that sounds like theirs, when there is one;
+  - **A new company**. **Create the company and approve** opens the whole company form, filled in from the request.
+    Check it, add what is missing (prices, customer group, regional sales manager and so on) and confirm. The company
+    is made and the request approved in one step;
+  - another of your companies - type a few letters of the name.
+- **A quote waiting for prices** shows its lines. Change a **Unit price**, give a **Discount on the quote** or set
+  **Valid until**, then press **Release prices to the customer**. **Save for later** keeps what you entered without
+  deciding; the customer still sees no prices. The rules are those of the back-office quote and the **Quotes** pricing
+  page: your setting for own prices, a warning below the list price. Only people who may price the quote can change
+  prices.
+- **Return for changes** (quotes) and **Decline** ask for the reason first. A quote needs one; for other requests it is
+  optional.
+- **Add a message** sends a few words along with an approval. **Internal note**, on a quote, is for your store's people
+  only.
+- **Look at it in full** opens the item itself; every page opened from here has **Back to approvals**.
+- **All quotes waiting for prices** opens the **Quotes** pricing list.
+- **Decided** lists the recent decisions, with what it was, the decision, by whom and when. A quote links to its pricing
+  page; another request links to its back-office screen (in a new tab) for your staff who work in the back office.
 
 The items have no back-office button any more: what used to need the back office for a quote is
 done on the page. A quote's pricing page still has **In the back office**, which opens a new tab.

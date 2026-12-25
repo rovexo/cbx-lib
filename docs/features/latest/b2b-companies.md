@@ -52,10 +52,10 @@ second signature" lives in an e-mail thread.
 not available as such — Magento owns customers, cart and orders.
 
 **Visuals:**
-- [The customer area of a company's administrator](../../admin-guide/commerce/img/customer-area-overview.jpeg)
-- [A direct customer's company record in the back office](../../admin-guide/commerce/img/company-record-direct.jpeg) — dark version too
-- [The companies list](../../admin-guide/commerce/img/companies-list.jpeg) — dark version too
-- [Inviting a person into a company](../../admin-guide/commerce/img/invitations-form.jpeg) — dark version too
+- [The customer area of a company's administrator](../../admin-guide/commerce/img/customer-area-overview.webp)
+- [A direct customer's company record in the back office](../../admin-guide/commerce/img/company-record-direct.webp) — dark version too
+- [The companies list](../../admin-guide/commerce/img/companies-list.webp) — dark version too
+- [Inviting a person into a company](../../admin-guide/commerce/img/invitations-form.webp) — dark version too
 
 ---
 

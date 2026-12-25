@@ -20,8 +20,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @var $this ConfigboxViewUser
  */
-$idPrefix = $this->loginInModal ? 'cb_modal_' : ($this->loginInPlace ? 'cb_inplace_' : 'configbox_');
-$headingTag = $this->loginInModal ? 'h2' : ($this->loginInPlace ? 'h3' : 'h1');
+$idPrefix = $this->loginInModal ? 'cb_modal_' : 'configbox_';
+$headingTag = $this->loginInModal ? 'h2' : 'h1';
 $initials = '';
 foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 	if ($namePart !== '' && mb_strlen($initials) < 2) {
@@ -29,7 +29,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 	}
 }
 ?>
-<div class="cb-login<?php echo $this->loginInModal ? ' cb-login--modal' : ($this->loginInPlace ? ' cb-login--inplace' : '');?>" data-close-label="<?php echo hsc(KText::_('LOGIN_CLOSE', 'Close'));?>">
+<div class="cb-login<?php echo $this->loginInModal ? ' cb-login--modal' : '';?>" data-close-label="<?php echo hsc(KText::_('LOGIN_CLOSE', 'Close'));?>">
 
 <?php if ($this->isLoggedIn) { ?>
 
@@ -59,7 +59,6 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 
 	<div class="cb-login-card">
 
-		<?php if ($this->loginInPlace) { $this->renderView('loginform_inplace'); } else { ?>
 		<div class="cb-login-panel cb-login-panel--signin">
 
 			<<?php echo $headingTag;?> class="cb-login-title" id="<?php echo $idPrefix;?>login_title"><?php echo KText::_('LOGIN_TITLE', 'Sign in');?></<?php echo $headingTag;?>>
@@ -118,7 +117,6 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 			<?php } ?>
 
 		</div>
-		<?php } ?>
 
 		<?php // The second step, when the account has one (loginUser answered secondStep): a code of the authenticator app, a backup code, a passkey - or the platform's own page for a factor only it can check. ?>
 		<div class="cb-login-panel cb-login-panel--second" hidden>
@@ -126,7 +124,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 			<<?php echo $headingTag;?> class="cb-login-title" id="<?php echo $idPrefix;?>second_title"><?php echo KText::_('LOGIN_SECOND_STEP_TITLE', 'Confirm it is you');?></<?php echo $headingTag;?>>
 
 			<form class="cb-login-second-form" method="post" novalidate aria-labelledby="<?php echo $idPrefix;?>second_title">
-				<p class="cb-login-lead cb-login-second-lead" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_APP', 'Open your authenticator app and enter the six-digit code it shows for this shop.'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_BACKUP', 'Enter one of your backup codes. Each code works once.'));?>" data-text-passkey="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_PASSKEY', 'Use your passkey to confirm it is you.'));?>"></p>
+				<p class="cb-login-lead cb-login-second-lead" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_APP', 'Open your authenticator app and enter the six-digit code it shows for this shop.'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_BACKUP', 'Enter one of your backup codes. Each code works once.'));?>" data-text-passkey="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_PASSKEY', 'Use your passkey to confirm it is you.'));?>" data-text-elsewhere="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_ELSEWHERE', 'Your account confirms the sign-in on a page of its own. Continue there to finish signing in.'));?>"></p>
 				<div class="alert alert-danger cb-login-second-error" role="alert" hidden></div>
 				<div class="cb-login-field cb-login-second-code">
 					<label class="form-label" for="<?php echo $idPrefix;?>second_code" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_CODE_APP', 'Code from your app'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_CODE_BACKUP', 'Backup code'));?>"><?php echo KText::_('LOGIN_SECOND_STEP_CODE_APP', 'Code from your app');?></label>
@@ -141,6 +139,8 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 					<span class="spinner-border spinner-border-sm cb-login-spinner" aria-hidden="true" hidden></span>
 					<span class="cb-login-submit-label"><?php echo KText::_('LOGIN_SECOND_STEP_USE_PASSKEY_NOW', 'Use my passkey');?></span>
 				</button>
+				<?php // An account whose only factors the platform's own page checks (user/continueSecondStepElsewhere) ?>
+				<button type="button" class="btn btn-primary cb-login-submit cb-login-second-continue" hidden><?php echo KText::_('LOGIN_SECOND_STEP_CONTINUE_ELSEWHERE', 'Continue to confirm');?></button>
 			</form>
 
 			<div class="cb-login-second-alternatives">

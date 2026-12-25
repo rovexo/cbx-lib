@@ -3,17 +3,22 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Ordermail
  *
- * Net (and the discount where there is one), the tax per frozen rate, the total - in the order's currency.
+ * Delivery ($this->deliveryCostsText - the order confirmation), net (and the discount where there is one), the tax per
+ * frozen rate, the total - in the order's currency.
  */
 $rows = array();
 if ((float) $this->order->total_discount != 0.0) {
 	$rows[] = array(KText::_('ORDER_MAIL_SUBTOTAL', 'Subtotal'), cbdocprice((float) $this->order->total_net + (float) $this->order->total_discount, $this->order), false);
 	$rows[] = array(KText::_('ORDER_MAIL_DISCOUNT', 'Discount'), '-'.cbdocprice($this->order->total_discount, $this->order), false);
 }
+// Delivery, as the checkout said it (the order confirmation only): included, or on top
+if ($this->deliveryCostsText !== '') {
+	$rows[] = array(KText::_('CHECKOUT_DELIVERY_LABEL', 'Delivery'), $this->deliveryCostsText, false);
+}
 $rows[] = array(KText::_('ORDER_MAIL_NET', 'Net'), cbdocprice($this->order->total_net, $this->order), false);
 if ($this->taxesByRate) {
 	foreach ($this->taxesByRate as $tax) {
-		$rows[] = array(Commerce2QuoteService::taxAtRateLabel($tax['rate']), cbdocprice($tax['amount'], $this->order), false);
+		$rows[] = array(Commerce2QuoteService::taxAtRateLabel($tax['rate'], isset($tax['name']) ? $tax['name'] : ''), cbdocprice($tax['amount'], $this->order), false);
 	}
 }
 elseif ((float) $this->order->total_tax != 0.0) {

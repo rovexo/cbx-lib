@@ -10,8 +10,10 @@
  *   for a method that pays online (data-pays-online; the order exists once the payment went through) - it follows
  *   the method chosen and the summary's total.
  * - The checks run on that button: a field that is missing or wrong says so under itself ("Enter the street and
- *   house number.", its data-message-missing / -invalid), is marked aria-invalid, and the first such field takes the
- *   focus. Each message has its line kept, so nothing moves when it appears.
+ *   house number.", its data-message-missing / -invalid) and is marked aria-invalid. The error summary at the top
+ *   (part 'errorsummary', configbox/fielderrors showSummary()) lists each problem as a link to its field and takes the
+ *   focus; a template without it gives the focus to the first such field. Each message has its line kept, so the
+ *   sections keep their size when it appears.
  * - Saved addresses, "same as shipping", the state or province of a new address (a list per country, only for
  *   a country that has states), the review lines and the trust line that follows the payment method.
  * - A new address and the saved ones exclude each other: opening "Add a new address" takes the saved choice
@@ -21,16 +23,26 @@
  *   (ConfigboxTaxTreatment - a delivery outside the EU is VAT-free), so when the buyer picks another address,
  *   or gives a new one its country, state or postal code, the summary is asked for again (commerce2checkout::summary, the form's data-summary-url) and put in place,
  *   dimmed meanwhile. No amount is calculated here.
+ * - Consumer or business: the summary's answer says whether the buyer counts as a consumer for the billing address
+ *   (a company name or a VAT ID makes a business - ConfigboxWithdrawal::isConsumerOrder()); elements marked
+ *   [data-cb-consumer-only] (the withdrawal policy's link, the made-to-spec notice, the consumer's acceptance wording)
+ *   show for consumers only, [data-cb-business-only] for businesses only. A store's template can mark its own.
+ * - "I'm buying as" (configbox/buyertype, part 'buyertype' at the start of section 1): a new choice, or a VAT ID
+ *   given with "a company", asks for the summary again - a private person sees prices with VAT also in a net-price
+ *   customer group, the reserved line under the total ([data-cb-price-note]) says why, and the VAT ID's notice is put
+ *   in place. Nothing chosen is a problem "Place order" lists like a missing field.
  * - Placing the order: the button turns busy ("Placing your order…", "Opening the payment…") and stays so until the
  *   next page opens.
  *
  * Hooks a store's script or template can rely on: .commerce2-section[data-section="shipping|billing|payment|review"],
  * .commerce2-payment-method input[data-pays-online], .commerce2-on-account[data-review-payment] (an order on account:
- * no method to choose), .commerce2-place-order with data-label-place / data-label-pay
- * (%s = the total) / data-busy-place / data-busy-pay, [data-review], and data-checkout-ready on the view once the
+ * no method to choose), .commerce2-place-order with data-label-place / data-label-pay and the line
+ * .commerce2-place-order-total (from the summary's data-you-pay)
+ * (%s = the total) / data-busy-place / data-busy-pay, the hidden [data-cb-order-button] (kept in step with the
+ * button's words), [data-review], and data-checkout-ready on the view once the
  * handlers are bound. No events of its own.
  */
-define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'configbox/guestdetails'], function(server, tomselect, fieldErrors, guestDetails) {
+define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'configbox/guestdetails', 'configbox/buyertype'], function(server, tomselect, fieldErrors, guestDetails, buyerType) {
 
 	"use strict";
 
@@ -71,6 +83,7 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 				}
 				else if (target.matches('.commerce2-payment-method input[type="radio"]')) {
 					form.querySelector('.commerce2-payment-message').textContent = '';
+					form.querySelectorAll('.commerce2-payment-method input[type="radio"]').forEach((radio) => fieldErrors.dropFromSummary(radio));
 					module.populateReview(form);
 					module.updateButton(view);
 				}
@@ -82,7 +95,7 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 					module.fillCounties(form, target);
 					module.refreshSummary(view);
 				}
-				else if (target.matches('.commerce2-newaddress [name$="_postal_code"], .commerce2-newaddress [name$="_county_id"]')) {
+				else if (target.matches('.commerce2-newaddress [name$="_postal_code"], .commerce2-newaddress [name$="_county_id"], .commerce2-newaddress [name$="_organization"]')) {
 					module.refreshSummary(view);
 				}
 				// A city can have a tax rate of its own, in a store that has counties
@@ -111,6 +124,14 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 				}
 			}, true);
 
+			// "I'm buying as": prices, tax and texts follow the choice; a VAT ID is checked once the field is left
+			form.addEventListener('cbBuyerTypeChanged', function(event) {
+				if (event.detail?.vatId !== undefined) {
+					buyerType.showVatChecking(form);
+				}
+				module.refreshSummary(view);
+			});
+
 			// On a phone the summary is folded into "Show order summary" with the total
 			view.querySelector('.commerce2-summary-toggle')?.addEventListener('click', function() {
 				const rail = view.querySelector('.commerce2-summary-rail');
@@ -123,7 +144,7 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 			// controller freezes a fresh order per submit, so a second press would create a second one.
 			form.addEventListener('submit', function(event) {
 
-				// The sign-in under the e-mail field is a form of its own (configbox/loginForm)
+				// A form of the page that is not this one (the sign-in of "Your details" has forms of its own)
 				if (event.target !== form) {
 					return;
 				}
@@ -144,9 +165,15 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 
 				if (firstInvalid) {
 					event.preventDefault();
-					module.focusFirstInvalid(firstInvalid);
+					// The summary at the top lists every problem and takes the focus; without it (a template
+					// that leaves the part out) the first problem does
+					if (!module.showErrorSummary(form)) {
+						module.focusFirstInvalid(firstInvalid);
+					}
 					return;
 				}
+
+				fieldErrors.hideSummary(form.querySelector('[data-cb-error-summary]'));
 
 				button.classList.add('is-busy');
 				button.setAttribute('aria-busy', 'true');
@@ -165,6 +192,14 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 				button.removeAttribute('aria-busy');
 			});
 
+			// A new address starts in the store's country (the template preselects it): its states, where it has any
+			// (only a select that has a state list beside it: aria-controls names it)
+			form.querySelectorAll('.commerce2-country-select').forEach((select) => {
+				if (select.value !== '' && document.getElementById(select.getAttribute('aria-controls') ?? '')) {
+					module.fillSubdivisions(form, select);
+				}
+			});
+
 			guestDetails.init(view, form);
 			const restored = guestDetails.restore(form, (field) => {
 				if (field.matches('.commerce2-country-select')) {
@@ -177,6 +212,9 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 			if (restored) {
 				form.querySelector('.commerce2-billing-fields').hidden = form.querySelector('#same_as_billing')?.checked ?? true;
 			}
+
+			// After the kept entries: a visitor sent back has their choice again
+			buyerType.initBlocks(form);
 
 			module.showMissingFields(form);
 			module.populateReview(form);
@@ -207,7 +245,29 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 
 			button.classList.remove('is-busy');
 			button.removeAttribute('aria-busy');
-			fieldErrors.focusFirstInvalid(form);
+			if (!module.showErrorSummary(form)) {
+				fieldErrors.focusFirstInvalid(form);
+			}
+		},
+
+		/**
+		 * The error summary at the top of the checkout (part 'errorsummary'): every field marked wrong, and the
+		 * payment method when none is chosen (its message line's words, a link to the first method).
+		 *
+		 * @param {HTMLFormElement} form
+		 * @returns {boolean} Whether the summary shows and has the focus
+		 */
+		showErrorSummary: function(form) {
+			const summary = form.querySelector('[data-cb-error-summary]');
+			if (!summary) {
+				return false;
+			}
+			const extra = [];
+			const paymentMessage = form.querySelector('.commerce2-payment-message')?.textContent.trim() ?? '';
+			if (paymentMessage !== '') {
+				extra.push({ target: form.querySelector('.commerce2-payment-method input[type="radio"]'), message: paymentMessage });
+			}
+			return fieldErrors.showSummary(summary, form, extra);
 		},
 
 		/**
@@ -257,6 +317,9 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 				complete = complete && message === '';
 			});
 
+			// "I'm buying as": one of the two options (configbox/buyertype)
+			complete = buyerType.validate(section) && complete;
+
 			// Payment: one method has to be chosen. A store that offers none takes no order (placeOrder refuses
 			// it): the section stays open with its notice
 			const methods = section.querySelector('.commerce2-payment-methods');
@@ -305,7 +368,19 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 			const idle = button.querySelector('.cb-btn-label-idle');
 			const busy = button.querySelector('.cb-btn-label-busy');
 			idle.textContent = paysOnline ? button.dataset.labelPay.replace('%s', total) : button.dataset.labelPlace;
+			// The words as clicked go along with the order, for the record of what the customer accepted
+			const sent = view.querySelector('[data-cb-order-button]');
+			if (sent) {
+				sent.value = idle.textContent;
+			}
 			busy?.setAttribute('data-label', paysOnline ? button.dataset.busyPay : button.dataset.busyPlace);
+			// "You pay € … incl. VAT" beside the button, from the summary; not where the words name the amount
+			const youPay = view.querySelector('.commerce2-place-order-total');
+			if (youPay) {
+				const text = view.querySelector('.commerce2-summary-figures')?.dataset.youPay ?? '';
+				youPay.textContent = text;
+				youPay.hidden = paysOnline || text === '';
+			}
 		},
 
 		/**
@@ -388,7 +463,10 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 			states.forEach(function(state) {
 				select.add(new Option(state[1], state[0]));
 			});
-			select.value = '';
+			// The state geolocation knows (data-start-value) is chosen once, with the country it belongs to
+			const start = select.dataset.startValue;
+			select.value = states.some((state) => state[0] === start) ? start : '';
+			delete select.dataset.startValue;
 
 			const used = states.length > 0;
 			select.disabled = !used;
@@ -455,6 +533,7 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 				shipping_address_id: checkedValue('shipping_address_id'),
 				billing_address_id: checkedValue('billing_address_id'),
 				same_as_billing: form.querySelector('#same_as_billing')?.checked ? '1' : '0',
+				...buyerType.getParams(form),
 			};
 			// A new address is priced as it stands (its country, state and postal code decide the tax)
 			[['shipping', 'ship'], ['billing', 'bill']].forEach(function([group, prefix]) {
@@ -494,13 +573,47 @@ define(['configbox/server', 'configbox/tomselect', 'configbox/fielderrors', 'con
 			fresh.innerHTML = result.data.html.trim();
 			const replacement = fresh.querySelector('.commerce2-summary-figures');
 			if (current && replacement) {
+				// The reserved line stays the same element, so a screen reader reads out its new words (aria-live)
+				const note = current.querySelector('[data-cb-price-note]');
+				const newNote = replacement.querySelector('[data-cb-price-note]');
+				if (note && newNote) {
+					note.textContent = newNote.textContent;
+					note.classList.toggle('is-shown', newNote.textContent.trim() !== '');
+					newNote.replaceWith(note);
+				}
 				current.replaceWith(replacement);
 			}
+			if (typeof result.data.buyerVatNotice === 'string') {
+				buyerType.setVatNotice(form, result.data.buyerVatNotice);
+			}
+			// The review's line prices follow the summary: net, or with VAT for a private person
+			const linePrices = result.data.linePrices ?? {};
+			view.querySelectorAll('.commerce2-review-line-price[data-cb-line-key]').forEach((price) => {
+				const text = linePrices[price.dataset.cbLineKey];
+				if (typeof text === 'string') {
+					price.textContent = text;
+				}
+			});
 			const toggleTotal = view.querySelector('.commerce2-summary-toggle-total');
 			if (toggleTotal && typeof result.data.gross === 'string') {
 				toggleTotal.textContent = result.data.gross;
 			}
+			if (typeof result.data.consumer === 'boolean') {
+				module.applyConsumer(view, result.data.consumer);
+			}
 			module.updateButton(view);
+		},
+
+		/**
+		 * Shows what is for consumers only, or what is for businesses only.
+		 *
+		 * @param {HTMLElement} view the checkout view
+		 * @param {boolean} consumer whether the buyer counts as a consumer
+		 */
+		applyConsumer: function(view, consumer) {
+			view.querySelectorAll('[data-cb-consumer-only]').forEach((element) => { element.hidden = !consumer; });
+			view.querySelectorAll('[data-cb-business-only]').forEach((element) => { element.hidden = consumer; });
+			view.dataset.cbConsumer = consumer ? '1' : '0';
 		},
 
 		/**

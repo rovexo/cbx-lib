@@ -1,0 +1,64 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/product-group-rate.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a product-group-rate list (GET /v1/product-group-rate) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "commission_percent": {
+            "description": "Commission — The commission sales partners of this customer group earn on this product, as a percentage. Empty = no override.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "group_id": {
+            "description": "Customer group — The customer group these percentages are for - the group of the sales partner's company, not of the customer it sells to. One row per product and group.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "customer-group",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/customer-group.json"
+            }
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "overage_percent": {
+            "description": "Overage share — The share of the overage sales partners of this customer group keep on this product, as a percentage. Empty = no override.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "commission_percent",
+        "group_id",
+        "id",
+        "overage_percent"
+    ],
+    "title": "product-group-rate list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "product-group-rate",
+        "primaryKey": "id"
+    }
+}

@@ -13,7 +13,6 @@ class ConfigboxSettingsData {
 	var $sku_in_order_record = '0';
 	var $show_configuration_code = '0';
 	var $invoice_payment_days = 0;
-	var $newsletter_preset = '0';
 	var $alternate_shipping_preset = '0';
 	var $show_recurring_login_cart = '0';
 	var $explicit_agreement_terms = '0';
@@ -57,6 +56,7 @@ class ConfigboxSettingsData {
 	var $pm_recurring_show_taxes = 0.0;
 	var $enable_geolocation = 0.0;
 	var $geolocation_type = '';
+	var $geolocation_settings = '';
 	var $maxmind_user_id = '';
 	var $maxmind_license_key = '';
 	var $product_key = '';

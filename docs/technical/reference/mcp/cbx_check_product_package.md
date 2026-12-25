@@ -18,6 +18,7 @@ Read a transfer package and report what importing it WOULD do, changing nothing.
 | `path` | string | yes | Absolute path of the package on the server. |  |
 | `mode` | string | no | "new" adds the products alongside what is here; "exact" replaces the matching products, keeping the package ids and removing records the package lacks. | one of `new`, `exact` |
 | `new_ids` | boolean | no | For "exact": where an id the package wants belongs to a DIFFERENT product here, import that item under a new id instead of overwriting it. Without this such a clash is a blocker. |  |
+| `keep_hidden` | boolean | no | Check for an import with keep_hidden - see cbx_import_product_package. Nothing public is overwritten then, so there is less to warn about. |  |
 
 ## Output
 

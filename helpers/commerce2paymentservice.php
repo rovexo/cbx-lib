@@ -136,7 +136,7 @@ class Commerce2PaymentService {
 		}
 
 		$providerKey = $order->payment_provider_key ? $order->payment_provider_key : 'manual';
-		$raw = array('manual' => true, 'markedBy' => (int) KenedoPlatform::p()->getUserId());
+		$raw = array('manual' => true, 'markedBy' => ConfigboxBackOfficeAccounts::getCurrentUserId());
 		$outcome = Commerce2PaymentOutcome::paid('manual-'.$orderId, (float) $order->total_gross, (string) $order->currency, $raw);
 
 		return self::applyOutcome($orderId, $outcome, $providerKey);
@@ -277,6 +277,9 @@ class Commerce2PaymentService {
 		// The payment mails - none of their own for an order that came with its payment (promoted above)
 		ConfigboxCommerce2OrderMail::paymentReceived((int) $orderId, (string) $providerKey);
 
+		// The invoice, when the store issues invoices on payment (ConfigboxCommerceInvoice) - never fails the payment
+		ConfigboxCommerceInvoice::onOrderPaid((int) $orderId);
+
 		KLog::log('Commerce 2 order '.$orderId.' marked paid via "'.$providerKey.'" (txn '.$outcome->transactionId.').', 'payment');
 		return true;
 	}
@@ -388,6 +391,58 @@ class Commerce2PaymentService {
 
 		$raw = json_decode((string) $payment->raw_response, true);
 		return !empty($raw['cancelled']['withdrawn']);
+	}
+
+	/**
+	 * @param int $orderId
+	 * @return bool Whether the order is paid as the database has it now, not as a request read it at its start
+	 */
+	public static function isPaidNow($orderId) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `paid` FROM `#__cbx_order` WHERE `id` = :id", array('id' => (int) $orderId));
+		return ((int) $db->loadResult() === 1);
+	}
+
+	/**
+	 * @param object $order A cbx_order row
+	 * @return bool Whether its latest payment attempt is still open in the ledger (initiated or pending)
+	 */
+	public static function hasOpenAttempt($order) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `status` FROM `#__cbx_payment` WHERE `order_id` = :order ORDER BY `id` DESC LIMIT 1", array('order' => (int) $order->id));
+
+		return in_array((string) $db->loadResult(), array('initiated', 'pending'), true);
+	}
+
+	/**
+	 * Whether the payment page of an order may leave for the order its cart or quote became in another window
+	 * (ConfigboxCommerce2Provisional::getReplacement()): not while its own payment is under way at the provider and
+	 * can still bring money. A provider that cannot end an open payment page (PostFinance) may take the second
+	 * window's money seconds after the first; that payment gets its own order, so the window waits for it instead
+	 * of showing the other order and never asking again.
+	 *
+	 * A payment that stays pending for good (the visitor left at the bank) does not hold the window for ever: the page
+	 * asks for about two minutes (POLL_TIMES in commerce2payment.js; longer where the provider sets config.waitSeconds), then says it takes longer, and its back link is
+	 * there throughout. The housekeeping (ConfigboxModelCleanup::settleProvisionalOrders(),
+	 * ConfigboxCommerce2Provisional::housekeeping()) asks the provider on; once the attempt is failed or cancelled
+	 * (PostFinance ends an unpaid transaction after about 30 minutes) the page leads to the other order.
+	 *
+	 * @param object $order  A cbx_order row
+	 * @param string $status What the provider says now (paid, pending, failed, cancelled); '' when it was not asked,
+	 *                       then the ledger decides: an open attempt may still bring money
+	 * @return bool
+	 */
+	public static function mayLeaveForReplacement($order, $status = '') {
+
+		if (self::isWithdrawn($order)) {
+			return true;
+		}
+		if ($status !== '') {
+			return !in_array($status, array('paid', 'pending'), true);
+		}
+
+		return self::hasOpenAttempt($order) === false;
 	}
 
 	// ================================================================================================
@@ -799,8 +854,8 @@ class Commerce2PaymentService {
 
 	/**
 	 * Rebuild a Commerce2PaymentContext for an already-frozen order (for the on-page confirm / status
-	 * endpoints, which act on an order that startPayment already began). The provider row is looked up from the
-	 * order's chosen provider_key. Returns null if the provider is unavailable.
+	 * endpoints, which act on an order that startPayment already began). The provider row is the one the payment
+	 * was begun with (see providerRowForOrder). Returns null if the provider is unavailable.
 	 *
 	 * @param object $order  the frozen cbx_order row
 	 * @param array  $urls   optional {returnUrl, cancelUrl, webhookUrl}
@@ -808,9 +863,7 @@ class Commerce2PaymentService {
 	 */
 	public static function contextForOrder($order, $urls = array()) {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__cbx_payment_provider`
-			WHERE `provider_key` = '".$db->getEscaped($order->payment_provider_key)."' AND `published` = 1 ORDER BY `id` LIMIT 1");
-		$providerRow = $db->loadObject();
+		$providerRow = self::providerRowForOrder($order);
 		if (!$providerRow) {
 			return null;
 		}
@@ -834,6 +887,29 @@ class Commerce2PaymentService {
 		$ctx->paymentId = (int) $db->loadResult();
 
 		return $ctx;
+	}
+
+	/**
+	 * The published provider row an order's payment goes through: the row its latest attempt was begun with, so a
+	 * store with two rows of one provider (two accounts, or one for agents and one for the checkout) settles with
+	 * the keys the payment was made with. Without an attempt, the first published row of the order's provider.
+	 *
+	 * @param object $order the frozen cbx_order row
+	 * @return object|null
+	 */
+	public static function providerRowForOrder($order) {
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `provider`.* FROM `#__cbx_payment` AS `payment`
+			JOIN `#__cbx_payment_provider` AS `provider` ON `provider`.`id` = `payment`.`provider_id`
+			WHERE `payment`.`order_id` = :order AND `provider`.`provider_key` = :providerKey AND `provider`.`published` = 1
+			ORDER BY `payment`.`id` DESC LIMIT 1", array('order' => (int) $order->id, 'providerKey' => (string) $order->payment_provider_key));
+		$providerRow = $db->loadObject();
+		if ($providerRow) {
+			return $providerRow;
+		}
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `provider_key` = :providerKey AND `published` = 1 ORDER BY `id` LIMIT 1",
+			array('providerKey' => (string) $order->payment_provider_key));
+		return $db->loadObject() ?: null;
 	}
 
 	/** Build a settings accessor (->get($key)) over a provider row's JSON settings. */

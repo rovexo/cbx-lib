@@ -529,6 +529,18 @@ class ConfigboxModelCalculations extends KenedoModel {
 					),
 					array(
 						'titleField'=>'title',
+						'fkField'=>'calendar_calc_min',
+						'controller'=>'adminquestions',
+						'name'=>KText::_('Calendar question, earliest date'),
+					),
+					array(
+						'titleField'=>'title',
+						'fkField'=>'calendar_calc_max',
+						'controller'=>'adminquestions',
+						'name'=>KText::_('Calendar question, latest date'),
+					),
+					array(
+						'titleField'=>'title',
 						'fkField'=>'calcmodel_weight',
 						'controller'=>'adminquestions',
 						'name'=>KText::_('Question weight calculation'),
@@ -632,6 +644,15 @@ class ConfigboxModelCalculations extends KenedoModel {
 			),
 
 		);
+
+		foreach (ConfigboxQuestionCalculatedinfo::getCalculationProperties(true) as $column) {
+			$usage['com_configbox']['ConfigboxModelQuestions'][] = array(
+				'titleField'=>'title',
+				'fkField'=>$column,
+				'controller'=>'adminquestions',
+				'name'=>KText::_('CALCULATEDINFO_GROUP', 'Text with calculated values'),
+			);
+		}
 
 		return $usage;
 

@@ -73,7 +73,8 @@ interface Commerce2PaymentProvider {
 	 * checkout injects these only for the selected provider. Return absolute URLs (external allowed — this is
 	 * server-rendered storefront, not a CSP-locked artifact).
 	 * @param object $settings
-	 * @return array{scripts?: string[], config?: array} `config` is JSON-safe data handed to the client init
+	 * @return array{scripts?: string[], config?: array, opensWindow?: bool} `config` is JSON-safe data handed to the client
+	 *         init; `opensWindow`: the provider works in a popup that answers the payment page
 	 */
 	public function getClientAssets($settings);
 
@@ -162,6 +163,95 @@ abstract class Commerce2PaymentProviderBase implements Commerce2PaymentProvider 
 	 * @return bool true only when no money can come in for it any more
 	 */
 	public function withdrawPayment(Commerce2PaymentContext $ctx) { return false; }
+
+	/**
+	 * Whether the store's server has to run the job "Check on open payments" (ConfigboxScheduledJobsHelper::JOB_PAYMENTS_POLL)
+	 * for payments with these settings: a payment can be complete for the customer while nothing tells the store - no
+	 * webhook, no customer coming back. The job then counts as needed: the setup assistant lists it and the dashboard warns
+	 * while it does not run. Asked for with method_exists(), so a store's provider without the base class needs none.
+	 *
+	 * @param object $settings
+	 * @return bool
+	 */
+	public function needsScheduledCheck($settings) { return false; }
+
+	/**
+	 * The job "Check on open payments" asks about an open payment that has not changed for a while
+	 * (ConfigboxCommerce2Provisional::settleOpen()). Says how it stands, as getPaymentStatus() does. A provider whose money
+	 * only moves when the store takes it may take it here, for a payment the customer completed and the store never heard
+	 * of - with the same checks as on the payment page. Never called from a customer's request. Asked for with
+	 * method_exists(), so a store's provider without the base class needs none.
+	 *
+	 * @param Commerce2PaymentContext $ctx
+	 * @return Commerce2PaymentOutcome|null
+	 */
+	public function settleOpenPayment(Commerce2PaymentContext $ctx) { return $this->getPaymentStatus($ctx); }
+
+	/**
+	 * The payment methods of the provider that a store can leave out in the settings ("Offer these payment methods").
+	 * Names are the provider's ids. A method that is not in the list is offered as the provider offers it.
+	 *
+	 * @return array[] id => {title: string, default?: bool (true), help?: string}
+	 */
+	public function getMethodChoices() { return array(); }
+
+	/** @return string[] The setting keys of getMethodChoices(), for getSettingKeys() */
+	protected function getMethodSettingKeys() {
+		return array_map(function($id) { return 'method_'.$id; }, array_keys($this->getMethodChoices()));
+	}
+
+	/**
+	 * @param string $id
+	 * @param object $settings
+	 * @return bool Whether the store offers the method. Never chosen: its default, so that a store from before the setting keeps what it has
+	 */
+	public function isMethodOffered($id, $settings) {
+		$choices = $this->getMethodChoices();
+		$chosen = (string) $settings->get('method_'.$id, '');
+		if ($chosen === '' || !isset($choices[$id])) {
+			return !isset($choices[$id]) || !isset($choices[$id]['default']) || (bool) $choices[$id]['default'];
+		}
+		return $chosen === '1';
+	}
+
+	/**
+	 * The tick list for the settings form. The hidden input before each box says "not offered" when the box is empty.
+	 *
+	 * @param object $settings
+	 * @return string
+	 */
+	public function renderMethodChoices($settings) {
+
+		$choices = $this->getMethodChoices();
+		if (!$choices) {
+			return '';
+		}
+
+		$html = '<div class="cb-field property-type-string property-name-methods">';
+		$html .= '<div class="property-label" id="ps_'.hsc($this->getKey()).'_methods">'.hsc(KText::_('COMMERCE2_PAYMENT_METHODS_OFFERED', 'Offer these payment methods')).'</div>';
+		$html .= '<div class="property-body"><div class="cb-provider-methods" role="group" aria-labelledby="ps_'.hsc($this->getKey()).'_methods">';
+		foreach ($choices as $id => $choice) {
+			$name = 'method_'.$id;
+			$inputId = 'ps_'.$this->getKey().'_'.$name;
+			$html .= '<div class="form-check"><input type="hidden" name="'.hsc($name).'" value="0" />';
+			$html .= '<input class="form-check-input" type="checkbox" id="'.hsc($inputId).'" name="'.hsc($name).'" value="1"'.($this->isMethodOffered($id, $settings) ? ' checked' : '').' />';
+			$html .= '<label class="form-check-label" for="'.hsc($inputId).'">'.hsc($choice['title']).'</label>';
+			$html .= (!empty($choice['help']) ? '<div class="form-text">'.hsc($choice['help']).'</div>' : '').'</div>';
+		}
+		$html .= '</div><div class="form-text">'.hsc(KText::sprintf('COMMERCE2_PAYMENT_METHODS_OFFERED_HELP', $this->getTitle())).'</div></div></div>';
+
+		return $html;
+	}
+
+	/**
+	 * Whether a message to the shared webhook address WITHOUT provider_key is this provider's - for a provider whose dashboard
+	 * takes no address with a query string (Authorize.net). Only a hint for the dispatch: handleCallback() still verifies the
+	 * message. Asked for with method_exists() over the published providers, so a store's provider without the base class needs none.
+	 *
+	 * @param Commerce2PaymentCallback $req headers and rawBody filled, no settings yet
+	 * @return bool
+	 */
+	public function recognizesWebhook(Commerce2PaymentCallback $req) { return false; }
 
 	/** Default: no async webhook / sync return to normalize. Override for redirect / webhook providers. */
 	public function handleCallback(Commerce2PaymentCallback $req) {
@@ -331,12 +421,18 @@ class Commerce2PaymentOutcome {
 	public $message;
 	/** @var string|null body to echo back to the provider so it stops retrying (the legacy getResponseString) */
 	public $ackBody;
+	/** @var int HTTP status of the webhook's answer. 4xx for a message that could not be verified: the provider then shows the delivery as failed and sends it again */
+	public $ackStatus = 200;
+	/** @var string Content type of the webhook's answer: a page for a frame of 3-D Secure that posts to the webhook (Redsys) */
+	public $ackContentType = 'text/plain; charset=utf-8';
 	/** @var array|null the raw provider payload, frozen onto the ledger for audit/dispute defence */
 	public $raw;
 	/** @var string|null requires_action: where the buyer confirms the payment (3-D Secure, a wallet step) */
 	public $nextActionUrl;
 	/** @var string|null failed: the PSP's decline code (card_declined, insufficient_funds, expired_card ...) */
 	public $declineCode;
+	/** @var array|null confirmPayment(), failed: what the payment page needs for another try (a new order at the provider), in place of the attempt's clientPayload */
+	public $clientPayload;
 
 	/** A delegated charge needs the buyer once more (3-D Secure): the ledger stays pending. */
 	public static function requiresAction($transactionId, $nextActionUrl, $raw = null) {

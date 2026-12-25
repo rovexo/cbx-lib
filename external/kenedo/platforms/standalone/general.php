@@ -175,6 +175,14 @@ class KenedoPlatformStandalone implements InterfaceKenedoPlatform {
 		$name = date_default_timezone_get();
 		return in_array($name, DateTimeZone::listIdentifiers(), true) ? $name : 'UTC';
 	}
+	/**
+	 * @see InterfaceKenedoPlatform::getSiteName() - a standalone install has no host setting for it
+	 * @return string
+	 */
+	public function getSiteName() {
+		return '';
+	}
+
 	//TODO: Implement
 	public function getMailerFromName() {
 		return 'ConfigBox';
@@ -371,6 +379,16 @@ public function autoload($className, $classPath) {
 	public function getUserId() {
 		return KSession::get('user_id',false);
 	}
+	/**
+	 * The host site's own privacy policy page, absolute - '' when the host has none it can name. Optional for a
+	 * platform (ConfigboxPrivacyLinks asks with method_exists()); WordPress names its Settings > Privacy page.
+	 *
+	 * @return string
+	 */
+	public function getPrivacyPolicyUrl() {
+		return '';
+	}
+
 	//TODO: Implement
 	public function getUserName($userId = NULL) {
 		return KSession::get('user_name',false);

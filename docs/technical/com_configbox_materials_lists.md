@@ -70,10 +70,9 @@ saying *no part needed*, a quantity of 0 - still keeps the promise.
 
 A row may carry **attributes for production**: named values - a colour code from an answer's
 SKU, an engraving the customer typed, a calculation's result, a fixed text - that travel with the
-line to the production sheet, the CSV, the frozen order and the ERP. The product may carry a
-**configuration code pattern** (`SH-{height}-{width}-{surface}`): the code is built per
-configuration and rides along on every line as the attribute `configuration_code`. It is never
-a key; it is for the shop floor and the ERP.
+line to the production sheet, the CSV, the frozen order and the ERP. A product with a
+**configuration code** ([how it is made](../customization/com_configbox_configuration_codes.md)) has it on every
+line as the attribute `configuration_code`. It is never a key; it is for the shop floor and the ERP.
 
 The **resolver** takes a product, a selection map and a position quantity and gives back the
 lines (each with its part, quantity, cut, attributes, and a *reason* in words), the rows that did
@@ -118,7 +117,7 @@ it.
 | kind | how a row names its part: part, choice, pattern, kit, or a custom key | measure |
 | measure | how a row says how much: a quantity or a cut | kind |
 | attribute (`bom_item_attributes`) | a named value a line carries to production | an answer's attribute |
-| configuration code | the product's pattern filled per configuration; an attribute on every line | a part number, a SKU |
+| configuration code | what the product's generator makes of a configuration; an attribute on every line | a part number, a SKU |
 | reference (`bom_reference_configs`) | a saved selection map with the expected result | an order |
 | the check | the findings report per product, plus where-used and replace-everywhere | the reference run, which the check includes |
 | revision (`products.bom_revision`) | bumped on every change to the list; stamped on frozen lines | the part's `revision` (the ERP's) |
@@ -547,10 +546,13 @@ attributes are a flat `name => value` map on the line (`attributes`), frozen as 
 the production sheet and the CSV (one `attr:<name>` column each in the production view), and
 part of the hand-over document.
 
-The product's `configuration_code_pattern` is filled exactly like a row's pattern (§3.5) and
-the result is `configurationCode` on the result **and** `attributes.configuration_code` on every
+The configuration code is `configurationCode` on the result **and** `attributes.configuration_code` on every
 line, so a line never travels without the code of the configuration it belongs to. It is what
-the ERP and the shop floor label the job with - never a key of anything in ConfigBox.
+the ERP and the shop floor label the job with - never a key of anything in ConfigBox. It comes from the product's
+generator ([Configuration codes](../customization/com_configbox_configuration_codes.md)) and is not part of the materials
+add-on. A frozen list has the code of its order line; a list resolved for a preview has one only from generators that
+work it out from the configuration alone (`isRepeatable()`). A code made later ("Generate the code again") is written into
+the frozen list too (`ConfigboxBomHelper::setCodeOfFrozenMaterials()`).
 
 ### 3.7 The result
 
@@ -561,10 +563,10 @@ it as is (the preview adds the words). Its keys:
 |---|---|
 | `productId`, `revision`, `status` | the product, its list revision and status at the time |
 | `positionQuantity` | the multiplier the caller asked for |
-| `configurationCode` | the filled pattern, or `''` |
+| `configurationCode` | the configuration code, or `''` |
 | `lines[]` | the resolved lines, in row order (kit lines in kit-item order) - see below |
 | `skipped[]` | the rows (and cells) that did not yield: `rowId`, `groupId`, `groupTitle`, `partNumber`, `partTitle`, `what` (the pattern, the grid's axes, the kit, a custom kind's description - for a row with no fixed part), `why`, `applied` (the row held and yielded nothing on purpose) |
-| `problems[]` | product-level problems in words: the code pattern, a group's condition, a group's promise |
+| `problems[]` | product-level problems in words: the configuration code, a group's condition, a group's promise |
 | `flattened[]` | the purchasing view, keyed by part number and unit: `partId`, `partNumber`, `partTitle`, `partStatus`, `unit`, `quantity` (summed), `lines` (how many merged), `unitWeight`, `unitCost`; a problem line with no quantity is left out |
 | `cutList[]` | the lines with a `cut` |
 | `totals` | `lines` (count), `weight` (kg, or `null` when any line's part has none), `cost` (or `null`), `problems` (product-level + lines with a problem) |
@@ -1289,7 +1291,7 @@ the Power group's promise.
 - **cell** - one entry of a grid row: an answer (pair) → a part, or *no part*.
 - **check** - the findings report per product; also the screen with where-used, replace
   everywhere, seed from SKUs and the spreadsheet round trip.
-- **configuration code** - the product's pattern filled per configuration; an attribute on every line.
+- **configuration code** - what the product's generator makes of a configuration; an attribute on every line.
 - **cut** - a row measured as pieces × length (× width); the line carries the dimensions and
   the consumption in the part's unit.
 - **dead row** - a row no reference configuration ever exercises.

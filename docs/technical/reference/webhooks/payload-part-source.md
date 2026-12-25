@@ -2,13 +2,17 @@
 
 # Webhook payload: `part-source`
 
-What `resource` holds in the events about a part-source - the `part-source` record as `GET /v1/part-source/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a part-source - the `part-source` record as `GET /cbx-api/v1/part-source/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/part-source/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints).
+
+This is a record of the entity API, not a commerce representation: its field names are the database columns (snake_case, unlike the camelCase of the commerce resources), and its times are `YYYY-MM-DD HH:MM:SS`, not ISO 8601.
 
 Shape of one part-source record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.
 
-Events that carry it:
+## Events that carry it
 
-- [`materials.import_finished`](materials.md#materials-import-finished) - A parts import finished
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`materials.import_finished`](materials.md#materials-import-finished) | A parts import finished | - | `run.id`, `run.mode`, `run.status`, `run.message`, `run.startedAt`, `run.finishedAt`, `run.seen`, `run.created`, `run.updated`, `run.adopted`, `run.obsoleted` |
 
 ## Fields
 
@@ -20,33 +24,46 @@ Events that carry it:
 | `last_sync_message` | string | yes | Last sync message — What the last run reported - the counts, or the error. |
 | `last_sync_status` | string | yes | Last sync status — `ok`, `failed`, or empty before the first run. |
 | `ordering` | integer | yes | Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. |
-| `settings` | string or null | no | Settings — The adapter's settings blob. Write-only: post the adapter's fields as `ssetting_<adapter>_<field>` instead of this. Sensitive: accepted on writes, never returned by the API. |
 | `source_key` | string | yes | Adapter key — The adapter that reads this source: `csv`, `rest`, `push` (filled from outside through POST /materials/parts), or a customization-added key. The adapter's own settings are posted as `ssetting_<adapter>_<field>`. one of `csv`, `push`, `rest` |
 | `title` | string | yes | Title — How the source is named in the admin, e.g. "Business Central, live". |
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`materials.import_finished`](materials.md#materials-import-finished), with made-up but consistent values:
 
 ```json
 {
     "event": "materials.import_finished",
-    "id": "materials.import_finished:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "materials.import_finished:3:2214",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "part-source",
-    "resourceId": 42,
+    "resourceId": 3,
     "resource": {
-        "id": "0",
+        "id": 3,
         "is_active": "1",
-        "last_sync_at": "last_sync_at",
-        "last_sync_message": "last_sync_message",
-        "last_sync_status": "last_sync_status",
-        "ordering": 1,
-        "settings": "settings",
+        "last_sync_at": "2026-11-24 09:15:02",
+        "last_sync_message": "1,240 parts seen, 3 created, 18 updated, 0 adopted, 1 obsoleted",
+        "last_sync_status": "ok",
+        "ordering": 10,
         "source_key": "csv",
-        "title": "title"
+        "title": "ERP item master (CSV)"
+    },
+    "context": {
+        "run": {
+            "id": 2214,
+            "mode": "incremental",
+            "status": "ok",
+            "message": "1,240 parts seen, 3 created, 18 updated, 0 adopted, 1 obsoleted",
+            "startedAt": "2026-11-24T09:14:31Z",
+            "finishedAt": "2026-11-24T09:15:02Z",
+            "seen": 1240,
+            "created": 3,
+            "updated": 18,
+            "adopted": 0,
+            "obsoleted": 1
+        }
     }
 }
 ```

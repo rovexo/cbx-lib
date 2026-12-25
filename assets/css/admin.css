@@ -33,6 +33,16 @@
 	font-weight:inherit!important;
 }
 
+/* LINKS: no underline, in every back-office screen (docs/technical/com_configbox_admin_theming.md). Colour tells them from
+   text; pointing at one or reaching it by keyboard underlines it. In an alert, where a link has the text's colour, it is
+   bold. The weight is just enough to beat Bootstrap's `.cb-content a`, so a component's own rule still wins. */
+.cb-content a {
+	text-decoration:none;
+}
+.cb-content :where(p, dd, td, label, small, .alert, .cb-tracking-links) > a:where([href]:not([class*="btn"], .nav-link, .badge)):where(:hover, :focus-visible) {
+	text-decoration:underline;
+}
+
 .cb-content .order-property,
 .cb-content .cb-list-link {
 	text-decoration:none;
@@ -259,6 +269,23 @@
 	font-size:14px;
 	margin:5px 0;
 	text-align:center;
+}
+
+/* Every badge at least 12px (--cbx-rem): Bootstrap's .75em of the text around it came to 9.75-10.5px under Magento's
+   10px root and 13-14px text (the order's head: status, payment, origin; counts in the menu and on tabs). A badge in
+   larger text still grows with it. */
+.cb-content .badge {
+	--bs-badge-font-size: max(0.75em, calc(0.75 * var(--cbx-rem, 1rem)));
+}
+
+/* Small badges in lists and on the dashboard: exactly 12px, whatever the text around them. */
+.cb-content .cb-list-table .badge,
+.cb-content .badge.cb-dash-license-state,
+.cb-content .badge.cb-dash-license-role,
+.cb-content .badge.cb-licence-state,
+.cb-content .badge.cb-dash-queue-count,
+.cb-content .badge.cb-legal-versions-current-badge {
+	--bs-badge-font-size: calc(0.75 * var(--cbx-rem, 1rem));
 }
 
 /* GENERAL STYLING - END */
@@ -687,6 +714,38 @@
 	padding:0;
 	background:none;
 	margin-bottom:0;
+}
+
+/* The payment methods of a provider to tick: as many columns as fit. */
+.cb-content .cb-provider-methods {
+	display:grid;
+	grid-template-columns:repeat(auto-fill, minmax(calc(12 * var(--cbx-rem, 1rem)), 1fr));
+	gap:calc(.35 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-provider-methods .form-check {
+	margin:0;
+}
+
+/* Apple Pay: who charges the payments, a choice like the methods' above; the fields of the chosen one below it. */
+.cb-content .commerce2-applepay-processor > .form-check {
+	margin:0 0 calc(.35 * var(--cbx-rem, 1rem));
+}
+
+/* The general rule for radio buttons above takes width and border away, and with them the whole Bootstrap button */
+.cb-content .commerce2-applepay-processor .form-check-input {
+	width:1em;
+	margin:.25em 0 0 -1.5em;
+	border:var(--bs-border-width, 1px) solid var(--bs-secondary-color, currentcolor);
+}
+
+.cb-content .commerce2-applepay-processor-fields {
+	padding:calc(.35 * var(--cbx-rem, 1rem)) 0 calc(.5 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+/* Apple Pay: only the chosen processor shows its fields. The others are saved, too. */
+.cb-content .commerce2-applepay-processor:not(:has(> .form-check input:checked)) > .commerce2-applepay-processor-fields {
+	display:none;
 }
 
 /* The label takes whatever weight the form's labels have in the current look. */
@@ -1260,9 +1319,11 @@ admin.css loads after tom-select.bootstrap5.css, so equal specificity is enough 
 	border:none;
 }
 
-/* A Bootstrap radio in the PunchOut dialogs keeps its circle and its place (the rule above is for the
-   generated forms' plain radios). */
-.cb-content .cb-punchout-modal input[type=radio].form-check-input {
+/* A Bootstrap radio in the PunchOut dialogs and in stacked choices (.cb-radio-stacked: a radio property with
+   'stacked', the buyer type's correction) keeps its circle and its place (the rule above is for the generated
+   forms' plain radios). */
+.cb-content .cb-punchout-modal input[type=radio].form-check-input,
+.cb-content .cb-radio-stacked input[type=radio].form-check-input {
 	float:left;
 	width:1em;
 	margin:.25em 0 0 -1.5em;
@@ -1317,7 +1378,7 @@ body>#footer {
 .cb-content .cb-job-notice.alert .cb-job-notice-help a,
 .cb-content .cb-job-notice.alert .cb-job-notice-help a:hover {
 	color:inherit;
-	text-decoration:underline;
+	font-weight:700;
 }
 
 .cb-content .cb-messages .cb-messages-error,
@@ -1580,9 +1641,6 @@ body>#footer {
 	display:none;
 }
 
-.cb-content .cb-item-usage .cb-usage-entry-link {
-	text-decoration:underline;
-}
 
 /* Property-specific CSS for 'rule' moved to assets/css/properties/rule.css -
    loaded via KenedoPropertyRule::getStyleSheetUrls(). */
@@ -2492,11 +2550,17 @@ body>#footer {
 	color: var(--bs-body-color);
 }
 
+.cb-content .cb-field.property-type-boolean .property-body:has(.cb-field-help),
 .cb-content .cb-field.property-type-boolean .property-body:has(.property-inherited-hint),
 .cb-content .cb-field.property-type-boolean .property-body:has(.property-inherited-warning),
 .cb-content .cb-field.property-type-published .property-body:has(.property-inherited-hint),
 .cb-content .cb-field.property-type-published .property-body:has(.property-inherited-warning) {
 	flex-wrap: wrap;
+}
+
+/* The help text under the Yes/No switch, not beside it */
+.cb-content .cb-field.property-type-boolean .property-body > .cb-field-help {
+	flex: 0 0 100%;
 }
 
 .cb-content .cb-json-value {
@@ -2613,133 +2677,6 @@ body>#footer {
 
 .cb-account-picker-modal .cb-account.cb-account-taken {
 	background: var(--cb-surface-2, var(--bs-tertiary-bg));
-}
-
-/* Account requests: the company dropdown takes the row, its button keeps its size. */
-.view-admin .cb-approval-existing .ts-wrapper,
-.view-admin .cb-approval-existing select {
-	flex:1 1 auto;
-	min-width:0;
-}
-
-.view-admin .cb-approval-existing .btn {
-	flex:0 0 auto;
-}
-
-.view-admin .cb-approval-card .card-body {
-	padding:calc(1.25 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
-	font-size:var(--cbx-rem, 1rem);
-	line-height:1.5;
-}
-
-/* A request card (views/companies/tmpl/*request.php): the head says the kind, who and when; the body has
- * two sections - what they told you, your decision - side by side where there is room, stacked below. */
-.view-admin .cb-approval-card > .cb-approval-head {
-	display:flex;
-	flex-wrap:wrap;
-	align-items:baseline;
-	gap:calc(.25 * var(--cbx-rem, 1rem)) calc(.6 * var(--cbx-rem, 1rem));
-	padding:calc(.75 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
-	font-weight:400;
-}
-
-.view-admin .cb-approval-head .cb-approval-asked {
-	margin-left:auto;
-	font-size:.875em;
-}
-
-.view-admin .cb-approval-card > .cb-approval-body {
-	display:grid;
-	grid-template-columns:minmax(0, 1fr);
-	gap:calc(1.25 * var(--cbx-rem, 1rem)) calc(2 * var(--cbx-rem, 1rem));
-}
-
-@media (min-width:1200px) {
-	.view-admin .cb-approval-card > .cb-approval-body {
-		grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
-	}
-
-	.view-admin .cb-approval-body > .cb-approval-decide {
-		padding-left:calc(2 * var(--cbx-rem, 1rem));
-		border-left:1px solid var(--bs-border-color);
-	}
-}
-
-.view-admin .cb-approval-section-title {
-	margin:0 0 calc(.6 * var(--cbx-rem, 1rem));
-	font-size:.75em;
-	font-weight:700;
-	letter-spacing:.04em;
-	text-transform:uppercase;
-	color:var(--bs-secondary-color);
-}
-
-.view-admin .cb-approval-facts {
-	display:grid;
-	grid-template-columns:fit-content(45%) minmax(0, 1fr);
-	gap:calc(.2 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
-	margin:calc(.6 * var(--cbx-rem, 1rem)) 0;
-}
-
-.view-admin .cb-approval-facts:empty {
-	display:none;
-}
-
-.view-admin .cb-approval-fact {
-	display:contents;
-}
-
-.view-admin .cb-approval-fact > dt {
-	font-weight:400;
-	color:var(--bs-secondary-color);
-}
-
-.view-admin .cb-approval-fact > dd {
-	margin:0;
-	overflow-wrap:anywhere;
-}
-
-.view-admin .cb-approval-quote-label {
-	margin-top:calc(.75 * var(--cbx-rem, 1rem));
-	color:var(--bs-secondary-color);
-}
-
-.view-admin .cb-approval-quote {
-	margin:calc(.35 * var(--cbx-rem, 1rem)) 0 0;
-	padding:calc(.5 * var(--cbx-rem, 1rem)) calc(.85 * var(--cbx-rem, 1rem));
-	border-left:3px solid var(--bs-border-color);
-	border-radius:0 var(--bs-border-radius) var(--bs-border-radius) 0;
-	background:var(--bs-tertiary-bg);
-	font-style:italic;
-}
-
-.view-admin .cb-approval-create > .card-header {
-	font-size:.95em;
-}
-
-.view-admin .cb-approval-actions {
-	display:flex;
-	flex-wrap:wrap;
-	align-items:center;
-	gap:calc(.5 * var(--cbx-rem, 1rem));
-}
-
-.view-admin .cb-approval-actions > .text-body-secondary {
-	margin-left:auto;
-}
-
-.view-admin .cb-sales-partner-approvals .cb-requests-intro {
-	font-size:var(--cbx-rem, 1rem);
-}
-
-/* The kinds of request: as many rows as a phone needs, or the last tabs stand beside the page */
-.view-admin .cb-requests-type-filter {
-	flex-wrap: wrap;
-	row-gap: calc(.5 * var(--cbx-rem, 1rem));
-}
-
-.view-admin .cb-requests-type-filter > .btn {
-	flex: 0 1 auto;
 }
 
 /* An intra-list that is not inside a group gets a group's heading: its label toggles the list open
@@ -3007,12 +2944,6 @@ body>#footer {
 	margin-bottom:0;
 }
 
-/* Account requests: the notice's link reads on the notice's own colour in both schemes. */
-.view-admin .cb-requests-nobody-notified .alert-link {
-	color:inherit;
-	text-decoration:underline;
-}
-
 /* A count beside a screen's title is a marker, not a second title. */
 .view-admin .cb-title .badge {
 	font-size:calc(.8125 * var(--cbx-rem, 1rem));
@@ -3092,6 +3023,50 @@ body>#footer {
 }
 .cb-fold[open] > .cb-fold-summary > .cb-fold-chevron {
 	transform: rotate(45deg);
+}
+/* Store information: the version history under a legal text's editor (view adminlegaltextversions) - one line,
+   "Version of <date> · Version history", the toggle in the link colour with the fold's chevron. */
+.cb-content .cb-legal-versions-fold > .cb-fold-summary {
+	display: inline-flex;
+	padding: 0;
+	color: var(--bs-secondary-color);
+	background: none;
+}
+.cb-content .cb-legal-versions-fold > .cb-fold-summary:hover,
+.cb-content .cb-legal-versions-fold > .cb-fold-summary:focus-visible {
+	color: var(--bs-secondary-color);
+	text-decoration: none;
+}
+.cb-content .cb-legal-versions-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: calc(.4 * var(--cbx-rem, 1rem));
+	color: var(--cb-link, var(--bs-link-color));
+}
+.cb-content .cb-legal-versions-summary:hover .cb-legal-versions-toggle,
+.cb-content .cb-legal-versions-summary:focus-visible .cb-legal-versions-toggle {
+	text-decoration: underline;
+}
+.cb-content .cb-legal-versions-fold[open] .cb-legal-versions-toggle > .cb-fold-chevron {
+	transform: rotate(45deg);
+}
+.cb-content .cb-legal-versions-history {
+	margin-top: calc(.5 * var(--cbx-rem, 1rem));
+	padding: calc(.75 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+}
+.cb-content .cb-legal-versions-title {
+	margin-bottom: calc(.5 * var(--cbx-rem, 1rem));
+	font-weight: 600;
+}
+/* Settings > Data protection: "Privacy policy page" - the three choices one below the other, as a list of options. */
+.cb-content .property-name-privacy_policy_source .property-body {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: calc(.35 * var(--cbx-rem, 1rem)) calc(.5 * var(--cbx-rem, 1rem));
+	align-items: center;
+	justify-items: start;
 }
 /* The API keys overview: many columns - kind and owner given room, status and action kept on one line. */
 .view-adminapitokens .cb-list-table td.cb-cell-owner_type {
@@ -3173,7 +3148,17 @@ body>#footer {
 
 .cb-content .cb-form .cb-field--note .cb-field-note {
 	margin:0;
+}
+
+.cb-content .cb-form .cb-field--note .cb-field-note:not(.alert) {
 	color:var(--cb-text-muted);
+}
+
+/* A link in an alert reads on the alert's own colour in both schemes: the theme's alert-link was near-black on amber
+   in dark (the e-invoicing settings' "Add them"). */
+.cb-content .alert .alert-link {
+	color:inherit;
+	font-weight:700;
 }
 
 .cb-content .cb-form .cb-field--note .cb-field-note-link,
@@ -3607,4 +3592,935 @@ body>#footer {
 .cb-content .cb-line-selections-table tfoot td {
 	font-variant-numeric: tabular-nums;
 	overflow-wrap: anywhere;
+}
+
+/* ---- Data protection card (views/adminprivacycard) - package V, board AdminPrivacy ----
+   "Anonymise on a deletion request" is a details.cb-fold (chevron, link-coloured header) in the danger colour; the
+   download's busy label and note are configbox/dataDownload's; the done state is a badge and one line. */
+.cb-privacy-inventory {
+	max-width: 32rem;
+	--bs-table-bg: transparent;
+}
+.cb-content .cb-privacy-anonymise {
+	max-width: 32rem;
+	border-radius: var(--bs-border-radius);
+	background-color: var(--bs-tertiary-bg);
+}
+.cb-content .cb-privacy-anonymise > .cb-fold-summary {
+	padding: calc(.6 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	border-radius: inherit;
+	color: var(--bs-danger-text-emphasis);
+	background: none;
+	font-weight: 600;
+}
+.cb-content .cb-privacy-anonymise > .cb-fold-summary:hover,
+.cb-content .cb-privacy-anonymise > .cb-fold-summary:focus-visible {
+	color: var(--bs-danger-text-emphasis);
+}
+.cb-content .cb-privacy-anonymise-form {
+	padding: 0 var(--cbx-rem, 1rem) var(--cbx-rem, 1rem);
+}
+/* Staff activity: the record column ("Customer (Commerce) 837") stays on one line */
+.cb-staff-audit-record {
+	white-space: nowrap;
+}
+.cb-privacy-done-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+/* "Download all data" while it works: the disabled button keeps full strength, so "Preparing the ZIP…" reads in both
+   schemes (Bootstrap's disabled opacity left it dim blue on dark). */
+.cb-data-download-button[aria-busy="true"] {
+	--bs-btn-disabled-opacity: 1;
+	--bs-btn-disabled-color: var(--bs-primary-text-emphasis);
+	--bs-btn-disabled-border-color: var(--bs-primary-border-subtle);
+}
+/* Staff activity, recording off: the notice sits in the list's card; its link reads on the notice's own colour in
+   both schemes (the theme's alert-link was near-black on amber in dark). */
+.view-admin .cb-staff-audit-off {
+	margin-bottom: var(--cbx-rem, 1rem);
+}
+.view-admin .cb-staff-audit-off .alert-link {
+	color: inherit;
+	font-weight: 700;
+}
+/* Staff activity's filter panel (part 'filters', board AdminStaff): the fields side by side as wide as they fit -
+   Who, What, Record over Record ID, From, To in the back office's usual width, one row on a wider one - and Apply, Clear
+   filters under them. */
+.cb-content .cb-staff-audit-filter-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+	gap: var(--cbx-rem, 1rem);
+	margin-bottom: var(--cbx-rem, 1rem);
+}
+.cb-content .cb-staff-audit-filter-grid .form-label {
+	white-space: nowrap;
+}
+
+/* ---- Conversion tracking (ConfigboxViewAdmintrackingevents, ...event, ...tabs, ConfigboxViewAdmingooglesetup) ---- */
+
+.cb-tracking-tabs {
+	margin: calc(.5 * var(--cbx-rem, 1rem)) 0 var(--cbx-rem, 1rem);
+}
+.cb-content .cb-tracking-filter-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+	gap: var(--cbx-rem, 1rem);
+	margin-bottom: var(--cbx-rem, 1rem);
+}
+.cb-tracking-notice,
+.cb-google-try {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(.5 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+}
+.cb-tracking-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: calc(.75 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+}
+.cb-tracking-search {
+	flex: 1 1 16rem;
+}
+.cb-tracking-period {
+	flex: 0 1 13rem;
+}
+.cb-content .cb-tracking-bar .form-control,
+.cb-content .cb-tracking-bar .form-select,
+.cb-content .cb-tracking-bar .btn {
+	min-height: 2.625rem;
+}
+.cb-tracking-chevron {
+	margin-left: .25rem;
+	font-size: .75em;
+	transition: transform .15s;
+}
+.trigger-tracking-more[aria-expanded="true"] .cb-tracking-chevron {
+	transform: rotate(180deg);
+}
+.cb-tracking-more,
+.cb-tracking-active,
+.cb-tracking-summary {
+	margin-top: var(--cbx-rem, 1rem);
+}
+.cb-tracking-active {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+.cb-content .cb-tracking-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: .5rem;
+	min-height: 2rem;
+	padding: 0 .75rem;
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+	background: var(--bs-tertiary-bg);
+	color: var(--bs-body-color);
+	font-size: .875rem;
+	text-decoration: none;
+}
+.cb-content .cb-tracking-chip:is(:hover, :focus-visible) {
+	border-color: var(--bs-link-color);
+}
+.cb-content .cb-tracking-summary .table th {
+	white-space: normal;
+	vertical-align: bottom;
+}
+/* Every column sorts: a grey arrow says so, the coloured one shows by which */
+.view-admintrackingevents .cb-list-table .trigger-order-list.inactive .fa {
+	display: inline-block;
+	color: var(--bs-secondary-color);
+}
+.view-admintrackingevents .cb-list-table .trigger-order-list {
+	white-space: nowrap;
+}
+.view-admintrackingevents .cb-list-table .trigger-order-list:is(.active, :hover, :focus-visible) .fa {
+	color: var(--bs-link-color);
+}
+.cb-content .cb-tracking-summary .table {
+	margin: 0;
+	--bs-table-bg: transparent;
+}
+.cb-content .cb-tracking-summary .card-body {
+	container-type: inline-size;
+}
+.cb-content .cb-tracking-summary :is(th, td) {
+	padding-left: 0;
+	vertical-align: middle;
+}
+.cb-content .cb-tracking-summary :is(th, td):not(:first-child) {
+	text-align: end;
+}
+.cb-content .cb-tracking-summary tbody th {
+	font-weight: normal;
+}
+.cb-content .cb-tracking-summary tbody td {
+	font-size: 1.1rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.cb-content .cb-tracking-summary tbody tr:last-child > * {
+	border-bottom: 0;
+}
+.cb-content .cb-tracking-summary .cb-tracking-summary-value span {
+	display: block;
+	white-space: nowrap;
+}
+.cb-tracking-second {
+	display: block;
+	font-size: .875rem;
+	color: var(--bs-secondary-color);
+}
+.cb-tracking-partner {
+	display: inline-block;
+	padding: .1rem .5rem;
+	border: 1px solid var(--bs-link-color);
+	border-radius: var(--bs-border-radius);
+	color: var(--bs-link-color);
+	font-size: .875rem;
+	font-weight: normal;
+	white-space: nowrap;
+}
+.view-admintrackingevents .cb-list-table :is(th, td).cb-cell-value {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Narrow: the summary gets a block per channel, the list a card per event. Both measure themselves, not the window. */
+@container (max-width: 40rem) {
+	.cb-content .cb-tracking-summary :is(table, tbody, tr, th, td) {
+		display: block;
+	}
+	.cb-content .cb-tracking-summary thead {
+		display: none;
+	}
+	.cb-content .cb-tracking-summary :is(tbody th, tbody td) {
+		border: 0;
+		padding: .2rem 0;
+	}
+	.cb-content .cb-tracking-summary tr + tr {
+		margin-top: .5rem;
+		padding-top: .5rem;
+		border-top: 1px solid var(--bs-border-color);
+	}
+	.cb-content .cb-tracking-summary tbody td {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		font-size: 1rem;
+	}
+	.cb-content .cb-tracking-summary tbody td::before {
+		content: attr(data-label);
+		font-weight: normal;
+	}
+	.view-admintrackingevents .cb-list-table thead {
+		display: none;
+	}
+	.view-admintrackingevents .cb-list-table,
+	.view-admintrackingevents .cb-list-table tbody {
+		display: block;
+	}
+	.view-admintrackingevents .cb-list-table .cb-list-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 .75rem;
+		padding: .6rem;
+		border-bottom: 1px solid var(--bs-border-color);
+	}
+	.view-admintrackingevents .cb-list-table.cb-list-table .cb-list-row > td {
+		padding: .1rem 0;
+		border: 0;
+	}
+	.view-admintrackingevents .cb-list-table .cb-list-row > td:empty,
+	.view-admintrackingevents .cb-list-table .cb-list-row > td.cb-cell-id {
+		display: none;
+	}
+	.view-admintrackingevents .cb-list-table .cb-list-row > td.cb-cell-event_name {
+		order: -2;
+		flex: 1 1 55%;
+	}
+	.view-admintrackingevents .cb-list-table .cb-list-row > td.cb-cell-value {
+		order: -1;
+	}
+	.view-admintrackingevents .cb-list-table .cb-tracking-second {
+		display: inline;
+		margin-left: .35rem;
+	}
+}
+.cb-tracking-footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+.cb-tracking-status {
+	font-size: .8rem;
+	vertical-align: middle;
+}
+.cb-tracking-boxes {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+	gap: var(--cbx-rem, 1rem);
+	margin: var(--cbx-rem, 1rem) 0;
+}
+.cb-content .cb-tracking-facts {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: calc(.35 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	margin: 0;
+}
+.cb-content .cb-tracking-facts dt {
+	font-weight: normal;
+	color: var(--bs-secondary-color);
+}
+.cb-content .cb-tracking-facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.cb-content .cb-tracking-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--cbx-rem, 1rem);
+	font-size: .875rem;
+}
+.cb-tracking-raw summary {
+	cursor: pointer;
+	padding: calc(.5 * var(--cbx-rem, 1rem)) 0;
+	color: var(--bs-link-color);
+}
+.cb-tracking-raw summary:hover {
+	text-decoration: underline;
+}
+.cb-content .cb-tracking-raw pre {
+	padding: var(--cbx-rem, 1rem);
+	border: 1px solid var(--bs-border-color);
+	border-radius: var(--bs-border-radius);
+	background: var(--bs-tertiary-bg);
+	color: var(--bs-body-color);
+}
+.cb-google-setup-intro {
+	max-width: 48rem;
+}
+.cb-content .cb-google-steps {
+	counter-reset: cb-google-step;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.cb-content .cb-google-step {
+	counter-increment: cb-google-step;
+	position: relative;
+	padding: 0 0 calc(1.5 * var(--cbx-rem, 1rem)) 3rem;
+}
+.cb-content .cb-google-step::before {
+	content: counter(cb-google-step);
+	position: absolute;
+	left: 0;
+	top: -.25rem;
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border: 1px solid var(--bs-border-color);
+	border-radius: 50%;
+	font-weight: 600;
+}
+.cb-content .cb-google-step.is-current::before {
+	border-color: var(--template-bg-dark-60, var(--bs-primary));
+	background: var(--template-bg-dark-60, var(--bs-primary));
+	color: #fff;
+}
+.cb-content .cb-google-step.is-done::before {
+	content: "\2713";
+	border-color: var(--bs-success);
+	background: var(--bs-success);
+	color: #fff;
+}
+.cb-google-connect-form,
+.cb-google-tasks,
+.cb-google-systems,
+.cb-google-entry-list,
+.cb-google-ended {
+	max-width: 52rem;
+}
+.cb-content :is(.cb-google-tasks, .cb-google-systems) {
+	margin: 0 0 var(--cbx-rem, 1rem);
+	padding: 0;
+	list-style: none;
+}
+.cb-content :is(.cb-google-tasks, .cb-google-systems) > li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: calc(.5 * var(--cbx-rem, 1rem)) calc(1.5 * var(--cbx-rem, 1rem));
+	padding: calc(.75 * var(--cbx-rem, 1rem)) 0;
+	border-bottom: 1px solid var(--bs-border-color);
+}
+.cb-content .cb-google-tasks > li:last-child {
+	border-bottom: 0;
+}
+.cb-content .cb-google-setup :is(p, small, dd),
+.cb-content .cb-google-tasks > li > span {
+	line-height: 1.5;
+}
+.cb-content .cb-google-setup .form-label {
+	display: block;
+	margin-bottom: .5rem;
+}
+.cb-google-website.is-problem .fa {
+	color: var(--bs-warning-text-emphasis);
+}
+.cb-google-task-links {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: .25rem;
+}
+.cb-google-task-wide {
+	grid-column: 1 / -1;
+}
+.cb-google-client {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+	gap: var(--cbx-rem, 1rem);
+	margin-bottom: var(--cbx-rem, 1rem);
+}
+.cb-google-entry-buttons:not([hidden]) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .5rem;
+}
+.cb-google-other-client {
+	margin-top: calc(1.5 * var(--cbx-rem, 1rem));
+}
+.cb-google-setup {
+	container-type: inline-size;
+}
+@container (max-width: 34rem) {
+	.cb-content .cb-google-tasks > li {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.cb-google-task-links {
+		align-items: flex-start;
+	}
+}
+@container (max-width: 40rem) {
+	.cb-content .cb-google-facts.cb-google-facts :is(tr, th, td) {
+		display: block;
+		width: auto;
+	}
+	.cb-content .cb-google-facts.cb-google-facts :is(th, td) {
+		padding: .15rem 0;
+		border: 0;
+	}
+	.cb-content .cb-google-facts.cb-google-facts tr {
+		padding: .5rem 0;
+		border-bottom: 1px solid var(--bs-border-color);
+	}
+}
+.cb-google-finished-head {
+	display: flex;
+	align-items: center;
+	gap: var(--cbx-rem, 1rem);
+	margin: var(--cbx-rem, 1rem) 0;
+}
+.cb-content .cb-google-finished-head :is(h2, p) {
+	margin: 0;
+}
+.cb-google-finished-mark {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 50%;
+	background: var(--bs-success);
+	color: #fff;
+}
+.cb-content .cb-google-facts {
+	--bs-table-bg: transparent;
+}
+.cb-content .cb-google-facts :is(th, td) {
+	padding: calc(.7 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem) calc(.7 * var(--cbx-rem, 1rem)) 0;
+	vertical-align: middle;
+}
+.cb-content .cb-google-facts th {
+	width: 14rem;
+	font-weight: normal;
+	color: var(--bs-secondary-color);
+}
+.cb-content .cb-google-facts td:last-child {
+	width: 1%;
+	padding-right: 0;
+	white-space: nowrap;
+}
+.cb-google-try {
+	margin: var(--cbx-rem, 1rem) 0;
+	padding: var(--cbx-rem, 1rem);
+	border-radius: var(--bs-border-radius);
+	background: var(--bs-tertiary-bg);
+}
+.cb-content .cb-google-try p {
+	flex: 1 1 24rem;
+	margin: 0;
+}
+.cb-google-targets {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+	gap: var(--cbx-rem, 1rem);
+	max-width: 52rem;
+}
+.cb-content .cb-google-manual li {
+	margin-bottom: var(--cbx-rem, 1rem);
+}
+.cb-google-manual-table {
+	max-width: 40rem;
+}
+
+/* ---- The VAT ID check panel (ConfigboxViewAdminvatidcheck): proof line and Check again; the badge is Bootstrap's text-bg-* ---- */
+
+.cb-vat-id-check-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-vat-id-check-label {
+	font-weight: 600;
+}
+
+.cb-vat-id-check {
+	max-width: 36rem;
+}
+
+/* On a customer: the panel ends a block of its own - the tax exemptions follow with room above their heading */
+.view-admincustomer .cb-vat-id-check {
+	margin-bottom: calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-admincustomer .cb-customer-tax-exemptions {
+	margin-top: calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-admincustomer .cb-customer-tax-exemptions-title {
+	font-size: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+/* ---- Tax: the EU rates of a tax class (view admintaxclasseurates) ------------------------------------------------
+ * Filters in a row, the class's own rate as a small field with "shipped N" beside it, a row that saves is dimmed. */
+.view-admintaxclasseurates .cb-taxclass-eurates-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--cb-space-3, 1rem);
+	margin-bottom: var(--cb-space-3, 1rem);
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-field .form-label {
+	display: block;
+	margin-bottom: 0.25rem;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-search {
+	margin-left: auto;
+	min-width: 14rem;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates {
+	margin-top: var(--cb-space-3, 1rem);
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-search-icon {
+	color: var(--cb-text-muted, var(--bs-secondary-color));
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-table td:nth-child(5),
+.view-admintaxclasseurates .cb-taxclass-eurates-table td[data-cb-eurates-badge] {
+	white-space: nowrap;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-busy-wrap {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-spinner {
+	visibility: hidden;
+}
+
+.view-admintaxclasseurates .cb-busy .cb-taxclass-eurates-spinner {
+	visibility: visible;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-num {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-edit {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-input {
+	width: 5rem;
+	text-align: right;
+}
+
+.view-admintaxclasseurates .cb-taxclass-eurates-shipped {
+	font-size: 0.875em;
+}
+
+/* The column the rate is entered in starts at its left edge: "shipped N" beside an override then sits to the right of
+ * the input instead of pushing it out of line with the others (Italy on the board) */
+.view-admintaxclasseurates .cb-taxclass-eurates-used {
+	text-align: left;
+}
+
+.view-admintaxclasseurates tr.cb-busy {
+	opacity: 0.6;
+}
+
+/* The tax class form: what the two taxes make of 100.00 (property tax2_example, configbox/adminTaxExample) - the
+ * board's blue info box, without the note's own callout frame around it */
+.cb-content .cb-tax2-example {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-field.property-name-tax2_example .cb-field-note {
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+/* The searchable list of codes (property type codelist), e.g. where a tax exemption applies */
+.cb-content .cb-codelist {
+	min-width: 18rem;
+}
+
+/* The EU VAT rate list (view admineuvatrates): country, rate and day on one line */
+.view-admineuvatrates .cb-cell-country_code,
+.view-admineuvatrates .cb-cell-rate,
+.view-admineuvatrates .cb-cell-valid_from {
+	white-space: nowrap;
+}
+
+
+/* Both labels share one grid cell, so the button keeps its size while busy */
+.cb-vat-id-check-actions .trigger-vat-id-recheck {
+	display: inline-grid;
+}
+
+.cb-vat-id-check-actions .trigger-vat-id-recheck > span {
+	grid-area: 1 / 1;
+	white-space: nowrap;
+}
+
+.cb-vat-id-check-actions .btn .cb-busy-label {
+	visibility: hidden;
+}
+
+.cb-vat-id-check-actions .btn.cb-busy .cb-idle {
+	visibility: hidden;
+}
+
+.cb-vat-id-check-actions .btn.cb-busy .cb-busy-label {
+	visibility: visible;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Commerce order: the Invoice menu in the head, the refund form and the credit note (salesorder parts invoice_menu,
+ * refund_form, credit_note). Override in custom.css; the classes are the hooks.
+ * ------------------------------------------------------------------------------------------------------------- */
+
+.cb-content .cb-invoice-menu {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+.cb-content .cb-invoice-menu > summary {
+	list-style: none;
+}
+
+.cb-content .cb-invoice-menu > summary::-webkit-details-marker {
+	display: none;
+}
+
+.cb-content .cb-invoice-menu > .cb-invoice-menu-list {
+	position: absolute;
+	right: 0;
+	top: 100%;
+	margin-top: calc(0.25 * var(--cbx-rem, 1rem));
+	z-index: 10;
+}
+
+.cb-content .cb-invoice-menu:not([open]) > .cb-invoice-menu-list {
+	display: none;
+}
+
+.cb-content .cb-order-refund-lines-table .cb-order-refund-quantity {
+	width: calc(4.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-order-refund-lines-table .cb-order-refund-col-tick {
+	width: calc(2 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-order-refund-lines-table td,
+.cb-content .cb-order-refund-lines-table th {
+	font-variant-numeric: tabular-nums;
+}
+
+.cb-content .cb-dropzone {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: calc(0.25 * var(--cbx-rem, 1rem));
+	padding: calc(1 * var(--cbx-rem, 1rem));
+	border: 1px dashed var(--cb-border-strong, var(--bs-border-color));
+	border-radius: var(--bs-border-radius);
+	background: var(--cb-surface-2, var(--bs-tertiary-bg));
+	color: var(--cb-text, inherit);
+}
+
+.cb-content .cb-dropzone.is-dragover {
+	border-color: var(--cb-link, var(--bs-link-color));
+}
+
+/* A button with an icon of its own that opens in a new tab (Order confirmation (PDF)): Joomla's admin template puts an
+   external-link icon before every target="_blank" link, which made two icons side by side. */
+.cb-content a.btn[target="_blank"]:has(> [class*="fa-"])::before {
+	content: none;
+	padding: 0;
+}
+
+/* The credit note shows one state at a time (data-credit-note-state, configbox/adminOrders): the progress only while
+   uploading, saving or done (until the page comes back), the error only after a failed upload, the file and the choosers never beside the progress. */
+.cb-content .cb-order-credit-note .cb-order-credit-note-progress,
+.cb-content .cb-order-credit-note .cb-order-credit-note-error {
+	display: none;
+}
+
+.cb-content .cb-order-credit-note:is([data-credit-note-state="uploading"], [data-credit-note-state="saving"], [data-credit-note-state="done"]) .cb-order-credit-note-progress,
+.cb-content .cb-order-credit-note[data-credit-note-state="error"] .cb-order-credit-note-error {
+	display: block;
+}
+
+.cb-content .cb-order-credit-note:is([data-credit-note-state="uploading"], [data-credit-note-state="saving"], [data-credit-note-state="done"]) :is(.cb-order-credit-note-file-line, .cb-order-credit-note-meta, .cb-order-credit-note-upload-form > :not(.cb-order-credit-note-progress)) {
+	display: none;
+}
+
+/* Done: the file is stored and the page comes back - the bar stands at 100 %, the spinner has nothing left to wait for */
+.cb-content .cb-order-credit-note[data-credit-note-state="done"] .cb-order-credit-note-progress .spinner-border {
+	display: none;
+}
+
+/* Replace and Remove beside each other - a class of its own, not Bootstrap's d-flex, whose !important would keep them
+   on screen while the new file uploads */
+.cb-content .cb-order-credit-note-choosers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--cb-gap-sm, .5rem);
+	align-items: center;
+}
+
+.cb-content .cb-order-credit-note-bar {
+	display: block;
+	width: 100%;
+	max-width: calc(20 * var(--cbx-rem, 1rem));
+	height: calc(0.375 * var(--cbx-rem, 1rem));
+	margin-top: calc(0.375 * var(--cbx-rem, 1rem));
+	accent-color: var(--cb-link, var(--bs-primary));
+}
+
+/* The order's withdrawal: "Declared by e-mail or post? Record a withdrawal by hand" reads as one line */
+.cb-content .cb-order-withdrawal-record-intro .cb-disclosure {
+	display: inline-flex;
+	width: auto;
+	padding: 0 calc(0.25 * var(--cbx-rem, 1rem));
+	color: var(--bs-link-color);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Commerce order and quote: "Bought as" / "Requested as" (views/adminbuyertype). The correction form opens in place;
+ * the button's chevron turns. Override in custom.css; the classes are the hooks.
+ * ------------------------------------------------------------------------------------------------------------- */
+
+.cb-buyer-type-correct[hidden] {
+	display: none;
+}
+
+.cb-buyer-type-correct-toggle .cb-buyer-type-chevron {
+	transition: transform .15s ease;
+}
+
+.cb-buyer-type-correct-toggle[aria-expanded="true"] .cb-buyer-type-chevron {
+	transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-buyer-type-correct-toggle .cb-buyer-type-chevron {
+		transition: none;
+	}
+}
+
+.cb-buyer-type-correct-save .cb-busy-label[hidden],
+.cb-buyer-type-correct-save .cb-idle[hidden] {
+	display: none;
+}
+
+/* Stacked choices: each with its quiet line under it */
+.cb-content .cb-radio-stacked .form-check {
+	margin-bottom: calc(0.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-radio-stacked .form-check-label {
+	display: inline;
+}
+
+/* An unchecked circle that shows in both schemes: the secondary text colour, not the faint border colour (which
+   nearly vanishes on the dark admin) */
+.cb-content .cb-radio-stacked input[type=radio].form-check-input:not(:checked) {
+	border-color: var(--bs-secondary-color);
+}
+
+.cb-content .cb-radio-stacked-hint {
+	margin-top: 0;
+}
+
+
+/* The setup progress ring (ConfigboxSetupAssistant::getRingHtml()): the overview of the setup assistant and the
+   dashboard's Store setup card. Green when the store can sell, red while something it needs is open. */
+.cb-ring {
+	flex:none;
+	width:calc(3.25 * var(--cbx-rem, 1rem));
+	height:calc(3.25 * var(--cbx-rem, 1rem));
+}
+
+.cb-ring-track,
+.cb-ring-bar {
+	fill:none;
+	stroke-width:4;
+}
+
+.cb-ring-track {
+	stroke:var(--cb-surface-3);
+}
+
+.cb-ring--needed .cb-ring-track {
+	stroke:var(--cb-danger);
+	stroke-width:2;
+}
+
+.cb-ring-bar {
+	stroke:var(--cb-success);
+	stroke-linecap:round;
+}
+
+.cb-ring--needed .cb-ring-bar {
+	display:none;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Commerce, Payments (commercepayments): the list fits its card at 1280 with the host's menu open. Date, order,
+ * provider and amount stay on one line; the provider's long payment id is cut to its start, the whole id in its
+ * title (and in the copy).
+ * ------------------------------------------------------------------------------------------------------------ */
+.view-commercepayments :is(.cb-cell-created_at, .cb-cell-order_id, .cb-cell-provider_key, .cb-cell-amount) {
+	white-space: nowrap;
+}
+
+/* Its heading is longer than the cut id: it takes two lines instead of widening the table */
+.view-commercepayments th.cb-cell-transaction_id {
+	white-space: normal;
+}
+
+.cb-content .cb-payment-provider-ref {
+	display: inline-block;
+	max-width: var(--cb-payment-ref-width, 14ch);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+	font-family: var(--bs-font-monospace);
+	font-size: .875em;
+}
+
+/* Configuration codes: the example on the product form, and a quote's or order's line (view configurationcodeline) */
+.cb-content code.cb-code-example-code,
+.cb-content .cb-line-code code.cb-line-code-value {
+	color: var(--cb-text);
+	font-family: var(--bs-font-monospace);
+	font-variant-ligatures: none;
+	overflow-wrap: anywhere;
+}
+
+.cb-content .cb-code-example-code {
+	display: inline-block;
+	padding: calc(0.375 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+	border: 1px solid var(--cb-border);
+	border-radius: calc(0.25 * var(--cbx-rem, 1rem));
+	background: var(--cb-surface-2);
+	font-size: 1em;
+}
+
+.cb-content .cb-code-example-code[hidden] {
+	display: none;
+}
+
+.cb-content .cb-code-example-result {
+	min-height: calc(2.25 * var(--cbx-rem, 1rem));
+	margin-bottom: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-code-example-problem {
+	margin: 0;
+}
+
+.cb-content .cb-code-example-warnings {
+	margin: calc(0.5 * var(--cbx-rem, 1rem)) 0 0;
+	padding: 0;
+	color: var(--cb-text-muted);
+	font-size: 0.875em;
+	list-style: none;
+}
+
+.cb-content .cb-line-code .cb-line-code-missing {
+	max-width: calc(36 * var(--cbx-rem, 1rem));
+	margin: calc(0.25 * var(--cbx-rem, 1rem)) 0;
+	padding: calc(0.5 * var(--cbx-rem, 1rem)) calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-line-code-again {
+	margin-top: calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cb-line-code-again .cb-busy-label,
+.cb-content .cb-line-code-again.cb-busy .cb-idle {
+	display: none;
+}
+
+.cb-content .cb-line-code-again.cb-busy .cb-busy-label {
+	display: inline;
+}
+
+.cb-content .cb-line-code-done {
+	margin-left: calc(0.5 * var(--cbx-rem, 1rem));
+	color: var(--bs-success-text-emphasis);
 }

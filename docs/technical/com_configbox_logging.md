@@ -1,7 +1,7 @@
 # Logging: KLog's files and the PHP error handler
 
 > **Audience:** component developers, support · **Scope:** where ConfigBox writes what, and what it
-> does with PHP errors that are not its own · **Last reviewed:** 2026-12-15
+> does with PHP errors that are not its own · **Last reviewed:** 2026-12-21
 
 **TL;DR** — `KLog::log($message, $channel)` appends a line to one file per channel in
 `<log path>/configbox/`. While ConfigBox is loaded, `KLog::handleError()` is PHP's error handler:
@@ -34,6 +34,42 @@ site's own error log and display settings work as they would without ConfigBox.
 | `upgrade_errors` | `configbox_upgrade_errors.log` | Every update script's start and end, and a failure's details |
 | `payment`, `payment_tracking`, `permissions`, `authorization`, `external_apis`, `inconsistencies`, `cleanup`, `calculation_code_error` | `configbox_<channel>.log` | Their subsystem |
 | anything else | `<channel>.log` | A custom channel |
+
+## 2a. Rotation and retention (since 2026-12-21)
+
+Log lines can hold e-mail and IP addresses, so the files do not grow and stay for ever:
+
+- **By size.** Before a line is written, `KLog::rotateIfTooBig()` checks the channel's file (once per file and
+  request). At **Settings → Data protection → Start a new log file at (MB)** (`log_max_size_mb`, default 20; 0 =
+  never) the file is renamed to `<name>.<YYYY-mm-dd-HHii>.log` (UTC; `-1`, `-2` … when that name is taken) and
+  the line starts a new file.
+- **By age.** The daily clean-up (`ConfigboxModelCleanup::pruneLogFiles()` → `KLog::removeRotatedFiles()`)
+  deletes **put-aside** files older than **Keep log files for (days)** (`log_retention_days`, default 90; 0 =
+  keep). The file being written is never deleted, however old; files that do not match the put-aside pattern
+  (your own, a hand-made copy) are left alone.
+- **Where the limits come from.** Kenedo does not read CBX settings: the component hands KLog a provider at init
+  (`KLog::setLimitProvider()` in `helpers/init.php`). It is asked once per request; a line logged while it is
+  being asked (the settings' own query failing, say), or any failure in it, gets the defaults
+  (`KLog::DEFAULT_MAX_SIZE_MB`, `KLog::DEFAULT_RETENTION_DAYS`). `KLog::getLimits()` returns what applies.
+
+What is not logged any more: an unknown controller or view in a request used to write the visitor's IP
+address, country and the whole request (`$_REQUEST`) to `configbox_warnings.log`; it now writes the name only.
+
+## 2b. The visitor's address (trusted proxies)
+
+`ConfigboxLocationHelper::getClientIpV4Address()` (IPv4 or IPv6 despite the name; the session row, geolocation
+and some payment connectors read it) takes **`REMOTE_ADDR`** - never `Client-IP`, `X-Forwarded-IP` or
+`X-Forwarded-For` on their own, which any caller can send. It used to take them first. Same rule as
+`ConfigboxRateLimitHelper::getClientAddress()`.
+
+Behind a load balancer or CDN, list its addresses or CIDR ranges in **Settings → Data protection → Trusted
+proxies** (`trusted_proxies`; commas, spaces or line breaks). When `REMOTE_ADDR` is one of them,
+`X-Forwarded-For` is read **from the right** and the first entry that is not a trusted proxy is the visitor;
+anything left of it is not believed, a non-address ends the walk. Helpers: `getClientAddress($server = null,
+$trustedProxies = null)`, `isTrustedProxy($address, $proxies)`, `parseProxyList($text)`,
+`getTrustedProxies()`. On Magento behind Varnish (Magento's recommended page cache) or a load balancer, `REMOTE_ADDR` is the
+proxy's address: list it, or every visitor looks like the proxy. The rate limiter keeps `REMOTE_ADDR` only (configure the proxy to pass the real address
+as `REMOTE_ADDR` - nginx `real_ip`, Apache `mod_remoteip` - if you need it there).
 
 ## 3. The PHP error handler
 

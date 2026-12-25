@@ -2,17 +2,19 @@
 
 # Webhook payload: `machine-access`
 
-What `resource` holds in the events about a system access - as `GET /v1/commerce/machine-accesses/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a system access - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An access for a purchasing or ERP system (ConfigboxMachineAccess): the request and the access are one row - which system, for which company, what it may do, its limits and status. Never carries a secret.
 
-Events that carry it:
+## Events that carry it
 
-- [`machine_access.requested`](purchasing-and-erp-systems.md#machine-access-requested) - An access for a purchasing or ERP system was requested
-- [`machine_access.decided`](purchasing-and-erp-systems.md#machine-access-decided) - A request for a system access was approved or declined
-- [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) - A system access got its first secret and can be used
-- [`machine_access.secret_rotated`](purchasing-and-erp-systems.md#machine-access-secret-rotated) - A system access got a new secret
-- [`machine_access.revoked`](purchasing-and-erp-systems.md#machine-access-revoked) - A system access was ended
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`machine_access.requested`](purchasing-and-erp-systems.md#machine-access-requested) | An access for a purchasing or ERP system was requested | - | `what` |
+| [`machine_access.decided`](purchasing-and-erp-systems.md#machine-access-decided) | A request for a system access was approved or declined | - | `what`, `note` |
+| [`machine_access.created`](purchasing-and-erp-systems.md#machine-access-created) | A system access got its first secret and can be used | - | `what` |
+| [`machine_access.secret_rotated`](purchasing-and-erp-systems.md#machine-access-secret-rotated) | A system access got a new secret | - | `what`, `previousUntil` |
+| [`machine_access.revoked`](purchasing-and-erp-systems.md#machine-access-revoked) | A system access was ended | - | `what` |
 
 ## Fields
 
@@ -39,36 +41,39 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`machine_access.requested`](purchasing-and-erp-systems.md#machine-access-requested), with made-up but consistent values:
 
 ```json
 {
     "event": "machine_access.requested",
-    "id": "machine_access.requested:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "machine_access.requested:12:requested:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "machine-access",
-    "resourceId": 42,
+    "resourceId": 12,
     "resource": {
-        "id": 42,
-        "kind": "kind",
-        "companyId": 42,
-        "customerId": 42,
-        "name": "name",
-        "software": "software",
-        "powers": "powers",
-        "authMethod": "authMethod",
-        "orderLimitNet": "orderLimitNet",
-        "orderLimitMonthNet": "orderLimitMonthNet",
-        "punchoutProtocol": "punchoutProtocol",
-        "status": "status",
-        "clientId": "clientId",
-        "requestedAt": "2026-01-31T09:30:00Z",
-        "activatedAt": "2026-01-31T09:30:00Z",
-        "secretSetAt": "2026-01-31T09:30:00Z",
-        "revokedAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 12,
+        "kind": "company",
+        "companyId": 58,
+        "customerId": 311,
+        "name": "Example Workshops purchasing",
+        "software": "SAP Ariba",
+        "powers": "orders",
+        "authMethod": "client_secret",
+        "orderLimitNet": "5000.00",
+        "orderLimitMonthNet": "20000.00",
+        "punchoutProtocol": "cxml",
+        "status": "pending",
+        "clientId": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
+        "activatedAt": null,
+        "secretSetAt": null,
+        "revokedAt": null,
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "what": "requested"
     }
 }
 ```

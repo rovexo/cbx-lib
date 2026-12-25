@@ -274,8 +274,9 @@ class ConfigboxCommerce2CustomerArea {
 			// holds the content). Not there where the store closed the door to customers' assistants.
 			? array('agents' => KText::_('AGENT_PAGE_TITLE', 'AI agents'))
 			: array())
-			// "Account security": password, authenticator app, backup codes, passkeys (ConfigboxViewAccountsecurity).
-			+ (ConfigboxAccountSecurity::isAvailable() ? array('security' => KText::_('ACCOUNT_TAB_TITLE', 'Account')) : array());
+			// "Account": password, "Your data" and, where the platform has them, authenticator app, backup codes and
+			// passkeys (ConfigboxViewAccountsecurity).
+			+ (ConfigboxAccountSecurity::isAccountPageOffered() ? array('security' => KText::_('ACCOUNT_TAB_TITLE', 'Account')) : array());
 
 		// Only where this person may save carts, or has saved one
 		if (ConfigboxSavedCarts::isOffered() == false) {
@@ -446,8 +447,8 @@ class ConfigboxCommerce2CustomerArea {
 				'findSimilar' => array('ConfigboxCommerce2Partner', 'findSimilar'),
 			),
 			self::REQUEST_TYPE => array(
-				'label'       => KText::_('COMMERCE2_REQUEST_TYPE_DIRECT', 'Direct customer'),
-				'labelPlural' => KText::_('COMMERCE2_REQUEST_TYPE_DIRECT_PLURAL', 'Direct customers'),
+				'label'       => KText::_('ACCOUNT_REQUEST_KIND_COMPANY', 'Company account'),
+				'labelPlural' => KText::_('ACCOUNT_REQUEST_KIND_COMPANY_PLURAL', 'Company accounts'),
 				'badgeClass'  => 'text-bg-secondary',
 				'card'        => 'companyrequest',
 				'open'        => self::hasQueue(),
@@ -486,8 +487,8 @@ class ConfigboxCommerce2CustomerArea {
 			// details (ConfigboxCommerce2CompanyChange). Decided in the company's form; the card says
 			// what was asked and leads there.
 			ConfigboxCommerce2CompanyChange::REQUEST_TYPE => array(
-				'label'       => KText::_('COMPANY_CHANGE_REQUEST_TYPE', 'Company details change'),
-				'labelPlural' => KText::_('COMPANY_CHANGE_REQUEST_TYPE_PLURAL', 'Company details changes'),
+				'label'       => KText::_('ACCOUNT_REQUEST_KIND_CHANGE', 'Changed details'),
+				'labelPlural' => KText::_('ACCOUNT_REQUEST_KIND_CHANGE', 'Changed details'),
 				'badgeClass'  => 'text-bg-primary',
 				'card'        => 'changerequest',
 				'open'        => (ConfigboxCommerce2Partner::isEnabled() || self::isEnabled()),
@@ -902,21 +903,11 @@ class ConfigboxCommerce2CustomerArea {
 
 		$request = self::getRequestById($requestId);
 
-		$profile = new stdClass();
+		$profile = (object) ConfigboxCompanyFromRequest::getRequestValues(ConfigboxApprovals::TYPE_DIRECT_CUSTOMER, $request);
 
-		foreach (array('tax_id', 'address_line1', 'address_line2', 'postal_code', 'city', 'country_code', 'state_id', 'contact_first_name', 'contact_last_name', 'company_phone', 'preferred_currency_id') as $name) {
-			if (isset($request->info[$name]) && trim((string) $request->info[$name]) !== '') {
-				$profile->$name = (string) $request->info[$name];
-			}
+		if (trim((string) $companyName) !== '') {
+			$profile->company_name = trim((string) $companyName);
 		}
-
-		// The preferred currency asked for - if the store still has it enabled.
-		if (isset($profile->preferred_currency_id) && !ConfigboxDocumentCurrency::getEnabled((int) $profile->preferred_currency_id)) {
-			unset($profile->preferred_currency_id);
-		}
-
-		$profile->company_name = (trim((string) $companyName) !== '') ? trim((string) $companyName) : trim((string) $request->company_name);
-		$profile->company_email = (trim((string) $request->email) !== '') ? (string) $request->email : null;
 
 		$customerGroupId = (int) $customerGroupId;
 

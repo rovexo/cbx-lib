@@ -63,6 +63,16 @@
             "x-configbox-logical-type": "datetime",
             "x-configbox-property-type": "datetime"
         },
+        "buyer_reference": {
+            "description": "Buyer reference — EN 16931 BT-10: the reference the company wants on its e-invoices; for German public-sector buyers the Leitweg-ID that XRechnung requires. An order can carry its own.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "change_requested": {
             "default": "0",
             "description": "Change requested — Read-only. 1 while the sales partner has asked to change its company details and the store has not decided yet; the request itself is decided in the company form (saving applies it) or declined.",
@@ -231,6 +241,7 @@
             "default": "inherit",
             "description": "Customer disclosure — Whether the partner must name the customer a document is for: `required`, `optional` (it may raise documents for a customer it does not disclose), or `inherit` (the store's setting).",
             "enum": [
+                "",
                 "inherit",
                 "optional",
                 "required"
@@ -308,6 +319,7 @@
             "default": "inherit",
             "description": "What employees see — What the partner's employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves), `all` (every document of the partner), `inherit` (the store setting `partner_employee_visibility`). Partners that existed before 3.8.265 were set to `all`.",
             "enum": [
+                "",
                 "all",
                 "inherit",
                 "own"
@@ -597,6 +609,7 @@
             "default": "inherit",
             "description": "Quote pricing — How this partner's quotes get their prices: `auto` (calculated at once), `on_request` (released by the store), `inherit` (the customer group's `quote_pricing_mode`, else the store's setting).",
             "enum": [
+                "",
                 "auto",
                 "inherit",
                 "on_request"
@@ -693,6 +706,7 @@
             "default": "approved",
             "description": "Status — Whether the company is active (`approved`) or paused (`suspended`). Only the employees of an active partner can keep customers and raise documents for them. A company is not applied for or approved - the store keeps it; what is approved is each employee. Writing a new status stamps `decided_at` and fires the `partner.decided` webhook.",
             "enum": [
+                "",
                 "approved",
                 "suspended"
             ],
@@ -766,6 +780,7 @@
         "agent_access",
         "application_note",
         "applied_at",
+        "buyer_reference",
         "change_requested",
         "city",
         "commission_percent",

@@ -52,6 +52,9 @@ class ConfigboxProductVerificationHelper {
 	/** Observations worth reporting that are not faults. */
 	const SEVERITY_NOTE = 'note';
 
+	/** The code of findings that come from the store's own checks. @see checkStoreRules */
+	const CODE_STORE_CHECK = 'store-check';
+
 	/**
 	 * Verifies a product and returns what it found.
 	 *
@@ -80,6 +83,7 @@ class ConfigboxProductVerificationHelper {
 		// the configuration below cannot be built at all.
 		$pages = self::checkPages($productId, $findings);
 		self::checkRuleReferences($productId, $findings);
+		self::checkStoreRules($productId, $findings);
 
 		$scratch = self::openScratchPosition($productId, $selections);
 
@@ -189,6 +193,9 @@ class ConfigboxProductVerificationHelper {
 
 		foreach ($rows as $row) {
 
+			// In the storefront builder a draft counts as published: the question is how the product is once released
+			ConfigboxDraftVisibility::present('page', $row);
+
 			$questionIds = ConfigboxAssignmentsHelper::getPageQuestionIds((int) $row->id);
 
 			$page = array(
@@ -221,6 +228,38 @@ class ConfigboxProductVerificationHelper {
 
 		return $pages;
 
+	}
+
+	/**
+	 * The store's own conventions: event `onValidateProduct` ($productId). An observer answers with what is not as this
+	 * store wants it - sentences, each a string or array('message' => ..., 'severity' => SEVERITY_WARNING or
+	 * SEVERITY_NOTE) - or with nothing. They are warnings, never blockers: the administrator may release anyway.
+	 *
+	 * @param int   $productId
+	 * @param array $findings
+	 */
+	protected static function checkStoreRules($productId, array &$findings) {
+
+		try {
+			$answers = KenedoObserver::triggerEvent('onValidateProduct', array($productId));
+		}
+		catch (Throwable $e) {
+			// A broken check of the store must not hide what the others found
+			KLog::logException($e);
+			$answers = array(array(KText::_('VERIFY_STORE_CHECK_FAILED', 'A check of this store could not be carried out. See the ConfigBox error log.')));
+		}
+
+		foreach ($answers as $answer) {
+			foreach (is_array($answer) ? (isset($answer['message']) ? array($answer) : $answer) : array($answer) as $item) {
+
+				$message = trim((string) (is_array($item) ? ($item['message'] ?? '') : (is_string($item) ? $item : '')));
+
+				if ($message !== '') {
+					$isNote = is_array($item) && ($item['severity'] ?? '') === self::SEVERITY_NOTE;
+					$findings[] = self::finding($isNote ? self::SEVERITY_NOTE : self::SEVERITY_WARNING, self::CODE_STORE_CHECK, $message);
+				}
+			}
+		}
 	}
 
 	/**

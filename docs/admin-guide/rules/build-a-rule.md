@@ -23,7 +23,7 @@ conditions you build here are met. Customers then only ever see valid, relevant 
    editor opens and fills the window: the buttons and the rule area stay in place at the top,
    and only the conditions below them scroll.
 
-   ![The rule editor](./img/rule-editor.jpeg)
+   ![The rule editor](./img/rule-editor.webp)
 
 2. At the top, pick the rule's meaning: **Show the question if these conditions are met** or
    **Hide the question if these conditions are met** (for an answer: **Show the answer …** /
@@ -34,8 +34,9 @@ conditions you build here are met. Customers then only ever see valid, relevant 
      with more than ten questions gets a page dropdown and a **Filter by title** box above the
      list.
    - **Other conditions**, below the questions, holds **Results of calculations** (compare a
-     calculation's result against a number) and **Customer** (conditions on the customer's
-     group).
+     calculation's result against a number), **Days between two dates** (when the product has a
+     calendar question: pick the two dates, or today, and enter the days) and **Customer**
+     (conditions on the customer's group).
 4. Drag the condition into the rule area at the top. It stays where you drop it; dropped
    anywhere else, it slides back to where it came from.
 5. Set each condition's **operator** by clicking it — the bold word in the condition: *is*,

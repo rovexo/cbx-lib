@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Checkout
  *
- * Section 1, the shipping address: where the order's e-mails go ($this->contactEmail, shown where
+ * Section 1, the shipping address: for a customer who is signed in first who it is, with "Sign out" (part 'signedin'), then "I'm buying as" (part 'buyertype'), then where the order's e-mails go ($this->contactEmail, shown where
  * $this->contactEmailKnown, else asked for in the field contact_email; getOrderMailsSentence()), the saved addresses (part
  * 'savedaddresses', $this->addresses, $this->selectedShippingId) and a new one (part 'newaddress').
  */
@@ -14,6 +14,11 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_SHIPPING');
 <section class="cb-card cb-section commerce2-section" data-section="shipping" aria-labelledby="commerce2-section-title-shipping">
 	<?php $this->renderView('sectionhead'); ?>
 	<div class="commerce2-section-body">
+
+		<?php if (!$this->isGuest) { $this->renderView('signedin'); } ?>
+
+		<?php // "I'm buying as" comes first: it decides the company fields, the prices with or without VAT and the texts ?>
+		<?php $this->renderView('buyertype'); ?>
 
 		<?php if ($this->isGuest) { ?>
 			<?php // The e-mail address is among the visitor's details ?>

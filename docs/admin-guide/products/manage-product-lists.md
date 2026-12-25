@@ -26,7 +26,7 @@ several lists, and a list typically backs one storefront page.
 
 1. Go to **Product Lists**, open a list or **Add**:
 
-   ![The product list form](./img/product-list-edit.jpeg)
+   ![The product list form](./img/product-list-edit.webp)
 
 2. The fields, in the **General** section (the **Description** has a section of its own, folded
    until you open it):

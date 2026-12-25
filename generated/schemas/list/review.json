@@ -1,0 +1,88 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/review.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a review list (GET /v1/review) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "comment": {
+            "description": "Comment — The review text.",
+            "type": "string",
+            "x-configbox-datatype": "text NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "date_created": {
+            "default": "",
+            "description": "Submitted — When the review was left.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Reviewer — Name shown with the review.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "product_id": {
+            "description": "Product — The product being reviewed.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "published"
+        },
+        "rating": {
+            "default": "5.0",
+            "description": "Rating — Score given, on the store's review scale.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(2,1) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "comment",
+        "date_created",
+        "id",
+        "name",
+        "product_id",
+        "published",
+        "rating"
+    ],
+    "title": "review list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "review",
+        "primaryKey": "id"
+    }
+}

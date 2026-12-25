@@ -59,7 +59,7 @@ The main features are marked ★.
 
 | Feature | In one line |
 |---|---|
-| ★ [The product configurator](product-configurator.md) | Customers build the exact product step by step, with rules, live price and a 2D or 3D preview |
+| ★ [The product configurator](product-configurator.md) | Customers build the exact product step by step, with rules, live price and a live picture |
 | [Configurator & storefront: what's new](latest/configurator-and-storefront.md) | Product media gallery, "from" prices, a configurator for signed-in customers only, headless configuration |
 | [Site search](latest/site-search.md) | Products found by the website's own search box — even by the name of an option |
 
@@ -85,9 +85,10 @@ The main features are marked ★.
 
 | Feature | In one line |
 |---|---|
-| ★ [The AI assistant](latest/ai-assistant.md) | An advisor beside the configurator that makes selections, and a product finder on product lists *(add-on: AI agents, procurement and API)* |
+| ★ [The AI assistant](latest/ai-assistant.md) | An advisor beside the configurator that makes selections and helps through the checkout and the quote request, and a product finder on product lists *(add-on: AI agents, procurement and API)* |
 | ★ [The agentic storefront](latest/agentic-storefront.md) | Customers shop through their own AI assistant, at their own prices, with consent they control *(add-on: AI agents, procurement and API)* |
 | ★ [Agentic procurement](latest/agentic-procurement.md) | Assistants and purchasing systems quote and order within mandates; four purchasing systems end to end (SAP Ariba, Coupa, Oracle, Dynamics 365) via cXML PunchOut and purchase orders, PunchOut for SAP S/4HANA and Jaggaer *(add-on: AI agents, procurement and API)* |
+| [Build a product in the shop](latest/ai-back-office.md#build-a-product-in-the-shop-on-the-real-page) | Describe a product, watch it grow on the shop's own page, release it when it is ready *(from CBX 4.1.0; add-on: AI agents, procurement and API)* |
 | [The MCP server](latest/mcp-server.md) | An AI assistant builds products, rules and calculations in the back office *(add-on: AI agents, procurement and API)* |
 
 ### Operations & integration

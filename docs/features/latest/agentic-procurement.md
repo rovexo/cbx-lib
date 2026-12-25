@@ -71,14 +71,14 @@ instance of any purchasing system. Purchase orders by IDoc or EDIFACT (SAP witho
 and a purchase order must be the whole PunchOut cart at its quantities.
 
 **Visuals:**
-- [The consent screen with its permission levels](../../admin-guide/ai-assistant/img/agent-consent.jpeg)
-- [Agent orders waiting for the store's approval](../../admin-guide/orders/img/agent-orders-waiting.jpeg)
-- [Who may use an AI agent: the settings](../../admin-guide/ai-assistant/img/agent-access-settings.jpeg)
-- [A customer's request to use an AI agent](../../admin-guide/ai-assistant/img/agent-access-request.jpeg)
-- [The agent activity log](../../admin-guide/ai-assistant/img/agent-activity.jpeg) — needs retaking with curated data
-- [PunchOut and purchase orders in the back office: the documents sent back](../../admin-guide/commerce/img/punchout-documents.jpeg)
-- [The supplier network account (SAP Ariba)](../../admin-guide/commerce/img/punchout-network.jpeg)
-- [A system access on the customer's page](../../customer-guide/img/system-checked.jpeg)
+- [The consent screen with its permission levels](../../admin-guide/ai-assistant/img/agent-consent.webp)
+- [Agent orders waiting for the store's approval](../../admin-guide/orders/img/agent-orders-waiting.webp)
+- [Who may use an AI agent: the settings](../../admin-guide/ai-assistant/img/agent-access-settings.webp)
+- [A customer's request to use an AI agent](../../admin-guide/ai-assistant/img/agent-access-request.webp)
+- [The agent activity log](../../admin-guide/ai-assistant/img/agent-activity.webp) — needs retaking with curated data
+- [PunchOut and purchase orders in the back office: the documents sent back](../../admin-guide/commerce/img/punchout-documents.webp)
+- [The supplier network account (SAP Ariba)](../../admin-guide/commerce/img/punchout-network.webp)
+- [A system access on the customer's page](../../customer-guide/img/system-checked.webp)
 
 ---
 
@@ -111,8 +111,8 @@ assistant may spend, and the bridge to purchasing systems that never check out i
 
 - **Apply several answers at once**, with a report per answer: accepted, refused (with the store's
   reason), changed by a later answer, or skipped.
-- **Turn a configuration code back into a configuration.** The code is the product's code pattern
-  filled in from the answers; it is frozen onto quote and order lines and printed on the documents.
+- **Turn a configuration code back into a configuration.** The code is made by the product's code generator;
+  it is frozen onto quote and order lines and printed on the documents.
   A code resolves only against the caller's own or their company's documents.
 - **Compare** two to five configurations side by side, question by question, with prices.
 - **Reorder** an earlier order at today's prices; a line whose answers are no longer accepted is left
@@ -235,8 +235,8 @@ and [the customer's guide](../../customer-guide/connect-your-purchasing-system.m
 | Stripe | Shared Payment Tokens | yes | no |
 | Braintree | vault token | yes | no |
 | Adyen *(AI agents)* | vault token | yes | yes |
-| PayPal *(AI agents)* | no | "Agent Ready" accounts | yes |
-| Mollie, PayU *(AI agents)* | no | yes | no |
+| PayPal | no | "Agent Ready" accounts | yes |
+| Mollie, PayU | no | yes | no |
 | Authorize.net, Saferpay *(AI agents)* | no | yes | where enabled |
 
 Nexi, PostFinance Checkout, Klarna, Square and Trustly cannot take agent payments.

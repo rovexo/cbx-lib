@@ -125,6 +125,14 @@ Change what customers and staff see, without touching how it works.
 | Rewrite the on-screen help | Append to or replace the help your staff see in the back office, and add articles of your own. | [On-screen help](com_configbox_help_customization.md) |
 | E-mails, quotes and PDF documents in your layout | Every mail is framed by one template with the store's logo and details, and the PDFs (quote, order, invoice, slip) draw their pages and header and footer from templates. Override them like any other template. | [E-mails](../technical/com_configbox_emails.md) · [PDF documents](../technical/com_configbox_pdf_documents.md) |
 | The order e-mails of a Commerce store | Each mail's body is a template with parts (`commerce2ordermail`: `default`, `store`, `summary`, `lines`, `totals`, `addresses`, `payment`); `onConfigboxCommerceBeforeOrderMail` changes recipients, subject and text or stops a mail; `onConfigboxCommerceOrderCreated` and `onConfigboxCommerceOrderPaid` say when an order exists and when it is paid. | [E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails) · [Events](com_configbox_events_and_observers.md) |
+| Invoices of checkout orders, refunds, credit notes, e-invoices | Step in before and after an invoice is issued, a refund is recorded or a credit note uploaded; change the EN 16931 data; add an e-invoice format of your own; send e-invoices to a Peppol access point; override the invoice and refund cards, the customer's documents and the mails. | [Invoices and refunds](com_configbox_invoices_and_refunds.md) |
+| Taxes, the One-Stop Shop, exemptions, VAT reports | Change the rate of a place, the One-Stop Shop decision, the threshold, the exemptions and the report rows with events; add exemption kinds; override the VAT reports screen, the dashboard tile and the tax lines of documents. | [Taxes](com_configbox_taxes.md) |
+| The legal layer of the checkout | The terms box and links, the made-to-spec notice, the delivery line, the withdrawal on the order page and the order confirmation's legal part are template parts; events decide who is a consumer, whether an order can be withdrawn from, and change the withdrawal mails. | [The legal layer](com_configbox_legal_checkout.md) |
+| "I'm buying as" | Decide a customer's buyer type yourself (`onConfigboxBuyerTypeResolve`), react to it being kept or corrected, override the block shared by the checkout, quote request and customer area and the back-office panel, change its fields and texts, hook into `cbBuyerTypeChanged`. | [Buyer type](com_configbox_buyer_type.md) |
+| The VAT ID check | Add a provider of your own beside VIES, answer or change a check with `onConfigboxBeforeVatIdCheck` / `onConfigboxAfterVatIdCheck`, react to a check made again, override the back-office panel and the customer notice. | [VAT ID check](com_configbox_vat_id_check.md) |
+| The setup assistant | Add a step of your own (`setup_steps/<key>.php`, class `CustomSetupStep<Key>`) or replace a shipped one, move, remove or add steps and phases (`onConfigboxGetSetupSteps`), step in before and after a step is stored, skipped or the store becomes ready to sell, override any part of the steps, the welcome, the overview and the dashboard's Store setup card. | [The setup assistant](com_configbox_setup_assistant_steps.md) |
+| Legal and tax switches and country rules | Add or change a country's rules (`compliance/country_rules.php`, `onConfigboxGetComplianceRules`), add a feature (`onConfigboxGetComplianceFeatures`), react when one is turned off (`onConfigboxComplianceFeatureOff`), override the switch rows, the setup assistant's country step and its parts. | [Legal and tax: country rules and switches](com_configbox_compliance.md) |
+| The AI assistant on law and tax | Decide which legal and tax switches an AI may flip (`onConfigboxBeforeAgentComplianceChange`), reword the disclaimer line, add or shadow pages of the Legal and tax guide the assistant answers from. | [The AI assistant on law and tax](com_configbox_legal_and_tax_assistant.md) |
 | The quote e-mails, and every other Commerce e-mail | The quote mails are templates (`commerce2quotemail`: `requested`, `released`, `declined`, with the parts `facts` and `lines`), changed or stopped by `onConfigboxCommerceBeforeQuoteMail`. The account, sales partner, approval and invitation mails are texts (language overrides) in the one frame, with `onConfigboxCommerceBeforeMail`. | [E-mails](../technical/com_configbox_emails.md#7-commerce-quote-e-mails) · [Events](com_configbox_events_and_observers.md) |
 
 ### Questions and rules
@@ -145,6 +153,10 @@ Bring your own numbers and your own part logic into calculations.
 | You want to … | How | Guide |
 |---|---|---|
 | Formula terms of your own | A building block that reads an outside figure: an ERP price, an exchange rate, a stock level. The calculation editor offers it next to the built-in terms. | [Custom calc term types](com_configbox_custom_calc_term_types.md) |
+| Configuration codes made your way, or by your ERP | A code generator: a small PHP class that becomes a choice on the product form. | [Configuration codes](com_configbox_configuration_codes.md) |
+| Where the buttons for a link to the configuration stand, and what a link carries | A template part, two methods of a question type, and events. | [Links to a configuration](com_configbox_configuration_links.md) |
+| Another service that says where a visitor is | A geolocation provider: a small PHP class that becomes a choice in the Settings. | [Geolocation providers](com_configbox_geolocation_providers.md) |
+| An image or a 3D model of each configuration, drawn by your code (from CBX 4.1.0) | A visualization renderer: a small PHP class that becomes a choice on the product form and in the Settings. A program outside CBX needs no PHP: [the image endpoint](../technical/com_configbox_visualization_endpoint.md). | [Visualization renderers](com_configbox_visualization_renderers.md) |
 | Part logic no table expresses | A materials row kind of your own, such as a run cut into segments or a stair with a riser per step. | [Custom materials row kinds](com_configbox_custom_bom_row_kinds.md) |
 | A payment method | Add a payment provider or an offline method as one folder. | [Payment connectors](com_configbox_payment_connectors.md) |
 
@@ -161,7 +173,8 @@ Store more, show more, and add screens of your own.
 | Whole new screens | Add your own controllers, models and views with their own data and logic. Your own data can take part in the [entity API](../technical/com_configbox_entity_api.md). | [Controllers & models](com_configbox_overriding_controllers_and_models.md) |
 | Your entries in the back-office menu | Add your screens to the menu, and remove, rename or reorder the standard entries. | [The back-office menu](com_configbox_admin_menu.md) |
 | The quote, order and company screens your staff work on | Replace one section of a screen, or add a line such as an ERP number to a box with an event. | [Quote, order and company screens](com_configbox_back_office_documents.md) |
-| The back-office lists, the dashboard's first cards, account request cards, the Recommendations head | A list's own filter panel behind the Filters button, the dashboard's map or classic band, one kind of request card, searchable filters. | [Back-office screens](com_configbox_back_office_screens.md) |
+| The dashboard | Rows of your own in "Waiting for you" (`dashboard_queue_kinds/<key>.php`, class `CustomDashboardQueueKind<Key>`), change or remove rows with events, override the headline, the assistant's box, the figures and the line "Your store". | [The dashboard](com_configbox_dashboard.md) |
+| The back-office lists, account request cards, the Recommendations head | A list's own filter panel behind the Filters button, the dashboard's classic band, one kind of request card, searchable filters. | [Back-office screens](com_configbox_back_office_screens.md) |
 | Other colours on the sales territories map | One CSS rule per partner colour, in the light and the dark scheme. | [Sales territories map](com_configbox_sales_territories_map.md) |
 
 ### Events and integrations
@@ -173,6 +186,11 @@ React when something happens, and connect the systems around the store.
 | React to what happens | Observers for add to cart, checkout, order status changes, tax, delivery and payment options, stored records and more. Purely additive, so the safest way to extend. | [Events & observers](com_configbox_events_and_observers.md) |
 | Shape the order workflow | Status events and status codes let you send a placed order to your ERP or start your own process. The guide works through an order webhook. | [Events & observers](com_configbox_events_and_observers.md) |
 | Tell other systems without code | Signed, retried webhooks when an order, payment, quote, customer or product changes, set up in the back office. | [Outbound webhooks](../technical/com_configbox_webhooks.md) |
+| Keep the storefront accessible | The focus ring is a set of tokens, the skip link and the checkout's error summary have hooks, texts and an event, price changes are announced through one shared live region; notes for your own template parts. | [Accessibility](com_configbox_accessibility.md) |
+| Follow conversions | What the storefront tells Tag Manager and Google Analytics, the Tracking IDs of products and lists, and how to add events, fields and a destination of your own. | [Conversion tracking](com_configbox_conversion_tracking.md) |
+| Connect your cookie banner | Your consent tool (Cookiebot, Complianz, Klaro, your CMS's own) tells CBX what the visitor agreed to with one window event; Google Analytics, Google Maps and other sites' videos wait for it. Your own scripts can wait for a category the same way. | [Cookie consent](com_configbox_cookie_consent.md) |
+| Answer data protection requests with your own data | Add your own tables to the customer's data download and to the anonymisation on a deletion request, react before and after, log your own back-office screens in Staff activity. | [Privacy tools](com_configbox_privacy_tools.md) |
+| Change the storefront builder | Its bar, toolbar and release dialog are templates; an event can stop a release or tell another system about it. From CBX 4.1.0. | [Customizing the storefront builder](com_configbox_storefront_builder_customizing.md) |
 | Make products findable by your data | Put your own fields, such as an article number, into the site search and weight them, or answer searches with a search provider of your own. | [Customizing the site search](com_configbox_site_search_customizing.md); start with [getting started](com_configbox_site_search_getting_started.md), reference: [site search](com_configbox_site_search.md) |
 
 ### AI assistants
@@ -182,6 +200,7 @@ Extend what the AI advisor and your customers' own agents know and can do.
 | You want to … | How | Guide |
 |---|---|---|
 | Teach the assistants your products | Add sources such as data sheets, certifications or a specification database. | [Product information sources](com_configbox_product_information_sources.md) |
+| Change the back-office assistant | Override the panel's parts, add suggestions for your screens, let it read and fill your own fields, give it tools on the screen, follow it with events. | [Customizing the back-office assistant](com_configbox_back_office_assistant.md) |
 | Give the assistants new abilities | Declare a tool once, such as reserving a date or working on a quote. The advisor and customers' agents can both use it. | [Custom assistant tools](com_configbox_custom_tools.md) |
 
 ### Operations
@@ -244,6 +263,9 @@ data/customization/
   question_types/                    ← custom question type classes (ConfigboxQuestion<Type>)
   rule_condition_types/              ← rule conditions for non-question sources (CustomCondition<Type>)
   calc_term_types/                   ← formula terms for non-question sources (CustomCalcTerm<Type>)
+  configuration_code_generators/     ← configuration codes (CustomConfigurationCodeGenerator<Key>)
+  geolocation_providers/             ← geolocation services (CustomGeolocationProvider<Key>)
+  visualization_renderers/           ← images and 3D models (CustomVisualizationRenderer<Key>)
   bom_row_kinds/                     ← materials row kinds (CustomBomRowKind<Key>)
   custom_observers/                  ← event observers (+ a #__configbox_connectors row)
   psp_connectors/                    ← payment method connectors (folder per method)

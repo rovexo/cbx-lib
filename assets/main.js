@@ -56,6 +56,9 @@
 			'configbox/customerform':		'javascript/customerform',
 			'configbox/currencySwitcher':	'javascript/currencySwitcher',
 			'configbox/server':				'javascript/server',
+			'configbox/consent':			'javascript/consent',
+			'configbox/consentbridges':	'javascript/consentbridges',
+			'configbox/tracking':		'javascript/tracking',
 			'configbox/configurator': 		'javascript/configurator',
 			'configbox/productlist': 		'javascript/productlist',
 			'configbox/user': 				'javascript/user',
@@ -75,6 +78,8 @@
 			'bootstrap': 					'kenedo/external/bootstrap-5.3.8/js/bootstrap.bundle',
 			'cbj.bootstrap':				'javascript/cbj.bootstrap',
 			'cbj.chosen': 					'kenedo/external/jquery.chosen-1.8.7/chosen.jquery',
+			// <model-viewer>, loaded with the first 3D model (configbox/visualization)
+			'modelviewer':					'kenedo/external/model-viewer-4.4.0/model-viewer-umd.min',
 			'tomselect': 					'kenedo/external/tom-select-2.6.2/js/tom-select.complete',
 			'cbj.dragtable':				'kenedo/external/jquery.dragtable-3.0.0/jquery.dragtable',
             'cbj.spectrum':				    'kenedo/external/jquery.spectrum-2.0.10/spectrum',
@@ -145,6 +150,27 @@
 	// Init require, get our own cbrequire to stay within context
 	window.cbrequire = require.config(configuration);
 
+	// Every core module of the configbox namespace in its .min build, not only those spelled out in `paths` above: the
+	// others (configbox/help, configbox/setupAssistant, configbox/dialogHost ...) went to `javascript/<name>.js` and
+	// a package served their plain sources. getAmdLoaderJs() turns useMinifiedJs on only when every source under
+	// assets/javascript has a fresh .min.js, so none of them 404s. configbox/custom stays plain (customization JS has
+	// no .min, see the AMD guide's section 6), and so do a store's own paths outside assets/javascript and plugin
+	// resources (an extension of their own).
+	if (appConfig.useMinifiedJs) {
+		const context = require.s?.contexts?.CB;
+		const nameToUrl = context?.nameToUrl;
+		if (typeof nameToUrl === 'function') {
+			context.nameToUrl = function(moduleName, ext, skipExt) {
+				const url = nameToUrl.call(context, moduleName, ext, skipExt);
+				const core = context.config.baseUrl + 'javascript/';
+				if (ext || skipExt || typeof moduleName !== 'string' || moduleName.indexOf('configbox/') !== 0 || moduleName.indexOf('configbox/custom/') === 0 || url.indexOf(core) !== 0) {
+					return url;
+				}
+				return url.replace(/(\.min)?\.js(\?|$)/, '.min.js$2');
+			};
+		}
+	}
+
 	let dependencies = ['cbj', 'configbox/server'];
 	if (appConfig.requireCustomJs === true) {
 		dependencies.push('configbox/custom/custom');
@@ -166,6 +192,23 @@
 				}
 			});
 		});
+
+		// The cookie consent hook (configbox/consent) listens from the start, so a banner's early cbx:consent
+		// event is not missed by modules that are loaded later. Storefront only - the back office has no gates.
+		if (server.config?.consentRequired === true) {
+			window.cbrequire(['configbox/consent', 'configbox/consentbridges'], (consent, bridges) => bridges.init());
+		}
+
+		// What the visitor does, for the store's analytics and advertising tags (Settings > Conversion tracking)
+		if (server.config?.tracking) {
+			window.cbrequire(['configbox/tracking'], (tracking) => tracking.init());
+		}
+
+		// The skip link and the focus that comes back after a dialog (configbox/a11y). Storefront only: the
+		// server sends the skip link's text there and nowhere else.
+		if (server.config?.skipLinkText) {
+			window.cbrequire(['configbox/a11y'], (a11y) => a11y.init());
+		}
 
 		// The phone fields (ConfigboxPhoneHelper::renderField()) of the page and of views that arrive later
 		const initPhoneFields = function(root) {

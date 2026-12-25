@@ -2,7 +2,7 @@
 
 A **question type** is a new kind of input in the configurator: what a question of that type
 stores, how it is rendered, how the browser sends a value, what a rule or a price can read off it,
-and what an AI assistant is told about it. CBX ships twelve types (`textbox`, `dropdown`,
+and what an AI assistant is told about it. CBX ships thirteen types (`textbox`, `dropdown`,
 `radiobuttons`, `images`, `checkbox`, `slider`, `calendar`, `upload`, `colorpicker`,
 `ralcolorpicker`, `choices`, `textarea`); this guide is everything you need to add one of your own
 without touching core — the big picture first, then one type built from nothing in seven steps,
@@ -418,6 +418,7 @@ What each of these is for, and why it is not optional for a composite type:
 | `isEmptySelection($selection)` | What "not answered" is for this type. Base: `''` and `null` | a `{"w":"","h":""}` counts as answered: a required question passes empty |
 | `getComparableValue($selection)` | The scalar the min/max validation compares, and what the base `selected` field reads | `floatval(<json>)` is `0` |
 | `isValidValue($value)` | The gate; return `true`, or the message the customer reads | anything is accepted |
+| `getCheckoutIssue($selection)` | (from CBX 4.1) Why a stored selection that nobody changed cannot be ordered any more: a sentence for the customer, `''` when it can. For values that get old, such as dates or time slots; asked by the cart and before every order | where the selection is an answer id (`selectionIsAnswerId()`): the answer is switched off, or a rule excludes it by now; otherwise nothing |
 | `getOutputValue($selection)` | What a human sees — everywhere. **Plain text**: pages, mails and PDFs escape it; a type that must return markup overrides the static `outputIsHtml()` with `true` and escapes the customer's part itself. The chat advisor reads it to the visitor after every change | the customer hears `{"w":"1200","h":"800"}` |
 | `getSku($selection)` | The SKU frozen onto the order line (`#__cbcheckout_order_configurations.option_sku`). Base: the picked answer's `sku`; a free-entry type returns `null` without an override | the order line has no SKU however precisely the selection describes a part |
 | `getInitialValue()` | The value a fresh configuration starts with, if not empty | — |
@@ -441,6 +442,7 @@ reservation.
 | `onAfterSetSelection($selection, $prevSelection, $cartPositionId)` | after it is stored | — |
 | `onSelectionCopied($selection, $sourcePositionId, $targetPositionId)` | the position is **copied** (cart line copy, re-order); return what the copy stores | copies the file under the new position's name, so the two lines never share one file |
 | `onSelectionDiscarded($selection, $cartPositionId)` | the position is **removed for good** (cart remove, cleanup) | deletes the file — unless another position or a frozen order still points at it |
+| `getLinkSelection($selection)` / `getSelectionFromLink($linkSelection, $targetPositionId)` | a [link to the configuration](com_configbox_configuration_links.md) is made / opened; `null` leaves the question out | names the stored file / copies it for the new position |
 
 The stock `ConfigboxQuestionUpload` (`classes/question_types/`) is the complete worked example of
 all four, including the reference guard and the sweeper for files the hooks cannot reach. A type
@@ -554,7 +556,25 @@ Five rules that keep the declaration honest:
    The base `getPrice()` / `getWeight()` are thin delegates nobody consults; the engine prices a
    selection only when it is a bare answer id, so a composite prices at **0**. Assign a **formula
    calculation** to the question's `calcmodel` (and `calcmodel_weight`) built from your calc fields —
-   it runs on every path: display, cart, order freeze.
+   it runs on every path: display, cart, order freeze. The question form shows its **Calculations**
+   section (price, recurring price and weight calculation) for a type of the customization **without
+   answers**, as for the stock text box and slider. A type whose answers price it - its selection is an
+   answer id, as for the stock radio buttons - says so in its class, and gets no such section, as the
+   stock answer types get none (a calculation on the question would price over its answers):
+
+   ```php
+   /** The chosen answer's prices and weight price the question. */
+   public static function isPricedByAnswers() {
+       return true;
+   }
+   ```
+
+   The base `ConfigboxQuestion::isPricedByAnswers()` returns `false`, and so does a type without a
+   class. A type with answers whose selection is a composite (the site's `quantityanswers`: a quantity
+   per answer) leaves it at `false`: its answers' prices reach the order only through a formula. The
+   site's `cards` and `cableoutlet` types return `true`. (Before CBX 4.1 the section showed for the
+   stock types only, and a custom type's price calculation could be set only over the API; for a while
+   in December 2026 it showed for every custom type, those priced by their answers included.)
 
 Stored shape, one vocabulary for rules and formulas:
 
@@ -598,8 +618,8 @@ code so they can never disagree:
 ```
 
 They surface as `selectionFormat` and `selectionSchema` in the projection and the advisor's catalog
-digest; `cbx_describe_question_types` reports the type as **self-describing** when either is declared
-on your class rather than inherited. Two more descriptors apply to other shapes: `getChoiceList()` for
+digest; the MCP tool `cbx_describe_customization` reports the type as **self-describing** (in its
+`questionTypes`) when either is declared on your class rather than inherited. Two more descriptors apply to other shapes: `getChoiceList()` for
 enumerable values without answer rows, `getConstraintHints()` for scalar constraints beyond min/max
 (the upload type's extensions, the slider's steps). And `selectionIsAnswerId()` must return `false`
 for a composite that *references* answers (a quantity map), or the engine treats the JSON as an id.
@@ -664,6 +684,36 @@ Your class reads the settings straight off the record (`$this->panel_max_width`)
   many", declare it and the cart line's quantity follows the selection on every store; a client that
   wants three changes the question, not the line (`com_configbox_question_types_and_ai.md`, §6).
 
+### 2.10 A type that shows live figures, or takes no answer
+
+> **Available from CBX 4.1**, the next minor release. CBX 4.0.x does not have it.
+
+The stock type `calculatedinfo` ("As text with calculated values, without an answer") shows a rich text with
+the results of calculations in it - a volume, an area, the weight as configured - and asks nothing. Three methods
+of the base class make that work, and a type of your own can use any of them:
+
+- **`getDisplayValues($selections = NULL)`** returns figures the question shows, `key => plain text`. The answer to
+  every selection carries them for the questions of the page (`displayValues`), the page writes each into the
+  question's elements with `data-display-value="<key>"`, then fires `cbDisplayValuesChange` on the question
+  (`[questionId, values]`, bubbling). Render such an element in your template and it stays current without any
+  JavaScript of yours. Return a value only after asking `ConfigboxCalculationPrices::mayShowResult()` when it comes
+  from a calculation: it may give a hidden price away.
+- **`getDisplayUnits()`** returns the units of those figures, by the same keys. They never change, so your template prints
+  them once; the runtime API passes them on as `displayUnits`.
+- **`takesSelection()`** returning `false` says that there is nothing to answer. The runtime API passes it on
+  (`takesSelection: false`, with the figures as `displayValues` and `getDisplayText()` as `displayText`), and the lists
+  of what can still be answered leave the question out. Also set `required` and `show_in_overview` to 0 in `loadData()`,
+  as `ConfigboxQuestionCalculatedinfo` does, or a required one blocks the cart.
+
+**Extending the stock type**, without a type of your own:
+
+| You want | Do |
+|---|---|
+| another value in the text, or another format | the event `onConfigBoxGetDisplayValues(&$values, $question, $selections)`; a key `pallets` is the placeholder `{pallets}` |
+| more than five calculations | a property `info_calculation_6` of type `calculation` (and `info_unit_6`, `info_decimals_6`) in `model_property_customization/questions.php`, its columns in an update script. `{result6}` then works by itself |
+| other markup | override `templates/question_calculatedinfo/default.php`; `$this->infoHtml` is the text with its values |
+| another look | `.cb-question-info` (the card), `.cb-display-value` and `.cb-display-unit` in `custom.css` |
+
 ---
 
 ## 3. Deployment checklist
@@ -726,7 +776,7 @@ Your class reads the settings straight off the record (`$this->panel_max_width`)
 |---|---|---|
 | Value | `getStorableValue`, `isEmptySelection`, `getComparableValue`, `isValidValue`, `getOutputValue`, `getSku`, `getInitialValue`, `isSameSelection` | the selection is anything but an answer id or a plain scalar |
 | Validation bounds | `getMinimumValue`, `getMaximumValue`, `isValueTooLow`, `isValueTooHigh`, `getValidationMessage` | the type has bounds the stock min/max cannot express |
-| Lifecycle | `onBeforeSetSelection`, `onAfterSetSelection`, `onSelectionCopied`, `onSelectionDiscarded` | the selection owns something outside the string |
+| Lifecycle | `onBeforeSetSelection`, `onAfterSetSelection`, `onSelectionCopied`, `onSelectionDiscarded`, `getLinkSelection`, `getSelectionFromLink` | the selection owns something outside the string |
 | Rules and formulas | `getRuleFields`, `getCalcFields`, `getFieldValue`, `getSelectedField`, `withoutField` | a rule or a price should read the value |
 | AI and clients | `getSelectionFormatHint`, `getSelectionSchema`, `getChoiceList`, `getConstraintHints`, `selectionIsAnswerId` | the value shape is not obvious from the type name |
 | Type change | `getCompatibleTypes` (static) | the type may be swapped for another after saving |
@@ -764,8 +814,8 @@ declared with `choicesAreAnswers` — the `value` too (it goes by the declaratio
 name, so an answer-valued field of your own is remapped as `selected` is, and a field that merely
 holds a number is left alone even when the question has answers); the runtime API's `explainQuestion` labels a blocking condition with the
 field's title and value label; `cbx_describe_rules` and `cbx_describe_calculations` list the fields per
-question with kind, operators, choices and description; `cbx_describe_question_types` lists the type and
-whether it is self-describing; the chat advisor's catalog digest carries `selectionFormat` and
+question with kind, operators, choices and description; `cbx_describe_customization` lists the type and
+whether it is self-describing (`questionTypes`); the chat advisor's catalog digest carries `selectionFormat` and
 `selectionSchema`, and its live state reads `getOutputValue()` to the visitor.
 
 ## 9. The dropdown label

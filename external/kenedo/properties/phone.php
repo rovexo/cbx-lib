@@ -103,6 +103,15 @@ class KenedoPropertyPhone extends KenedoProperty {
 		return strtoupper($country);
 	}
 
+	/**
+	 * The stored text, escaped (see KenedoProperty::getTextCellContent()).
+	 *
+	 * @inheritDoc
+	 */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getOutputValueFromRecordData($record) {
 		return isset($record->{$this->propertyName}) ? (string) $record->{$this->propertyName} : '';
 	}

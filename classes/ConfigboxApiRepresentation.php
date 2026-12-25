@@ -276,8 +276,11 @@ class ConfigboxApiRepresentation {
 
 		$taxes = array();
 		foreach ($copy['taxes'] as $row) {
-			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => self::decimal($row['rate']), 'taxable' => self::decimal($row['taxable']), 'amount' => self::decimal($row['amount']));
+			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => self::rateDecimal($row['rate']), 'taxable' => self::decimal($row['taxable']), 'amount' => self::decimal($row['amount']), 'kind' => (string) ($row['kind'] ?? 'primary'));
 		}
+		// A rate made of several taxes (GST + PST ...): one entry per tax with its own name and kind, as the store's
+		// own copy has them (taxes())
+		$taxes = self::expandTaxEntries($taxes, $type, (int) $data['id']);
 
 		$discountByRate = array();
 		foreach ($copy['discountByRate'] as $row) {
@@ -304,6 +307,19 @@ class ConfigboxApiRepresentation {
 	 * @param int   $decimals
 	 * @return string|null
 	 */
+	/**
+	 * A tax rate as a decimal string: two decimals, more only where the rate has them (Quebec's QST is 9.975).
+	 *
+	 * @param float|string|null $value
+	 * @return string|null
+	 */
+	public static function rateDecimal($value) {
+		if ($value === null || $value === '') {
+			return null;
+		}
+		return Commerce2QuoteService::rateDecimal($value);
+	}
+
 	public static function decimal($value, $decimals = 2) {
 		if ($value === null || $value === '') {
 			return null;
@@ -636,6 +652,7 @@ class ConfigboxApiRepresentation {
 			'discountPercent'     => self::decimal($quote->discount_pct),
 			'discountReason'      => self::stringOrNull($quote->discount_reason),
 			'taxes'               => self::taxes('quote', (int) $quote->id),
+			'taxPlace'            => self::taxPlace($quote),
 			'partner'             => self::partnerFigures($quote, $currency),
 			// The sales partner's deal (Commerce2DealService) - for the partner and the store only (filter()).
 			'deal'                => Commerce2DealService::project($quote),
@@ -646,7 +663,7 @@ class ConfigboxApiRepresentation {
 			'source'              => (string) $quote->source,
 			'releasedAt'          => self::dateTime($quote->released_at),
 			'releasedById'        => self::intOrNull($quote->released_by_user_id),
-			'releasedBy'          => ((int) $quote->released_by_user_id) ? ConfigboxQuotePricing::getUserName($quote->released_by_user_id) : null,
+			'releasedBy'          => ((int) $quote->released_by_user_id) ? ConfigboxQuotePricing::getReleaserName($quote) : null,
 			'requestedAt'         => isset($quote->requested_at) ? self::dateTime($quote->requested_at) : null,
 			'revision'            => isset($quote->revision) ? (int) $quote->revision : 1,
 			'storeMessage'        => isset($quote->store_message) ? self::stringOrNull($quote->store_message) : null,
@@ -711,6 +728,7 @@ class ConfigboxApiRepresentation {
 			'discountByRate'      => self::discountByRate('order', (int) $order->id),
 			'discountPercent'     => isset($order->discount_pct) ? self::decimal($order->discount_pct) : null,
 			'taxes'               => self::taxes('order', (int) $order->id),
+			'taxPlace'            => self::taxPlace($order),
 			'partner'             => self::partnerFigures($order, $currency),
 			'payment'             => array(
 				'providerKey'   => ($order->payment_provider_key !== null && $order->payment_provider_key !== '') ? (string) $order->payment_provider_key : null,
@@ -793,7 +811,7 @@ class ConfigboxApiRepresentation {
 				'quantity'          => (int) $line->quantity,
 				'unitPrice'         => self::money($unitNet, $withRate($unitNet), $currency),
 				'lineTotal'         => self::money($line->line_total_net, ($line->line_total_net === null) ? null : (float) $line->line_total_net + (float) $line->tax_amount, $currency),
-				'taxRate'           => self::decimal($rate),
+				'taxRate'           => self::rateDecimal($rate),
 				'taxStatus'         => self::stringOrNull($line->tax_status),
 				'priceOverridden'   => ($line->price_override_net !== null),
 				'overrideReason'    => ($line->price_override_net !== null) ? self::stringOrNull($line->override_reason) : null,
@@ -827,12 +845,30 @@ class ConfigboxApiRepresentation {
 		$out = array();
 		foreach (ConfigboxDocumentDiscount::getByRate($docType, $docId) as $row) {
 			$out[] = array(
-				'rate'     => self::decimal($row['rate']),
+				'rate'     => self::rateDecimal($row['rate']),
 				'discount' => self::decimal($row['net']),
 				'tax'      => self::decimal($row['tax']),
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Where a document is taxed and why it pays less: the country whose rate it was charged (taxationCountry), the
+	 * delivery country, whether it is declared in the One-Stop Shop return (oss), and the customer's tax exemption
+	 * (certificate number as it was when the document was made). 3.8.406 / 3.8.407.
+	 *
+	 * @param object $doc
+	 * @return array
+	 */
+	protected static function taxPlace($doc) {
+		return array(
+			'taxationCountry'    => !empty($doc->taxation_country) ? (string) $doc->taxation_country : null,
+			'deliveryCountry'    => !empty($doc->delivery_country) ? (string) $doc->delivery_country : null,
+			'oss'                => !empty($doc->oss_scheme),
+			'exemptionId'        => !empty($doc->tax_exemption_id) ? (int) $doc->tax_exemption_id : null,
+			'exemptionCertificate' => (isset($doc->tax_exemption_ref) && $doc->tax_exemption_ref !== '') ? (string) $doc->tax_exemption_ref : null,
+		);
 	}
 
 	/**
@@ -868,13 +904,42 @@ class ConfigboxApiRepresentation {
 		foreach ((array) $rows as $row) {
 			$out[] = array(
 				'name'   => ($row->name !== null && $row->name !== '') ? (string) $row->name : null,
-				'rate'    => self::decimal($row->rate),
+				'rate'    => self::rateDecimal($row->rate),
 				'taxable' => self::decimal($row->taxable),
 				'amount'  => self::decimal($row->amount),
+				'kind'    => 'primary',
 			);
 		}
 
-		return $out;
+		// A rate made of several taxes (GST + PST ...): one entry per tax, with its own name and kind (ConfigboxTaxRates)
+		return self::expandTaxEntries($out, $docType, (int) $docId);
+
+	}
+
+	/**
+	 * Splits a combined rate into its taxes (GST + PST ...), each with its own name and kind (ConfigboxTaxRates::expand()).
+	 *
+	 * @param array[] $out     Entries: name, rate, taxable, amount, kind
+	 * @param string  $docType quote or order
+	 * @param int     $docId
+	 * @return array[]
+	 */
+	protected static function expandTaxEntries(array $out, $docType, $docId) {
+
+		$expanded = ConfigboxTaxRates::expand($out, ConfigboxTaxRates::componentsOfDocument($docType, (int) $docId));
+		foreach ($expanded as $index => $entry) {
+			if (isset($entry['compound'])) {
+				$expanded[$index] = array(
+					'name'    => ($entry['name'] !== '') ? (string) $entry['name'] : null,
+					'rate'    => self::rateDecimal($entry['rate']),
+					'taxable' => self::decimal($entry['taxable']),
+					'amount'  => self::decimal($entry['amount']),
+					'kind'    => (string) $entry['kind'],
+				);
+			}
+		}
+
+		return $expanded;
 
 	}
 

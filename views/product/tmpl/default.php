@@ -93,6 +93,5 @@ $priceHtml = ConfigboxStorefrontCatalogHelper::getPriceHtml($this->price, $this-
 		<script type="application/ld+json"><?php echo $this->structuredData;?></script>
 	<?php } ?>
 
-	<?php if ($this->useGaEnhancedTracking) $this->renderView('metadata'); ?>
 
 </div>

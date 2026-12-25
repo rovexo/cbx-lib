@@ -87,7 +87,8 @@ choosing is quick and natural. Question types include:
 - Predefined values with the option to type a custom value instead.
 - Free text (textbox or textarea), optionally with a unit suffix — e.g. an engraving.
 - A slider synced to a number field, within admin-defined min/max/step.
-- A localized calendar for dates, with day-range limits.
+- A localized calendar for dates. It says the earliest and latest date and offers only those between; a limit
+  can follow from other answers, such as pick-up no earlier than delivery plus the days of hire.
 - A free color picker, or a standardized RAL color chosen from a swatch catalog.
 
 **US-2.3 — Upload a file**
@@ -107,6 +108,7 @@ always know the current cost without reloading.
 As a shopper, I want the product to update visually as I select options, so that I can preview
 what I'm building.
 - 2D visualization stacks layered images that show or hide per selected answer.
+- A generated image is made of all selections by a program of the store's own; it can be a 3D model to turn around.
 
 **US-2.6 — Only be shown choices that apply (rules)**
 As a shopper, I want questions and options that don't fit my other choices to be hidden or

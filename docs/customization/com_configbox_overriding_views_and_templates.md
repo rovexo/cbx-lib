@@ -209,6 +209,19 @@ the licence notices and the help panel's content.
 `build/check-template-includes.py` in the component fails on a part loaded by its path instead; run it over your own
 code the same way you run it over core's.
 
+**Back-office lists: the empty state and a line under the table.** Every list (the shared listing template
+`external/kenedo/tmpl/default-table.php`) asks its view two things, and both look for a template part of the view's
+own first, so a store needs no PHP:
+
+| Part / method | What it gives | Default |
+|---|---|---|
+| `listempty` / `getListEmptyHtml($isFiltered, $resetUrl)` | what shows when the list has no records; the part finds `$this->listEmptyFiltered` and `$this->listEmptyResetUrl` | "Nothing here yet." / "Nothing matches these filters." with the reset |
+| `hideListTableWhenEmpty($isFiltered)` (method only) | whether the empty list leaves out its table, so the empty state stands in its place | `false` |
+| `listfooter` / `getListFooterHtml()` | a line under the table, above the pagination; `$this->listTotalCount` and `$this->paginationInfo` are there | nothing |
+
+A part `templates/<view>/listempty.php` or `templates/<view>/listfooter.php` in the customization folder is used for
+that list only. Example in core: Staff activity (`adminstaffaudit/listempty.php`, `listfooter.php`).
+
 **`getEmbeddedViewAttributes()`: a view's content inside another view.** Some views are shown both as a
 page of their own and inside another view (the AI agents and Account security content inside the tabs of
 the customer and the partner area). Inside, the content has no wrapper `div.cb-content` of its own, so

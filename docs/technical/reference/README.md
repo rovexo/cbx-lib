@@ -11,7 +11,7 @@ The complete reference for the four machine surfaces of CBX: every tool of the t
 | [MCP server - back office](mcp/README.md) | The tools an AI assistant uses to build the catalogue and run the store, over stdio (`configbox:mcp`) or `POST /cbx-api/mcp` with an API key | 70 tools |
 | [MCP server - storefront](storefront-mcp/README.md) | The tools a customer's own AI agent shops with, acting as that customer | 51 tools |
 | [Webhooks](webhooks/README.md) | The events the store sends to an address of your choice, signed | 51 events |
-| [CLI commands](cli/README.md) | The `configbox:*` console commands for deploys, cron and support | 44 commands |
+| [CLI commands](cli/README.md) | The `configbox:*` console commands for deploys, cron and support | 48 commands |
 
 What is **not** here: the REST API (its reference is the OpenAPI document `configbox:api:export` writes, see [the HTTP API](../com_configbox_http_api.md)), and anything a site adds through its customization layer (custom storefront tools, declared custom commands, custom entities) - those differ per store.
 

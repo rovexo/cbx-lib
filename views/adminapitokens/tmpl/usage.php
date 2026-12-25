@@ -14,6 +14,7 @@ defined('CB_VALID_ENTRY') or die();
 $mintedToken = (string) $this->mintedToken;
 $apiSite = rtrim(KenedoPlatform::p()->getUrlBase(), '/');
 $apiBase = $apiSite.'/cbx-api/v1';
+$mcpUrl = ConfigboxAgentAccess::getMcpUrl();
 $exampleKey = !empty($mintedToken) ? $mintedToken : KText::_('API_USAGE_KEY_PLACEHOLDER', 'YOUR-API-KEY');
 $urlReference = KLink::getRoute('index.php?option=com_configbox&controller=adminapitokens&task=apiReference&output_mode=view_only', false);
 $urlOpenApi = KLink::getRoute('index.php?option=com_configbox&controller=adminapitokens&task=downloadApiDescription&description=openapi&output_mode=view_only', false);
@@ -40,7 +41,7 @@ $exampleCommand = 'curl -H "Authorization: Bearer '.$exampleKey.'" \\'."\n     "
 			<dd class="col-sm-9"><?php echo sprintf(KText::_('API_USAGE_AUTH_TEXT', 'On every request, as the HTTP header %s.'), '<code>Authorization: Bearer &lt;'.hsc(KText::_('API_USAGE_KEY_WORD', 'key')).'&gt;</code>');?></dd>
 
 			<dt class="col-sm-3"><?php echo KText::_('API_USAGE_MCP', 'For AI agents (MCP)');?></dt>
-			<dd class="col-sm-9"><code><?php echo hsc($apiBase.'/mcp');?></code><?php echo $copyButton($apiBase.'/mcp');?> - <?php echo KText::_('API_USAGE_MCP_TEXT', 'the same key; the key\'s areas decide which tools the agent may call.');?></dd>
+			<dd class="col-sm-9"><code class="cb-api-usage-mcp"><?php echo hsc($mcpUrl);?></code><?php echo $copyButton($mcpUrl);?> - <?php echo KText::_('API_USAGE_MCP_TEXT', 'the same key; the key\'s areas decide which tools the agent may call.');?></dd>
 
 			<dt class="col-sm-3"><?php echo KText::_('API_USAGE_ANSWERS', 'Answers');?></dt>
 			<dd class="col-sm-9"><?php echo KText::_('API_USAGE_ANSWERS_TEXT', 'JSON with the data under "data". Errors come as problem details (RFC 9457) with a code and a message: 401 no or a wrong key, 403 the key may not touch that area, 422 a value was refused. An agent that calls too often gets 429 - it waits as long as Retry-After says.');?></dd>

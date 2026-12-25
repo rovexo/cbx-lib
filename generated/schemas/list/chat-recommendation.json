@@ -1,0 +1,106 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-recommendation.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-recommendation list (GET /v1/chat-recommendation) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "deadline": {
+            "description": "Deadline — The day it should be done by (YYYY-MM-DD, the store's calendar), NULL for none. Past it while still open, in progress or ready for review, it is overdue: the assignee and the supervisor get a daily reminder.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "date NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_evidenced_at": {
+            "description": "Last evidenced at — When evidence last arrived - fresh evidence on a completed recommendation reopens it (see reopened_at).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "occurrences": {
+            "default": "1",
+            "description": "Occurrences — How many conversations evidence this recommendation.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "ratio": {
+            "default": "0",
+            "description": "Payoff — Effect divided by effort - the ranking key. Higher = do first.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(5,2) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "stakeholder": {
+            "description": "Stakeholder — Who can act on this recommendation - each value maps to a configured contact.",
+            "enum": [
+                "catalog",
+                "developers",
+                "product-owner",
+                "team",
+                "vendor"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "status": {
+            "default": "open",
+            "description": "Status — The workflow (3.8.290): open, in_progress, ready_for_review, completed, dismissed. Writing it runs the workflow like the back office does: who may set which status is checked against the token's user (assignee, supervisor, audience recipients), dismissing needs a `status_note`, the history gets a row, the people concerned are e-mailed and the webhook recommendation.status_changed fires. Before 3.8.290: done (now completed), sent and regressed (now open).",
+            "enum": [
+                "",
+                "completed",
+                "dismissed",
+                "in_progress",
+                "open",
+                "ready_for_review"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "title": {
+            "description": "Title — One actionable line naming the problem or opportunity.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "deadline",
+        "id",
+        "last_evidenced_at",
+        "occurrences",
+        "ratio",
+        "stakeholder",
+        "status",
+        "title"
+    ],
+    "title": "chat-recommendation list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-recommendation",
+        "primaryKey": "id"
+    }
+}

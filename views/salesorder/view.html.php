@@ -8,6 +8,19 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxViewSalesOrder extends KenedoView {
 
+	/**
+	 * The invoice and refund cards' forms show that they are working (configbox/adminOrders::initSalesOrderOnce).
+	 *
+	 * @return string[]
+	 */
+	function getJsInitCallsOnce() {
+		$calls = parent::getJsInitCallsOnce();
+		$calls[] = 'configbox/adminbuyertype::initOnce';
+		$calls[] = 'configbox/adminOrders::initSalesOrderOnce';
+		$calls[] = 'configbox/adminConfigurationCode::initLinesOnce';
+		return $calls;
+	}
+
 	public $usesAdminFrame = true;
 
 	public $component = 'com_configbox';
@@ -54,6 +67,29 @@ class ConfigboxViewSalesOrder extends KenedoView {
 
 	/** @var string Where Send again posts to */
 	public $urlResendMail = '';
+
+	/**
+	 * @var array|null The invoice card (part `invoice`, ConfigboxCommerceInvoice): mode, invoice (row or null), refusal
+	 * (why none can be issued now), format (label of the store's e-invoice format, ''), einvoiceProblem, urlIssue,
+	 * urlPdf, urlXml, urlHtml. Null for an order that waits for its payment.
+	 */
+	public $invoiceCard;
+
+	/**
+	 * @var array|null The refund card (part `refund`, ConfigboxOrderRefund): state, refusal (why no refund is offered,
+	 * '' when one is), paid, refundable (amounts), refunds, lines (refundable), currency, urlMark, urlRemove, urlUpload, urlRemoveCreditNote, urlCreditNote (append &refund_id=), today.
+	 * Null for an order that waits for its payment.
+	 */
+	public $refundCard;
+
+	/** @var object|null The refund part `refund_entry` shows (set by part `refund` for each refund) */
+	public $refundEntry;
+
+	/** @var string The VAT ID check panel (ConfigboxViewAdminvatidcheck), '' for an order without a VAT ID */
+	public $vatIdCheckHtml = '';
+
+	/** @var string "Bought as" / "Requested as" (ConfigboxViewAdminbuyertype) - part buyertype */
+	public $buyerTypeHtml = '';
 
 	/**
 	 * @var string How the order came about: checkout, quote, partner, agent, punchout, host, staff - see getOriginKey().
@@ -109,6 +145,31 @@ class ConfigboxViewSalesOrder extends KenedoView {
 	/** @var string A sales partner's order: the confirmation at the partner's prices to its customer, '' otherwise */
 	public $urlPdfCustomer = '';
 
+	/** @var object|null What the customer accepted with the order (ConfigboxLegalAcceptance::getForDocument()) - part 'legal' */
+	public $legalAcceptance = null;
+
+	/** @var object|null The customer's withdrawal from the contract (ConfigboxWithdrawal::getForOrder()) - part 'legal' */
+	public $withdrawal = null;
+
+	/** @var string[] What the withdrawal covers: "Title × 2 (€ 318.00)" per line not made to the customer's specification - part 'withdrawal' */
+	public $withdrawalItems = array();
+
+	/** @var array|null The withdrawal card's actions (part 'withdrawal'): canRecord (no withdrawal yet, a consumer's order -
+	 *                  "Record a withdrawal by hand"), canChange (not a restricted manager), refundState
+	 *                  (ConfigboxOrderRefund::getState()), canRefund (the refund form is on the page), today (Y-m-d),
+	 *                  channels (key => label), urlRecord, urlGoodsReceived. null: no card */
+	public $withdrawalCard = null;
+
+	/** @var object[] The versions of the texts accepted, key => {label, date, url} (ConfigboxLegalAcceptance::getAcceptedVersions()) - part 'legal' */
+	public $legalVersions = array();
+
+	/** @var bool A consumer's order (ConfigboxWithdrawal::isConsumerOrder()): the withdrawal policy and the model form
+	 *            were shown and attached - for a business customer they were not (part 'legal') */
+	public $legalIsConsumer = true;
+
+	/** @var string[] The titles of the order's lines made to the customer's specification */
+	public $madeToSpecTitles = array();
+
 	/**
 	 * @return ConfigboxModelSalesOrder
 	 */
@@ -142,6 +203,10 @@ class ConfigboxViewSalesOrder extends KenedoView {
 		if (!empty($this->record->id)) {
 			$this->prepareAmountsAndAgent();
 			$this->prepareDocument();
+			// The VAT ID check the order was taxed with (part vatidcheck)
+			$this->vatIdCheckHtml = KenedoView::getView('ConfigboxViewAdminvatidcheck')->setDocument('order', (int) $this->record->id)->getViewOutput('default');
+			// Who bought / asked: a private person or a company, frozen when it was made (part buyertype)
+			$this->buyerTypeHtml = KenedoView::getView('ConfigboxViewAdminbuyertype')->setDocument('order', (int) $this->record->id)->getViewOutput('default');
 		}
 
 		// The materials frozen with the order - the same section classic orders have, behind the same
@@ -177,6 +242,7 @@ class ConfigboxViewSalesOrder extends KenedoView {
 		);
 
 		$this->prepareMails($orderId);
+		$this->prepareInvoiceAndRefunds($orderId);
 
 		$this->earnings = Commerce2CommissionService::getEarnings('order', $orderId);
 		$partner = $this->orderRow->sales_partner_id ? ConfigboxCommerce2Partner::getPartner((int) $this->orderRow->sales_partner_id) : null;
@@ -242,6 +308,46 @@ class ConfigboxViewSalesOrder extends KenedoView {
 		$this->dateFacts = $this->getDateFacts($row);
 
 		$this->preparePayment($row);
+
+		// What the customer accepted, and a withdrawal (part 'legal')
+		$this->legalAcceptance = ConfigboxLegalAcceptance::getForDocument('order', $orderId);
+		// None where the host shop owns the checkout (Magento): its credit memo handles withdrawals there
+		$this->withdrawal = ConfigboxComplianceRules::isOwnCheckout() ? ConfigboxWithdrawal::getForOrder($orderId) : null;
+		$this->legalIsConsumer = ConfigboxWithdrawal::isConsumerOrder($row);
+		$this->legalVersions = array();
+		$textLabels = ConfigboxLegalTextVersions::getTextLabels();
+		foreach (ConfigboxLegalAcceptance::getAcceptedVersions($this->legalAcceptance) as $key => $version) {
+			$this->legalVersions[$key] = (object) array(
+				'label' => isset($textLabels[$key]) ? $textLabels[$key] : $key,
+				'date'  => KenedoTimeHelper::getFormatted($version->created_at, ''),
+				'url'   => ConfigboxLegalTextVersions::getBackOfficeUrl((int) $version->id),
+			);
+		}
+		if ($this->withdrawal) {
+			$db = KenedoPlatform::getDb();
+			$db->setPreparedQuery("SELECT `id`, `line_total_net` + `tax_amount` AS `gross` FROM `#__cbx_order_line` WHERE `order_id` = :id", array('id' => (int) $orderId));
+			$gross = array();
+			foreach ((array) $db->loadObjectList() as $lineRow) {
+				$gross[(int) $lineRow->id] = (float) $lineRow->gross;
+			}
+			foreach (ConfigboxWithdrawal::getLines($orderId) as $line) {
+				if (!$line->made_to_spec) {
+					$this->withdrawalItems[] = $line->title.' × '.(int) $line->quantity
+						.(isset($gross[(int) $line->id]) ? ' ('.ConfigboxCurrencyHelper::getFormattedIn($gross[(int) $line->id], (string) $row->currency).')' : '');
+				}
+			}
+		}
+		$this->prepareWithdrawalCard($orderId);
+
+		if ($this->legalAcceptance && (int) $this->legalAcceptance->made_to_spec_notice === 1) {
+			foreach (ConfigboxWithdrawal::getLines($orderId) as $line) {
+				if ($line->made_to_spec) {
+					$this->madeToSpecTitles[] = $line->title;
+				}
+			}
+			// Each product once, as the mail and the customer's order page name them
+			$this->madeToSpecTitles = array_values(array_unique($this->madeToSpecTitles));
+		}
 
 		if (!$this->isProvisional) {
 			$this->urlPdf = KLink::getRoute('index.php?option=com_configbox&controller=salesorders&task=downloadPdf&output_mode=view_only&id='.$orderId, false);
@@ -606,6 +712,101 @@ class ConfigboxViewSalesOrder extends KenedoView {
 	}
 
 	/**
+	 * The withdrawal card's actions (part 'withdrawal'): record a declaration by hand, mark the goods received back,
+	 * and "Mark as refunded" (the refund card's form). Called after prepareInvoiceAndRefunds(). No card where the host
+	 * shop owns the checkout (Magento): its credit memo handles withdrawals and refunds.
+	 *
+	 * @param int $orderId
+	 */
+	protected function prepareWithdrawalCard($orderId) {
+
+		if (!$this->orderRow || ConfigboxCommerce2Provisional::isProvisional($this->orderRow) || ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			return;
+		}
+		$consumer = ConfigboxWithdrawal::isConsumerOrder($this->orderRow);
+		if (!$this->withdrawal && (!$consumer || !ConfigboxWithdrawal::isEnabled())) {
+			return;
+		}
+
+		$base = 'index.php?option=com_configbox&controller=salesorders&id='.(int) $orderId.'&task=';
+		$refundState = $this->refundCard ? $this->refundCard['state'] : null;
+		$this->withdrawalCard = array(
+			'canRecord' => !$this->withdrawal,
+			'canChange' => (KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', NULL, 20) && !ConfigboxCommerce2ManagerScope::isRestricted()),
+			'refundState' => $refundState,
+			'canRefund' => ($refundState && $refundState->state !== 'full' && $this->refundCard['refusal'] === ''),
+			'refundRefusal' => $this->refundCard ? $this->refundCard['refusal'] : '',
+			'today' => KenedoTimeHelper::getFormattedOnly('NOW', 'Y-m-d'),
+			'channels' => array(
+				'email' => KText::_('WITHDRAWAL_CHANNEL_EMAIL', 'By e-mail'),
+				'post'  => KText::_('WITHDRAWAL_CHANNEL_POST', 'By post'),
+				'phone' => KText::_('WITHDRAWAL_CHANNEL_PHONE', 'By phone'),
+				'other' => KText::_('WITHDRAWAL_CHANNEL_OTHER', 'Another way'),
+			),
+			'urlRecord' => KLink::getRoute($base.'recordWithdrawal', false),
+			'urlGoodsReceived' => KLink::getRoute($base.'markWithdrawalGoodsReceived', false),
+		);
+	}
+
+	/**
+	 * The invoice card and the refund card (parts `invoice` and `refund`) - not for an order that waits for its payment.
+	 * No refund card where the host shop owns the checkout (Magento): the order mirrors the host's, whose credit memo
+	 * refunds or cancels it.
+	 *
+	 * @param int $orderId
+	 */
+	protected function prepareInvoiceAndRefunds($orderId) {
+
+		if (ConfigboxCommerce2Provisional::isProvisional($this->orderRow) || !ConfigboxUpdateHelper::tableExists('#__cbx_invoice')) {
+			return;
+		}
+
+		$base = 'index.php?option=com_configbox&controller=salesorders&id='.(int) $orderId.'&task=';
+		$invoice = ConfigboxCommerceInvoice::getForOrder($orderId);
+		$format = ConfigboxEInvoice::getActiveFormat();
+		$stored = ($invoice && !empty($invoice->einvoice_format)) ? ConfigboxEInvoice::getFormat((string) $invoice->einvoice_format) : null;
+
+		$this->invoiceCard = array(
+			'mode' => ConfigboxCommerceInvoice::getMode(),
+			'invoice' => $invoice,
+			'refusal' => $invoice ? '' : ConfigboxCommerceInvoice::getRefusal($this->orderRow),
+			'format' => $stored ? $stored->getLabel() : ($format ? $format->getLabel() : ''),
+			'formatShort' => $stored ? $stored->getShortLabel() : ($format ? $format->getShortLabel() : ''),
+			'formatEmbedded' => $stored ? $stored->isEmbedded() : ($format && $format->isEmbedded()),
+			'hasXml' => ($invoice && (!empty($invoice->einvoice_file) || ($format && !$format->isEmbedded()))),
+			'urlIssue' => KLink::getRoute($base.'issueInvoice', false),
+			// view_only: a file, not a screen - without it WordPress puts its admin page around the download
+			'urlPdf' => KLink::getRoute($base.'downloadInvoice&output_mode=view_only', false),
+			'urlXml' => KLink::getRoute($base.'downloadInvoiceXml&output_mode=view_only', false),
+			'urlHtml' => KLink::getRoute($base.'downloadInvoice&document_format=html&output_mode=view_only', false),
+		);
+
+		if (ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			return;
+		}
+
+		$lines = ConfigboxOrderRefund::getRefundableLines($orderId);
+
+		$this->refundCard = array(
+			'state' => ConfigboxOrderRefund::getState($orderId),
+			// Why "Mark as refunded" is not offered ('' when it is): not paid yet - cancel instead - or all paid back
+			'refusal' => ConfigboxOrderRefund::getRefusal($this->orderRow),
+			'paid' => ConfigboxOrderRefund::getPaidAmount($this->orderRow),
+			'refundable' => ConfigboxOrderRefund::getRefundableAmount($this->orderRow),
+			'refunds' => ConfigboxOrderRefund::getForOrder($orderId),
+			'lines' => $lines,
+			'titles' => array_column(array_map('get_object_vars', $lines), 'title', 'lineId'),
+			'currency' => (string) $this->orderRow->currency,
+			'today' => KenedoTimeHelper::getFormattedOnly('NOW', 'Y-m-d'),
+			'urlMark' => KLink::getRoute($base.'markRefunded', false),
+			'urlRemove' => KLink::getRoute($base.'removeRefund', false),
+			'urlUpload' => KLink::getRoute($base.'uploadCreditNote', false),
+			'urlRemoveCreditNote' => KLink::getRoute($base.'removeCreditNote', false),
+			'urlCreditNote' => KLink::getRoute($base.'downloadCreditNote', false),
+		);
+	}
+
+	/**
 	 * The Materials section, the one classic orders have (views/adminorder, template 'materials'). Shown, not
 	 * edited: its corrections, CSV downloads, production sheet and ERP hand-over work on classic orders.
 	 *
@@ -626,26 +827,37 @@ class ConfigboxViewSalesOrder extends KenedoView {
 
 	/**
 	 * A line's selections as the customer's pages show them - the one-line summary and "Selections", every
-	 * question with its answer by the product's pages, each answer's price, the configuration code at the end
+	 * question with its answer by the product's pages, each answer's price
 	 * (ConfigboxSelectionList::renderLineDetails(), view selectionlist, template line). Staff see the prices.
 	 *
 	 * @param int    $lineId
-	 * @param string $configurationCode
-	 * @return string HTML ('' for a line without selections and code)
+	 * @return string HTML ('' for a line without selections)
 	 */
-	public function getLineSelectionsHtml($lineId, $configurationCode = '') {
+	public function getLineSelectionsHtml($lineId) {
 		$items = isset($this->selectionsByLine[(int) $lineId]) ? $this->selectionsByLine[(int) $lineId] : array();
-		$code = (string) $configurationCode;
 		if (count($items) === 0) {
-			return ($code === '') ? '' : '<div class="small cb-order-line-code">'.KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code').': '.hsc($code).'</div>';
+			return '';
 		}
 		return ConfigboxSelectionList::renderLineDetails($items, array(
-			'configurationCode' => $code,
 			'showPrices' => true,
 			'doc' => $this->orderRow,
 			'listClass' => 'small text-body-secondary cb-order-line-selections',
 			'heading' => KText::_('BACKOFFICE_LINE_SELECTIONS', 'Selections'),
 		));
+	}
+
+	/**
+	 * The line's configuration code, or why there is none with "Generate the code again" (view configurationcodeline).
+	 *
+	 * @param int $lineId
+	 * @return string HTML ('' for a line whose product has no code)
+	 */
+	public function getLineCodeHtml($lineId) {
+		$lineRow = isset($this->lineRows[(int) $lineId]) ? $this->lineRows[(int) $lineId] : null;
+		if (!$lineRow || ((string) $lineRow->configuration_code === '' && (string) $lineRow->configuration_code_problem === '')) {
+			return '';
+		}
+		return ConfigboxViewConfigurationcodeline::render('order', $lineRow, ConfigboxPermissionHelper::canMakeConfigurationCodes());
 	}
 
 }

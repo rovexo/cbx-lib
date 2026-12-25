@@ -185,6 +185,21 @@ On save, the model runs three sub-phases over every property:
    key is absent it sets the value to `NULL`. Override to parse composite widgets, decode JSON, normalize
    numbers, etc. (`string.php` normalizes the localized decimal mark here.)
 
+   **Inputs that post nothing when empty** (checkboxes with none ticked, a multiple select with nothing chosen) need
+   a hidden **marker** in the template, and the property names it in **`getRequestMarkerName()`** (default `null`).
+   Before reading, the store task fills in every field the request did not carry from the stored record
+   (`KenedoController::seedRequestFromExistingRecord()`), so that an API client may send only what it changes; it
+   asks each property **`isInRequest()`** (its value or its marker was posted) and leaves those alone. Without the
+   marker, unticking every box saves nothing: the stored set comes back. `checkboxes`, `multiselect`,
+   `webhookevents`, `apitokenscopes`, `salesterritories` and `quotepricers` post one. A property whose inputs are
+   named otherwise (a nested array) overrides `isInRequest()`.
+
+   The stored value goes into the request through **`getStoredValueAsRequestValue($value)`** (default: as it is),
+   written the way the property's own input posts it - `number` and the numeric `string` types write a stored
+   `9.975` in the admin's notation (`9,975` for a German admin), or a German admin's save read it as 9975. A
+   property type of your own whose input posts another notation than the database holds overrides it. The setup
+   assistant's steps seed their requests the same way (`ConfigboxSetupAssistant::storeFields()`).
+
 2. **`prepareForStorage(&$data)`** (`:271`) — last-chance massaging *before* validation (default no-op).
    Return `true`. Use for coercions that should happen regardless of validation (`string.php` forces
    empty prices to `0` here).
@@ -221,11 +236,23 @@ Then storage runs:
 
 When the property appears in a listing (`positionList` set):
 
-- **`getCellContentInListingTable($record)`** (`:611`) — the `<td>` content. Default calls
-  `getOutputValueFromRecordData()` and, if `makeEditLink` is set, wraps it in the row's edit link.
+- **`getCellContentInListingTable($record)`** (`:611`) — the `<td>` content, HTML. Default calls
+  `getOutputValueFromRecordData()` and, if `makeEditLink` is set, wraps it in the row's edit link - it
+  prints the value as it is, so it suits only a value that is already HTML.
+  The types whose value is text call the protected **`getTextCellContent($record)`** instead, which
+  escapes the value with `hsc()` first: `string`, `join` (and `pseudojoin`), `phone`, `translatable`
+  (product, page, question and answer titles and the other translated texts), `dropdown` (and the types
+  built on it; a value with a `badges` entry stays a badge, which escapes its label itself), `radio`,
+  `datetime`, `calculation`, `multiselect`, `checkboxes`, `codelist` and `apitokenscopes`. A text-valued type of your
+  own should do the same, and so should a subclass of these whose `getOutputValueFromRecordData()`
+  returns HTML override the cell again. Since December 2026 - before, a customer's address line with
+  `<script>` in it ran in the back office's lists (story G12), and so did a title an employee with
+  fewer rights typed, for whichever superuser opened the list.
 - **`getOutputValueFromRecordData($record)`** (`:630`) — a human-readable rendering of the stored value
   (e.g. `boolean` returns "Yes"/"No", `string` formats prices). **This is the most common listing
-  override.** Return escaped HTML or plain text.
+  override.** For the types listed above return plain text (the cell escapes it); elsewhere return
+  escaped HTML. A **`listValue`** callback draws the cell itself (`string`, `join`, `datetime`,
+  `dropdown` and `number` honour it): it returns HTML and escapes every value in it (`hsc()`).
 - **`getHeaderCellContentInListingTable($ordering)`** (`:671`) — header cell (label + sort controls).
 - **Filtering/search:** `getWheres($filters)` (`:926`), `getFilterInput()` (`:1152`),
   `getPossibleFilterValues()` (`:1188`). The base `getWheres()` handles equality/`IN`; `string.php` adds
@@ -415,7 +442,9 @@ code. (Legacy aliases are auto-upgraded by `modernizeOldPropertySettings()`.)
 | `addSearchBox` | Add a search box for the column. |
 | `addDropdownFilter` | Add a dropdown filter (powered by `getPossibleFilterValues()`). |
 | `makeEditLink` | Wrap the list cell in the row's edit link. |
+| `listCheckboxes` | On the `id` property: `false` leaves out the list's row checkboxes and "select all" (a list without tasks on several records, such as a log). |
 | `appliesWhen` | Conditional applicability (§7). |
+| `apiAppliesWhen` | The condition the generated schemas, record stubs and TypeScript types state, where it differs from the form's `appliesWhen`. Only for a form condition that is chosen at run time from the store's saved settings: the artifacts are committed and must be the same on every site. |
 | `options` | Space-separated flags → `optionTags` map (e.g. `ALLOW_HTML`, `USE_TEXTAREA`). |
 | `storeExternally` + `foreignTable*` | Store in a side table (§6). |
 
@@ -447,6 +476,19 @@ the base `getDataFromRequest()` — only use them for trusted admin-only fields)
 | `platforms` | array of platform names the property APPLIES on (`joomla`, `wordpress`, `magento2`, `standalone`); absent = all. The property still exists everywhere — stored, readable, writable, one schema for every host. What this changes is presentation: elsewhere it is hidden in the form (`isVisible()` false, same as `invisible`) and can never be required (`isRequired()` false, so `platforms` overrides `required`). Emitted as `x-configbox-platforms` and stated in the field's description. |
 | `platformDefaults` | map of platform name → the value a NEW record starts with there, e.g. `array('magento2' => 0)`, overriding `default` on that host only. The column, its DB-level default and every existing row stay identical everywhere. Use it with `platforms` when a field is hidden on a host AND has to start at a different value there. Emitted as `x-configbox-platform-defaults`. |
 | `deprecated` | `true` marks the field deprecated in the schema (native keyword) and the record stub. |
+
+### Several choices of a fixed set - the `checkboxes` type
+
+> **Available from CBX 4.1.0.**
+
+`'type' => 'checkboxes'` draws one checkbox per entry of `choices` (key => label), with an optional line under each
+from `choiceNotes` (key => text), and stores the ticked keys comma-separated in a VARCHAR column (`orders,customers`;
+`''` for none). An unknown key is refused on storing. Lists show the labels; the schemas describe the value as a
+comma-separated string with its keys. A store changes the drawing with its own `properties/tmpl/checkboxes.php`
+(the form posts `<name>[]` and a marker `<name>_submitted` - keep it in your template, `getRequestMarkerName()` - so an
+empty set is stored), and the choices by copying the
+definition in `model_property_customization/` as below. First used by Settings › AI Backend Assistant › **What the
+assistant may also read** (`ai_admin_read_also`).
 
 ### Retired choices and hidden fields - showing them again
 

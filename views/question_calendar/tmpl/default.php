@@ -2,7 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 /**
  * The chosen date in a read-only field, a button that opens the calendar under it (jQuery UI's
- * datepicker in #input-<id>, questions.js), and the earliest date a rule of days allows.
+ * datepicker in #input-<id>, questions.js), and the earliest and latest date there are. Both hints are
+ * always there, hidden while there is no such limit: a calculated one can appear with any answer.
  *
  * @var $this ConfigboxViewQuestion_Calendar
  */
@@ -33,9 +34,8 @@ $this->labelFor = 'input-display-'.$questionId;
 
 	</div>
 
-	<?php if ($this->earliestDate) { ?>
-		<p class="cb-hint"><?php echo hsc(sprintf(KText::_('CALENDAR_EARLIEST_DATE', 'Earliest date: %s'), $this->earliestDate));?></p>
-	<?php } ?>
+	<p class="cb-hint cb-earliest-date"<?php echo ($this->earliestDate === '') ? ' hidden' : '';?>><?php echo sprintf(hsc(KText::_('CALENDAR_EARLIEST_DATE', 'Earliest date: %s')), '<span class="cb-limit-date">'.hsc($this->earliestDate).'</span>');?></p>
+	<p class="cb-hint cb-latest-date"<?php echo ($this->latestDate === '') ? ' hidden' : '';?>><?php echo sprintf(hsc(KText::_('CALENDAR_LATEST_DATE', 'Latest date: %s')), '<span class="cb-limit-date">'.hsc($this->latestDate).'</span>');?></p>
 
 	<?php echo $this->getViewOutput('validation_feedback');?>
 

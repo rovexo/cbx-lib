@@ -69,11 +69,11 @@ The wording of this screen, text by text: [Default texts](texts/partner-area.md)
 | `partner-paused` | The company is paused | "The sales partner account of your company is paused." and the note |
 | `partner-approved` | Approved | The area, below |
 
-![The application page: an introduction with the steps Apply, We get back to you, Start selling; then the form with Your account and Your company.](img/partner-request-1440.jpeg)
+![The application page: an introduction with the steps Apply, We get back to you, Start selling; then the form with Your account and Your company.](img/partner-request-1440.webp)
 
 *The application page · wide screen, 1440 px*
 
-![The application page on a phone.](img/partner-request-390.jpeg)
+![The application page on a phone.](img/partner-request-390.webp)
 
 *The application page · phone, 390 px wide*
 
@@ -81,7 +81,7 @@ The **application page** for guests (`commerce2partnerrequest`) has the introduc
 "Apply", "We get back to you", "Start selling", and the shop account in the same form. Flow:
 [Becoming a sales partner](flows.md#becoming-a-sales-partner).
 
-![The pending state: the introduction "Become a sales partner" with its three steps, and under it a box with the applicant's name, "We have your request and will get back to you…" and the company name they gave.](img/partner-pending-1440.jpeg)
+![The pending state: the introduction "Become a sales partner" with its three steps, and under it a box with the applicant's name, "We have your request and will get back to you…" and the company name they gave.](img/partner-pending-1440.webp)
 
 *The pending state · wide screen, 1440 px*
 
@@ -156,7 +156,7 @@ could not be found."
 | **Data** | `stats` (four counts), `quotes` (the latest five, `#__cbx_quote` rows) with `quoteUrls` and `quotePdfUrls`, `currencyTile`, `urlCurrencyCard`, and the frame's `earnings`, `rates`, `dealStatusLabels`, `dealStageTitles`; from the `overview` part of `preparePortal()`. See [Data](#data-overview-quotes-and-orders) |
 | **Texts** | `COMMERCE2_PARTNER_*` (tiles, Latest quotes), `COMMERCE2_STORE_*` (quote columns), `DEAL_*` (Your deal), `CURRENCY_TILE_*` |
 
-![The partner Overview: the title "Partner area", the company name and Configure a product on one line, the tab row, then the tiles Open quotes, Waiting for our prices, Orders, Customers, Preferred currency with See details, and a wide tile "Earned on your orders" with "10 % commission · 50 % of the overage"; then Latest quotes with Quote, Customer, Status, Your deal (badge Open, the stage, "Close by…"), Net total, You earn, Valid until, View and PDF.](img/partner-overview-1440.jpeg)
+![The partner Overview: the title "Partner area", the company name and Configure a product on one line, the tab row, then the tiles Open quotes, Waiting for our prices, Orders, Customers, Preferred currency with See details, and a wide tile "Earned on your orders" with "10 % commission · 50 % of the overage"; then Latest quotes with Quote, Customer, Status, Your deal (badge Open, the stage, "Close by…"), Net total, You earn, Valid until, View and PDF.](img/partner-overview-1440.webp)
 
 *The partner Overview · wide screen, 1440 px*
 
@@ -170,11 +170,11 @@ raises quotes, the customer orders; until then its earnings read € 0.00. A quo
 store sets by hand shows "Price requested", "follows" for the total and dashes for You earn and Valid
 until:
 
-![The Overview of a quotes-only partner: the tile "Waiting for our prices" highlighted, no orders, earnings € 0.00, and a quote with "Price requested", the total "follows" and dashes for You earn and Valid until.](img/partner-overview-quote-only-1440.jpeg)
+![The Overview of a quotes-only partner: the tile "Waiting for our prices" highlighted, no orders, earnings € 0.00, and a quote with "Price requested", the total "follows" and dashes for You earn and Valid until.](img/partner-overview-quote-only-1440.webp)
 
 *The Overview of a quotes-only partner · wide screen, 1440 px*
 
-![The partner Overview on a phone: the tab button, Configure a product, then the tiles two per row, the earnings tile full width, quotes as cards.](img/partner-overview-390.jpeg)
+![The partner Overview on a phone: the tab button, Configure a product, then the tiles two per row, the earnings tile full width, quotes as cards.](img/partner-overview-390.webp)
 
 *The partner Overview · phone, 390 px wide*
 
@@ -206,7 +206,7 @@ The Overview only leads elsewhere; nothing changes data here.
 | **Data** | `quotes` (the newest 25, or as many as `show` asks for, at most 1000: `#__cbx_quote` rows) with `quoteUrls`, `quotePdfUrls`; `paging` (`total`, `shown`, `urlMore`); `customers` (for the Customer filter); the frame's `filters`, `quoteStatusLabels`, `dealStatusLabels`, `dealStageTitles`; from the `quotes` part of `preparePortal()`, `loadQuotes()`, `filterSql()`, `dealFilterSql()`. See [Data](#data-overview-quotes-and-orders) |
 | **Texts** | `COMMERCE2_PARTNER_FILTER_*`, `COMMERCE2_PARTNER_*`, `COMMERCE2_STORE_*` (columns, statuses), `DEAL_*`, `COMMERCE2_FILTER_TOGGLE`, `COMMERCE2_FILTER_ACTIVE_COUNT`, `COMMERCE2_LIST_SHOWING`, `COMMERCE2_LIST_SHOW_MORE`, `COMMERCE2_LIST_LOADING` |
 
-![The partner Quotes tab: filters Search, Customer, Status, Your deal, Stage and Show; a long table with Quote, Customer, Status, Your deal, Net total, You earn, Valid until, View and PDF.](img/partner-quotes-1440.jpeg)
+![The partner Quotes tab: filters Search, Customer, Status, Your deal, Stage and Show; a long table with Quote, Customer, Status, Your deal, Net total, You earn, Valid until, View and PDF.](img/partner-quotes-1440.webp)
 
 *The partner Quotes tab · wide screen, 1440 px*
 
@@ -217,7 +217,7 @@ The Overview only leads elsewhere; nothing changes data here.
   status, **Your deal** (the badge, the stage, "Close by %s"), net total, **You earn**, valid until,
   View and PDF.
 
-![The partner Quotes tab on a phone: a Filter button that opens the five filters, then each quote as a card.](img/partner-quotes-390.jpeg)
+![The partner Quotes tab on a phone: a Filter button that opens the five filters, then each quote as a card.](img/partner-quotes-390.webp)
 
 *The partner Quotes tab · phone, 390 px wide*
 
@@ -251,7 +251,7 @@ time; search and filters look at all of them.
 | **Data** | `orders` (the newest 25, or as many as `show` asks for: `#__cbx_order` rows with `customer_name`), `paging`, `orderUrls`, `hostOrderRefs` and `hostCharges` (orders a host shop such as Magento placed), `customers` (for the filter), the frame's `filters` and `orderStatusLabels`; from the `orders` part of `preparePortal()`. See [Data](#data-overview-quotes-and-orders) |
 | **Texts** | `COMMERCE2_PARTNER_*` (columns, filters, "paid"), `COMMERCE2_STORE_*` (status, totals, number in the shop) |
 
-![The partner Orders tab: filters Search, Customer and Status; the table Order no., Customer, Status with "paid", Net total, You earn, Date and View.](img/partner-orders-1440.jpeg)
+![The partner Orders tab: filters Search, Customer and Status; the table Order no., Customer, Status with "paid", Net total, You earn, Date and View.](img/partner-orders-1440.webp)
 
 *The partner Orders tab · wide screen, 1440 px*
 
@@ -283,7 +283,7 @@ The Orders tab filters like the Quotes tab, with fewer filters, and also shows t
 | **Data** | `customers` and `listedCustomers` (`#__cbx_party` rows with four counts), `customerAddresses`, `customerFilters`, `customerCountries`, the form's `editCustomer`, `editAddress`, `customerFieldModes`, `customerAddress`, `showCustomerForm`, and the URL maps; from the `customers` part of `preparePortal()` and `customerMatchesFilters()`. See [Data](#data-customers) |
 | **Texts** | `COMMERCE2_PARTNER_*` (list, filters, form), `COMMERCE2_ADDRESS_*`, `CURRENCY_PREFERRED_*`, and the plain keys `Name`, `Email`, `Phone`, `Country`, `Save`, `Cancel`, `Edit` |
 
-![The Customers tab: "Your customers" with Add a customer; filters Search ("Name, e-mail or phone"), Customer type, Quotes and orders, Country and Show; the table Customer, Contact, Address, Quotes, Orders (counts are links) and Edit; under it the form "Add a customer".](img/partner-customers-1440.jpeg)
+![The Customers tab: "Your customers" with Add a customer; filters Search ("Name, e-mail or phone"), Customer type, Quotes and orders, Country and Show; the table Customer, Contact, Address, Quotes, Orders (counts are links) and Edit; under it the form "Add a customer".](img/partner-customers-1440.webp)
 
 *The Customers tab · wide screen, 1440 px*
 
@@ -296,7 +296,7 @@ The Orders tab filters like the Quotes tab, with fewer filters, and also shows t
   customer type, name, e-mail, phone, VAT ID, preferred currency, address. "Your customer gets no
   login and no e-mail from us. The details are used on the quotes and orders you raise for them."
 
-![The Add a customer dialog over the dimmed page: Customer type, Name, Email, Phone, VAT ID, Preferred currency, Address lines, ZIP Code, City, Country, Save and Cancel.](img/partner-customer-dialog-1440.jpeg)
+![The Add a customer dialog over the dimmed page: Customer type, Name, Email, Phone, VAT ID, Preferred currency, Address lines, ZIP Code, City, Country, Save and Cancel.](img/partner-customer-dialog-1440.webp)
 
 *The Add a customer dialog over the dimmed page · wide screen, 1440 px*
 
@@ -333,7 +333,7 @@ the dialog closes, the tab is replaced, and the focus lands on the same customer
 | **Data** | `partner`, `sections`, `fieldsBySection`, `values`, `factValues` (the company's details), `changeRequest`, `changeValues`, `changeFieldsBySection`, `changeSections`, `rates`, `conditions`, `territoriesEnabled`, `territories`, `storeName`, the colleagues (`colleagues`, `roles`, `role`, `isSupervisor`, `openInvitations`, `employeeVisibility`, `editColleague`), `ownTimeZone`, `currencyState`; from the `company` part of `preparePortal()` and `prepareColleagues()`. See [Data](#data-company) |
 | **Texts** | `COMMERCE2_PARTNER_*` (facts, conditions, territories), `COMPANY_CHANGE_*` (the dialog and its status), `PARTNER_TEAM_*` and `COMMERCE2_COMPANY_*` (colleagues), `INVITATION_FIELD_*`, `TIMEZONE_CARD_*`, `CURRENCY_CARD_*`, `CURRENCY_PREFERRED_*` |
 
-![The partner Company tab: "The company" (name, website, e-mail, phone, VAT ID, address, contact person) with Edit company details; "Your conditions" (Commission, Share of the overage, Pricing, Ordering, Your customers); "Your sales territories"; "Accounts in this company" (name and e-mail, role badge, last sign-in, quotes and orders, Change role, Suspend, Remove); "Invite a colleague"; "Your time zone"; "Your company's currency".](img/partner-company-1440.jpeg)
+![The partner Company tab: "The company" (name, website, e-mail, phone, VAT ID, address, contact person) with Edit company details; "Your conditions" (Commission, Share of the overage, Pricing, Ordering, Your customers); "Your sales territories"; "Accounts in this company" (name and e-mail, role badge, last sign-in, quotes and orders, Change role, Suspend, Remove); "Invite a colleague"; "Your time zone"; "Your company's currency".](img/partner-company-1440.webp)
 
 *The partner Company tab · wide screen, 1440 px*
 
@@ -353,11 +353,11 @@ the dialog closes, the tab is replaced, and the focus lands on the same customer
 **Roles**: Employee and Supervisor. With **Employees see** *own documents* an employee sees only the
 quotes and orders they raised, and a note says so; supervisors see all of the company's.
 
-![The Edit company details dialog for a partner: Your company (name, website, e-mail, phone, VAT ID, registration number), Address, Who we talk to, Cancel and Send the request.](img/partner-company-edit-1440.jpeg)
+![The Edit company details dialog for a partner: Your company (name, website, e-mail, phone, VAT ID, registration number), Address, Who we talk to, Cancel and Send the request.](img/partner-company-edit-1440.webp)
 
 *The Edit company details dialog for a partner · wide screen, 1440 px*
 
-![The partner Company tab on a phone: blocks stacked; each colleague as a card.](img/partner-company-390.jpeg)
+![The partner Company tab on a phone: blocks stacked; each colleague as a card.](img/partner-company-390.webp)
 
 *The partner Company tab · phone, 390 px wide*
 
@@ -404,7 +404,7 @@ the role form on it.
 | **Data** | The activity view's own: `rows` and `total` (`ConfigboxAgentLogHelper::findForUser()`, rows of `#__configbox_agent_log`), `offset`, `filters`, `entriesHtml`, `showMenuHtml`, `agentsMenuHtml`, `connectionChoices`, `outcomeChoices`, `dayFrom`, `dayTo`, `isFiltered`, `ledToText`; from its `prepareTemplateVars()`. See [Data](#data-agent-activity-ai-agents-and-account) |
 | **Texts** | `AGENTLOG_*` |
 
-![The partner Agent activity tab with a full list: filters (dates, Show, Notable only, How it ended, Agents), "50 of 115 entries", entries grouped by day with time, a notable mark, what happened ("The customer asked to use AI agents", "Set the prices for the customer on quote …", "Not done - …" in red) and Details.](img/partner-activity-1440.jpeg)
+![The partner Agent activity tab with a full list: filters (dates, Show, Notable only, How it ended, Agents), "50 of 115 entries", entries grouped by day with time, a notable mark, what happened ("The customer asked to use AI agents", "Set the prices for the customer on quote …", "Not done - …" in red) and Details.](img/partner-activity-1440.webp)
 
 *The partner Agent activity tab with a full list · wide screen, 1440 px*
 
@@ -448,7 +448,7 @@ fetched shows "The entries could not be loaded. Please try again."; filters that
 | **Data** | The agent view's own: `state`, `reason`, `connections` (`ConfigboxAgentAccess::getConnections()`), `limitsRefusal`, `mcpUrl`, `apiKeys` (`ConfigboxCustomerApiKeys::getKeysFor()`), `webhooks` (`ConfigboxCustomerWebhooks::getFor()`, each with `log`), `isPartner`, `mayOrder` and the `url…` targets; `systems.php` reads `ConfigboxMachineAccess` itself. See [Data](#data-agent-activity-ai-agents-and-account) |
 | **Texts** | `AGENT_*` (page, guide, request, limits), `API_KEY_*`, `CWH_*` (webhooks), `MACHINE_ACCESS_*` (systems), `OAUTH_ORDER_*` |
 
-![The partner AI agents tab with connected agents: the notice "Your account can use AI agents", the four jump cards, "Your connected agents" with Connect another agent and What they did; per agent its name, permission badge, connected and last used dates, "Give this agent a name", See what it did, Turn off, What it may do (four levels as cards), and "What it may order by itself" (limits) with Save limits.](img/partner-ai-agents-1440.jpeg)
+![The partner AI agents tab with connected agents: the notice "Your account can use AI agents", the four jump cards, "Your connected agents" with Connect another agent and What they did; per agent its name, permission badge, connected and last used dates, "Give this agent a name", See what it did, Turn off, What it may do (four levels as cards), and "What it may order by itself" (limits) with Save limits.](img/partner-ai-agents-1440.webp)
 
 *The partner AI agents tab with connected agents · wide screen, 1440 px*
 
@@ -492,7 +492,7 @@ messages is in the customer area's [AI agents](customer-area.md#ai-agents); they
 | **Data** | The security view's own: `factors` (`ConfigboxAccountSecurity::getFactors()`) split into `apps`, `passkeys`, `backupCodes`, `otherFactors`; `supportsSecondFactor`, `supportsPasskeys`, `policy`, `promptMode`, `showPrompt`, `setupRequested`, `urlContinue`, `formToken`. See [Data](#data-agent-activity-ai-agents-and-account) |
 | **Texts** | `ACCOUNT_SECURITY_*`, `LOGIN_PASSKEY_*` |
 
-![The partner Account tab: Password only, Authenticator app, Backup codes, Passkeys and Password, and at the end "Signed in as" with Log out, as in the customer area.](img/partner-account-1440.jpeg)
+![The partner Account tab: Password only, Authenticator app, Backup codes, Passkeys and Password, and at the end "Signed in as" with Log out, as in the customer area.](img/partner-account-1440.webp)
 
 *The partner Account tab · wide screen, 1440 px*
 

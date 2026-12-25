@@ -61,18 +61,24 @@ class ConfigboxModelConfig extends KenedoModel {
 		//      46-48    Time zones                  620-640   Shipping                1220-1320  AI Backend Assistant
 		//      50-70    Currencies, Taxes, Sal.     645-675   Invoicing              Connections and tracking
 		//      75-100   Countries and regions       680-715   Classic checkout        1340-1350  Connectors
-		//   Configurator and catalog              Customers and sales partners          1355-1395  Structured Data and GA
+		//   Configurator and catalog              Customers and sales partners          1355-1395  Structured Data
+		//                                                                           1396-1399  Conversion tracking
 		//     105-290   Configurator                720-724   Direct customers        1400-1425  IP Geolocation
 		//     295-410   Custom Fields               735-830   Sales partners         Licence and maintenance
 		//     415-430   Reviews                     832-838   Customer Groups         1440-1455  Licence key
-		//     435-450   Materials lists             840-842   Invitations             1460-1485  Maintenance
-		//   Quotes and prices                       845-850   Approvals               1490-1590  Analysis and Debugging
+		//     431-434   Generated images            840-842   Invitations             1460-1485  Maintenance
+		//     435-450   Materials lists             845-850   Approvals               1490-1590  Analysis and Debugging
+		//   Quotes and prices
+		//                                                                          Data protection
+		//                                                                           1426-1439  Data protection
 		//     455-545   Quotes                      855-857   Customer sign-in
+		//     546-555   EU consumer sales (OSS)
+		//     556-559   VAT ID check
 		//     565-567   Quote and order pages       860-865   Sign-in security
 		//
 		// FREE FOR ADDITIONS: Quotes 495-540 (quote pricing and price changes - outside the nested
 		// "When a quote waits for prices" block at 477-494), Sales partners 796-804 (between the two
-		// nested blocks); for a new group of its own 546-564 (Customer Groups' old range). Sections,
+		// nested blocks); for a new group of its own 546-555 and 560-564 (Customer Groups' old range; 556-559 is the VAT ID check's). Sections,
 		// gated blocks and feature-off notes: addScreenLayout(), which also owns a few positions inside
 		// these ranges (listed there). Reordered into sections 2026-12-13; a new field takes a free number
 		// inside its group's range, a new group a range of its own.
@@ -335,6 +341,20 @@ class ConfigboxModelConfig extends KenedoModel {
 			'invisible' => !ConfigboxCommerce2Settings::isEnabled(),
 		);
 
+		// Where payment providers send their messages (webhooks) to, where the site's own address cannot be reached
+		// from the internet. @see ConfigboxPaymentUrls::publicWebhookUrl()
+		$propDefs[ConfigboxPaymentUrls::PUBLIC_ADDRESS_SETTING] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => ConfigboxPaymentUrls::PUBLIC_ADDRESS_SETTING,
+			'label' => KText::_('PAYMENT_PUBLIC_ADDRESS_LABEL', 'Public address for payment messages'),
+			'tooltip' => KText::_('PAYMENT_PUBLIC_ADDRESS_TOOLTIP', 'Payment providers tell your shop about a payment by sending a message to your website - Stripe, Mollie and PayPal call it a webhook. Leave this empty and they use the address of your website. Fill it in only when your website cannot be reached from the internet under its own address, for example on a test server behind a firewall or a forwarding service. Enter the address that leads to your website, such as https://pay.example.com or https://example.com/shop. It replaces only the start of the address that payment providers send messages to. Customers still come back to your website at its own address after paying.'),
+			'apiTitle' => 'Public address for payment messages',
+			'apiDescription' => 'The scheme, host and optional base path that replace the site\'s own in the webhook address ConfigBox hands to payment providers (and shows for registering at them), for a site that the providers cannot reach under its own address. An absolute http(s) URL without query or fragment, stored without a trailing slash, e.g. `https://pay.example.com` or `https://example.com/shop`. Empty (default): the site\'s own address. Return and cancel addresses are not changed.',
+			'type' => 'string',
+			'default' => '',
+			'positionForm' => 612,
+		);
+
 		$propDefs['payment_methods_end'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'payment_methods_end',
@@ -431,11 +451,23 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm' => 566,
 		);
 
+		$propDefs['show_configuration_code'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
+			'name' => 'show_configuration_code',
+			'label' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE_LABEL', 'Show the configuration code to customers'),
+			'tooltip' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE_TOOLTIP', 'Each item gets its configuration code under its name in the cart, on quote and order pages, on quote, order and invoice PDFs and in e-mails. How the code is made is set on each product. Your staff see it either way.'),
+			'type' => 'boolean',
+			'default' => 0,
+			'positionForm' => 567,
+			'apiTitle' => 'Show configuration codes to customers',
+			'apiDescription' => 'Whether the cart, quote and order pages, quote, order and invoice PDFs and the order overview in e-mails show each line\'s configuration code (`1`) or not (`0`). The product\'s `configuration_code_generator` says how the code is made; lines of products without one have none either way.',
+		);
+
 		$propDefs['selections_end'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone', 'magento2'),
 			'name' => 'selections_end',
 			'type' => 'groupend',
-			'positionForm' => 567,
+			'positionForm' => 568,
 		);
 
 		$propDefs['countries_start'] = array(
@@ -581,7 +613,7 @@ class ConfigboxModelConfig extends KenedoModel {
 			$propDefs['quote_pricers_mode'] = $commerceSetting + array(
 				'name' => 'quote_pricers_mode',
 				'label' => KText::_('QUOTE_PRICERS_MODE_LABEL', 'Who prices requested quotes'),
-				'tooltip' => KText::_('QUOTE_PRICERS_MODE_HINT', 'Who gets the e-mail about a quote that waits for prices, with a button to its pricing page. Everybody with the permission "Price quotes" can price it there or in the back office; regional sales managers only their own sales partners\' quotes.'),
+				'tooltip' => KText::_('QUOTE_PRICERS_MODE_HINT', 'Who gets the e-mail about a quote that waits for prices, with a button to its pricing page. Everybody with the permission “Price quotes” can price it there or in the back office; regional sales managers only their own sales partners’ quotes.'),
 				'apiTitle' => 'Who prices requested quotes',
 				'apiDescription' => 'Who is told about a quote that waits for prices (manual pricing): `manager` = the regional sales manager of the quote\'s sales partner when they may price quotes, else (and for quotes without a sales partner) the accounts in `quote_pricers`; `accounts` = always the accounts in `quote_pricers`. Kept in the Commerce settings store, not in the settings table.',
 				'type' => 'dropdown',
@@ -1329,6 +1361,57 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm' => 856,
 		);
 
+		// The lock per account after wrong passwords (ConfigboxSignInLockout) - system variables, no columns.
+		// Beside the limit per address (system variable rate_limit_signin, ConfigboxRateLimitHelper).
+		$lockoutSetting = array(
+			'platforms' => array('joomla', 'wordpress', 'magento2'),
+			'loadValue' => array('ConfigboxSignInLockout', 'loadSetting'),
+			'storeValue' => array('ConfigboxSignInLockout', 'storeSetting'),
+			'type' => 'number',
+			'numberType' => 'integer',
+			'style' => 'max-width: 8rem;',
+			'required' => 1,
+		);
+
+		$propDefs['signin_lockout_attempts'] = $lockoutSetting + array(
+			'name' => 'signin_lockout_attempts',
+			'label' => KText::_('SIGNIN_LOCKOUT_ATTEMPTS_LABEL', 'Lock an account after'),
+			'tooltip' => KText::_('SIGNIN_LOCKOUT_ATTEMPTS_HINT', 'How many wrong passwords lock an account for a while. While it is locked, the right password is refused too; resetting the password ends the lock, and staff can lift it on the customer record. An e-mail address without an account is treated the same way, so nobody learns whether an account exists. 0 switches the lock off. Separate from the limit of sign-in attempts per internet address.'),
+			'apiTitle' => 'Wrong passwords that lock an account',
+			'apiDescription' => 'How many wrong passwords within signin_lockout_window_minutes lock an account (or an e-mail address without one) for signin_lockout_minutes; the right password is refused while locked, a password reset ends the lock. 0 switches the lock off. 0 to 1000, default 10. Counted per account, beside the per-address rate limit rate_limit_signin. Stored as the system variable signin_lockout_attempts.',
+			'unit' => KText::_('SIGNIN_LOCKOUT_UNIT_PASSWORDS', 'wrong passwords'),
+			'min' => 0,
+			'max' => 1000,
+			'default' => ConfigboxSignInLockout::DEFAULT_ATTEMPTS,
+			'positionForm' => 856.2,
+		);
+
+		$propDefs['signin_lockout_window_minutes'] = $lockoutSetting + array(
+			'name' => 'signin_lockout_window_minutes',
+			'label' => KText::_('SIGNIN_LOCKOUT_WINDOW_LABEL', 'Within'),
+			'tooltip' => KText::_('SIGNIN_LOCKOUT_WINDOW_HINT', 'The wrong passwords lock the account when they come within this time. A right password starts the count over.'),
+			'apiTitle' => 'Minutes in which wrong passwords are counted',
+			'apiDescription' => 'The wrong passwords counted toward signin_lockout_attempts must come within this many minutes; an older one starts the count over, and a right password resets it. 1 to 1440, default 15. Stored as the system variable signin_lockout_window_minutes.',
+			'unit' => KText::_('SIGNIN_LOCKOUT_UNIT_MINUTES', 'minutes'),
+			'min' => 1,
+			'max' => 1440,
+			'default' => ConfigboxSignInLockout::DEFAULT_WINDOW_MINUTES,
+			'positionForm' => 856.4,
+		);
+
+		$propDefs['signin_lockout_minutes'] = $lockoutSetting + array(
+			'name' => 'signin_lockout_minutes',
+			'label' => KText::_('SIGNIN_LOCKOUT_MINUTES_LABEL', 'Keep it locked for'),
+			'tooltip' => KText::_('SIGNIN_LOCKOUT_MINUTES_HINT', 'How long a locked account cannot sign in with its password. Signing in with a passkey still works.'),
+			'apiTitle' => 'Minutes an account stays locked',
+			'apiDescription' => 'How long an account locked after wrong passwords refuses every password, the right one included. Passkey sign-in is not affected. 1 to 1440, default 15. Stored as the system variable signin_lockout_minutes.',
+			'unit' => KText::_('SIGNIN_LOCKOUT_UNIT_MINUTES', 'minutes'),
+			'min' => 1,
+			'max' => 1440,
+			'default' => ConfigboxSignInLockout::DEFAULT_LOCK_MINUTES,
+			'positionForm' => 856.6,
+		);
+
 		$propDefs['login_page_end'] = array(
 			'platforms' => array('joomla', 'wordpress', 'magento2'),
 			'name' => 'login_page_end',
@@ -1421,16 +1504,6 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>685,
 		);
 
-		$propDefs['newsletter_preset'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name'=>'newsletter_preset',
-			'label'=>KText::_('Preselect newsletter opt-in'),
-			'type'=>'boolean',
-			'default'=>0,
-			'tooltip'=>KText::_('Choose yes to preselect the newsletter opt-in on any forms in the system.'),
-			'positionForm'=>690,
-		);
-
 		$propDefs['alternate_shipping_preset'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name'=>'alternate_shipping_preset',
@@ -1476,6 +1549,132 @@ class ConfigboxModelConfig extends KenedoModel {
 			'name'=>'checkout_group_end',
 			'type'=>'groupend',
 			'positionForm'=>595,
+		);
+
+		// The legal checkout layer (ConfigboxLegalAcceptance, ConfigboxWithdrawal): its OWN group in a free position range
+		// (760-789) - a Kenedo position sits inside whichever groupstart..groupend range it falls in.
+		$propDefs['legal_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'legal_start',
+			'type' => 'groupstart',
+			'title' => KText::_('LEGAL_SETTINGS_GROUP', 'Legal texts and right of withdrawal'),
+			'notes' => KText::_('LEGAL_SETTINGS_GROUP_NOTE', 'The texts themselves are in Store information: terms and conditions, privacy notice, withdrawal policy, model withdrawal form and delivery information. They are your own; ConfigBox shows them and records what each customer accepted.'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 616,
+		);
+
+		$propDefs['legal_acceptance_required'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'legal_acceptance_required',
+			'label' => KText::_('LEGAL_ACCEPTANCE_REQUIRED_LABEL', 'Customers accept the terms at the checkout'),
+			'tooltip' => KText::_('LEGAL_ACCEPTANCE_REQUIRED_TOOLTIP', 'Yes: the checkout shows a checkbox for the terms, the privacy notice and the withdrawal policy, which the customer has to tick to place the order. Each order keeps when it was accepted and which version of the texts.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 616.5,
+			'apiTitle' => 'Acceptance of the terms at the checkout',
+			'apiDescription' => 'Whether the Commerce checkout asks the customer to tick a box accepting the terms, the privacy notice and the withdrawal policy - checked again on the server when the order is placed. Every order records the acceptance either way, with the versions of the texts accepted.',
+		);
+
+		$propDefs['withdrawal_enabled'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'withdrawal_enabled',
+			'label' => KText::_('WITHDRAWAL_ENABLED_LABEL', 'Withdrawal button in the customer area'),
+			// The day the EU's button duty applies comes from the country rules (helpers/data/compliance_rules.php)
+			'tooltip' => trim(KText::_('WITHDRAWAL_ENABLED_TOOLTIP_PLAIN', 'Yes: a consumer can withdraw from an order with a button on the order page while the withdrawal period lasts.')
+				.((($euSince = ConfigboxComplianceRules::getRuleSince('EU', 'withdrawal')) !== '') ? ' '.sprintf(KText::_('WITHDRAWAL_ENABLED_EU_SINCE', 'Required in the EU since %s.'), ConfigboxComplianceRules::formatDay($euSince)) : '')),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 617,
+			'apiTitle' => 'Withdrawal button',
+			'apiDescription' => 'Whether the customer area offers consumers a "Withdraw from contract" button on their Commerce orders during the withdrawal period (EU Directive 2023/2673).',
+		);
+
+		$propDefs['withdrawal_period_days'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'withdrawal_period_days', 'dataType' => 'smallint unsigned', 'numberType' => 'integer',
+			'label' => KText::_('WITHDRAWAL_PERIOD_DAYS_LABEL', 'Withdrawal period'),
+			// The least period comes from the country rules of the store's country - none where they have no figure
+			'tooltip' => trim(KText::_('WITHDRAWAL_PERIOD_DAYS_TOOLTIP_PLAIN', 'How many days a consumer can withdraw.').' '.ConfigboxComplianceRules::getWithdrawalPeriodHelp()),
+			'type' => 'number',
+			'unit' => KText::_('days'),
+			'default' => 14,
+			'positionForm' => 617.5,
+			'apiTitle' => 'Withdrawal period',
+			'apiDescription' => 'The withdrawal period in days (14 by default).',
+		);
+
+		$propDefs['withdrawal_period_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'withdrawal_period_start',
+			'label' => KText::_('WITHDRAWAL_PERIOD_START_LABEL', 'The period starts'),
+			// When the law of the store's country starts it for goods (helpers/data/compliance_rules.php), and what CBX counts from
+			'tooltip' => ConfigboxComplianceRules::getWithdrawalStartHelp(),
+			'type' => 'dropdown',
+			// The stored values stay: 'delivery' is the start for goods (the day the customer receives them; CBX counts from
+			// the day the order is marked as shipped, and before that the customer can withdraw all the same).
+			'choices' => array(
+				'delivery' => KText::_('WITHDRAWAL_PERIOD_START_RECEIPT', 'When the customer receives the goods'),
+				'order' => KText::_('WITHDRAWAL_PERIOD_START_PLACED', 'When the order is placed (services, digital content)'),
+			),
+			'default' => 'delivery',
+			'positionForm' => 618,
+			'apiTitle' => 'Start of the withdrawal period',
+			'apiDescription' => '`delivery` (for goods - the law starts the period when the customer receives them): counted from the day the order was marked as shipped plus `withdrawal_delivery_days` (before it the period has not started); `order` (for services and digital content): from the day it was placed.',
+		);
+
+		// The store cannot know the day the customer receives the goods: its own estimate of the way there, added to the
+		// day the order was marked as shipped (ConfigboxWithdrawal::getDeliveryDays(), event onConfigboxWithdrawalDeliveryDays)
+		$propDefs['withdrawal_delivery_days'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'withdrawal_delivery_days', 'dataType' => 'smallint unsigned', 'numberType' => 'integer',
+			'label' => KText::_('WITHDRAWAL_DELIVERY_DAYS_LABEL', 'Days for delivery'),
+			'tooltip' => ConfigboxComplianceRules::getWithdrawalDeliveryDaysHelp(),
+			'type' => 'number',
+			'unit' => KText::_('days'),
+			'min' => 0,
+			'max' => 365,
+			'default' => 7,
+			'required' => 1,
+			'appliesWhen' => array('withdrawal_period_start' => 'delivery'),
+			'positionForm' => 618.2,
+			'apiTitle' => 'Days for delivery',
+			'apiDescription' => 'For goods (`withdrawal_period_start` = `delivery`): the days added to the day an order was marked as shipped before the withdrawal period starts - the store\'s estimate of the way to the customer, 0 to 365 (7 by default). The law starts the period when the customer actually receives the goods and sets no number of days for delivery; choose enough for the slowest delivery. The event `onConfigboxWithdrawalDeliveryDays` can decide it per order.',
+		);
+
+		$propDefs['made_to_spec_default'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'made_to_spec_default',
+			'label' => KText::_('MADE_TO_SPEC_DEFAULT_LABEL', 'Products are made to the customer\'s specification'),
+			'tooltip' => KText::_('MADE_TO_SPEC_DEFAULT_TOOLTIP', 'The default for products that do not say otherwise. Goods made to the customer\'s specification or clearly personalised have no right of withdrawal: the checkout says so, and the withdrawal leaves them out. Choose yes only if that really holds for your products.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 618.5,
+			'apiTitle' => 'Made to specification by default',
+			'apiDescription' => 'Whether a product counts as made to the customer\'s specification (no right of withdrawal, Art. 16(c) Directive 2011/83/EU) unless the product says otherwise (`made_to_spec` on the product).',
+		);
+
+		$propDefs['checkout_delivery_costs'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'checkout_delivery_costs',
+			'label' => KText::_('CHECKOUT_DELIVERY_COSTS_LABEL', 'Delivery costs in the checkout'),
+			'tooltip' => KText::_('CHECKOUT_DELIVERY_COSTS_HINT', 'Orders of the checkout carry no delivery costs of their own. Say whether your prices include delivery, or that delivery costs come on top – then write them in the delivery information (Store information), which the checkout links to.'),
+			'type' => 'dropdown',
+			'choices' => array(
+				'included' => KText::_('CHECKOUT_DELIVERY_COSTS_INCLUDED', 'Delivery is included in the prices'),
+				'extra' => KText::_('CHECKOUT_DELIVERY_COSTS_EXTRA', 'Delivery costs come on top'),
+			),
+			'default' => 'included',
+			'positionForm' => 619,
+			'apiTitle' => 'Delivery costs in the checkout',
+			'apiDescription' => '`included`: the checkout says delivery is included in the total; `extra`: it says delivery costs come on top and links to the delivery information.',
+		);
+
+		$propDefs['legal_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'legal_end',
+			'type' => 'groupend',
+			'positionForm' => 619.5,
 		);
 
 		// What only the checkout from before Commerce reads. Kept apart so that a store on Commerce
@@ -1573,11 +1772,109 @@ class ConfigboxModelConfig extends KenedoModel {
 			'apiDescription' => 'Days between the invoice date and the due date printed on an invoice of an order that is not paid yet. `0` prints no due date: the invoice asks for payment on receipt.',
 		);
 
+		// Commerce invoices and e-invoicing (package E), stored in #__configbox_config_invoicing (storeExternally).
+		// @see ConfigboxCommerceInvoice, ConfigboxEInvoice, docs/admin-guide/orders/issue-invoices.md
+		$invoicingExternal = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_invoicing',
+			'foreignTableAlias' => 'config_invoicing',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['commerce_invoice_mode'] = array_merge($invoicingExternal, array(
+			'name'=>'commerce_invoice_mode',
+			'label'=>KText::_('SETTINGS_COMMERCE_INVOICE_MODE', 'Invoices for orders'),
+			'tooltip'=>KText::_('SETTINGS_COMMERCE_INVOICE_MODE_HINT', 'When an order of the checkout gets its invoice. When paid: the invoice is made as soon as the order is paid. By hand: you issue it with the button on the order. Off: the store makes no invoices, for example because your accounting software does.'),
+			'type'=>'dropdown',
+			'choices'=>array(
+				'paid' => KText::_('SETTINGS_COMMERCE_INVOICE_MODE_PAID', 'When the order is paid'),
+				'manual' => KText::_('SETTINGS_COMMERCE_INVOICE_MODE_MANUAL', 'By hand on the order'),
+				'off' => KText::_('SETTINGS_COMMERCE_INVOICE_MODE_OFF', 'Off'),
+			),
+			'default'=>'paid',
+			'positionForm'=>673,
+			'apiTitle'=>'Invoices for Commerce orders',
+			'apiDescription'=>'When a Commerce order gets its invoice: `paid` as soon as it is paid, `manual` only when the store issues it on the order, `off` never. Commerce invoices share the number series (prefix, start), the payment term and "send invoice via email" with the classic invoices.',
+		));
+
 		$propDefs['invoiceend'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name'=>'invoiceend',
 			'type'=>'groupend',
 			'positionForm'=>675,
+		);
+
+		// E-invoicing (ConfigboxEInvoice): a group of its own after Invoicing
+		$propDefs['einvoicing_start'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'einvoicing_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('SETTINGS_EINVOICING_GROUP', 'E-invoicing'),
+			'toggle'=>true,
+			'defaultState'=>'closed',
+			'positionForm'=>676,
+		);
+
+		$propDefs['einvoice_format'] = array_merge($invoicingExternal, array(
+			'name'=>'einvoice_format',
+			'label'=>KText::_('SETTINGS_EINVOICE_FORMAT', 'E-invoice format'),
+			'tooltip'=>KText::_('SETTINGS_EINVOICE_FORMAT_HINT', 'ZUGFeRD works for everyone: a normal PDF that accounting software can also read. Choose XRechnung for German public-sector buyers, Peppol for buyers who receive invoices through the Peppol network. The store makes the file; sending it through Peppol is up to you.'),
+			'type'=>'dropdown',
+			'choices'=>ConfigboxEInvoice::getFormatChoices(),
+			'default'=>'',
+			'positionForm'=>676.2,
+			'apiTitle'=>'E-invoice format',
+			'apiDescription'=>'The structured invoice made with every invoice (EN 16931): `` none (PDF only), `facturx` (ZUGFeRD / Factur-X EN 16931, the XML inside the PDF/A-3), `xrechnung` (XRechnung 3.0, CII XML), `peppol` (Peppol BIS Billing 3.0, UBL XML), or the key of a format from the customization folder (einvoice_formats/<key>/).',
+		));
+
+		$propDefs['einvoice_customer_download'] = array_merge($invoicingExternal, array(
+			'name'=>'einvoice_customer_download',
+			'label'=>KText::_('SETTINGS_EINVOICE_CUSTOMER_DOWNLOAD', 'Offer the XML download to customers'),
+			'tooltip'=>KText::_('SETTINGS_EINVOICE_CUSTOMER_DOWNLOAD_HINT', 'Adds E-invoice (XML) next to the invoice PDF on the customer\'s order page.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>676.4,
+			'apiTitle'=>'Offer the e-invoice XML to customers',
+			'apiDescription'=>'Whether the customer\'s order page offers the e-invoice XML next to the invoice PDF (`1`) or only the PDF (`0`).',
+		));
+
+		$propDefs['peppol_participant_id'] = array_merge($invoicingExternal, array(
+			'name'=>'peppol_participant_id',
+			'label'=>KText::_('SETTINGS_PEPPOL_PARTICIPANT_ID', 'Your Peppol participant ID'),
+			'tooltip'=>KText::_('SETTINGS_PEPPOL_PARTICIPANT_ID_HINT', 'Only needed for Peppol, for example 9930:DE123456789 or 0088:4012345000009. The store makes the XML; sending it through an access point is up to you.'),
+			'type'=>'string',
+			'default'=>'',
+			'positionForm'=>676.6,
+			'apiTitle'=>'Peppol participant ID',
+			'apiDescription'=>'The store\'s Peppol endpoint as `<scheme>:<identifier>` (e.g. `9930:DE123456789`), written as the seller\'s EndpointID of Peppol BIS invoices. Without it the seller\'s endpoint is its e-mail address of Store information (scheme EM).',
+		));
+
+		// What an e-invoice needs from Store information and is not there (the seller's VAT ID, its register number).
+		// Its two columns only: these definitions are read while migrating too, before updates add columns the store
+		// record's model names (ConfigboxComplianceRules::getStoreCountryIso() says more).
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `shopuid`, `shopcomreg` FROM `#__configbox_shopdata` WHERE `id` = :id", array('id' => (int) ConfigboxStoreHelper::getStoreId()));
+		$store = $db->loadObject();
+		if ($store && (trim((string) $store->shopuid) === '' || trim((string) $store->shopcomreg) === '')) {
+			$propDefs['einvoice_store_warning'] = array(
+				'platforms' => array('joomla', 'wordpress', 'standalone'),
+				'name' => 'einvoice_store_warning',
+				'type' => 'note',
+				'hideAdminLabel' => true,
+				'noteText' => hsc(KText::_('SETTINGS_EINVOICE_STORE_MISSING', 'Your VAT ID and company register number are missing in Store Information. E-invoices need them.')),
+				'noteStyle' => 'warning',
+				'noteLinkUrl' => KLink::getRoute('index.php?option=com_configbox&controller=adminshopdata', false),
+				'noteLinkText' => KText::_('SETTINGS_EINVOICE_STORE_MISSING_LINK', 'Add them'),
+				'positionForm' => 676.8,
+			);
+		}
+
+		$propDefs['einvoicing_end'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name'=>'einvoicing_end',
+			'type'=>'groupend',
+			'positionForm'=>677,
 		);
 
 		$propDefs['reviews_start'] = array(
@@ -1607,7 +1904,10 @@ class ConfigboxModelConfig extends KenedoModel {
 			'tooltip'=>KText::_('The system sends a notification to this email address when a new review was created.'),
 			'default'=>'',
 			'type'=>'string',
-			'required'=>1,
+			// Not required: a new store has it empty, and every save of the settings record (the setup assistant's
+			// steps store through it) was refused for a reviews field nobody had asked for. Empty means the store's
+			// sales address (ConfigboxModelReviews::notifyOnReview()).
+			'required'=>0,
 			'positionForm'=>425,
 		);
 
@@ -1701,6 +2001,7 @@ class ConfigboxModelConfig extends KenedoModel {
 
 
 		$propDefs['defaultprodimage'] = array (
+			'readNullable' => true,
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name'=>'defaultprodimage',
 			'label'=>KText::_('Default Product Image'),
@@ -1738,6 +2039,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['weightunits'] = array(
+			'readNullable' => true,
 			'name'=>'weightunits',
 			'label'=>KText::_('Weight Unit'),
 			'apiDescription'=>'The unit every weight in the store is given in, e.g. kg or lb - product and answer weights, and the weights shipping rates are matched against.',
@@ -1829,6 +2131,72 @@ class ConfigboxModelConfig extends KenedoModel {
 			'name'=>'configurator_prices_end',
 			'type'=>'groupend',
 			'positionForm'=>159.9,
+		);
+
+		// Links to a configuration (ConfigboxConfigurationLinks), a small group of its own at the end of Configurator
+		$propDefs['configuration_links_start'] = array(
+			'name' => 'configuration_links_start',
+			'type' => 'groupstart',
+			'title' => KText::_('CONFIGURATION_LINKS_GROUP', 'Links to a configuration'),
+			'toggle' => false,
+			'defaultState' => 'opened',
+			'positionForm' => 286,
+		);
+
+		$propDefs['configuration_link_in_url'] = array(
+			'name' => 'configuration_link_in_url', 'dataType' => 'varchar(1)',
+			'label' => KText::_('CONFIGURATION_LINK_IN_URL_LABEL', 'Selections in the address bar'),
+			'helpText' => KText::_('CONFIGURATION_LINK_IN_URL_HELP', 'The address in the browser follows the selections, so customers can bookmark or send it.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 286.1,
+			'apiTitle' => 'Selections in the address bar',
+			'apiDescription' => 'Whether the configurator page keeps the current selections in the browser\'s address, after the #, so that the address opens the same configuration.',
+		);
+
+		$propDefs['configuration_link_button'] = array(
+			'name' => 'configuration_link_button', 'dataType' => 'varchar(1)',
+			'label' => KText::_('CONFIGURATION_LINK_BUTTON_LABEL', '“Copy link” button'),
+			'helpText' => KText::_('CONFIGURATION_LINK_BUTTON_HELP', 'Copies a long link that holds the selections itself. It never expires.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 286.2,
+			'apiTitle' => 'Copy link button',
+			'apiDescription' => 'Whether the configurator shows the button "Copy link", which copies a link that holds all selections and never expires.',
+		);
+
+		$propDefs['configuration_short_links'] = array(
+			'name' => 'configuration_short_links', 'dataType' => 'varchar(1)',
+			'label' => KText::_('CONFIGURATION_SHORT_LINKS_LABEL', '“Create short link” button'),
+			'helpText' => KText::_('CONFIGURATION_SHORT_LINKS_HELP', 'Makes a short address for messages and printouts. It works for a limited time. Links that exist already keep working when you switch this off.'),
+			'type' => 'boolean',
+			'default' => 1,
+			'positionForm' => 286.3,
+			'apiTitle' => 'Short link button',
+			'apiDescription' => 'Whether customers and API clients can make short links to a configuration. Existing ones keep working until they expire.',
+		);
+
+		$propDefs['configuration_short_link_days'] = array(
+			'name' => 'configuration_short_link_days',
+			'label' => KText::_('CONFIGURATION_SHORT_LINK_DAYS_LABEL', 'Short links and uploaded files are kept for'),
+			'helpText' => KText::_('CONFIGURATION_SHORT_LINK_DAYS_HELP', 'After that a short link opens the product without the selections, and a long link opens without the uploaded file. Links that exist already keep their date.'),
+			'type' => 'number',
+			'numberType' => 'integer',
+			'min' => 1,
+			'max' => 3650,
+			'unit' => KText::_('COMMERCE2_UNIT_DAYS', 'days'),
+			'style' => 'max-width: 8rem;',
+			'default' => 28,
+			'required' => 1,
+			'positionForm' => 286.4,
+			'apiTitle' => 'Short link validity in days',
+			'apiDescription' => 'How many days a new short link to a configuration works, 1 to 3650 (28 until it is set). Uploaded files that only a link names are kept for the same time. Existing links keep their date.',
+		);
+
+		$propDefs['configuration_links_end'] = array(
+			'name' => 'configuration_links_end',
+			'type' => 'groupend',
+			'positionForm' => 287,
 		);
 
 		$propDefs['configuration_end'] = array(
@@ -1950,6 +2318,7 @@ class ConfigboxModelConfig extends KenedoModel {
 
 
 		$propDefs['pm_show_delivery_options'] = array(
+			'readNullable' => true,
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'pm_show_delivery_options',
 			'label' => KText::_('Show delivery option'),
@@ -1960,6 +2329,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['pm_show_payment_options'] = array(
+			'readNullable' => true,
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'pm_show_payment_options',
 			'label' => KText::_('Show payment option'),
@@ -2142,6 +2512,25 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 
+		// Who makes the image of products with the visualization type "Generated image" - every platform has these
+		$propDefs['visualization_start'] = array(
+			'name' => 'visualization_start',
+			'type' => 'groupstart',
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'title' => KText::_('VISUALIZATION_SETTINGS_GROUP', 'Generated product images'),
+			'notes' => hsc(KText::_('VISUALIZATION_SETTINGS_NOTE', 'For products whose visualization is a generated image: a program gets the customer\'s selections and sends back the matching image or 3D model. These settings are for all products; a product can have its own.')),
+			'positionForm' => 431,
+		);
+
+		$propDefs += ConfigboxVisualizationRendererRegistry::getPropertyDefinitions(432, 0.01, false);
+
+		$propDefs['visualization_end'] = array(
+			'name' => 'visualization_end',
+			'type' => 'groupend',
+			'positionForm' => 434,
+		);
+
 		$propDefs['geolocation_start'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'geolocation_start',
@@ -2163,40 +2552,110 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>1405,
 		);
 
+		// The order matters: the settings property reads the service chosen before it.
 		$propDefs['geolocation_type'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name'=>'geolocation_type',
-			'label'=>KText::_('Geolocation Service Type'),
+			'name'=>'geolocation_type', 'dataType' => 'varchar(32)',
+			'label'=>KText::_('SETTINGS_GEOLOCATION_SERVICE', 'Geolocation service'),
 			'type'=>'dropdown',
-			'choices'=> array('maxmind_geoip2_db'=>KText::_('Local'), 'maxmind_geoip2_web'=>KText::_('Webservice')),
-			'default'=>0,
-			'tooltip'=>KText::_('Local - use local file. WebService - use MaxMind Web Service.'),
+			'choices'=> ConfigboxGeolocationProviderRegistry::getChoices(),
+			'searchable' => (count(ConfigboxGeolocationProviderRegistry::getChoices()) > 10),
+			// A store adds its own (geolocation_providers/<key>.php): not a closed set in the committed schemas
+			'choicesAreSiteData' => true,
+			'default'=>ConfigboxGeolocation::DEFAULT_PROVIDER,
+			'tooltip'=>KText::_('SETTINGS_GEOLOCATION_SERVICE_HINT', 'Who says where a visitor is. The database file and Cloudflare tell nobody about your visitors; the web services get each visitor\'s IP address.'),
 			'positionForm'=>1410,
+			'apiTitle' => 'Geolocation service',
+			'apiDescription' => 'Which service locates a visitor by IP address: `maxmind_geoip2_db` (database file on the server), `maxmind_geoip2_web`, `ipinfo`, `ip2location`, `cloudflare` (the headers Cloudflare adds) or the key of a provider this store added in its customization folder. Its settings are written as fields `gsetting_<service>_<setting>`.',
+		);
+
+		$propDefs['maxmind_database'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'maxmind_database',
+			'label' => KText::_('SETTINGS_MAXMIND_DATABASE', 'Database file'),
+			'type' => 'geolocationdatabase',
+			'positionForm'=>1410.5,
+		);
+
+		// The chosen service's settings as real form rows; `geolocation_settings` is the blob's one writer. Each
+		// service's rows sit in a group of their own (addScreenLayout()), so hiding them empties none.
+		$position = 1411;
+		foreach (ConfigboxGeolocationProviderRegistry::getProviders() as $providerKey => $provider) {
+			$offset = 0.01;
+			foreach ($provider->getConfigFields() as $field) {
+				$showWhen = array();
+				foreach (isset($field['showWhen']) ? (array) $field['showWhen'] : array() as $name => $values) {
+					$showWhen['gsetting_'.$providerKey.'_'.$name] = (array) $values;
+				}
+				$propDefs['gsetting_'.$providerKey.'_'.$field['name']] = array(
+					'platforms' => array('joomla', 'wordpress', 'standalone'),
+					'name' => 'gsetting_'.$providerKey.'_'.$field['name'],
+					'type' => 'providersetting',
+					'settingsRegistry' => 'geolocation',
+					'label' => $field['label'] ?? '',
+					'hideAdminLabel' => (($field['label'] ?? '') === '') ? 1 : 0,
+					'required' => !empty($field['required']) ? 1 : 0,
+					'tooltip' => $field['tooltip'] ?? null,
+					'settingType' => $field['type'],
+					'settingName' => $field['name'],
+					'providerKey' => $providerKey,
+					'choices' => $field['choices'] ?? array(),
+					'default' => $field['default'] ?? '',
+					'helpText' => $field['helpText'] ?? '',
+					'appliesWhen' => $showWhen,
+					'positionForm' => $position + $offset,
+				);
+				$offset += 0.001;
+			}
+			$position += 0.1;
+		}
+
+		$propDefs['geolocation_settings'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'geolocation_settings', 'nullable' => true, 'dataType' => 'mediumtext',
+			'label' => KText::_('SETTINGS_GEOLOCATION_SETTINGS', 'Settings of the geolocation service'),
+			'type' => 'geolocationsettings',
+			'settingsRegistry' => 'geolocation',
+			'positionForm' => 1415,
+			// Holds the services' keys. Accepted on writes, never returned by any API read.
+			'apiSensitive' => true,
+			'apiTitle' => 'Geolocation service settings',
+			'apiDescription' => 'The settings of the geolocation services. Write-only: post them as `gsetting_<service>_<setting>` instead of this.',
 		);
 
 		$propDefs['maxmind_user_id'] = array(
+			'readNullable' => true,
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'maxmind_user_id',
-			'label' => KText::_('MaxMind User ID'),
-			'tooltip' => KText::_('TOOLTIP_CONFIGURATION_MAXMIND_USER_ID'),
+			'label' => KText::_('SETTINGS_MAXMIND_ACCOUNT_ID', 'MaxMind account ID'),
+			'tooltip' => KText::_('SETTINGS_MAXMIND_ACCOUNT_ID_HINT', 'The number at the top of Account Information in your MaxMind account. For the web service and for Download from MaxMind; uploading a file needs none.'),
 			'type' => 'string',
 			'required' => 0,
-			'positionForm'=>1415,
+			'positionForm'=>1417,
+			'apiTitle' => 'MaxMind account ID',
+			'apiDescription' => 'The MaxMind account ID (formerly user ID), used with the licence key by the MaxMind web service and the database download.',
 		);
 
 		$propDefs['maxmind_license_key'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'maxmind_license_key',
 			'label' => KText::_('SETTINGS_MAXMIND_LICENCE_KEY', 'MaxMind licence key'),
-			'tooltip' => KText::_('TOOLTIP_CONFIGURATION_MAXMIND_LICENSE_KEY'),
-			// Not 'encrypted' (yet): the column is varchar(64) and a ciphertext is longer. The readers
-			// (helpers/location.php) already decrypt, so widening the column is all it takes.
+			'tooltip' => KText::_('SETTINGS_MAXMIND_LICENCE_KEY_HINT', 'Make one in your MaxMind account under Manage License Keys. MaxMind shows it only once.'),
 			'type' => 'secret',
+			'encrypted' => true,
 			'required' => 0,
 			'apiSensitive' => true,
 			'apiTitle' => 'MaxMind licence key',
-			'apiDescription' => 'The key the store downloads the MaxMind GeoLite2 database with. Accepted on writes, never returned; empty on an update keeps the stored one.',
-			'positionForm'=>1420,
+			'apiDescription' => 'The licence key of the MaxMind account, for the MaxMind web service and the database download. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one.',
+			'positionForm'=>1418,
+		);
+
+		$propDefs['geolocation_test'] = array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'geolocation_test',
+			'label' => KText::_('SETTINGS_GEOLOCATION_TEST', 'Try it'),
+			'type' => 'geolocationtest',
+			'positionForm'=>1421,
 		);
 
 		$propDefs['geolocation_end'] = array(
@@ -2217,6 +2676,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['product_key'] = array(
+			'readNullable' => true,
 			'name'=>'product_key',
 			'label'=>KText::_('SETTINGS_GROUP_LICENCE_KEY', 'Licence key'),
 			'apiTitle'=>'Licence key',
@@ -2228,6 +2688,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['license_manager_satellites'] = array(
+			'readNullable' => true,
 			'name'=>'license_manager_satellites',
 			'label'=>KText::_('License Manager Satellites'),
 			'apiDescription'=>'Part of the licence check. Leave as shipped.',
@@ -2255,6 +2716,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_1'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_1',
 			'label'=>KText::sprintf('Label for product custom field %s',1),
 			'apiDescription'=>'The name of the product custom field 1 (`product_custom_1`) in the product form. Empty keeps the field under its generic name.',
@@ -2264,6 +2726,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_2'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_2',
 			'label'=>KText::sprintf('Label for product custom field %s',2),
 			'apiDescription'=>'The name of the product custom field 2 (`product_custom_2`) in the product form. Empty keeps the field under its generic name.',
@@ -2273,6 +2736,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_3'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_3',
 			'label'=>KText::sprintf('Label for product custom field %s',3),
 			'apiDescription'=>'The name of the product custom field 3 (`product_custom_3`) in the product form. Empty keeps the field under its generic name.',
@@ -2282,6 +2746,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_4'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_4',
 			'label'=>KText::sprintf('Label for product custom field %s',4),
 			'apiDescription'=>'The name of the product custom field 4 (`product_custom_4`) in the product form. Empty keeps the field under its generic name.',
@@ -2291,6 +2756,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_5'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_5',
 			'label'=>KText::sprintf('Label for product custom field %s',5),
 			'apiDescription'=>'The name of the product custom field 5 (`product_custom_5`) in the product form. Empty keeps the field under its generic name.',
@@ -2300,6 +2766,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_product_custom_6'] = array(
+			'readNullable' => true,
 			'name'=>'label_product_custom_6',
 			'label'=>KText::sprintf('Label for product custom field %s',6),
 			'apiDescription'=>'The name of the product custom field 6 (`product_custom_6`) in the product form. Empty keeps the field under its generic name.',
@@ -2309,6 +2776,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_1'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_1',
 			'label'=>KText::sprintf('Label for question custom field %s',1),
 			'apiDescription'=>'The name of the question custom field 1 (`question_custom_1`) in the question form. Empty keeps the field under its generic name.',
@@ -2318,6 +2786,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_2'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_2',
 			'label'=>KText::sprintf('Label for question custom field %s',2),
 			'apiDescription'=>'The name of the question custom field 2 (`question_custom_2`) in the question form. Empty keeps the field under its generic name.',
@@ -2327,6 +2796,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_3'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_3',
 			'label'=>KText::sprintf('Label for question custom field %s',3),
 			'apiDescription'=>'The name of the question custom field 3 (`question_custom_3`) in the question form. Empty keeps the field under its generic name.',
@@ -2336,6 +2806,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_4'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_4',
 			'label'=>KText::sprintf('Label for question custom field %s',4),
 			'apiDescription'=>'The name of the question custom field 4 (`question_custom_4`) in the question form. Empty keeps the field under its generic name.',
@@ -2345,6 +2816,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_translatable_1'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_translatable_1',
 			'label'=>KText::sprintf('Label for question custom field %s', 5),
 			'apiDescription'=>'The name of the translatable question custom field 1 (`question_custom_translatable_1`) in the question form. Empty keeps the field under its generic name.',
@@ -2354,6 +2826,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_question_custom_translatable_2'] = array(
+			'readNullable' => true,
 			'name'=>'label_question_custom_translatable_2',
 			'label'=>KText::sprintf('Label for question custom field %s', 6),
 			'apiDescription'=>'The name of the translatable question custom field 2 (`question_custom_translatable_2`) in the question form. Empty keeps the field under its generic name.',
@@ -2363,6 +2836,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_assignment_custom_1'] = array(
+			'readNullable' => true,
 			'name'=>'label_assignment_custom_1',
 			'label'=>KText::sprintf('Label for Answer Custom Field %s',1),
 			'apiDescription'=>'The name of the answer custom field 1 (`assignment_custom_1`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
@@ -2372,6 +2846,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_assignment_custom_2'] = array(
+			'readNullable' => true,
 			'name'=>'label_assignment_custom_2',
 			'label'=>KText::sprintf('Label for Answer Custom Field %s',2),
 			'apiDescription'=>'The name of the answer custom field 2 (`assignment_custom_2`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
@@ -2381,6 +2856,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_assignment_custom_3'] = array(
+			'readNullable' => true,
 			'name'=>'label_assignment_custom_3',
 			'label'=>KText::sprintf('Label for Answer Custom Field %s',3),
 			'apiDescription'=>'The name of the answer custom field 3 (`assignment_custom_3`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
@@ -2390,6 +2866,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_assignment_custom_4'] = array(
+			'readNullable' => true,
 			'name'=>'label_assignment_custom_4',
 			'label'=>KText::sprintf('Label for Answer Custom Field %s',4),
 			'apiDescription'=>'The name of the answer custom field 4 (`assignment_custom_4`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.',
@@ -2400,6 +2877,7 @@ class ConfigboxModelConfig extends KenedoModel {
 
 
 		$propDefs['label_option_custom_1'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_1',
 			'label'=>KText::sprintf('Label for global answer custom field %s',1),
 			'apiDescription'=>'The name of the global answer custom field 1 (`option_custom_1`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2409,6 +2887,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_option_custom_2'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_2',
 			'label'=>KText::sprintf('Label for global answer custom field %s',2),
 			'apiDescription'=>'The name of the global answer custom field 2 (`option_custom_2`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2418,6 +2897,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_option_custom_3'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_3',
 			'label'=>KText::sprintf('Label for global answer custom field %s',3),
 			'apiDescription'=>'The name of the global answer custom field 3 (`option_custom_3`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2427,6 +2907,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_option_custom_4'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_4',
 			'label'=>KText::sprintf('Label for global answer custom field %s',4),
 			'apiDescription'=>'The name of the global answer custom field 4 (`option_custom_4`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2436,6 +2917,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_option_custom_5'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_5',
 			'label'=>KText::sprintf('Label for global answer custom field %s',5),
 			'apiDescription'=>'The name of the global answer custom field 5 (`option_custom_5`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2445,6 +2927,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['label_option_custom_6'] = array(
+			'readNullable' => true,
 			'name'=>'label_option_custom_6',
 			'label'=>KText::sprintf('Label for global answer custom field %s',6),
 			'apiDescription'=>'The name of the global answer custom field 6 (`option_custom_6`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.',
@@ -2470,6 +2953,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['usertime'] = array(
+			'readNullable' => true,
 			'name' => 'usertime',
 			'label' => KText::_('User Lifetime'),
 			'type' => 'string',
@@ -2481,6 +2965,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['unorderedtime'] = array(
+			'readNullable' => true,
 			'name' => 'unorderedtime',
 			'label' => KText::_('Unordered Orders Lifetime'),
 			'type' => 'string',
@@ -2492,6 +2977,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['intervals'] = array(
+			'readNullable' => true,
 			'name' => 'intervals',
 			'label' => KText::_('Maintenance Intervals'),
 			'type' => 'string',
@@ -2503,6 +2989,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['labelexpiry'] = array(
+			'readNullable' => true,
 			'name' => 'labelexpiry',
 			'label' => KText::_('Old Alias Lifetime'),
 			'type' => 'string',
@@ -2563,18 +3050,6 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm' => 445,
 			'apiTitle' => 'Materials push status',
 			'apiDescription' => 'The order status at which the frozen materials list is pushed to every part source that can take orders; 0 for manual pushes only.',
-		);
-
-		// Not only materials, but where the code comes from: a product's code pattern (Materials tab).
-		$propDefs['show_configuration_code'] = array(
-			'name' => 'show_configuration_code',
-			'label' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE', 'Print the configuration code on quotes, orders and invoices'),
-			'tooltip' => KText::_('SETTINGS_SHOW_CONFIGURATION_CODE_HINT', 'Each item gets its configuration code under its name - on quote, order and invoice PDFs and in the order overview of e-mails. The code is built from the product\'s code pattern (product, Materials tab) when the order or quote is made; products without a pattern show none.'),
-			'type' => 'boolean',
-			'default' => 0,
-			'positionForm' => 447,
-			'apiTitle' => 'Show configuration codes on documents',
-			'apiDescription' => 'Whether quote, order and invoice PDFs and the order overview in e-mails print each line\'s configuration code - the product\'s configuration code pattern filled from the selections and frozen with the line (`1`) - or not (`0`). Lines of products without a pattern have no code either way.',
 		);
 
 		$propDefs['materials_end'] = array(
@@ -2654,75 +3129,6 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>1365,
 		);
 
-		$propDefs['use_ga_ecommerce'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name'=>'use_ga_ecommerce',
-			'label'=>KText::_('LABEL_USE_GA_ECOMMERCE'),
-			'tooltip'=>KText::_('TOOLTIP_USE_GA_ECOMMERCE'),
-			'type'=>'boolean',
-			'default'=>0,
-			'positionForm'=>1370,
-		);
-
-		$propDefs['ga_property_id'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name'=>'ga_property_id',
-			'label'=>KText::_('LABEL_GA_PROPERTY_ID'),
-			'tooltip'=>KText::_('TOOLTIP_GA_PROPERTY_ID'),
-			'type'=>'string',
-			'required'=>1,
-			'appliesWhen'=>array(
-				'use_ga_ecommerce'=>'1',
-			),
-			'positionForm'=>1375,
-		);
-
-		$propDefs['ga_behavior_offline_psps'] = array(
-			'platforms' => array('joomla', 'wordpress', 'standalone'),
-			'name'=>'ga_behavior_offline_psps',
-			'label'=>KText::_('LABEL_GA_BEHAVIOR_OFFLINE_PSPS'),
-			'tooltip'=>KText::_('TOOLTIP_GA_BEHAVIOR_OFFLINE_PSPS'),
-			'type'=>'dropdown',
-			'choices'=>array(
-				'conversion_when_ordered' => KText::_('CHOICE_TRACK_WHEN_ORDERED'),
-				'conversion_when_paid' => KText::_('CHOICE_TRACK_WHEN_PAID'),
-			),
-			'default'=>'conversion_when_paid',
-			'appliesWhen'=>array(
-				'use_ga_ecommerce'=>'1',
-			),
-			'positionForm'=>1380,
-		);
-
-		if (ConfigboxAddonHelper::hasAddon('ga_enhanced_ecommerce') == true) {
-			$propDefs['use_ga_enhanced_ecommerce'] = array(
-				'platforms' => array('joomla', 'wordpress', 'standalone'),
-				'name'=>'use_ga_enhanced_ecommerce',
-				'label'=>KText::_('LABEL_USE_GA_ENHANCED_ECOMMERCE'),
-				'tooltip'=>KText::_('TOOLTIP_USE_GA_ENHANCED_ECOMMERCE'),
-				'type'=>'boolean',
-				'default'=>'0',
-				'appliesWhen'=>array(
-					'use_ga_ecommerce'=>'1',
-				),
-				'positionForm'=>1385,
-			);
-		}
-		else {
-			$propDefs['use_ga_enhanced_ecommerce'] = array(
-				'platforms' => array('joomla', 'wordpress', 'standalone'),
-				'name'=>'use_ga_enhanced_ecommerce',
-				'label'=>KText::_('LABEL_USE_GA_ENHANCED_ECOMMERCE'),
-				'tooltip'=>KText::_('TOOLTIP_USE_GA_ENHANCED_ECOMMERCE'),
-				'type'=>'note',
-				'default'=>'0',
-				'appliesWhen'=>array(
-					'use_ga_ecommerce'=>'1',
-				),
-				'positionForm'=>1390,
-			);
-		}
-
 		$propDefs['structureddata_end'] = array(
 			'platforms' => array('joomla', 'wordpress', 'standalone'),
 			'name' => 'structureddata_end',
@@ -2731,6 +3137,366 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 
+
+		// ---------------------------------------------------------------------------------------
+		// CONVERSION TRACKING (1396-1399, section `connections`). Stored in #__configbox_config_tracking
+		// (storeExternally). @see ConfigboxTracking
+		// ---------------------------------------------------------------------------------------
+
+		$trackingExternal = array(
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_tracking',
+			'foreignTableAlias' => 'config_tracking',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['tracking_start'] = array(
+			'name'=>'tracking_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('TRACKING_SETTINGS_GROUP', 'Conversion tracking'),
+			'notes'=>hsc(KText::_('TRACKING_SETTINGS_NOTES', 'What visitors do in your store - from looking at a product to paying - as signals for Google Tag Manager, Google Analytics 4 and your advertising accounts.')),
+			'showNotes'=>true,
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1396,
+		);
+
+		$propDefs['tracking_enabled'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_enabled',
+			'label'=>KText::_('TRACKING_ENABLED_LABEL', 'Track conversions'),
+			'tooltip'=>KText::_('TRACKING_ENABLED_TOOLTIP', 'Sends a signal for every step a visitor takes in your store. Which of your tags react to them is decided in Google Tag Manager.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'positionForm'=>1396.1,
+			'apiTitle'=>'Conversion tracking',
+			'apiDescription'=>'Whether the storefront pushes events into the dataLayer and records them.',
+		));
+
+		$propDefs['tracking_gtm_container_id'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_gtm_container_id',
+			'label'=>KText::_('TRACKING_GTM_CONTAINER_ID_LABEL', 'Tag Manager container ID'),
+			'tooltip'=>KText::_('TRACKING_GTM_CONTAINER_ID_TOOLTIP', 'Starts with GTM-. You find it at the top of your container in Google Tag Manager.'),
+			'type'=>'string',
+			'default'=>'',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1396.2,
+			'apiTitle'=>'GTM container ID',
+			'apiDescription'=>'Google Tag Manager web container, `GTM-...`.',
+		));
+
+		$propDefs['tracking_gtm_load'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_gtm_load',
+			'label'=>KText::_('TRACKING_GTM_LOADER_LABEL', 'Who loads Tag Manager'),
+			'tooltip'=>KText::_('TRACKING_GTM_LOADER_TOOLTIP', 'Choose your website if an extension, your theme or your agency has added Tag Manager. The store then loads nothing and uses what is there. Loaded twice, every action counts twice.'),
+			'type'=>'radio',
+			'choices'=>array(
+				'0' => KText::_('TRACKING_GTM_LOADER_WEBSITE', 'My website does already'),
+				'1' => KText::_('TRACKING_GTM_LOADER_STORE', 'The store, on its pages'),
+			),
+			'default'=>'0',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1396.3,
+			'apiTitle'=>'Load GTM',
+			'apiDescription'=>'`1`: ConfigBox adds the Tag Manager base code itself. `0`: the website has it already and nothing is loaded.',
+		));
+
+		$propDefs['tracking_data_layer'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_data_layer',
+			'label'=>KText::_('TRACKING_DATA_LAYER_LABEL', 'Name of the data layer'),
+			'tooltip'=>KText::_('TRACKING_DATA_LAYER_TOOLTIP', 'Leave it at dataLayer, unless the Tag Manager code on your website uses another name.'),
+			'type'=>'string',
+			'default'=>'dataLayer',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1396.35,
+			'apiTitle'=>'Data layer name',
+			'apiDescription'=>'The JavaScript variable events are pushed to, `dataLayer` by default.',
+		));
+
+		$propDefs['tracking_consent_default'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_consent_default',
+			'label'=>KText::_('TRACKING_CONSENT_DEFAULT_LABEL', 'Start with consent denied'),
+			'tooltip'=>KText::_('TRACKING_CONSENT_DEFAULT_TOOLTIP', 'Tells Google that nothing is allowed until your cookie banner says so (consent mode). Leave it off if your banner does that itself - most do.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			'appliesWhen'=>array('tracking_enabled'=>'1', 'tracking_gtm_load'=>'1'),
+			'positionForm'=>1396.4,
+			'apiTitle'=>'Set consent default',
+			'apiDescription'=>'Whether ConfigBox sends the consent mode default (all denied) before Tag Manager loads.',
+		));
+
+		$propDefs['tracking_measurement_id'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_measurement_id',
+			'label'=>KText::_('TRACKING_MEASUREMENT_ID_LABEL', 'GA4 Measurement ID'),
+			'tooltip'=>KText::_('TRACKING_MEASUREMENT_ID_TOOLTIP', 'Starts with G-. You find it in Google Analytics under Admin, Data streams, your web stream.'),
+			'type'=>'string',
+			'default'=>'',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1396.5,
+			'apiTitle'=>'GA4 Measurement ID',
+			'apiDescription'=>'The GA4 web stream, `G-...`.',
+		));
+
+		$propDefs['tracking_ga4_sender'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_ga4_sender',
+			'label'=>KText::_('TRACKING_GA4_SENDER_LABEL', 'Who reports to Google Analytics'),
+			'tooltip'=>KText::_('TRACKING_GA4_SENDER_TOOLTIP', 'From the browser is the usual way. From the server also counts purchases of customers who never come back from the payment page. Your advertising tags work in the browser either way.'),
+			'type'=>'radio',
+			'choices'=>array(
+				'browser' => KText::_('TRACKING_SENDER_BROWSER', 'The visitor\'s browser, through Tag Manager'),
+				'server' => KText::_('TRACKING_SENDER_SERVER', 'Your store\'s server'),
+			),
+			'default'=>'browser',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1396.6,
+			'apiTitle'=>'GA4 sender',
+			'apiDescription'=>'`browser` or `server`. Never both: Google would count twice.',
+		));
+
+		$propDefs['tracking_destination'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_destination',
+			'label'=>KText::_('TRACKING_DESTINATION_LABEL', 'Send to'),
+			'tooltip'=>KText::_('TRACKING_DESTINATION_TOOLTIP', 'Your own server-side Tag Manager container can pass the events on to Meta, Pinterest and others.'),
+			'type'=>'dropdown',
+			'choices'=>ConfigboxTrackingDestinationRegistry::getChoices(),
+			'openChoices'=>true,
+			'default'=>'ga4',
+			'appliesWhen'=>array('tracking_enabled'=>'1', 'tracking_ga4_sender'=>'server'),
+			'positionForm'=>1396.7,
+			'apiTitle'=>'Server destination',
+			'apiDescription'=>'`ga4`, `server_gtm` or a store\'s own destination.',
+		));
+
+		$propDefs['tracking_api_secret'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_api_secret',
+			'label'=>KText::_('TRACKING_API_SECRET_LABEL', 'Measurement Protocol API secret'),
+			'tooltip'=>KText::_('TRACKING_API_SECRET_TOOLTIP', 'Create it in Google Analytics under Admin, Data streams, your web stream, Measurement Protocol API secrets.'),
+			'type'=>'secret',
+			'encrypted'=>true,
+			'apiSensitive'=>true,
+			'default'=>'',
+			'appliesWhen'=>array('tracking_enabled'=>'1', 'tracking_ga4_sender'=>'server', 'tracking_destination'=>'ga4'),
+			'positionForm'=>1396.8,
+			'apiTitle'=>'GA4 API secret',
+			'apiDescription'=>'Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one.',
+		));
+
+		$propDefs['tracking_ga4_region'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_ga4_region',
+			'label'=>KText::_('TRACKING_GA4_REGION_LABEL', 'Google servers'),
+			'tooltip'=>KText::_('TRACKING_GA4_REGION_TOOLTIP', 'Which of Google\'s servers take the events first.'),
+			'type'=>'radio',
+			'choices'=>array(
+				'global' => KText::_('TRACKING_REGION_GLOBAL', 'Worldwide'),
+				'eu' => KText::_('TRACKING_REGION_EU', 'In the EU'),
+			),
+			'default'=>'global',
+			'appliesWhen'=>array('tracking_enabled'=>'1', 'tracking_ga4_sender'=>'server', 'tracking_destination'=>'ga4'),
+			'positionForm'=>1396.9,
+			'apiTitle'=>'GA4 region',
+			'apiDescription'=>'`global` or `eu` collection endpoint.',
+		));
+
+		$propDefs['tracking_server_url'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_server_url',
+			'label'=>KText::_('TRACKING_SERVER_URL_LABEL', 'Address of your container'),
+			'tooltip'=>KText::_('TRACKING_SERVER_URL_TOOLTIP', 'The full address your container\'s Measurement Protocol client listens on, for example https://data.example.com/mp/collect.'),
+			'type'=>'string',
+			'default'=>'',
+			'appliesWhen'=>array('tracking_enabled'=>'1', 'tracking_ga4_sender'=>'server', 'tracking_destination'=>'server_gtm'),
+			'positionForm'=>1397,
+			'apiTitle'=>'Server container URL',
+			'apiDescription'=>'Full https address of the server-side GTM container\'s Measurement Protocol client.',
+		));
+
+		$propDefs['tracking_offline_purchase'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_offline_purchase',
+			'label'=>KText::_('TRACKING_OFFLINE_PURCHASE_LABEL', 'Count orders without online payment'),
+			'tooltip'=>KText::_('TRACKING_OFFLINE_PURCHASE_TOOLTIP', 'For bank transfer, cash and orders on account. Orders paid online always count when the payment arrives.'),
+			'type'=>'radio',
+			'choices'=>array(
+				'placed' => KText::_('TRACKING_OFFLINE_PLACED', 'When the order is placed'),
+				'paid' => KText::_('TRACKING_OFFLINE_PAID', 'When you mark it as paid'),
+			),
+			'default'=>'paid',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1397.1,
+			'apiTitle'=>'Offline purchases',
+			'apiDescription'=>'When an order without online payment becomes a `purchase` event: `placed` or `paid`.',
+		));
+
+		$propDefs['tracking_log_enabled'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_log_enabled',
+			'label'=>KText::_('TRACKING_LOG_ENABLED_LABEL', 'Keep a record of the events'),
+			'tooltip'=>KText::_('TRACKING_LOG_ENABLED_TOOLTIP', 'Lets you look up every event in the back office. Without the visitor\'s consent to statistics, an event is kept without anything that points to a person.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1397.2,
+			'apiTitle'=>'Event record',
+			'apiDescription'=>'Whether events stay in the store\'s own table.',
+		));
+
+		$propDefs['tracking_log_days'] = array_merge($trackingExternal, array(
+			'name'=>'tracking_log_days',
+			'label'=>KText::_('TRACKING_LOG_DAYS_LABEL', 'Keep events for'),
+			'tooltip'=>KText::_('TRACKING_LOG_DAYS_TOOLTIP', 'Older events are removed. 0 keeps them for good.'),
+			'type'=>'number',
+			'numberType'=>'integer',
+			'unit'=>KText::_('days'),
+			'default'=>180,
+			'appliesWhen'=>array('tracking_enabled'=>'1'),
+			'positionForm'=>1397.3,
+			'apiTitle'=>'Event retention (days)',
+			'apiDescription'=>'Events older than this are removed by the clean-up. 0 keeps them.',
+		));
+
+		$propDefs['tracking_end'] = array(
+			'name'=>'tracking_end',
+			'type'=>'groupend',
+			'positionForm'=>1399,
+		);
+
+		// ---------------------------------------------------------------------------------------
+		// DATA PROTECTION (1426-1439, section `privacy`). Stored in #__configbox_config_privacy
+		// (storeExternally). @see ConfigboxPrivacy, docs/admin-guide/settings/data-protection-gdpr.md
+		// ---------------------------------------------------------------------------------------
+
+		$privacyExternal = array(
+			'storeExternally' => 1,
+			'foreignTableName' => '#__configbox_config_privacy',
+			'foreignTableAlias' => 'config_privacy',
+			'foreignTableKey' => 'config_id',
+		);
+
+		$propDefs['privacy_start'] = array(
+			'name'=>'privacy_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('PRIVACY_SETTINGS_GROUP', 'Data protection'),
+			'notes'=>hsc(KText::_('PRIVACY_SETTINGS_NOTES', 'How the store handles your customers\' personal data: cookie consent, your privacy policy, log files and the record of who in your team opened customer data. Customer data is never deleted by itself – only when you anonymise a customer on request.')),
+			'showNotes'=>true,
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1426,
+		);
+
+		$propDefs['consent_required'] = array_merge($privacyExternal, array(
+			'name'=>'consent_required',
+			'label'=>KText::_('PRIVACY_CONSENT_REQUIRED_LABEL', 'Wait for cookie consent'),
+			'tooltip'=>KText::_('PRIVACY_CONSENT_REQUIRED_TOOLTIP', 'Google Analytics, Google Maps and videos from other sites load only after the visitor agreed in your cookie banner. Your banner tells the store through the cbx:consent event – see the guide Data protection (GDPR). Switched off, they load straight away, as before.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1427,
+			'apiTitle'=>'Wait for cookie consent',
+			'apiDescription'=>'When on, statistics (Google Analytics), external media and maps load only after the visitor granted the matching category through the configbox/consent module (window event cbx:consent).',
+		));
+
+		// Which privacy policy the checkout, the AI assistant's notice and "Your data" link to (ConfigboxPrivacyLinks)
+		$propDefs['privacy_policy_source'] = array_merge($privacyExternal, array(
+			'name'=>'privacy_policy_source',
+			'label'=>KText::_('PRIVACY_POLICY_SOURCE_LABEL', 'Privacy policy page'),
+			'tooltip'=>KText::_('PRIVACY_POLICY_SOURCE_TOOLTIP', 'Checkout, chat notice and Your data all link to the page chosen here. Default: the site\'s own page when there is one. If the one you choose is not there, the next one that exists is used, and the dashboard tells you.'),
+			'type'=>'radio',
+			'choices'=>array(
+				'site'  => KText::_('PRIVACY_POLICY_SOURCE_SITE', 'The site\'s own privacy page'),
+				'store' => KText::_('PRIVACY_POLICY_SOURCE_STORE_CBX', 'CBX’s privacy text (Store information)'),
+				'url'   => KText::_('PRIVACY_POLICY_SOURCE_URL', 'An address of my own'),
+			),
+			'default'=>'store',
+			'nullable'=>true,
+			'positionForm'=>1427.5,
+			'apiTitle'=>'Privacy policy page',
+			'apiDescription'=>'Which privacy policy is linked: `site` (the host site\'s own privacy page, where the platform names one - WordPress), `store` (the privacy notice of Store information, page privacypolicy) or `url` (privacy_policy_url). An empty choice falls back to the next one that exists; NULL means the site\'s page where there is one, else the store\'s text.',
+		));
+
+		$propDefs['privacy_policy_url'] = array_merge($privacyExternal, array(
+			'name'=>'privacy_policy_url',
+			'label'=>KText::_('PRIVACY_POLICY_URL_LABEL', 'Privacy policy address'),
+			'tooltip'=>KText::_('PRIVACY_POLICY_URL_TOOLTIP', 'The web address of your own privacy policy page, starting with https://.'),
+			'type'=>'string',
+			'default'=>'',
+			'appliesWhen'=>array('privacy_policy_source' => 'url'),
+			'positionForm'=>1428,
+			'apiTitle'=>'Privacy policy URL',
+			'apiDescription'=>'Absolute URL of the store\'s own privacy policy, linked when privacy_policy_source is `url`.',
+		));
+
+		$propDefs['trusted_proxies'] = array_merge($privacyExternal, array(
+			'name'=>'trusted_proxies', 'dataType'=>'text', 'nullable'=>true,
+			'label'=>KText::_('PRIVACY_TRUSTED_PROXIES_LABEL', 'Trusted proxies'),
+			'tooltip'=>KText::_('PRIVACY_TRUSTED_PROXIES_TOOLTIP', 'Only if your website runs behind a load balancer or a CDN: the IP addresses or ranges (like 10.0.0.0/8) of those servers, separated by commas or line breaks. The store then takes the visitor\'s address from the X-Forwarded-For header they add. Empty, it uses the address the web server sees and ignores such headers, which anybody can fake.'),
+			'type'=>'string',
+			'default'=>'',
+			// After the board's fields: only for a site behind a load balancer or CDN
+			'positionForm'=>1435,
+			'apiTitle'=>'Trusted proxies',
+			'apiDescription'=>'IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-For header is believed. Empty: REMOTE_ADDR only.',
+		));
+
+		$propDefs['log_retention_days'] = array_merge($privacyExternal, array(
+			'name'=>'log_retention_days',
+			'label'=>KText::_('PRIVACY_LOG_RETENTION_LABEL', 'Keep log files for (days)'),
+			'tooltip'=>KText::_('PRIVACY_LOG_RETENTION_TOOLTIP', 'The store\'s log files (errors, payments, warnings) can contain e-mail addresses and IP addresses. A log file is started anew when it gets too big, and old ones are removed after this many days. 0 keeps them for good.'),
+			'type'=>'number',
+			'default'=>90,
+			'positionForm'=>1430,
+			'apiTitle'=>'Log file retention (days)',
+			'apiDescription'=>'Rotated log files older than this are removed by the daily clean-up. 0 keeps them.',
+		));
+
+		$propDefs['log_max_size_mb'] = array_merge($privacyExternal, array(
+			'name'=>'log_max_size_mb',
+			'label'=>KText::_('PRIVACY_LOG_SIZE_LABEL', 'Start a new log file at (MB)'),
+			'tooltip'=>KText::_('PRIVACY_LOG_SIZE_TOOLTIP', 'A log file that reaches this size is put aside with the date in its name and a new one is started. 0 never starts a new one.'),
+			'type'=>'number',
+			'default'=>20,
+			'positionForm'=>1431,
+			'apiTitle'=>'Log file size limit (MB)',
+			'apiDescription'=>'Size at which a log file is rotated. 0 never rotates by size.',
+		));
+
+		$propDefs['staff_audit_enabled'] = array_merge($privacyExternal, array(
+			'name'=>'staff_audit_enabled',
+			'label'=>KText::_('PRIVACY_STAFF_AUDIT_LABEL', 'Record who opens customer data'),
+			'tooltip'=>KText::_('PRIVACY_STAFF_AUDIT_TOOLTIP', 'Writes down who in your team opened, changed, downloaded or anonymised a customer\'s data, and when. You find the list under Settings, Staff activity.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1432,
+			'apiTitle'=>'Staff activity log',
+			'apiDescription'=>'Whether back-office access to customer records is logged (the staff activity log: who looked at or changed which record, and when).',
+		));
+
+		$propDefs['staff_audit_retention_days'] = array_merge($privacyExternal, array(
+			'name'=>'staff_audit_retention_days',
+			'label'=>KText::_('PRIVACY_STAFF_AUDIT_KEEP_LABEL', 'Keep that record for'),
+			'tooltip'=>KText::_('PRIVACY_STAFF_AUDIT_KEEP_TOOLTIP', 'Older entries are removed. 0 keeps them for good.'),
+			'type'=>'number',
+			'numberType'=>'integer',
+			'unit'=>KText::_('days'),
+			'default'=>0,
+			'positionForm'=>1433,
+			'apiTitle'=>'Staff activity retention (days)',
+			'apiDescription'=>'Staff activity entries older than this are removed by the daily clean-up. 0 keeps them.',
+		));
+
+		$propDefs['order_retention_years'] = array_merge($privacyExternal, array(
+			'name'=>'order_retention_years',
+			'label'=>KText::_('PRIVACY_ORDER_RETENTION_KEEP_LABEL', 'Keep orders for'),
+			'numberType'=>'integer',
+			'unit'=>KText::_('PRIVACY_UNIT_YEARS', 'years'),
+			// How long, by the country rules of the store's country (their line names the figures, or says to ask)
+			'tooltip'=>trim(KText::_('PRIVACY_ORDER_RETENTION_TOOLTIP_PLAIN', 'Orders and invoices are business records that tax law makes you keep. When you anonymise a customer, their orders within this time stay as they are; older ones are anonymised too. Nothing is ever removed by itself.').' '.ConfigboxComplianceRules::getRetention()['note']),
+			'type'=>'number',
+			'default'=>10,
+			'positionForm'=>1434,
+			'apiTitle'=>'Order retention (years)',
+			'apiDescription'=>'Orders younger than this keep their personal data when a customer is anonymised (statutory retention of business records).',
+		));
+
+		$propDefs['privacy_end'] = array(
+			'name'=>'privacy_end',
+			'type'=>'groupend',
+			'positionForm'=>1439,
+		);
 
 		$propDefs['debugging_start'] = array(
 			'name'=> 'debugging_start',
@@ -2778,6 +3544,7 @@ class ConfigboxModelConfig extends KenedoModel {
 		);
 
 		$propDefs['add_requirejs_onload'] = array(
+			'readNullable' => true,
 			'name'=>'add_requirejs_onload',
 			'label'=>KText::_('CONFIG_LABEL_REQUIREJS_LOADING_METHOD'),
 			'tooltip'=>KText::_('CONFIG_TOOLTIP_REQUIREJS_LOADING_METHOD'),
@@ -2977,6 +3744,21 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>950,
 		);
 
+		// EU AI Act Art. 50 / GDPR: the panel always says it is an AI and who processes the messages
+		// (views/chatadvisor/tmpl/notice.php). This adds a click to agree before the first message.
+		$propDefs['ai_ask_consent'] = array_merge($aiExternal, array(
+			'name'=>'ai_ask_consent',
+			'label'=>KText::_('AI_ASK_CONSENT_LABEL', 'Ask visitors to agree before the first message'),
+			'tooltip'=>KText::_('AI_ASK_CONSENT_TOOLTIP', 'The assistant always tells visitors that they are talking to an AI, which company processes their messages, and links your privacy policy. Switch this on if your data protection officer wants an explicit click to agree before a visitor can send anything.'),
+			'helpText'=>KText::_('AI_ASK_CONSENT_HELP', 'Shows “I agree” in the chat until the visitor has agreed.'),
+			'type'=>'boolean',
+			'default'=>'0',
+			// Right under the model and its note on where the data goes (board AdminPrivacy): the two belong together
+			'positionForm'=>931,
+			'apiTitle'=>'Ask for consent before the first message',
+			'apiDescription'=>'When on, the chat advisor shows an "I agree" step before a visitor can send the first message; the server refuses messages sent without it.',
+		));
+
 		$propDefs['ai_house_rules'] = array_merge($aiExternal, array(
 			'name'=>'ai_house_rules', 'dataType'=>'text', 'nullable'=>true,
 			'label'=>KText::_('House rules for the assistant'),
@@ -3012,6 +3794,17 @@ class ConfigboxModelConfig extends KenedoModel {
 			'type'=>'boolean',
 			'default'=>'1',
 			'positionForm'=>985,
+		));
+
+		$propDefs['ai_may_assist_checkout'] = array_merge($aiExternal, array(
+			'name'=>'ai_may_assist_checkout',
+			'label'=>KText::_('Assistant may help in the checkout'),
+			'tooltip'=>KText::_('Shows the assistant in the checkout and on the quote request. It fills in the contact details, the addresses and the payment method from what the visitor writes, and sends a quote request after the visitor agreed. Accepting the terms and placing the order stay with the visitor. What is said there is not kept in the journal.'),
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>987,
+			'apiTitle'=>'Assistant may help in the checkout',
+			'apiDescription'=>'When on, the chat advisor is also shown in the Commerce checkout and on the quote request page, where it fills in the form from what the visitor writes. It never accepts the terms or places an order. Conversations there are not journaled.',
 		));
 
 		$propDefs['ai_rate_limit_per_hour'] = array_merge($aiExternal, array(
@@ -3575,6 +4368,8 @@ class ConfigboxModelConfig extends KenedoModel {
 
 		$propDefs['customer_webhooks_max'] = $agentKeyValue + array(
 			'name' => 'customer_webhooks_max',
+			// loadValue hands it over as a string ("5"), and the API has always served it so.
+			'readType' => 'string',
 			'label' => KText::_('CWH_SETTING_MAX_LABEL', 'Webhooks per person'),
 			'tooltip' => KText::_('CWH_SETTING_MAX_HINT', 'How many webhooks one person may have. Each webhook gets its own copy of every event it chose, so a small number keeps the work for your server small.'),
 			'apiTitle' => 'Customer webhooks per person',
@@ -3845,6 +4640,23 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>1250,
 		));
 
+		// Reading on top of the reach, by scope area (ConfigboxAdminAssistantHelper::getReadAlsoChoices()). "Everything"
+		// reads all of them already, so the field shows for the two narrower reaches only.
+		$readAlsoChoices = ConfigboxAdminAssistantHelper::getReadAlsoChoices();
+		$propDefs['ai_admin_read_also'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_read_also',
+			'label'=>KText::_('AI_ADMIN_READ_ALSO', 'What the assistant may also read'),
+			'tooltip'=>KText::_('AI_ADMIN_READ_ALSO_TOOLTIP', 'Reading only: what the assistant may change is still the setting above. With quotes and orders it can answer questions about your sales; without, it points you to the screens. Only what the administrator at the panel may see themselves is read, and what it reads goes to the AI provider.'),
+			'type'=>'checkboxes',
+			'choices'=>array_map(function ($choice) { return $choice['label']; }, $readAlsoChoices),
+			'choiceNotes'=>array_map(function ($choice) { return $choice['note']; }, $readAlsoChoices),
+			'default'=>'',
+			'appliesWhen'=>array('ai_admin_reach' => array('catalog', 'store')),
+			'positionForm'=>1255,
+			'apiTitle'=>'What the back-office assistant may also read',
+			'apiDescription'=>'Comma-separated scope areas the back-office assistant may read on top of its reach (`ai_admin_reach`), which still decides what it may change: `orders` (quotes, orders, payments), `customers` (customers, companies, their people), `system` (store health, updates, system variables). Empty (default): none. Ignored with the reach `everything`, which reads them all. Each area is read only where the administrator using the assistant may open its screens.',
+		));
+
 		$propDefs['ai_admin_follow_along'] = array_merge($adminAssistantExternal, array(
 			'name'=>'ai_admin_follow_along',
 			'label'=>KText::_('Let the assistant move your screen'),
@@ -3878,6 +4690,193 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>1320,
 		);
 
+		$propDefs['ai_admin_apps_start'] = array(
+			'name'=>'ai_admin_apps_start',
+			'type'=>'groupstart',
+			'title'=>KText::_('ASSISTANT_APP_GROUP', 'Administrators\' own Claude apps'),
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm'=>1322,
+		);
+
+		$propDefs['ai_admin_apps_allowed'] = array_merge($adminAssistantExternal, array(
+			'name'=>'ai_admin_apps_allowed',
+			'label'=>KText::_('ASSISTANT_APP_SETTING', 'Administrators may connect their own Claude app'),
+			'tooltip'=>KText::_('ASSISTANT_APP_SETTING_TOOLTIP', 'Each app works with the rights of the person who connected it. The store needs no key for this. Turning it off disconnects nobody, but every app stops until it is on again.'),
+			'apiTitle'=>'Administrators may connect their own Claude app',
+			'apiDescription'=>'Whether administrators may connect Claude Code or the Claude app to the back office. A connected app works as the administrator\'s account. Off stops every connected app until it is on again.',
+			'type'=>'boolean',
+			'default'=>'1',
+			'positionForm'=>1325,
+		));
+
+		$propDefs['ai_admin_apps'] = array(
+			'name'=>'ai_admin_apps',
+			'label'=>KText::_('ASSISTANT_APP_LIST', 'Connected apps'),
+			'type'=>'assistantapps',
+			'positionForm'=>1328,
+		);
+
+		$propDefs['ai_admin_apps_end'] = array(
+			'name'=>'ai_admin_apps_end',
+			'type'=>'groupend',
+			'positionForm'=>1331,
+		);
+
+
+		// Sales to consumers in other EU countries (ConfigboxOss): the One-Stop Shop, keeping gross prices, and the EU
+		// VAT rate table. A group of its own at 546-555 (section Quotes and prices), every platform - it decides the tax
+		// of Commerce documents on Magento too.
+		if (ConfigboxTaxReport::isOffered() && ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_mode')) {
+
+			$propDefs['oss_start'] = array(
+				'name' => 'oss_start',
+				'type' => 'groupstart',
+				'title' => KText::_('OSS_SETTINGS_GROUP_OSS', 'One-Stop Shop (OSS)'),
+				'notes' => hsc(sprintf(KText::_('OSS_SETTINGS_NOTES_SHORT_AMOUNT', 'Sell to consumers in other EU countries with their VAT rate and report it in one quarterly return. The dashboard shows how far you are from the %s threshold; Orders › VAT reports has the figures for the return.'), ConfigboxOss::getThresholdLabel())),
+				'showNotes' => true,
+				'toggle' => true,
+				'defaultState' => 'closed',
+				'positionForm' => 546,
+			);
+
+			// The board's Yes/No (oss_registered): Yes = registered, No = the EUR 10,000 threshold decides. A store still
+			// on "not set up" (the rate entered for the delivery country, as before 3.8.406) keeps the three-way choice
+			// instead, so that saving the settings never changes how it is taxed; once it chose, it gets the Yes/No.
+			$ossNotSetUp = (ConfigboxOss::getStoredMode() === ConfigboxOss::MODE_OFF);
+
+			$propDefs['oss_mode'] = array(
+				'name' => 'oss_mode',
+				'label' => KText::_('OSS_SETTING_MODE_REGISTERED', 'Are you registered for the One-Stop Shop?'),
+				'tooltip' => sprintf(KText::_('OSS_SETTING_MODE_HINT_AMOUNT', 'Registered for the One-Stop Shop: always the VAT of the customer\'s country. Not registered: your own VAT until your sales to consumers in other EU countries pass %s in the current or the previous year, then the customer\'s. As entered: the rate set for the customer\'s country, as before – nothing is counted.'), ConfigboxOss::getThresholdLabel()),
+				'type' => 'dropdown',
+				'choices' => ConfigboxOss::getModeChoices(),
+				'default' => ConfigboxOss::MODE_OFF,
+				'invisible' => !$ossNotSetUp,
+				'positionForm' => 547,
+				'apiTitle' => 'VAT on EU distance sales',
+				'apiDescription' => 'Which VAT a sale to a consumer in another EU member state is charged. `registered`: the store is registered for the One-Stop Shop - the destination country\'s rate (from `oss_registered_since` on, when set). `threshold`: the store\'s own rate until its cross-border consumer sales pass EUR 10,000 in the current or previous calendar year, then the destination\'s. `off` (default): the rate entered for the delivery country, as before 3.8.406. The settings form shows registered/threshold as the Yes/No `oss_registered` once the store left `off`.',
+			);
+
+			$propDefs['oss_registered'] = array(
+				'name' => 'oss_registered',
+				'label' => KText::_('OSS_SETTING_WE_ARE_REGISTERED', 'We are registered for the One-Stop Shop'),
+				'tooltip' => sprintf(KText::_('OSS_SETTING_REGISTERED_YES_NO_HINT_AMOUNT', 'Yes: always the VAT of the customer\'s country. No: your own VAT until your sales to consumers in other EU countries pass %s in the current or the previous year, then the customer\'s.'), ConfigboxOss::getThresholdLabel()),
+				'type' => 'boolean',
+				'default' => 0,
+				'invisible' => $ossNotSetUp,
+				'loadValue' => array('ConfigboxOss', 'loadRegisteredSetting'),
+				'storeValue' => array('ConfigboxOss', 'storeRegisteredSetting'),
+				'positionForm' => 547.2,
+				'apiTitle' => 'Registered for the One-Stop Shop',
+				'apiDescription' => 'The settings form\'s Yes/No over `oss_mode`: true = `registered`, false = `threshold`. Writing false leaves a store on `off` as it is.',
+			);
+
+			if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_registered_since')) {
+				$propDefs['oss_registered_since'] = array(
+					'name' => 'oss_registered_since',
+					'dataType' => 'date',
+					'label' => KText::_('OSS_SETTING_REGISTERED_SINCE', 'Registered since'),
+					'tooltip' => sprintf(KText::_('OSS_SETTING_REGISTERED_SINCE_HINT_AMOUNT', 'The day your registration took effect. Before it, the %s threshold decides as if you were not registered. Leave it empty if you were registered all along.'), ConfigboxOss::getThresholdLabel()),
+					'type' => 'datetime',
+					'required' => 0,
+					// The form's condition follows which of the two fields it shows (see above); the API's is the
+					// stored value, the same in both cases - and the generated types must not follow a store's setting
+					'appliesWhen' => $ossNotSetUp ? array('oss_mode' => ConfigboxOss::MODE_REGISTERED) : array('oss_registered' => '1'),
+					'apiAppliesWhen' => array('oss_mode' => ConfigboxOss::MODE_REGISTERED),
+					'positionForm' => 547.5,
+					'apiTitle' => 'Registered for OSS since',
+					'apiDescription' => 'The day (Y-m-d) the store\'s One-Stop Shop registration took effect, or null. Before that day a store with `oss_mode` registered is taxed like `threshold`.',
+				);
+			}
+
+			$propDefs['oss_keep_gross'] = array(
+				'name' => 'oss_keep_gross',
+				'label' => KText::_('OSS_SETTING_KEEP_GROSS_SAME', 'Keep gross prices the same in every EU country'),
+				'tooltip' => KText::_('OSS_SETTING_KEEP_GROSS_HINT', 'For prices entered without VAT: a consumer in another EU country pays the same price including VAT as one in your country – the net price is lowered or raised by the difference in the VAT rates. Where the VAT there is higher than yours you earn less on the sale, where it is lower you earn more. Off: the net price stays and the gross price follows the VAT of the country.'),
+				'type' => 'boolean',
+				'default' => 0,
+				'positionForm' => 548,
+				'apiTitle' => 'Keep EU consumer gross prices',
+				'apiDescription' => 'Whether consumers in other EU states pay the same gross price as at home (net prices adjusted by (1 + home rate) / (1 + destination rate)); the store\'s margin changes by that factor. Only for prices entered net, and only where the destination country\'s rate is charged.',
+			);
+
+			// One heading, not two: the embedded list names itself in its toolbar (titleInListToolbar, this label), the
+			// field draws no label of its own, and the hint becomes the list's toolbar text (tooltipAsText)
+			$propDefs['eu_vat_rates'] = array(
+				'name' => 'eu_vat_rates',
+				'label' => KText::_('EU_VAT_RATES_TITLE', 'EU VAT rates'),
+				'tooltip' => KText::_('EU_VAT_RATES_HINT', 'The VAT rates of the EU countries, supplied with ConfigBox and kept up to date by its updates. A tax class uses them when you choose its EU VAT rate. A rate you enter for a country under tax classes always comes first.'),
+				'hideAdminLabel' => true,
+				'titleInListToolbar' => true,
+				'tooltipAsText' => true,
+				'type' => 'childentries',
+				'viewClass' => 'ConfigboxViewAdmineuvatrates',
+				'viewFilters' => array(),
+				'foreignKeyField' => '',
+				'parentKeyField' => '',
+				'positionForm' => 550,
+			);
+
+			// The rates as each tax class uses them, with the class's own rate per country (view admintaxclasseurates)
+			$propDefs['eu_vat_rates_per_class'] = array(
+				'name' => 'eu_vat_rates_per_class',
+				'type' => 'note',
+				'noteText' => hsc(KText::_('TAX_CLASS_EU_RATES_SETTINGS_NOTE', 'Which of these rates a tax class charges, and a rate of the class\'s own for a country where you know better:')),
+				'noteLinkUrl' => KLink::getRoute('index.php?option=com_configbox&controller=admintaxclasseurates', false),
+				'noteLinkText' => KText::_('TAX_CLASS_EU_RATES_OPEN', 'EU rates per tax class'),
+				'positionForm' => 552,
+			);
+
+			$propDefs['oss_end'] = array(
+				'name' => 'oss_end',
+				'type' => 'groupend',
+				'positionForm' => 555,
+			);
+		}
+
+		// The VAT ID check (ConfigboxVatIdValidation): what happens when VIES cannot confirm a VAT ID, and how long a
+		// confirmation is used again. A group of its own at 556-559 (section Quotes and prices); every platform - the
+		// check decides the tax of Commerce documents on Magento too.
+		$propDefs['vat_id_check_start'] = array(
+			'name' => 'vat_id_check_start',
+			'type' => 'groupstart',
+			'title' => KText::_('VAT_ID_SETTINGS_GROUP', 'VAT ID check'),
+			'notes' => hsc(KText::_('VAT_ID_SETTINGS_NOTES', 'A delivery to a business in another EU country is VAT-free only when the customer\'s VAT ID is valid. The shop asks the EU\'s VIES service and keeps its answer with the order. With your own VAT ID in Store information, VIES also gives a consultation number – the proof that you checked.')),
+			'showNotes' => true,
+			'toggle' => true,
+			'defaultState' => 'closed',
+			'positionForm' => 556,
+		);
+
+		$propDefs['vat_id_unverified_policy'] = array(
+			'name' => 'vat_id_unverified_policy',
+			'label' => KText::_('VAT_ID_SETTING_POLICY', 'When VIES cannot be reached'),
+			'tooltip' => KText::_('VAT_ID_SETTING_POLICY_HINT', 'Sometimes VIES or a member state\'s service does not answer. Charge VAT: the order is charged VAT as for a private customer and marked "VAT ID not verified" – the safe choice. Leave VAT out: the order is VAT-free and marked; if VIES later says the VAT ID is not valid, you owe the VAT. Either way the VAT ID is checked again by the scheduled job. A VAT ID that VIES says is not valid is always charged VAT.'),
+			'type' => 'dropdown',
+			'choices' => ConfigboxVatIdValidation::getPolicyChoices(),
+			'default' => ConfigboxVatIdValidation::POLICY_CHARGE,
+			'positionForm' => 557,
+			'apiTitle' => 'Policy for VAT IDs that cannot be verified',
+			'apiDescription' => 'What happens to a delivery that would be VAT-free (intra-Community supply) when VIES gives no answer for the buyer\'s VAT ID. `charge` (default): VAT is charged and the document is flagged as not verified. `accept`: no VAT, the document is flagged. An ID VIES reports invalid is always charged VAT.',
+		);
+
+		$propDefs['vat_id_check_days'] = array(
+			'name' => 'vat_id_check_days',
+			'label' => KText::_('VAT_ID_SETTING_DAYS', 'Check a confirmed VAT ID again after (days)'),
+			'tooltip' => KText::_('VAT_ID_SETTING_DAYS_HINT', 'A VAT ID that VIES confirmed is not asked about again for this many days. An order placed after that checks it again first. 30 is a common choice.'),
+			'type' => 'number',
+			'default' => '30',
+			'positionForm' => 558,
+			'apiTitle' => 'Days a VAT ID confirmation is used',
+			'apiDescription' => 'How many days a valid VIES answer for a VAT ID is used again before the ID is checked anew (also when a quote or an order is placed). 1-365; `0` or empty means 30.',
+		);
+
+		$propDefs['vat_id_check_end'] = array(
+			'name' => 'vat_id_check_end',
+			'type' => 'groupend',
+			'positionForm' => 559,
+		);
 
 		// Fields that sat outside any group get one, so every field of the form lines up with the
 		// grouped ones (a loose field and a grouped field are indented differently).
@@ -3903,10 +4902,375 @@ class ConfigboxModelConfig extends KenedoModel {
 			'positionForm'=>70,
 		);
 
+		$this->addComplianceProperties($propDefs);
+
 		$this->addScreenLayout($propDefs);
 
 		return $propDefs;
 
+	}
+
+	/**
+	 * The legal and tax switches that are settings of their own (package S, ConfigboxComplianceRules), the store's
+	 * answers of the setup assistant's "Your country and the law", and the group the switches show in. Defined at
+	 * 5000-5099; addComplianceSection() moves the group to the front of the screen and every switch into it.
+	 *
+	 * @param array[] $propDefs
+	 */
+	protected function addComplianceProperties(&$propDefs) {
+
+		// The country line and the disclaimer, a card of their own above the switches (template compliancesummary -
+		// overridable like every property template)
+		$propDefs['compliance_intro_start'] = array(
+			'name' => 'compliance_intro_start',
+			'type' => 'groupstart',
+			'title' => '',
+			'groupClass' => 'cb-compliance-intro-group',
+			'positionForm' => 4990,
+		);
+
+		$propDefs['compliance_summary'] = array(
+			'name' => 'compliance_summary',
+			'type' => 'note',
+			'noteText' => '',
+			'formTemplate' => 'compliancesummary',
+			'hideAdminLabel' => true,
+			'positionForm' => 4991,
+		);
+
+		$propDefs['compliance_intro_end'] = array(
+			'name' => 'compliance_intro_end',
+			'type' => 'groupend',
+			'positionForm' => 4999,
+		);
+
+		$propDefs['compliance_start'] = array(
+			'name' => 'compliance_start',
+			'type' => 'groupstart',
+			'title' => KText::_('COMPLIANCE_SETTINGS_GROUP', 'Legal and tax features'),
+			'notes' => KText::_('COMPLIANCE_SETTINGS_GROUP_NOTE', 'Turning one off hides its screens and stops what it does. Nothing is deleted: switch it on again and everything is back as it was.'),
+			'showNotes' => true,
+			'groupClass' => 'cb-compliance-switches-group',
+			'positionForm' => 5000,
+		);
+
+		$switch = array('type' => 'boolean', 'formTemplate' => 'complianceswitch', 'hideAdminLabel' => true);
+
+		$propDefs['eu_b2b_exemption'] = $switch + array(
+			'name' => 'eu_b2b_exemption',
+			'label' => KText::_('COMPLIANCE_FEATURE_EU_B2B', 'VAT-free sales to businesses in other EU countries'),
+			'default' => 1,
+			'positionForm' => 5030,
+			'apiTitle' => 'VAT-free sales to businesses in other EU countries',
+			'apiDescription' => 'Whether a delivery to a business in another EU member state is VAT-free (Article 138 Directive 2006/112/EC) when VIES confirms its VAT ID - for a store established in the EU. `0`: every EU business pays VAT like a consumer, no VIES check is made, the recheck job and the EC Sales List rest; stored checks stay on their documents.',
+		);
+
+		$propDefs['oss_enabled'] = $switch + array(
+			'name' => 'oss_enabled',
+			'label' => KText::_('COMPLIANCE_FEATURE_OSS', 'EU One-Stop Shop'),
+			'default' => 0,
+			// Where the host shop taxes its own orders (Magento) there is no One-Stop Shop of ours to switch
+			'invisible' => !ConfigboxOss::isOffered(),
+			'positionForm' => 5031,
+			'apiTitle' => 'EU One-Stop Shop',
+			'apiDescription' => 'Whether the One-Stop Shop rules apply (`oss_mode` says how). `0`: as with `oss_mode` off - the delivery country\'s rate as entered; `oss_mode` is kept for switching back on. Switching on while `oss_mode` is off sets it to `threshold`.',
+		);
+
+		$propDefs['tax_exemptions_enabled'] = $switch + array(
+			'name' => 'tax_exemptions_enabled',
+			'label' => KText::_('COMPLIANCE_FEATURE_EXEMPTIONS', 'Tax-exempt customers'),
+			'default' => 0,
+			// Where the host shop taxes its own orders (Magento) the exemptions' screen is not offered, so neither is
+			// its switch - the same ConfigboxTaxReport::isOffered() as the menu and the controller
+			'invisible' => !ConfigboxTaxReport::isOffered(),
+			'positionForm' => 5040,
+			'apiTitle' => 'Tax-exempt customers',
+			'apiDescription' => 'Whether customers\' and customer groups\' tax exemptions (entity tax-exemption) apply. `0`: tax is charged to everybody, the exemptions are kept, their screen and fields are hidden.',
+		);
+
+		$propDefs['commerce_invoices_enabled'] = $switch + array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'commerce_invoices_enabled',
+			'label' => KText::_('COMPLIANCE_FEATURE_INVOICES', 'Invoices for checkout orders'),
+			'default' => 1,
+			'positionForm' => 5050,
+			'apiTitle' => 'Invoices for checkout orders',
+			'apiDescription' => 'Whether Commerce orders get invoices (`commerce_invoice_mode` says when). `0`: no new invoices, `commerce_invoice_mode` is kept; existing invoices stay downloadable. Switching on while the mode is `off` sets it to `paid`.',
+		);
+
+		$propDefs['einvoices_enabled'] = $switch + array(
+			'platforms' => array('joomla', 'wordpress', 'standalone'),
+			'name' => 'einvoices_enabled',
+			'label' => KText::_('COMPLIANCE_FEATURE_EINVOICES', 'E-invoices'),
+			'default' => 0,
+			'positionForm' => 5051,
+			'apiTitle' => 'E-invoices',
+			'apiDescription' => 'Whether invoices get an e-invoice file (`einvoice_format` says which). Needs `commerce_invoices_enabled`. `0`: no XML is made, `einvoice_format` is kept; stored e-invoices stay downloadable. Switching on without a format sets `facturx`.',
+		);
+
+		// The store's answers - asked in the setup assistant, shown on top of the switches
+		$propDefs['buyer_types'] = array(
+			'name' => 'buyer_types',
+			'label' => KText::_('COMPLIANCE_BUYERS_LABEL', 'Who buys from you?'),
+			'type' => 'dropdown',
+			'choices' => array(
+				ConfigboxComplianceRules::BUYERS_CONSUMERS => KText::_('COMPLIANCE_BUYERS_CONSUMERS', 'Consumers'),
+				ConfigboxComplianceRules::BUYERS_BUSINESSES => KText::_('COMPLIANCE_BUYERS_BUSINESSES', 'Businesses'),
+				ConfigboxComplianceRules::BUYERS_BOTH => KText::_('COMPLIANCE_BUYERS_BOTH', 'Both'),
+			),
+			'default' => ConfigboxComplianceRules::BUYERS_BOTH,
+			'invisible' => true,
+			'positionForm' => 5090,
+			'apiTitle' => 'Who buys from the store',
+			'apiDescription' => '`consumers`, `businesses` or `both` - the answer to the setup assistant\'s "Who buys from you?". The legal and tax recommendations read it; the checkout shows the buyer-type choice only for `both`. Not the price display (net or gross), which the customer groups decide.',
+		);
+
+		$propDefs['delivery_areas'] = array(
+			'name' => 'delivery_areas',
+			'label' => KText::_('COMPLIANCE_DELIVERY_LABEL', 'Where do you deliver?'),
+			'type' => 'string',
+			'default' => '',
+			'invisible' => true,
+			'positionForm' => 5091,
+			'apiTitle' => 'Where the store delivers',
+			'apiDescription' => 'Comma-separated: `home` (the store\'s own country - for Canada and the US its province or state), `region` (other EU countries for an EU store, other provinces or states), `world` (beyond). Empty while never answered.',
+		);
+
+		$propDefs['compliance_end'] = array(
+			'name' => 'compliance_end',
+			'type' => 'groupend',
+			'positionForm' => 5099,
+		);
+	}
+
+	/**
+	 * The section "Legal and tax" (package S): the switches, each drawn as a row (template complianceswitch) with what
+	 * the rules say for the store's country, then the groups of those features - moved here from their sections, each
+	 * hidden behind its one-line note while its switch is off.
+	 *
+	 * Moving is by position: every definition inside a moved group's range (start..end) is shifted in front of the
+	 * first section, in the order of $moved. A store's own field (model_property_customization) is merged after this
+	 * and keeps its number - to put one into a moved group, give it a number in the group's moved range
+	 * (COMPLIANCE_POSITION_BASE + index * 500 + offset in the group).
+	 *
+	 * @param array[] $propDefs
+	 */
+	protected function addComplianceSection(&$propDefs) {
+
+		$platform = KenedoPlatform::getName();
+		$available = array();
+		foreach ($propDefs as $name => $definition) {
+			if (!isset($definition['platforms']) || !is_array($definition['platforms']) || in_array($platform, $definition['platforms'], true)) {
+				$available[] = (string) $name;
+			}
+		}
+
+		$recommendations = ConfigboxComplianceRules::getRecommendations(null, null, null, $available);
+		$groups = ConfigboxComplianceRules::getGroups();
+		$features = ConfigboxComplianceRules::getFeatures();
+		$iso = ConfigboxComplianceRules::getStoreCountryIso();
+		$countryName = ConfigboxComplianceRules::getCountryName($iso);
+
+		$position = 5010;
+		$groupShown = array();
+
+		foreach ($groups as $groupKey => $groupTitle) {
+			foreach ($features as $key => $feature) {
+
+				if ($feature['group'] !== $groupKey) {
+					continue;
+				}
+
+				$recommendation = isset($recommendations[$key]) ? $recommendations[$key] : null;
+				$isBuiltIn = ($feature['setting'] === '');
+
+				// A built-in row shows where the rules list it; the two that apply everywhere always
+				if ($isBuiltIn && !$recommendation && !in_array($key, array('privacy_tools', 'accessibility'), true)) {
+					continue;
+				}
+
+				if ($isBuiltIn) {
+					$name = 'compliance_row_'.$key;
+					$propDefs[$name] = array(
+						'name' => $name,
+						'type' => 'note',
+						'noteText' => '',
+						'formTemplate' => 'complianceswitch',
+						'hideAdminLabel' => true,
+					);
+				}
+				else {
+					$name = $feature['setting'];
+					if (!isset($propDefs[$name])) {
+						continue;
+					}
+					$propDefs[$name]['formTemplate'] = 'complianceswitch';
+					$propDefs[$name]['hideAdminLabel'] = true;
+					// The row's own line says what the feature does; the field's help text would stand loose under the row
+					unset($propDefs[$name]['helpText']);
+					// Not a switch of this store (EU-only outside the EU, an add-on not in the licence): kept, not shown
+					if (!ConfigboxComplianceRules::isSwitchable($key, $iso, $available)) {
+						$propDefs[$name]['invisible'] = true;
+						$propDefs[$name]['positionForm'] = $position;
+						$position += 1;
+						continue;
+					}
+				}
+
+				$parent = $feature['parent'];
+				$parentTitle = ($parent !== '' && isset($features[$parent])) ? $features[$parent]['title'] : '';
+				$dependents = array();
+				foreach (ConfigboxComplianceRules::getDependents($key) as $dependent) {
+					if (isset($features[$dependent]) && ConfigboxComplianceRules::isSwitchable($dependent, $iso, $available)) {
+						$dependents[$dependent] = array('setting' => $features[$dependent]['setting'], 'title' => $features[$dependent]['title']);
+					}
+				}
+
+				$level = $recommendation ? $recommendation['level'] : ($isBuiltIn ? ConfigboxComplianceRules::LEVEL_BUILTIN : '');
+
+				$propDefs[$name]['positionForm'] = $position;
+				$propDefs[$name]['complianceRow'] = array(
+					'feature' => $key,
+					'title' => $feature['title'],
+					'text' => $feature['text'],
+					'builtIn' => $isBuiltIn,
+					'level' => $level,
+					'badge' => $recommendation ? $recommendation['badge'] : (($level !== '') ? ConfigboxComplianceRules::getLevelLabel($level) : ''),
+					'required' => ($level === ConfigboxComplianceRules::LEVEL_REQUIRED),
+					'groupTitle' => isset($groupShown[$groupKey]) ? '' : $groupTitle,
+					'parent' => $parent,
+					'parentSetting' => ($parent !== '') ? (string) $features[$parent]['setting'] : '',
+					'parentTitle' => $parentTitle,
+					'dependents' => $dependents,
+					'requiredText' => ($level === ConfigboxComplianceRules::LEVEL_REQUIRED && $recommendation) ? ConfigboxComplianceRules::getRequiredText($recommendation, $countryName) : '',
+					'countryName' => $countryName,
+					'offDetail' => $this->getComplianceOffDetail($key),
+				);
+
+				$groupShown[$groupKey] = true;
+				$position += 1;
+			}
+		}
+
+		// The groups of the features: each hidden behind the one-line note while its switch is off (the switches sit
+		// at the top now, so the notes say why a group is empty)
+		$offNote = KText::_('SETTINGS_FEATURE_OFF_NOTE', 'Switched off. The settings for it show when you switch it on – what you set before is kept.');
+		$addBlock = function ($name, $start, $end, $switch, $notePosition) use (&$propDefs, $offNote) {
+			if (!isset($propDefs[$switch])) {
+				return;
+			}
+			$propDefs[$name.'_off_note'] = array(
+				'name' => $name.'_off_note', 'type' => 'note', 'noteText' => hsc($offNote), 'hideAdminLabel' => true,
+				'appliesWhen' => array($switch => '!1'), 'positionForm' => $notePosition,
+			);
+			$propDefs[$name.'_start'] = array('name' => $name.'_start', 'type' => 'groupstart', 'title' => '', 'groupClass' => 'cb-field-group--plain', 'appliesWhen' => array($switch => '1'), 'positionForm' => $start);
+			$propDefs[$name.'_end'] = array('name' => $name.'_end', 'type' => 'groupend', 'positionForm' => $end);
+			foreach (array('platforms') as $copy) {
+				if (isset($propDefs[$switch][$copy])) {
+					$propDefs[$name.'_off_note'][$copy] = $propDefs[$name.'_start'][$copy] = $propDefs[$name.'_end'][$copy] = $propDefs[$switch][$copy];
+				}
+			}
+		};
+
+		if (isset($propDefs['legal_start'])) {
+			$addBlock('withdrawal_settings', 617.2, 618.7, 'withdrawal_enabled', 617.1);
+		}
+		if (isset($propDefs['oss_start'])) {
+			$addBlock('oss_settings', 546.5, 548.9, 'oss_enabled', 546.4);
+		}
+		if (isset($propDefs['vat_id_check_start'])) {
+			$addBlock('vat_id_settings', 556.2, 558.9, 'eu_b2b_exemption', 556.1);
+		}
+		// Invoices off: the group shows the off note alone - also the classic checkout's "Enable Invoicing" goes behind
+		// it, so that the feature has one control, the switch (its values are kept)
+		if (isset($propDefs['invoicestart'])) {
+			$addBlock('commerce_invoice_settings', 649.6, 674.6, 'commerce_invoices_enabled', 649.5);
+		}
+		if (isset($propDefs['einvoicing_start'])) {
+			$addBlock('einvoice_settings', 676.1, 676.9, 'einvoices_enabled', 676.05);
+		}
+		if (isset($propDefs['privacy_start'])) {
+			$addBlock('staff_audit_settings', 1432.9, 1433.1, 'staff_audit_enabled', 1432.8);
+		}
+
+		// Move the groups in front of the first section, in this order
+		$moved = array(
+			array('compliance_intro_start', 'compliance_end'),
+			array('legal_start', 'legal_end'),
+			array('oss_start', 'oss_end'),
+			array('vat_id_check_start', 'vat_id_check_end'),
+			array('invoicestart', 'invoiceend'),
+			array('einvoicing_start', 'einvoicing_end'),
+			array('privacy_start', 'privacy_end'),
+		);
+
+		$ranges = array();
+		foreach ($moved as $index => $pair) {
+			if (isset($propDefs[$pair[0]]['positionForm'], $propDefs[$pair[1]]['positionForm'])) {
+				$ranges[] = array((float) $propDefs[$pair[0]]['positionForm'], (float) $propDefs[$pair[1]]['positionForm'], self::COMPLIANCE_POSITION_BASE + $index * 500);
+			}
+		}
+
+		foreach ($propDefs as $name => $definition) {
+			if (!isset($definition['positionForm'])) {
+				continue;
+			}
+			$at = (float) $definition['positionForm'];
+			foreach ($ranges as $range) {
+				if ($at >= $range[0] && $at <= $range[1]) {
+					$propDefs[$name]['positionForm'] = $range[2] + ($at - $range[0]);
+					break;
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param int $count
+	 * @return string The count with the language's thousands mark (1,284 / 1.284)
+	 */
+	protected function formatCount($count) {
+		return number_format((int) $count, 0, '', KText::getDigitGroupingSymbol());
+	}
+
+	/** Where the section "Legal and tax" starts (negative: in front of every other group) */
+	const COMPLIANCE_POSITION_BASE = -10000;
+
+	/**
+	 * What the dialog for switching a feature off says stays (the switches screen's script shows it).
+	 *
+	 * @param string $feature
+	 * @return string '' for nothing to add
+	 */
+	protected function getComplianceOffDetail($feature) {
+		switch ($feature) {
+			// One text per count: none says nothing about what stays, one and many each have their own sentence
+			case 'invoices':
+				$count = (int) ConfigboxComplianceRules::countInvoices();
+				if ($count === 0) {
+					return KText::_('COMPLIANCE_OFF_DETAIL_INVOICES_NONE', 'No new invoices will be made.');
+				}
+				if ($count === 1) {
+					return KText::_('COMPLIANCE_OFF_DETAIL_INVOICES_ONE', 'No new invoices will be made. The invoice you have, its number and file stay, and the customer can still download it.');
+				}
+				return sprintf(KText::_('COMPLIANCE_OFF_DETAIL_INVOICES_MANY', 'No new invoices will be made. The %s invoices you have, their numbers and files stay, and customers can still download them.'), $this->formatCount($count));
+			case 'tax_exemptions':
+				$count = (int) ConfigboxComplianceRules::countValidExemptions();
+				if ($count === 0) {
+					return '';
+				}
+				if ($count === 1) {
+					return KText::_('COMPLIANCE_OFF_DETAIL_EXEMPTIONS_ONE', 'One customer or customer group has a valid exemption certificate. It pays tax again from now on; the certificate is kept.');
+				}
+				return sprintf(KText::_('COMPLIANCE_OFF_DETAIL_EXEMPTIONS_MANY', '%s customers and customer groups have a valid exemption certificate. They pay tax again from now on; the certificates are kept.'), $this->formatCount($count));
+			case 'withdrawal':
+				return KText::_('COMPLIANCE_OFF_DETAIL_WITHDRAWAL', 'Consumers will no longer see it on their orders. Withdrawals already declared stay on their orders.');
+			case 'eu_b2b_exemption':
+				return KText::_('COMPLIANCE_OFF_DETAIL_EU_B2B', 'Every business in another EU country pays VAT like a consumer. The VAT ID checks already made stay on their documents.');
+			case 'oss':
+				return KText::_('COMPLIANCE_OFF_DETAIL_OSS', 'The rate entered for the delivery country applies again. Your One-Stop Shop settings and past returns are kept.');
+		}
+		return '';
 	}
 
 	/**
@@ -3932,7 +5296,7 @@ class ConfigboxModelConfig extends KenedoModel {
 	 */
 	protected function addScreenLayout(&$propDefs) {
 
-		$offNote = KText::_('SETTINGS_FEATURE_OFF_NOTE', 'Switched off. The settings for it show when you switch it on - what you set before is kept.');
+		$offNote = KText::_('SETTINGS_FEATURE_OFF_NOTE', 'Switched off. The settings for it show when you switch it on – what you set before is kept.');
 
 		$note = function ($name, $position, $appliesWhen, $text) {
 			return array(
@@ -4033,6 +5397,14 @@ class ConfigboxModelConfig extends KenedoModel {
 		// IP geolocation: everything after the switch.
 		$propDefs['geolocation_off_note'] = $note('geolocation_off_note', 1406, array('enable_geolocation' => '!1'), $offNote);
 		$block('geolocation_on', 1407, 1423, array('enable_geolocation' => '1'));
+		// What belongs to one service shows while it is chosen - in groups, which keep their fields' values when hidden.
+		$block('geolocation_database', 1410.4, 1410.6, array('geolocation_type' => array('maxmind_geoip2_db')));
+		$position = 1411;
+		foreach (array_keys(ConfigboxGeolocationProviderRegistry::getProviders()) as $providerKey) {
+			$block('geolocation_service_'.$providerKey, $position, $position + 0.09, array('geolocation_type' => array($providerKey)));
+			$position += 0.1;
+		}
+		$block('geolocation_maxmind_account', 1416, 1419, array('geolocation_type' => array('maxmind_geoip2_db', 'maxmind_geoip2_web')));
 
 		// --- The licence (ConfigboxLicense) -------------------------------------------------------
 		// The groups of an add-on the licence lacks are hidden, with one note in their place that says
@@ -4085,6 +5457,9 @@ class ConfigboxModelConfig extends KenedoModel {
 			$propDefs['classic_checkout_live_note']['noteLinkUrl'] = KLink::getRoute('index.php?option=com_configbox&controller=commerce2switch', false);
 			$propDefs['classic_checkout_live_note']['noteLinkText'] = KText::_('SETTINGS_CLASSIC_CHECKOUT_LIVE_LINK', 'Commerce switch');
 		}
+
+		// --- Legal and tax (package S): the switches, and the groups of their features moved to the front ----
+		$this->addComplianceSection($propDefs);
 
 		// --- Sections ------------------------------------------------------------------------------
 		//
@@ -4169,6 +5544,11 @@ class ConfigboxModelConfig extends KenedoModel {
 	 */
 	public static function getScreenSections() {
 		return array(
+			'legal' => array(
+				'title' => KText::_('SETTINGS_SECTION_LEGAL', 'Legal and tax'),
+				'intro' => KText::_('SETTINGS_SECTION_LEGAL_INTRO', 'What the law and your tax office ask of your store, and which of it you use.'),
+				'firstGroup' => 'compliance_intro_start',
+			),
 			'basics' => array(
 				'title' => KText::_('SETTINGS_SECTION_BASICS', 'Store basics'),
 				'intro' => KText::_('SETTINGS_SECTION_BASICS_INTRO', 'Languages, time zones, currencies and taxes, and the countries you sell to.'),
@@ -4233,6 +5613,209 @@ class ConfigboxModelConfig extends KenedoModel {
 	 */
 	function getRecords($filters = array(), $pagination = array(), $sortSpecs = array(), $languageTag = '', $countOnly = false) {
 		return parent::getRecords($filters, $pagination, $sortSpecs, $languageTag, $countOnly);
+	}
+
+	/**
+	 * Tidies what goes into the settings record: the public address for payment messages is stored trimmed and without a
+	 * trailing slash.
+	 *
+	 * @param object $data
+	 * @return bool
+	 */
+	function prepareForStorage($data) {
+		$key = ConfigboxPaymentUrls::PUBLIC_ADDRESS_SETTING;
+		if (isset($data->$key)) {
+			$data->$key = ConfigboxPaymentUrls::normalizePublicAddress($data->$key);
+		}
+		$this->prepareVisualization($data);
+		$this->prepareComplianceSwitches($data);
+		return parent::prepareForStorage($data);
+	}
+
+	/**
+	 * Refuses settings of the image renderer it cannot work with. Settings nobody has touched are fine: most stores have
+	 * no generated images.
+	 *
+	 * @param object $data
+	 * @throws KenedoValidationException
+	 */
+	protected function prepareVisualization($data) {
+
+		if (!property_exists($data, 'visualization_renderer')) {
+			return;
+		}
+
+		if (trim((string) $data->visualization_renderer) === '') {
+			$data->visualization_renderer = ConfigboxVisualization::DEFAULT_RENDERER;
+		}
+
+		$problem = ConfigboxVisualization::getSetupProblem($data->visualization_renderer, (string) ($data->visualization_settings ?? ''), true);
+
+		if ($problem !== '') {
+			throw KenedoValidationException::forProperty($this->getProperties()['visualization_renderer'], $problem);
+		}
+	}
+
+	/**
+	 * The switches of OSS, invoices and e-invoices and their modes say the same: switched on while the mode is off sets
+	 * the mode's usual choice; the mode set to off switches the feature off (the mode is kept when only the switch goes
+	 * off - switching on again brings it back). The store's answers are tidied.
+	 *
+	 * @param object $data
+	 */
+	protected function prepareComplianceSwitches($data) {
+
+		$pairs = array(
+			// switch => mode setting, its off value, the value switching on sets
+			'oss_enabled' => array('oss_mode', 'off', 'threshold'),
+			'commerce_invoices_enabled' => array('commerce_invoice_mode', 'off', 'paid'),
+			'einvoices_enabled' => array('einvoice_format', '', 'facturx'),
+		);
+
+		foreach ($pairs as $switch => $mode) {
+
+			$modeKey = $mode[0];
+			$modeGiven = isset($data->$modeKey);
+			$switchGiven = isset($data->$switch);
+
+			if (!$modeGiven && !$switchGiven) {
+				continue;
+			}
+
+			$switchValue = (string) ($switchGiven ? $data->$switch : $this->getStoredSetting($switch));
+			$modeValue = (string) ($modeGiven ? $data->$modeKey : $this->getStoredSetting($modeKey));
+
+			if ($switchValue === '1' && $modeValue === $mode[1]) {
+				// The mode was set to off just now: that switches it off; else switching on picks the usual mode
+				if ($modeGiven && (string) $this->getStoredSetting($modeKey) !== $mode[1]) {
+					$data->$switch = '0';
+				}
+				else {
+					$data->$modeKey = $mode[2];
+				}
+			}
+		}
+
+		if (isset($data->delivery_areas)) {
+			$data->delivery_areas = implode(',', ConfigboxComplianceRules::cleanDeliveryAreas($data->delivery_areas));
+		}
+	}
+
+	/**
+	 * @param string $key
+	 * @return string The setting as stored now
+	 */
+	protected function getStoredSetting($key) {
+		return (string) CbSettings::getInstance()->get($key, '');
+	}
+
+	/**
+	 * Stores, then records the legal and tax switches that changed (ConfigboxComplianceRules::recordChanges()) - with
+	 * the features whose "I have checked with my adviser" was ticked in the switches screen's dialog
+	 * (request: compliance_acknowledged, comma-separated feature keys).
+	 *
+	 * @param object $data
+	 * @return bool
+	 */
+	function store($data) {
+
+		$before = array();
+		foreach (ConfigboxComplianceRules::getFeatures() as $feature) {
+			if ($feature['setting'] !== '') {
+				$before[$feature['setting']] = $this->getStoredSetting($feature['setting']);
+			}
+		}
+
+		// A copy: storing takes the side tables' fields off $data (cookie consent, the staff record, the AI chat's consent)
+		$submitted = clone $data;
+
+		$result = parent::store($data);
+
+		$acknowledged = array_filter(array_map('trim', explode(',', (string) KRequest::getString('compliance_acknowledged', ''))));
+		ConfigboxComplianceRules::recordChanges($before, $submitted, $acknowledged);
+
+		return $result;
+	}
+
+	/**
+	 * Validates as usual, and refuses a public address for payment messages that is no absolute http(s) address or has
+	 * a query or fragment - on every surface that saves the settings (the form, the CLI, the API).
+	 *
+	 * @param object $data
+	 * @param string $context
+	 * @return true
+	 * @throws KenedoValidationException
+	 */
+	function validateData($data, $context = '') {
+
+		$failure = null;
+		try {
+			parent::validateData($data, $context);
+		}
+		catch (KenedoValidationException $e) {
+			$failure = $e;
+		}
+
+		$key = ConfigboxPaymentUrls::PUBLIC_ADDRESS_SETTING;
+		$properties = $this->getProperties();
+		if (isset($data->$key) && isset($properties[$key])) {
+			$issue = '';
+			ConfigboxPaymentUrls::normalizePublicAddress($data->$key, $issue);
+			if ($issue !== '') {
+				$refusal = KenedoValidationException::forProperty($properties[$key], $issue);
+				if ($failure === null) {
+					$failure = $refusal;
+				}
+				else {
+					$failure->absorb($refusal);
+				}
+			}
+		}
+
+		if (isset($data->tracking_data_layer, $properties['tracking_data_layer']) && trim((string) $data->tracking_data_layer) !== '' && !ConfigboxTracking::isValidDataLayerName(trim((string) $data->tracking_data_layer))) {
+			$refusal = KenedoValidationException::forProperty($properties['tracking_data_layer'], KText::_('TRACKING_DATA_LAYER_INVALID', 'Use letters, digits and underscores only, and no digit at the start.'));
+			if ($failure === null) {
+				$failure = $refusal;
+			}
+			else {
+				$failure->absorb($refusal);
+			}
+		}
+
+		// A legal and tax feature that needs another cannot be on while that one is off - on every surface
+		foreach (ConfigboxComplianceRules::getFeatures() as $feature) {
+
+			if ($feature['setting'] === '' || $feature['parent'] === '' || !isset($properties[$feature['setting']])) {
+				continue;
+			}
+
+			$parent = ConfigboxComplianceRules::getFeature($feature['parent']);
+			$setting = $feature['setting'];
+			$parentSetting = $parent ? $parent['setting'] : '';
+
+			if ($parentSetting === '' || (!isset($data->$setting) && !isset($data->$parentSetting))) {
+				continue;
+			}
+
+			$on = (string) (isset($data->$setting) ? $data->$setting : $this->getStoredSetting($setting)) === '1';
+			$parentOn = (string) (isset($data->$parentSetting) ? $data->$parentSetting : $this->getStoredSetting($parentSetting)) === '1';
+
+			if ($on && !$parentOn) {
+				$refusal = KenedoValidationException::forProperty($properties[$setting], sprintf(KText::_('COMPLIANCE_NEEDS_PARENT', 'Needs “%s”. Switch that on first.'), $parent['title']));
+				if ($failure === null) {
+					$failure = $refusal;
+				}
+				else {
+					$failure->absorb($refusal);
+				}
+			}
+		}
+
+		if ($failure !== null) {
+			throw $failure;
+		}
+
+		return true;
 	}
 
 	/**

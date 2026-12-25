@@ -86,3 +86,12 @@
 .cb-content .cb-phone.cb-phone-admin {
 	min-height: 42px;
 }
+
+/* Atum fills .btn-outline-secondary grey at rest in its dark scheme (--btn-outline-secondary-bg), so every CBX outline
+ * button - Filters, "Check the VAT ID again", "Mark as refunded" - read as a grey filled one there. They stay outlines
+ * in both schemes, as admin.css's button convention has them; hovered they fill as Bootstrap's do. */
+.cb-content .btn-outline-secondary {
+	--btn-outline-secondary-bg: transparent;
+	--btn-outline-secondary-color: var(--cb-text-muted);
+	--btn-outline-secondary-border: 1px solid var(--cb-border-strong);
+}

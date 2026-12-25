@@ -27,7 +27,7 @@ defined('CB_VALID_ENTRY') or die();
  * receives is generated/schemas/read/part.json.
  *
  * @property ?string $created_at              Created at — When the part was first recorded. [datetime NULL]
- * @property string  $description             Description — Longer text about the part, for the people reading a materials list. [text NOT NULL]
+ * @property ?string $description             Description — Longer text about the part, for the people reading a materials list. [text NOT NULL]
  * @property ?string $external_id             External id — The source system's own key for this part. Set by the import; empty for hand-made parts. [varchar(190) NULL]
  * @property int     $id                      ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property ?float  $last_sync_run_id        Last import run — The id of the import run that last delivered this part (see part-sync-run). Set by the import, empty for a hand-made part. A complete full run marks every part it did not deliver obsolete, using this id. [decimal(20,4) NULL]

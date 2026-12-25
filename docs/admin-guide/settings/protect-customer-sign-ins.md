@@ -6,7 +6,7 @@ description: Ask customers for a second step when they sign in - an authenticato
 
 # Protect customer sign-ins
 
-> **Audience:** store admins · **Scope:** Settings > Sign-in security, the customer record, a company's record · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** Settings > Sign-in security and Customer sign-in, the customer record, a company's record · **Last reviewed:** 2026-12-22
 
 **What this does** — Customers can add a **second step** to their sign-in: a six-digit code from an
 authenticator app on their phone (Google Authenticator, Microsoft Authenticator, 1Password and the
@@ -74,6 +74,24 @@ the reason in the dialog).
 A regional sales manager may do this for the people of their own sales partners only when you allow
 it: **Settings > Sales partners > Regional sales managers may > Reset the second sign-in step of a
 sales partner's people**. It is off until you switch it on.
+
+## Wrong passwords lock the account for a while
+
+Somebody who guesses a customer's password gets ten tries: **10 wrong passwords within 15 minutes
+lock the account for 15 minutes**. While it is locked the right password is refused too, and the
+sign-in says "Too many wrong passwords for this account, so it is locked for a while. Please try again
+later, or reset your password." An e-mail address that has no account is treated exactly the same,
+so nobody can find out which addresses are your customers.
+
+- The customer can always **reset the password** ("Forgot your password?" on the sign-in page); the
+  new password ends the lock at once. Signing in with a passkey works during a lock too.
+- **You can lift it:** open **Customers** and the customer. While the account is locked - or had
+  wrong passwords lately - the card **Wrong passwords** shows it; press **Unlock now**. If you are not
+  sure who tried, ask the customer to reset the password instead.
+- **Change the numbers** under **Settings > Customer sign-in**: *Lock an account after* (wrong
+  passwords; **0** switches the lock off), *Within* (minutes) and *Keep it locked for* (minutes).
+- Separately, the shop limits the sign-in attempts of one internet address (300 in 10 minutes);
+  that one is generous because colleagues in an office share an address.
 
 ## Good to know
 

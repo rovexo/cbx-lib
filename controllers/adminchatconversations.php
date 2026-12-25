@@ -109,7 +109,7 @@ class ConfigboxControllerAdminchatconversations extends KenedoController {
 		}
 		catch (Exception $e) {
 			KLog::logException($e);
-			KenedoPlatform::p()->sendSystemMessage(KText::sprintf('The analysis failed: %s', $e->getMessage()));
+			KenedoPlatform::p()->sendSystemMessage(KText::sprintf('The analysis failed: %s', $e->getMessage()), 'error');
 		}
 
 		// Where the page's Close button leads travels along (the view checks it).
@@ -223,7 +223,7 @@ class ConfigboxControllerAdminchatconversations extends KenedoController {
 		$view->prepareTemplateVars();
 
 		if (!$id || !$view->conversation) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('This conversation does not exist (anymore).'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('This conversation does not exist (anymore).'), 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=adminchatconversations', false));
 			return;
 		}

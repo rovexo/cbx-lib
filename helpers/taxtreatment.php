@@ -32,8 +32,10 @@ defined('CB_VALID_ENTRY') or die();
  * store's own country (isVatFreeByFlags()). Classic orders placed before 3.8.180 keep the treatment they
  * were placed with (cbcheckout_order_records.tax_treatment is NULL for them).
  *
- * The VAT ID is checked for its country prefix and its shape here, never against VIES: this runs on
- * every price. The VIES check runs when a customer saves the VAT ID (ConfigboxUserHelper::checkVatIn()).
+ * The VAT ID is checked for its country prefix and its shape here. An intra-Community exemption needs more: a VIES
+ * answer that the ID is valid (ConfigboxVatIdValidation::forExemption() - a stored answer while it is young enough,
+ * else a check now). decide() is told whether the answer allows the exemption and stays free of lookups; the
+ * answer goes with the result as vatIdCheck. Only a delivery that would be VAT-free with a valid ID is checked.
  *
  * API - each returns the same object (see build()):
  *   forCustomer($userRecord, $storeId = null)  a customer or order address record, as it is now
@@ -51,6 +53,8 @@ class ConfigboxTaxTreatment {
 	const STANDARD        = 'standard';
 	/** Store outside the EU (or a classic order from before 3.8.180): VAT-free by the countries' flags. */
 	const EXEMPT          = 'exempt';
+	/** The customer (or their group) holds a tax exemption for all taxes (ConfigboxTaxExemption) - since 3.8.407. */
+	const CUSTOMER_EXEMPT = 'customer_exempt';
 
 	/** The EU member states (ISO 3166 alpha-2), plus XI - Northern Ireland, inside the EU's VAT rules for goods. */
 	const EU_COUNTRIES = array(
@@ -91,12 +95,29 @@ class ConfigboxTaxTreatment {
 		$store = self::store($storeId);
 		$storeCode = self::countryCode(self::country($store ? (int) $store->country_id : 0, null), $store ? (string) $store->shopzipcode : '');
 
+		$vatIdCheck = null;
 		if (!self::isEuCountry($storeCode)) {
 			$kind = self::isVatFreeByFlags($userRecord, $store, $orderId) ? self::EXEMPT : self::STANDARD;
-			return self::build($kind, $vatId, $store, $deliveryCode, $storeCode);
+		}
+		else {
+			$kind = self::decideWithVatIdCheck($storeCode, $deliveryCode, $billingCode, $vatId, $vatIdCheck);
 		}
 
-		return self::build(self::decide($storeCode, $deliveryCode, $billingCode, $vatId), $vatId, $store, $deliveryCode, $storeCode);
+		// A customer with a tax exemption (resale certificate ...) for this place - their own, else their group's
+		$exemption = null;
+		if (!in_array($kind, array(self::INTRA_EU_EXEMPT, self::EXPORT_EXEMPT, self::EXEMPT), true)) {
+			$deliveryStateId = !empty($userRecord->shipping_country_id) ? (int) (isset($userRecord->shipping_state_id) ? $userRecord->shipping_state_id : 0) : (int) (isset($userRecord->billing_state_id) ? $userRecord->billing_state_id : 0);
+			$exemption = ConfigboxTaxExemption::find(isset($userRecord->id) ? (int) $userRecord->id : 0, isset($userRecord->group_id) ? (int) $userRecord->group_id : 0, $deliveryCode, $deliveryStateId);
+			if ($exemption && $exemption->scopeTaxes === ConfigboxTaxExemption::SCOPE_ALL) {
+				$kind = self::CUSTOMER_EXEMPT;
+			}
+		}
+
+		$result = self::build($kind, $vatId, $store, $deliveryCode, $storeCode, $exemption);
+		$result->vatIdCheck = $vatIdCheck;
+
+		KenedoObserver::triggerEvent('onConfigboxDecideTaxTreatment', array(&$result, $userRecord, $store));
+		return $result;
 	}
 
 	/**
@@ -117,8 +138,12 @@ class ConfigboxTaxTreatment {
 			$kind = self::legacyPriceIsVatFree((int) $countryId, (string) $vatId, $store) ? self::EXEMPT : self::STANDARD;
 			return self::build($kind, (string) $vatId, $store, $countryCode, $storeCode);
 		}
+		$vatIdCheck = null;
 
-		return self::build(self::decide($storeCode, $countryCode, $countryCode, (string) $vatId), (string) $vatId, $store, $countryCode, $storeCode);
+		$kind = self::decideWithVatIdCheck($storeCode, $countryCode, $countryCode, (string) $vatId, $vatIdCheck);
+		$result = self::build($kind, (string) $vatId, $store, $countryCode, $storeCode);
+		$result->vatIdCheck = $vatIdCheck;
+		return $result;
 	}
 
 	/**
@@ -147,7 +172,10 @@ class ConfigboxTaxTreatment {
 		}
 
 		if ($row && $row->tax_treatment !== null && $row->tax_treatment !== '') {
-			return self::build((string) $row->tax_treatment, $vatId, $store, $deliveryCode, $storeCode);
+			$result = self::build((string) $row->tax_treatment, $vatId, $store, $deliveryCode, $storeCode);
+			$result->vatIdCheck = ConfigboxVatIdValidation::getDocumentCheck('classic', $orderId);
+			self::applyRecorded($result, '#__cbcheckout_order_records', $orderId);
+			return $result;
 		}
 
 		if (!$address) {
@@ -184,6 +212,10 @@ class ConfigboxTaxTreatment {
 		$db->setPreparedQuery("UPDATE `#__cbcheckout_order_records` SET `tax_treatment` = :kind WHERE `id` = :id",
 			array('kind' => $treatment->kind, 'id' => (int) $orderId));
 		$db->query();
+		// Where it is taxed, the One-Stop Shop, the exemption (3.8.406 / 3.8.407)
+		self::writeDocumentColumns($treatment, '#__cbcheckout_order_records', (int) $orderId);
+		// The VAT ID check the treatment was decided with, kept with the order (ConfigboxVatIdValidation)
+		ConfigboxVatIdValidation::recordOnDocument('classic', (int) $orderId, $treatment);
 		return $treatment;
 	}
 
@@ -266,15 +298,45 @@ class ConfigboxTaxTreatment {
 			self::EXPORT_EXEMPT   => KText::_('TAX_TREATMENT_EXPORT_EXEMPT', 'Export outside the EU - VAT-free'),
 			self::STANDARD        => KText::_('TAX_TREATMENT_STANDARD', 'VAT charged'),
 			self::EXEMPT          => KText::_('TAX_TREATMENT_EXEMPT', 'VAT-free by the country settings'),
+			self::CUSTOMER_EXEMPT => KText::_('TAX_TREATMENT_CUSTOMER_EXEMPT', 'Tax-exempt customer - no tax'),
 		);
 	}
 
 	// ------------------------------------------------------------------------------------------------
 
 	/**
-	 * The EU rules, for a seller in an EU member state.
+	 * decide(), and for a delivery that would be an intra-Community supply the VIES answer for the VAT ID - checked
+	 * now when there is no young enough one (ConfigboxVatIdValidation::forExemption()).
+	 *
+	 * @param string      $storeCode
+	 * @param string      $deliveryCode
+	 * @param string      $billingCode
+	 * @param string      $vatId
+	 * @param object|null $vatIdCheck  Set to the check (ConfigboxVatIdValidation::describe()), null when none was needed
+	 * @return string the kind
 	 */
-	protected static function decide($storeCode, $deliveryCode, $billingCode, $vatId) {
+	protected static function decideWithVatIdCheck($storeCode, $deliveryCode, $billingCode, $vatId, &$vatIdCheck) {
+		$vatIdCheck = null;
+		$kind = self::decide($storeCode, $deliveryCode, $billingCode, $vatId, true);
+		if ($kind !== self::INTRA_EU_EXEMPT) {
+			return $kind;
+		}
+		// Switched off (Settings, Legal and tax: "VAT-free sales to businesses in other EU countries"): every EU
+		// business pays VAT like a consumer, and no VIES check is made
+		if (!ConfigboxComplianceRules::isFeatureOn('eu_b2b_exemption')) {
+			return self::STANDARD;
+		}
+		$vatIdCheck = ConfigboxVatIdValidation::forExemption($vatId);
+		return self::decide($storeCode, $deliveryCode, $billingCode, $vatId, $vatIdCheck->accepted);
+	}
+
+	/**
+	 * The EU rules, for a seller in an EU member state.
+	 *
+	 * @param bool $vatIdAccepted Whether the VAT ID's check allows an intra-Community exemption (valid, or not
+	 *                            verified under the policy "accept and flag") - the caller asks, this stays pure
+	 */
+	protected static function decide($storeCode, $deliveryCode, $billingCode, $vatId, $vatIdAccepted) {
 
 		if ($deliveryCode === '') {
 			return self::STANDARD;
@@ -298,6 +360,11 @@ class ConfigboxTaxTreatment {
 			return self::STANDARD;
 		}
 
+		// Not confirmed by VIES: VAT is charged
+		if (!$vatIdAccepted) {
+			return self::STANDARD;
+		}
+
 		return self::INTRA_EU_EXEMPT;
 	}
 
@@ -312,8 +379,10 @@ class ConfigboxTaxTreatment {
 	 * sellerVatId   the store's VAT ID (Store Information)
 	 * deliveryCountryCode, storeCountryCode  ISO alpha-2 (XI for Northern Ireland), '' if unknown
 	 * euRules       whether the EU rules applied (false: store outside the EU, or an older order)
+	 * vatIdCheck    the VIES check of the VAT ID (ConfigboxVatIdValidation::describe()) where the decision needed one,
+	 *               or the one a document was made with; null otherwise
 	 */
-	protected static function build($kind, $vatId, $store, $deliveryCode, $storeCode) {
+	protected static function build($kind, $vatId, $store, $deliveryCode, $storeCode, $exemption = null) {
 
 		$labels = self::kindLabels();
 		$labels[''] = '';
@@ -331,10 +400,14 @@ class ConfigboxTaxTreatment {
 			$noteKey = 'TAX_TREATMENT_NOTE_EXPORT';
 			$note = KText::_($noteKey, 'VAT-free export delivery according to Article 146 of Directive 2006/112/EC.');
 		}
+		elseif ($exemption) {
+			$noteKey = ($exemption->scopeTaxes === ConfigboxTaxExemption::SCOPE_SECONDARY) ? 'TAX_EXEMPTION_NOTE_SECONDARY' : 'TAX_EXEMPTION_NOTE_ALL';
+			$note = $exemption->note;
+		}
 
 		$result = new stdClass();
 		$result->kind = $kind;
-		$result->exempt = in_array($kind, array(self::INTRA_EU_EXEMPT, self::EXPORT_EXEMPT, self::EXEMPT), true);
+		$result->exempt = in_array($kind, array(self::INTRA_EU_EXEMPT, self::EXPORT_EXEMPT, self::EXEMPT, self::CUSTOMER_EXEMPT), true);
 		$result->label = $labels[$kind];
 		$result->noteKey = $noteKey;
 		$result->note = $note;
@@ -342,8 +415,118 @@ class ConfigboxTaxTreatment {
 		$result->sellerVatId = $store ? trim((string) $store->shopuid) : '';
 		$result->deliveryCountryCode = (string) $deliveryCode;
 		$result->storeCountryCode = (string) $storeCode;
-		$result->euRules = in_array($kind, array(self::DOMESTIC, self::INTRA_EU_EXEMPT, self::EXPORT_EXEMPT), true) || ($kind === self::STANDARD && self::isEuCountry($storeCode));
+		$result->euRules = in_array($kind, array(self::DOMESTIC, self::INTRA_EU_EXEMPT, self::EXPORT_EXEMPT), true) || (in_array($kind, array(self::STANDARD, self::CUSTOMER_EXEMPT), true) && self::isEuCountry($storeCode));
+		$result->vatIdCheck = null;
+		// The customer's tax exemption (ConfigboxTaxExemption::describe()), and the taxes it spares them when not all
+		$result->exemption = $exemption;
+		$result->exemptTaxes = ($exemption && $exemption->scopeTaxes === ConfigboxTaxExemption::SCOPE_SECONDARY && !$result->exempt) ? array(ConfigboxTaxRates::SECONDARY) : array();
+		// Whose rate it pays (ConfigboxOss): the seller's country, the delivery country - '' where no tax is due
+		$result->taxationCountryCode = ConfigboxOss::taxationCountry($kind, (string) $storeCode, (string) $deliveryCode, $result->euRules);
+		// Taxed at another member state's rate under the One-Stop Shop (declared in the OSS return)
+		$result->oss = ($kind === self::STANDARD && $result->euRules && $result->taxationCountryCode !== ''
+			&& $result->taxationCountryCode !== (string) $storeCode && ConfigboxOss::isDistanceSale((string) $storeCode, (string) $deliveryCode)
+			&& ConfigboxOss::getMode() !== ConfigboxOss::MODE_OFF);
 		return $result;
+	}
+
+	/**
+	 * The columns a document records the treatment's place of taxation and exemption in (3.8.406 / 3.8.407):
+	 * taxation_country, delivery_country, oss_scheme, tax_exemption_id, tax_exemption_ref. Only the ones the table has.
+	 *
+	 * @param object $treatment
+	 * @param string $table #__cbx_quote, #__cbx_order or #__cbcheckout_order_records
+	 * @return array column => value
+	 */
+	public static function getDocumentColumns($treatment, $table) {
+
+		$columns = array();
+
+		if (ConfigboxUpdateHelper::tableFieldExists($table, 'taxation_country')) {
+			$columns['taxation_country'] = !empty($treatment->taxationCountryCode) ? (string) $treatment->taxationCountryCode : null;
+			$columns['delivery_country'] = !empty($treatment->deliveryCountryCode) ? (string) $treatment->deliveryCountryCode : null;
+			$columns['oss_scheme'] = !empty($treatment->oss) ? 1 : 0;
+		}
+
+		if (ConfigboxUpdateHelper::tableFieldExists($table, 'tax_exemption_id')) {
+			$columns['tax_exemption_id'] = !empty($treatment->exemption) ? (int) $treatment->exemption->id : null;
+			$columns['tax_exemption_ref'] = !empty($treatment->exemption) ? mb_substr((string) $treatment->exemption->certificateNumber, 0, 255) : null;
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * Writes getDocumentColumns() to a document - NULLs included (an exemption that no longer applies is cleared).
+	 *
+	 * @param object $treatment
+	 * @param string $table
+	 * @param int    $docId
+	 */
+	public static function writeDocumentColumns($treatment, $table, $docId) {
+		$columns = self::getDocumentColumns($treatment, $table);
+		if (!$columns) {
+			return;
+		}
+		$sets = array();
+		$params = array('docId' => (int) $docId);
+		foreach ($columns as $column => $value) {
+			$sets[] = '`'.$column.'` = :'.$column;
+			$params[$column] = $value;
+		}
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("UPDATE `".$table."` SET ".implode(', ', $sets)." WHERE `id` = :docId", $params);
+		$db->query();
+	}
+
+	/**
+	 * A treatment read back from a document: the place of taxation and the exemption as they were recorded.
+	 *
+	 * @param object $result build()'s answer
+	 * @param string $table
+	 * @param int    $docId
+	 */
+	protected static function applyRecorded($result, $table, $docId) {
+
+		if (!ConfigboxUpdateHelper::tableFieldExists($table, 'taxation_country')) {
+			return;
+		}
+
+		$withExemption = ConfigboxUpdateHelper::tableFieldExists($table, 'tax_exemption_id');
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `taxation_country`, `oss_scheme`".($withExemption ? ", `tax_exemption_id`, `tax_exemption_ref`" : "")." FROM `".$table."` WHERE `id` = :id", array('id' => (int) $docId));
+		$row = $db->loadObject();
+
+		if (!$row) {
+			return;
+		}
+
+		if ($row->taxation_country !== null) {
+			$result->taxationCountryCode = (string) $row->taxation_country;
+			$result->oss = (bool) $row->oss_scheme;
+		}
+		elseif (!$result->exempt) {
+			// A document from before 3.8.406 was taxed at its delivery country's rate, whatever the One-Stop Shop
+			// setting is today
+			$result->taxationCountryCode = (string) $result->deliveryCountryCode;
+			$result->oss = false;
+		}
+
+		if ($withExemption && !empty($row->tax_exemption_ref)) {
+			$exemption = ConfigboxTaxExemption::get((int) $row->tax_exemption_id);
+			if (!$exemption) {
+				$exemption = (object) array('id' => (int) $row->tax_exemption_id, 'certificateNumber' => (string) $row->tax_exemption_ref, 'type' => '', 'typeLabel' => '',
+					'reason' => '', 'region' => '', 'validFrom' => null, 'expiresOn' => null, 'scopeTaxes' => ($result->kind === self::CUSTOMER_EXEMPT) ? ConfigboxTaxExemption::SCOPE_ALL : ConfigboxTaxExemption::SCOPE_SECONDARY);
+			}
+			// The certificate number as it was when the document was made
+			$exemption->certificateNumber = (string) $row->tax_exemption_ref;
+			$exemption->note = ConfigboxTaxExemption::noteFor($exemption->certificateNumber, $exemption->typeLabel, $exemption->region, $exemption->scopeTaxes);
+			$result->exemption = $exemption;
+			$result->exemptTaxes = ($exemption->scopeTaxes === ConfigboxTaxExemption::SCOPE_SECONDARY && !$result->exempt) ? array(ConfigboxTaxRates::SECONDARY) : array();
+			if ($result->note === '') {
+				$result->noteKey = ($exemption->scopeTaxes === ConfigboxTaxExemption::SCOPE_SECONDARY) ? 'TAX_EXEMPTION_NOTE_SECONDARY' : 'TAX_EXEMPTION_NOTE_ALL';
+				$result->note = $exemption->note;
+			}
+		}
 	}
 
 	protected static function forDocument($table, $docId) {
@@ -381,7 +564,10 @@ class ConfigboxTaxTreatment {
 			$vatId = self::getCustomerVatId((int) $row->customer_party_id);
 		}
 
-		return self::build($kind, $vatId, $store, $deliveryCode, $storeCode);
+		$result = self::build($kind, $vatId, $store, $deliveryCode, $storeCode);
+		$result->vatIdCheck = ConfigboxVatIdValidation::getDocumentCheck(($table === '#__cbx_quote') ? 'quote' : 'order', $docId);
+		self::applyRecorded($result, $table, $docId);
+		return $result;
 	}
 
 	/**

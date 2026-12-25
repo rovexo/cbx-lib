@@ -22,6 +22,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | Field | Type | Always present | Description |
 |---|---|---|---|
 | `statuses` | array of any | yes | The statuses. |
+| `howToWorkThem` | string | no | How to take recommendations from the list to done, step by step. |
 | `groups` | array of any | yes | Who recommendations are for, and who receives each group. |
 | `routing` | object | yes | mode (supervised or direct), supervisor, vendorReviewer, howToChange, settingsLink. |
 | `you` | any | no | The caller: groups, roles, what they may do and what waits for them. |
@@ -66,6 +67,7 @@ Answer:
             "statuses": [
                 null
             ],
+            "howToWorkThem": "howToWorkThem",
             "groups": [
                 null
             ],

@@ -124,12 +124,12 @@ class ConfigboxImageFetchHelper {
 	 * The file's `name` takes the field's own spelling of the extension (jpeg where a field lists only
 	 * jpeg), because the property's check reads the extension from the name.
 	 *
-	 * @param KenedoPropertyImage $property The target field
+	 * @param KenedoProperty $property The target field, an image or a file
 	 * @param array $file From inspect(), by reference
 	 * @return void
 	 * @throws Exception naming every way the image does not fit, at once
 	 */
-	public static function assertFitsProperty(KenedoPropertyImage $property, array &$file) {
+	public static function assertFitsProperty(KenedoProperty $property, array &$file) {
 
 		$label      = (string) $property->getPropertyDefinition('label', $property->getPropertyDefinition('name', ''));
 		$extensions = array_values(array_unique(array_map('strtolower', (array) $property->getPropertyDefinition('allowedExtensions', array()))));
@@ -166,7 +166,8 @@ class ConfigboxImageFetchHelper {
 		}
 
 		if ($problems) {
-			throw new Exception('The "'.$label.'" field does not take this image: '.implode('; ', $problems).'. Nothing was stored.');
+			$noun = !empty($file['width']) ? 'image' : 'file';
+			throw new Exception('The "'.$label.'" field does not take this '.$noun.': '.implode('; ', $problems).'. Nothing was stored.');
 		}
 
 	}

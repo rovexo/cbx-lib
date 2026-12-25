@@ -26,7 +26,7 @@ where consumers check out and trade customers get quotes and negotiated discount
    group - it is in the section **Customers and sales partners**, after **Sales partners**. Click a group or press
    **Add**:
 
-   ![The customer group form](./img/customer-group-edit.jpeg)
+   ![The customer group form](./img/customer-group-edit.webp)
 
 2. In the top section:
    - **Name** — for the back office only.
@@ -58,8 +58,7 @@ where consumers check out and trade customers get quotes and negotiated discount
    Where neither is on, a sentence stands in their place and asks them to contact you. **Visitors who are
    not signed in count as the default customer group:** what it may do is what they are offered, *Buy* in
    the product list included. Switch quotes or checkout off there and visitors do not see it; after
-   signing in their own group decides. (While you try Commerce with the classic cart buttons kept, **Add to cart** stays as long as
-   the classic cart offers something, saving the cart for example.)
+   signing in their own group decides.
 
    A permission that is off holds for the address as well: somebody who opens the page of a hidden button
    is sent back to the cart with the reason.

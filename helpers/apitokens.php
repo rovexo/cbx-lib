@@ -432,6 +432,14 @@ class ConfigboxApiTokenHelper {
 				'scopes'      => array(self::scope(self::AREA_CATALOG, self::LEVEL_READ), self::scope(self::AREA_CONVERSATIONS, self::LEVEL_READ)),
 				'description' => KText::_('Learning from the advisor: what visitors ask, against what the catalog offers.'),
 			),
+			'improve' => array(
+				'scopes'      => array(
+					self::scope(self::AREA_CATALOG, self::LEVEL_WRITE),
+					self::scope(self::AREA_STORE, self::LEVEL_WRITE),
+					self::scope(self::AREA_CONVERSATIONS, self::LEVEL_WRITE),
+				),
+				'description' => KText::_('API_TOKEN_PRESET_IMPROVE', 'Working through the recommendations: reading the conversations, changing the catalog and the store settings, and setting recommendations to done.'),
+			),
 			'operator' => array(
 				'scopes'      => array(self::scope(self::AREA_STORE, self::LEVEL_WRITE), self::scope(self::AREA_SYSTEM, self::LEVEL_WRITE)),
 				'description' => KText::_('Keeping the install healthy: migrations, charset, shipping and tax configuration.'),
@@ -486,6 +494,7 @@ class ConfigboxApiTokenHelper {
 			'store'            => self::AREA_STORE,
 			'currency'         => self::AREA_STORE,
 			'tax-class'        => self::AREA_STORE,
+			'eu-vat-rate'      => self::AREA_STORE,
 			'shipper'          => self::AREA_STORE,
 			'shipping-method'  => self::AREA_STORE,
 			'payment-method'   => self::AREA_STORE,
@@ -514,6 +523,7 @@ class ConfigboxApiTokenHelper {
 			'sales-partner-product' => self::AREA_CUSTOMERS,
 			'sales-partner-territory' => self::AREA_CUSTOMERS,
 			'regional-sales-manager' => self::AREA_CUSTOMERS,
+			'tax-exemption'      => self::AREA_CUSTOMERS,
 
 			// Money that moved, and who bought what.
 			'sales-order'       => self::AREA_ORDERS,

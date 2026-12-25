@@ -39,7 +39,7 @@ sees the server's time.
 Leave it on **Same as the website** to use the time zone of the website itself (on Joomla, the
 *Website Time Zone* of the Global Configuration).
 
-![The Time zones section of the Settings](./img/time-zones-settings.png)
+![The Time zones section of the Settings](./img/time-zones-settings.webp)
 
 ## Countries and states with several time zones
 
@@ -55,7 +55,7 @@ on those states.
 A state's time zone wins over its country's. A country with several zones and no state in the
 address (and no zone set on the country) falls through to the browser or the store's default.
 
-![A state with its time zone](./img/time-zones-state.png)
+![A state with its time zone](./img/time-zones-state.webp)
 
 ## Where customers choose their own
 

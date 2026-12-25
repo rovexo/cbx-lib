@@ -29,6 +29,21 @@ class KenedoPropertyPartsourcesettings extends KenedoProperty {
 		}
 	}
 
+	/**
+	 * @param object $data
+	 * @return string The record's blob as it is stored, '' for a new record
+	 */
+	protected function getStoredBlob($data) {
+
+		if (empty($data->id)) {
+			return '';
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `".$this->propertyName."` FROM `".$this->model->getTableName()."` WHERE `id` = :id", array('id' => (int) $data->id));
+		return (string) $db->loadResult();
+	}
+
 	function getDataFromRequest(&$data) {
 
 		$registry = KenedoPropertyProvidersetting::getRegistryDefinition($this->getRegistryName());
@@ -60,13 +75,7 @@ class KenedoPropertyPartsourcesettings extends KenedoProperty {
 			return;
 		}
 
-		$storedBlob = '';
-
-		if (!empty($data->id)) {
-			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `".$this->propertyName."` FROM `".$this->model->getTableName()."` WHERE `id` = :id", array('id' => (int) $data->id));
-			$storedBlob = (string) $db->loadResult();
-		}
+		$storedBlob = $this->getStoredBlob($data);
 
 		$pairs = array();
 		// ABSENT IS NOT EMPTY. The admin form posts every field, so absent never happens there; the

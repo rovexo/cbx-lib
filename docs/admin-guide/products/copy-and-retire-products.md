@@ -17,14 +17,14 @@ product off the storefront without deleting it, so its past orders stay intact.
 - **Copy** lives in the product tree: open **Products** in the CBX menu. Every product has a
   copy icon and a delete icon at the right of its row.
 
-  ![The product tree with the copy and delete icons beside each entry](img/product-tree-actions.jpeg)
+  ![The product tree with the copy and delete icons beside each entry](img/product-tree-actions.webp)
 
 - For several products at once there is the flat **Products** list: on the **Dashboard**, click
   **Products** in the **Catalog** card. It has **Add**, **Remove** and **Copy** buttons and
   shows each product's **Title**, **Product SKU**, **Base Price**, **Base Price Recurring**,
   **Should the product be displayed?** and its product list.
 
-  ![The Products list with Add, Remove and Copy](img/products-list-copy.jpeg)
+  ![The Products list with Add, Remove and Copy](img/products-list-copy.webp)
 
 ## Copy a product
 

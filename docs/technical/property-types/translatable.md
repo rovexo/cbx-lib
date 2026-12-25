@@ -24,6 +24,22 @@ every value, whereas an over-translated internal field just shows one input per 
 separating one field's strings from another's in a single shared table. Reusing a number silently
 merges two fields' translations.
 
+**Each translatable field needs a type of its own** — also across models, because the strings are
+keyed by type and *record id*: two fields of two models with one type write into the same rows
+wherever their records' ids meet, and saving one deletes or overwrites the other. (In 3.8.590 Store
+information's imprint and a question's info unit shared 166, so saving question 1 wiped the imprint of
+store 1; 3.8.590 and 3.8.610 moved the imprint and the accessibility statement to 172 and 171.)
+
+| | |
+|---|---|
+| Taken by the stock models (4.0) | 1, 3–6, 11, 13–15, 17–20, 24–26, 29–33, 35–40, 42–47, 50–55, 60–61, 80–89, 93–94, 100–101, 105, 120–121, 130–131, 140–142, 150, 160–172, 900–901, 9001–9002 |
+| Free for a store's own fields | **20000 and up** — CBX itself never takes a number there |
+
+`php cli/joomla.php configbox:strings:check` loads every model of the component and of the
+customization folder, reads its fields with `getProperties()` (a store's own fields included) and
+fails with exit code 1 when two fields share a type; `--list` prints every type in use. Run it after
+adding a translatable field, and in a store's deploy check.
+
 The form renders one input per active language, so a two-language install shows two boxes.
 
 ## What a record carries

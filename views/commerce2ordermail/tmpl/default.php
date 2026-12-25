@@ -3,14 +3,19 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Ordermail
  *
- * The customer's mail about an order: what happened, what happens next, number, date and total, ONE button -
- * then the lines, the totals, the addresses and the payment. Each part below is a template of its own.
+ * The customer's mail about an order: what happened (the order confirmation opens with $this->greetingText, which
+ * confirms the contract), what happens next, number, date and total, ONE button -
+ * then the lines, the totals, the addresses and the payment - and in the order confirmation the legal part (the seller,
+ * the terms, the withdrawal policy and form). Each part below is a template of its own.
  */
 ?>
 <div class="cbx-order-mail cbx-order-mail-<?php echo hsc($this->kind);?>">
 
 	<h1 class="cbx-order-mail-heading" style="margin:0 0 10px 0;font-size:21px;line-height:1.3;font-weight:bold;"><?php echo hsc($this->heading);?></h1>
 
+	<?php if ($this->greetingText !== '') { ?>
+		<p class="cbx-order-mail-greeting" style="margin:0 0 8px 0;"><?php echo hsc($this->greetingText);?></p>
+	<?php } ?>
 	<?php if ($this->contextText !== '') { ?>
 		<p class="cbx-order-mail-context" style="margin:0 0 8px 0;"><?php echo hsc($this->contextText);?></p>
 	<?php } ?>
@@ -46,5 +51,7 @@ defined('CB_VALID_ENTRY') or die();
 	<?php $this->renderView('addresses'); ?>
 
 	<?php $this->renderView('payment'); ?>
+
+	<?php $this->renderView('legal'); ?>
 
 </div>

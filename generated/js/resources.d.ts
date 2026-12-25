@@ -78,8 +78,10 @@ interface CbxQuoteResource {
 	discountPercent: string | null;
 	/** Why the discount was granted. */
 	discountReason: string | null;
-	/** The tax per rate, from the document's frozen rates. Empty for a tax-free document. */
-	taxes: Array<{ name: string | null; rate: string; taxable: string; amount: string }>;
+	/** The tax per rate, from the document's frozen rates - a rate made of two taxes (GST 5 % + PST 7 %) as two entries. Empty for a tax-free document. */
+	taxes: Array<{ name: string | null; rate: string; taxable: string; amount: string; kind: "primary" | "secondary" }>;
+	/** Where the document is taxed, and the customer's tax exemption. */
+	taxPlace: { taxationCountry: string | null; deliveryCountry: string | null; oss: boolean; exemptionId: number | null; exemptionCertificate: string | null };
 	/** What the sales partner that raised the document earns; null without a partner. */
 	partner: { commission: CbxMoney | null; overage: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
 	/** The sales partner's deal on its quote - its sales tracking towards its customer, separate from the quote's status. Null for a quote no sales partner raised; served to the store and that partner only. Changed with the action deal. */
@@ -180,8 +182,10 @@ interface CbxOrderResource {
 	discountByRate: Array<{ rate: string; discount: string; tax: string }>;
 	/** The quote's own discount in percent, copied from it, or null. A decimal string. */
 	discountPercent: string | null;
-	/** The tax per rate, from the document's frozen rates. Empty for a tax-free document. */
-	taxes: Array<{ name: string | null; rate: string; taxable: string; amount: string }>;
+	/** The tax per rate, from the document's frozen rates - a rate made of two taxes (GST 5 % + PST 7 %) as two entries. Empty for a tax-free document. */
+	taxes: Array<{ name: string | null; rate: string; taxable: string; amount: string; kind: "primary" | "secondary" }>;
+	/** Where the document is taxed, and the customer's tax exemption. */
+	taxPlace: { taxationCountry: string | null; deliveryCountry: string | null; oss: boolean; exemptionId: number | null; exemptionCertificate: string | null };
 	/** What the sales partner that raised the document earns; null without a partner. */
 	partner: { commission: CbxMoney | null; overage: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
 	/** How it was paid. The attempts are GET /commerce/payments?filter[orderId]={id}. */

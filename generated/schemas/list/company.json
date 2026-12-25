@@ -1,0 +1,150 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/company.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a company list (GET /v1/company) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "applied_at": {
+            "description": "Added at — When the store added the company (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "change_requested": {
+            "default": "0",
+            "description": "Change requested — Read-only. 1 while the sales partner has asked to change its company details and the store has not decided yet; the request itself is decided in the company form (saving applies it) or declined.",
+            "enum": [
+                0,
+                1
+            ],
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "commission_percent": {
+            "description": "Commission — The partner's commission, as a percentage of the net value of what it sells. Empty = the store's default. A product's own percentage wins over this one; a `sales-partner-product` row wins over both.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                },
+                "override_commission": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "company_name": {
+            "default": "",
+            "description": "Company name — The company's name, as it is printed on its quotes and orders.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "company_type": {
+            "default": "direct_customer",
+            "description": "Company type — What the company is to the store: `direct_customer` buys for itself, `sales_partner` sells the store's products on. The partner settings (partner code, pricing mode, customer disclosure, commission, overage, product rates, regional sales manager, territories) only mean something for a `sales_partner`; they are ignored for a `direct_customer`.",
+            "enum": [
+                "direct_customer",
+                "sales_partner"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "partner_code": {
+            "description": "Partner code — The store's own code for the company (its ERP or contract number). Unique among the sales partners; empty when the store does not use codes.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "regional_sales_manager_id": {
+            "description": "Regional sales manager — The regional sales manager who looks after the partner (see regional-sales-manager). Empty = nobody is assigned yet.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "company_type": {
+                    "in": [
+                        "sales_partner"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "regional-sales-manager",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/regional-sales-manager.json"
+            }
+        },
+        "status": {
+            "default": "approved",
+            "description": "Status — Whether the company is active (`approved`) or paused (`suspended`). Only the employees of an active partner can keep customers and raise documents for them. A company is not applied for or approved - the store keeps it; what is approved is each employee. Writing a new status stamps `decided_at` and fires the `partner.decided` webhook.",
+            "enum": [
+                "",
+                "approved",
+                "suspended"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        }
+    },
+    "required": [
+        "applied_at",
+        "change_requested",
+        "commission_percent",
+        "company_name",
+        "company_type",
+        "id",
+        "partner_code",
+        "regional_sales_manager_id",
+        "status"
+    ],
+    "title": "company list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "company",
+        "primaryKey": "id"
+    }
+}

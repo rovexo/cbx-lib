@@ -14,7 +14,7 @@ dealer. US-6a.5, US-6a.8.
 | **Leads to** | From pricing and approvals: [one quote to price](#pricing-quotes), the buyer's [quote page](quote-and-order.md#the-quote), the back office (new tab), the [customer area](customer-area.md#overview). From the locator: directions, a partner's phone and website (all outside the shop). From not available: the [product list](product-list.md) or the home page |
 | **Exists when** | Commerce is on. Pricing: for people in **People who price quotes**, or a regional sales manager allowed to release prices. Approvals: for anybody who may decide something. Dealer locator: **Turn on sales partners** and **Turn on the dealer locator**. |
 | **Look** | Pricing, approvals and the not-available page: storefront design (`storefront.css` with the areas' `commerce2-partner.css`, plus `approvals.css` and `quotepricing.css`), light and dark. The dealer locator: its own `partner-locator.css` on the storefront tokens, so it follows the store's colour scheme like the other pages (`--cb-locator-*` on `.cb-locator-view` are read from `--cb-primary`, `--cb-text`, `--cb-surface`, `--cb-ground`, `--cb-border`; only the map's land, water and borders keep `light-dark()` pairs of their own; the store's colour is `--cb-locator-accent`, what is drawn with it `--cb-locator-tint`, a logo's ground `--cb-locator-logo-ground`), sizes in px or `--cbx-rem`. The chosen dealer's name stays on the map: right of the pin, else left of it, else above it. |
-| **Templates** | `views/quotepricing/tmpl/default.php` (the list), `quote.php` (one quote, `layout=quote`); `views/approvals/tmpl/default.php` (+ `adjust.php`, the price adjustment, loaded with `renderView('adjust')`, so it can be overridden alone); `views/partnerlocator/tmpl/default.php`; `views/commerce2unavailable/tmpl/default.php` |
+| **Templates** | `views/quotepricing/tmpl/default.php` (the list), `quote.php` (one quote, `layout=quote`); `views/approvals/tmpl/default.php` (+ the parts `row.php`, `account.php`, `quote.php`, `request.php`, `facts.php`, `decision.php`, `decided.php`, each overridden alone; the new company's form is `views/companyrequestform/tmpl/`); `views/partnerlocator/tmpl/default.php`; `views/commerce2unavailable/tmpl/default.php` |
 | **Root element** | `div.cb-content.kenedo-view` plus: `.view-quotepricing.commerce2-partner-view.cb-quote-pricing-view`; `.view-approvals.commerce2-partner-view.cb-approvals-view`; `.view-partnerlocator.cb-locator-view.cb-locator-map-<own, google>`; `.view-commerce2unavailable.commerce2-partner-view.commerce2-unavailable-view.commerce2-unavailable-<area>.commerce2-unavailable-reason-<reason>` |
 | **Styles** | Pricing: `storefront.css`, `commerce2-partner.css`, `approvals.css`, `quotepricing.css`; Approvals: `storefront.css`, `commerce2-partner.css`, `approvals.css`; Unavailable: `storefront.css`, `commerce2-partner.css`; Locator: `partner-locator.css` only; all in `assets/css/`, plus `tom-select.bootstrap5.css` (not on the unavailable page) |
 | **Scripts** | Pricing: once `configbox/xhrforms::initXhrForms`, `configbox/quotelineprices::init`; each `configbox/formissues::initEach`, `configbox/approvals::initSelectsEach`. Approvals: the same plus once `configbox/approvals::initApprovals`. Locator: each `configbox/partnerLocator::initEach` (config in `script.cb-locator-config`). Unavailable: none |
@@ -103,39 +103,38 @@ be sent twice while it is on its way.
 
 ## Approvals
 
-"Approvals" with a count; "Everything that waits for your decision. Others may have been told as
-well - whoever decides first decides, and the person who asked is told by e-mail." Tabs "All (n)" and
-one per kind, when there is more than one kind. Kinds: sales partner account requests, company
-account requests, company details changes, AI agent use, access for systems, orders placed by AI
-agents, quotes waiting for prices, orders above a limit.
+"Approvals"; "What waits for your decision. The person who asked is told by e-mail." Tabs with their counts: "All",
+"Accounts", "Quotes", "Orders", "Changed details", "AI agent use", "System accesses" - only those with something
+waiting - and "Decided". Under a tab, one row per request: who or what, the amount where there is one, how long ago.
+The oldest comes first. A row opens to the details and the decision; one is open at a time.
 
-Each item: the facts, "Their message"; "Look at it in full" on the three kinds that are quotes
-(quotes waiting for prices, orders placed by AI agents, orders above a limit); for account requests a
-company choice; a note ("Message to the customer (needed to return or decline)" on a quote request,
-else "Message to the person who asked (optional)"); "Valid until" on a quote request; **Approve** (or
-**Release prices to the customer**), **Return for changes** (quote requests), **Decline**; "Adjust
-before deciding" folds out prices, discount and an internal note (only the note without leave to set
-prices). Then "Decided lately" (the last 20) and "To your customer area". Empty: "Nothing waits for
-your decision." Below 576px facts and fields go to one column.
+- **An account request:** their own words and the facts, then "Which sales partner is it for?" (or "Which company is
+  it for?"): the store's company that sounds like theirs, "A new company", or another one from a searchable list.
+- **A quote waiting for prices:** its lines with an editable unit price, "Discount on the quote (%)", "Valid until",
+  and "Internal note". Without leave to set prices, the prices are plain text.
+- **Everything else:** the facts, with "Look at it in full" where there is a page for it.
+
+"Decided" lists the last 20 decisions. Empty: "Nothing waits for your decision". Below 576px facts and fields go to
+one column.
 
 ### Interactions
 
-Every decision is sent without a page load (`configbox/xhrforms`): the page is fetched again and put
-in place, the item that was decided is gone from it, and a notice at the foot of the window says what
-happened for 5 seconds.
+Decisions are sent without a page load (`configbox/requestRows`). The row becomes one line that says what happened,
+and the counts go down. Without the script every row is open and its form posts as usual.
 
 | Control | What happens | Feedback | Afterwards | Phone |
 |---|---|---|---|---|
-| **All (n)** and a tab per kind | Loads the page narrowed to one kind (`kind=`) | Normal link; the current tab has `aria-current` | The same page, narrowed | Same |
-| **All quotes waiting for prices** (in the quote requests' group) | Loads the pricing list narrowed to "Price requested only" | Normal link | [Pricing quotes](#pricing-quotes), with **Back to approvals** | Takes its own row below 576px |
+| A tab | Loads the page narrowed to it (`kind=`, a tab's key or a kind of request) | Normal link; the current tab has `aria-current` | The same page, narrowed | The tabs scroll sideways |
+| A row | Opens or closes it | The arrow turns; `aria-expanded` | The row that was open closes | The amount goes below the name |
+| **All quotes waiting for prices** (quotes) | Loads the pricing list narrowed to "Price requested only" | Normal link | [Pricing quotes](#pricing-quotes), with **Back to approvals** | Same |
 | **Look at it in full** | Loads the quote: the pricing page for quote requests and AI agents' orders, the buyer's quote page for orders above a limit | Normal link | [One quote to price](#pricing-quotes) or [the quote page](quote-and-order.md#the-quote), both with **Back to approvals** | Same |
-| **Approve as an employee of** / **Approve for the company account** (account requests) | Chooses "A new company: %s" or an existing one | Searchable (Tom Select) | Focus stays | Same |
-| **Adjust before deciding** (quote requests) | A disclosure opens the unit prices with **Back to the list price**, "Discount on the quote (%)" and "Internal note" | – | Stays open until closed | The lines become cards and the fields one column below 576px |
-| **Apply** in the adjustment | Saves the prices, discount and note without deciding | The button is busy and "Saving..." shows beside it; a refusal is marked under its field | The page in place with the adjustment still open, and "Your changes are saved. The customer sees no prices until you release them." | Same |
-| **Approve** / **Release prices to the customer** | Decides the item; a quote request is released with the prices, discount and validity as adjusted | As Apply | "Approved. The person who asked is told by e-mail.", "The prices are released. The customer can see them now and accept the quote.", or for an AI agent's order "Approved - it is an order now. The customer was told by e-mail." | Same |
-| **Return for changes** | Sends a quote request back to the buyer with the message | As Apply | "Returned for changes. The customer got your message by e-mail and can amend the quote." | Same |
-| **Decline** | Declines the item | As Apply | "Declined. The person who asked is told by e-mail." | Same |
-| An entry under **Decided lately** | Loads the page of what was decided; an entry that only the back office shows opens there, in a new tab ("Opens in the back office, in a new tab") | Normal link | The quote, or the back office | The table scrolls sideways if needed |
+| **A new company** | The button reads "Create the company and approve" and opens the whole company form in a dialog, filled in from the request | A busy button while the form loads | The company is stored and the request approved together; a refusal is marked in the dialog | The dialog fills the screen |
+| **Add a message** | Shows the message field | – | Goes along with the approval | Same |
+| **Save for later** (quotes) | Saves the prices, discount and note without deciding | The button is busy; "Saved" shows under the buttons; a refusal is marked at its field | The row stays open, its amount follows | Same |
+| **Approve** / **Release prices to the customer** | Decides; a quote is released with the prices, discount and validity in the fields | The button is busy; a refusal is marked at its field | The row's line says what happened | Same |
+| **Return for changes** (quotes), then **Return the quote** | Asks "What should they change?" (needed) and sends the quote back | As Approve | As Approve | Same |
+| **Decline**, then **Decline the request** / **Decline the quote** | Asks for the reason: needed for a quote, else optional. **Back** leaves the step | As Approve | As Approve | Same |
+| An entry under **Decided** | Loads the page of what was decided; an entry that only the back office shows opens there, in a new tab ("Opens in the back office, in a new tab") | Normal link | The quote, or the back office | The table scrolls sideways if needed |
 | **To your customer area** | Loads the customer area | Normal link | [Customer area](customer-area.md#overview) | Same |
 
 A company approver approving an order that an AI agent placed gets "Approved. An AI agent placed this
@@ -145,11 +144,11 @@ with "Please sign in to see the approvals that wait for you." Whoever decides fi
 
 ## Dealer locator
 
-![The dealer locator: the title and introduction, the search (country, postal code, Search, Use my location), the list "All sales partners" with pins, names and places, and the built-in map with pins and zoom buttons. The map stays light in the dark scheme.](img/dealer-locator-1440.jpeg)
+![The dealer locator: the title and introduction, the search (country, postal code, Search, Use my location), the list "All sales partners" with pins, names and places, and the built-in map with pins and zoom buttons. The map stays light in the dark scheme.](img/dealer-locator-1440.webp)
 
 *The dealer locator · wide screen, 1440 px*
 
-![The dealer locator on a phone: the search, then the map above the list.](img/dealer-locator-390.jpeg)
+![The dealer locator on a phone: the search, then the map above the list.](img/dealer-locator-390.webp)
 
 *The dealer locator · phone, 390 px wide*
 
@@ -235,11 +234,11 @@ The page has one control.
 | From | The menu item **Approvals**, the e-mails to the people who decide | Approvals |
 | From | The host's menu item or link to the dealer locator | Dealer locator: **Turn on sales partners** and **Turn on the dealer locator** |
 | From | The [customer area](customer-area.md#overview), the [partner area](partner-area.md#states-before-the-area), pricing, approvals, the company account and the request pages | Not available: the page's feature is off |
-| To | [One quote to price](#pricing-quotes) | A quote number in the pricing list; **Look at it in full** on a quote request or an AI agent's order; an entry under **Decided lately** |
-| To | [The quote page](quote-and-order.md#the-quote) | **Look at it in full** on an order above a company limit; an entry under **Decided lately** |
+| To | [One quote to price](#pricing-quotes) | A quote number in the pricing list; **Look at it in full** on a quote request or an AI agent's order; an entry under **Decided** |
+| To | [The quote page](quote-and-order.md#the-quote) | **Look at it in full** on an order above a company limit; an entry under **Decided** |
 | To | [Approvals page](#approvals) | **Back to approvals**, when pricing was opened from there |
 | To | [Customer area](customer-area.md#overview) | **To your customer area** on the approvals page |
-| To | The back office, in a new tab | **In the back office** on one quote; back-office entries under **Decided lately** |
+| To | The back office, in a new tab | **In the back office** on one quote; back-office entries under **Decided** |
 | To | Outside the shop | The locator's **Directions**, phone number and website |
 | To | [Product list](product-list.md) or the home page | **See our products**, **Go to the home page** on the not-available page |
 
@@ -272,10 +271,10 @@ files are the list of what a template can use: `views/quotepricing/view.html.php
 
 | On `$this` | What it holds | Comes from | Shape |
 |---|---|---|---|
-| `groups`, `total` | What waits for this person, by kind; how many in all | `ConfigboxApprovals::getPending()`, labels from `ConfigboxApprovals::getTypes()` | type => `{label, items}`; each item an object with `type`, `typeLabel`, `id`, `key`, `title`, `subtitle`, `requestedAt`, `requestedBy`, `facts`, `said`, `amount`, `mayDecide`, `blocker`, `decisions`, `link`, `backOfficeLink`, `row` |
-| `filters`, `kind` | The tabs ("label (count)" per kind) and the kind the page is narrowed to | the view class | type => string; string |
-| `history` | Decided lately (the last 20) | `ConfigboxApprovals::getHistory()` | Objects with `type`, `typeLabel`, `title`, `subtitle`, `outcome`, `decidedAt`, `decidedBy` |
-| `adjust`, `open` | Per quote request, what **Adjust before deciding** needs; the item whose adjustment stays open after Apply | `ConfigboxQuotePricing::getDetail()`, `ConfigboxLinePrices::getStaffBlocker()` | approval key => `{detail, maySetPrices, pricesBlocker, suggestedValidUntil}`, `detail` as on the pricing page |
+| `groups`, `total` | What the open tab shows; how many wait in all | `ConfigboxApprovals::getPending()` | tab key => `{label, items, link, linkLabel}`; each item an object with `type`, `typeLabel`, `id`, `key`, `title`, `subtitle`, `requestedAt`, `requestedBy`, `facts`, `said`, `amount`, `mayDecide`, `blocker`, `decisions`, `link`, `backOfficeLink`, `row`, and what `describeItem()` adds: `tab`, `template`, `sub`, `ago`, `person`, `companyFormUrl`, `question`, `choices`, `choice`, `matchId`, `companies` |
+| `tabs`, `kind`, `item` | The tabs; the one that is open (`''` = All, `decided`); the request a part is rendering | the view class, `getTabDefinitions()` | tab key => `{label, count, url, active}`; string; object |
+| `history` | The tab Decided (the last 20) | `ConfigboxApprovals::getHistory()` | Objects with `type`, `typeLabel`, `title`, `subtitle`, `outcome`, `decidedAt`, `decidedBy` |
+| `adjust`, `open` | Per quote waiting for prices, what its price fields need; the request that starts open | `ConfigboxQuotePricing::getDetail()`, `ConfigboxLinePrices::getStaffBlocker()` | approval key => `{detail, maySetPrices, pricesBlocker, suggestedValidUntil}`, `detail` as on the pricing page; an approval key |
 | `partners`, `customerCompanies` | The companies an account request may be approved for | `#__cbx_company`, read by the view class | id => company name |
 | `urlPage`, `urlCustomerArea`, `urlPricingList` | The page's own address and its links | `ConfigboxApprovals`, `ConfigboxCommerce2CustomerArea` | Strings; `linkTo()` adds the way back to a link |
 
@@ -321,10 +320,11 @@ Where a coding agent looks:
 - How the parts behave underneath: [the pricing pages](../../technical/com_configbox_quote_pricing.md#the-storefront-pages---viewquotepricing) and [deciding a quote request](../../technical/com_configbox_quote_pricing.md#deciding---release-return-decline), [line prices and the quote discount](../../technical/com_configbox_quote_line_prices.md), [the approvals page](../../technical/com_configbox_approvals.md#the-storefront-page) and [the kinds of approval](../../technical/com_configbox_approvals.md#the-kinds), [AI agents' orders and the store's approval](../../technical/com_configbox_agent_access_and_order_approval.md); the locator's settings and its tracking events in [Set up the dealer locator](../../admin-guide/commerce/set-up-the-dealer-locator.md#for-your-web-agency-conversion-tracking).
 - What the screens are for: [US-6a.5 and US-6a.8](../../functional/com_configbox_user_stories.md#epic-6a--sales-partners-and-company-accounts-commerce); who sees them: [who the visitor is](../../functional/com_configbox_storefront_screens.md#13-who-the-visitor-is) and [Commerce off, evaluation or live](../../functional/com_configbox_storefront_screens.md#11-commerce-off-evaluation-or-live).
 
-- Pricing and approvals send their forms through `configbox/xhrforms` (`data-xhr-form`), which fetches the page again and replaces the view; `configbox/quotelineprices` handles the unit price fields (`data-list-price`, the "Back to the list price" control `.cb-quote-pricing-reset`). Phone lists use `.cb-line-cards`.
-- Parts: pricing `.cb-quote-pricing-table`, `.cb-quote-pricing-row`; approvals `.cb-approvals-group`, `.cb-approvals-history`; locator `#cb-dealer-locator.cb-locator`, `.cb-locator-item[data-partner-id]`, `.cb-locator-detail`.
-- The adjust form of an approval is its own part, `approvals/tmpl/adjust.php`, which `default.php` renders with `renderView()` once per item that offers it. It reads `$this->adjustItem` (the item) and `$this->adjustEntry` (that item's entry of `$this->adjust`), both set right before, and `$this->open` (the key of the item whose adjust form is open); a copy in `data/customization/templates/approvals/adjust.php` replaces it alone.
-- What the templates read: `quotepricing/default.php` `rows`, `total`, `page`, `filters`, `activeFilters`, `choices`, `waiting`, `allowed`, `urlList`, `urlBackToApprovals` and the methods `getListUrl()`, `when()`; `quotepricing/quote.php` `detail`, `earnings`, `allowed`, `mayPrice`, `maySetPrices`, `priceBlocker`, `setPricesBlocker`, `partnerGroup`, `suggestedValidUntil`, `urlList`, `urlQuote`, `urlBackOffice`, `urlBackToApprovals`, `when()`; `approvals/default.php` `groups`, `kind`, `total`, `filters`, `history`, `adjust`, `partners`, `customerCompanies`, `urlPage`, `urlPricingList`, `urlCustomerArea`, `linkTo()`. Each is declared in its view class. The approvals script (`assets/javascript/approvals.js`) reads `.cb-approvals-view`, `.cb-approval-company`, `.cb-approval-company-select` and `.cb-approval-mode`: an override keeps them.
+- Pricing sends its forms through `configbox/xhrforms` (`data-xhr-form`), which fetches the page again and replaces the view; approvals send theirs through `configbox/requestRows` (`data-request-form`); `configbox/quotelineprices` handles the unit price fields (`data-list-price`, the "Back to the list price" control `.cb-quote-pricing-reset`). Phone lists use `.cb-line-cards`.
+- Parts: pricing `.cb-quote-pricing-table`, `.cb-quote-pricing-row`; approvals `.cb-approvals-tab[data-kind]`, `.cb-approval-item[data-kind][data-approval-id]`, `.cb-approvals-history`; locator `#cb-dealer-locator.cb-locator`, `.cb-locator-item[data-partner-id]`, `.cb-locator-detail`.
+- A request on the approvals page is made of parts: `row.php` (the row), then the part in `$this->item->template` (`account.php`, `quote.php` or `request.php`, with `facts.php`), then `decision.php`. Each reads `$this->item`; copy only the one you change to `data/customization/templates/approvals/`. The events `onConfigBoxApprovalTabs` and `onConfigBoxApprovalItem` change tabs, facts and the part without a template. What a copied part keeps: [the hooks of the rows](../com_configbox_back_office_screens.md#3-account-requests).
+- The form of a new company is the same as in the back office, with a store's own company fields in it: [the form of a new company](../com_configbox_back_office_screens.md#the-form-of-a-new-company).
+- What the templates read: `quotepricing/default.php` `rows`, `total`, `page`, `filters`, `activeFilters`, `choices`, `waiting`, `allowed`, `urlList`, `urlBackToApprovals` and the methods `getListUrl()`, `when()`; `quotepricing/quote.php` `detail`, `earnings`, `allowed`, `mayPrice`, `maySetPrices`, `priceBlocker`, `setPricesBlocker`, `partnerGroup`, `suggestedValidUntil`, `urlList`, `urlQuote`, `urlBackOffice`, `urlBackToApprovals`, `when()`; `approvals/default.php` and its parts `groups`, `tabs`, `kind`, `item`, `total`, `history`, `adjust`, `open`, `partners`, `customerCompanies`, `urlPage`, `urlCustomerArea`, `linkTo()`. Each is declared in its view class. The approvals script (`assets/javascript/approvals.js`) reads `.cb-approvals-view` and `.cb-approval-company-select`: an override keeps them.
 - The kinds of approval and the filters of the pricing list are fixed in code (`ConfigboxApprovals`, `ConfigboxQuotePricing`); a store cannot add a kind.
 - The locator reads everything (partners, map provider, endpoints, texts) from the JSON in `script.cb-locator-config`; a custom template keeps that element, `#cb-dealer-locator`, and the `data-partner-id` on list items and detail panels. Map: `cb-locator-map-own` (built-in, `assets/geo/world.json`) or `cb-locator-map-google` (only with a Google key; without one the built-in map shows).
 - `commerce2unavailable` is never addressed directly: controllers call `ConfigboxViewCommerce2Unavailable::show($area, $reason)` when a page's feature is off.

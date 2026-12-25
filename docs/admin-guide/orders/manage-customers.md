@@ -16,7 +16,7 @@ upgrade someone to the trade group, or link a store customer to their site login
 
 1. Open **Customers** in the CBX menu and open a record (the orders list links here from each order too):
 
-   ![The customer form](./img/customer-edit.jpeg)
+   ![The customer form](./img/customer-edit.webp)
 
 2. What you'll actually edit:
    - **Billing Address** — company, salutation, name, address, country/state, email, phone.
@@ -51,16 +51,17 @@ A store that has Commerce switched on has a second list, **Commerce › All cust
 one entry for everybody the store sells to - people and organizations, your own customers and the
 customers your sales partners keep with you:
 
-![The All customers list with the Customer of column](./img/all-customers.jpeg)
+![The All customers list with the Customer of column](./img/all-customers.webp)
 
-- The list shows **Name**, **Type** (**Person** or **Organization**), **Customer of** and
-  **Email**.
+- The list shows **Name**, **Type** (**Person** or **Organization**), **Customer of**,
+  **Email** and **Phone**.
 - **Customer of** says whose customer somebody is: **Direct** for your own, the sales partner's
   name for a customer a partner keeps, and **Sales partner** for the partner companies
   themselves.
 - To see one kind only, press **Filters** and choose under **Customer of**: **All customers**,
   **Direct customers**, **Customers of sales partners**, or **Customers of** one particular
-  partner.
+  partner. The same bar narrows the list by **Type**, by name, e-mail address or phone number,
+  and by **Buys as**.
 
 Open an entry to change it. Its fields are in the section **General**: **Type**, **Name**,
 **Email**, **Phone**, **Tax ID** with its **Tax ID type**, **Customer of**, the **Default billing

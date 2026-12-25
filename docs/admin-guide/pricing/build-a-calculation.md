@@ -25,7 +25,7 @@ price — *entry in Width × entry in Height × 0.20*.
    as a formula; choose **Matrix** or **Code** for the other kinds).
 2. Build the expression in the editor:
 
-   ![The formula editor with an area-price formula](./img/calculation-formula.jpeg)
+   ![The formula editor with an area-price formula](./img/calculation-formula.webp)
 
    - Drag terms from **Calculation Terms** into the **Calculation** area above it. The
      arithmetic chips (**+ − * /**, in orange) and a **Number** chip (type its value, e.g.
@@ -41,8 +41,8 @@ price — *entry in Width × entry in Height × 0.20*.
        - **Calculations** — the result of another calculation of this product; this is how you
          compose small readable pieces instead of one monster formula.
        - **Customer** — values from the customer's group, for segment-dependent math.
-       - **Functions** — **Round**, **Lowest value**, **Highest value** (and any store-specific
-         extras): each parameter is a slot you drop further terms into.
+       - **Functions** — **Round**, **Lowest value**, **Highest value**, **Days between**,
+         **Date plus days**, **Today** (and any store-specific extras): each parameter is a slot you drop further terms into.
    - A term stays where you drop it; dropped anywhere else, it slides back to where it came
      from.
    - Arrange chips left-to-right; normal arithmetic precedence applies, and **Put in
@@ -59,10 +59,13 @@ price — *entry in Width × entry in Height × 0.20*.
      Recurring Price / Weight Calculation; on an answer those sit in its **Recurring pricing**
      section, behind its own **Calculated recurring price** switch, and its **Weight** section), or
    - use it as a **Calculated Minimum/Maximum Value** on a numeric question, or
+   - use it as the earliest or latest date of a calendar question (set the limit to *calculated*).
+     It has to return a date: build it with **Date plus days**, not as a number of days
+     ([example](../products/ask-for-dates.md)), or
    - reference it from a [rule](../rules/build-a-rule.md) ("Results of calculations") or from
      another calculation.
 
-   ![The whole question form, with the Calculations section's price and weight assignments highlighted](./img/attach-calculation.jpeg)
+   ![The whole question form, with the Calculations section's price and weight assignments highlighted](./img/attach-calculation.webp)
 
 5. Check it live: open the configurator, change the inputs, watch the price move.
 

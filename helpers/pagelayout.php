@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * questions go, per screen size. A product picks one (`page_layout` on the product), the store has a
  * default (`page_layout` in Settings), and the standard preset applies when neither says anything.
  *
- * THE BLOCKS. `visualization` (the picture or the 3D view), `overview` (the selections with their
+ * THE BLOCKS. `visualization` (the picture), `overview` (the selections with their
  * prices) and `configurator` (the page heading, its steps and the questions). The configurator is
  * always shown. The price bar is not a block: it stays at the bottom of the viewport.
  *

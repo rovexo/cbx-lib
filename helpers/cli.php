@@ -1586,7 +1586,7 @@ class ConfigboxCliHelper {
 		}
 
 		$minAgeSeconds = ($minAgeHours === null)
-			? $uploadType::SWEEP_MIN_AGE_SECONDS
+			? ConfigboxConfigurationLinks::getUploadGraceSeconds($uploadType::SWEEP_MIN_AGE_SECONDS)
 			: max(0, (int) $minAgeHours) * 3600;
 
 		return $uploadType::sweepOrphanedFiles($minAgeSeconds, $dryRun);
@@ -1596,15 +1596,15 @@ class ConfigboxCliHelper {
 	/**
 	 * langType => the model and table whose id the strings `key` column points at.
 	 *
-	 * Built from the models themselves. Where two models declare the same langType the first wins;
-	 * they do not overlap in the stock definitions, and a collision would mean the type is ambiguous
-	 * rather than that one answer is right.
+	 * Built from the models themselves. A langType two different fields declare (getLangTypeClashes()) has no
+	 * single owner: it is left out, so the purge never takes one field's rows for orphans of the other.
 	 *
 	 * @return array<int, array{table: string, key: string, model: string, property: string}>
 	 */
 	protected static function getStringTypeOwners() {
 
 		$owners = array();
+		$clashing = self::getLangTypeClashes()['clashes'];
 
 		foreach (ConfigboxEntityApiHelper::getEntityModels() as $model) {
 
@@ -1616,7 +1616,7 @@ class ConfigboxCliHelper {
 
 				$langType = (int) $property->getPropertyDefinition('langType', 0);
 
-				if (!$langType || isset($owners[$langType])) {
+				if (!$langType || isset($owners[$langType]) || isset($clashing[$langType])) {
 					continue;
 				}
 
@@ -1630,6 +1630,140 @@ class ConfigboxCliHelper {
 		}
 
 		return $owners;
+	}
+
+	/**
+	 * The language types of every translatable field - `configbox:strings:check`.
+	 *
+	 * A translatable text is stored in `#__configbox_strings` under its field's langType and the record's id. Two
+	 * fields with one langType therefore write into the same rows wherever their records' ids meet: saving one deletes
+	 * or overwrites the other (3.8.590: Store information's imprint and a question's info unit shared 166, and saving
+	 * question 1 wiped the imprint of store 1). Each translatable field needs a type of its own.
+	 *
+	 * Walks every model file of the component and of the customization folder (models/), loads it and reads
+	 * getProperties() - which includes a store's own fields (model_property_customization) - and collects each
+	 * translatable property's langType. One field reached through two models of the same table (and the same
+	 * property name) is one owner, not a clash.
+	 *
+	 * @return array{types: array, clashes: array, skipped: string[]} types: langType => owners (model, table,
+	 *               property), sorted; clashes: the langTypes with more than one owner; skipped: models that could not
+	 *               be loaded, with the reason
+	 */
+	public static function getLangTypeClashes() {
+
+		$files = glob(KenedoPlatform::p()->getComponentDir('com_configbox').'/models/*.php') ?: array();
+		$customDir = KenedoPlatform::p()->getDirCustomization().'/models';
+		if (is_dir($customDir)) {
+			$files = array_merge($files, glob($customDir.'/*.php') ?: array());
+		}
+
+		$types = array();
+		$skipped = array();
+		$seenClasses = array();
+
+		foreach ($files as $file) {
+
+			$base = basename($file, '.php');
+
+			try {
+				$model = KenedoModel::getModel('ConfigboxModel'.$base);
+			}
+			catch (Throwable $e) {
+				$skipped[] = $base.': '.$e->getMessage();
+				continue;
+			}
+
+			if (!$model instanceof KenedoModel || isset($seenClasses[get_class($model)])) {
+				continue;
+			}
+			$seenClasses[get_class($model)] = true;
+
+			try {
+				$properties = $model->getProperties();
+				$table = (string) $model->getTableName();
+			}
+			catch (Throwable $e) {
+				$skipped[] = $base.': '.$e->getMessage();
+				continue;
+			}
+
+			foreach ($properties as $property) {
+
+				if ($property->getType() !== 'translatable') {
+					continue;
+				}
+
+				$langType = (int) $property->getPropertyDefinition('langType', 0);
+				if (!$langType) {
+					continue;
+				}
+
+				// One field, two models over its table: one owner
+				$ownerKey = $table.'.'.$property->propertyName;
+				if (isset($types[$langType][$ownerKey])) {
+					continue;
+				}
+
+				$types[$langType][$ownerKey] = array(
+					'model' => get_class($model),
+					'table' => $table,
+					'property' => (string) $property->propertyName,
+				);
+			}
+		}
+
+		ksort($types);
+
+		$clashes = array();
+		foreach ($types as $langType => $owners) {
+			$types[$langType] = array_values($owners);
+			if (count($owners) > 1) {
+				$clashes[$langType] = array_values($owners);
+			}
+		}
+
+		return array('types' => $types, 'clashes' => $clashes, 'skipped' => $skipped);
+	}
+
+	/**
+	 * `configbox:strings:check` as printable lines: each clash with its fields, or that every field has a type of its
+	 * own; with $list every type in use.
+	 *
+	 * @param array $result getLangTypeClashes()
+	 * @param bool  $list   Also list every language type and its field
+	 * @return array<int, array{level:string, text:string}>
+	 */
+	public static function describeLangTypeClashes(array $result, $list = false) {
+
+		$lines = array();
+		$describe = function($owner) {
+			return $owner['model'].'.'.$owner['property'].' ('.$owner['table'].')';
+		};
+
+		if ($list) {
+			foreach ($result['types'] as $langType => $owners) {
+				$lines[] = array('level' => 'text', 'text' => sprintf('  %4d  %s', $langType, implode(', ', array_map($describe, $owners))));
+			}
+		}
+
+		foreach ($result['skipped'] as $skipped) {
+			$lines[] = array('level' => 'note', 'text' => 'Model not checked - it could not be loaded: '.$skipped);
+		}
+
+		if (!$result['clashes']) {
+			$lines[] = array('level' => 'success', 'text' => 'Every translatable field has a language type of its own ('.count($result['types']).' types in use).');
+			return $lines;
+		}
+
+		foreach ($result['clashes'] as $langType => $owners) {
+			$lines[] = array('level' => 'error', 'text' => 'Language type '.$langType.' is used by '.count($owners).' fields: '.implode(', ', array_map($describe, $owners))
+				.'. Their texts overwrite each other wherever their record ids meet.');
+		}
+
+		$lines[] = array('level' => 'note', 'text' => 'Give each translatable field a langType no other field uses, and move the stored rows with a migration '
+			.'(see helpers/updates/3.8.590.php). The ranges taken are listed in docs/customization/com_configbox_property_definitions.md.');
+
+		return $lines;
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -2019,7 +2153,7 @@ class ConfigboxCliHelper {
 	 * @param array  $validation As checkProductPackage returned it
 	 * @param string $mode
 	 * @param array  $imported   Filled in as products land, so a caller catching can report the partial state
-	 * @return array<int, array{label:string, productId:int, removedCount:int}>
+	 * @return array<int, array{label:string, productId:int, taxNote:string, removedCount:int}>
 	 * @throws KenedoValidationException|KenedoSystemException
 	 */
 	public static function importProductPackage($path, array $validation, $mode, array &$imported = array()) {
@@ -2042,6 +2176,8 @@ class ConfigboxCliHelper {
 				$imported[] = array(
 					'label'        => $product['label'],
 					'productId'    => (int) $result['productId'],
+					// What became of its tax class ('' when it came with one): ConfigboxProductTransferImportHelper::applyDefaultTaxClass()
+					'taxNote'      => (string) ($result['taxClass']['note'] ?? ''),
 					'removedCount' => count($pruned['pages'] ?? array())
 						+ count($pruned['questions'] ?? array())
 						+ count($pruned['answers'] ?? array()),

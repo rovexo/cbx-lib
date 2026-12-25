@@ -53,6 +53,8 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 			'tooltip' => KText::_('COMMERCE2_PAYMENT_TOOLTIP_PROVIDER'),
 			'type' => 'dropdown',
 			'choices' => self::getProviderChoices(),
+			// A new one starts with nothing chosen - not with whichever provider comes first by name
+			'placeholder' => KText::_('COMMERCE2_PAYMENT_CHOOSE_PROVIDER', 'Choose a provider'),
 			'required' => 1,
 			'makeEditLink' => true, 'component' => 'com_configbox', 'controller' => 'adminpaymentproviders',
 			'positionList' => 20, 'positionForm' => 20000,
@@ -292,11 +294,13 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 	 * The published provider rows for the storefront checkout (a provider must also be currently installed +
 	 * configured to appear). Ordered.
 	 *
-	 * @param bool $forAgents Include the methods that only take AI agents' delegated payments
+	 * @param bool   $forAgents Include the methods that only take AI agents' delegated payments
+	 * @param string $currency  The ISO code the order will be in: a provider that names its currencies (getCurrencies(),
+	 *                          asked for with method_exists()) and not this one is left out. '' for any.
 	 *
 	 * @return object[]
 	 */
-	function getEnabledProviders($forAgents = false) {
+	function getEnabledProviders($forAgents = false, $currency = '') {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT * FROM `#__cbx_payment_provider` WHERE `published` = 1 ORDER BY `ordering`, `id`");
 		$rows = $db->loadObjectList();
@@ -315,7 +319,12 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 				continue; // half-configured — don't offer it
 			}
 			// A method that only takes AI agents' delegated payments has nothing to show a person.
-			if (!$forAgents && method_exists($provider, 'isAgentOnly') && $provider->isAgentOnly()) {
+			if (!$forAgents && method_exists($provider, 'isAgentOnly') && $provider->isAgentOnly($settings)) {
+				continue;
+			}
+			// A method for some currencies only (TWINT: Swiss francs)
+			$currencies = ($currency !== '' && method_exists($provider, 'getCurrencies')) ? (array) $provider->getCurrencies($settings) : array();
+			if ($currencies && !in_array(strtoupper($currency), array_map('strtoupper', $currencies), true)) {
 				continue;
 			}
 			$out[] = $row;
@@ -350,6 +359,8 @@ class ConfigboxModelPaymentProvider extends KenedoModel {
 			$provider = Commerce2PaymentProviderRegistry::getProvider($key);
 			$choices[$key] = $provider ? $provider->getTitle() : $key;
 		}
+		// By name, so adding and editing list them alike (the registry's order is the folders' order on disk)
+		natcasesort($choices);
 		return $choices;
 	}
 

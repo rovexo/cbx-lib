@@ -12,6 +12,9 @@ There are **two assistants sharing one configuration**, each on its own switch:
 | **The configurator advisor** | `configurator`, `cart` | `ai_advisor_enabled` | Getting ONE product's configuration right |
 | **The product finder** | `productlist` | `ai_catalog_advisor_enabled` | Working out WHICH product, then handing the visitor over |
 
+The first one goes along into the Commerce checkout and the quote request (`checkout`, `quoterequest`; also needs
+`ai_may_assist_checkout`), where it fills in the form: §14.
+
 A store visitor configuring a product gets a floating chat panel. The assistant knows the product
 (structure, answers, prices, descriptions, detail panes), talks in the visitor's language, and can
 **act**: make selections, explain why something is unavailable, run what-ifs, drive the visitor's
@@ -72,7 +75,7 @@ visitor message
 
 Settings live in the store settings' **AI Configurator Assistant** group (`models/config.php`,
 `ai_*` fields): the two enable switches, the corner of the button, chat model, analysis model, persona, greeting,
-house rules, the three permissions (may add to cart, may drive the page, may change the cart), rate
+house rules, the four permissions (may add to cart, may drive the page, may change the cart, may help in the checkout), rate
 limit, journal switches and retention.
 
 The API keys sit beside it in the **AI providers** group, one per provider; a model choice names its
@@ -109,8 +112,23 @@ falls back to the most restricted surface, never the other way round.
 It used to be a template inside each host view, and the two copies of the shell were byte-identical
 — kept in step by hand, and already drifting. Overriding it is now
 `data/customization/templates/chatadvisor/default.php`, once, instead of one file per host view. Its parts
-(`toggle.php`, `header.php`, `form.php`) can be overridden alone:
+(`toggle.php`, `header.php`, `notice.php`, `form.php`) can be overridden alone:
 [Customizing the advisor](../customization/storefront/configurator.md#customizing-the-advisor).
+
+### The notice — what the visitor is told (since 2026-12-21)
+
+`tmpl/notice.php`, between the title bar and the messages, on every surface: the visitor is talking to an AI
+(EU AI Act Art. 50), what they write is processed by the provider of the store's chat model
+(`ConfigboxAiModels::getProviderName($settings['model'])`), no personal data please (on the checkout and the quote
+request: contact and address details are fine, passwords and payment details are not), and a link to the privacy
+policy (`ConfigboxPrivacyLinks::getPrivacyPolicyUrl()`: the setting `privacy_policy_url`, then the store's own
+privacy page, then the event `onConfigboxGetPrivacyPolicyUrl(&$url)`; no link when none is known).
+
+With `ai_ask_consent` (*Ask visitors to agree before the first message*, `getSettings()['askConsent']`) the notice
+carries "I agree": `chatadvisor.js` keeps input and send off until it is clicked (`localStorage.cbChatAdvisorConsent`),
+sends `consent=1` with every message, and `ConfigboxControllerChatadvisor::consentIsMissing()` refuses a message
+without it before anything else happens (`errorCode` `CONSENT_REQUIRED`) - so nothing reaches the provider.
+A store can decide otherwise with `onConfigboxChatAdvisorConsent(&$missing, $surface)`.
 
 ### The binding — what grounds a conversation
 
@@ -963,11 +981,13 @@ vendor, so content gaps, feature demand and field bugs aggregate across stores.
 
 ## 8. The journal
 
+*Not for the checkout and the quote request: what is said there is never journaled (§14).*
+
 Enabled per settings; gated stricter than the admin area (`currentUserMayViewJournal()` — Joomla
 Super Users, WordPress administrators, Magento 2 admin-area users), because it shows visitors'
 words verbatim.
 
-Three tables (created by migrations, pruned by retention):
+Four tables (created by migrations, pruned by retention):
 
 - `#__configbox_chat_conversations` — one row per conversation: reference (`CADV-…`), product,
   cart position, user, model/persona, aggregate counters (turns, tokens, selections, refusals,
@@ -975,6 +995,9 @@ Three tables (created by migrations, pruned by retention):
   never overwrite it), satisfaction + lessons columns.
 - `#__configbox_chat_turns` — per turn: visitor message, reply, before/after selection
   snapshots, token/duration accounting, error.
+- `#__configbox_chat_conversation_documents` (3.8.472) — which quotes and orders came out of a conversation, see "How far a
+  conversation got" below. Since 3.8.540 also the host shop's own orders: `host_order_ref` (the shop's order number) and
+  `host_awaiting_payment`.
 - `#__configbox_chat_events` — the queryable record of everything inside a turn, one row each:
 
 | event_type | What | Category / detail |
@@ -992,6 +1015,29 @@ This taxonomy makes questions like "every refused selection", "all content wishe
 page action and why" plain SQL — for the admin journal and for analysis agents reading through
 the MCP server alike (`chat-conversation`, `chat-turn`, `chat-event` entities, read-only).
 
+**How far a conversation got (3.8.472)** — `ConfigboxChatOutcomeHelper` (`helpers/chatoutcome.php`), four stages: asked,
+configured, in the cart, on to checkout or quote.
+
+- `noteInCart($positionId)` stamps `chat_conversations.in_cart_at` when the conversation's configuration goes into the
+  cart, whoever pressed the button (`models/cartposition.php`).
+- `noteDocument($type, $documentId, $positionIds)` links the quote or the order to the conversations of its lines and fires
+  `onConfigboxChatConversationDocument`. A quote is noted when it is requested, an order when it counts as placed: an online
+  payment only once it is paid. An order made from a quote belongs to the quote's conversations.
+- `noteHostOrder($hostOrderRef, $positionIds, $awaitingPayment)` (3.8.540) does the same for an order of the host shop's
+  own checkout, kept by the shop's order number, and fires the event with type `host_order` and the number. The platform
+  calls it and follows the order: `setHostOrderAwaitingPayment($ref, $bool)` (counted only once it is paid) and
+  `forgetHostOrder($ref)` (cancelled or deleted - the shop has no foreign key into the table). On Magento the module's
+  `Observer/ConversationHostOrder` does it (`sales_model_service_quote_submit_success`, `sales_order_save_commit_after`,
+  `sales_order_delete_after`); waiting for payment means the states `pending_payment` and `payment_review`.
+  `getDocuments()` lists such an order as type `order` with `hostOrder` true, id 0 and the shop's number; the conversation
+  links it to the shop's back office through the platform method `getHostOrderAdminUrl($ref)`, where there is one, and
+  shows the number without a link otherwise. The reference is Magento's order number (increment id), as
+  `cbx_order.host_order_ref`: unique with Magento's default number sequences; a store whose store views share one number
+  range would need the entity id here instead.
+- `getStageCondition()` / `getStageSql()` are the one place that says what a stage is; the figures, the filter and the rows use them.
+- **Not seen:** orders of the classic checkout, and of a host shop whose platform does not call `noteHostOrder()` (only
+  Magento does so far). Earlier conversations have a stage only as far as the carts still told when the migration ran.
+
 ## 9. The analysis layers
 
 **Lessons (per conversation)** — `analyzeConversation()`: one call on the analysis model over the
@@ -1008,7 +1054,7 @@ prompt of their own (`analyzeAgentSession()`). `analyzeIdleConversations()` take
 `$source` (`both` | `human` | `agent`; CLI `--source`, MCP `source`), and the lid `--max` counts both
 kinds together. Evidence carries where it came from (`chat_recommendation_evidence.source`), and a
 recommendation's `source` is `human`, `agent` or `both` — recomputed whenever evidence is attached.
-The journal and the Recommendations screen filter by it with the Humans / Agents / Both switch.
+The Recommendations screen filters by it with the Humans / Agents / Both switch; Conversations has a tab for each.
 
 **A review is tried a limited number of times (since 3.8.373).** Every review is a paid request, and a conversation whose
 review failed used to stay due: the hourly job sent it again without end. Now `ConfigboxChatReviewAttemptsHelper` keeps the
@@ -1020,7 +1066,7 @@ failure on the conversation (`review_attempts`, `review_failed_at`, `review_erro
   (`ConfigboxAiProviderException::isOutage()`). The review waits for the first pause; after two outages in a row the run
   stops and leaves the rest for the next one. A request that was sent and timed out counts, because it may be charged.
 - A failure from before the last turn no longer counts: a conversation that goes on starts again.
-- A person may always try: "Run the analysis now" takes the failed ones after all others, and the conversation's page has
+- A person may always try: "Read them now" takes the failed ones after all others, and the conversation's page has
   **Try again**. Such an attempt is counted too, so a review that fails again stays given up.
 - The journal shows how many were given up, with a filter (`filter_review_given_up`), and the page says why.
 - The limits are open to a store: `onConfigboxGetChatReviewLimits`; `onConfigboxChatReviewFailed` tells of a failure.
@@ -1101,17 +1147,15 @@ conversations, `chat_insight_reports`/`_items`) is **gone** — helper, report p
 the analyze tasks with it. Migration 3.8.9 seeded the backlog from the newest report first, so
 nothing was lost; keeping a picker onto frozen duplicates of a self-maintaining list only invited
 reading a stale copy. The **Conversation Insights screen is gone too (merged into Recommendations)**:
-its digest is the band on top of that screen (waiting count, 30-day movement, your own assignment
-count — the per-stakeholder counts are the tabs), the assistant scorecard and the live demand
-ledger (below) are folded sections under the backlog (`&section=assistant|demand` opens one), and
-the vendor-relay block with its envelope preview (`relayPreviewAjax`, now on controller
-`adminchatrecommendations`) sits on the Software vendor tab (`&section=relay` selects it).
+the assistant scorecard with the 30-day movement and the live demand ledger (below) are tabs of it
+(`&section=assistant|demand`), and the relay's state with its envelope preview (`relayPreviewAjax`, now on
+controller `adminchatrecommendations`) sits on the tab "For the software vendor" (`&section=vendor`).
 `controller=adminchatinsights` remains as a redirect to Recommendations. Migration
 **3.8.10** drops the two `chat_insight_*` tables — safe only because of the ordering: 3.8.9 seeds
 the backlog from the newest report, and update scripts run in version order, so every install gets
 its seed before the source is removed.
 
-**The demand ledger (on Recommendations, section "What visitors asked for and did not get")** — the raw feed under the curated backlog: every
+**The demand ledger (on Recommendations, tab "What visitors asked for")** — the raw feed under the curated backlog: every
 `wish` event whose `outcome` carries the visitor's request, aggregated live by category and wish
 title over a selectable window (30/90 days, all time). Plain SQL over `chat_events` ×
 `chat_turns` × `chat_conversations` — no analysis run, no reconciler, no tokens — so it is
@@ -1122,7 +1166,12 @@ itself and deliberately stays out of the ledger — the ledger's claim is *measu
 visitors' own words, each group expandable to its quotes and journal references. The time window
 filters on the TURN's `created_at` (events carry no timestamp of their own).
 
-**The journal timeline shows ONE card per action.** A tool call and what it meant are two rows in
+**A conversation is told twice (since 3.8.472).** `prepareFlow()` makes the page's main part: what the visitor and the
+assistant said, where the visitor was, and in between what was done, in plain words. `addOwnChanges()` compares the state after
+one turn with the state before the next, so what the visitor chose on the page is told apart from what the assistant chose.
+Below, folded away, stands "Every step, word for word", which is the timeline described next.
+
+**That timeline shows ONE card per action.** A tool call and what it meant are two rows in
 `chat_events` by design (raw call for debugging, semantic row for querying), and rendering both put
 every wishlist item and every selection on screen twice — once as unreadable JSON, once as a card.
 `ConfigboxViewAdminchatconversation::buildTimeline()` pairs them back through `TOOL_EVENT_PAIRS`:
@@ -1281,8 +1330,8 @@ Two traps this hit, worth not re-learning:
 The conversation page runs the analysis over XHR: `analyzeAjax` (controller
 `adminchatconversations`) answers with the lessons panel re-rendered from its own template, which
 `configbox/adminChatConversation` swaps into the page while showing a live in-flight state — no
-reload; the plain `analyze` form post is the no-JS fallback. The journal's "Run the analysis now"
-button (`runAnalysisAjax`, POST only) runs `ConfigboxChatAnalysisScheduleHelper::runNow()` — the
+reload; the plain `analyze` form post is the no-JS fallback. The "Read them now"
+button of the list (`runAnalysisAjax`, POST only) runs `ConfigboxChatAnalysisScheduleHelper::runNow()` — the
 scheduled sweep itself, capped at 3 conversations. The modules go through `configbox/server` like
 every other admin mutation.
 
@@ -1639,3 +1688,59 @@ dialog is open. The reply is announced by the message log's `aria-live="polite"`
 - A store whose products have neither a `summary` source nor a description gets a line with just a
   title, lists and price. That is honest but thin — it is the cue to write product copy or declare a
   `summary` source.
+
+## 14. The checkout and the quote request (`checkout`, `quoterequest`)
+
+Since 2026-12-21. Server: `helpers/chatcheckout.php` (`ConfigboxChatCheckoutHelper`, extends the advisor's helper).
+Browser: `assets/javascript/chatcheckout.js`. Migration 3.8.461 adds the setting `ai_may_assist_checkout` (on).
+
+**The state is in the browser.** Both pages are one form; nothing is stored until it is sent. So the tools do not write to
+the server: they check the value there and answer with `uiCommands`, which the page carries out with its own controls and
+native `input` / `change` events. The page's scripts then check, price and summarise as after typing.
+
+| Who does it | What |
+|---|---|
+| The assistant | "I'm buying as" with a company's name and VAT ID, contact details, addresses (new and saved), "same as shipping", payment method, reference and note, "Who is this for?", showing a part of the page |
+| The assistant after a yes | sending a quote request. `send_quote_request` only asks at first; it sends in a LATER message, for the same cart (session `chatcheckout_pending_quote`). Filling in the last thing missing registers the question too (models ask without calling the tool). A reply without a question mark, or any turn in between, drops it |
+| The visitor only | the box that accepts the terms, the order or pay button, signing in, passwords, a partner's quote for a customer. There is no tool and no `uiCommand` for them |
+
+**"I'm buying as"** (`buyer_type`) is required and decides consumer rights, prices and tax, so the assistant asks and never
+concludes it from an address. "A company" needs the company's name, which the visitor must have written (`wasSaid()`). The
+name and the VAT ID are refused while "a company" is not chosen. Where the account or the store decides the type there is no
+such field (`getBuyerFields()`). The model is told that the choice is made, not which one.
+
+There is no delivery method to choose in the Commerce checkout: the assistant takes the delivery address and says what the
+page says about delivery costs.
+
+**What reaches the AI provider.** What the visitor writes on these pages; the names of the fields and which are filled,
+empty or wrong - never what is in them; saved addresses by label and city; the payment methods; the total as shown, where
+this person sees prices. `readState()` takes nothing else from the browser.
+
+**What is kept.** Nothing on the server: no journal, so no analysis and no vendor relay. In the browser's `sessionStorage`
+the messages carry `private: true`; `getMessagesToSend()` leaves them out on every other page, whose conversations are
+journaled.
+
+**No invented data.** `wasSaid()` refuses a value the visitor did not write in the conversation. Countries, states and
+counties must be in the page's lists. `getPage()` asks the same questions as the pages' controllers (whose cart or quote,
+who may order), on every message.
+
+**The language of the reply.** An address pulls the model into its language: an English message with a German address was
+mostly answered in German. So `fill_form_fields` has it name the language of the visitor's sentences (`visitor_language`)
+and its answer repeats it (`writeYourReplyIn`), the last thing the model reads before it replies. A message of data only
+("Anna Huber, Lindenstraße 12, Hamburg") should get the page's language, but often still gets the address's.
+
+**From the cart:** `open_checkout` (`checkout` or `quote`), offered for the ways the cart itself offers, when Commerce is
+live and the assistant may drive the page.
+
+| uiCommand | Payload |
+|---|---|
+| `fillFields` | `fields: [{name, value}]`, in order (the country before the state, `buyer_type` before the company's fields) |
+| `chooseAddress` | `group` (`shipping`, `billing`), `addressId` |
+| `sameAddress` | `same` |
+| `choosePayment` | `paymentMethodId` |
+| `chooseWhoFor` | `who` |
+| `showOnPage` | `target`: `details`, `buying_as`, `sign_in`, `delivery_address`, `billing_address`, `payment`, `review`, `addresses`, `reference_and_note`, `summary`, `button` |
+| `submitQuote` | - |
+
+To change it: [Checkout & quotes](../customization/storefront/checkout-and-quotes.md#the-assistant-on-these-pages). On
+Magento the checkout is Magento's: `hostOwnsCheckout()` keeps the assistant out.

@@ -35,7 +35,7 @@ replaces with live values from the customer's configuration.
 2. Bind up to four questions to the placeholders **A**, **B**, **C** and **D** using **Question for
    placeholder A** … **D**. Leave the rest on **Not used**.
 
-   ![The code editor: a threshold expression on placeholder A, chaining another calculation](img/calculation-code.jpeg)
+   ![The code editor: a threshold expression on placeholder A, chaining another calculation](img/calculation-code.webp)
 
 3. Type the expression in the **Code** box. The screenshot's formula is an area price in
    square metres: two questions in millimetres bound to A and B, then

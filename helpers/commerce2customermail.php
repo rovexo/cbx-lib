@@ -294,45 +294,15 @@ class ConfigboxCommerce2CustomerMail {
 	/**
 	 * The storefront address of a page, in full. Routing in the back office produces back-office
 	 * addresses, so there the host is asked for the storefront's (Joomla can), else the plain link.
+	 * It is in the language the mail is written in: a German mail leads to the German page.
 	 *
 	 * @param string $link Before routing
 	 * @return string
 	 */
 	protected static function getStorefrontUrl($link) {
-
-		$routed = '';
-
-		if (KenedoPlatform::p()->isAdminArea()) {
-
-			if (KenedoPlatform::getName() == 'joomla' && is_callable(array('\\Joomla\\CMS\\Router\\Route', 'link'))) {
-				try {
-					$candidate = (string) \Joomla\CMS\Router\Route::link('site', $link, false);
-					if ($candidate !== '' && strpos($candidate, '/administrator/') === false) {
-						$routed = $candidate;
-					}
-				}
-				catch (\Throwable $e) {
-					KLog::log('Could not build the storefront address of the customer area from the back office: '.$e->getMessage(), 'warning');
-				}
-			}
-
-			if ($routed === '') {
-				return self::siteRoot().'/'.$link;
-			}
-		}
-		else {
-			$routed = (string) KLink::getShareableRoute($link);
-		}
-
-		if (preg_match('#^https?://#i', $routed)) {
-			return $routed;
-		}
-
-		$parts = parse_url(self::siteRoot());
-		$host = (isset($parts['scheme']) ? $parts['scheme'] : 'https').'://'.(isset($parts['host']) ? $parts['host'] : '').(isset($parts['port']) ? ':'.$parts['port'] : '');
-
-		return $host.'/'.ltrim($routed, '/');
+		return ConfigboxInvitationHelper::getStorefrontUrl($link, KText::getLanguageTag());
 	}
+
 
 	/**
 	 * @return string The back office's Account requests screen, set to the company account requests;

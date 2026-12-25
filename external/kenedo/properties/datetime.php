@@ -56,6 +56,14 @@ class KenedoPropertyDatetime extends KenedoProperty {
 	 * @param object $record
 	 * @return string
 	 */
+	/**
+	 * The date as text, escaped (a `listValue` callback still draws its own HTML) - a varchar column read
+	 * as a date may hold anything that was written to it.
+	 */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getOutputValueFromRecordData($record) {
 
 		// `listValue` (a callable) draws the list cell itself, as for a join or a dropdown.

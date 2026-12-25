@@ -17,6 +17,6 @@ defined('CB_VALID_ENTRY') or die();
 	<?php } ?>
 	<div class="cb-order-taxes">
 		<?php echo ConfigboxCommerceHelper::getAmountRowsHtml(ConfigboxCommerceHelper::getTotalsRows($this->totals, 'cb-order'), $this->orderRow->currency, 'cb-order-totals');?>
-		<?php echo ConfigboxCommerceHelper::getTaxTreatmentHtml(ConfigboxTaxTreatment::forSalesOrder((int) $this->orderRow->id), 'cb-order-tax-treatment');?>
+		<?php echo ConfigboxCommerceHelper::getTaxTreatmentHtml(ConfigboxTaxTreatment::forSalesOrder((int) $this->orderRow->id), 'cb-order-tax-treatment', $this->totals);?>
 	</div>
 </div>

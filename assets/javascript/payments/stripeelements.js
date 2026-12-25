@@ -33,9 +33,10 @@ define(['cbj'], function() {
 		 * @param {Object} [billingDetails] The order's billing address as Stripe names it ({name, email, phone,
 		 *                                  address: {line1, line2, city, postal_code, state, country}}): Stripe's
 		 *                                  fields start with it instead of guessing the country from the IP address
+		 * @param {Object} [wallets] The Payment Element's `wallets`: {applePay, googlePay, link: 'never'} for those left out
 		 * @returns {{elements: Object, paymentElement: Object}} mounted; ready on the element's `ready` event
 		 */
-		mount: function(stripe, clientSecret, slot, language, billingDetails) {
+		mount: function(stripe, clientSecret, slot, language, billingDetails, wallets) {
 
 			let drawn = JSON.stringify(module.getAppearance(slot));
 			const options = module.getOptions(slot, {
@@ -43,7 +44,7 @@ define(['cbj'], function() {
 				locale: module.getLocale(language || document.documentElement.lang),
 				fonts: [],
 				appearance: module.getAppearance(slot)
-			}, module.getPaymentOptions(billingDetails));
+			}, module.getPaymentOptions(billingDetails, wallets));
 
 			const elements = stripe.elements(options.elements);
 			const paymentElement = elements.create('payment', options.payment);
@@ -64,13 +65,19 @@ define(['cbj'], function() {
 
 		/**
 		 * @param {Object} [billingDetails] see mount()
-		 * @returns {Object} options of the Payment Element: the billing details it starts with, where there are any
+		 * @param {Object} [wallets] see mount()
+		 * @returns {Object} options of the Payment Element: the billing details it starts with and the wallets left out,
+		 *                   where there are any
 		 */
-		getPaymentOptions: function(billingDetails) {
-			if (!billingDetails || Object.keys(billingDetails).length === 0) {
-				return {};
+		getPaymentOptions: function(billingDetails, wallets) {
+			const options = {};
+			if (billingDetails && Object.keys(billingDetails).length > 0) {
+				options.defaultValues = { billingDetails: billingDetails };
 			}
-			return { defaultValues: { billingDetails: billingDetails } };
+			if (wallets && Object.keys(wallets).length > 0) {
+				options.wallets = wallets;
+			}
+			return options;
 		},
 
 		/**

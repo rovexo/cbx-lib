@@ -141,7 +141,9 @@ way. The old `psp_connectors` IPN path still writes 3/9 as before until a shop m
 
 Server: `KenedoObserver` events — `onCbxPaymentCreated($payment)`,
 `onCbxPaymentStateChanged($payment, $oldState, $newState)`, `onCbxOrderPaid($order, $payment)`.
-The GoogleAnalytics observer keys off these instead of raw status writes.
+Conversion tracking (`observers/ConversionTracking.php`) follows `onConfigboxCommerceEvent` and, for the classic checkout,
+`onConfigBoxSetStatus`; see [Conversion tracking](../customization/com_configbox_conversion_tracking.md). The blob below is
+kept for stores that read it.
 
 Client: the payment-result page (and only it) emits ONE `<script type="application/json"
 id="cbx-purchase-data">` blob — order id/number, value, currency, per-line items — **only when the

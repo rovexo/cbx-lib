@@ -15,7 +15,7 @@ List records of one entity (products, questions, orders, customers, settings - a
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | Which entity to act on. Only the entities this connection may read are listed. | one of `address`, `answer`, `calculation`, `calculation-code`, `calculation-matrix`, `chat-conversation`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note`, `chat-turn`, `city`, `company`, `connector`, `country`, `county`, `currency`, `customer`, `customer-group`, `deal-stage`, `example`, `materials-change`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `order-line`, `order-line-config`, `order-tax-rate`, `page`, `part`, `part-source`, `part-sync-run`, `party`, `party-relationship`, `payment`, `payment-method`, `payment-provider`, `product`, `product-detail-pane`, `product-group-rate`, `product-list`, `product-list-assignment`, `product-media`, `question`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `regional-sales-manager`, `review`, `sales-order`, `sales-partner-product`, `sales-partner-territory`, `salutation`, `settings`, `shipper`, `shipping-method`, `state`, `store`, `tax-class`, `webhook`, `webhook-delivery`, `zone` |
+| `entity` | string | yes | Which entity to act on. Only the entities this connection may read are listed. | one of `address`, `answer`, `calculation`, `calculation-code`, `calculation-matrix`, `chat-conversation`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note`, `chat-turn`, `city`, `company`, `connector`, `country`, `county`, `currency`, `customer`, `customer-group`, `deal-stage`, `eu-vat-rate`, `example`, `materials-change`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `order-line`, `order-line-config`, `order-tax-rate`, `page`, `part`, `part-source`, `part-sync-run`, `party`, `party-relationship`, `payment`, `payment-method`, `payment-provider`, `product`, `product-detail-pane`, `product-group-rate`, `product-list`, `product-list-assignment`, `product-media`, `question`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `regional-sales-manager`, `review`, `sales-order`, `sales-partner-product`, `sales-partner-territory`, `salutation`, `settings`, `shipper`, `shipping-method`, `staff-activity`, `state`, `store`, `tax-class`, `tax-exemption`, `tracking-event`, `webhook`, `webhook-delivery`, `zone` |
 | `filters` | object | no | Filter name => value, as reported by cbx_describe_entity. |  |
 | `limit` | integer | no | Maximum rows to return (capped at 200). | at least 1; at most 200; default `50` |
 | `offset` | integer | no | Rows to skip, for paging. | at least 0; default `0` |
@@ -34,6 +34,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | `returned` | integer | yes | How many records this page holds. |
 | `fields` | array of string | yes | The fields every record carries - the columns of the admin listing. |
 | `records` | array of any | yes | The records of this page. |
+| `note` | string | no | What a list leaves out. |
 
 ## Errors
 
@@ -83,7 +84,8 @@ Answer:
             ],
             "records": [
                 null
-            ]
+            ],
+            "note": "note"
         },
         "isError": false
     }

@@ -1,0 +1,77 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/regional-sales-manager.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a regional-sales-manager list (GET /v1/regional-sales-manager) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "display_name": {
+            "default": "",
+            "description": "Name — First and last name together. Written by the system from the two name fields. Read-only.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "email": {
+            "description": "E-mail — The manager's e-mail address, shown to the partners they look after.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "phone": {
+            "description": "Phone — The manager's phone number. A phone number with its country code first, e.g. `+43 1 555 0116`. A number sent without one gets the code of the record's country, where that is known.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "phone"
+        },
+        "platform_user_id": {
+            "description": "Back-office user — ID of the host's back-office user who is this manager (Joomla user, WordPress user, Magento admin user - not a storefront customer). While set, that user sees only this manager's sales partners in the back office, unless they hold the host's highest privilege. Empty for a contact who does not sign in. A user can be linked to one manager.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "backofficeuser"
+        },
+        "published": {
+            "default": "1",
+            "description": "Active — Whether the manager can be chosen for a sales partner.",
+            "type": "integer",
+            "x-configbox-datatype": "tinyint(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        }
+    },
+    "required": [
+        "display_name",
+        "email",
+        "id",
+        "phone",
+        "platform_user_id",
+        "published"
+    ],
+    "title": "regional-sales-manager list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "regional-sales-manager",
+        "primaryKey": "id"
+    }
+}

@@ -1,0 +1,64 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/sales-partner-product.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a sales-partner-product list (GET /v1/sales-partner-product) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "commission_percent": {
+            "description": "Commission — This partner's commission on this product, as a percentage. Empty = no override.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "overage_percent": {
+            "description": "Overage share — This partner's share of the overage on this product, as a percentage. Empty = no override.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(5,2) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "product_id": {
+            "description": "Product — The product these percentages are for. One row per partner and product.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "product",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/product.json"
+            }
+        }
+    },
+    "required": [
+        "commission_percent",
+        "id",
+        "overage_percent",
+        "product_id"
+    ],
+    "title": "sales-partner-product list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "sales-partner-product",
+        "primaryKey": "id"
+    }
+}

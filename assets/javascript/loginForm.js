@@ -7,7 +7,7 @@
  *  - Sign in: sends the form to the loginUser task over XHR (server.submitForm), with a busy button.
  *    Field problems come back as validationIssues and go next to their field (configbox/formissues).
  *    On success the page goes where the answer says (`data.redirect`, checked by the server); in the
- *    modal, and under the e-mail field of a checkout (configbox/guestdetails), the card dispatches the native
+ *    modal, and in "Your details" of a checkout (configbox/guestdetails), the card dispatches the native
  *    event `cb-login-success` (detail: the answer's data) and what is around it takes it from there.
  *  - The eye shows and hides the password.
  *  - "Forgot your password?": ConfigBox's code-by-e-mail flow (user/sendPasswordChangeVerificationCode,
@@ -17,13 +17,51 @@
  *    or hands over to the platform's own page (user/continueSecondStepElsewhere).
  *  - "Sign in with a passkey": the e-mail address, then the browser's passkey (user/getPasskeySignInOptions,
  *    user/signInWithPasskey) - no password.
+ *
+ * A card in a section of another form ("Your details" of the checkout, views/commerce2guestdetails) cannot hold forms:
+ * its forms stand after the page's form and are empty, and the card's fields name them with form="<id>". Each part of
+ * the card that holds such fields carries data-form-part="<the form's id>" and the class the form would have
+ * (.cb-login-form, .cb-login-second-form, ...), so the same handlers work on both.
+ *
+ * Events, native and bubbling, dispatched on the card (.cb-login):
+ *  - `cb-login-success` - signed in, where something around the card decides what comes next (detail: the answer's data)
+ *  - `cb-login-panel` - the card shows another panel (detail: {panel: 'signin' | 'second' | 'recover', method}), for
+ *    a page that names the step somewhere else, such as the title of "Your details"
+ *
+ * On a wrong password a form with data-msg-password-again says the server's sentence in its summary, and marks the
+ * password, emptied, with that text.
  */
 define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys'], function(cbj, server, formIssues, passkeys) {
 
 	"use strict";
 
+	/** @returns {HTMLElement} where a form's fields stand: the form, or the part of a card that names it (data-form-part) */
+	const getPart = (form) => (form.id && document.querySelector(`[data-form-part="${CSS.escape(form.id)}"]`)) || form;
+
+	/** @returns {HTMLFormElement|null} the card's sign-in form, also where its fields only name it */
+	const getLoginForm = (card) => {
+		const part = card?.querySelector('.cb-login-form') ?? null;
+		return (part === null || part instanceof HTMLFormElement) ? part : document.getElementById(part.dataset.formPart);
+	};
+
 	/** @returns {HTMLElement|null} the card's wrapper */
-	const getCard = (element) => element.closest('.cb-login');
+	const getCard = (element) => (element instanceof HTMLFormElement ? getPart(element) : element).closest('.cb-login');
+
+	/**
+	 * Shows one of the card's panels and says so (`cb-login-panel`).
+	 * @param {HTMLElement} card
+	 * @param {string} name signin | second | recover
+	 * @param {string} [method] the second step's way, for 'second'
+	 */
+	const showPanel = (card, name, method) => {
+		['signin', 'second', 'recover'].forEach((panel) => {
+			const element = card.querySelector(`.cb-login-panel--${panel}`);
+			if (element) {
+				element.hidden = (panel !== name);
+			}
+		});
+		card.dispatchEvent(new CustomEvent('cb-login-panel', {bubbles: true, detail: {panel: name, method: method ?? ''}}));
+	};
 
 	/** @returns {boolean} Whether something around the card decides what comes after the sign-in (the modal, configbox/guestdetails) */
 	const isHosted = (card) => card !== null && card.matches('.cb-login--modal, .cb-login--inplace');
@@ -110,7 +148,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			cbj(document).on('click', '.cb-login-back', module.onBack);
 			cbj(document).on('click', '.cb-login-second-switch', module.onSecondSwitch);
 			cbj(document).on('click', '.cb-login-second-passkey', module.onSecondPasskey);
-			cbj(document).on('click', '.cb-login-second-elsewhere', module.onSecondElsewhere);
+			cbj(document).on('click', '.cb-login-second-elsewhere, .cb-login-second-continue', module.onSecondElsewhere);
 			cbj(document).on('click', '.cb-login-second-back', module.onSecondBack);
 			cbj(document).on('click', '.cb-login-passkey', module.onPasskeySignIn);
 
@@ -158,7 +196,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			event.preventDefault();
 
 			const form = this;
-			const button = form.querySelector('.cb-login-submit');
+			const button = getPart(form).querySelector('.cb-login-submit');
 
 			if (button && button.disabled) {
 				return;
@@ -180,6 +218,10 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 			if (!response.ok) {
 				setBusy(button, false);
+				if (response.code === 'LOGIN_FAILED' && form.dataset.msgPasswordAgain) {
+					module.sayPasswordWrong(form, response.errors.join(' '));
+					return;
+				}
 				formIssues.show(form, toIssueMap(response.validationIssues), response.errors.join(' '));
 				return;
 			}
@@ -191,6 +233,29 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			}
 
 			module.finishSignIn(getCard(form), response.data);
+		},
+
+		/**
+		 * A wrong password: the server's sentence in the card's summary, the password emptied and marked "Enter your
+		 * password again".
+		 * @param {HTMLFormElement} form
+		 * @param {string} message
+		 */
+		sayPasswordWrong: function(form, message) {
+			const part = getPart(form);
+			const password = part.querySelector('input[name=password]');
+			if (password) {
+				password.value = '';
+				// Emptied by us, not by the visitor: leaving it must not turn "Enter your password again" into "Fill in
+				// this field" (configbox/formissues checks a field that was typed in as it is left)
+				delete password.dataset.formIssuesTouched;
+			}
+			formIssues.show(form, {password: form.dataset.msgPasswordAgain});
+			const summary = part.querySelector('[data-form-issues-summary]');
+			if (summary) {
+				summary.textContent = message;
+				summary.hidden = (message === '');
+			}
 		},
 
 		/**
@@ -228,32 +293,43 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		showSecondStep: function(card, methods) {
 			const panel = card.querySelector('.cb-login-panel--second');
 			panel.dataset.methods = methods.join(' ');
-			card.querySelector('.cb-login-panel--signin').hidden = true;
-			card.querySelector('.cb-login-panel--recover').hidden = true;
-			panel.hidden = false;
-			panel.querySelector('.cb-login-second-elsewhere').hidden = !methods.includes('elsewhere');
+			// Who signs in, where the card shows it
+			const account = panel.querySelector('.cb-login-second-account-name');
+			if (account) {
+				account.textContent = card.querySelector('.cb-login-form input[name=email]')?.value.trim() ?? '';
+			}
 			const usable = methods.filter((method) => method !== 'passkey' || passkeys.isSupported());
-			const first = ['authenticator', 'passkey', 'backup_code'].find((method) => usable.includes(method));
+			// An account whose only factors the platform's own page checks starts there, not at a code field it has no use for
+			const first = ['authenticator', 'passkey', 'backup_code', 'elsewhere'].find((method) => usable.includes(method));
+			showPanel(card, 'second', first || 'authenticator');
 			module.setSecondMethod(card, first || 'authenticator');
 		},
 
 		/**
 		 * @param {HTMLElement} card
-		 * @param {string} method authenticator | backup_code | passkey
+		 * @param {string} method authenticator | backup_code | passkey | elsewhere (the platform's own page)
 		 */
 		setSecondMethod: function(card, method) {
 			const panel = card.querySelector('.cb-login-panel--second');
 			const methods = (panel.dataset.methods || '').split(' ');
 			const form = panel.querySelector('.cb-login-second-form');
 			const isPasskey = (method === 'passkey');
-			form.querySelector('input[name=method]').value = method;
+			const isElsewhere = (method === 'elsewhere');
+			const isCode = !isPasskey && !isElsewhere;
+			form.querySelector('input[name=method]').value = isElsewhere ? '' : method;
 			const lead = panel.querySelector('.cb-login-second-lead');
 			lead.textContent = lead.getAttribute('data-text-' + method) || '';
 			const label = panel.querySelector('.cb-login-second-code label');
 			label.textContent = label.getAttribute('data-text-' + method) || label.textContent;
-			panel.querySelector('.cb-login-second-code').hidden = isPasskey;
-			form.querySelector('.cb-login-second-submit').hidden = isPasskey;
+			panel.querySelector('.cb-login-second-code').hidden = !isCode;
+			form.querySelector('.cb-login-second-submit').hidden = !isCode;
 			form.querySelector('.cb-login-second-passkey').hidden = !isPasskey;
+			const goOn = form.querySelector('.cb-login-second-continue');
+			if (goOn) {
+				goOn.hidden = !isElsewhere;
+			}
+			// With the button above, the link to the platform's page would say the same twice
+			panel.querySelector('.cb-login-second-elsewhere').hidden = !methods.includes('elsewhere') || (isElsewhere && goOn !== null);
 			panel.querySelectorAll('.cb-login-second-switch').forEach((button) => {
 				button.hidden = (button.dataset.method === method || !methods.includes(button.dataset.method) || (button.dataset.method === 'passkey' && !passkeys.isSupported()));
 			});
@@ -262,6 +338,9 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			input.value = '';
 			if (isPasskey) {
 				form.querySelector('.cb-login-second-passkey').focus();
+			}
+			else if (isElsewhere) {
+				(goOn ?? panel.querySelector('.cb-login-second-elsewhere')).focus();
 			}
 			else {
 				input.focus();
@@ -281,10 +360,10 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		 * the password, with the reason.
 		 */
 		restartSignIn: function(card, message) {
-			card.querySelector('.cb-login-panel--second').hidden = true;
-			card.querySelector('.cb-login-panel--signin').hidden = false;
-			const form = card.querySelector('.cb-login-form');
-			const password = form.querySelector('input[name=password]');
+			showPanel(card, 'signin');
+			const part = card.querySelector('.cb-login-form');
+			const form = getLoginForm(card);
+			const password = part.querySelector('input[name=password]');
 			password.value = '';
 			formIssues.show(form, {}, message);
 			password.focus();
@@ -331,17 +410,17 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		/** @param {Event} event */
 		onSecondSubmit: function(event) {
 			event.preventDefault();
-			const form = this;
+			const form = getPart(this);
 			const card = getCard(form);
 			const button = form.querySelector('.cb-login-second-submit');
 			const method = form.querySelector('input[name=method]').value;
 			const input = form.querySelector('input[name=code]');
 			const code = input.value.replace(/[\s-]/g, '');
-			if (button.disabled || method === 'passkey') {
+			if (button.disabled || button.hidden || method === 'passkey' || method === '') {
 				return;
 			}
 			if (code === '') {
-				module.showSecondError(card, card.querySelector('.cb-login-form')?.dataset.msgRequired ?? '');
+				module.showSecondError(card, getLoginForm(card)?.dataset.msgRequired ?? '');
 				input.focus();
 				return;
 			}
@@ -402,8 +481,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		onSecondBack: function() {
 			const card = getCard(this);
 			server.sendRequest('user', 'cancelSecondStep', {});
-			card.querySelector('.cb-login-panel--second').hidden = true;
-			card.querySelector('.cb-login-panel--signin').hidden = false;
+			showPanel(card, 'signin');
 			card.querySelector('.cb-login-form input[name=password]').value = '';
 			card.querySelector('.cb-login-form input[name=email]')?.focus();
 		},
@@ -413,8 +491,8 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 			const button = this;
 			const card = getCard(button);
-			const form = card.querySelector('.cb-login-form');
-			const email = form.querySelector('input[name=email]').value.trim();
+			const form = getLoginForm(card);
+			const email = card.querySelector('.cb-login-form input[name=email]').value.trim();
 
 			if (button.disabled) {
 				return;
@@ -474,9 +552,8 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		onForgot: function() {
 			const card = getCard(this);
 			const email = card.querySelector('.cb-login-form input[name=email]')?.value ?? '';
-			card.querySelector('.cb-login-panel--signin').hidden = true;
+			showPanel(card, 'recover');
 			const panel = card.querySelector('.cb-login-panel--recover');
-			panel.hidden = false;
 			panel.querySelector('.cb-login-recover-request').hidden = false;
 			panel.querySelector('.cb-login-recover-change').hidden = true;
 			const field = panel.querySelector('input[name=recover_email]');
@@ -488,8 +565,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 		/** "Back to sign in". */
 		onBack: function() {
 			const card = getCard(this);
-			card.querySelector('.cb-login-panel--recover').hidden = true;
-			card.querySelector('.cb-login-panel--signin').hidden = false;
+			showPanel(card, 'signin');
 			card.querySelector('.cb-login-form input[name=email]')?.focus();
 		},
 
@@ -501,7 +577,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 			event.preventDefault();
 
-			const form = this;
+			const form = getPart(this);
 			const button = form.querySelector('.cb-login-submit');
 			const email = form.querySelector('input[name=recover_email]').value.trim();
 
@@ -510,7 +586,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 			}
 
 			if (email === '') {
-				showRecoverError(form, getCard(form).querySelector('.cb-login-form')?.dataset.msgRequired ?? '');
+				showRecoverError(form, getLoginForm(getCard(form))?.dataset.msgRequired ?? '');
 				return;
 			}
 
@@ -545,7 +621,7 @@ define(['cbj', 'configbox/server', 'configbox/formissues', 'configbox/passkeys']
 
 			event.preventDefault();
 
-			const form = this;
+			const form = getPart(this);
 			const button = form.querySelector('.cb-login-submit');
 
 			if (button.disabled) {

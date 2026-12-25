@@ -1,0 +1,70 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/quote-line-config.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a quote-line-config list (GET /v1/quote-line-config) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "line_id": {
+            "description": "Line — The document line this selection belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "quote-line",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/quote-line.json"
+            }
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "output_value": {
+            "description": "Displayed value — The selection as it read to the customer at the time, frozen for reprinting the document.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "price_net": {
+            "default": "0",
+            "description": "Price contribution — What this selection added to the line, before tax. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "id",
+        "line_id",
+        "ordering",
+        "output_value",
+        "price_net"
+    ],
+    "title": "quote-line-config list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "quote-line-config",
+        "primaryKey": "id"
+    }
+}

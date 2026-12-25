@@ -420,6 +420,15 @@ class KenedoPropertyJoin extends KenedoProperty {
 
 	}
 
+	/**
+	 * The stored text, escaped (see KenedoProperty::getTextCellContent()).
+	 *
+	 * @inheritDoc
+	 */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
+	}
+
 	function getOutputValueFromRecordData($record) {
 
 		// `listValue` (a callable) names the record's value itself - for a pseudo join, which has no
@@ -545,6 +554,66 @@ class KenedoPropertyJoin extends KenedoProperty {
 
 		return $selects;
 
+
+	}
+
+	/**
+	 * The casts for the keys getSelectsForGetRecord() puts on the record, walked the same way: the
+	 * join's own id column, the 'joinAdditionalProps' columns and, with the 'parent' def, the parent
+	 * chain's joins recursively (joinedby_*). Every joined column is cast by its OWN property on its
+	 * own model (KenedoProperty::getReadCast()), so it arrives in the type the parent's read serves
+	 * it in: an id or int column as a number, a varchar flag as '1'/'0', text as text.
+	 *
+	 * The joined display value is left out on purpose: `<name>_display_value` is a label and stays
+	 * a string, whatever column it is read from.
+	 *
+	 * @see KenedoPropertyJoin::getSelectsForGetRecord()
+	 * @param string $selectAliasPrefix
+	 * @param string $selectAliasOverride
+	 * @return array<string,string> select alias => 'int'|'float'
+	 * @throws Exception
+	 */
+	public function getSelectCasts($selectAliasPrefix = '', $selectAliasOverride = '') {
+
+		$casts = parent::getSelectCasts($selectAliasPrefix, $selectAliasOverride);
+
+		if ($this->getPropertyDefinition('isPseudoJoin')) {
+			return $casts;
+		}
+
+		$parentModel = KenedoModel::getModel($this->getPropertyDefinition('modelClass'));
+		$parentProps = $parentModel->getProperties();
+
+		if ($this->getPropertyDefinition('joinAdditionalProps')) {
+			foreach ($this->getPropertyDefinition('joinAdditionalProps') as $addProp) {
+
+				if (empty($parentProps[$addProp['propertyName']])) {
+					continue;
+				}
+
+				if (!empty($addProp['selectAliasOverride'])) {
+					$prefix = $selectAliasPrefix;
+					$override = $addProp['selectAliasOverride'];
+				}
+				else {
+					$prefix = $selectAliasPrefix.'joinedby_'.$this->propertyName.'_to_'.$parentModel->getModelName().'_';
+					$override = '';
+				}
+
+				$casts = array_merge($casts, $parentProps[$addProp['propertyName']]->getSelectCasts($prefix, $override));
+			}
+		}
+
+		if ($this->getPropertyDefinition('parent', 0) == 1) {
+			foreach ($parentProps as $parentProp) {
+				if ($parentProp->getPropertyDefinition('type') == 'join' && $parentProp->getPropertyDefinition('parent')) {
+					$prefix = $selectAliasPrefix.'joinedby_'.$this->propertyName.'_to_'.$parentModel->getModelName().'_';
+					$casts = array_merge($casts, $parentProp->getSelectCasts($prefix));
+				}
+			}
+		}
+
+		return $casts;
 
 	}
 

@@ -42,7 +42,10 @@
         },
         "message": {
             "description": "Message — The counts of a finished run, or the error of a failed one.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -51,6 +54,7 @@
             "default": "full",
             "description": "Mode — `full` (the whole catalogue, and what was not seen goes obsolete) or `incremental` (what changed since the last successful run).",
             "enum": [
+                "",
                 "full",
                 "incremental"
             ],
@@ -116,6 +120,7 @@
             "default": "running",
             "description": "Status — `running`, `ok` or `failed`.",
             "enum": [
+                "",
                 "failed",
                 "ok",
                 "running"

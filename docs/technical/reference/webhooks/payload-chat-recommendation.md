@@ -2,15 +2,19 @@
 
 # Webhook payload: `chat-recommendation`
 
-What `resource` holds in the events about a chat-recommendation - the `chat-recommendation` record as `GET /v1/chat-recommendation/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a chat-recommendation - the `chat-recommendation` record as `GET /cbx-api/v1/chat-recommendation/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/chat-recommendation/{resourceId}` - [entity API](../../com_configbox_entity_api.md#2-the-endpoints).
+
+This is a record of the entity API, not a commerce representation: its field names are the database columns (snake_case, unlike the camelCase of the commerce resources), and its times are `YYYY-MM-DD HH:MM:SS`, not ISO 8601.
 
 Shape of one chat-recommendation record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.
 
-Events that carry it:
+## Events that carry it
 
-- [`recommendation.created`](recommendations.md#recommendation-created) - A recommendation was added
-- [`recommendation.assigned`](recommendations.md#recommendation-assigned) - A recommendation was handed to somebody
-- [`recommendation.status_changed`](recommendations.md#recommendation-status-changed) - The status of a recommendation changed
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`recommendation.created`](recommendations.md#recommendation-created) | A recommendation was added | - | `by` |
+| [`recommendation.assigned`](recommendations.md#recommendation-assigned) | A recommendation was handed to somebody | `assigned_to_id` | `by` |
+| [`recommendation.status_changed`](recommendations.md#recommendation-status-changed) | The status of a recommendation changed | `status` | `by` |
 
 ## Fields
 
@@ -40,65 +44,68 @@ Events that carry it:
 | `root_cause` | string or null | yes | Root cause — Slug shared by recommendations that stem from the same underlying cause. |
 | `severity` | string or null | yes | Severity — low, medium or high - set for defects. |
 | `stakeholder` | string | yes | Stakeholder — Who can act on this recommendation - each value maps to a configured contact. one of `catalog`, `developers`, `product-owner`, `team`, `vendor` |
-| `status` | string | yes | Status — The workflow (3.8.290): open, in_progress, ready_for_review, completed, dismissed. Writing it runs the workflow like the back office does: who may set which status is checked against the token's user (assignee, supervisor, audience recipients), dismissing needs a `status_note`, the history gets a row, the people concerned are e-mailed and the webhook recommendation.status_changed fires. Before 3.8.290: done (now completed), sent and regressed (now open). one of `completed`, `dismissed`, `in_progress`, `open`, `ready_for_review`; default `open` |
+| `status` | string | yes | Status — The workflow (3.8.290): open, in_progress, ready_for_review, completed, dismissed. Writing it runs the workflow like the back office does: who may set which status is checked against the token's user (assignee, supervisor, audience recipients), dismissing needs a `status_note`, the history gets a row, the people concerned are e-mailed and the webhook recommendation.status_changed fires. Before 3.8.290: done (now completed), sent and regressed (now open). one of `""`, `completed`, `dismissed`, `in_progress`, `open`, `ready_for_review`; default `open` |
 | `status_changed_at` | string or null | yes | Status changed at — When the status last changed. |
 | `status_note` | string or null | yes | Status note — Why the status changed - the resolution or dismissal reason. |
 | `status_source` | string or null | yes | Status source — Who changed the status last: admin, agent or reconciler. |
 | `tag` | string or null | yes | Area — Subsystem the fix lands in: prompt, tools, api, ui or catalog. |
 | `title` | string | yes | Title — One actionable line naming the problem or opportunity. |
 | `updated_at` | string or null | yes | Updated at — When the row last changed. |
-| `vendor_review` | string or null | yes | Vendor review — For the software vendor's recommendations while the automatic relay (`ai_vendor_relay`) is off: pending (waits for the supervisor or the vendor reviewer to read, edit and send it), sent (sent by hand after review), dismissed (kept from the vendor). NULL: not reviewed - sent by the automatic relay, or not addressed to the vendor. Sending is the back office's task, not an API write. one of ``, `dismissed`, `pending`, `sent`, `null` |
+| `vendor_review` | string or null | yes | Vendor review — For the software vendor's recommendations while the automatic relay (`ai_vendor_relay`) is off: pending (waits for the supervisor or the vendor reviewer to read, edit and send it), sent (sent by hand after review), dismissed (kept from the vendor). NULL: not reviewed - sent by the automatic relay, or not addressed to the vendor. Sending is the back office's task, not an API write. one of `""`, `dismissed`, `pending`, `sent`, `null` |
 | `vendor_reviewed_at` | string or null | yes | Vendor reviewed at — When it was sent to the software vendor or kept from them (UTC). |
 | `vendor_reviewed_by_name` | string | yes | Vendor reviewed by — Who sent it to the software vendor or kept it from them, by name. default `` |
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`recommendation.created`](recommendations.md#recommendation-created), with made-up but consistent values:
 
 ```json
 {
     "event": "recommendation.created",
-    "id": "recommendation.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "recommendation.created:145:created:1795511702.4127",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "chat-recommendation",
-    "resourceId": 42,
+    "resourceId": 145,
     "resource": {
-        "assigned_to_id": 42,
+        "assigned_to_id": null,
         "assigned_to_name": "",
         "blocks_purchase": "0",
-        "body": "body",
-        "created_at": "created_at",
-        "created_by_id": 42,
-        "created_by_name": "",
-        "customer_question": "customer_question",
-        "deadline": "deadline",
-        "dev_brief": "dev_brief",
-        "effect": "0",
-        "effort": "0",
-        "evidence_notes": "evidence_notes",
-        "first_seen_at": "first_seen_at",
-        "fix_complexity": "fix_complexity",
-        "id": "0",
-        "last_evidenced_at": "last_evidenced_at",
-        "last_reminded_at": "last_reminded_at",
-        "occurrences": "1",
-        "ratio": "0",
-        "reopened_at": "reopened_at",
-        "root_cause": "root_cause",
-        "severity": "severity",
+        "body": "Visitors ask whether the 40 mm beech top carries an engine block. The product page gives no load figures.",
+        "created_at": "2026-11-24 09:15:02",
+        "created_by_id": 4,
+        "created_by_name": "Sam Seller",
+        "customer_question": "How much weight can the beech top take?",
+        "deadline": null,
+        "dev_brief": null,
+        "effect": 3,
+        "effort": 1,
+        "evidence_notes": null,
+        "first_seen_at": "2026-11-18 14:20:32",
+        "fix_complexity": "catalog-content",
+        "id": 145,
+        "last_evidenced_at": "2026-11-24 08:13:02",
+        "last_reminded_at": null,
+        "occurrences": 4,
+        "ratio": 3,
+        "reopened_at": null,
+        "root_cause": "missing-catalog-specs",
+        "severity": "medium",
         "stakeholder": "catalog",
         "status": "open",
-        "status_changed_at": "status_changed_at",
-        "status_note": "status_note",
-        "status_source": "status_source",
-        "tag": "tag",
-        "title": "title",
-        "updated_at": "updated_at",
-        "vendor_review": "",
-        "vendor_reviewed_at": "vendor_reviewed_at",
+        "status_changed_at": "2026-11-24 09:15:02",
+        "status_note": null,
+        "status_source": "manual",
+        "tag": "catalog",
+        "title": "Say which worktop thickness carries how much load",
+        "updated_at": "2026-11-24 09:15:02",
+        "vendor_review": null,
+        "vendor_reviewed_at": null,
         "vendor_reviewed_by_name": ""
+    },
+    "context": {
+        "by": "Sam Seller"
     }
 }
 ```

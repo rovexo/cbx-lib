@@ -3,9 +3,7 @@ class ConfigboxViewHelper {
 
 	protected static $gotAdded = false;
 	protected static $memoCacheBusterValue = NULL;
-	protected static $memoMinifiedJsIsStale = NULL;
 
-	protected static $memoMinifiedCssIsComplete = NULL;
 
 	/**
 	 * Gives you a string to be used as cache buster value for static assets.
@@ -26,128 +24,6 @@ class ConfigboxViewHelper {
 		}
 
 		return self::$memoCacheBusterValue;
-
-	}
-
-	/**
-	 * Tells if the minified JS build on this install is missing or OLDER than the plain sources.
-	 *
-	 * The existence of main.min.js alone is not enough to trust the build: .min.js files are
-	 * gitignored build artifacts, so on a dev install that once had a package installed and then
-	 * moved on via git, the old min files stay behind while the sources advance. The runtime then
-	 * serves a Frankenstein frontend - modules the old build knew load their STALE .min.js, modules
-	 * added since load their current source - and the two halves speak different contracts.
-	 *
-	 * That is not hypothetical: the WordPress dev site served a pre-rework server.min.js next to the
-	 * current cart.js, whose storeQuantity() awaited the old jqXHR envelope, read `response.ok` off
-	 * it (undefined), took the error branch and died on `response.errors.join` - so a cart quantity
-	 * change stored fine server-side but never refreshed the summary, which read exactly like a
-	 * pricing bug (E2E spec K3, diagnosed 2026-08-02).
-	 *
-	 * Freshness means what build/minify-js.sh --check means: every covered source has a .min.js
-	 * sibling at least as new as itself. Covered set and exclusions mirror the build script:
-	 * assets/main.js, assets/javascript/**, assets/debug/**, assets/kenedo/kenedo.js; *.min.js,
-	 * external/ and vendor/ are no sources. One stale file fails the whole build on purpose - min
-	 * and plain must never mix.
-	 *
-	 * Memoized per request: the answer costs one stat() per JS file, and every rendered view asks.
-	 *
-	 * @return bool true if minified JS must not be served
-	 */
-	/**
-	 * Whether every stylesheet in assets/css has a fresh .min.css sibling. For the scripts that load a
-	 * stylesheet themselves (loginModal.js reads config.useMinifiedCss): KenedoView swaps to a .min.css
-	 * per file on the server, a script cannot look - on a dev checkout without a build it asked for
-	 * login.min.css, got a 404, and the sign-in modal showed unstyled.
-	 *
-	 * Memoized per request.
-	 *
-	 * @return bool
-	 */
-	static function minifiedCssBuildIsComplete() {
-
-		if (self::$memoMinifiedCssIsComplete !== NULL) {
-			return self::$memoMinifiedCssIsComplete;
-		}
-
-		$complete = true;
-
-		foreach ((array) glob(KenedoPlatform::p()->getDirAssets().'/css/*.css') as $source) {
-			if (substr($source, -8) === '.min.css') {
-				continue;
-			}
-			$min = substr($source, 0, -4).'.min.css';
-			if (is_file($min) == false || filemtime($min) < filemtime($source)) {
-				$complete = false;
-				break;
-			}
-		}
-
-		self::$memoMinifiedCssIsComplete = $complete;
-		return $complete;
-	}
-
-	static function minifiedJsBuildIsStale() {
-
-		if (self::$memoMinifiedJsIsStale !== NULL) {
-			return self::$memoMinifiedJsIsStale;
-		}
-
-		$dirAssets = KenedoPlatform::p()->getDirAssets();
-
-		// No build at all - the pre-existing sentinel check
-		if (is_file($dirAssets.'/main.min.js') == false) {
-			self::$memoMinifiedJsIsStale = true;
-			return true;
-		}
-
-		// Single-file sources covered by the build
-		$sources = array();
-
-		if (is_file($dirAssets.'/main.js')) {
-			$sources[] = $dirAssets.'/main.js';
-		}
-
-		if (is_file($dirAssets.'/kenedo/kenedo.js')) {
-			$sources[] = $dirAssets.'/kenedo/kenedo.js';
-		}
-
-		// Directory sources covered by the build (recursive)
-		foreach (array($dirAssets.'/javascript', $dirAssets.'/debug') as $dir) {
-
-			if (is_dir($dir) == false) {
-				continue;
-			}
-
-			$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
-
-			foreach ($iterator as $file) {
-				/** @var SplFileInfo $file */
-				if ($file->isFile() && substr($file->getFilename(), -3) == '.js' && substr($file->getFilename(), -7) != '.min.js') {
-					$sources[] = $file->getPathname();
-				}
-			}
-
-		}
-
-		foreach ($sources as $source) {
-
-			// Mirror the build script's exclusions (vendored code ships its own builds)
-			if (strpos($source, '/external/') !== false || strpos($source, '/vendor/') !== false) {
-				continue;
-			}
-
-			$minFile = substr($source, 0, -3).'.min.js';
-
-			if (is_file($minFile) == false || filemtime($source) > filemtime($minFile)) {
-				self::$memoMinifiedJsIsStale = true;
-				return true;
-			}
-
-		}
-
-		self::$memoMinifiedJsIsStale = false;
-		return false;
 
 	}
 
@@ -241,20 +117,9 @@ class ConfigboxViewHelper {
 		$useMinifiedCss = (bool) CbSettings::getInstance()->get('use_minified_css');
 		$useMinifiedJs  = (bool) CbSettings::getInstance()->get('use_minified_js');
 
-		// .min files are build artifacts: generated by build/minify-*.sh at packaging time, absent in
-		// dev checkouts (they are gitignored, precisely so they can never cause merge conflicts again).
-		// CSS degrades per file (KenedoView only swaps to .min.css when the file is fresh), but JS does
-		// not: main.js appends .min to EVERY AMD path, so one missing .min.js is a 404 and a broken
-		// page. Serve sources regardless of the setting unless a complete, FRESH min build is present -
-		// see minifiedJsBuildIsStale() for what a stale build did to the WordPress dev site.
-		if ($useMinifiedJs && self::minifiedJsBuildIsStale()) {
-			$useMinifiedJs = false;
-		}
-
-		// The same for the stylesheets scripts load themselves (the server side decides per file)
-		if ($useMinifiedCss && self::minifiedCssBuildIsComplete() == false) {
-			$useMinifiedCss = false;
-		}
+		// The settings decide, nothing else: no look at the files or their dates. The .min files are made when a
+		// release package is built; a developer checkout has none, so a dev site switches both settings off
+		// (with use_minified_js on, main.js asks for a .min.js of every module).
 
 		$queryStringPart = ($useCacheBuster) ? '?version=' . $cacheVar : '';
 
@@ -301,6 +166,13 @@ class ConfigboxViewHelper {
 			// Not on a page a full-page cache may give to other visitors (Magento's product pages): the
 			// first request then gets the session's token from its 403 and is sent once more.
 			'formToken'					=> self::pageIsSharedByCache() ? '' : ConfigboxFormTokenHelper::getToken(),
+			// Setting "Wait for cookie consent" (Settings > Data protection): configbox/consent holds statistics,
+			// maps and other sites' media back until the store's cookie banner grants them. Never in the back office.
+			'consentRequired'			=> KenedoPlatform::p()->isAdminArea() ? false : (CbSettings::getInstance()->get('consent_required', '0') == '1'),
+			// The skip link every storefront page gets as its first stop (configbox/a11y); '' in the back office
+			'skipLinkText'				=> KenedoPlatform::p()->isAdminArea() ? '' : KText::_('SKIP_TO_MAIN_CONTENT', 'Skip to main content'),
+			// Conversion tracking (configbox/tracking); null while it is off
+			'tracking'					=> KenedoPlatform::p()->isAdminArea() ? null : ConfigboxTracking::getScriptConfig(),
 		);
 
 		// You can create a function called 'cbGetCustomRequirePaths' to add paths to the requireJS configuration

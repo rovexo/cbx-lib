@@ -22,11 +22,14 @@
 	max-width:100%;
 }
 
-/* The CBX entry is the open parent of the menu below it, not the current item: the current screen
- * is marked inside the menu. */
-#sidebarmenu .cb-host-sidebar-item>a.mm-active {
-	background-color:transparent;
-	font-weight:500;
+/* The CBX entry is one of Atum's parent entries (li.parent > a.has-arrow > ul.mm-collapse, set up by
+ * the inline script): Atum draws its caret and MetisMenu folds it. The menu sits in the list's one
+ * row, which is no Atum item of its own. */
+#sidebarmenu .cb-host-sidebar-holder {
+	display:block;
+	margin:0;
+	padding:0;
+	list-style:none;
 }
 
 /* With the menu and the product tree in it, the sidebar can be far taller than the window: it scrolls

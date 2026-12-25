@@ -53,6 +53,30 @@ class ConfigboxBackOfficeAccounts {
 	}
 
 	/**
+	 * The name to store or show for a back-office user - for the "who did it" of a record written in the back
+	 * office (staff activity, privacy requests, a withdrawal recorded by hand ...). Pair it with getCurrentUserId():
+	 * where the back office has users of its own, the platform's getUserFullName() would name the website's
+	 * customer with the same number.
+	 *
+	 * @param int|string $userId An id from getCurrentUserId()
+	 * @return string '' for nobody or an unknown id
+	 */
+	public static function getFullName($userId) {
+
+		if (!(int) $userId) {
+			return '';
+		}
+
+		if (!self::areSeparate()) {
+			return trim((string) KenedoPlatform::p()->getUserFullName($userId));
+		}
+
+		$account = self::getAccount($userId);
+
+		return ($account && isset($account->name)) ? trim((string) $account->name) : '';
+	}
+
+	/**
 	 * For the pickers (adminpicker&task=staffaccounts).
 	 *
 	 * @param string $term

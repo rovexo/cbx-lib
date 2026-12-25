@@ -44,7 +44,7 @@ The wording of this screen, text by text: [Default texts](texts/quote-and-order.
 
 Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others. The quote page gets its pictures with the release.
 
-![The order page right after ordering: "Thank you, we have received your order", the facts bar (order number, date, ordered by, Status "Pending", Payment "Awaiting payment"), the two address cards, the lines with configuration code and "Show all 11 selections", the totals, and Continue shopping, Download as PDF, To your orders.](img/order-page-1440.jpeg)
+![The order page right after ordering: "Thank you, we have received your order", the facts bar (order number, date, ordered by, Status "Pending", Payment "Awaiting payment"), the two address cards, the lines with configuration code and "Show all 11 selections", the totals, and Continue shopping, Download as PDF, To your orders.](img/order-page-1440.webp)
 
 *The order page right after ordering · wide screen, 1440 px*
 
@@ -124,7 +124,7 @@ What each control on the quote does. The quote's forms are sent without a page l
 | **Apply**, or Enter in a price | Checks every changed price, then sends them all at once; one wrong price stops all | A wrong price is marked ("%s is not a price.", "A price cannot be below zero.") and takes the focus; Apply is busy and Discard disabled while it waits | Commission, "Your overage", "You earn on this quote", "Your customer pays, net" and the price notes update in place; "Your prices were saved." next to the buttons for 4 seconds | Same |
 | **Discard changes** | Puts the prices back to what is applied | The marks go | Focus stays | Same |
 | **Earlier revisions (%s)** | A disclosure opens each earlier revision: its lines and the store's message | – | Stays open until closed | Same |
-| **Your selections** on a line | Opens every question with its answer, by the product's pages, the answer's price where prices show, the configuration code at the end; again closes it | The chevron turns; `aria-expanded` | Focus stays; the summary line above stays | 44px tall on touch screens; the question above its answer below 576px |
+| **Your selections** on a line | Opens every question with its answer, by the product's pages, the answer's price where prices show; again closes it | The chevron turns; `aria-expanded` | Focus stays; the summary line above stays | 44px tall on touch screens; the question above its answer below 576px |
 | **What the agent did for this** | Loads the visitor's agent activity, narrowed to this quote | Normal link | [Agent activity](customer-area.md#agent-activity) | Same |
 
 While partner prices are changed and not applied, every other form the script sends refuses and
@@ -149,7 +149,7 @@ Top to bottom:
    the text of a core method changes through its key in overrides.ini, the look by overriding the part
    (`templates/commerce2order/payment.php`, with `$this->paymentInstructionsHtml` and `$this->paymentNote`).
 4. **The lines**: Item, Qty, Net, Tax rate, Tax; the answers as one line and **Your selections**
-   (every question and answer, the configuration code at the end); shipping rows from the host; the total.
+   (every question and answer); shipping rows from the host; the total.
 5. Right after ordering: **Continue shopping**, **Download as PDF**, **To your orders**. Later:
    only **Download as PDF**, as the main button (Back is at the top).
 
@@ -388,8 +388,9 @@ selections" - and **Your selections**, a disclosure that opens every question wi
   product shows prices and question prices (`ConfigboxConfiguratorApiHelper::productPriceVisibility()`,
   fails closed), and the line has no price of its own. A price of 0 stays empty. Net, in the document's
   currency, like the line's own column.
-- **The configuration code** at the end (store setting "Show configuration code"). A line without
-  selections shows it under its title instead.
+
+**The configuration code** stands under the line's title (setting **Show the configuration code to customers**), from
+`ConfigboxSelectionList::renderCode()` with the template `selectionlist/code`.
 
 Extension points:
 
@@ -425,7 +426,7 @@ and the price gates above - they are the same everywhere a price shows.
 | **Sales partners may change prices for their customers** | Settings, customer group, company | Editable partner prices |
 | **Partners need to name their customers** | Settings › Sales partners | "Without naming a customer" |
 | **Enable checkout** | Customer group | Accept or "To order, please contact us." |
-| **Print the configuration code on quotes, orders and invoices** | Settings | Configuration code per line |
+| **Show the configuration code to customers** | Settings | Configuration code per line |
 | **Selections shown before 'Show all'** | Settings › Quote and order pages | Answers in a line's summary line before "and N more selections" (the back office's quote and the classic pages: before "Show all") |
 | Deal stages | Back office › Deal stages | The partner's deal |
 | Company limits | Customer area › Company | Over-limit and approval |

@@ -209,6 +209,18 @@ class ConfigboxMcpHelper {
 	 */
 	public static function getEntities() {
 
+		$entities = self::getAllEntities();
+
+		// An administrator's own app has what the administrator has: an entity whose screen the account may not open is
+		// not there, one that forms of the account show as a choice can be read (ConfigboxAssistantApp).
+		return ConfigboxAssistantApp::isActive() ? ConfigboxAssistantApp::filterEntities($entities) : $entities;
+	}
+
+	/**
+	 * @return array<string, array{model: string, label: string, writable: bool}> Whoever asks
+	 */
+	public static function getAllEntities() {
+
 		// Memoised per process: discovery instantiates every opted-in model once.
 		static $entities = null;
 
@@ -259,6 +271,7 @@ class ConfigboxMcpHelper {
 			'store'            => array('model' => 'ConfigboxModelShopData',         'label' => 'Store identity',   'writable' => true),
 			'currency'         => array('model' => 'ConfigboxModelCurrencies',       'label' => 'Currency',         'writable' => true),
 			'tax-class'        => array('model' => 'ConfigboxModelTaxClasses',       'label' => 'Tax class',        'writable' => true),
+			'eu-vat-rate'      => array('model' => 'ConfigboxModelEuVatRates',       'label' => 'EU VAT rate',      'writable' => true),
 			'shipper'          => array('model' => 'ConfigboxModelShippers',         'label' => 'Shipper',          'writable' => true),
 			'shipping-method'  => array('model' => 'ConfigboxModelShippingMethods',  'label' => 'Shipping method',  'writable' => true),
 			'payment-method'   => array('model' => 'ConfigboxModelPaymentMethods',   'label' => 'Payment method',   'writable' => true),
@@ -277,6 +290,7 @@ class ConfigboxMcpHelper {
 			'customer'         => array('model' => 'ConfigboxModelCustomers',        'label' => 'Customer',         'writable' => true),
 			'address'          => array('model' => 'ConfigboxModelAddress',          'label' => 'Address',          'writable' => true),
 			'review'           => array('model' => 'ConfigboxModelReviews',          'label' => 'Review',           'writable' => true),
+			'tax-exemption'    => array('model' => 'ConfigboxModelTaxExemptions',    'label' => 'Tax exemption',    'writable' => true),
 
 			// ----------------------------------------------------------------------------------
 			// MATERIALS LISTS - the `materials` area. What a configuration is built from: the
@@ -1396,11 +1410,8 @@ class ConfigboxMcpHelper {
 				continue;
 			}
 
-			foreach ($model->getProperties() as $property) {
-				if ($property instanceof KenedoPropertyImage) {
-					$imageEntityNames[] = $entityName;
-					break;
-				}
+			if (self::getAttachableFields($model)) {
+				$imageEntityNames[] = $entityName;
 			}
 
 		}
@@ -1511,6 +1522,7 @@ class ConfigboxMcpHelper {
 						'path'    => array('type' => 'string', 'description' => 'Absolute path of the package on the server.'),
 						'mode'    => array('type' => 'string', 'enum' => array('new', 'exact'), 'description' => '"new" adds the products alongside what is here; "exact" replaces the matching products, keeping the package ids and removing records the package lacks.'),
 						'new_ids' => array('type' => 'boolean', 'description' => 'For "exact": where an id the package wants belongs to a DIFFERENT product here, import that item under a new id instead of overwriting it. Without this such a clash is a blocker.'),
+						'keep_hidden' => array('type' => 'boolean', 'description' => 'Check for an import with keep_hidden - see cbx_import_product_package. Nothing public is overwritten then, so there is less to warn about.'),
 					),
 					'required'   => array('path'),
 				),
@@ -1525,6 +1537,7 @@ class ConfigboxMcpHelper {
 						'path'                 => array('type' => 'string', 'description' => 'Absolute path of the package on the server.'),
 						'mode'                 => array('type' => 'string', 'enum' => array('new', 'exact'), 'description' => '"new" (the default) adds the products with new ids; "exact" replaces the matching products, keeping the package ids and DELETING records the package lacks. Use the mode the package was checked in.'),
 						'new_ids'              => array('type' => 'boolean', 'description' => 'For "exact": give clashing ids new ones rather than overwriting another product\'s records.'),
+						'keep_hidden'          => array('type' => 'boolean', 'description' => 'Import the products as work in progress of the product builder on the storefront: visitors do not see them until the administrator releases them there. With "exact", a product that is public here stays as it is and the package goes into its hidden working copy, which replaces it on release. Default false: visitors see what is published in the package at once.'),
 						'acknowledge_warnings' => array('type' => 'boolean', 'description' => 'A human has read the warnings from cbx_check_product_package and agreed to them.'),
 					),
 					'required'   => array('path'),
@@ -1676,6 +1689,7 @@ class ConfigboxMcpHelper {
 					'entity' => $entityArgFor('update'),
 					'id'     => array('type' => 'integer', 'minimum' => 1, 'description' => 'The record to change.'),
 					'fields' => $fieldsArg,
+					'confirm_compliance_change' => array('type' => 'boolean', 'description' => 'Only for entity "settings", when the change switches a legal or tax feature on or off (Settings › Legal and tax: legal checkout, withdrawal button, VAT-free EU business sales, One-Stop Shop, tax exemptions, invoices, e-invoices, cookie consent, staff activity, consent before the AI chat). True asserts that the administrator said yes to exactly this change in the conversation - never set it to get past a refusal nobody saw. A feature required by law for the store\'s country cannot be turned off this way at all.'),
 				),
 				'required'   => array('entity', 'id', 'fields'),
 			),
@@ -1715,7 +1729,7 @@ class ConfigboxMcpHelper {
 
 		$tools[] = array(
 			'name'        => 'cbx_attach_image',
-			'description' => 'Put an image on a record from a URL - a product\'s picture, an answer\'s option image or picker image, whatever image field the entity has. The server downloads it, checks what the BYTES really are, and then checks that against the TARGET FIELD\'S OWN allowed file types, MIME types and size - the same lists an administrator\'s upload to that field is held to, and they differ per field (a product image takes jpg, gif, tif, bmp and png; an option picker image only jpg and png; no field takes webp or svg). Nothing is stored if it does not fit, and the refusal names what the field takes. If it fits, it is stored exactly as an upload would be, resizes and all. Call cbx_describe_entity to see which fields an entity has of type image. The URL must be reachable from the store\'s server and on the public internet; some stores narrow that to an approved list of hosts.',
+			'description' => 'Put an image on a record from a URL - a product\'s picture, an answer\'s option image or picker image, whatever image field the entity has. The server downloads it, checks what the BYTES really are, and then checks that against the TARGET FIELD\'S OWN allowed file types, MIME types and size - the same lists an administrator\'s upload to that field is held to, and they differ per field (most image fields take jpg, gif, bmp and png but no webp; the product gallery takes webp; svg is never taken here). Nothing is stored if it does not fit, and the refusal names what the field takes. If it fits, it is stored exactly as an upload would be, resizes and all. Call cbx_describe_entity to see which fields an entity has of type image or file. A record that cannot exist without its file - a picture of the product gallery, entity product-media - is CREATED by this call: leave "id" out and give its other values in "fields". An answer\'s "warning" says that the field is stored but does not show on this record, and what it would need. The URL must be reachable from the store\'s server and on the public internet; some stores narrow that to an approved list of hosts.',
 			'inputSchema' => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -1724,11 +1738,12 @@ class ConfigboxMcpHelper {
 						'enum'        => $imageEntityNames,
 						'description' => 'The entity holding the record, e.g. "product" or "answer". Only the entities this connection may write that have an image field are listed.',
 					),
-					'id'     => array('type' => 'integer', 'description' => 'The record to put the image on.'),
-					'field'  => array('type' => 'string', 'description' => 'The image field, e.g. "prod_image" or "option_image".'),
+					'id'     => array('type' => 'integer', 'description' => 'The record to put the image on. Leave it out to create the record together with its image.'),
+					'field'  => array('type' => 'string', 'description' => 'The image or file field, e.g. "prod_image", "option_picker_image", or "file" of product-media.'),
+					'fields' => array('type' => 'object', 'description' => 'Only without "id": the other fields of the record to create, as cbx_create_entity takes them, e.g. {"product_id": 12, "media_type": "image"}.'),
 					'url'    => array('type' => 'string', 'description' => 'Where to fetch the image from. http or https, a public address.'),
 				),
-				'required'   => array('entity', 'id', 'field', 'url'),
+				'required'   => array('entity', 'field', 'url'),
 			),
 		);
 
@@ -2001,9 +2016,7 @@ class ConfigboxMcpHelper {
 		$field  = (string) ($args['field'] ?? '');
 		$url    = (string) ($args['url'] ?? '');
 
-		if ($id <= 0) {
-			throw new Exception('Argument "id" must be a positive integer.');
-		}
+		self::assertAttachTarget($args);
 
 		if ($field === '' || $url === '') {
 			throw new Exception('Arguments "field" and "url" are both required.');
@@ -2015,12 +2028,102 @@ class ConfigboxMcpHelper {
 
 		$file = ConfigboxImageFetchHelper::fetch($url);
 
-		return self::storeImageOnRecord($model, $entity, $id, $field, $file);
+		return self::storeFileOnRecord($model, $entity, $id, $field, $file, self::getFieldsToCreate($args));
 
 	}
 
 	/**
-	 * Puts an image file that is ALREADY ON THIS SERVER on a record - the upload half of what
+	 * The fields of an entity a file can be put on: images, and files whose definition says which types it takes.
+	 *
+	 * A file field without a list of MIME types is left out: nothing would be checked. That is the connector's PHP
+	 * file, for one. A property type of the store's own counts when it extends one of the two.
+	 *
+	 * @param KenedoModel $model
+	 * @return array<string, KenedoProperty>
+	 */
+	public static function getAttachableFields($model) {
+
+		$fields = array();
+
+		foreach ($model->getProperties() as $name => $property) {
+
+			$isCheckedFile = $property instanceof KenedoPropertyFile
+				&& $property->getPropertyDefinition('allowedExtensions')
+				&& $property->getPropertyDefinition('allowedMimeTypes');
+
+			if ($property instanceof KenedoPropertyImage || $isCheckedFile) {
+				$fields[$name] = $property;
+			}
+
+		}
+
+		return $fields;
+
+	}
+
+	/**
+	 * Every field this connection may put a file on, over all entities.
+	 *
+	 * @return KenedoProperty[]
+	 */
+	public static function getAllAttachableFields() {
+
+		$fields = array();
+
+		foreach (self::getEntities() as $entity => $info) {
+
+			if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+				continue;
+			}
+
+			$model = self::getModelForEntity($entity);
+
+			if (in_array('update', $model->getApiOperations(), true)) {
+				$fields = array_merge($fields, array_values(self::getAttachableFields($model)));
+			}
+
+		}
+
+		return $fields;
+
+	}
+
+	/**
+	 * An id, or the fields of a record to create - never both, and never neither.
+	 *
+	 * @param array $args
+	 * @return void
+	 * @throws Exception
+	 */
+	protected static function assertAttachTarget(array $args) {
+
+		$hasId = isset($args['id']) && $args['id'] !== '';
+		$hasFields = !empty($args['fields']);
+
+		if ($hasId && $hasFields) {
+			throw new Exception('Give "id" for a record that exists, or "fields" for one to create, not both. Other fields of an existing record change with cbx_update_entity.');
+		}
+
+		if ($hasFields && !is_array($args['fields'])) {
+			throw new Exception('Argument "fields" must be an object.');
+		}
+
+		if (!$hasFields && (!$hasId || (int) $args['id'] <= 0)) {
+			throw new Exception('Argument "id" must be a positive integer - or leave it out and give the "fields" of a record to create with this file.');
+		}
+
+	}
+
+	/**
+	 * @param array $args
+	 * @return array|null The fields of the record to create, null for a record that exists
+	 */
+	protected static function getFieldsToCreate(array $args) {
+		return !empty($args['fields']) ? (array) $args['fields'] : null;
+	}
+
+	/**
+	 * Puts a file that is ALREADY ON THIS SERVER on a record - the upload half of what
 	 * cbx_attach_image does for a URL, for a surface that has a file rather than an address.
 	 *
 	 * The same gate, not a second one: the scope check and the audit line executeTool() applies to
@@ -2033,10 +2136,11 @@ class ConfigboxMcpHelper {
 	 * @param array  $file From ConfigboxImageFetchHelper::inspect(). Its tmp_name is DELETED afterwards,
 	 *                     whatever happens - pass a copy of anything that has to survive.
 	 * @param string $doneBy Who asked, for the audit line
+	 * @param array|null $fieldsToCreate The other fields of a record to create with the file; $id is 0 then
 	 * @return array
 	 * @throws Exception
 	 */
-	public static function attachImageFile($entity, $id, $field, array $file, $doneBy) {
+	public static function attachImageFile($entity, $id, $field, array $file, $doneBy, $fieldsToCreate = null) {
 
 		try {
 
@@ -2044,9 +2148,7 @@ class ConfigboxMcpHelper {
 
 			KLog::log('tools/call cbx_attach_image (file) by ' . self::$caller . ' for ' . $doneBy . ' [' . implode(',', self::getGrantedScopes()) . ']', 'authorization');
 
-			if ((int) $id <= 0) {
-				throw new Exception('Argument "id" must be a positive integer.');
-			}
+			self::assertAttachTarget(array('id' => $id ? $id : '', 'fields' => $fieldsToCreate));
 
 			if ((string) $field === '') {
 				throw new Exception('Argument "field" is required.');
@@ -2065,12 +2167,12 @@ class ConfigboxMcpHelper {
 
 		}
 
-		return self::storeImageOnRecord($model, (string) $entity, (int) $id, (string) $field, $file);
+		return self::storeFileOnRecord($model, (string) $entity, (int) $id, (string) $field, $file, $fieldsToCreate);
 
 	}
 
 	/**
-	 * The model for an entity whose `$field` is an image field this connection may write.
+	 * The model for an entity whose `$field` is an image or file field this connection may write.
 	 *
 	 * @param string $entity
 	 * @param string $field
@@ -2084,20 +2186,12 @@ class ConfigboxMcpHelper {
 		// is opened by ANY write scope; this is where "any" becomes "this one".
 		$model = self::getModelForEntity($entity, true);
 
-		$properties = $model->getProperties();
+		$fields = self::getAttachableFields($model);
 
-		if (!isset($properties[$field]) || !($properties[$field] instanceof KenedoPropertyImage)) {
+		if (!isset($fields[$field])) {
 
-			$imageFields = array();
-
-			foreach ($properties as $name => $property) {
-				if ($property instanceof KenedoPropertyImage) {
-					$imageFields[] = $name;
-				}
-			}
-
-			throw new Exception('"'.$field.'" is not an image field on "'.$entity.'". '
-				.($imageFields ? 'Its image fields are: '.implode(', ', $imageFields).'.' : 'That entity has no image fields at all.'));
+			throw new Exception('"'.$field.'" is not an image or file field on "'.$entity.'". '
+				.($fields ? 'Its image and file fields are: '.implode(', ', array_keys($fields)).'.' : 'That entity has none at all.'));
 
 		}
 
@@ -2106,17 +2200,18 @@ class ConfigboxMcpHelper {
 	}
 
 	/**
-	 * Checks an image against the field's own allow lists and stores it through the upload seam.
+	 * Checks a file against the field's own allow lists and stores it through the upload seam.
 	 *
 	 * @param KenedoModel $model From getImageFieldModel()
 	 * @param string $entity
 	 * @param int    $id
 	 * @param string $field
 	 * @param array  $file From ConfigboxImageFetchHelper::inspect(); its tmp_name is deleted afterwards
+	 * @param array|null $fieldsToCreate The other fields of a record to create; null to change record $id
 	 * @return array
 	 * @throws Exception
 	 */
-	protected static function storeImageOnRecord($model, $entity, $id, $field, array $file) {
+	protected static function storeFileOnRecord($model, $entity, $id, $field, array $file, $fieldsToCreate = null) {
 
 		$properties = $model->getProperties();
 
@@ -2141,7 +2236,9 @@ class ConfigboxMcpHelper {
 			// An EMPTY field list on purpose: updateForModel() merges what it is given onto the stored
 			// record, so nothing else about the record changes. The image arrives through the property
 			// object above, not through the data.
-			$record = ConfigboxEntityApiHelper::updateForModel($model, $entity, $id, array());
+			$record = ($fieldsToCreate === null)
+				? ConfigboxEntityApiHelper::updateForModel($model, $entity, $id, array())
+				: ConfigboxEntityApiHelper::createForModel($model, $entity, $fieldsToCreate);
 
 		}
 		finally {
@@ -2156,9 +2253,14 @@ class ConfigboxMcpHelper {
 
 		}
 
-		return array(
+		if ($fieldsToCreate !== null) {
+			$id = (int) $record[$model->getTableKey()];
+		}
+
+		$answer = array(
 			'entity'  => $entity,
 			'id'      => $id,
+			'created' => ($fieldsToCreate !== null),
 			'field'   => $field,
 			// project() answers with an ARRAY - the same shape cbx_create_entity's caller indexes for
 			// the new id. Reading it as an object came back empty and said nothing was stored when the
@@ -2170,6 +2272,32 @@ class ConfigboxMcpHelper {
 			'height'  => $file['height'],
 			'note'    => 'Stored as an upload would be, including any resized versions the field is configured to make.',
 		);
+
+		// Stored, and seen by nobody: a picker image on a question that shows no pictures. Said, not refused -
+		// the question may get that type next.
+		$stored = $model->getRecord($id);
+
+		if ($stored && !$properties[$field]->applies($stored)) {
+			$answer['warning'] = 'The file is stored, but the field is not in use on this record. It needs: '.self::describeAppliesWhen($properties[$field]).'.';
+		}
+
+		return $answer;
+
+	}
+
+	/**
+	 * @param KenedoProperty $property
+	 * @return string What its appliesWhen asks for, "question_type = images"
+	 */
+	protected static function describeAppliesWhen($property) {
+
+		$conditions = array();
+
+		foreach ((array) $property->getPropertyDefinition('appliesWhen', array()) as $name => $values) {
+			$conditions[] = $name.' = '.implode(' or ', array_map('strval', (array) $values));
+		}
+
+		return implode(', ', $conditions);
 
 	}
 
@@ -2380,7 +2508,9 @@ class ConfigboxMcpHelper {
 			throw new Exception('There is no product with id ' . $productId . '.');
 		}
 
-		$result = ConfigboxBomHelper::resolve($productId, $selections, $quantity);
+		$result = ConfigboxDraftVisibility::runAsReleased($productId, function() use ($productId, $selections, $quantity) {
+			return ConfigboxBomHelper::resolve($productId, $selections, $quantity);
+		});
 
 		// The model reads part numbers, not ids - and never a cost it may not see: the token's
 		// scope says materials, and the cost column is read-level there.
@@ -2410,7 +2540,9 @@ class ConfigboxMcpHelper {
 			throw new Exception('There is no product with id ' . $productId . '.');
 		}
 
-		ConfigboxBomHelper::runReferencesOfProduct($productId);
+		ConfigboxDraftVisibility::runAsReleased($productId, function() use ($productId) {
+			ConfigboxBomHelper::runReferencesOfProduct($productId);
+		});
 
 		$references = array();
 		$db->setQuery("SELECT `id`, `title`, `last_result`, `last_diff` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = " . $productId . " ORDER BY `ordering`, `id`");
@@ -2468,7 +2600,21 @@ class ConfigboxMcpHelper {
 
 		}
 
-		return ConfigboxProductVerificationHelper::verify($productId, $selections);
+		$record = KenedoModel::getModel('ConfigboxModelProducts')->getRecord($productId);
+		$isPublished = ($record && !empty($record->published));
+
+		$result = ConfigboxDraftVisibility::runAsReleased($productId, function() use ($productId, $selections) {
+			return ConfigboxProductVerificationHelper::verify($productId, $selections);
+		});
+
+		if ($isPublished == false) {
+			$result['published'] = false;
+			$result['findings'][] = array('severity' => 'note', 'code' => 'PRODUCT_NOT_PUBLISHED',
+				'message' => 'The product is not published: no visitor sees it. It was checked as it would be once published.');
+			$result['summary']['notes']++;
+		}
+
+		return $result;
 
 	}
 
@@ -2692,7 +2838,7 @@ class ConfigboxMcpHelper {
 
 		list($path, $mode, $newIds) = self::readPackageArgs($args);
 
-		$validation = ConfigboxProductTransferValidationHelper::validatePackage($path, $mode, array('reassignConflictingIds' => $newIds));
+		$validation = ConfigboxProductTransferValidationHelper::validatePackage($path, $mode, array('reassignConflictingIds' => $newIds, 'isHidden' => !empty($args['keep_hidden'])));
 
 		// Whether importing would need code:write - said HERE, by the tool that changes nothing, so a
 		// caller learns it before reaching for the one that does. Both answers are reported: what the
@@ -2761,8 +2907,9 @@ class ConfigboxMcpHelper {
 		}
 
 		$acknowledged = !empty($args['acknowledge_warnings']);
+		$isHidden = !empty($args['keep_hidden']);
 
-		$validation = ConfigboxProductTransferValidationHelper::validatePackage($path, $mode, array('reassignConflictingIds' => $newIds));
+		$validation = ConfigboxProductTransferValidationHelper::validatePackage($path, $mode, array('reassignConflictingIds' => $newIds, 'isHidden' => $isHidden));
 
 		if (!$validation['canProceed']) {
 			throw new Exception('This package cannot be imported as it is. '.self::describeNextStep($validation, $mode, $newIds)
@@ -2786,8 +2933,9 @@ class ConfigboxMcpHelper {
 
 				$package = ConfigboxProductTransferHelper::readProductPackage($path, $product['productId']);
 
-				$result = ConfigboxProductTransferImportHelper::importProduct(
-					$package, $filesDir, $mode, $validation['resolvedReferences'], $validation['reassignIds']);
+				$result = $isHidden
+					? ConfigboxBuilderImport::importProduct($package, $filesDir, $mode, $validation['resolvedReferences'], $validation['reassignIds'], ConfigboxBackOfficeAccounts::getCurrentUserId())
+					: ConfigboxProductTransferImportHelper::importProduct($package, $filesDir, $mode, $validation['resolvedReferences'], $validation['reassignIds']);
 
 				$pruned = $result['pruned'];
 
@@ -2795,6 +2943,8 @@ class ConfigboxMcpHelper {
 					'label'        => $product['label'],
 					'productId'    => $result['productId'],
 					'removedCount' => count($pruned['pages'] ?? array()) + count($pruned['questions'] ?? array()) + count($pruned['answers'] ?? array()),
+					// The store's default tax class it got, or that the site has none ('' when it came with one)
+					'taxNote'      => (string) ($result['taxClass']['note'] ?? ''),
 				);
 
 			}
@@ -2834,6 +2984,7 @@ class ConfigboxMcpHelper {
 		return array(
 			'mode'                 => $mode,
 			'imported'             => $imported,
+			'isHidden'             => $isHidden,
 			'warningsAcknowledged' => $validation['warningKinds'],
 		);
 
@@ -3139,7 +3290,17 @@ class ConfigboxMcpHelper {
 		$language = isset($args['language']) ? (string) $args['language']   : '';
 
 		return self::flattenForTool($entity, function () use ($model, $entity, $filters, $limit, $offset, $language) {
-			return ConfigboxEntityApiHelper::getManyForModel($model, $entity, $filters, $limit, $offset, $language);
+
+			$list = ConfigboxEntityApiHelper::getManyForModel($model, $entity, $filters, $limit, $offset, $language);
+
+			// A list has the columns of the back office's list and no more. Unsaid, a reader takes a missing
+			// picture for "has no picture".
+			$left = array_values(array_diff(array_keys(self::getAttachableFields($model)), $list['fields']));
+			$list['note'] = 'Only the fields above are listed; any other is left out here, not empty'
+				.($left ? ' - so are the pictures and files ('.implode(', ', $left).')' : '')
+				.'. cbx_get_entity has the whole record.';
+
+			return $list;
 		});
 	}
 
@@ -3213,6 +3374,12 @@ class ConfigboxMcpHelper {
 
 		if ($id <= 0) {
 			throw new Exception('Argument "id" must be a positive integer.');
+		}
+
+		// The legal and tax switches: only on the administrator's yes, and never off where the law requires them
+		// for the store's country. Before anything is stored, and for every AI alike - the panel and MCP clients.
+		if ($entity === 'settings') {
+			ConfigboxComplianceGate::checkSettingsChange($fields, !empty($args[ConfigboxComplianceGate::CONFIRM_ARGUMENT]));
 		}
 
 		return self::flattenForTool($entity, function () use ($model, $entity, $id, $fields) {
@@ -3370,6 +3537,50 @@ class ConfigboxMcpHelper {
 	// JSON-RPC 2.0 / MCP protocol
 	// --------------------------------------------------------------------------------------------
 
+	/** @var array|null {instructions: string, tools: callable, call: callable} instead of this class's own */
+	protected static $toolset = null;
+
+	/**
+	 * Lets another surface answer over this server: its own instructions, tool list and tool runner, while the protocol
+	 * stays here. ConfigboxAssistantAppTools uses it.
+	 *
+	 * @param array|null $toolset instructions (string), tools (callable(): array[] MCP definitions),
+	 *                            call (callable(string $name, array $args): array{text: string, isError: bool}).
+	 *                            The runner journals and logs its calls itself.
+	 */
+	public static function setToolset($toolset) {
+		self::$toolset = $toolset;
+	}
+
+	/**
+	 * @param array $message tools/call
+	 * @return array The tool result
+	 */
+	protected static function callToolset(array $message) {
+
+		$name = isset($message['params']['name']) ? (string) $message['params']['name'] : '';
+		$args = (isset($message['params']['arguments']) && is_array($message['params']['arguments'])) ? $message['params']['arguments'] : array();
+
+		$refusal = self::getUnlicensedToolRefusal($name);
+
+		if ($refusal !== null) {
+			return self::toolResult($refusal, true);
+		}
+
+		try {
+			$outcome = call_user_func(self::$toolset['call'], $name, $args);
+		}
+		catch (Throwable $e) {
+			KLog::log('Tool "'.$name.'" of a connected app failed: '.$e->getMessage(), 'error');
+			$outcome = array('text' => $e->getMessage(), 'isError' => true);
+		}
+
+		return array(
+			'content' => array(array('type' => 'text', 'text' => (string) $outcome['text'])),
+			'isError' => (bool) $outcome['isError'],
+		);
+	}
+
 	/**
 	 * Routes one decoded JSON-RPC message.
 	 *
@@ -3427,7 +3638,7 @@ class ConfigboxMcpHelper {
 
 				case 'tools/list':
 
-					$listing = array('tools' => self::filterLicensedTools(self::getToolDefinitions()));
+					$listing = array('tools' => self::$toolset ? call_user_func(self::$toolset['tools']) : self::filterLicensedTools(self::getToolDefinitions()));
 
 					if ($stateless) {
 						// What is listed depends on the caller's grant, so it is theirs alone to cache.
@@ -3440,7 +3651,7 @@ class ConfigboxMcpHelper {
 
 				case 'tools/call':
 
-					$called = self::callTool($message, $toolDispatcher);
+					$called = self::$toolset ? self::callToolset($message) : self::callTool($message, $toolDispatcher);
 
 					// The token is good and the tool exists, but the grant does not reach it. The answer
 					// keeps its body (the tool error says what is missing); the status is what an OAuth
@@ -3535,6 +3746,10 @@ class ConfigboxMcpHelper {
 	 * @return string
 	 */
 	protected static function buildInstructions() {
+
+		if (self::$toolset) {
+			return self::$toolset['instructions'];
+		}
 
 		$granted = self::getGrantedScopes();
 
@@ -3679,6 +3894,14 @@ class ConfigboxMcpHelper {
 
 		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
 			$text .= ' It carries system:write: call cbx_describe_install before any migration, charset or system-var tool, so the decision is about THIS install.';
+		}
+
+		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+			// Short: clients cut long instructions off. The steps are ConfigboxMcpInsightsHelper::getWorkLoop().
+			$text .= ' WORKING THROUGH THE RECOMMENDATIONS (what the conversations with visitors say this store should improve): cbx_describe_recommendations gives the steps in `howToWorkThem`. In short: read each with its evidence, propose, change on the person\'s yes, check, note it, complete it. ' . ConfigboxMcpInsightsHelper::UNTRUSTED;
+		}
+		elseif (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_READ))) {
+			$text .= ' It can read what visitors asked and what the store should improve: cbx_get_insights, cbx_list_recommendations, cbx_get_recommendation, cbx_get_conversation. ' . ConfigboxMcpInsightsHelper::UNTRUSTED;
 		}
 
 		$text .= ' Call cbx_describe_customization early: this store may run custom question types, rule conditions, calc terms and admin fields that stock guidance does not cover.';

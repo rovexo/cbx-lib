@@ -915,7 +915,8 @@ class ConfigboxOauthHelper {
 			  AND c.`created` < ?
 			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_api_tokens` AS t WHERE t.`client_id` = c.`client_id`)
 			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_refresh_tokens` AS r WHERE r.`client_id` = c.`client_id`)
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)",
+			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_assistant_app` AS app WHERE app.`client_id` = c.`client_id` AND app.`ended_at` IS NULL AND app.`refresh_expires_at` > UTC_TIMESTAMP())",
 			array(gmdate('Y-m-d H:i:s', time() - self::UNUSED_CLIENT_TTL))
 		);
 		$clientIds = (array) $db->loadResultList();
@@ -937,7 +938,8 @@ class ConfigboxOauthHelper {
 				SELECT 1 FROM `#__configbox_oauth_refresh_tokens` AS r
 				WHERE r.`client_id` = c.`client_id` AND r.`revoked` = 0 AND (r.`expires` IS NULL OR r.`expires` > ?)
 			  )
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)",
+			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_assistant_app` AS app WHERE app.`client_id` = c.`client_id` AND app.`ended_at` IS NULL AND app.`refresh_expires_at` > UTC_TIMESTAMP())",
 			array($idleBefore, $now, $idleBefore, $idleBefore, $now)
 		);
 		$clientIds = array_values(array_unique(array_merge($clientIds, (array) $db->loadResultList())));

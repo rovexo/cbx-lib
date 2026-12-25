@@ -252,48 +252,29 @@ consent (`ai_vendor_relay`), endpoint, identity and cadence are those of the cha
 
 ### Back office
 
-No new menu entry. `renderSourceSwitch()` puts **Humans / Agents / Both** (default Both, URL
-parameter `filter_source`) on:
+**Conversations** has a tab "Customers' AI agents" (`filter_source=agent`): the customer, the agent, the number of steps and how
+the session ended (`ConfigboxChatJournalHelper::getAgentOutcomes()`). Its page tells what the agent looked for, chose, was
+refused and told the store (`prepareSessionFlow()`), names the quote or the order it ended up with, and has every request with its data
+under "Every request, word for word" (`agentwordforword.php`), where the store's own checks mark what they noticed.
 
-- **Conversation Journal** — filters the list and its counts; agent sessions carry the badge
-  "AI agent" with the assistant's name, the person and the company, a chip "findings" with the
-  number the checks noticed, and the filter "Check findings". Opening one shows the session view
-  (`views/adminchatconversation/tmpl/agent.php`): signals, who it acted for, the review's lessons,
-  "What your store's own checks noticed" (the worst first, each linked to the requests it is about),
-  then "What happened" like a conversation — each request with the tool, what the assistant asked
-  and what the store answered in a line of facts, the data behind it folded away — with the checks,
-  feedback and reports between them, and a link to that connection's day in Agent activity.
+`renderSourceSwitch()` puts **Humans / Agents / Both** (default Both, URL parameter `filter_source`) on:
+
 - **Recommendations** — filters the list, the counts per group, the figures band, the assistant's
   scorecard and the demand ledger; a card carries the badge "AI agent" or "Humans and AI agents", and
   its evidence is captioned "An AI agent said".
 
 Retention follows the journal's (`ai_journal_retention_days`).
 
-### The journal's filters: explained and applied in place
+### The list loads in place
 
-- **Info icons.** Each of the 11 signal pills (`$flagFilters` in
-  `views/adminchatconversations/tmpl/default.php`: with errors, wishes, unfulfilled, refusals, did not
-  stick, check findings, ignored a cue, made selections, reached cart, unhappy visitor, unanalyzed)
-  sits in a `.cadv-filter-pill-wrap` with a tooltip icon **beside** its `<label>`, never inside it,
-  so clicking or pressing Enter / Space on the icon cannot toggle the checkbox. The trigger carries a
-  visually hidden name ("What With wishes means"). The texts follow the model's WHERE conditions
-  (`buildJournalWheres()`) and the counters' writers in `chatadvisor.php` / `agentjournal.php`. The
-  source switch (optional `$helpHtml` of `renderSourceSwitch()`, passed only by the journal) and
-  Last activity (optional `help` option of `ConfigboxPeriodPickerHelper::render()`) have one too;
-  `ConfigboxViewAdminchatconversations::getHelpIcon()` builds all of them.
-- **In place.** `adminChatConversation.loadJournal()` (`assets/javascript/adminChatConversation.js`)
-  requests the same address through `server.fetchHtml('adminchatconversations', 'display', …)`, takes
-  the `.view-adminchatconversations` element out of the answer, swaps it in and triggers
-  `cbViewInjected` - the mechanism of `kenedo.sendListRefresh()`. The server renders the whole view,
-  so filter row, stat cards, table and pagination come from the one template; nothing is rendered in
-  JS. Intercepted: the pills and the product (change), search (submit), period picker, page size,
-  source switch, Clear all filters and page links (modifier clicks are left alone). The address after
-  a swap is the server's `data-cadv-list-url` (`getListUrl()`), pushed with `{cadvJournal: true}`;
-  a popstate on such a state reloads in place. The last request wins (a sequence counter). While
-  loading, the view gets `.cadv-loading` and `aria-busy`, the results dim under a spinner, and focus
-  returns to the equivalent control afterwards. Bindings on elements that are swapped (the period
-  picker) live in `initJournalList()`. Without JS the GET form and links work as before; an XHR
-  failure falls back to a page load.
+`adminChatConversation.loadJournal()` (`assets/javascript/adminChatConversation.js`) requests the same address through
+`server.fetchHtml('adminchatconversations', 'display', …)`, swaps the view in and triggers `cbViewInjected`. The server renders
+the whole view, so every part comes from one template. The address after a swap is the server's (`getListUrl()`); Back and Forward
+load in place, and the last request wins. While loading, the view has `aria-busy`. Without JavaScript the form and the links work
+as ordinary page loads, and a failed request falls back to one.
+
+The filters are read in `ConfigboxChatJournalHelper::readFilters()`; the ticked signals apply as "any of them"
+(`buildJournalWheres()`), with the conditions of `getJournalSignals()`.
 
 ## 4. What else changed for assistants
 
@@ -338,5 +319,4 @@ session view, the full record with a finding, the relay envelope's `source`, `--
 `tests/specs/api/agent-quoted-cart.spec.ts` (AQC-01…05) pins that a cart which became a quote is
 closed for the tools - the fault `closed-cart-write` was written for, which the store no longer
 produces and the check therefore only sees in isolation (AJC-02).
-`tests/specs/backend/chat-journal-filters-inplace.spec.ts` (AI-JOURNAL-04, AI-JOURNAL-05) pins the
-info icons and the in-place filtering of the journal.
+`tests/specs/backend/chat-journal-list.spec.ts` (CONV-LIST-01…12) pins the list, its filters and that it loads in place.

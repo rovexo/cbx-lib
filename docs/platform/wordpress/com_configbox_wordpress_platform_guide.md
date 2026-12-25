@@ -173,6 +173,7 @@ RFC 8414 and RFC 9728 pin the metadata to fixed paths at the **site root**, not 
 |---|---|
 | `/.well-known/oauth-authorization-server` | `oauth` / `asMetadata` |
 | `/.well-known/oauth-protected-resource/cbx-api/mcp` | `oauth` / `prMetadata` |
+| `/.well-known/oauth-protected-resource/cbx-api/backoffice/mcp` (from CBX 4.1.0) | `oauth` / `backOfficePrMetadata` |
 
 An OAuth client fetches these **before** it holds any token, so they are pre-auth by design. The
 catch on WordPress is not the adapter but the web server: the stock nginx recipe denies everything
@@ -204,6 +205,17 @@ actually answer on WordPress.
   about the bar itself (`show_admin_bar()`, the filter `show_admin_bar`). The filter `configbox_hide_admin_bar`
   (`bool $hide, WP_User $user`) decides otherwise: `add_filter('configbox_hide_admin_bar', '__return_false')` gives it
   back to all.
+- **Personal data:** WordPress's **Tools > Export / Erase Personal Data** include ConfigBox's data (exporter and eraser
+  "ConfigBox", `privacy.php` of the plugin), and deleting an account deletes its customer record (`deleted_user`) -
+  see [`customization/com_configbox_privacy_tools.md`](../../customization/com_configbox_privacy_tools.md).
+- **Visitor addresses behind a proxy:** ConfigBox takes the visitor's address from `REMOTE_ADDR` and reads
+  `X-Forwarded-For` only from the proxies in the setting *Trusted proxies*. A site behind a load balancer, a CDN or a
+  reverse proxy that WordPress does not see through lists that proxy there; otherwise every visitor has the proxy's
+  address. (DDEV's router is such a proxy on the dev sites, where it does not matter.)
+- **A site with more than one name:** the licence belongs to one address, the site's (`getInstallationUrl()`, by
+  default `get_site_url()`). A site whose address follows the request - a second name in front of a proxy, a domain per
+  language - names its one address with the filter `configbox_installation_url` (`string $url`), so a visit on another
+  name does not move the licence there.
 
 ## 6. The admin area
 

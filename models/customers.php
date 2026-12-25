@@ -849,11 +849,23 @@ class ConfigboxModelCustomers extends KenedoModel {
 
 		$customerId = !empty($data->id) ? (int) $data->id : 0;
 		$before = $customerId ? ConfigboxAgentAccess::mayUseAgents($customerId) : null;
+		// The newsletter consent as it was: a change of it is recorded with the words the form showed (ConfigboxConsentLog)
+		$newsletterBefore = ConfigboxConsentLog::getStoredNewsletter($customerId);
 
 		$success = parent::store($data);
 
 		if ($before !== null) {
 			ConfigboxAgentAccess::noteUseChange($customerId, $before);
+		}
+
+		$storedId = !empty($data->id) ? (int) $data->id : $customerId;
+		if ($storedId && property_exists($data, 'newsletter') && $data->newsletter !== null) {
+			try {
+				ConfigboxConsentLog::noteNewsletterChange($storedId, $newsletterBefore, (string) $data->newsletter);
+			}
+			catch (Exception $e) {
+				KLog::log('The newsletter consent of customer '.$storedId.' could not be recorded: '.$e->getMessage(), 'error');
+			}
 		}
 
 		return $success;
@@ -907,6 +919,14 @@ class ConfigboxModelCustomers extends KenedoModel {
 			}
 			else {
 				$data->created = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+			}
+		}
+
+		// An EU VAT ID typed without its country code gets the billing country's (Greece: EL) - the tax rules need it
+		if (!empty($data->vat_number) && !empty($data->billing_country_id)) {
+			$billingCountry = ConfigboxCountryHelper::getCountry((int) $data->billing_country_id);
+			if ($billingCountry) {
+				$data->vat_number = ConfigboxVatIdValidation::completeWithCountry($data->vat_number, (string) $billingCountry->country_2_code);
 			}
 		}
 
@@ -1075,12 +1095,14 @@ class ConfigboxModelCustomers extends KenedoModel {
 					}
 					break;
 
+				// Refused when VIES says the ID is not valid, or it is not shaped as an ID of its country. VIES not
+				// answering refuses nothing: the ID is checked again when it matters (ConfigboxVatIdValidation).
 				case 'vat_number':
-					if (ConfigboxUserHelper::checkVatIn($value, $data->billing_country_id) == false) {
+					if ($value !== '' && ConfigboxUserHelper::checkVatIn($value, $data->billing_country_id) == false) {
 						$validationIssues[] = array(
 							'fieldName' => $fieldName,
 							'errorCode' => 'invalid_value',
-							'message' => ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
+							'message' => (ConfigboxUserHelper::$error !== '') ? ConfigboxUserHelper::$error : ConfigboxUserHelper::getUserFieldMessage($fieldName, 'invalid_value'),
 						);
 					}
 					break;

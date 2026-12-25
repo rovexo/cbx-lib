@@ -39,6 +39,13 @@ class ConfigboxCalcTermCalculation extends ConfigboxCalcTerm {
 		return $result;
 	}
 
+	/**
+	 * @inheritDoc
+	 */
+	function returnsDate($termData) {
+		return ConfigboxDatesHelper::isDateCalculation($termData['value'] ?? 0);
+	}
+
 	function getTermsPanelHtml($calculationId, $productId) {
 		$view = KenedoView::getView('ConfigboxViewAdmincalcformula_calculation');
 		$view->setProductId($productId);

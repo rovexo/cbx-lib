@@ -50,7 +50,7 @@ The store's own switches can withhold tools on top: customers' AI agents off alt
 |---|---|---|---|
 | [`cbx_shop_add_to_cart`](cbx_shop_add_to_cart.md) | Configure products and fill the cart (`configure`) | no | Finish a complete configuration and add it to the customer's cart. |
 | [`cbx_shop_get_cart`](cbx_shop_get_cart.md) | Configure products and fill the cart (`configure`) | no | The customer's cart: every line with its configuration summary and price, the total, and a `url` the customer can open to see it in the shop. |
-| [`cbx_shop_set_cart_quantity`](cbx_shop_set_cart_quantity.md) | Configure products and fill the cart (`configure`) | no | Change how many of one cart line the customer wants. |
+| [`cbx_shop_set_cart_quantity`](cbx_shop_set_cart_quantity.md) | Configure products and fill the cart (`configure`) | no | Change how many of one cart line the customer wants (where the shop keeps its own cart: of a configuration from cbx_shop_start_configuration, which cbx_shop_request_quote then quotes in that quantity). |
 | [`cbx_shop_remove_cart_line`](cbx_shop_remove_cart_line.md) | Configure products and fill the cart (`configure`) | no | Remove one line from the customer's cart. |
 | [`cbx_shop_copy_cart_line`](cbx_shop_copy_cart_line.md) | Configure products and fill the cart (`configure`) | no | Duplicate a cart line as a NEW configuration to adjust - the useful move for "the same again but in blue". |
 | [`cbx_shop_edit_cart_line`](cbx_shop_edit_cart_line.md) | Configure products and fill the cart (`configure`) | no | Reopen a cart line for editing and get its current configuration back, so its answers can be changed with cbx_shop_set_selection. |

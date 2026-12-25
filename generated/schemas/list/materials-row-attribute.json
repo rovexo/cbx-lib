@@ -1,0 +1,96 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/materials-row-attribute.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a materials-row-attribute list (GET /v1/materials-row-attribute) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "name": {
+            "description": "Name — The attribute key as production or the ERP sees it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(60) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "question_id": {
+            "description": "Question — The question read, for sources `answer_code` and `entry`.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "answer_code",
+                        "entry"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "question",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/question.json"
+            }
+        },
+        "source": {
+            "default": "text",
+            "description": "Source — `text`, `answer_code`, `entry` or `calculation`.",
+            "enum": [
+                "answer_code",
+                "calculation",
+                "entry",
+                "text"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "value": {
+            "description": "Fixed value — The value, for source `text`.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "source": {
+                    "in": [
+                        "text"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "name",
+        "ordering",
+        "question_id",
+        "source",
+        "value"
+    ],
+    "title": "materials-row-attribute list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-row-attribute",
+        "primaryKey": "id"
+    }
+}

@@ -103,7 +103,7 @@ if ($changePart !== 'dialog' || !$this->mayRequestChange) {
 	return;
 }
 ?>
-<div class="modal commerce2-company-change-dialog" id="<?php echo $dialogId;?>" tabindex="-1" aria-labelledby="<?php echo $dialogId;?>-title" aria-hidden="true">
+<div class="modal fade commerce2-company-change-dialog" id="<?php echo $dialogId;?>" tabindex="-1" aria-labelledby="<?php echo $dialogId;?>-title" aria-hidden="true">
 	<div class="modal-dialog modal-lg modal-dialog-scrollable">
 		<form method="post" action="<?php echo hsc($this->urlRequestChange);?>" class="modal-content c2p-form commerce2-company-change-form" id="commerce2-company-change-form"<?php echo ConfigboxXhrFormHelper::getFormAttributes('company-change');?>>
 

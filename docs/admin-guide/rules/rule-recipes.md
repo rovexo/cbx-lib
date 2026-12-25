@@ -20,7 +20,7 @@ companion settings that make it feel right. Build them in the
 - Companion: **Display while disabled = hide** (no point greying out a text box), and on the
   engraving question itself nothing else to do.
 
-![Recipe 1 in the rule editor: show "Engraving text" if the answer in "Add engraving" is "Yes"](./img/recipe-1-dependent-question.jpeg)
+![Recipe 1 in the rule editor: show "Engraving text" if the answer in "Add engraving" is "Yes"](./img/recipe-1-dependent-question.webp)
 
 ## 2. Thin out choices that don't fit
 
@@ -30,7 +30,7 @@ companion settings that make it feel right. Build them in the
 - Companion: **Behavior on inconsistency = deselect**, **Behavior on changes = confirm** — a
   customer switching to Raw after picking a color is asked before the color resets.
 
-![Recipe 2: hide "Color" if the answer in "Finish" is "Raw"](./img/recipe-2-thin-out-choices.jpeg)
+![Recipe 2: hide "Color" if the answer in "Finish" is "Raw"](./img/recipe-2-thin-out-choices.webp)
 
 ## 3. The either/or bundle
 
@@ -41,7 +41,7 @@ companion settings that make it feel right. Build them in the
 - Multiple such answers? Put the rule on each steel-dependent answer, or reconsider the page
   order so "Use" is asked first.
 
-![Recipe 3 on the "Steel" answer: show if "Use" is "Indoor" OR "Covered" — one bracket, one OR](./img/recipe-3-either-or.jpeg)
+![Recipe 3 on the "Steel" answer: show if "Use" is "Indoor" OR "Covered" — one bracket, one OR](./img/recipe-3-either-or.webp)
 
 ## 4. Upsell visibility (grey-out marketing)
 
@@ -51,7 +51,7 @@ companion settings that make it feel right. Build them in the
 - Companion: **Display while disabled = grey out** — customers see what a different choice
   would unlock ("Reinforced frame — pick Steel to enable").
 
-![Recipe 4 on the "Reinforced frame" answer: show if "Material" is "Steel" — pair it with grey-out](./img/recipe-4-upsell-greyout.jpeg)
+![Recipe 4 on the "Reinforced frame" answer: show if "Material" is "Steel" — pair it with grey-out](./img/recipe-4-upsell-greyout.webp)
 
 ## 5. Trade-only options
 
@@ -62,7 +62,7 @@ companion settings that make it feel right. Build them in the
 - Pair with [customer-group permissions](../commerce/set-up-customer-groups.md) for the bigger
   buy-vs-quote split; use rules for option-level differences.
 
-![Recipe 5 on the "Bulk packaging" answer: a Customer condition on the customer group](./img/recipe-5-trade-only.jpeg)
+![Recipe 5 on the "Bulk packaging" answer: a Customer condition on the customer group](./img/recipe-5-trade-only.webp)
 
 ## 6. React to size, weight or total (via a calculation)
 
@@ -74,7 +74,7 @@ companion settings that make it feel right. Build them in the
 - Companion: **Behavior on activation = select default**, so the reinforcement question never
   sits unanswered when it appears mid-configuration.
 
-![Recipe 6: show "Reinforcement" when the result of calculation "Total span" is above 4](./img/recipe-6-calculation.jpeg)
+![Recipe 6: show "Reinforcement" when the result of calculation "Total span" is above 4](./img/recipe-6-calculation.webp)
 
 ## 7. Progressive disclosure for long configurators
 
@@ -83,6 +83,18 @@ companion settings that make it feel right. Build them in the
 - Give page-3 questions Show-if rules on the key earlier answers; combined with **Block
   continuing if selections are missing** (Settings/product), customers meet a short, relevant
   page instead of twenty greyed inputs.
+
+## 8. React to the time between two dates
+
+*Rentals of two weeks and more include a service visit.*
+
+- On the **Service visit** question: **Show** if — *Days from "Delivery" to "Pick-up" is or above "14"*
+  (**Days between two dates**, under **Other conditions**).
+- For "delivery at short notice", choose **today** as the first date: *Days from today to "Delivery" is
+  below "7"*.
+- As long as a date is missing the condition is not met.
+- The whole example, with a calculated earliest date:
+  [Ask for dates that depend on each other](../products/ask-for-dates.md).
 
 ## Working habits that pay off
 

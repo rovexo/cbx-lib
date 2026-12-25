@@ -10,12 +10,14 @@ if ($this->quote) { ?>
 			<?php
 			$this->renderView('head');
 			$this->renderView('facts');
+			$this->renderView('buyertype');
 			$this->renderView('notes');
 			$this->renderView('prices');
 			if ($this->awaitsRelease) {
 				$this->renderView('answer');
 			}
 			$this->renderView('totals');
+			$this->renderView('vatidcheck');
 			if ($this->detail) {
 				$this->renderView('internalnote');
 			}

@@ -70,12 +70,12 @@ off, and the section does not appear, until the website's own login is guarded a
 tested on Joomla; the WordPress and Magento entry points are still to be wired.
 
 **Visuals:**
-- [The store's own sign-in page](../../admin-guide/settings/img/sign-in-page.jpeg)
-- [The sign-in setting](../../admin-guide/settings/img/settings-sign-in.jpeg) — dark version too
-- [Inviting a person](../../admin-guide/commerce/img/invitations-form.jpeg) — dark version too
-- [The invitations list](../../admin-guide/commerce/img/invitations-list.jpeg) — dark version too
-- [The page behind the invitation link](../../admin-guide/commerce/img/invitations-welcome.jpeg) — needs retaking (old top bar, a test address)
-- [The customer area](../../admin-guide/commerce/img/customer-area-overview.jpeg)
+- [The store's own sign-in page](../../admin-guide/settings/img/sign-in-page.webp)
+- [The sign-in setting](../../admin-guide/settings/img/settings-sign-in.webp) — dark version too
+- [Inviting a person](../../admin-guide/commerce/img/invitations-form.webp) — dark version too
+- [The invitations list](../../admin-guide/commerce/img/invitations-list.webp) — dark version too
+- [The page behind the invitation link](../../admin-guide/commerce/img/invitations-welcome.webp)
+- [The customer area](../../admin-guide/commerce/img/customer-area-overview.webp)
 
 ---
 

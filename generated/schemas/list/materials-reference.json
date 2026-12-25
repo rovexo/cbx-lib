@@ -1,0 +1,69 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/materials-reference.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a materials-reference list (GET /v1/materials-reference) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "last_result": {
+            "default": "",
+            "description": "Last result — Read-only. `pass`, `differs`, `error`, `stale`, or empty before the first run.",
+            "enum": [
+                "",
+                "differs",
+                "error",
+                "pass",
+                "stale"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(20) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "last_run_at": {
+            "description": "Last run at — Read-only. When the reference last ran.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "ordering": {
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "title": {
+            "description": "Title — What this configuration stands for, in the admin's words.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "last_result",
+        "last_run_at",
+        "ordering",
+        "title"
+    ],
+    "title": "materials-reference list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "materials-reference",
+        "primaryKey": "id"
+    }
+}

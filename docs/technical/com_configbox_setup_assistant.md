@@ -4,26 +4,41 @@
 > `helpers/setupchecks.php` (`ConfigboxSetupChecks::CHECKS`), `controllers/adminsetupassistant.php`,
 > `views/adminsetupassistant`, `assets/javascript/setupAssistant.js`, `assets/css/setupassistant.css`
 > · **Specs:** `tests/specs/backend/setup-assistant.spec.ts`, `setup-assistant-shortcuts.spec.ts`,
-> `setup-assistant-recommendations.spec.ts`, `setup-assistant-ai-provider.spec.ts`, `setup-assistant-guide.spec.ts` · **Admin guide:**
-> `docs/admin-guide/getting-started/run-the-setup-wizard.md` ("Set up the store": the first-run wizard,
-> then the assistant) and `getting-started/setup-assistant-step-by-step.md` (a section per step - the
-> decision help every step's Read more opens) · **Since:** 2026-12-13
+> `setup-assistant-recommendations.spec.ts`, `setup-assistant-ai-provider.spec.ts`, `setup-assistant-guide.spec.ts`,
+> `setup-assistant-redesign.spec.ts` · **Customization:** `docs/customization/com_configbox_setup_assistant_steps.md` · **Admin guide:**
+> `docs/admin-guide/getting-started/run-the-setup-wizard.md` ("Set up the store": the procedure) and `getting-started/setup-assistant-step-by-step.md` (a section per step - the
+> decision help every step's Read more opens) · **Since:** 2026-12-13, one procedure since 3.8.520
 
 ## What it is
 
-The step-by-step setup after the first-run wizard (`adminpostinstall`: licence, languages, tax,
-store, currencies - unchanged, its last face now goes on to the assistant). The owner ticks what the
-store will use (features), the assistant switches on what is off and shows only the steps those
-features need. Finishing leaves every Important / Recommended item of the setup checklist for the
-chosen features in order, except the items of skipped steps. Re-openable from the dashboard's Store
-setup card (`Run the setup assistant again`); one step per page, `controller=adminsetupassistant&step=<key>`
-(no step: `features`).
+One procedure in six phases (`getPhases()`: `store`, `legal`, `selling`, `people`, `ai`, `live`), one step
+per page, `controller=adminsetupassistant&step=<key>`. The first-run wizard (`adminpostinstall`) is its first
+phase now: `adminpostinstall`'s `display()` redirects to the assistant (its tasks stay for old links), and the
+dashboard redirects there while `wantsWelcome()` (nobody welcomed yet, or an upgrade brought steps the store has
+not seen). No step: the welcome (first time / upgrade, `getWelcomeKind()`), else the overview.
 
-Steps, in the order of `getSteps()`: `features`, `notifications`, `groups` (action), `approvals`,
-`quotes`, `partners`, `companies`, `agents`, `assistant`, `shop` (links), `procurement` (links),
-`menu` (action), `jobs`, `summary`. Features (`FEATURE_*`): `shop`, `quotes`, `partners`,
-`companies`, `assistant`, `agents`, `procurement`; `COMMERCE_FEATURES` = quotes, partners, companies,
-agents. Role rows render through `views/adminsetupassistant/tmpl/role.php`. Specs SETUP-AS-01..06.
+| Phase | Steps (key) |
+|---|---|
+| store | `aihelper`, `licence`, `business`, `prices` (classes in `classes/setup_steps/`), `features` |
+| legal | `country`, `legal` (with the accessibility part), `eutax`, `invoices`, `privacy` |
+| selling | `shop`, `quotes`, `procurement`, `bom` |
+| people | `accounts` (groups + company accounts), `partners`, `roles` (who decides, who prices, who acts) |
+| ai | `assistant`, `agents` |
+| live | `menu`, `jobs`, `summary` |
+
+Old keys still resolve (`resolveKey()`): `notifications` → `business`, `groups`/`companies` → `accounts`,
+`approvals`/`recommendations` → `roles`, `accessibility` → `legal`; migration `3.8.520` rewrote stored states the
+same way. Required: the store phase's steps except `aihelper`, and `shop` when the store sells online - `skipStep`
+refuses them (409 `STEP_REQUIRED`). Readiness (`getProgress()`: `total`, `done`, `requiredLeft`, `readyToSell`,
+per-phase counts) is the one end state shared by the summary step and the dashboard card.
+
+Features (`FEATURE_*`): `shop`, `quotes`, `partners`, `companies`, `assistant`, `agents`, `procurement`;
+`COMMERCE_FEATURES` = quotes, partners, companies, agents. Steps are an open set: classes from
+`classes/setup_steps/` and the customization's `setup_steps/`, then `onConfigboxGetSetupSteps` - see the
+customization page.
+
+Platform gates: `business` is not on Magento; `prices` asks no languages on WordPress and no currencies/prices on
+Magento (`asksLanguages()` / `asksPrices()`); groups and menu items only where the platform has them.
 
 ## One source of truth
 
@@ -59,21 +74,23 @@ A new step adds its `getStepGuides()` entry and a `##` section in the article.
 
 ## Work on the step, not elsewhere
 
-A step never sends the owner away: links to other screens open in a new tab (the first steps' store
-information too), the guide opens in the drawer, and the step's own work is on the page:
+A step never sends the owner away. Saving is XHR (`storeStep`, busy → *Saved* + toast → the next step via
+`kenedo.loadSubview`); a refusal marks the field and lists it in `.cb-sa-validation` with links. Leaving with
+unsaved changes asks (`dialog_leave`). Links to other back-office screens carry `.cb-sa-panel-link` and open in the
+side panel (`openPanel()`: a Bootstrap modal docked right, `.cb-sa-panel` - not an offcanvas, because a Kenedo
+form's *Save and close* inside a `.modal` hides that modal); closing it refreshes the step's state. External pages
+(licence portal, provider consoles, help URLs) keep a new tab.
 
 | Step | On the page |
 |---|---|
 | fields / roles steps | the Settings fields and the role pickers, stored by `storeStep` |
-| groups | the dashboard's task, the accounts in no group (`assignAccounts`), customer groups in a dialog |
+| accounts | the dashboard's task, the accounts in no group (`assignAccounts`), customer groups in a dialog |
 | partners | the one-click fix, a partner's record in a dialog |
-| shop | the payment and shipping methods (title, active) as customers see them; **Add or change ...** injects `adminpaymentmethods` / `adminshippingmethods` into `.cb-sa-list-modal` (`openListDialog()`: an `.intra-list`, so Kenedo opens Add/edit in the stacked `.intra-list-modal-nested` dialog); closing it reloads the step, which shows the methods and the state as they are now |
-| procurement | how many PunchOut accounts exist, the cXML and OCI addresses with Copy, and `PUNCHOUT_ADMIN_NO_ORDERS` while purchase orders are not taken; the network account and each connection's settings stay on **PunchOut and purchase orders** (full-page forms) |
-| summary | **Next: your first product** - Products in a new tab, two product articles in the drawer, the Assistant tab |
+| shop | the payment and shipping methods; **Add or change ...** injects `adminpaymentmethods` / `adminshippingmethods` into `.cb-sa-list-modal` (`openListDialog()`) |
+| procurement | PunchOut accounts, the cXML and OCI addresses with Copy |
+| summary | ready to sell or not, needed / can wait, three ways to the first product |
 
-Checklist items a step settles on the page (`$inlineItems`: `groups-backfill`, `payment-methods`, `ai-assistant-key`) are
-listed without their link to another screen, on the server and when the script redraws the box.
-A step's `links` show under **More settings, in a new tab:**.
+Checklist items a step settles on the page (`$inlineItems`) are listed without their link to another screen.
 
 ## How a check declares its step - add both
 
@@ -115,19 +132,20 @@ may read the owner's choice: `checkPaymentMethods()` asks `ConfigboxSetupAssista
 
 ## State
 
-System variable `setup_assistant` (JSON, no migration): `features` (chosen), `done` (steps saved or
-confirmed), `skipped`, `chosenAt`, `finishedAt`. A step's state (`getStepState()`):
+System variable `setup_assistant` (JSON): `features`, `done`, `skipped`, `chosenAt`, `finishedAt`, `seenVersion`
+(the CBX version whose steps the admin has seen - steps with a later `since` are **New**), `welcomedAt`, `readyAt`,
+`remindAfter`. A step's state (`getStepState()`):
 
-| State | When |
-|---|---|
-| `todo` (Needs you) | one of its checks fails, or (jobs) a needed job has no recent scheduled run |
-| `skipped` | as `todo`, and the owner skipped it - or a step without checks that was skipped |
-| `done` | nothing fails (a step with checks), or saved/confirmed (a step without checks) |
-| `review` (Not looked at yet) | a step without checks, not saved yet |
+| State | Shown as | When |
+|---|---|---|
+| `done` | Done / Done · from your shop | nothing fails, saved/confirmed, or `isDoneFromData()` (class steps) |
+| `todo` | 1 thing missing / N things missing | one of its checks fails, or (jobs) a needed job has not run |
+| `skipped` | Set up later | the owner chose *Set up later* (as `todo` otherwise) |
+| `review` | Open / Required / New | a step without checks, not saved yet |
 
-**Skipping is not ignoring**: `skipStep` never calls `ConfigboxSetupChecks::setIgnored()`. The
-items stay on the dashboard with `skippedInAssistant` (badge *Skipped in the setup assistant*) and a
-link to their step (`item->step`, when the step is one of the store's).
+**Setting up later is not ignoring**: `skipStep` never calls `ConfigboxSetupChecks::setIgnored()`. The dashboard
+card (`admindashboard` parts `setup`, `setup_step`, `setup_check`) groups the steps like the summary and lists
+each checklist item under the step that names it (`step` in `ConfigboxSetupChecks::CHECKS`).
 
 ## Roles
 
@@ -163,10 +181,11 @@ stays short for people demoing). Not on Magento (the host keeps them).
 ## Tasks (`ConfigboxControllerAdminsetupassistant`)
 
 POST only, the session's `cb_form_token`, "Edit ConfigBox settings" (the dashboard card's rules);
-JSON via `ConfigboxApiResponse`. `storeFeatures` (features[]), `storeStep` (step + the step's
-fields as the Settings form posts them, + `roles[]`/`roles_other[]`), `confirmStep`, `skipStep` (step), `finish`,
-`assignAccounts`, `fixPartnerPricing`; `getStepState` and `getCustomerGroups` (read only). A step that is not one of the store's answers 404. Answers carry `nextUrl` and the
-step's `state`, `stateLabel`, `items`, `jobs`; the page stays on a saved fields step whose state is
+JSON via `ConfigboxApiResponse`. `remindLater` (upgrade welcome), `storeFeatures` (features[]), `storeCompliance` (country step: country_id, buyer_types, delivery_areas[], compliance_switches[], compliance_disclaimer, compliance_acknowledged), `storeStep` (step + the step's
+fields as the Settings form posts them, + `roles[]`/`roles_other[]`), `confirmStep`, `skipStep` (step; 409 for a required one), `finish`,
+`assignAccounts`, `fixPartnerPricing`; `getStepState` and `getCustomerGroups` (read only). A step that is not one of the store's answers 404. A `custom` step (a class) stores through its `store()`;
+`onConfigboxSetupStepBeforeStore` fires first, and a fields step refuses empty `neededFields`. Answers carry
+`nextUrl` and the step's `state`, `stateLabel`, `items`, `jobs`; the page stays on a saved fields step whose state is
 still `todo` and shows what is missing.
 
 ## The groups step's accounts in no group
@@ -237,10 +256,11 @@ territories' "Open the map" would otherwise be dead text after `strip_tags`).
 
 ## The first steps
 
-`adminpostinstall` keeps its six cube faces; its last face offers *Continue with the setup
-assistant* (primary) and the dashboard. The assistant never re-runs them: `storeTaxData` rewrites
-every tax class and customer group, `storeCurrencies` deletes currencies not posted. The assistant's
-side panel shows whether the licence and store country are in place and links to Store Information.
+There are none any more: licence, business (store information), languages, currencies and prices are the
+store phase's steps. `prices` stores languages, currencies (the base currency and the others with their rates)
+and the VAT rate / price display in one transaction - it rewrites every tax class's rate and every customer
+group's display, which the guide says. An install that ran the old wizard (`post_install_done`) shows those steps
+as **Done · from your shop**.
 
 ## Not covered
 

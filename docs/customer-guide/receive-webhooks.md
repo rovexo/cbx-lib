@@ -62,7 +62,7 @@ what your receiver answered.
 | | A colleague approved or declined an order | `quote.approval_decided` | Approved, it becomes an order - or, where you pay first, it waits for you in the checkout. |
 | | An AI agent's order waits for us | `quote.store_approval_requested` | The shop looks at orders from AI agents first. |
 | | We approved or declined an AI agent's order | `quote.store_approval_decided` | Approved, it becomes an order - or, where you pay first, it waits for you in the checkout. |
-| Orders | An order was placed | `order.created` | From an accepted or approved quote. |
+| Orders | An order was placed | `order.created` | From the checkout, or from an accepted or approved quote. Paid online: once the payment is in. |
 | | An order was confirmed, shipped, completed or cancelled | `order.status_changed` | The status before and after are with it. |
 | | An order was paid | `order.paid` | The payment arrived, or the shop marked it paid. |
 

@@ -370,31 +370,35 @@ body.admin.com_configbox #subhead-container {
 	color:var(--cb-skin-btn-icon);
 }
 
-/* The intra-list filter toggle (no task of its own): its icon sits and colours like the others'. A
- * filter in use gives it the info role - Atum's blue icon and border, filled in dark mode. */
+/* The list's Filters button (no task of its own, .btn-outline-secondary): an outline in both schemes, at rest,
+ * hovered, focused and open. Atum's toolbar skin above fills its info buttons - white in light, grey in dark - and
+ * fills them blue on hover, so this one read as a grey filled button in dark and flipped between outline and filled
+ * in light. Hovered, focused or with a filter in use it takes the link colour on its text, icon and border, and
+ * never a fill. */
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle {
+	--cb-skin-btn-bg:       transparent;
+	--cb-skin-btn-bg-hvr:   transparent;
+	--cb-skin-btn-border:   1px solid var(--cb-border-strong);
+	--cb-skin-btn-icon:     var(--cb-text-muted);
+	--cb-skin-btn-icon-hvr: var(--cb-link);
+	color:var(--cb-text-muted);
+}
+
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle:hover,
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle:focus-visible,
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle:active,
+.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle.cb-filters-toggle--in-use {
+	--cb-skin-btn-icon: var(--cb-link);
+	--cb-skin-btn-border: 1px solid var(--cb-link);
+	color:var(--cb-link);
+	background:transparent;
+}
+
 .cb-content .cb-task-buttons .btn.cb-filters-toggle .fa {
 	width:1.25em;
 	margin-right:.5rem;
 	font-size:1em;
 	color:var(--cb-skin-btn-icon);
-}
-
-.cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use.cb-filters-toggle--in-use {
-	--cb-skin-btn-bg:       var(--atum-btn-info-bg, #fff);
-	--cb-skin-btn-bg-hvr:   var(--atum-btn-info-bg-hvr, #2a69b8);
-	--cb-skin-btn-border:   var(--atum-btn-info-border, 1px solid hsl(214, 20%, 80%));
-	--cb-skin-btn-icon:     var(--atum-btn-info-icon, #2a69b8);
-	--cb-skin-btn-icon-hvr: var(--atum-btn-info-icon-hvr, #fff);
-	color:var(--atum-btn, #495057);
-	background:var(--cb-skin-btn-bg);
-	border:var(--cb-skin-btn-border);
-}
-
-/* Atum's dark info button is neutral grey, so in dark mode the link colour carries the "in use". */
-[data-color-scheme="dark"] .cb-content .cb-task-buttons .btn.btn.cb-filters-toggle--in-use.cb-filters-toggle--in-use:not(:hover) {
-	--cb-skin-btn-icon: var(--link-color, #8cb4e6);
-	color:var(--link-color, #8cb4e6);
-	border:1px solid var(--link-color, #8cb4e6);
 }
 
 /* Atum's toolbar icons: Save and Save & Close are both the disk. */

@@ -86,7 +86,7 @@ class ConfigboxControllerInvitations extends KenedoController {
 				'company_id'   => KRequest::getInt('company_id'),
 				'role'         => KRequest::getKeyword('role', ''),
 				'note'         => KRequest::getVar('note', '', 'METHOD', 'string'),
-			), (int) $platform->getUserId(), (string) $platform->getUserFullName());
+			), ConfigboxBackOfficeAccounts::getCurrentUserId(), ConfigboxBackOfficeAccounts::getFullName(ConfigboxBackOfficeAccounts::getCurrentUserId()));
 
 			$this->answer(true, $result['message'], array('outcome' => $result['outcome'], 'invitationId' => (int) $result['invitation']->id));
 		}

@@ -467,6 +467,16 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
         return ((int) $this->getJoomlaConfig('sef') === 1 && (int) $this->getJoomlaConfig('sef_rewrite') === 1);
     }
 
+    /**
+     * The website's name (Global Configuration > Site Name) - what the setup assistant proposes as the store's name
+     * while Store information has none (InterfaceKenedoPlatform::getSiteName()).
+     *
+     * @return string
+     */
+    public function getSiteName() {
+        return trim((string) $this->getJoomlaConfig('sitename'));
+    }
+
     public function getMailerFromName() {
         return $this->getJoomlaConfig('fromname');
     }
@@ -1021,6 +1031,30 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
     public function getUserId() {
         return $this->getJUser()->get('id');
+    }
+
+    /** @var int The account this request works as, 0 for whoever is signed in - see actAsUser() */
+    protected $actingUserId = 0;
+
+    /**
+     * Lets the rest of this request work as an account that is not signed in here. Nothing reaches the session: the
+     * next request is the visitor's again. Optional for a platform; the caller has checked that the request may do it
+     * (ConfigboxBuilderSession::actAsAdministrator()).
+     *
+     * @param int $userId 0 for whoever is signed in
+     */
+    public function actAsUser($userId) {
+        $this->actingUserId = (int) $userId;
+    }
+
+    /**
+     * The host site's own privacy policy page, absolute - '' when the host has none it can name. Optional for a
+     * platform (ConfigboxPrivacyLinks asks with method_exists()); WordPress names its Settings > Privacy page.
+     *
+     * @return string
+     */
+    public function getPrivacyPolicyUrl() {
+        return '';
     }
 
     public function getUserName($userId = NULL) {
@@ -1863,6 +1897,10 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
      * @since 3.1
      */
     protected function getJUser($userId = NULL) {
+
+        if (!$userId && $this->actingUserId) {
+            $userId = $this->actingUserId;
+        }
 
         // A named account is loaded as such. Factory::getUser($id) reads the visitor's session first, which
         // starts it - and that fails once headers are out (mails written at the end of a webhook or an API
@@ -2795,6 +2833,97 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
     }
 
     /**
+     * The menu in the footer the legal pages go into, per language: a menu a published menu module in the template
+     * position "footer" shows (the language's or all languages') under the title "Legal" (in that language), or one
+     * that links ConfigBox's legal pages already; else
+     * the menu "cbx-legal-<language>" with a menu module "Legal" in that position, both made here. A template without
+     * a position "footer" does not show the module - an admin moves it in the module's settings.
+     *
+     * @param string $languageTag
+     * @param string $title The module's title, in that language
+     * @return string The menu type, '' when it could not be made
+     */
+    protected function getLegalMenuType($languageTag, $title) {
+
+        $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+
+        $db->setQuery($db->getQuery(true)->select($db->quoteName(array('params', 'language', 'title')))->from($db->quoteName('#__modules'))
+            ->where($db->quoteName('module').' = '.$db->quote('mod_menu'))
+            ->where($db->quoteName('client_id').' = 0')
+            ->where($db->quoteName('published').' = 1')
+            ->where($db->quoteName('position').' = '.$db->quote('footer'))
+            ->where($db->quoteName('language').' IN ('.$db->quote((string) $languageTag).', '.$db->quote('*').')')
+            ->order($db->quoteName('ordering')));
+
+        $footerMenus = array();
+        $titled = '';
+        foreach ((array) $db->loadObjectList() as $module) {
+            $params = json_decode((string) $module->params, true);
+            if (!empty($params['menutype'])) {
+                $footerMenus[] = (string) $params['menutype'];
+                // A footer menu the site calls "Legal" already (in that language)
+                if ($titled === '' && mb_strtolower(trim((string) $module->title)) === mb_strtolower(trim((string) $title))) {
+                    $titled = (string) $params['menutype'];
+                }
+            }
+        }
+
+        if ($titled !== '') {
+            return $titled;
+        }
+
+        // One of them that links a legal page already
+        foreach ($footerMenus as $menuType) {
+            $db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__menu'))
+                ->where($db->quoteName('menutype').' = '.$db->quote($menuType))
+                ->where($db->quoteName('published').' = 1')
+                ->where($db->quoteName('link').' REGEXP '.$db->quote('view=(terms|privacypolicy|refundpolicy|deliveryinfo|accessibilitystatement|imprint)')));
+            if ((int) $db->loadResult() > 0) {
+                return $menuType;
+            }
+        }
+
+        $menuType = 'cbx-legal-'.strtolower($languageTag === '*' ? 'all' : (string) $languageTag);
+
+        if (in_array($menuType, $footerMenus, true)) {
+            return $menuType;
+        }
+
+        try {
+            $db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__menu_types'))
+                ->where($db->quoteName('menutype').' = '.$db->quote($menuType)));
+
+            if ((int) $db->loadResult() === 0) {
+                $table = \Joomla\CMS\Table\Table::getInstance('MenuType', 'Joomla\\CMS\\Table\\', array('dbo' => $db));
+                $table->bind(array('id' => 0, 'menutype' => $menuType, 'title' => $title.' ('.$languageTag.')', 'description' => 'The legal pages of the shop, shown in the footer (made by ConfigBox).', 'client_id' => 0));
+                if (!$table->check() || !$table->store()) {
+                    return '';
+                }
+            }
+
+            $module = \Joomla\CMS\Table\Table::getInstance('Module', 'Joomla\\CMS\\Table\\', array('dbo' => $db));
+            $module->bind(array(
+                'title' => $title, 'note' => 'configbox-setup', 'content' => '', 'position' => 'footer', 'module' => 'mod_menu',
+                'access' => 1, 'showtitle' => 1, 'published' => 1, 'client_id' => 0, 'language' => (string) $languageTag,
+                'params' => json_encode(array('menutype' => $menuType, 'startLevel' => 1, 'endLevel' => 0, 'showAllChildren' => 1)),
+            ));
+            if (!$module->check() || !$module->store()) {
+                return '';
+            }
+
+            // On every page
+            $db->setQuery('INSERT INTO '.$db->quoteName('#__modules_menu').' ('.$db->quoteName('moduleid').', '.$db->quoteName('menuid').') VALUES ('.(int) $module->id.', 0)');
+            $db->execute();
+        }
+        catch (\Throwable $e) {
+            KLog::log('Could not make the footer menu for the legal pages ('.$languageTag.'): '.$e->getMessage(), 'error');
+            return '';
+        }
+
+        return $menuType;
+    }
+
+    /**
      * The menu for items that only give a page its address: the language's "hidden" menu, made when
      * there is none. No menu module shows it.
      *
@@ -2876,10 +3005,12 @@ class KenedoPlatformJoomla implements InterfaceKenedoPlatform {
 
         $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
 
-        $menuType = $this->getMainMenuType($languageTag);
+        // The legal pages go into a menu in the footer (ConfigboxSetupMenu: 'menu' => 'legal'), the others into the main menu.
+        $isLegal = (isset($page['menu']) && $page['menu'] === 'legal');
+        $menuType = $isLegal ? $this->getLegalMenuType($languageTag, isset($page['menuTitle']) ? (string) $page['menuTitle'] : 'Legal') : $this->getMainMenuType($languageTag);
 
         if ($menuType === '') {
-            return array('ok' => false, 'message' => 'There is no menu with a Home item for '.$languageTag.'.');
+            return array('ok' => false, 'message' => $isLegal ? 'The footer menu for '.$languageTag.' could not be made.' : 'There is no menu with a Home item for '.$languageTag.'.');
         }
 
         if ($this->storefrontMenuItemExists($page, $languageTag)) {

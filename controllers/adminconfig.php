@@ -14,6 +14,13 @@ class ConfigboxControllerAdminconfig extends KenedoController {
 			'renewWordpressPages' => KenedoController::GUARD_FORM,
 			// Changes nothing, but sends a key to a provider: never on a request from another site.
 			'checkAiKey' => KenedoController::GUARD_FORM,
+			// Asks a geolocation service, with the store's key.
+			'tryGeolocation' => KenedoController::GUARD_FORM,
+			// Asks an image endpoint, with the store's key; the other has every generated image made again.
+			'tryVisualization' => KenedoController::GUARD_FORM,
+			'discardVisualizations' => KenedoController::GUARD_FORM,
+			'uploadGeolocationDatabase' => KenedoController::GUARD_FORM,
+			'downloadGeolocationDatabase' => KenedoController::GUARD_FORM,
 		);
 	}
 
@@ -93,6 +100,162 @@ class ConfigboxControllerAdminconfig extends KenedoController {
 
 		ConfigboxApiResponse::ok(ConfigboxAiGateway::checkKey($providerId, $key))->send();
 
+	}
+
+	/**
+	 * "Try it" at Generated product images, with a product that uses these settings (configbox/adminVisualization).
+	 * Stores nothing.
+	 *
+	 * Request: renderer, settings (JSON: the renderer's settings as they are typed)
+	 * Answer: ConfigboxVisualization::tryOutForForm()
+	 */
+	function tryVisualization() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$renderer = (string) KRequest::getKeyword('renderer', '');
+		$isStored = ($renderer === ConfigboxVisualization::getStoreRendererKey());
+
+		ConfigboxVisualization::tryOutForForm(ConfigboxVisualization::getSampleProductId(), $renderer, (string) KRequest::getVar('settings', '', 'METHOD', 'raw'), $isStored ? (string) CbSettings::getInstance()->get('visualization_settings', '') : '')->send();
+	}
+
+	/**
+	 * "Discard all kept images" at Generated product images: each is made again when somebody needs it.
+	 */
+	function discardVisualizations() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		ConfigboxVisualization::discardKept();
+		ConfigboxApiResponse::ok(array('discarded' => true))->send();
+	}
+
+	/**
+	 * "Try it" at IP Geolocation: one lookup with the settings as they are typed. Stores nothing.
+	 *
+	 * Request: service, ip, settings (JSON: the service's settings), maxmind_user_id, maxmind_license_key ('' for the
+	 * stored one).
+	 * Answer: {found: bool, message: string, place: {country, state, city, zipcode}}
+	 *
+	 * @see ConfigboxGeolocation::tryOut()
+	 */
+	function tryGeolocation() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$typed = json_decode((string) KRequest::getVar('settings', '', 'METHOD', 'raw'), true);
+
+		try {
+			$location = ConfigboxGeolocation::tryOut(
+				(string) KRequest::getKeyword('service', ''),
+				trim(KRequest::getString('ip', '')),
+				is_array($typed) ? array_map('strval', array_filter($typed, 'is_scalar')) : array(),
+				trim(KRequest::getString('maxmind_user_id', '')),
+				trim((string) KRequest::getVar('maxmind_license_key', '', 'METHOD', 'raw'))
+			);
+		}
+		catch (ConfigboxGeolocationException $e) {
+			ConfigboxApiResponse::badRequest('GEOLOCATION_FAILED', $e->getMessage())->send();
+			return;
+		}
+		catch (Throwable $e) {
+			$identifier = KLog::logException($e);
+			ConfigboxApiResponse::serverError('GEOLOCATION_FAILED', 'See the ConfigBox error log, identifier '.$identifier.'.')->send();
+			return;
+		}
+
+		$parts = array();
+
+		if ($location) {
+			$countryId = ConfigboxCountryHelper::getCountryIdByCountry2Code($location->countryCode);
+			$country = $countryId ? ConfigboxCountryHelper::getCountry($countryId) : null;
+			$stateId = ($countryId && $location->stateFips) ? ConfigboxCountryHelper::getStateIdByFipsNumber($countryId, $location->stateFips) : null;
+			$parts = array_filter(array(
+				'zipcode' => (string) $location->zipcode,
+				'city'    => (string) $location->city,
+				'state'   => $stateId ? (string) ConfigboxCountryHelper::getStateName($stateId) : '',
+				'country' => $country ? (string) $country->country_name : (string) $location->countryCode,
+			), 'strlen');
+		}
+
+		ConfigboxApiResponse::ok(array(
+			'found' => (bool) $location,
+			'message' => $location ? implode(', ', $parts) : KText::_('GEOLOCATION_NOT_KNOWN', 'The service works, but does not know where this address is.'),
+			'place' => (object) $parts,
+		))->send();
+	}
+
+	/**
+	 * One piece of an uploaded geolocation database (configbox/adminGeolocation sends the file in pieces).
+	 *
+	 * Request: upload_id, offset, total, piece (a file).
+	 * Answer: {done: bool, html: string} - html: the field's state once the database is in place
+	 *
+	 * @see ConfigboxGeolocationDatabase::addPiece()
+	 */
+	function uploadGeolocationDatabase() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		// Checking the last piece reads the whole file
+		@set_time_limit(300);
+
+		$this->sendDatabaseResult(function() {
+			return ConfigboxGeolocationDatabase::addPiece(
+				(string) KRequest::getKeyword('upload_id', ''),
+				(int) KRequest::getInt('offset', 0),
+				(int) KRequest::getInt('total', 0),
+				(array) KRequest::getFile('piece')
+			);
+		});
+	}
+
+	/**
+	 * Fetches the geolocation database from MaxMind, with the account data as they are typed.
+	 *
+	 * Request: edition, maxmind_user_id, maxmind_license_key ('' for the stored one).
+	 * Answer: {done: bool, html: string}
+	 *
+	 * @see ConfigboxGeolocationDatabase::download()
+	 */
+	function downloadGeolocationDatabase() {
+
+		$this->isAuthorized() or $this->abortUnauthorized();
+
+		$key = trim((string) KRequest::getVar('maxmind_license_key', '', 'METHOD', 'raw'));
+
+		if ($key === '') {
+			$key = (string) ConfigboxSecretStore::decrypt((string) CbSettings::getInstance()->get('maxmind_license_key', ''));
+		}
+
+		$this->sendDatabaseResult(function() use ($key) {
+			ConfigboxGeolocationDatabase::download(KRequest::getString('edition', ''), KRequest::getString('maxmind_user_id', ''), $key);
+			return true;
+		});
+	}
+
+	/**
+	 * @param callable $work Returns whether a new database is in place; throws with a sentence for the admin
+	 */
+	protected function sendDatabaseResult(callable $work) {
+
+		try {
+			$done = (bool) $work();
+		}
+		catch (Throwable $e) {
+			KLog::log('Geolocation database: '.$e->getMessage(), 'warning');
+			ConfigboxApiResponse::badRequest('GEOLOCATION_DATABASE_FAILED', $e->getMessage())->send();
+			return;
+		}
+
+		$html = '';
+
+		if ($done) {
+			$properties = $this->getDefaultModel()->getProperties();
+			$html = isset($properties['maxmind_database']) ? $properties['maxmind_database']->renderState() : '';
+		}
+
+		ConfigboxApiResponse::ok(array('done' => $done, 'html' => $html))->send();
 	}
 
 }

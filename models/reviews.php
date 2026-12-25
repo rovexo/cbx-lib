@@ -520,7 +520,8 @@ class ConfigboxModelReviews extends KenedoModel {
 	/**
 	 * Tells the store about a new review (setting "Review notification email"), in the store's language. Event:
 	 * onConfigboxReviewNotification (&$mail, $review), $mail with recipient, senderEmail, senderName, subject and body;
-	 * an empty recipient sends nothing.
+	 * the recipient is the setting, or the store's sales address where the setting is empty; an empty recipient after the
+	 * event sends nothing.
 	 *
 	 * @param int $id
 	 * @param string $kind
@@ -561,7 +562,7 @@ class ConfigboxModelReviews extends KenedoModel {
 			}
 
 			$mail = (object) array(
-				'recipient' => trim((string) CbSettings::getInstance()->get('review_notification_email')),
+				'recipient' => (trim((string) CbSettings::getInstance()->get('review_notification_email')) !== '') ? trim((string) CbSettings::getInstance()->get('review_notification_email')) : trim((string) $shopData->shopemailsales),
 				'senderEmail' => $shopData->shopemailsales,
 				'senderName' => $shopData->shopname,
 				'subject' => $subject,

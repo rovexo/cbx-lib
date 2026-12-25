@@ -38,17 +38,19 @@ none of your settings, your catalog or anybody else's partners.
    user under **Back-office user** and save. A user can be linked to one manager. **Does not sign
    in** leaves the manager a contact person only.
 
-   ![The manager's record with the back-office user chosen](./img/regional-manager-user.jpeg)
+   ![The manager's record with the back-office user chosen](./img/regional-manager-user.webp)
 
 3. **Assign the sales partners.** A manager sees the companies that name them as **Regional sales
    manager** (on each company's record, under Status).
 
 ## What the manager sees
 
-After signing in they land on **My sales partners**: their partners with territories and figures,
-the account requests waiting from their territories and the quotes waiting for prices.
+After signing in they land on **My sales partners**: their figures at a glance, the **Commerce** panel
+of the dashboard for their partners' quotes and orders only (status tiles, the trend and the latest
+quotes and orders), their partners with territories and figures, the account requests waiting from
+their territories and the quotes waiting for prices.
 
-![My sales partners](./img/regional-manager-home.jpeg)
+![My sales partners](./img/regional-manager-home.webp)
 
 Their menu holds **My sales partners**, **Commerce** (Quotes, Orders, Companies, Account requests,
 Sales territories, All customers) and **Help**. Every list shows their partners' records only, and

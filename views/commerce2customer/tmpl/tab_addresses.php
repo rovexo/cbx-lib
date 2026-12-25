@@ -140,4 +140,5 @@ $place = $this->addressForm;
 </form>
 
 <?php $this->renderView('timezone_card'); ?>
+<?php $this->renderView('buyer_reference_card'); ?>
 <?php $this->renderView('currency_card'); ?>

@@ -1,0 +1,76 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/quote-tax-rate.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a quote-tax-rate list (GET /v1/quote-tax-rate) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "jurisdiction": {
+            "description": "Jurisdiction — Taxing authority the rate belongs to, e.g. a country or state.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "quote_id": {
+            "description": "Quote — The quote this tax rate belongs to - one row per rate the quote charges, frozen when the quote was priced.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "quote",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/quote.json"
+            }
+        },
+        "rate": {
+            "default": "0",
+            "description": "Rate — The rate in percent, e.g. 20.0000 for 20 %.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(7,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_amount": {
+            "default": "0",
+            "description": "Tax amount — Amount charged at this rate. Stored as a decimal, in the document's currency.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "tax_name": {
+            "description": "Tax name — Name of the tax as it appears on the document, e.g. `VAT`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "jurisdiction",
+        "quote_id",
+        "rate",
+        "tax_amount",
+        "tax_name"
+    ],
+    "title": "quote-tax-rate list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "quote-tax-rate",
+        "primaryKey": "id"
+    }
+}

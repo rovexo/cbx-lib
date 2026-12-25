@@ -5,7 +5,7 @@ defined('CB_VALID_ENTRY') or die();
  * price and line total (net), the store's own price with its reason, and on a sales partner's order the partner's
  * price to its customer. Read-only - an order's prices are frozen.
  *
- * Uses $this->order, lineRows, method getLineSelectionsHtml() (the selections, ConfigboxSelectionList::renderLineDetails()).
+ * Uses $this->order, lineRows, methods getLineCodeHtml() (the configuration code) and getLineSelectionsHtml() (the selections, ConfigboxSelectionList::renderLineDetails()).
  *
  * @var $this ConfigboxViewSalesOrder
  */
@@ -35,7 +35,8 @@ $money = function($amount) use ($order) {
 					<?php if ($line['sku'] !== '') { ?>
 						<div class="small cb-order-line-sku"><?php echo KText::_('ORDER_LINE_SKU', 'SKU');?>: <?php echo hsc($line['sku']);?></div>
 					<?php } ?>
-					<?php echo $this->getLineSelectionsHtml($line['lineId'], isset($line['configurationCode']) ? $line['configurationCode'] : '');?>
+					<?php echo $this->getLineCodeHtml($line['lineId']);?>
+					<?php echo $this->getLineSelectionsHtml($line['lineId']);?>
 					<?php if ($lineRow && $lineRow->partner_unit_price_net !== null) { ?>
 						<div class="small text-body-secondary cb-order-line-partner-price"><?php echo hsc(sprintf(KText::_('LINE_PRICES_PARTNER_CHARGES', 'The sales partner charges its customer %s'), ConfigboxCurrencyHelper::getFormattedIn($lineRow->partner_unit_price_net, $order['currency'])));?></div>
 					<?php } ?>

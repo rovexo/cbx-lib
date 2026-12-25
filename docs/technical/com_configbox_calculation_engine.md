@@ -245,7 +245,9 @@ Term `getTermResult` semantics:
 
 Built-in functions come from `getAllowedFunctions()`: `round` (number, optional decimals), `ceil`
 and `floor` (one number each - the way to round a per-unit count up before multiplying it, which
-a row's own rounding cannot do), `min`, `max` (two to four values) — **and any returned by a global
+a row's own rounding cannot do), `min`, `max` (two to four values), and three for dates
+(`helpers/dates.php`): `ConfigboxDatesHelper::daysBetween` (from, to), `::plusDays` (date, days) and
+`::today` (no parameters). Dates are Unix timestamps in formulas and 0 is "no date" - **and any returned by a global
 `getAdditionalCalcFunctions()`** (merged in after the built-ins). That merge is the function extension
 point (§5.2). The MCP server's `cbx_describe_calculations` reads the same registry, so a function
 added there is offered to the assistant without further work.
@@ -394,6 +396,9 @@ Notes:
   wrapped in a try/catch that logs failures.
 - `name` may be `MyClass::myMethod` — the `Function` term detects `::` and uses `method_exists`.
 - Parameters are **eval-evaluated** before the call; keep functions pure and fast (hot path).
+- **Returns a date?** Dates are timestamps in formulas. Add `'returnsDate' => true` to the function (or `'parameters'` if it
+  returns one of its parameters, as `min` does), and a text with calculated values shows the result as a date. A term type of
+  your own overrides `returnsDate($termData)`.
 - `parametersAllowNonNumeric` per index lets a parameter stay a string (e.g. a SKU) instead of
   being floated.
 

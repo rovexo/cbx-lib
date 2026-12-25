@@ -56,7 +56,7 @@ class ConfigboxControllerRfq extends KenedoController {
 		}
 
 		if ($refusal !== '') {
-			KenedoPlatform::p()->sendSystemMessage($refusal);
+			KenedoPlatform::p()->sendSystemMessage($refusal, 'error');
 			$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&view=cart', false));
 			$this->redirect();
 			return;

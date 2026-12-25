@@ -40,7 +40,7 @@ INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_numb
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Massachusetts', 'US-MA','25',1,22);
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Michigan', 'US-MI','26',1,23);
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Minnesota', 'US-MN','27',1,24);
-INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Mississippi', 'US-MS','20',1,25);
+INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Mississippi', 'US-MS','28',1,25);
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Missouri', 'US-MO','29',1,26);
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Montana', 'US-MT','30',1,27);
 INSERT INTO `#__cbcheckout_states` (`country_id`, `name`, `iso_code`, `fips_number`, `published`, `ordering`) VALUES ('223', 'Nebraska', 'US-NE','31',1,28);

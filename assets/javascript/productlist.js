@@ -26,6 +26,17 @@ define(['cbj'], function(cbj) {
 
 	const LOADING_AFTER_MS = 150;
 
+	/**
+	 * Other cards are in: the event `cbProductListUpdated` on the list (bubbles), for whoever follows what is shown.
+	 *
+	 * @param {HTMLElement} view The page fetched
+	 * @param {boolean} otherList Whether it is another list
+	 * @param {number[]} added The products "Show more" added
+	 */
+	const tellUpdate = function(view, otherList, added) {
+		root.dispatchEvent(new CustomEvent('cbProductListUpdated', { bubbles: true, detail: { view: view, otherList: otherList, added: added } }));
+	};
+
 	let root = null;
 	let controller = null;
 	let loadingTimer = null;
@@ -253,6 +264,7 @@ define(['cbj'], function(cbj) {
 
 			announce();
 			cbj(document).trigger('cbViewInjected');
+			tellUpdate(view, otherList, []);
 
 		}
 		catch (error) {
@@ -292,12 +304,14 @@ define(['cbj'], function(cbj) {
 			const freshGrid = view.querySelector('.cb-plist-grid');
 			const freshMore = view.querySelector('.cb-plist-more');
 			let firstNew = null;
+			const added = [];
 
 			freshGrid?.querySelectorAll(':scope > .cb-plist-item').forEach(function(item) {
 				if (!document.getElementById(item.id)) {
 					const imported = document.importNode(item, true);
 					grid.appendChild(imported);
 					firstNew = firstNew ?? imported;
+					added.push(Number(imported.querySelector('[data-id]')?.dataset.id));
 				}
 			});
 
@@ -315,6 +329,7 @@ define(['cbj'], function(cbj) {
 			(titleLink ?? title)?.focus({ preventScroll: true });
 			announce();
 			cbj(document).trigger('cbViewInjected');
+			tellUpdate(view, false, added);
 
 		}
 		catch (error) {
@@ -398,6 +413,15 @@ define(['cbj'], function(cbj) {
 	 * @exports configbox/productlist
 	 */
 	const module = {
+
+		/**
+		 * Draws the list again as the server has it now: same address, no new step in the history.
+		 *
+		 * @returns {Promise}
+		 */
+		refresh: function() {
+			return root ? show(window.location.href, false) : Promise.resolve();
+		},
 
 		initListPage: function() {
 

@@ -77,14 +77,14 @@ render, not verified end to end · Magento 2: partial — quotes in CBX, the pur
 checkout; the partner quote page renders.
 
 **Visuals:**
-- [The territory map](img/sales-territories-map.jpeg) — dark version too
-- [A partner's company record](img/company-record.jpeg) — dark version too
-- [The account requests queue](img/account-requests.jpeg) — dark version too
-- [Account requests on the dashboard](../../admin-guide/getting-started/img/dashboard-account-requests.jpeg) — dark version too
-- [A regional sales manager's home page](../../admin-guide/commerce/img/regional-manager-home.jpeg)
-- [The sales partner settings](../../admin-guide/commerce/img/sales-partner-settings.jpeg) — dark version too
+- [The territory map](img/sales-territories-map.webp) — dark version too
+- [A partner's company record](img/company-record.webp) — dark version too
+- [The account requests queue](img/account-requests.webp) — dark version too
+- [Account requests on the dashboard](../../admin-guide/getting-started/img/dashboard-account-requests.webp) — dark version too
+- [A regional sales manager's home page](../../admin-guide/commerce/img/regional-manager-home.webp)
+- [The sales partner settings](../../admin-guide/commerce/img/sales-partner-settings.webp) — dark version too
 
-![The Sales territories screen: a world map coloured by sales partner, with the figures per territory](img/sales-territories-map.jpeg)
+![The Sales territories screen: a world map coloured by sales partner, with the figures per territory](img/sales-territories-map.webp)
 
 ---
 
@@ -112,11 +112,11 @@ back office as a document you can see, release and fulfil.
   the menu.
 - **Decide on one screen.** Each request shows the person, what they said about their company, and —
   when the name sounds like a company you already keep — which one. Then:
-  - **Approve as an employee of** one of your existing companies,
-  - **Create company and approve**, when it is a new one (optionally with its regional sales manager), or
-  - **Decline**, with a short **Message to the person**. A declined person may apply again.
+  - **Approve** for one of your existing companies,
+  - **Create the company and approve**, when it is a new one: the whole company form opens, filled in from the request, or
+  - **Decline**, and tell them why if you like. A declined person may apply again.
 
-  ![The Account requests screen: one request per row, with the three decisions](img/account-requests.jpeg)
+  ![The Account requests screen: one line per request; a line opens to the details and the decision](img/account-requests.webp)
 
 - **A welcome e-mail** goes to the approved person — automatically on approval if you switch that on,
   or written and sent from the company's record. Subject and text are yours, with placeholders for
@@ -167,7 +167,7 @@ The company record is yours, so a partner does not edit it - it **asks**:
   withdraw the same request (`cbx_shop_request_company_change`); the request says it came through
   the agent, and the agent's journal records it.
 
-![A sales partner's company record: the summary card and the Employees list](img/company-record.jpeg)
+![A sales partner's company record: the summary card and the Employees list](img/company-record.webp)
 
 ### Pay partners two ways: commission and overage
 

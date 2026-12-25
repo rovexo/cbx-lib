@@ -7,7 +7,7 @@ description: The jobs a CBX store's server should run on a schedule, what each d
 # Schedule the recurring scripts
 
 > **Audience:** store owners and whoever administers the site's server · **Scope:** the scheduled
-> jobs a CBX store needs · **Last reviewed:** 2026-12-12
+> jobs a CBX store needs · **Last reviewed:** 2026-12-25
 
 Most of CBX takes care of itself: a routine cleanup runs during normal visits and removes
 abandoned carts, expired files and the like. A few jobs are different — they should run at fixed
@@ -24,7 +24,8 @@ dashboard. See [How to tell that the jobs run](#how-to-tell-that-the-jobs-run).
 | [Sending recommendations to the software vendor](#sending-recommendations-to-the-software-vendor) | you switched that on | — (part of the review job) | nothing is sent |
 | [Import from the part sources](#import-from-the-part-sources) | a part source fetches from your ERP | every hour | imports happen only a few times a day, while people visit |
 | [Webhook delivery](#webhook-delivery) | you have a webhook | every minute | queued webhooks and retries go out hours late |
-| [Check on open payments](#check-on-open-payments) | you take online payments | every 15 minutes | a payment whose confirmation got lost stays open |
+| [Expired short links](#expired-short-links) | customers make short links to their configurations | every hour | an expired link keeps its configuration and files until the routine cleanup comes |
+| [Check on open payments](#check-on-open-payments) | you take online payments, and always when PayPal takes cards in your shop | every 15 minutes | a payment whose confirmation got lost stays open; a PayPal card payment whose page closed too early is never charged |
 
 ## Set it up
 
@@ -48,6 +49,9 @@ to whoever administers the server or to your hosting provider's support.
 * * * * *    php /var/www/your-site/cli/joomla.php configbox:webhooks:deliver >/dev/null 2>&1
 */15 * * * * php /var/www/your-site/cli/joomla.php configbox:payments:poll >/dev/null 2>&1
 5 * * * *    php /var/www/your-site/cli/joomla.php configbox:recommendations:remind >/dev/null 2>&1
+41 * * * *   php /var/www/your-site/cli/joomla.php configbox:vatids:recheck >/dev/null 2>&1
+*/5 * * * *  php /var/www/your-site/cli/joomla.php configbox:tracking:send >/dev/null 2>&1
+53 * * * *   php /var/www/your-site/cli/joomla.php configbox:configurationlinks:prune >/dev/null 2>&1
 ```
 
 ### WordPress
@@ -83,8 +87,10 @@ which every Magento store needs anyway. The ConfigBox module adds one job to it
 (`rovexo_cbx_run_due_jobs`, in Magento's `default` cron group, every minute) that runs each
 ConfigBox job your store needs once its interval has passed — the review of the assistant
 conversations (with the sending of recommendations), the import from the part sources, the
-webhook delivery and the reminders about recommendations — and those runs count as scheduled. Checking on open payments is not needed on
-Magento, where Magento takes the payments.
+webhook delivery, the check on open payments and the reminders about recommendations — and those runs count as
+scheduled. Each job runs only where your store needs it: the check on open payments, for example, only when payment
+providers of ConfigBox's own checkout are set up, which on most Magento stores they are not, because Magento takes
+the payments.
 
 **Only if your store does not run Magento's cron**, give each job its own line instead:
 
@@ -92,7 +98,12 @@ Magento, where Magento takes the payments.
 7 * * * *    php /var/www/your-site/bin/magento configbox:chatadvisor:analyze >/dev/null 2>&1
 23 * * * *   php /var/www/your-site/bin/magento configbox:materials:sync >/dev/null 2>&1
 * * * * *    php /var/www/your-site/bin/magento configbox:webhooks:deliver >/dev/null 2>&1
+*/15 * * * * php /var/www/your-site/bin/magento configbox:payments:poll >/dev/null 2>&1
 ```
+
+A job can also have its own line while Magento's cron runs - for example to check on open payments at
+exactly these times. Both together do no harm: Magento's cron skips a job that ran within its interval,
+and two runs never get in each other's way.
 
 The first part of each line is the schedule: `7 * * * *` is seven minutes past every hour,
 `* * * * *` every minute, `*/15 * * * *` every quarter of an hour. A control panel that asks for
@@ -137,8 +148,8 @@ A conversation counts as finished after it has been quiet for half an hour, so a
 reviews conversations while they are still fresh.
 
 **Without the job:** no conversation is reviewed and none is deleted, and the recommendations
-only move when someone presses a button. **Run the analysis now**, next to the status line on
-**AI Assistant → Conversation Journal**, does the job's work once: it deletes conversations past
+only move when someone presses a button. **Read them now**
+above the list on **AI Assistant → Conversations** does the job's work once: it deletes conversations past
 the retention period, reviews up to 3 waiting conversations and brings the recommendations up to
 date. Press it again for the next 3. It is meant for trying the assistant out and for a store that
 cannot schedule anything; it does not count as a scheduled run, so the line keeps its warning.
@@ -155,8 +166,8 @@ would be sent (`--dry-run`). While it is switched off, the vendor recommendation
 person to review and send them by hand — see
 [Review what goes to the software vendor](../ai-assistant/review-what-goes-to-the-software-vendor.md).
 
-**Without the review job:** recommendations only go out when someone presses **Run the analysis
-now** on the Conversation Journal.
+**Without the review job:** recommendations only go out when someone presses **Read them
+now** on Conversations.
 
 ## Import from the part sources
 
@@ -229,9 +240,79 @@ confirmation of its own. Sometimes both get lost — the customer closes the bro
 confirmation does not arrive. This job asks the provider about every payment that has been open
 for half an hour and settles or fails it accordingly.
 
+**PayPal with cards in your shop needs it in any case.** When a customer types their card into
+PayPal's fields on your payment page, PayPal checks the card and then waits for your store to take
+the money. If the browser closes in exactly that moment, PayPal tells nobody - there is no webhook
+for it. This job finds such a payment and takes the money, with the same checks as the payment page:
+the payment is still open, the order's total is unchanged, and the customer's bank confirmed the card
+(3-D Secure). The order is then placed, at most about 45 minutes later. PayPal keeps such a payment
+for a few hours only; after that nothing can be taken any more, and the customer was not charged.
+
 **Without the job:** nothing else does this. Such a payment stays open, and its order unpaid,
 until someone looks it up at the provider and settles it by hand on the
-[Payments](../orders/track-payments.md) screen.
+[Payments](../orders/track-payments.md) screen. A PayPal card payment as above is never charged:
+the customer believes they paid, and there is no order.
+
+## Check of VAT IDs again
+
+`configbox:vatids:recheck` · every hour
+
+**Set it up:** add this line to the server's scheduler (cron), with your site's folder in place of
+`/var/www/your-site`:
+
+```
+41 * * * *   php /var/www/your-site/cli/joomla.php configbox:vatids:recheck >/dev/null 2>&1
+```
+
+You need it when you sell to businesses in other EU countries. When the EU's VIES service does not
+answer while an order is placed, the order is marked **VAT ID not verified** (see
+[Set up taxes](../commerce/set-up-taxes.md#who-pays-vat)). This job asks VIES again for those
+quotes and orders of the last 60 days, up to 50 per run, and records the answer on them. The
+Dashboard lists what is still not verified.
+
+**Without the job:** the routine cleanup asks again for a few of them now and then, and you can press
+**Check the VAT ID again** on an order yourself.
+
+## Conversion events
+
+`configbox:tracking:send` · every five minutes
+
+**Set it up:** add this line to the server's scheduler (cron), with your site's folder in place of
+`/var/www/your-site`:
+
+```
+*/5 * * * *   php /var/www/your-site/cli/joomla.php configbox:tracking:send >/dev/null 2>&1
+```
+
+You need it when your store's server reports to Google Analytics (Settings, Conversion tracking, **Who
+reports to Google Analytics**: your store's server). The job sends the events that are waiting.
+
+**Without the job:** the routine cleanup sends them now and then, while people visit the site. Google
+refuses events older than 72 hours.
+
+## Expired short links
+
+`configbox:configurationlinks:prune` · every hour
+
+**Set it up:** add this line to the server's scheduler (cron), with your site's folder in place of
+`/var/www/your-site` - [Set it up](#set-it-up) above has the steps:
+
+```
+53 * * * *   php /var/www/your-site/cli/joomla.php configbox:configurationlinks:prune >/dev/null 2>&1
+```
+
+On WordPress and Magento 2, WP-Cron or Magento's own cron runs it; there it has no command of its
+own yet.
+
+You need it when customers make [short links](../products/links-to-a-configuration.md) to their
+configurations. A short link works for as many days as you set. When that time is up, this job lets go
+of the configuration it holds, and of the uploaded files only that link still needed (the routine
+cleanup removes those files). The link itself keeps leading to the product for a year, then it is
+removed too.
+
+**Without the job:** the routine cleanup does the same, but only as often as **Settings → Maintenance
+Intervals** says and only while people visit the site. Until then an expired link cannot be opened
+with its configuration, but the configuration and its files stay on the server.
 
 ## Licence check
 
@@ -295,7 +376,7 @@ run of a job leaves a note of when it ran. A job that matters on your site and h
 is reported in two places.
 
 **On the screen of the feature.** A yellow notice under the title of **Materials → Part
-sources**, **Webhooks** and **Payment Methods** says what is not happening and links to this
+sources**, **Webhooks**, **Payment Methods** and **Payment providers** says what is not happening and links to this
 page. When the job runs, or when your site does not need it, there is no notice.
 
 | The notice says | What it means |
@@ -306,8 +387,8 @@ page. When the job runs, or when your site does not need it, there is no notice.
 The notice comes back when a job has not run for a while: 3 hours for webhook delivery, 6 hours
 for the check on open payments, a day for the others.
 
-**AI Assistant → Conversation Journal** and **Recommendations** always show a line about the
-review job, also when it is fine:
+**AI Assistant → Recommendations** always shows a line about the review job, also when it is fine.
+**Conversations** shows one while conversations are waiting to be read, or when the job does not run:
 
 | The line says | What it means |
 |---|---|
@@ -320,7 +401,7 @@ review job, also when it is fine:
 **On the dashboard.** The **Health** list shows **Scheduled jobs - … are not running** and names
 each job that is missing. When every job your site needs runs, the item is not there.
 
-A run started by hand in the back office — **Run the analysis now**, **Import** on a part source —
+A run started by hand in the back office — **Read them now**, **Import** on a part source —
 does not count as a scheduled run, and neither does the routine cleanup: the notice stays until
 the scheduler itself has run the job.
 

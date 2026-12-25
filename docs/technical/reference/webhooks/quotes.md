@@ -2,69 +2,122 @@
 
 # Webhook events: Quotes
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`quote.requested`](#quote-requested) | A quote was raised |
+| [`quote.prices_released`](#quote-prices-released) | The prices of a quote were released |
+| [`quote.accepted`](#quote-accepted) | A quote was accepted |
+| [`quote.approval_requested`](#quote-approval-requested) | An order waits for a colleague's approval |
+| [`quote.approval_decided`](#quote-approval-decided) | A colleague approved or declined an order |
+| [`quote.store_approval_requested`](#quote-store-approval-requested) | An AI agent's order waits for the store |
+| [`quote.store_approval_decided`](#quote-store-approval-decided) | The store approved or declined an AI agent's order |
+| [`quote.declined`](#quote-declined) | The store declined a quote request |
+| [`quote.returned`](#quote-returned) | The store returned a quote request for changes |
+| [`quote.expired`](#quote-expired) | A quote expired |
+| [`quote.updated`](#quote-updated) | A quote's reference, cost centre, note or prices changed |
+| [`quote.deal_stage_changed`](#quote-deal-stage-changed) | A sales partner moved its deal to another stage |
+| [`quote.deal_won`](#quote-deal-won) | A sales partner won its deal |
+| [`quote.deal_lost`](#quote-deal-lost) | A sales partner lost its deal |
+| [`quote.deal_updated`](#quote-deal-updated) | A sales partner changed its deal otherwise |
 
 <a id="quote-requested"></a>
 
 ## `quote.requested`
 
-**A quote was raised.** In the shop, by a sales partner or by an AI agent. Its pricing mode says whether the prices wait for the store.
+A quote was raised: a customer asked for one, a sales partner raised one for their customer, an AI agent asked for one, or a quote returned for changes was sent again. Its `pricingMode` says whether the prices are there (`auto`) or wait for the store (`on_request`, status `requested`).
+
+**When it fires**
+
+- The storefront: *Request a quote* at the end of the configurator or in the cart, also as a guest.
+- A sales partner: a quote for their customer from the cart, or a configuration put into a new quote in the partner area.
+- The storefront MCP: `cbx_shop_request_quote`.
+- A purchasing system returning a PunchOut cart, where the store turns requisitions into quotes.
+- An order placed by a buyer with an order limit, or by an AI agent while the store holds agent orders - such an order is made through a quote, so this event comes first.
+- A quote returned for changes, amended and sent again (customer area or `cbx_shop_amend_quote`); `context.revision` is then the new revision.
+
+**When it does not fire**
+
+- Adding a configuration to a quote that exists already.
+- Filling a cart from a quote (`cbx_shop_revise_quote`, *copy to cart*).
+- A second request from a cart that was already turned into a quote.
+
+**What it is good for.** Open a lead or a deal in the CRM, tell the sales desk that a request waits for prices (`pricingMode` `on_request`), or log quote requests in a spreadsheet. A CRM that follows the sales pipeline (HubSpot, Pipedrive, Salesforce), a sales team's chat channel, or a Make, n8n or Zapier scenario that turns it into a task.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `revision` |
 | Customers may subscribe | yes - "A quote was created"; their `context` carries `revision` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `revision` | integer | Only for an amended quote sent again: its new revision (the first is 1). |
+
+**Related events**
+
+- [`quote.prices_released`](quotes.md#quote-prices-released) - Follows when the store prices a quote that waits for prices.
+- [`quote.approval_requested`](quotes.md#quote-approval-requested) - Follows at once when the quote is the vehicle of an order above the buyer's limit.
+- [`quote.store_approval_requested`](quotes.md#quote-store-approval-requested) - Follows at once for an AI agent's order the store holds.
+- [`order.created`](orders-and-payments.md#order-created) - Follows at once for an order placed through a quote that needs no approval.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.requested",
-    "id": "quote.requested:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.requested:1042:requested",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
+        "id": 1042,
+        "number": "Q-001042",
         "status": "requested",
-        "pricingMode": "auto",
-        "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "pricingMode": "on_request",
+        "pricesReleased": false,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": null,
+        "releasedById": null,
+        "releasedBy": null,
+        "requestedAt": "2026-11-24T09:15:02Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -73,63 +126,98 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.prices_released`
 
-**The prices of a quote were released.** Somebody at the store released the prices of a quote that was priced on request.
+Somebody at the store released the prices of a quote that waited for them (`pricingMode` `on_request`). The quote now has its prices and can be accepted.
+
+**When it fires**
+
+- The back office: *Release prices* on the quote.
+- The storefront pricing page or the **Approvals** page, by somebody at the store who may release prices.
+- The REST API: `POST /cbx-api/v1/commerce/quotes/{id}/release`.
+- The back-office MCP: `cbx_change_commerce_record` with `change` `release`.
+
+**When it does not fire**
+
+- Saving prices without releasing them - that sends `quote.updated`.
+- A quote priced automatically: it never waits for the store.
+- A quote that is not waiting for prices (status other than `requested`), or a second answer to one already answered.
+
+**What it is good for.** Tell the sales rep or the customer's account manager that the offer is out, move the CRM deal to *proposal sent*, or start a follow-up reminder.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `reason` |
 | Customers may subscribe | yes - "A quote was sent with its prices"; their `context` is empty |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `reason` | string or null | Where it was released: `admin`, `pricing_page`, `approvals_page`, `approvals`, or for the REST API and MCP the `reason` given there (`api` when none was). |
+
+**Related events**
+
+- [`quote.updated`](quotes.md#quote-updated) - Comes first when a discount is set together with the release.
+- [`quote.declined`](quotes.md#quote-declined) - The other answer to a quote that waits for prices.
+- [`quote.returned`](quotes.md#quote-returned) - The third answer: back to the customer for changes.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.prices_released",
-    "id": "quote.prices_released:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.prices_released:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
+        "validUntil": "2026-12-24",
+        "expired": false,
         "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "reason": "admin"
     }
 }
 ```
@@ -138,63 +226,100 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.accepted`
 
-**A quote was accepted.** The quote became an order; the order's id is in it.
+A quote became an order. The order's id is in `context.orderId`; the quote's status is now `converted`.
+
+**When it fires**
+
+- The customer accepts the quote and places the order without paying online (customer area, quote checkout, `cbx_shop_accept_quote`).
+- The customer pays the quote online: the event comes when the payment is in (the provider's report, the return from the payment page, the maintenance job, or *Mark paid* in the back office).
+- An order placed through a quote (a buyer with an order limit, an AI agent's order) that needs no approval.
+- A purchasing system sends a PunchOut order for a quote.
+- An approver approves an order above a buyer's limit, or the store approves an AI agent's order.
+
+**When it does not fire**
+
+- While the order waits for an approval, or while the customer still has to pay.
+- For a quote that is out of date, or that became an order already.
+- When the sample data makes orders.
+
+**What it is good for.** Close the CRM deal as won and link it to the order, stop follow-up reminders. To hand the order itself to an ERP, use `order.created`.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `orderId` |
 | Customers may subscribe | yes - "A quote was accepted"; their `context` carries `orderId` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `orderId` | integer | The order the quote became - `GET /cbx-api/v1/commerce/orders/{orderId}`. |
+
+**Related events**
+
+- [`order.created`](orders-and-payments.md#order-created) - Comes just before, with the order. An accepted quote sends `order.created`, then `quote.deal_won` (a sales partner's quote whose deal was not won yet), then `quote.accepted`.
+- [`quote.deal_won`](quotes.md#quote-deal-won) - Comes just before for a sales partner's quote.
+- [`quote.approval_decided`](quotes.md#quote-approval-decided) - Comes after, when an approver's decision made the order.
+- [`quote.store_approval_decided`](quotes.md#quote-store-approval-decided) - Comes after, when the store's approval made the order.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.accepted",
-    "id": "quote.accepted:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.accepted:1042:accepted",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "converted",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": 2051,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "orderId": 2051
     }
 }
 ```
@@ -203,63 +328,94 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.approval_requested`
 
-**An order waits for a colleague's approval.** A buyer ordered above their limit; the order waits as a quote until an approver of the company decides.
+A buyer ordered above a limit, and the order waits as a quote for an approval: of the company's approver for a company limit, or of the customer (or the sales partner's deciders) for an AI agent's or system's own limit. The quote's `approval` holds the details.
+
+**When it fires**
+
+- Any way of ordering - checkout, accepting a quote, `cbx_shop_place_order`, `cbx_shop_accept_quote`, a PunchOut order the purchasing system has not approved itself - when the order is above the buyer's per-order or monthly limit, or above the limit of the AI agent or system that places it.
+
+**When it does not fire**
+
+- While an approval of the quote is pending already, or after it was approved.
+- For an approver ordering themselves within their limit, or a PunchOut order the purchasing system approved.
+
+**What it is good for.** Remind the approver in their own tools (Teams, Slack, e-mail), or track approval times. For customers' own systems, the customer webhook of the same name is often the better fit.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `reason`, `limitNet` |
 | Customers may subscribe | yes - "An order waits for a colleague's approval"; their `context` carries `reason` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `reason` | string | Which limit: `company_limit` or `company_month_limit` (the buyer's in the company), `connection_limit` or `connection_month_limit` (the AI agent's or system's). |
+| `limitNet` | string (decimal) | The limit that was exceeded, net, in the store's base currency. |
+
+**Related events**
+
+- [`quote.requested`](quotes.md#quote-requested) - Comes first when the order was placed from a cart.
+- [`quote.approval_decided`](quotes.md#quote-approval-decided) - Follows with the decision.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.approval_requested",
-    "id": "quote.approval_requested:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.approval_requested:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "reason": "company_limit",
+        "limitNet": "2000.00"
     }
 }
 ```
@@ -268,63 +424,98 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.approval_decided`
 
-**A colleague approved or declined an order.** Approved, the quote became an order - or, where the customer pays first, it goes to its checkout and orderId is empty.
+An order waiting for approval was approved or declined. Approved, the quote became an order - unless the requester pays first: then it goes to their checkout and `orderId` is `null`.
+
+**When it fires**
+
+- The customer area or the storefront **Approvals** page: the approver decides.
+- The storefront MCP: `cbx_shop_decide_approval`.
+- The approver accepts the waiting quote themselves.
+
+**When it does not fire**
+
+- A decision on an approval somebody else decided a moment before.
+- An approval whose order could not be made (it goes back to pending).
+- An approval of an AI agent's order the store holds as well: the approval is stored, but this event is not sent - `quote.store_approval_requested` comes instead.
+
+**What it is good for.** Tell the buyer, log the decision for the company's purchasing records.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `approved`, `note`, `orderId` |
 | Customers may subscribe | yes - "A colleague approved or declined an order"; their `context` carries `approved`, `note`, `orderId` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `approved` | boolean | Approved or declined. |
+| `note` | string or null | The approver's note. |
+| `orderId` | integer or null | The order it became; `null` when declined, or when the requester pays first. |
+
+**Related events**
+
+- [`order.created`](orders-and-payments.md#order-created) - Approved on account: An accepted quote sends `order.created`, then `quote.deal_won` (a sales partner's quote whose deal was not won yet), then `quote.accepted`. This event comes last.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.approval_decided",
-    "id": "quote.approval_decided:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.approval_decided:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "converted",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": 2051,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "approved": true,
+        "note": "Fine for the new workshop.",
+        "orderId": 2051
     }
 }
 ```
@@ -333,63 +524,84 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.store_approval_requested`
 
-**An AI agent's order waits for the store.** The store holds what AI agents order until somebody approves it.
+An AI agent ordered for a customer, and the store holds such orders until somebody at the store approves them. The quote's `storeApproval` and `placedByAgent` hold the details.
+
+**When it fires**
+
+- `cbx_shop_place_order`, `cbx_shop_accept_quote` or a checkout an AI agent drives, while the store holds agent orders.
+- An approver approving an AI agent's order above a limit: the store's approval comes next.
+
+**When it does not fire**
+
+- When the store approved it already, or the customer orders it themselves.
+- Above a buyer's limit: `quote.approval_requested` comes first, and this one once that is approved.
+
+**What it is good for.** Put it in the order desk's queue or chat so somebody approves it quickly.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | yes - "An AI agent's order waits for us"; their `context` is empty |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**Related events**
+
+- [`quote.requested`](quotes.md#quote-requested) - Comes first for `cbx_shop_place_order`.
+- [`quote.store_approval_decided`](quotes.md#quote-store-approval-decided) - Follows with the store's decision.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.store_approval_requested",
-    "id": "quote.store_approval_requested:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.store_approval_requested:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "placedByAgent": "Purchasing assistant",
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -398,63 +610,95 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.store_approval_decided`
 
-**The store approved or declined an AI agent's order.** Approved, the quote became an order - or, where the customer pays first, it goes to its checkout and orderId is empty.
+The store approved or declined an AI agent's order. Approved, the quote became an order - unless the customer pays first: then it goes to their checkout and `orderId` is `null`.
+
+**When it fires**
+
+- The back office: the order queue under Orders.
+- The storefront **Approvals** page.
+- The REST API: `POST /cbx-api/v1/commerce/quotes/{id}/store-approval`.
+- The back-office MCP: `cbx_change_commerce_record` with `change` `store-approval`.
+
+**When it does not fire**
+
+- A decision on one somebody else decided a moment before, or one whose order could not be made.
+
+**What it is good for.** Tell the customer's contact, log the decision.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `approved`, `orderId` |
 | Customers may subscribe | yes - "We approved or declined an AI agent's order"; their `context` carries `approved`, `orderId` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `approved` | boolean | Approved or declined. |
+| `orderId` | integer or null | The order it became; `null` when declined, or when the customer pays first. |
+
+**Related events**
+
+- [`order.created`](orders-and-payments.md#order-created) - Approved on account: An accepted quote sends `order.created`, then `quote.deal_won` (a sales partner's quote whose deal was not won yet), then `quote.accepted`. This event comes last.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.store_approval_decided",
-    "id": "quote.store_approval_decided:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.store_approval_decided:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "converted",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "placedByAgent": "Purchasing assistant",
+        "orderId": 2051,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "approved": true,
+        "orderId": 2051
     }
 }
 ```
@@ -463,63 +707,93 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.declined`
 
-**The store declined a quote request.** A quote that waited for prices was declined for good; the store's message to the customer is with it.
+The store declined a quote that waited for prices, for good. Its message to the customer is in `context.message`.
+
+**When it fires**
+
+- The back office: *Decline* on the quote; the storefront pricing or **Approvals** page.
+- The REST API: `POST /cbx-api/v1/commerce/quotes/{id}/decline` with `outcome` `declined`.
+- The back-office MCP: `cbx_change_commerce_record` with `change` `decline`.
+
+**When it does not fire**
+
+- For a quote that is not waiting for prices, or without a message.
+
+**What it is good for.** Close the CRM deal as lost, with the reason.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `message` |
 | Customers may subscribe | yes - "We declined a quote request"; their `context` carries `message` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `message` | string | The store's message to the customer. |
+
+**Related events**
+
+- [`quote.returned`](quotes.md#quote-returned) - The same action with `outcome` `returned`.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.declined",
-    "id": "quote.declined:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.declined:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
-        "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "declined",
+        "pricingMode": "on_request",
+        "pricesReleased": false,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": null,
+        "releasedById": null,
+        "releasedBy": null,
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": "We cannot build this width with a steel frame. Please ask us for the 1,600 mm version.",
+        "declinedAt": "2026-11-24T09:15:02Z",
+        "declinedById": 4,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "message": "We cannot build this width with a steel frame. Please ask us for the 1,600 mm version."
     }
 }
 ```
@@ -528,63 +802,94 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.returned`
 
-**The store returned a quote request for changes.** The customer may amend the quote and ask for prices again; the store's message to the customer is with it.
+The store sent a quote that waited for prices back to the customer for changes. The customer may amend it and ask again; the store's message is in `context.message`.
+
+**When it fires**
+
+- The back office: *Return for changes* on the quote; the storefront pricing or **Approvals** page.
+- The REST API: `POST /cbx-api/v1/commerce/quotes/{id}/decline` with `outcome` `returned`.
+- The back-office MCP: `cbx_change_commerce_record` with `change` `decline` and `outcome` `returned`.
+
+**When it does not fire**
+
+- For a quote that is not waiting for prices, or without a message.
+
+**What it is good for.** Create a follow-up task for the sales rep: the customer has to change something.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `message` |
 | Customers may subscribe | yes - "We returned a quote request for changes"; their `context` carries `message` |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `message` | string | The store's message to the customer. |
+
+**Related events**
+
+- [`quote.requested`](quotes.md#quote-requested) - Comes again, with `context.revision`, when the customer sends the amended quote.
+- [`quote.declined`](quotes.md#quote-declined) - The same action with `outcome` `declined`.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.returned",
-    "id": "quote.returned:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.returned:1042:2026-11-24 09:15:02",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
-        "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "returned",
+        "pricingMode": "on_request",
+        "pricesReleased": false,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": null,
+        "releasedById": null,
+        "releasedBy": null,
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": "Please add the delivery address of your second site.",
+        "declinedAt": "2026-11-24T09:15:02Z",
+        "declinedById": 4,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "message": "Please add the delivery address of your second site."
     }
 }
 ```
@@ -593,63 +898,93 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.expired`
 
-**A quote expired.** Its validity ran out before it was accepted; its status is expired now.
+A quote's validity ran out before it was accepted; its status is `expired` now.
+
+**When it fires**
+
+- When the store notices: the maintenance pass that runs with the site's traffic, or the first listing of quotes after the date (back office, customer area, `GET /cbx-api/v1/commerce/quotes`, `cbx_shop_list_quotes`). So it can come hours after midnight.
+- Only for quotes in status `draft` or `sent` whose valid-until date has passed.
+
+**When it does not fire**
+
+- For quotes that wait for prices, were returned or declined.
+- For a quote whose approval was requested before the date.
+- For an out-of-date quote somebody tries to accept: it is marked expired then, without this event.
+
+**What it is good for.** Close the CRM deal or start a "your quote ran out" follow-up.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `status` |
+| `context` | none |
 | Customers may subscribe | yes - "A quote expired"; their `context` is empty |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `status` | string | From `draft` or `sent` to `expired`. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.expired",
-    "id": "quote.expired:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.expired:1042:expired",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "expired",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
+        "validUntil": "2026-11-23",
         "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "status": {
+            "from": "sent",
+            "to": "expired"
+        }
     }
 }
 ```
@@ -658,63 +993,100 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.updated`
 
-**A quote's reference, cost centre, note or prices changed.** What changed is listed with the quote.
+Somebody at the store changed a quote: its reference, cost centre or buyer's note, its currency, or its prices. `changes` lists every field of the quote that differs, before and after.
+
+**When it fires**
+
+- The back office: saving the quote form.
+- The back office, the pricing page or the **Approvals** page: saving prices or a discount (also when a discount is set with the release).
+- The REST API: `PATCH /cbx-api/v1/commerce/quotes/{id}`, and `POST /cbx-api/v1/commerce/quotes/{id}/line-prices`.
+- The back-office MCP: `cbx_change_commerce_record` with `change` `update` or `line-prices`.
+
+**When it does not fire**
+
+- A save that changes nothing.
+- Changes by the customer or a sales partner: their reference, cost centre or note, the customer of a partner's quote, a partner's own customer prices, added configurations.
+- The store's internal note.
+- Status changes the quote goes through on its way (requested, released, accepted, expired) - those have events of their own.
+
+**What it is good for.** Keep the copy of the quote in a CRM or ERP up to date.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | *any field of the quote* |
+| `context` | none |
 | Customers may subscribe | yes - "A quote was changed"; their `context` is empty |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| *any field of the quote* | as in the quote | Every top-level field whose value differs, whole (a changed line sends all of `lines`); `updatedAt` is left out. Typical: `customerReference`, `costCenter`, `buyerNote`, `lines`, `total`, `discount`, `discountPercent`, `taxes`; a back-office save can also change `status`, `validUntil` or the addresses. |
+
+**Related events**
+
+- [`quote.prices_released`](quotes.md#quote-prices-released) - Comes after it when a discount is set with the release.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.updated",
-    "id": "quote.updated:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.updated:1042:2026-11-24T09:15:02Z",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
+        "validUntil": "2026-12-24",
+        "expired": false,
         "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471-B",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
+        "discountPercent": null,
+        "discountReason": null,
+        "partner": null,
+        "deal": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "customerReference": {
+            "from": "PO-4471",
+            "to": "PO-4471-B"
+        }
     }
 }
 ```
@@ -723,63 +1095,106 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.deal_stage_changed`
 
-**A sales partner moved its deal to another stage.** The quote with its deal; the stage before and after are listed with it.
+The deal of a sales partner's quote - the partner's sales tracking, not the document's status - moved to another stage.
+
+**When it fires**
+
+- The partner area: a stage button on the quote.
+- The REST API: `POST /cbx-api/v1/commerce/quotes/{id}/deal`; the back-office MCP: `cbx_change_commerce_record` with `change` `deal`.
+- Also a closed deal reopened onto another stage.
+
+**When it does not fire**
+
+- The deal opened when the quote is raised.
+- A quote without a sales partner, or a request that changes nothing.
+
+**What it is good for.** Mirror the partner's pipeline in the store's CRM, or report pipeline value by stage.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `deal.stageId`, `deal.stageKey`, `deal.probability`, `deal.status` |
+| `context` | none |
 | Customers may subscribe | sales partners only - "A deal moved to another stage"; their `context` is empty |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `deal.stageId` | integer or null | The stage before and after. |
+| `deal.stageKey` | string or null | The stage's key before and after. |
+| `deal.probability` | integer or null | Set to the new stage's default probability, when that differs. |
+| `deal.status` | string | Only when a closed deal was reopened: `won` or `lost` to `open`. |
+
+**Related events**
+
+- [`quote.deal_won`](quotes.md#quote-deal-won) - One action sends exactly one deal event: won, else lost, else stage changed, else updated.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.deal_stage_changed",
-    "id": "quote.deal_stage_changed:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.deal_stage_changed:1042:stage-2026-11-24 09:15:02--0915021234",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
+        "validUntil": "2026-12-24",
+        "expired": false,
         "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": 33,
+        "discountPercent": null,
+        "discountReason": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "deal.stageId": {
+            "from": 2,
+            "to": 3
+        },
+        "deal.stageKey": {
+            "from": "proposal",
+            "to": "negotiation"
+        },
+        "deal.probability": {
+            "from": 40,
+            "to": 60
+        }
     }
 }
 ```
@@ -788,63 +1203,100 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.deal_won`
 
-**A sales partner won its deal.** The partner marked it won, or the quote became an order.
+A sales partner's deal was won: marked won, or the quote became an order.
+
+**When it fires**
+
+- The partner area: *Won* on the quote; the REST API `POST /cbx-api/v1/commerce/quotes/{id}/deal` or `cbx_change_commerce_record` with `status` `won`.
+- Any acceptance that makes the quote an order, for a deal not won yet.
+
+**When it does not fire**
+
+- A deal that is won already.
+- A quote without a sales partner.
+
+**What it is good for.** Book the partner's commission in accounting, update the CRM.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `deal.status`, `deal.probability`, `deal.lostReason` |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `deal.status` | string | To `won`. |
+| `deal.probability` | integer | To 100. |
+| `deal.lostReason` | string or null | Only when the deal was lost before: its reason, to `null`. |
+
+**Related events**
+
+- [`order.created`](orders-and-payments.md#order-created) - On acceptance: An accepted quote sends `order.created`, then `quote.deal_won` (a sales partner's quote whose deal was not won yet), then `quote.accepted`.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.deal_won",
-    "id": "quote.deal_won:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.deal_won:1042:won-2026-11-24 09:15:02-2026-11-24 09:15:02-0915021234",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "converted",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
-        "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "validUntil": "2026-12-24",
+        "expired": false,
+        "acceptable": false,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": 33,
+        "discountPercent": null,
+        "discountReason": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": 2051,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "deal.status": {
+            "from": "open",
+            "to": "won"
+        },
+        "deal.probability": {
+            "from": 60,
+            "to": 100
+        }
     }
 }
 ```
@@ -853,63 +1305,99 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.deal_lost`
 
-**A sales partner lost its deal.** With the reason the partner gave.
+A sales partner's deal was lost, with the reason the partner gave, if any.
+
+**When it fires**
+
+- The partner area: *Lost* on the quote; the REST API `POST /cbx-api/v1/commerce/quotes/{id}/deal` or `cbx_change_commerce_record` with `status` `lost`.
+
+**When it does not fire**
+
+- A deal that is lost already (a new reason for it sends `quote.deal_updated`).
+- A quote without a sales partner.
+
+**What it is good for.** Report lost deals and their reasons; close the CRM deal.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `deal.status`, `deal.probability`, `deal.lostReason` |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `deal.status` | string | To `lost`. |
+| `deal.probability` | integer | To 0. |
+| `deal.lostReason` | string or null | The reason, when one was given. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.deal_lost",
-    "id": "quote.deal_lost:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.deal_lost:1042:lost-2026-11-24 09:15:02-2026-11-24 09:15:02-0915021234",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
+        "validUntil": "2026-12-24",
+        "expired": false,
         "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": 33,
+        "discountPercent": null,
+        "discountReason": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "deal.status": {
+            "from": "open",
+            "to": "lost"
+        },
+        "deal.probability": {
+            "from": 60,
+            "to": 0
+        },
+        "deal.lostReason": {
+            "from": null,
+            "to": "Customer chose a cheaper bench."
+        }
     }
 }
 ```
@@ -918,63 +1406,92 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `quote.deal_updated`
 
-**A sales partner changed its deal otherwise.** The expected close date or the probability changed, or the deal was reopened - what changed is listed with it.
+A sales partner's deal changed otherwise: the expected close date or the probability, a reopened deal staying on its stage, or a new reason for a lost deal.
+
+**When it fires**
+
+- The partner area: the expected close date, or *Reopen*.
+- The REST API `POST /cbx-api/v1/commerce/quotes/{id}/deal` or `cbx_change_commerce_record` with `change` `deal`.
+
+**When it does not fire**
+
+- A request that changes nothing.
+
+**What it is good for.** Keep forecast fields in the CRM in step.
 
 | | |
 |---|---|
-| Carries | [`quote`](payload-quote.md) - as `GET /v1/commerce/quotes/{id}` returns it |
+| Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | `deal.expectedCloseDate`, `deal.probability`, `deal.status`, `deal.lostReason` |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-quote.md) has it whole):
+**`changes`** - Each key is a field of the record, as `{"from": ..., "to": ...}`.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `deal.expectedCloseDate` | string (date) or null | Before and after, `YYYY-MM-DD`. |
+| `deal.probability` | integer or null | Before and after, 0-100. |
+| `deal.status` | string | A reopened deal: to `open`. |
+| `deal.lostReason` | string or null | A changed or cleared reason. |
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-quote.md) shows it whole):
 
 ```json
 {
     "event": "quote.deal_updated",
-    "id": "quote.deal_updated:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "quote.deal_updated:1042:updated-2026-11-24 09:15:02--0915021234",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "quote",
-    "resourceId": 42,
+    "resourceId": 1042,
     "resource": {
-        "id": 42,
-        "number": "number",
-        "status": "requested",
-        "pricingMode": "auto",
+        "id": 1042,
+        "number": "Q-001042",
+        "status": "sent",
+        "pricingMode": "on_request",
         "pricesReleased": true,
-        "validUntil": "2026-01-31",
-        "expired": true,
+        "validUntil": "2026-12-24",
+        "expired": false,
         "acceptable": true,
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
-        "discountPercent": "discountPercent",
-        "discountReason": "discountReason",
-        "placedByAgent": "placedByAgent",
-        "orderId": 42,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": 33,
+        "discountPercent": null,
+        "discountReason": null,
+        "approval": null,
+        "storeApproval": null,
+        "placedByAgent": null,
+        "orderId": null,
         "source": "native",
-        "releasedAt": "2026-01-31T09:30:00Z",
-        "releasedById": 42,
-        "releasedBy": "releasedBy",
-        "requestedAt": "2026-01-31T09:30:00Z",
+        "releasedAt": "2026-11-23T15:02:11Z",
+        "releasedById": 4,
+        "releasedBy": "Sam Seller",
+        "requestedAt": "2026-11-22T08:30:00Z",
         "revision": 1,
-        "storeMessage": "storeMessage",
-        "declinedAt": "2026-01-31T09:30:00Z",
-        "declinedById": 42,
-        "internalNote": "internalNote",
-        "internalNoteUpdatedAt": "2026-01-31T09:30:00Z",
-        "internalNoteUpdatedById": 42,
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "storeMessage": null,
+        "declinedAt": null,
+        "declinedById": null,
+        "createdAt": "2026-11-22T08:30:00Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "changes": {
+        "deal.expectedCloseDate": {
+            "from": "2026-12-15",
+            "to": "2026-12-22"
+        }
     }
 }
 ```

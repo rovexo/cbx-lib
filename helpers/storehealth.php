@@ -53,6 +53,7 @@ class ConfigboxStoreHealth {
 		'partner-order-pricing' => 'Switches the flagged sales partners to automatic pricing, so they can order (arguments.ids: which; default all that can be).',
 		'groups-backfill'     => 'Puts the listed accounts into a website group (arguments: ids, website_group_id, customer_group_id optional).',
 		'licence'             => 'Checks the licence with the licence server now.',
+		'private-folders'     => 'Asks the website again whether the private folders can be opened from the web (the web server\'s rule is the real fix).',
 	);
 
 	/**
@@ -211,6 +212,10 @@ class ConfigboxStoreHealth {
 					throw new Exception(sprintf(KText::_('SETUP_CHECK_GROUPS_FAILED', 'These groups could not be created: %s'), implode(', ', $result['failed'])));
 				}
 				return 'Created the missing user groups.';
+
+			case 'private-folders':
+				$state = ConfigboxPrivateFolders::getOverallState(ConfigboxPrivateFolders::getStatus(true));
+				return 'Checked again: '.$state.'.'.($state === ConfigboxPrivateFolders::STATE_PROTECTED ? '' : ' Only a rule of the web server that denies the folders fixes it (help article '.ConfigboxPrivateFolders::ARTICLE.').');
 
 			case 'menu-items':
 				$result = ConfigboxSetupMenu::createMissing();

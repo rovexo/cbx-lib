@@ -254,6 +254,15 @@ class ConfigboxModelChatConversations extends KenedoModel {
 			'apiDescription'=>'Failures raised while answering.',
 		);
 
+		$propDefs['in_cart_at'] = array(
+			'name'=>'in_cart_at', 'dataType'=>'datetime', 'nullable'=>true,
+			'label'=>KText::_('CHAT_STAGE_CART', 'In the cart'),
+			'type'=>'datetime',
+			'positionForm'=>475,
+			'apiTitle'=>'In the cart since',
+			'apiDescription'=>'When the configuration the conversation is about entered the cart, whoever pressed the button (UTC). `added_to_cart` says that the assistant did it.',
+		);
+
 		$propDefs['added_to_cart'] = array(
 			'name'=>'added_to_cart',
 			'label'=>KText::_('In Cart'),
@@ -380,9 +389,13 @@ class ConfigboxModelChatConversations extends KenedoModel {
 	 * the aggregate counters, which the property-driven filter machinery does not express. A small
 	 * hand-built query is the honest fit for a read-only observation view.
 	 *
-	 * @param array $filters product_id (int), with_errors, with_wishes, with_refusals, in_cart,
-	 *                       unanalyzed, review_given_up, with_selections (all flags: any non-empty value), search
-	 *                       (string), period (string, see resolveJournalPeriod())
+	 * Each row also says how far the conversation got (`stage`, ConfigboxChatOutcomeHelper::STAGE_*) and
+	 * whether it `left_refused` or `went_in_circles`.
+	 *
+	 * @param array $filters product_id (int), customer_id (int, whom an AI agent acted for), stage (int: got at least
+	 *                       that far), any of getJournalSignals() (flags: any non-empty value), match ('any': one of the
+	 *                       flags is enough; default: all of them), search (string), period (string, see
+	 *                       resolveJournalPeriod())
 	 * @param int $limit
 	 * @param int $offset
 	 * @param bool $countOnly
@@ -402,15 +415,159 @@ class ConfigboxModelChatConversations extends KenedoModel {
 		// The product title lives in the strings table (type 1 = product title); LEFT JOIN on the
 		// current language so deleted products degrade to a blank title, not a lost row.
 		$db->setQuery("
-		SELECT c.*, s.`text` AS product_title
+		SELECT c.*, s.`text` AS product_title,
+			".ConfigboxChatOutcomeHelper::getStageSql()." AS `stage`,
+			(".$this->getJournalSignals()['left_refused'].") AS `left_refused`,
+			(".$this->getJournalSignals()['with_circles'].") AS `went_in_circles`
 		FROM `#__configbox_chat_conversations` AS c
 		".$stringsJoin."
 		WHERE ".implode(' AND ', $wheres)."
-		ORDER BY c.`updated_at` DESC
+		ORDER BY c.`updated_at` DESC, c.`id` DESC
 		LIMIT ".(int) $offset.", ".(int) $limit);
 
 		return $db->loadObjectList();
 
+	}
+
+	/**
+	 * The ids of a filtered journal in the list's order - what "3 of 133" and the way to the next one come from.
+	 *
+	 * @param array $filters
+	 * @return int[]
+	 */
+	public function getJournalIds(array $filters) {
+
+		$db = KenedoPlatform::getDb();
+		list($wheres, $stringsJoin) = $this->buildJournalWheres($filters);
+
+		$db->setQuery("SELECT c.`id` FROM `#__configbox_chat_conversations` AS c ".$stringsJoin."
+			WHERE ".implode(' AND ', $wheres)." ORDER BY c.`updated_at` DESC, c.`id` DESC");
+
+		return array_map('intval', (array) $db->loadResultList());
+	}
+
+	/**
+	 * How many conversations got how far. Each step includes the ones after it.
+	 *
+	 * @param array $filters
+	 * @return int[] ConfigboxChatOutcomeHelper::STAGE_* => conversations
+	 */
+	public function getJournalFunnel(array $filters) {
+
+		$db = KenedoPlatform::getDb();
+		list($wheres, $stringsJoin) = $this->buildJournalWheres($filters);
+
+		$db->setQuery("SELECT f.`stage`, COUNT(*) AS `number` FROM (
+				SELECT ".ConfigboxChatOutcomeHelper::getStageSql()." AS `stage`
+				FROM `#__configbox_chat_conversations` AS c ".$stringsJoin."
+				WHERE ".implode(' AND ', $wheres)."
+			) AS f GROUP BY f.`stage`");
+
+		$exact = array(1 => 0, 2 => 0, 3 => 0, 4 => 0);
+		foreach ((array) $db->loadObjectList() as $row) {
+			$exact[(int) $row->stage] = (int) $row->number;
+		}
+
+		$funnel = array();
+		foreach (array_keys($exact) as $stage) {
+			$funnel[$stage] = array_sum(array_slice($exact, $stage - 1));
+		}
+
+		return $funnel;
+	}
+
+	/**
+	 * How many conversations of a filtered set each signal finds - the numbers next to the ticks. The signals ticked
+	 * already do not count in: with any of them being enough, a tick adds to the list.
+	 *
+	 * @param array    $filters
+	 * @param string[] $signals keys of getJournalSignals()
+	 * @return int[] signal => conversations
+	 */
+	public function getJournalSignalCounts(array $filters, array $signals) {
+
+		$conditions = array_intersect_key($this->getJournalSignals(), array_flip($signals));
+
+		if (!$conditions) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		list($wheres, $stringsJoin) = $this->buildJournalWheres(array_diff_key($filters, $this->getJournalSignals()));
+
+		$sums = array();
+		foreach ($conditions as $key => $condition) {
+			$sums[] = "COALESCE(SUM(".$condition."), 0) AS `".$key."`";
+		}
+
+		$db->setQuery("SELECT ".implode(', ', $sums)." FROM `#__configbox_chat_conversations` AS c ".$stringsJoin." WHERE ".implode(' AND ', $wheres));
+
+		return array_map('intval', (array) $db->loadAssoc());
+	}
+
+	/**
+	 * The first message of conversations - what the lists call them by.
+	 *
+	 * @param int[] $conversationIds
+	 * @return string[] conversation id => message
+	 */
+	public function getFirstMessages(array $conversationIds) {
+
+		if (!$conversationIds) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("
+			SELECT t.`conversation_id`, t.`visitor_message`
+			FROM `#__configbox_chat_turns` AS t
+			INNER JOIN (SELECT MIN(`id`) AS `id` FROM `#__configbox_chat_turns` WHERE `conversation_id` IN (:ids) GROUP BY `conversation_id`) AS f ON f.`id` = t.`id`",
+			array('ids' => array_values(array_map('intval', $conversationIds))));
+
+		$messages = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$messages[(int) $row->conversation_id] = trim((string) $row->visitor_message);
+		}
+
+		return $messages;
+	}
+
+	/**
+	 * What stands out about a conversation, as conditions over the conversations table (alias `c`): the flags the
+	 * journal can be filtered by.
+	 *
+	 * @return string[] key => SQL
+	 */
+	public function getJournalSignals() {
+
+		// Refused by the shop - not held back by the assistant itself, which asks first or thinks a paid extra is not needed
+		$refused = "(re.`event_type` = 'set_selection' AND re.`accepted` = '0'
+				AND COALESCE(re.`outcome`, '') NOT IN ('needs-confirmation', 'did-not-stick', 'not-the-size-named') AND COALESCE(re.`outcome`, '') NOT LIKE 'not-needed%')";
+
+		return array(
+			'with_errors'       => "c.`error_count` > 0",
+			'with_wishes'       => "c.`wish_count` > 0",
+			'with_unfulfilled'  => "c.`unfulfilled_count` > 0",
+			'with_refusals'     => "c.`refusal_count` > 0",
+			'with_findings'     => "c.`finding_count` > 0",
+			'with_stuck'        => "c.`stuck_count` > 0",
+			'with_unacted_cues' => "c.`unacted_cue_count` > 0",
+			'with_selections'   => "c.`selection_count` > 0",
+			'in_cart'           => ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART),
+			// Never analysed, or analysed before the conversation carried on - both mean there is no current review.
+			'unanalyzed'        => "(c.`lessons_learned_at` IS NULL OR c.`lessons_learned_at` < c.`updated_at`)",
+			'review_given_up'   => ConfigboxChatReviewAttemptsHelper::getGivenUpCondition('c.'),
+			'unhappy'           => "COALESCE(c.`satisfaction`, '') IN ('negative', 'mixed')",
+			// The last thing that happened was a no, and nothing went into the cart
+			'left_refused'      => "((c.`refusal_count` > 0 OR c.`unfulfilled_count` > 0) AND NOT ".ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART)."
+				AND EXISTS (SELECT 1 FROM `#__configbox_chat_events` AS re WHERE re.`turn_id` = (SELECT MAX(rt.`id`) FROM `#__configbox_chat_turns` AS rt WHERE rt.`conversation_id` = c.`id`)
+					AND (".$refused." OR (re.`event_type` = 'wish' AND re.`outcome` IS NOT NULL))))",
+			// A change that did not hold, or the same question set three times and more
+			'with_circles'      => "(c.`stuck_count` > 0 OR (c.`selection_count` > 2 AND EXISTS (SELECT 1 FROM `#__configbox_chat_events` AS ce
+				WHERE ce.`conversation_id` = c.`id` AND ce.`event_type` = 'set_selection' GROUP BY ce.`question_id` HAVING COUNT(*) > 2)))",
+			'has_recommendation' => "EXISTS (SELECT 1 FROM `#__configbox_chat_recommendation_evidence` AS ee WHERE ee.`conversation_id` = c.`id`)",
+			'configured_left'   => "(c.`selection_count` > 0 AND NOT ".ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART).")",
+		);
 	}
 
 	/**
@@ -435,7 +592,7 @@ class ConfigboxModelChatConversations extends KenedoModel {
 			COALESCE(SUM(c.`wish_count`),0) AS wishes, COALESCE(SUM(c.`unfulfilled_count`),0) AS unfulfilled,
 			COALESCE(SUM(c.`stuck_count`),0) AS stuck, COALESCE(SUM(c.`unacted_cue_count`),0) AS unactedCues,
 			COALESCE(SUM(c.`error_count`),0) AS errors,
-			COALESCE(SUM(c.`added_to_cart` = '1'),0) AS carts,
+			COALESCE(SUM(".ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART)."),0) AS carts,
 			COALESCE(SUM(c.`lessons_learned_at` IS NULL),0) AS unanalyzed
 		FROM `#__configbox_chat_conversations` AS c
 		".$stringsJoin."
@@ -483,7 +640,7 @@ class ConfigboxModelChatConversations extends KenedoModel {
 				COALESCE(SUM(c.`unacted_cue_count`),0) AS unactedCues,
 				COALESCE(SUM(c.`error_count`),0) AS errors,
 				COALESCE(SUM(c.`wish_count`),0) AS wishes,
-				COALESCE(SUM(c.`added_to_cart` = '1'),0) AS carts,
+				COALESCE(SUM(".ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART)."),0) AS carts,
 				COALESCE(SUM(c.`satisfaction` IN ('negative','mixed')),0) AS unhappy,
 				COALESCE(SUM(c.`lessons_learned_at` IS NOT NULL),0) AS analyzed
 			FROM `#__configbox_chat_conversations` AS c
@@ -548,7 +705,7 @@ class ConfigboxModelChatConversations extends KenedoModel {
 
 		$db->setQuery("
 		SELECT c.`satisfaction` AS satisfaction, COUNT(*) AS conversations,
-			COALESCE(SUM(c.`added_to_cart` = '1'),0) AS carts
+			COALESCE(SUM(".ConfigboxChatOutcomeHelper::getStageCondition(ConfigboxChatOutcomeHelper::STAGE_CART)."),0) AS carts
 		FROM `#__configbox_chat_conversations` AS c
 		WHERE c.`satisfaction` IS NOT NULL AND c.`satisfaction` != ''
 			AND c.`persona` <> '".ConfigboxChatAdvisorHelper::PERSONA_AUTHOR."'
@@ -599,41 +756,23 @@ class ConfigboxModelChatConversations extends KenedoModel {
 		if (!empty($filters['product_id'])) {
 			$wheres[] = 'c.`product_id` = '.(int) $filters['product_id'];
 		}
-		if (!empty($filters['with_errors'])) {
-			$wheres[] = 'c.`error_count` > 0';
+		if (!empty($filters['customer_id'])) {
+			$wheres[] = 'c.`user_id` = '.(int) $filters['customer_id'];
 		}
-		if (!empty($filters['with_wishes'])) {
-			$wheres[] = 'c.`wish_count` > 0';
+		if (!empty($filters['stage'])) {
+			$wheres[] = ConfigboxChatOutcomeHelper::getStageCondition((int) $filters['stage']);
 		}
-		if (!empty($filters['with_unfulfilled'])) {
-			$wheres[] = 'c.`unfulfilled_count` > 0';
+
+		$signals = array();
+		foreach ($this->getJournalSignals() as $key => $condition) {
+			if (!empty($filters[$key])) {
+				$signals[] = $condition;
+			}
 		}
-		if (!empty($filters['with_refusals'])) {
-			$wheres[] = 'c.`refusal_count` > 0';
+		if ($signals) {
+			$wheres[] = '('.implode((isset($filters['match']) && $filters['match'] === 'any') ? ' OR ' : ' AND ', $signals).')';
 		}
-		if (!empty($filters['with_findings'])) {
-			$wheres[] = 'c.`finding_count` > 0';
-		}
-		if (!empty($filters['with_stuck'])) {
-			$wheres[] = 'c.`stuck_count` > 0';
-		}
-		if (!empty($filters['with_unacted_cues'])) {
-			$wheres[] = 'c.`unacted_cue_count` > 0';
-		}
-		if (!empty($filters['with_selections'])) {
-			$wheres[] = 'c.`selection_count` > 0';
-		}
-		if (!empty($filters['in_cart'])) {
-			$wheres[] = "c.`added_to_cart` = '1'";
-		}
-		if (!empty($filters['unanalyzed'])) {
-			// Never analysed, or analysed before the conversation carried on - both mean the corpus
-			// has no current review of this conversation.
-			$wheres[] = '(c.`lessons_learned_at` IS NULL OR c.`lessons_learned_at` < c.`updated_at`)';
-		}
-		if (!empty($filters['review_given_up'])) {
-			$wheres[] = ConfigboxChatReviewAttemptsHelper::getGivenUpCondition('c.');
-		}
+
 		// Free-text search across the reference, the product title and everything said in the
 		// conversation - the fastest way to find "that conversation about the rims".
 		//
@@ -654,10 +793,6 @@ class ConfigboxModelChatConversations extends KenedoModel {
 						AND (ev.`tool_name` LIKE '%".$term."%' OR ev.`outcome` LIKE '%".$term."%'
 							OR ev.`detail` LIKE '%".$term."%' OR ev.`event_type` LIKE '%".$term."%'))
 				OR c.`lessons_learned` LIKE '%".$term."%')";
-		}
-
-		if (!empty($filters['unhappy'])) {
-			$wheres[] = "c.`satisfaction` IN ('negative', 'mixed')";
 		}
 
 		// By LAST ACTIVITY, as the list is sorted and as the retention counts: a conversation
@@ -858,7 +993,7 @@ class ConfigboxModelChatConversations extends KenedoModel {
 		$db = KenedoPlatform::getDb();
 
 		$db->setQuery("
-		SELECT c.*, s.`text` AS product_title
+		SELECT c.*, s.`text` AS product_title, ".ConfigboxChatOutcomeHelper::getStageSql()." AS `stage`
 		FROM `#__configbox_chat_conversations` AS c
 		LEFT JOIN `#__configbox_strings` AS s
 			ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = '".$db->getEscaped(KText::getLanguageTag())."'

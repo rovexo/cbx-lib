@@ -287,6 +287,8 @@ defined('CB_VALID_ENTRY') or die();
 						<div class="cb-locator-tip" hidden="hidden" role="tooltip"></div>
 					<?php if ($this->mapProvider === ConfigboxPartnerLocator::MAP_GOOGLE) { ?>
 						<div class="cb-locator-google"></div>
+						<?php // Google Maps waits for the visitor's consent where the store asks for it (configbox/consent)
+						if ($this->mapWaitsForConsent) { $this->renderView('map_consent'); } ?>
 					<?php } ?>
 				</div>
 			</section>

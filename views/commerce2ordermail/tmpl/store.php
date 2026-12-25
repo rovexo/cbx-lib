@@ -11,6 +11,7 @@ $facts = array(
 	KText::_('ORDER_MAIL_PAYMENT', 'Payment') => trim($this->paymentMethod.($this->paymentMethod !== '' ? ' · ' : '').($this->isPaid ? KText::_('ORDER_MAIL_PAYMENT_PAID', 'Paid') : KText::_('ORDER_MAIL_PAYMENT_OPEN', 'Not paid yet'))),
 	KText::_('ORDER_MAIL_STORE_APPROVED_BY', 'Approved by') => $this->approvedBy,
 	KText::_('ORDER_MAIL_STORE_REFERENCE', 'Customer reference') => (string) $this->order->customer_reference,
+	KText::_('COMMERCE2_PDF_CONFIGURATION_CODE', 'Configuration code') => $this->getCodesText(),
 );
 ?>
 <div class="cbx-order-mail cbx-order-mail-<?php echo hsc($this->kind);?>">

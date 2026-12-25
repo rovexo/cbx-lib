@@ -173,7 +173,7 @@ define(['cbj', 'configbox/server'], function(cbj, server) {
 
 			cbj(document).on('click', 'a[href*="task=editCartPosition"]', function(event) {
 				handle(event, this, 'editPosition',
-					{ cart_position_id: idFromHref(this.getAttribute('href'), 'cart_position_id') }, toConfigurator);
+					{ cart_position_id: idFromHref(this.getAttribute('href'), 'cart_position_id'), page_id: idFromHref(this.getAttribute('href'), 'page_id') }, toConfigurator);
 			});
 
 			cbj(document).on('submit', 'form[action*="task=copyCartPosition"]', function(event) {

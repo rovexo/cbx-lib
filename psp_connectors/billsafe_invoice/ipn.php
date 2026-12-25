@@ -164,10 +164,10 @@ class IpnBillsafe_invoice {
 			$url = KLink::getRoute('index.php?option=com_configbox&view=userorder&order_id='.$this->getOrderId(), false);
 		}
 		else {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('Ihr Kauf wurde zurückgewiesen.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('Ihr Kauf wurde zurückgewiesen.'), 'error');
 			$url = KLink::getRoute('index.php?option=com_configbox&view=checkout', false);
 			if (!empty($this->response->declineReason->buyerMessage)) {
-				KenedoPlatform::p()->sendSystemMessage($this->response->declineReason->buyerMessage);
+				KenedoPlatform::p()->sendSystemMessage($this->response->declineReason->buyerMessage, 'error');
 			}
 		}
 		

@@ -3,7 +3,8 @@ defined('CB_VALID_ENTRY') or die();
 
 class ConfigboxUserHelper {
 
-	const viesWsdl = 'http://ec.europa.eu/taxation_customs/vies/checkVatService.wsdl';
+	/** @deprecated since 3.8.385 - the VAT ID check asks VIES's REST API (ConfigboxVatIdProviderVies::PRODUCTION_URL) */
+	const viesWsdl = 'https://ec.europa.eu/taxation_customs/vies/checkVatService.wsdl';
 	static $error;
 
 	/** @var bool Whether registerPlatformUser() puts a new account into its website group (off for a sales partner applicant) */
@@ -465,6 +466,8 @@ class ConfigboxUserHelper {
 		$success = $db->query();
 
 		if ($success) {
+			// A new password ends a lock after wrong passwords (ConfigboxSignInLockout).
+			ConfigboxSignInLockout::clearForPlatformUser($platformId, 'password');
 			return true;
 		}
 		else {
@@ -1180,7 +1183,7 @@ class ConfigboxUserHelper {
 		$email->senderEmail = $fromEmail;
 		$email->senderName	= $fromName;
 		$email->receipient = $user->billing_email;
-		$email->subject = KText::sprintf('EMAIL_CUSTOMER_REGISTRATION_SUBJECT',$shopData->shopname);
+		$email->subject = KText::sprintf('EMAIL_CUSTOMER_REGISTRATION_SUBJECT', $fromName);
 		$email->body = $registrationHtml;
 		$email->mode = 1;
 
@@ -1407,7 +1410,8 @@ class ConfigboxUserHelper {
 		$info->is_temporary = 1;
 		$info->group_id = CbSettings::getInstance()->get('default_customer_group_id');
 		$info->language_tag = KText::getLanguageTag();
-		$info->newsletter = CbSettings::getInstance()->get('newsletter_preset');
+		// Never ticked in advance: a consent is given, not assumed (ConfigboxConsentLog)
+		$info->newsletter = '0';
 		$info->created = KenedoTimeHelper::getFormattedOnly('NOW', 'datetime');
 
 		// Yes, it is vice versa
@@ -1575,13 +1579,21 @@ class ConfigboxUserHelper {
 			return 0;
 		}
 
-		$rate = ConfigboxPrices::findRateForPlace(
+		// The rate of the country the customer is taxed in (ConfigboxOss), with a second tax, without the taxes a
+		// partial exemption spares (ConfigboxPrices::taxesForTreatment())
+		$treatment = ConfigboxTaxTreatment::forCustomer($orderAddress);
+		if ($checkVatFree == false) {
+			$treatment = clone $treatment;
+			$treatment->exempt = false;
+		}
+		$rate = (ConfigboxPrices::findRateForPlace(intval($taxClassId), 0, 0, 0, 0) === null) ? null : ConfigboxPrices::taxesForTreatment(
 			intval($taxClassId),
+			$treatment,
 			intval($orderAddress->shipping_country_id),
 			intval($orderAddress->shipping_state_id),
 			intval($orderAddress->shipping_county_id),
 			intval($orderAddress->shipping_city_id)
-		);
+		)->rate;
 
 		if ($rate === null) {
 			KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
@@ -1889,16 +1901,89 @@ class ConfigboxUserHelper {
 
 	}
 
+	/**
+	 * The website deleted an account: its ConfigBox customer record goes, as it always did - and nothing else. Orders,
+	 * quotes, the Commerce customer, addresses and conversations stay (no silent cascade: some of it is a business
+	 * record tax law makes the store keep). In the back office the person who deleted the account is told what
+	 * remains and where the "Anonymise" action is, for when the deletion was a person's request (GDPR Art. 17).
+	 *
+	 * @param array|object $platformUser
+	 * @return bool
+	 */
 	static function deleteUser($platformUser) {
 		$platformUser = (array)$platformUser;
 
 		$userId = self::getUserIdByPlatformUserId($platformUser['id']);
 
+		$remaining = self::getRemainingDataOfPlatformUser((int) $platformUser['id'], (int) $userId);
+
 		$db = KenedoPlatform::getDb();
 		$query = "DELETE FROM `#__configbox_users` WHERE `id` = ".intval($userId);
 		$db->setQuery($query);
 		$response = $db->query();
+
+		if ($remaining && KenedoPlatform::p()->isAdminArea()) {
+			KenedoPlatform::p()->sendSystemMessage(self::getRemainingDataMessage($remaining, (int) $platformUser['id']), 'warning');
+		}
+
 		return (bool) $response;
+	}
+
+	/**
+	 * What ConfigBox keeps about a website account beyond the customer record that goes with the account.
+	 *
+	 * @param int $platformUserId
+	 * @param int $cbUserId The record that is about to be deleted
+	 * @return array[] area key => label, count (areas with entries only)
+	 */
+	protected static function getRemainingDataOfPlatformUser($platformUserId, $cbUserId) {
+
+		try {
+			$subject = ConfigboxPrivacy::getSubjectForPlatformUser($platformUserId);
+			if (!$subject) {
+				return array();
+			}
+			$remaining = array();
+			foreach (ConfigboxPrivacy::getInventory($subject) as $key => $area) {
+				// The customer record and the carts go with the account (carts by foreign key).
+				if ($area['count'] > 0 && !in_array($key, array('customer', 'carts', 'access'), true)) {
+					$remaining[$key] = $area;
+				}
+			}
+			return $remaining;
+		}
+		catch (Throwable $e) {
+			KLog::log('Could not read what remains of a deleted account: '.$e->getMessage(), 'error');
+			return array();
+		}
+	}
+
+	/**
+	 * @param array[] $remaining
+	 * @param int     $platformUserId
+	 * @return string HTML
+	 */
+	protected static function getRemainingDataMessage($remaining, $platformUserId) {
+
+		$parts = array();
+		foreach ($remaining as $area) {
+			$parts[] = $area['label'].' ('.(int) $area['count'].')';
+		}
+
+		$text = hsc(sprintf(KText::_('PRIVACY_ACCOUNT_DELETED_REMAINS', 'ConfigBox still keeps data of this person: %s.'), implode(', ', $parts)));
+
+		$partyId = (int) ConfigboxCommerce2Party::getPartyIdByPlatformUserId($platformUserId);
+
+		if ($partyId) {
+			$url = KLink::getRoute('index.php?option=com_configbox&controller=parties&task=edit&id='.$partyId, false);
+			$text .= ' '.hsc(KText::_('PRIVACY_ACCOUNT_DELETED_HINT', 'If the person asked for their data to be deleted, use "Anonymise on a deletion request" on their customer record.'));
+			$text .= ' <a href="'.hsc($url).'">'.hsc(KText::_('PRIVACY_ACCOUNT_DELETED_LINK', 'Open the customer record')).'</a>';
+		}
+		else {
+			$text .= ' '.hsc(KText::_('PRIVACY_ACCOUNT_DELETED_KEPT', 'Orders stay for the statutory retention period. The guide Data protection (GDPR) explains how to answer a deletion request.'));
+		}
+
+		return $text;
 	}
 
 	/**
@@ -2038,88 +2123,40 @@ class ConfigboxUserHelper {
 	}
 
 	/**
+	 * Whether a customer's VAT ID may be kept: false when VIES says it is not valid, or when it is an EU ID of the wrong
+	 * shape - with the reason in plain words in self::$error. An ID VIES could not answer for is kept (true): it is
+	 * checked again when it matters, and until it is confirmed no VAT exemption rests on it.
+	 *
+	 * Kept for the classic customer form and for custom code - the check itself is ConfigboxVatIdValidation's.
+	 *
 	 * @param string $vatIn
-	 * @param int $billingCountryId
+	 * @param int $billingCountryId Its country code is put in front of an EU ID typed without one
 	 * @return bool
 	 */
 	static function checkVatIn($vatIn, $billingCountryId) {
 
-		/*
-		 * Store the default socket time out to change it back later (it is lowered to prevent
-		 * unnecessary long overall processing timings).
-		 */
-
-		$originalSocketTimeout = ini_get("default_socket_timeout");
-
-		// Bounce if the SOAP extension isn't installed on the server
-		if (class_exists('SoapClient') == false) {
-			KLog::log('The server does not support SOAP. VAT IN check cannot be done.','warning');
-			return true;
-		}
-
 		self::$error = '';
 
-		try {
-			$vies = new SoapClient(self::viesWsdl, array("connection_timeout" => 3));
-		}
-		catch (Exception $e) {
-			//KenedoPlatform::p()->sendMessage(KText::_('The VAT-IN validation service is currently unavailable. Please try again later.'));
-			KLog::log('The VAT-IN validation service was not available.','warning');
+		$country = $billingCountryId ? ConfigboxCountryHelper::getCountry((int) $billingCountryId) : null;
+		$vatIn = ConfigboxVatIdValidation::completeWithCountry((string) $vatIn, $country ? (string) $country->country_2_code : '');
+
+		$result = ConfigboxVatIdValidation::check($vatIn, 'customer');
+
+		if (!$result) {
 			return true;
 		}
 
-		if (!is_object($vies)) {
-			KLog::log('The VAT-IN validation service was not available.','warning');
-			return true;
+		if ($result->status === ConfigboxVatIdValidation::STATUS_INVALID) {
+			self::$error = KText::_('VAT_ID_FORM_INVALID', 'The EU\'s VIES service does not confirm this VAT ID as valid. Please check it, or leave the field empty.');
+			return false;
 		}
 
-		// Get the billing country
-		$country = ConfigboxCountryHelper::getCountry($billingCountryId);
-
-		// Prepare the params for the SOAP request - VIES knows Greece as EL, not GR
-		$param = new stdClass();
-		$param->countryCode = ConfigboxTaxTreatment::vatPrefixForCountry(strtoupper((string) $country->country_2_code));
-
-		// Normalize the provided VAT IN
-		$vatIn = str_replace(' ', '', $vatIn);
-
-		if (stripos($vatIn, $param->countryCode) === 0) {
-			$vatIn = substr($vatIn,2);
+		if ($result->status === ConfigboxVatIdValidation::STATUS_BAD_INPUT) {
+			self::$error = KText::_('VAT_ID_FORM_BAD_INPUT', 'This is not a VAT ID of its country. It begins with the country code, for example DE123456789.');
+			return false;
 		}
 
-		if (strpos($vatIn,'-') === 0) {
-			$vatIn = substr($vatIn,1);
-		}
-
-		$param->vatNumber = $vatIn;
-
-		try {
-			// Do the request, set the timeout to 3 seconds to prevent long processing time
-			ini_set("default_socket_timeout", 3);
-			/** @noinspection PhpUndefinedMethodInspection */
-			$response = $vies->checkVat($param);
-		}
-		catch (Exception $e) {
-			$ret = $e->getMessage();
-
-			$faults = array (
-				'INVALID_INPUT'       => KText::_('The provided country code is invalid or the VAT number is empty'),
-				'SERVICE_UNAVAILABLE' => KText::_('The SOAP service is unavailable, try again later'),
-				'MS_UNAVAILABLE'      => KText::_('The Member State service is unavailable, try again later or with another Member State'),
-				'TIMEOUT'             => KText::_('The Member State service could not be reached in time, try again later or with another Member State'),
-				'SERVER_BUSY'         => KText::_('The service cannot process your request. Try again later.'),
-			);
-
-			KLog::log('The VAT IN cannot be checked because of this error "'.$ret.'". "'.$faults[$ret].'". VAT IN was "'.$vatIn.'", Country code was "'.$country->country_2_code.'".','warning');
-			ini_set("default_socket_timeout", $originalSocketTimeout);
-			return true;
-
-		}
-
-		// Reset the socket timeout to the regular value
-		ini_set("default_socket_timeout", $originalSocketTimeout);
-
-		return $response->valid;
+		return true;
 	}
 
 

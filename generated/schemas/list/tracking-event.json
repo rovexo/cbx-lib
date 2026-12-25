@@ -1,0 +1,137 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/tracking-event.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a tracking-event list (GET /v1/tracking-event) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "buyer_role": {
+            "default": "",
+            "description": "Buyer role — `guest`, `direct` or `sales_partner`.",
+            "enum": [
+                "direct",
+                "guest",
+                "sales_partner",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "created_at": {
+            "description": "Created at — When it happened (UTC).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "document_id": {
+            "description": "Document id — The order or quote the event belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "event_name": {
+            "default": "",
+            "description": "Event name — GA4's name of the event, or a store's own.",
+            "enum": [
+                "",
+                "add_payment_info",
+                "add_shipping_info",
+                "add_to_cart",
+                "begin_checkout",
+                "configure_complete",
+                "configure_page",
+                "configure_start",
+                "generate_lead",
+                "login",
+                "purchase",
+                "quote_accepted",
+                "quote_request_start",
+                "refund",
+                "remove_from_cart",
+                "save_cart",
+                "select_item",
+                "sign_up",
+                "view_cart",
+                "view_item",
+                "view_item_list"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(40) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "product_id": {
+            "description": "Product id — The product of the event's first item.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "sales_channel": {
+            "default": "",
+            "description": "Sales channel — `direct` or `sales_partner`: whose sale it is.",
+            "enum": [
+                "direct",
+                "sales_partner",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "value": {
+            "description": "Value — Net, without tax and shipping.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(20,4) NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        }
+    },
+    "required": [
+        "buyer_role",
+        "created_at",
+        "document_id",
+        "event_name",
+        "id",
+        "product_id",
+        "sales_channel",
+        "value"
+    ],
+    "title": "tracking-event list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "tracking-event",
+        "primaryKey": "id"
+    }
+}

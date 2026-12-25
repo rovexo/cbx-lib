@@ -17,6 +17,15 @@ defined('CB_VALID_ENTRY') or die();
  */
 class KenedoPropertyProvidersetting extends KenedoProperty {
 
+	/**
+	 * The type's template places `helpText` itself.
+	 * @return bool
+	 */
+	protected function rendersHelpTextItself() {
+		return true;
+	}
+
+
 	public function getStorageKind() {
 		return 'layout';
 	}
@@ -51,8 +60,8 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 	/**
 	 * The registries a settings row can belong to: who declares the fields, which record column
 	 * holds the blob, how the inputs are prefixed. One entry per kind of settings-bearing record -
-	 * a payment method's provider, a part source's adapter, a materials row's custom kind - so a
-	 * fourth is a line here, not a fourth switch in every method.
+	 * a payment method's provider, a part source's adapter, a materials row's custom kind, a product's
+	 * configuration code generator or visualization renderer, the geolocation service of the settings - so another is a line here, not a fifth switch in every method.
 	 *
 	 * @return array[] registry => {blobProperty, inputPrefix, keyProperty, hasKey, getFields, getTitle, getProblem, getReady}
 	 */
@@ -88,6 +97,41 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 				'getProblem'   => function ($key, $settings) { return ConfigboxBomRowKindRegistry::getKind($key)->getConfigurationProblem($settings); },
 				'getReady'     => function ($key, $settings, $recordId) { return KText::sprintf('%s is set up.', ConfigboxBomRowKindRegistry::getKind($key)->getLabel()); },
 			),
+			'codegenerators' => array(
+				'blobProperty' => 'configuration_code_settings',
+				'inputPrefix'  => 'csetting_',
+				'keyProperty'  => 'configuration_code_generator',
+				'hasKey'       => function ($key) { return ConfigboxConfigurationCodeGeneratorRegistry::hasGenerator($key); },
+				'getFields'    => function ($key) { return ConfigboxConfigurationCodeGeneratorRegistry::getGenerator($key)->getConfigFields(); },
+				'getTitle'     => function ($key) { return ConfigboxConfigurationCodeGeneratorRegistry::getGenerator($key)->getLabel(); },
+				// The product form has no status row: the example says what is missing
+				'getProblem'   => function ($key, $settings) { return ''; },
+				'getReady'     => function ($key, $settings, $recordId) { return ''; },
+			),
+			// A product's own renderer, and the store's in the Settings: both records have the same two columns
+			'visualization' => array(
+				'blobProperty' => 'visualization_settings',
+				'inputPrefix'  => 'vsetting_',
+				'keyProperty'  => 'visualization_renderer',
+				'hasKey'       => function ($key) { return ConfigboxVisualizationRendererRegistry::hasRenderer($key); },
+				'getFields'    => function ($key) { return ConfigboxVisualizationRendererRegistry::getRenderer($key)->getConfigFields(); },
+				'getTitle'     => function ($key) { return ConfigboxVisualizationRendererRegistry::getRenderer($key)->getLabel(); },
+				// No status row: the row "Try it" says what is missing (property type visualizationtest)
+				'getProblem'   => function ($key, $settings) { return ''; },
+				'getReady'     => function ($key, $settings, $recordId) { return ''; },
+			),
+			'geolocation' => array(
+				'blobProperty' => 'geolocation_settings',
+				'inputPrefix'  => 'gsetting_',
+				'keyProperty'  => 'geolocation_type',
+				'getOwnBlob'   => function ($key, $blob) { return ConfigboxGeolocation::getOwnBlob($key, $blob); },
+				'hasKey'       => function ($key) { return ConfigboxGeolocationProviderRegistry::hasProvider($key); },
+				'getFields'    => function ($key) { return ConfigboxGeolocationProviderRegistry::getProvider($key)->getConfigFields(); },
+				'getTitle'     => function ($key) { return ConfigboxGeolocationProviderRegistry::getProvider($key)->getLabel(); },
+				// No status row: the row "Try it" says what is missing (property type geolocationtest)
+				'getProblem'   => function ($key, $settings) { return ''; },
+				'getReady'     => function ($key, $settings, $recordId) { return ''; },
+			),
 		);
 	}
 
@@ -105,6 +149,19 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 	 */
 	public function getBlobProperty() {
 		return self::getRegistryDefinition($this->getRegistry())['blobProperty'];
+	}
+
+	/**
+	 * The settings of this row's provider as the record holds them. A record with one provider holds just those; where it
+	 * keeps several providers' (registry entry `getOwnBlob`), this row's own are taken out.
+	 *
+	 * @param object $data A record or form data
+	 * @return string
+	 */
+	protected function getBlobFrom($data) {
+		$blob = isset($data->{$this->getBlobProperty()}) ? (string) $data->{$this->getBlobProperty()} : '';
+		$registry = self::getRegistryDefinition($this->getRegistry());
+		return isset($registry['getOwnBlob']) ? call_user_func($registry['getOwnBlob'], (string) $this->getPropertyDefinition('providerKey'), $blob) : $blob;
 	}
 
 	/**
@@ -137,7 +194,7 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 	public function getConfigurationProblem() {
 
 		$key = (string) $this->getPropertyDefinition('providerKey');
-		$blob = isset($this->data->{$this->getBlobProperty()}) ? (string) $this->data->{$this->getBlobProperty()} : '';
+		$blob = $this->getBlobFrom($this->data);
 		$settings = ConfigboxProviderSettings::readBlob($blob);
 
 		$registry = self::getRegistryDefinition($this->getRegistry());
@@ -206,7 +263,7 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 			}
 
 			if ($settings === null) {
-				$blob = isset($data->{$this->getBlobProperty()}) ? (string) $data->{$this->getBlobProperty()} : '';
+				$blob = $this->getBlobFrom($data);
 				$defaults = array();
 				try {
 					$fields = $this->getConfigFields();
@@ -242,7 +299,7 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 	 * @return string|null
 	 */
 	public function getSecretFormState() {
-		$blob = isset($this->data->{$this->getBlobProperty()}) ? (string) $this->data->{$this->getBlobProperty()} : '';
+		$blob = $this->getBlobFrom($this->data);
 		$pairs = ConfigboxProviderSettings::parseBlob($blob);
 		$name = (string) $this->getPropertyDefinition('settingName');
 		$stored = isset($pairs[$name]) ? (string) $pairs[$name] : '';
@@ -255,7 +312,7 @@ class KenedoPropertyProvidersetting extends KenedoProperty {
 	 */
 	protected function getFormValueFrom($data) {
 
-		$blob = isset($data->{$this->getBlobProperty()}) ? (string) $data->{$this->getBlobProperty()} : '';
+		$blob = $this->getBlobFrom($data);
 
 		try {
 			$settings = ConfigboxProviderSettings::readBlobForFormFromFields($blob, $this->getConfigFields());

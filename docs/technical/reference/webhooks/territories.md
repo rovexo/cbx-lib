@@ -2,38 +2,64 @@
 
 # Webhook events: Territories
 
-Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there.
+Part of the [webhook reference](README.md) - the envelope, headers, signature and retries are described there, and [the overview](README.md#the-events) lists every event.
+
+| Event | What it means |
+|---|---|
+| [`territory.assigned`](#territory-assigned) | A sales partner got a territory |
+| [`territory.unassigned`](#territory-unassigned) | A territory was taken from a sales partner |
 
 <a id="territory-assigned"></a>
 
 ## `territory.assigned`
 
-**A sales partner got a territory.** A country, or a region of it.
+A sales partner got a territory: a country, or a region of it.
+
+**When it fires**
+
+- The back office: the territory map of a sales partner.
+- The REST API: `POST /cbx-api/v1/commerce/territories`; the back-office MCP `cbx_change_commerce_record`.
+
+**When it does not fire**
+
+- A territory the partner holds already.
+- The *Sales territories* field of the company form (and the company's `territories` in the entity API) - that sends `company.updated` with `changes.territoryIds`.
+- The back-office list of sales partner territories, and the entity API `sales-partner-territory`.
+
+**What it is good for.** Route leads from that region to the partner in the CRM; update a dealer locator elsewhere.
 
 | | |
 |---|---|
-| Carries | [`territory`](payload-territory.md) - as `GET /v1/commerce/territories/{id}` returns it |
+| Record (`resource`) | [`territory`](payload-territory.md) - as `GET /cbx-api/v1/commerce/territories/{id}` returns it |
+| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | none |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) and Sales partner portal (`portal`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-territory.md) has it whole):
+**Related events**
+
+- [`company.updated`](companies-and-their-people.md#company-updated) - Territories changed on the company form come as `changes.territoryIds` there.
+
+**Example body** (`resource` cut to its plain fields; the [payload page](payload-territory.md) shows it whole):
 
 ```json
 {
     "event": "territory.assigned",
-    "id": "territory.assigned:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "territory.assigned:64:assigned",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "territory",
-    "resourceId": 42,
+    "resourceId": 64,
     "resource": {
-        "id": 42,
-        "salesPartnerId": 42,
-        "countryCode": "countryCode",
-        "regionCode": "regionCode",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "id": 64,
+        "salesPartnerId": 33,
+        "countryCode": "AT",
+        "regionCode": "AT-3",
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
     }
 }
 ```
@@ -42,32 +68,59 @@ Example body (illustrative - built from the schema; ids and values differ; `reso
 
 ## `territory.unassigned`
 
-**A territory was taken from a sales partner.** The territory as it was.
+A territory was taken from a sales partner. `resource` is `null`; `context.before` is the territory as it was.
+
+**When it fires**
+
+- The REST API: `DELETE /cbx-api/v1/commerce/territories/{id}`; the back-office MCP.
+
+**When it does not fire**
+
+- Removing it in the back office - on the company form (that sends `company.updated` with `changes.territoryIds`) or in the list of sales partner territories.
+
+**What it is good for.** Route that region's leads elsewhere.
 
 | | |
 |---|---|
-| Carries | [`territory`](payload-territory.md) - as `GET /v1/commerce/territories/{id}` returns it |
+| Record (`resource`) | [`territory`](payload-territory.md) - `resource` is `null`, the record is gone; `context.before` holds it as it was |
+| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| `changes` | none |
+| `context` | `before` |
 | Customers may subscribe | no - store webhooks only |
 | Formats | `cbx` |
+| Licence | AI agents, procurement and API (`ai`) and Sales partner portal (`portal`) |
 
-Example body (illustrative - built from the schema; ids and values differ; `resource` is cut to its plain fields here, the [payload page](payload-territory.md) has it whole):
+**`context`** - What the event knows besides the record.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `before` | object | The territory as `GET /cbx-api/v1/commerce/territories/{id}` returned it before. |
+
+**Related events**
+
+- [`company.updated`](companies-and-their-people.md#company-updated) - What the back office sends instead.
+
+**Example body**:
 
 ```json
 {
     "event": "territory.unassigned",
-    "id": "territory.unassigned:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "territory.unassigned:64:unassigned",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "territory",
-    "resourceId": 42,
-    "resource": {
-        "id": 42,
-        "salesPartnerId": 42,
-        "countryCode": "countryCode",
-        "regionCode": "regionCode",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+    "resourceId": 64,
+    "resource": null,
+    "context": {
+        "before": {
+            "id": 64,
+            "salesPartnerId": 33,
+            "countryCode": "AT",
+            "regionCode": "AT-3",
+            "createdAt": "2026-11-24T09:15:02Z",
+            "updatedAt": "2026-11-24T09:15:02Z"
+        }
     }
 }
 ```

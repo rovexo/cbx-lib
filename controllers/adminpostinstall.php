@@ -31,12 +31,12 @@ class ConfigboxControllerAdminpostinstall extends KenedoController {
 		return NULL;
 	}
 
+	/**
+	 * The first-run wizard is the setup assistant's phase "Your store" now (licence, business, languages, currencies
+	 * and prices): its page goes there. Its store tasks stay for scripts that still post to them.
+	 */
 	function display() {
-
-		$wrapperView = KenedoView::getView('ConfigboxViewBlank');
-		$wrapperView->output = $this->getDefaultView()->getHtml();
-		$wrapperView->display();
-
+		KenedoPlatform::p()->redirect(KLink::getRoute('index.php?option=com_configbox&controller=adminsetupassistant', false));
 	}
 
 	function storeLicenseKey() {
@@ -187,13 +187,19 @@ class ConfigboxControllerAdminpostinstall extends KenedoController {
 			// Store the requested default tax rate to all tax classes
 			$taxClassModel = KenedoModel::getModel('ConfigboxModelTaxClasses');
 			$taxClasses = $taxClassModel->getRecords();
-			if (count($taxClasses)) {
-				foreach ($taxClasses as $taxClass) {
-					$taxClass->default_tax_rate = number_format($taxRate, 3, '.', '');
+			// Plain numbers: the rate and the records from the database. Read in the admin's notation, a German admin's
+			// 19.000 became nineteen thousand ("Out of range value for column 'default_tax_rate'").
+			$plainBefore = KenedoPropertyNumber::$readPlainNumbers;
+			KenedoPropertyNumber::$readPlainNumbers = true;
+			try {
+				foreach ((array) $taxClasses as $taxClass) {
+					$taxClass->default_tax_rate = round((float) $taxRate, 3);
 					$taxClassModel->prepareForStorage($taxClass);
 					$taxClassModel->store($taxClass);
-
 				}
+			}
+			finally {
+				KenedoPropertyNumber::$readPlainNumbers = $plainBefore;
 			}
 
 			// Store the requested country ID (and make sure state ID makes sense)
@@ -230,14 +236,14 @@ class ConfigboxControllerAdminpostinstall extends KenedoController {
 		}
 		catch (KenedoValidationException $e) {
 			// A refused value in the wizard is the operator's to correct, so they get the reason rather
-			// than being told to contact Rovexo about a system error.
+			// than being told to contact CBCRV LLC about a system error.
 			$db->rollbackTransaction();
 			$this->sendStepFailure($e->getMessages());
 			return;
 		}
 		catch (Exception $e) {
 			$db->rollbackTransaction();
-			$msg = KText::_('A system error occured during storing tax data. Please contact Rovexo to resolve this issue.');
+			$msg = KText::_('A system error occured during storing tax data. Please contact CBCRV LLC to resolve this issue.');
 			$this->sendStepFailure(array($msg));
 			return;
 		}
@@ -316,7 +322,7 @@ class ConfigboxControllerAdminpostinstall extends KenedoController {
 		catch (Exception $e) {
 			KLog::logException($e);
 			$db->rollbackTransaction();
-			$msg = KText::_('A system error occurred during storing language data. Please contact Rovexo to resolve this issue.');
+			$msg = KText::_('A system error occurred during storing language data. Please contact CBCRV LLC to resolve this issue.');
 			$this->sendStepFailure(array($msg));
 			return;
 		}
@@ -440,7 +446,7 @@ class ConfigboxControllerAdminpostinstall extends KenedoController {
 		}
 		catch (Exception $e) {
 			$db->rollbackTransaction();
-			$msg = KText::_('A system error occured during storing currency data. Please contact Rovexo to resolve this issue.');
+			$msg = KText::_('A system error occured during storing currency data. Please contact CBCRV LLC to resolve this issue.');
 			$this->sendStepFailure(array($msg));
 			return;
 		}

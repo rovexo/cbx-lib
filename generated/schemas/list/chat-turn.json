@@ -1,0 +1,84 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/chat-turn.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a chat-turn list (GET /v1/chat-turn) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "conversation_id": {
+            "description": "Conversation — The conversation this exchange belongs to.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "chat-conversation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/chat-conversation.json"
+            }
+        },
+        "created_at": {
+            "description": "Time — When this record was first written. Set once, on insert, and maintained automatically - never send it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "datetime NULL",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "ordering": {
+            "default": "0",
+            "description": "Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.",
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "surface": {
+            "description": "Surface — Where the customer was: the configurator, or the cart.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(16) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "visitor_message": {
+            "description": "Customer message — What the customer wrote.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "conversation_id",
+        "created_at",
+        "id",
+        "ordering",
+        "surface",
+        "visitor_message"
+    ],
+    "title": "chat-turn list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "chat-turn",
+        "primaryKey": "id"
+    }
+}

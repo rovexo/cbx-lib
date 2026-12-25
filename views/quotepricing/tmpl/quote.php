@@ -226,7 +226,7 @@ $statuses = ConfigboxCommerceEnums::quoteStatus();
 				<?php } ?>
 				<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_NET');?></dt><dd class="cb-quote-pricing-total-net"><?php echo hsc(cbdocprice($totals['net'], $currency));?></dd>
 				<?php foreach ((array) $totals['taxes'] as $tax) { ?>
-					<dt><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate']));?></dt><dd class="cb-quote-pricing-tax-rate"><?php echo hsc(cbdocprice($tax['amount'], $currency));?></dd>
+					<dt><?php echo hsc(Commerce2QuoteService::taxAtRateLabel($tax['rate'], isset($tax['name']) ? $tax['name'] : ''));?></dt><dd class="cb-quote-pricing-tax-rate"><?php echo hsc(cbdocprice($tax['amount'], $currency));?></dd>
 				<?php } ?>
 				<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></dt><dd class="cb-quote-pricing-total-gross"><?php echo hsc(cbdocprice($totals['gross'], $currency));?></dd>
 				<?php if ($quote->list_total_net !== null && round((float) $quote->list_total_net, 2) != round((float) $totals['net'] + (float) $totals['discount'], 2)) { ?>

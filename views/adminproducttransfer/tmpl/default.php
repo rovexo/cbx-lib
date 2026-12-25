@@ -124,6 +124,14 @@ $hasActiveFilter = ((string) $this->filters['search'] !== '' || !in_array((strin
 
 				</div>
 
+				<?php if ($this->canKeepHidden) { ?>
+					<label class="cb-pt-mode cb-pt-hidden-choice mt-3">
+						<input type="checkbox" class="cb-pt-is-hidden" value="1" />
+						<span class="cb-pt-mode-title"><?php echo hsc(KText::_('PT_KEEP_HIDDEN', 'Keep them hidden until I release them in the builder'));?></span>
+						<span class="cb-pt-mode-help"><?php echo hsc(KText::_('PT_KEEP_HIDDEN_HINT', 'Visitors see nothing of it yet. A product that is public here stays as it is, and the package becomes its working copy.'));?></span>
+					</label>
+				<?php } ?>
+
 				<div class="mt-3">
 					<button type="button" class="btn btn-primary trigger-pt-check" disabled>
 						<?php echo KText::_('Check package');?>
@@ -166,7 +174,7 @@ $hasActiveFilter = ((string) $this->filters['search'] !== '' || !in_array((strin
 				</div>
 
 				<div class="cb-pt-progress-text" data-text-export-done="<?php echo hsc(KText::_('PT_EXPORT_DONE_DOWNLOADING'));?>"></div>
-				<ol class="cb-pt-steps list-unstyled small text-muted mt-2 mb-0"></ol>
+				<ol data-text-open-builder="<?php echo hsc(KText::_('BUILDER_OPEN'));?>" class="cb-pt-steps list-unstyled small text-muted mt-2 mb-0"></ol>
 
 			</div>
 

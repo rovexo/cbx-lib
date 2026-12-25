@@ -45,7 +45,7 @@ two may use different providers:
 
 ## Permissions
 
-Three switches decide how far the assistant may go. All three are on by default, and each one only
+Four switches decide how far the assistant may go. All four are on by default, and each one only
 ever lets the assistant do something the visitor could already do themselves on the page.
 
 - **Assistant may add the configuration to the cart** — with this off, it advises and selects,
@@ -55,8 +55,13 @@ ever lets the assistant do something the visitor could already do themselves on 
 - **Assistant may change the cart** — lets it change a line item's quantity, remove it, copy it, or
   reopen it for editing when the visitor asks — the same things the buttons on the cart page do. It
   always asks before removing anything, and it can never touch a cart that has become an order.
+- **Assistant may help in the checkout** — shows it in the checkout and on the quote request. It fills in the choice
+  "I'm buying as", the contact details, the addresses and the payment method from what the visitor writes, and says what is still missing. It sends
+  a quote request after the visitor said yes. **Accepting the terms and placing the order always stay with the visitor.**
+  What visitors write there goes to your AI provider like any other message, but is not kept in the journal. Saved
+  addresses go there by name and city only. Mention it in your privacy policy, or switch it off.
 
-The last one is its own switch on purpose: agreeing that the assistant may complete a purchase is
+**May change the cart** is its own switch on purpose: agreeing that the assistant may complete a purchase is
 not the same as agreeing that it may empty the basket. Reopening and copying a line also need
 **may navigate the configurator**, because both hand the visitor back to the configurator to finish
 the job — with that off, the assistant tells them to use the cart's own buttons instead.

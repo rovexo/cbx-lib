@@ -56,7 +56,7 @@ billing address and VAT ID, and the customer is put in it.
 3. In the section **Employees**, press **Add a user account** and pick the shop accounts of the
    people who sign in for the company.
 
-![A direct customer's company record](./img/company-record-direct.jpeg)
+![A direct customer's company record](./img/company-record-direct.webp)
 
 The first person of a company is its administrator; whoever is added after that is a buyer until
 an administrator of the company says otherwise.
@@ -87,22 +87,21 @@ request is approved the customer orders as a private customer, exactly as before
    **Account requests** card on the **Dashboard**, and the number next to **Commerce › Account
    requests** in the menu.
 3. Open **Commerce › Account requests**. Sales partner requests and company account requests wait
-   in the same list; each card says which it is - **Sales partner** or **Direct customer** - and
-   the buttons above the list show one kind only.
+   in the same list, one line each; the line says which it is - **Sales partner** or **Direct customer** - and
+   the tabs above the list show one kind only. Click a line to open it.
 
-   ![A company account request on the Account requests screen](./img/account-requests-types.jpeg)
+   ![A company account request on the Account requests screen](./img/account-requests-types.webp)
 
-4. Decide:
-   - **Create company and approve**: the company is added with the name, address and VAT ID from
-     the request. Choose the **Customer group** its people get, or leave it at **None - everybody
-     keeps the group of their own account**. The person administers the company from then on.
-   - **Approve** for a company account you have already: pick it and press **Approve**. The person
-     joins it as a buyer. When the name sounds like one of your companies, the card names it -
-     **Choose it** selects it for you.
-   - **Decline**.
+4. Say which company it is for, and decide:
+   - **A new company**, then **Create the company and approve**: the whole company form opens, filled in with the name,
+     address and VAT ID from the request. Choose the **Customer Group** its people get, add what is missing, and
+     confirm. The person administers the company from then on.
+   - A company account you have already: when the name sounds like one of your companies, it is offered first. Otherwise
+     choose **One of your companies** and type its name. Press **Approve**. The person joins it as a buyer.
+   - **Decline**: you can tell them why, then press **Decline the request**.
 
-   A note is optional. It is part of the e-mail the person gets and is shown to them in the
-   customer area. Somebody you declined can send the request again.
+   **Add a message** sends a few words along with an approval. They are part of the e-mail the person gets and are shown
+   to them in the customer area. Somebody you declined can send the request again.
 
 A regional sales manager with a view of their own does not see company account requests: they
 belong to no sales partner.
@@ -249,7 +248,7 @@ Above the tabs stand the area's title, the company and **Configure a product**. 
 list of tabs. A person's role is on the **Company** tab. The address forms in the area offer the shop's own lists of countries,
 states, counties and cities, the same as the checkout.
 
-![The customer area of a company's administrator](./img/customer-area-overview.jpeg)
+![The customer area of a company's administrator](./img/customer-area-overview.webp)
 
 ## What happens next
 

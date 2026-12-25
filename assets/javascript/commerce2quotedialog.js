@@ -12,7 +12,9 @@
  * carries what applies in its `detail`: mayOrder, mayQuote, needsLogin and blockedMessage for buttons the host draws
  * itself, quote, cart and message for ConfigBox's own.
  *
- * The dialog itself is rendered by the server on request (views/commerce2partner/tmpl/quotedialog.php).
+ * The dialog itself is rendered by the server on request (views/commerce2partner/tmpl/quotedialog.php). A new quote of
+ * the buyer's own asks "I'm buying as" there (configbox/buyertype, the checkout's block); a partner quoting for a
+ * customer is not asked.
  *
  * A visitor who is not signed in gets the button too: the dialog asks for their details (configbox/guestdetails), and
  * sending it makes their account. Signing in in the dialog opens it again as theirs. Where the store wants the sign-in first
@@ -25,7 +27,7 @@
  *
  * @module configbox/commerce2quotedialog
  */
-define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'configbox/loginModal', 'configbox/dialogHost', 'configbox/tomselect', 'configbox/dialog', 'configbox/guestdetails', 'configbox/fielderrors', 'configbox/phonefield'], function(cbj, bootstrap, server, configurator, loginModal, dialogHost, tomselect, storeDialog, guestDetails, fieldErrors, phonefield) {
+define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'configbox/loginModal', 'configbox/dialogHost', 'configbox/tomselect', 'configbox/dialog', 'configbox/guestdetails', 'configbox/fielderrors', 'configbox/phonefield', 'configbox/buyertype'], function(cbj, bootstrap, server, configurator, loginModal, dialogHost, tomselect, storeDialog, guestDetails, fieldErrors, phonefield, buyerType) {
 
 	"use strict";
 
@@ -266,10 +268,14 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 			guestDetails.init(element, form, (answer) => module.onSignedInInDialog(element, answer));
 			phonefield.init(element);
 			guestDetails.restore(form);
+			// "I'm buying as" for a new quote of the buyer's own (configbox/buyertype)
+			buyerType.initBlocks(element);
 
 			module.onChoiceChange.call(element);
 
 			new bootstrap.Modal(element).show();
+			// For whoever follows the way to a quote (configbox/tracking)
+			element.dispatchEvent(new CustomEvent('cbQuoteDialogOpened', { bubbles: true }));
 
 		},
 
@@ -396,6 +402,16 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 				cb_form_token: form.find('input[name=cb_form_token]').val() ?? ''
 			};
 
+			// A new quote of the buyer's own: "I'm buying as" is answered first, and goes along
+			const newFields = this.querySelector('.commerce2-quote-dialog-new-fields');
+			if (data.quote_id === '0' && newFields?.querySelector('[data-cb-buyer-type]')) {
+				if (!buyerType.validate(newFields)) {
+					fieldErrors.focusFirstInvalid(newFields);
+					return;
+				}
+				Object.assign(data, buyerType.getParams(newFields));
+			}
+
 			if (guestDetails.getBlock(this)) {
 				if (!guestDetails.checkFields(this)) {
 					fieldErrors.focusFirstInvalid(this);
@@ -430,8 +446,20 @@ define(['cbj', 'bootstrap', 'configbox/server', 'configbox/configurator', 'confi
 			}
 
 			if (response.success === true) {
-				// The button stays busy: the page is on its way to the quote.
-				window.location.href = response.redirectUrl;
+				// The button stays busy: the page is on its way to the quote. The dialog fades out first, as
+				// every dialog does, so its backdrop does not vanish in the frame the page changes. Bootstrap
+				// skips the transition under reduced motion; the timer is only a net should hidden never come.
+				const element = dialog.get(0);
+				let left = false;
+				const leave = () => {
+					if (!left) {
+						left = true;
+						window.location.href = response.redirectUrl;
+					}
+				};
+				element.addEventListener('hidden.bs.modal', leave, { once: true });
+				window.setTimeout(leave, 800);
+				bootstrap.Modal.getOrCreateInstance(element).hide();
 				return;
 			}
 

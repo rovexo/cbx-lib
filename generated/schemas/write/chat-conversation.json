@@ -44,6 +44,12 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "in_cart_at": {
+            "description": "In the cart since — When the configuration the conversation is about entered the cart, whoever pressed the button (UTC). `added_to_cart` says that the assistant did it.",
+            "type": "string",
+            "x-configbox-logical-type": "datetime",
+            "x-configbox-property-type": "datetime"
+        },
         "lessons_learned": {
             "description": "Analysis — Review written by the analysis pass over this conversation.",
             "type": "string",

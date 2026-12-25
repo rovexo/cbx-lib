@@ -203,6 +203,5 @@ $sortFieldId = 'cb-plist-sort-'.(int) $this->listId;
 	<?php // What the page's script announces after it swapped the results in ?>
 	<p class="visually-hidden" role="status" data-cb-plist-status></p>
 
-	<?php if ($this->useGaEnhancedTracking)  $this->renderView('metadata'); ?>
 
 </div>

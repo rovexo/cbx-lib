@@ -34,7 +34,7 @@ switch has three positions:
 | Mode | Storefront |
 |---|---|
 | **Off** (the default) | The classic cart and checkout only. None of the Commerce screens exist; their addresses show the *not available* page. |
-| **Evaluation** | Everything Commerce adds, next to the classic cart buttons. The store can untick the classic buttons on the switch screen to try the new way out of the cart on its own. |
+| **Evaluation** | Everything Commerce adds; the cart offers Commerce's **Checkout** and **Request a quote** in place of the classic buttons, as in live. |
 | **Live** | The cart's classic buttons (Checkout, Request a quote, Save cart) give way to Commerce's own **Checkout** and **Request a quote**, with **Save cart for later** and **Sign in** under them. |
 
 Commerce never replaces the classic configurator, product list or product page. It adds screens
@@ -143,8 +143,7 @@ name its customers) nobody named.
 | Variant | When | Buttons in the cart's summary |
 |---|---|---|
 | `cart-exits-classic` | Commerce off | **Checkout**, **Request a quote** and **Save cart for later**, each only where the customer group allows it (**Enable checkout**, **Enable Quotation Request**, **Enable Save Order**). The first one shown is the main button. |
-| `cart-exits-eval` | Commerce in evaluation, classic buttons kept | The classic buttons as above, plus **New checkout (preview)** and **New quote request (preview)**. |
-| `cart-exits-commerce` | Commerce live, or in evaluation without classic buttons | **Checkout** (straight to the checkout) and **Request a quote** (to the quote request), each only where the customer may; **Save cart for later** where the group allows it; **Sign in** for visitors. Somebody who acts for customers says who it is for first. |
+| `cart-exits-commerce` | Commerce on (evaluation or live) | **Checkout** (straight to the checkout) and **Request a quote** (to the quote request), each only where the customer may; **Save cart for later** where the group allows it; **Sign in** for visitors. Somebody who acts for customers says who it is for first. |
 | `cart-exits-on-request` | Prices on request | Classic Checkout and Request a quote are not offered. Commerce offers **Request a quote** only. Save cart stays if the group allows it. |
 | `cart-exits-punchout` | A purchasing-system visit | Only **Transfer cart to purchasing system**, with a note on where the visitor came from. No checkout, no Commerce exit, no "Add another product". |
 
@@ -164,7 +163,7 @@ it.
 |---|---|---|
 | Product list | `productlist` | [Product list](../customization/storefront/product-list.md) |
 | Product page, reviews | `product`, `productmedia`, `productdetailpanes`, `reviews`, `reviewform` | [Product page and reviews](../customization/storefront/product-page.md) |
-| Configurator | `configuratorpage`, `question` and the `question_*` types, `blockpricing`, `blocknavigation`, `blockvisualization`, `finishbuttons`, `chatadvisor` | [Configurator](../customization/storefront/configurator.md) |
+| Configurator | `configuratorpage`, `question` and the `question_*` types, `blockpricing`, `blocknavigation`, `blockvisualization`, `generatedvisualization`, `finishbuttons`, `chatadvisor` | [Configurator](../customization/storefront/configurator.md) |
 | Cart, PunchOut | `cart` | [Cart](../customization/storefront/cart.md) |
 | Classic checkout | `checkout`, `checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `checkoutpspbridge`, `customerform`, `record`, `paymentresult` | [Classic checkout](../customization/storefront/classic-checkout.md) |
 | Sign-in, classic account, classic quotes | `user`, `userorder`, `position`, `rfq`, `rfqthankyou`, `saveorder`, `terms`, `refundpolicy`, `loginrequired` | [Sign-in, classic account and classic quotes](../customization/storefront/classic-quotes-and-account.md) |

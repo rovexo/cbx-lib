@@ -21,7 +21,7 @@
  *
  * The projection constants are those of build/build-map-outlines.py - change one, change both.
  */
-define(['configbox/tomselect', 'configbox/fielderrors', 'configbox/dialogHost', 'bootstrap'], function(tomselect, fieldErrors, dialogHost, bootstrap) {
+define(['configbox/tomselect', 'configbox/fielderrors', 'configbox/dialogHost', 'bootstrap', 'configbox/consent'], function(tomselect, fieldErrors, dialogHost, bootstrap, consent) {
 
 	"use strict";
 
@@ -956,6 +956,36 @@ define(['configbox/tomselect', 'configbox/fielderrors', 'configbox/dialogHost', 
 			}
 		}
 
+		/**
+		 * The note on the map when a grant the visitor kept for the site ("Always load maps on this site") let Google
+		 * load: it says so and offers "Ask me again" (data-cbx-consent-forget, handled by configbox/consent). After
+		 * that click the note says that maps wait again from the next page.
+		 *
+		 * @param {HTMLElement} element The map area
+		 */
+		showKeptConsent(element) {
+			const note = element.querySelector('.cb-locator-map-consent-kept');
+			if (!note || this.config.map.provider !== 'google' || !consent.isRequired() || !consent.isKept('external_media')) {
+				return;
+			}
+			note.hidden = false;
+			if (note.dataset.cbBound === '1') {
+				return;
+			}
+			note.dataset.cbBound = '1';
+			document.addEventListener('cbx:consent-changed', () => {
+				if (consent.isKept('external_media')) {
+					return;
+				}
+				const text = note.querySelector('.cb-locator-map-consent-kept-text');
+				const forget = note.querySelector('.cb-locator-map-consent-forget');
+				const forgotten = note.querySelector('.cb-locator-map-consent-forgotten');
+				if (text) text.hidden = true;
+				if (forget) forget.hidden = true;
+				if (forgotten) forgotten.hidden = false;
+			});
+		}
+
 		async startMap() {
 
 			const element = this.root.querySelector('.cb-locator-map');
@@ -965,6 +995,26 @@ define(['configbox/tomselect', 'configbox/fielderrors', 'configbox/dialogHost', 
 				getPartner: (id) => this.byId[id],
 			};
 			const mapConfig = Object.assign({}, this.config.map, { texts: this.texts });
+
+			// GOOGLE WAITS FOR CONSENT. Where the store asks for cookie consent, Google is not contacted before the
+			// visitor agreed to content from other sites (external_media): the stand-in (template part map_consent)
+			// shows instead, its button grants the category (data-cbx-consent-grant), and so may the store's cookie
+			// banner (configbox/consent). The search and the list work meanwhile - they never needed the map.
+			this.showKeptConsent(element);
+			if (this.config.map.provider === 'google' && !consent.isGranted('external_media')) {
+				const standIn = element.querySelector('.cb-locator-map-consent');
+				if (standIn) {
+					standIn.hidden = false;
+					element.classList.add('is-waiting-for-consent');
+					consent.granted('external_media').then(() => {
+						standIn.hidden = true;
+						element.classList.remove('is-waiting-for-consent');
+						this.showKeptConsent(element);
+						this.startMap();
+					});
+					return;
+				}
+			}
 
 			try {
 				if (this.config.map.provider === 'google') {

@@ -39,6 +39,24 @@ class ConfigboxControllerQuotes extends KenedoController {
 	}
 
 	/**
+	 * Request guards that differ from what the task names say (KenedoController::getRequestGuard()).
+	 *
+	 * @return string[]
+	 */
+	protected function getTaskGuards() {
+		return array('generateConfigurationCode' => KenedoController::GUARD_FORM);
+	}
+
+	/**
+	 * "Generate the code again" on a line without a configuration code (configbox/adminConfigurationCode).
+	 *
+	 * @see ConfigboxConfigurationCodes::answerGenerateTask()
+	 */
+	function generateConfigurationCode() {
+		ConfigboxConfigurationCodes::answerGenerateTask('quote', KRequest::getInt('id'), KRequest::getInt('line_id'))->send();
+	}
+
+	/**
 	 * Whether a posted answer on a quote may go ahead: a POST with this session's form token, and - for a
 	 * regional sales manager - a quote of one of their own sales partners (as the quote view narrows them).
 	 * Refuses with a message and the way back to the quote otherwise.
@@ -99,11 +117,11 @@ class ConfigboxControllerQuotes extends KenedoController {
 			}
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 		catch (Exception $e) {
 			KLog::log('Releasing quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_RELEASE_FAILED', 'The prices could not be released.').' '.$e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage(KText::_('COMMERCE2_QUOTE_RELEASE_FAILED', 'The prices could not be released.').' '.$e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
@@ -133,11 +151,11 @@ class ConfigboxControllerQuotes extends KenedoController {
 		}
 		catch (KenedoValidationException $e) {
 			$messages = array_values($e->getMessagesByField());
-			KenedoPlatform::p()->sendSystemMessage(($e->getMessage() !== '') ? $e->getMessage() : implode(' ', $messages));
+			KenedoPlatform::p()->sendSystemMessage(($e->getMessage() !== '') ? $e->getMessage() : implode(' ', $messages), 'error');
 		}
 		catch (Exception $e) {
 			KLog::log('Setting the line prices of quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('LINE_PRICES_FAILED', 'The prices could not be saved.').' '.$e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage(KText::_('LINE_PRICES_FAILED', 'The prices could not be saved.').' '.$e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
@@ -166,14 +184,14 @@ class ConfigboxControllerQuotes extends KenedoController {
 				: KText::_('QUOTE_DECLINED_DONE', 'The quote request is declined. The customer got your message by e-mail.'), 'notice');
 		}
 		catch (ConfigboxApprovalDecidedException $e) {
-			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_ALREADY_DECIDED', 'Somebody else answered this quote request first - nothing was changed.'));
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_ALREADY_DECIDED', 'Somebody else answered this quote request first - nothing was changed.'), 'error');
 		}
 		catch (KenedoValidationException $e) {
-			KenedoPlatform::p()->sendSystemMessage($e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage($e->getMessage(), 'error');
 		}
 		catch (Exception $e) {
 			KLog::log('Declining quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_DECLINE_FAILED', 'The quote request could not be answered.').' '.$e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_DECLINE_FAILED', 'The quote request could not be answered.').' '.$e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));
@@ -201,7 +219,7 @@ class ConfigboxControllerQuotes extends KenedoController {
 		}
 		catch (Exception $e) {
 			KLog::log('Saving the internal note of quote '.$quoteId.' failed: '.$e->getMessage(), 'error');
-			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_INTERNAL_NOTE_FAILED', 'The internal note could not be saved.').' '.$e->getMessage());
+			KenedoPlatform::p()->sendSystemMessage(KText::_('QUOTE_INTERNAL_NOTE_FAILED', 'The internal note could not be saved.').' '.$e->getMessage(), 'error');
 		}
 
 		$this->setRedirect(KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.(int) $quoteId, false));

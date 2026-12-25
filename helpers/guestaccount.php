@@ -171,6 +171,10 @@ class ConfigboxGuestAccount {
 
 		$email = (string) $details['guest_email'];
 		$lock = 'cbx-guest-'.md5(strtolower($email));
+
+		// The currency the guest chose in the switcher: signing in drops it (applyPreferredCurrency()), so it is kept
+		// here and becomes the new account's own - the order is in the currency the checkout showed.
+		$chosenCurrencyId = ConfigboxCurrencyHelper::customersMaySwitch() ? (int) KSession::get('currency_id', 0, 'com_configbox') : 0;
 		$db = KenedoPlatform::getDb();
 
 		// Two windows or two quick clicks: the second waits, and finds the account of the first
@@ -208,6 +212,10 @@ class ConfigboxGuestAccount {
 
 		ConfigboxUserHelper::resetUserCache();
 
+		if ($chosenCurrencyId && self::signsIn()) {
+			self::keepChosenCurrency($cbUserId, $chosenCurrencyId);
+		}
+
 		$isCommerce = ConfigboxCommerce2Settings::isEnabled();
 		$partyId = $isCommerce ? (int) ConfigboxCommerce2Party::getPartyIdForCbUser($cbUserId) : 0;
 
@@ -228,6 +236,30 @@ class ConfigboxGuestAccount {
 		KenedoObserver::triggerEvent('onConfigboxCommerceGuestAccountMade', array((int) $cbUserId, $partyId, (string) $purpose));
 
 		return $partyId;
+	}
+
+	/**
+	 * The guest's currency becomes the new account's preferred one, unless the account already has one - an
+	 * account's own choice wins, as on any sign-in. ConfigboxDocumentCurrency::savePreference() also shows it in the
+	 * storefront again.
+	 *
+	 * @param int $cbUserId
+	 * @param int $currencyId The switcher's choice before signing in
+	 * @return void
+	 */
+	protected static function keepChosenCurrency($cbUserId, $currencyId) {
+
+		if (ConfigboxDocumentCurrency::getPreferredForCbUser((int) $cbUserId)) {
+			return;
+		}
+
+		try {
+			ConfigboxDocumentCurrency::savePreference((int) $cbUserId, (int) $currencyId);
+		}
+		catch (KenedoValidationException $e) {
+			// A currency disabled meanwhile: the store's default, as before
+			KLog::log('Guest account '.(int) $cbUserId.': the chosen currency '.(int) $currencyId.' was not kept: '.$e->getMessage(), 'warning');
+		}
 	}
 
 	/**
@@ -586,11 +618,19 @@ class ConfigboxGuestAccount {
 	// ================================================================================================
 
 	/**
-	 * Keeps what a visitor typed while the server sends them back to the page with a message.
+	 * Keeps what a visitor typed while the server sends them back to a page with a message: the next checkout, cart exit
+	 * or quote request page puts it back once (takeEntries()). The checkout keeps it for a signed-in customer as well
+	 * ($forAccounts) - its page takes it from everybody; the cart exit's pages only from a visitor.
+	 *
+	 * The fields: a visitor's details, the new addresses (ship_*, bill_*), the saved addresses chosen
+	 * (shipping_address_id, billing_address_id), "same as shipping", the payment method, the reference, the note and
+	 * "I'm buying as".
+	 *
+	 * @param bool $forAccounts Keep it for a signed-in customer too
 	 */
-	public static function keepEntries() {
+	public static function keepEntries($forAccounts = false) {
 
-		if (KenedoPlatform::p()->isLoggedIn()) {
+		if (KenedoPlatform::p()->isLoggedIn() && !$forAccounts) {
 			return;
 		}
 
@@ -598,7 +638,7 @@ class ConfigboxGuestAccount {
 
 		foreach (array_keys($_POST) as $name) {
 			$value = KRequest::getVar($name, '');
-			if (is_scalar($value) && preg_match('/^(guest|ship|bill)_[a-z0-9_]+$|^(same_as_billing|payment_provider_id|customer_reference|buyer_note)$/', (string) $name) === 1) {
+			if (is_scalar($value) && preg_match('/^(guest|ship|bill)_[a-z0-9_]+$|^(same_as_billing|shipping_address_id|billing_address_id|payment_provider_id|customer_reference|buyer_note|buyer_type|buyer_company_name|buyer_vat_id)$/', (string) $name) === 1) {
 				$entries[$name] = mb_substr((string) $value, 0, 2000);
 			}
 		}

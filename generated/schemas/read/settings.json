@@ -63,10 +63,15 @@
             "default": "1",
             "description": "Loading method for requirejs — \"Immediately\" leads to earlier readiness of JS functionality. \"At onload\" safeguards against problems with anonymous define modules.",
             "enum": [
-                0,
-                1
+                "",
+                "0",
+                "1",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -137,7 +142,10 @@
         "agent_activity_retention_days": {
             "default": "90",
             "description": "Agent activity: days kept — How many days entries of the agent activity log are kept before the clean-up removes them. 0 keeps them for good. Default 90.",
-            "type": "integer",
+            "type": [
+                "integer",
+                "null"
+            ],
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "number"
@@ -145,7 +153,10 @@
         "agent_allow_anonymous": {
             "default": "1",
             "description": "Allow browsing without a customer account — Lets an assistant that is not signed in as anybody look at your catalog - products and their structure, priced exactly as your default customer group is allowed to see them (Customer Groups decides that, including whether prices are shown at all). It is READ-ONLY and always will be: everyone browsing anonymously shares one account, so configuring or using a cart would let them see each other's work. Turn this off to require a signed-in customer for everything.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -165,14 +176,20 @@
         "agent_connection_days": {
             "default": "30",
             "description": "Days a connection lasts — How long an assistant stays connected after the customer approves it. It renews quietly while in use, so this is really \"how long an unused connection survives before the customer has to approve it again\". The customer can always turn one off sooner from their account page. Must be at least 1; for one that effectively never lapses, use a large number such as 3650.",
-            "type": "integer",
+            "type": [
+                "integer",
+                "null"
+            ],
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "number"
         },
         "agent_consent_note": {
             "description": "Extra note on the consent screen — Shown to the customer on the screen where they approve an assistant, under the standard explanation of what it will be able to do. Leave empty for the standard text alone. This one is per language, because a customer reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 130,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -182,7 +199,10 @@
         "agent_enabled": {
             "default": "1",
             "description": "Let customers connect their own AI assistant — Opens this store to a customer's own AI assistant, which can then browse your catalog, configure products through your rules and fill that customer's cart. Turning it off closes the door for everyone: existing connections stop working on their next call, and no new one can be granted. It does not affect the assistant on your own configurator pages, nor an AI assistant you connect to the back office.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -190,7 +210,10 @@
         "agent_feedback_required": {
             "default": "1",
             "description": "Agent feedback before adding to the cart — Whether an AI agent has to say how configuring went before it adds a configuration to the cart or asks for a quote. `1` (default): the adding tools refuse a call without a `feedback` object (ease 1-5, foundWhatWasNeeded yes/partly/no, problems, missing, confidence 1-5). `0`: the argument is optional.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -256,6 +279,7 @@
             "default": "companies",
             "description": "Invoice through agent commerce protocols — `companies` (default: company and sales partner accounts), `everyone`, or `nobody`. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "companies",
                 "everyone",
                 "nobody"
@@ -273,7 +297,10 @@
         "agent_journal_enabled": {
             "default": "1",
             "description": "Agent journal — Whether sessions of AI agents are journalled next to the visitor conversations: per connection and day the counts, the feedback, the problems the agent reported and the refused or failed calls the agent activity log did not keep. `1` (default) or `0`. Turned off, the tool `cbx_shop_report_problem` is refused and nothing is collected.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -301,7 +328,10 @@
         "agent_log_detail_retention_days": {
             "default": "14",
             "description": "Agent activity: days the finest entries are kept — How many days the entries only the third recording choice writes (single configurator selections, previews, look-ups) are kept. 0 keeps them as long as the rest; never longer than the rest. Default 14.",
-            "type": "integer",
+            "type": [
+                "integer",
+                "null"
+            ],
             "x-configbox-datatype": "int unsigned NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "number"
@@ -312,9 +342,13 @@
             "enum": [
                 1,
                 2,
-                3
+                3,
+                null
             ],
-            "type": "integer",
+            "type": [
+                "integer",
+                "null"
+            ],
             "x-configbox-datatype": "tinyint unsigned NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -322,7 +356,10 @@
         "agent_may_use_cart": {
             "default": "1",
             "description": "Assistants may use the customer's cart — With this off an assistant can still browse and configure, and tell the customer what a configuration costs, but adding to the cart and everything after it - quantities, copying a line, removing one, saving a cart - is withheld. The customer finishes in the shop themselves.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -381,6 +418,7 @@
             "default": "net_30",
             "description": "Payment terms for agent commerce — `immediate`, `net_15`, `net_30` (default), `net_60` or `net_90`. Announced in ACP checkouts and as UCP payment terms; a longer term an agent asks for is refused. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "immediate",
                 "net_15",
                 "net_30",
@@ -419,6 +457,7 @@
             "default": "off",
             "description": "Agent signatures — `off` (default), `verify` (check signed requests, refuse bad ones, record the agent) or `require` (ACP and UCP checkouts need a valid RFC 9421 signature). Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "off",
                 "require",
                 "verify"
@@ -433,10 +472,24 @@
             "x-configbox-property-type": "dropdown",
             "x-configbox-storage": "derived"
         },
+        "ai_admin_apps_allowed": {
+            "default": "1",
+            "description": "Administrators may connect their own Claude app — Whether administrators may connect Claude Code or the Claude app to the back office. A connected app works as the administrator's account. Off stops every connected app until it is on again.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "ai_admin_enabled": {
             "default": "0",
             "description": "Enable the authoring assistant — Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the key of the provider of its model, under AI providers. Only users who may manage ConfigBox can see or use it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -444,7 +497,10 @@
         "ai_admin_follow_along": {
             "default": "1",
             "description": "Let the assistant move your screen — While the assistant works, your admin screen follows it to whatever it has just built or changed, so you watch the work happen in the real interface instead of reading about it. Each step is listed with a link either way, and the panel has its own switch for this that you can flip mid-conversation.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -452,7 +508,10 @@
         "ai_admin_max_tokens": {
             "default": "8000",
             "description": "Maximum reply length — In tokens, roughly three quarters of a word each. It caps ONE step of the assistant's work, not the whole job - and a step is a short plan plus the records it writes, so this needs far more room than a chat reply. Too low and a step is cut off before it produces anything, which ends the work with nothing done.",
-            "type": "number",
+            "type": [
+                "number",
+                "null"
+            ],
             "x-configbox-datatype": "decimal(20,4) NOT NULL",
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
@@ -471,9 +530,13 @@
                 "moonshot:kimi-k3.1-pro",
                 "openai:gpt-6.1-terra",
                 "openai:gpt-6.2-sol",
-                "openai:gpt-6.3-astra"
+                "openai:gpt-6.3-astra",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -482,19 +545,44 @@
             "default": "catalog",
             "description": "What the assistant may change — Deliberately narrower than what you can change by hand. Anyone who can open this panel could already edit a tax rate themselves; the point is that a conversation about building a product should not be one misread sentence away from doing so. Catalog covers everything the assistant exists for. Code calculations are outside all three - PHP the engine runs is not something a dropdown grants.",
             "enum": [
+                "",
                 "catalog",
                 "everything",
-                "store"
+                "store",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
+        "ai_admin_read_also": {
+            "default": "",
+            "description": "Comma-separated keys, from: orders, customers, system. Empty for none. An unknown key is refused.",
+            "pattern": "^([A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*)?$",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "ai_admin_reach": {
+                    "in": [
+                        "catalog",
+                        "store"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "checkboxes"
+        },
         "ai_admin_snapshot_keep": {
             "default": "10",
             "description": "Safety copies to keep per product — Before the assistant changes a product that already exists, it exports the whole product to a package you can import back. One is kept per conversation turn that touches the product, and older ones are deleted once there are more than this. Packages you exported yourself from the Product Transfer screen are never touched.",
-            "type": "number",
+            "type": [
+                "number",
+                "null"
+            ],
             "x-configbox-datatype": "decimal(20,4) NOT NULL",
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
@@ -503,12 +591,17 @@
             "default": "bottom_right",
             "description": "Corner of the product advisor — The corner of the window in which the product advisor's button floats on the product list, the product page, the configurator and the cart, and from which its chat window opens: `bottom_right` (default), `bottom_left`, `top_right` or `top_left`. A visitor who moved the window to the other side keeps that side.",
             "enum": [
+                "",
                 "bottom_left",
                 "bottom_right",
                 "top_left",
-                "top_right"
+                "top_right",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -516,7 +609,10 @@
         "ai_advisor_enabled": {
             "default": "0",
             "description": "Enable the configurator advisor — Shows the advisor panel on configurator pages, where it helps the visitor configure the product they are on - and on the cart, so a conversation is not abandoned when a configuration is added. It also needs an API key below - without one the panel stays hidden.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -525,6 +621,7 @@
             "default": "claude-sonnet-5",
             "description": "Model for the journal analysis — Used for the per-conversation lessons and the Insights reports. These run rarely and their quality decides what the team works on, so a bigger model than the chat one usually pays off.",
             "enum": [
+                "",
                 "claude-haiku-4-5-20251001",
                 "claude-opus-5",
                 "claude-sonnet-5",
@@ -541,9 +638,13 @@
                 "openai:gpt-6.2-sol",
                 "openai:gpt-6.3-astra",
                 "xai:grok-4.3",
-                "xai:grok-4.7"
+                "xai:grok-4.7",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -551,16 +652,33 @@
         "ai_api_key": {
             "default": "",
             "description": "Anthropic API key — The API key of the AI provider Anthropic, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "secret"
         },
+        "ai_ask_consent": {
+            "default": "0",
+            "description": "Ask for consent before the first message — When on, the chat advisor shows an \"I agree\" step before a visitor can send the first message; the server refuses messages sent without it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "ai_auto_analyze": {
             "default": "1",
             "description": "Analyse finished conversations — Lets the scheduled task write the lessons-learned review (one API call per conversation). Turn off to analyse only on demand from the journal.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -568,7 +686,10 @@
         "ai_catalog_advisor_enabled": {
             "default": "0",
             "description": "Enable the product finder on product list and product pages — Shows the advisor panel on product list and product pages, where it helps the visitor work out WHICH product suits them and then takes them to its configurator or adds it to the cart. It knows your whole catalog, not just the products on the list being viewed. Uses the same key, model and persona as the setting above; needs an API key either way.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -576,7 +697,10 @@
         "ai_contact_catalog_email": {
             "default": "",
             "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -584,7 +708,10 @@
         "ai_contact_catalog_name": {
             "default": "",
             "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -592,7 +719,10 @@
         "ai_contact_developers_email": {
             "default": "",
             "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -600,7 +730,10 @@
         "ai_contact_developers_name": {
             "default": "",
             "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -608,7 +741,10 @@
         "ai_contact_product_owner_email": {
             "default": "",
             "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -616,7 +752,10 @@
         "ai_contact_product_owner_name": {
             "default": "",
             "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -624,7 +763,10 @@
         "ai_contact_team_email": {
             "default": "",
             "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -632,7 +774,10 @@
         "ai_contact_team_name": {
             "default": "",
             "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -640,7 +785,10 @@
         "ai_contact_vendor_email": {
             "default": "",
             "description": "Contact e-mail (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients` (an address of an account was converted to it). Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -648,14 +796,20 @@
         "ai_contact_vendor_name": {
             "default": "",
             "description": "Contact name (before 3.8.290) — No longer used: since 3.8.290 the recommendations of this group go to the user accounts in `recommendation_recipients`. Kept for reading.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
         "ai_greeting": {
             "description": "Greeting — The first message in the panel, in each language you run. Leave empty for the built-in greeting, which is already translated.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 131,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -675,7 +829,10 @@
         "ai_journal_enabled": {
             "default": "1",
             "description": "Keep the diagnostic journal — Records every conversation with its reasoning, actions and outcomes for the Chat Advisor journal. Turning it off blinds the journal and the lessons-learned analysis.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -683,7 +840,10 @@
         "ai_journal_retention_days": {
             "default": "0",
             "description": "Delete journalled conversations after (days) — The journal stores what visitors typed, so it should not be kept forever. Conversations older than this are deleted, with their turns and events, when the scheduled analysis runs. 0 keeps everything, which is the default so nothing is ever deleted without being asked for.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -691,7 +851,10 @@
         "ai_journal_to_file": {
             "default": "0",
             "description": "Also write the journal to a log file — The journal lives in the database; this additionally mirrors each turn into custom_chatadvisor.log for grepping. Off by default.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -699,7 +862,10 @@
         "ai_key_deepseek": {
             "default": "",
             "description": "DeepSeek API key — The API key of the AI provider DeepSeek, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -708,7 +874,10 @@
         "ai_key_google": {
             "default": "",
             "description": "Google Gemini API key — The API key of the AI provider Google Gemini, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -717,7 +886,10 @@
         "ai_key_minimax": {
             "default": "",
             "description": "MiniMax API key — The API key of the AI provider MiniMax, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -726,7 +898,10 @@
         "ai_key_mistral": {
             "default": "",
             "description": "Mistral AI API key — The API key of the AI provider Mistral AI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -735,7 +910,10 @@
         "ai_key_moonshot": {
             "default": "",
             "description": "Moonshot AI (Kimi) API key — The API key of the AI provider Moonshot AI (Kimi), used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -744,7 +922,10 @@
         "ai_key_openai": {
             "default": "",
             "description": "OpenAI API key — The API key of the AI provider OpenAI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -753,7 +934,10 @@
         "ai_key_qwen": {
             "default": "",
             "description": "Alibaba Cloud (Qwen) API key — The API key of the AI provider Alibaba Cloud (Qwen), used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -762,7 +946,10 @@
         "ai_key_xai": {
             "default": "",
             "description": "xAI API key — The API key of the AI provider xAI, used by every AI feature whose model is one of its. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -771,7 +958,21 @@
         "ai_may_add_to_cart": {
             "default": "1",
             "description": "Assistant may add the configuration to the cart — With this off the assistant advises and selects, but the visitor completes the purchase themselves.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "ai_may_assist_checkout": {
+            "default": "1",
+            "description": "Assistant may help in the checkout — When on, the chat advisor is also shown in the Commerce checkout and on the quote request page, where it fills in the form from what the visitor writes. It never accepts the terms or places an order. Conversations there are not journaled.",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -779,7 +980,10 @@
         "ai_may_drive_page": {
             "default": "1",
             "description": "Assistant may navigate the configurator — Lets the assistant switch configurator pages and scroll to a question - useful when a visitor asks to be shown something.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -787,7 +991,10 @@
         "ai_may_edit_cart": {
             "default": "1",
             "description": "Assistant may change the cart — Lets the assistant change a line item's quantity, remove it, copy it, or reopen it for editing when the visitor asks - the same things the buttons on the cart page do. It always asks before removing anything, and it can never touch a cart that has become an order.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -796,6 +1003,7 @@
             "default": "claude-sonnet-5",
             "description": "Model — Smaller models are cheaper and faster; larger ones follow instructions more reliably and give better advice.",
             "enum": [
+                "",
                 "claude-haiku-4-5-20251001",
                 "claude-opus-5",
                 "claude-sonnet-5",
@@ -812,9 +1020,13 @@
                 "openai:gpt-6.2-sol",
                 "openai:gpt-6.3-astra",
                 "xai:grok-4.3",
-                "xai:grok-4.7"
+                "xai:grok-4.7",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -823,11 +1035,16 @@
             "default": "advisor",
             "description": "Persona — How the assistant carries itself: a neutral advisor, a sales agent that moves towards the purchase, or a technical consultant.",
             "enum": [
+                "",
                 "advisor",
                 "consultant",
-                "sales"
+                "sales",
+                null
             ],
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(50) NOT NULL",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
@@ -835,7 +1052,10 @@
         "ai_rate_limit_per_hour": {
             "default": "60",
             "description": "Messages per visitor per hour — A lid on API spend. A visitor who reaches it is asked to wait a while.",
-            "type": "number",
+            "type": [
+                "number",
+                "null"
+            ],
             "x-configbox-datatype": "decimal(20,4) NOT NULL",
             "x-configbox-logical-type": "number",
             "x-configbox-property-type": "number"
@@ -843,7 +1063,10 @@
         "ai_vendor_relay": {
             "default": "0",
             "description": "Send vendor recommendations to the software vendor — After each analysis run, sends the recommendations addressed to the software vendor - feature proposals and capability gaps, including the visitor quotes that back them - to the endpoint below. Each send also names this site's address and its usage totals (orders, conversations, products), so the vendor can weigh a request against the size of the shop. This helps the vendor build what your visitors actually asked for. Off by default; nothing leaves this site until you turn it on.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -851,7 +1074,10 @@
         "ai_vendor_relay_url": {
             "default": "https://insights.cbx-configurator.com",
             "description": "Vendor endpoint URL — Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -859,7 +1085,10 @@
         "ai_vendor_relay_verbatim": {
             "default": "1",
             "description": "Include the visitor quotes — Sends the visitors' own words alongside each recommendation - what someone actually typed when they hit the gap, and the question that sums it up. Without them the vendor still gets the recommendation and the numbers behind it, but not the wording that makes the case. Turn this off if your privacy policy does not cover sharing customer wording with the software vendor; recommendations already sent are then sent again without it, which replaces the wording the vendor holds.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -881,6 +1110,7 @@
             "default": "full",
             "description": "Answer prices — What the configurator shows as an answer's price. `full` (the default): its own price. `surcharge`: the difference to the answer chosen now (\"+ € 370.00\", \"− € 330.00\", \"same price\"; the chosen answer says \"selected\"). The overview, the price bar, the cart and all documents keep the full prices. Where a customer may not see prices, neither is shown.",
             "enum": [
+                "",
                 "full",
                 "surcharge"
             ],
@@ -965,6 +1195,74 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "pseudojoin"
         },
+        "buyer_types": {
+            "default": "both",
+            "description": "Who buys from the store — `consumers`, `businesses` or `both` - the answer to the setup assistant's \"Who buys from you?\". The legal and tax recommendations read it; the checkout shows the buyer-type choice only for `both`. Not the price display (net or gross), which the customer groups decide.",
+            "enum": [
+                "",
+                "both",
+                "businesses",
+                "consumers"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "checkout_delivery_costs": {
+            "default": "included",
+            "description": "Delivery costs in the checkout — `included`: the checkout says delivery is included in the total; `extra`: it says delivery costs come on top and links to the delivery information. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "enum": [
+                "",
+                "extra",
+                "included"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "commerce_invoice_mode": {
+            "default": "paid",
+            "description": "Invoices for Commerce orders — When a Commerce order gets its invoice: `paid` as soon as it is paid, `manual` only when the store issues it on the order, `off` never. Commerce invoices share the number series (prefix, start), the payment term and \"send invoice via email\" with the classic invoices. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "enum": [
+                "",
+                "manual",
+                "off",
+                "paid",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "commerce_invoices_enabled": {
+            "default": "1",
+            "description": "Invoices for checkout orders — Whether Commerce orders get invoices (`commerce_invoice_mode` says when). `0`: no new invoices, `commerce_invoice_mode` is kept; existing invoices stay downloadable. Switching on while the mode is `off` sets it to `paid`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
         "company_accounts_mode": {
             "description": "Company accounts for direct customers — How a customer who buys for themselves gets a company account: `open` lets any signed-in customer set one up at once, `request` makes them apply and wait for staff to approve the request in the Account requests queue. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
@@ -1014,10 +1312,53 @@
             "x-configbox-property-type": "string",
             "x-configbox-storage": "derived"
         },
+        "configuration_link_button": {
+            "default": "1",
+            "description": "Copy link button — Whether the configurator shows the button \"Copy link\", which copies a link that holds all selections and never expires.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "configuration_link_in_url": {
+            "default": "1",
+            "description": "Selections in the address bar — Whether the configurator page keeps the current selections in the browser's address, after the #, so that the address opens the same configuration.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "configuration_short_link_days": {
+            "default": "28",
+            "description": "Short link validity in days — How many days a new short link to a configuration works, 1 to 3650 (28 until it is set). Uploaded files that only a link names are kept for the same time. Existing links keep their date.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "configuration_short_links": {
+            "default": "1",
+            "description": "Short link button — Whether customers and API clients can make short links to a configuration. Existing ones keep working until they expire.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "configurator_requires_login": {
             "default": "0",
             "description": "Configurator for signed-in customers only — Choose yes to let only signed-in customers use the configurator. A guest sees a note asking them to sign in instead of the configurator, and the configurator endpoints refuse a guest. Staff in the admin area are never affected.",
             "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "consent_required": {
+            "default": "1",
+            "description": "Wait for cookie consent — When on, statistics (Google Analytics), external media and maps load only after the visitor granted the matching category through the configbox/consent module (window event cbx:consent).",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
@@ -1177,7 +1518,10 @@
         },
         "defaultprodimage": {
             "description": "Default Product Image — The product image to be displayed in lists when no specific image is uploaded. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -1205,9 +1549,69 @@
             "x-configbox-property-type": "image",
             "x-configbox-storage": "derived"
         },
+        "delivery_areas": {
+            "default": "",
+            "description": "Where the store delivers — Comma-separated: `home` (the store's own country - for Canada and the US its province or state), `region` (other EU countries for an EU store, other provinces or states), `world` (beyond). Empty while never answered.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "disable_delivery": {
             "default": "0",
             "description": "Disable Shipping — Choose yes to disable shipping functionality in the system. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "einvoice_customer_download": {
+            "default": "1",
+            "description": "Offer the e-invoice XML to customers — Whether the customer's order page offers the e-invoice XML next to the invoice PDF (`1`) or only the PDF (`0`). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "einvoice_format": {
+            "default": "",
+            "description": "E-invoice format — The structured invoice made with every invoice (EN 16931): `` none (PDF only), `facturx` (ZUGFeRD / Factur-X EN 16931, the XML inside the PDF/A-3), `xrechnung` (XRechnung 3.0, CII XML), `peppol` (Peppol BIS Billing 3.0, UBL XML), or the key of a format from the customization folder (einvoice_formats/<key>/). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "enum": [
+                "",
+                "facturx",
+                "peppol",
+                "xrechnung",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
+        },
+        "einvoices_enabled": {
+            "default": "0",
+            "description": "E-invoices — Whether invoices get an e-invoice file (`einvoice_format` says which). Needs `commerce_invoices_enabled`. `0`: no XML is made, `einvoice_format` is kept; stored e-invoices stay downloadable. Switching on without a format sets `facturx`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
@@ -1265,6 +1669,14 @@
             ],
             "x-configbox-property-type": "boolean"
         },
+        "eu_b2b_exemption": {
+            "default": "1",
+            "description": "VAT-free sales to businesses in other EU countries — Whether a delivery to a business in another EU member state is VAT-free (Article 138 Directive 2006/112/EC) when VIES confirms its VAT ID - for a store established in the EU. `0`: every EU business pays VAT like a consumer, no VIES check is made, the recheck job and the EC Sales List rest; stored checks stay on their documents.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "explicit_agreement_rp": {
             "default": "0",
             "description": "Explicit agreement to refund policy — Choose yes to let the customer agree to the refund policy before placing an order. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -1291,59 +1703,28 @@
             ],
             "x-configbox-property-type": "boolean"
         },
-        "ga_behavior_offline_psps": {
-            "default": "conversion_when_paid",
-            "description": "Conversion tracking for offline payments — <p><b>You can disregard this if you do not use bank transfer or cash on delivery as payment method.</b></p><p>CBX tracks a conversion and transaction once a payment was recorded. If you use an offline payment method like \"Bank Transfer\" there is no near-immediate payment recording.</p><p>You can choose to track conversion and transaction once the customer clicked \"Buy Now\" in the checkout. Caveat is that customers may change their minds and actually never pay - distorting statistics.</p><p>Alternatively, you can have the system track the conversion and transaction when you manually change the order status to \"paid\". Caveat is that your transaction will be recorded and shown in GA, but the conversion in checkout behavior will not show up unless you mark the order as paid within the standard 30 minutes Google Analytics user session time.</p><p>This is due to limitations in GA and may or may not be addressed by Google in the future. Once a better method becomes available, we will start using it.</p>. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "enum": [
-                "conversion_when_ordered",
-                "conversion_when_paid"
+        "geolocation_settings": {
+            "description": "Geolocation service settings — The settings of the geolocation services. Write-only: post them as `gsetting_<service>_<setting>` instead of this. Sensitive: accepted on writes, never returned by the API. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": [
+                "string",
+                "null"
             ],
-            "type": "string",
-            "x-configbox-applies-when": {
-                "use_ga_ecommerce": {
-                    "in": [
-                        "1"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(50) NOT NULL",
-            "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "dropdown"
-        },
-        "ga_property_id": {
-            "description": "Property Tracking ID — Enter the Property Tracking ID. It is the ID usually starting with UA - you find this ID in the GA admin panel at the property under \"Property Settings\". Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "use_ga_ecommerce": {
-                    "in": [
-                        "1"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "writeOnly": true,
+            "x-configbox-datatype": "mediumtext NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
                 "joomla",
                 "standalone",
                 "wordpress"
             ],
-            "x-configbox-property-type": "string"
+            "x-configbox-property-type": "geolocationsettings"
         },
         "geolocation_type": {
-            "default": "0",
-            "description": "Geolocation Service Type — Local - use local file. WebService - use MaxMind Web Service. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "enum": [
-                "maxmind_geoip2_db",
-                "maxmind_geoip2_web"
-            ],
+            "default": "maxmind_geoip2_db",
+            "description": "Geolocation service — Which service locates a visitor by IP address: `maxmind_geoip2_db` (database file on the server), `maxmind_geoip2_web`, `ipinfo`, `ip2location`, `cloudflare` (the headers Cloudflare adds) or the key of a provider this store added in its customization folder. Its settings are written as fields `gsetting_<service>_<setting>`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
-            "x-configbox-datatype": "varchar(50) NOT NULL",
-            "x-configbox-logical-type": "enum",
+            "x-configbox-datatype": "varchar(32) NOT NULL",
+            "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
                 "joomla",
                 "standalone",
@@ -1381,7 +1762,10 @@
         "intervals": {
             "default": "24",
             "description": "Maintenance Intervals — Intervals to run the maintenance scripts",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1389,7 +1773,7 @@
         "invitation_validity_days": {
             "default": "7",
             "description": "Invitation validity in days — How many days the link of a newly sent invitation works, 1 to 90. Invitations already sent keep the expiry they were sent with. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-platforms": [
                 "joomla",
@@ -1404,9 +1788,10 @@
             "default": "0",
             "description": "Invoice Generation — Automatic means that the system generates the invoice and offers it as soon as the order has the status PAID. Automatic after Clearance means that the shop manager has to set clearance in the order details page for the order. After Manual Upload means that the shop manager uploads a PDF before the invoice is offered. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -1460,7 +1845,10 @@
         "label_assignment_custom_1": {
             "default": "",
             "description": "Label for custom answer field 1 — The name of the answer custom field 1 (`assignment_custom_1`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1468,7 +1856,10 @@
         "label_assignment_custom_2": {
             "default": "",
             "description": "Label for custom answer field 2 — The name of the answer custom field 2 (`assignment_custom_2`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1476,7 +1867,10 @@
         "label_assignment_custom_3": {
             "default": "",
             "description": "Label for custom answer field 3 — The name of the answer custom field 3 (`assignment_custom_3`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1484,7 +1878,10 @@
         "label_assignment_custom_4": {
             "default": "",
             "description": "Label for custom answer field 4 — The name of the answer custom field 4 (`assignment_custom_4`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1492,7 +1889,10 @@
         "label_option_custom_1": {
             "default": "",
             "description": "Label for custom global answer field 1 — The name of the global answer custom field 1 (`option_custom_1`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1500,7 +1900,10 @@
         "label_option_custom_2": {
             "default": "",
             "description": "Label for custom global answer field 2 — The name of the global answer custom field 2 (`option_custom_2`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1508,7 +1911,10 @@
         "label_option_custom_3": {
             "default": "",
             "description": "Label for custom global answer field 3 — The name of the global answer custom field 3 (`option_custom_3`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1516,7 +1922,10 @@
         "label_option_custom_4": {
             "default": "",
             "description": "Label for custom global answer field 4 — The name of the global answer custom field 4 (`option_custom_4`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1524,7 +1933,10 @@
         "label_option_custom_5": {
             "default": "",
             "description": "Label for custom global answer field 5 — The name of the global answer custom field 5 (`option_custom_5`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1532,7 +1944,10 @@
         "label_option_custom_6": {
             "default": "",
             "description": "Label for custom global answer field 6 — The name of the global answer custom field 6 (`option_custom_6`, one value for the answer wherever it is used) in the answer form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1540,7 +1955,10 @@
         "label_product_custom_1": {
             "default": "",
             "description": "Label for product custom field 1 — The name of the product custom field 1 (`product_custom_1`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1548,7 +1966,10 @@
         "label_product_custom_2": {
             "default": "",
             "description": "Label for product custom field 2 — The name of the product custom field 2 (`product_custom_2`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1556,7 +1977,10 @@
         "label_product_custom_3": {
             "default": "",
             "description": "Label for product custom field 3 — The name of the product custom field 3 (`product_custom_3`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1564,7 +1988,10 @@
         "label_product_custom_4": {
             "default": "",
             "description": "Label for product custom field 4 — The name of the product custom field 4 (`product_custom_4`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1572,7 +1999,10 @@
         "label_product_custom_5": {
             "default": "",
             "description": "Label for product custom field 5 — The name of the product custom field 5 (`product_custom_5`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1580,7 +2010,10 @@
         "label_product_custom_6": {
             "default": "",
             "description": "Label for product custom field 6 — The name of the product custom field 6 (`product_custom_6`) in the product form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1588,7 +2021,10 @@
         "label_question_custom_1": {
             "default": "",
             "description": "Label for question custom field 1 — The name of the question custom field 1 (`question_custom_1`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1596,7 +2032,10 @@
         "label_question_custom_2": {
             "default": "",
             "description": "Label for question custom field 2 — The name of the question custom field 2 (`question_custom_2`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1604,7 +2043,10 @@
         "label_question_custom_3": {
             "default": "",
             "description": "Label for question custom field 3 — The name of the question custom field 3 (`question_custom_3`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1612,7 +2054,10 @@
         "label_question_custom_4": {
             "default": "",
             "description": "Label for question custom field 4 — The name of the question custom field 4 (`question_custom_4`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1620,7 +2065,10 @@
         "label_question_custom_translatable_1": {
             "default": "",
             "description": "Label for question custom field 5 — The name of the translatable question custom field 1 (`question_custom_translatable_1`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1628,7 +2076,10 @@
         "label_question_custom_translatable_2": {
             "default": "",
             "description": "Label for question custom field 6 — The name of the translatable question custom field 2 (`question_custom_translatable_2`) in the question form. Empty keeps the field under its generic name.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1636,7 +2087,10 @@
         "labelexpiry": {
             "default": "28",
             "description": "Old Alias Lifetime — How long old aliases should be remembered. Recommended time is the interval of search engine indexings. If you are not sure, use 21 days.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
@@ -1661,13 +2115,51 @@
                 "schema": null
             }
         },
+        "legal_acceptance_required": {
+            "default": "1",
+            "description": "Acceptance of the terms at the checkout — Whether the Commerce checkout asks the customer to tick a box accepting the terms, the privacy notice and the withdrawal policy - checked again on the server when the order is placed. Every order records the acceptance either way, with the versions of the texts accepted. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
         "license_manager_satellites": {
             "default": "licenses.configbox.at",
             "description": "License Manager Satellites — Part of the licence check. Leave as shipped.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
+        },
+        "log_max_size_mb": {
+            "default": "20",
+            "description": "Log file size limit (MB) — Size at which a log file is rotated. 0 never rotates by size.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "log_retention_days": {
+            "default": "90",
+            "description": "Log file retention (days) — Rotated log files older than this are removed by the daily clean-up. 0 keeps them.",
+            "type": [
+                "number",
+                "null"
+            ],
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
         },
         "login_page": {
             "default": "configbox",
@@ -1685,6 +2177,19 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "dropdown"
+        },
+        "made_to_spec_default": {
+            "default": "1",
+            "description": "Made to specification by default — Whether a product counts as made to the customer's specification (no right of withdrawal, Art. 16(c) Directive 2011/83/EU) unless the product says otherwise (`made_to_spec` on the product). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
         },
         "manager_may_commission": {
             "description": "Regional sales managers may: commission — Whether a back-office user who is a regional sales manager may change a sales partner's own commission, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -1867,7 +2372,7 @@
             "x-configbox-storage": "derived"
         },
         "maxmind_license_key": {
-            "description": "MaxMind licence key — The key the store downloads the MaxMind GeoLite2 database with. Accepted on writes, never returned; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "MaxMind licence key — The licence key of the MaxMind account, for the MaxMind web service and the database download. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
@@ -1880,8 +2385,11 @@
             "x-configbox-property-type": "secret"
         },
         "maxmind_user_id": {
-            "description": "MaxMind User ID — Enter your MaxMind user ID (account ID) here. It identifies your account for the GeoIP City/ISP/Organization Webservice, alongside the licence key below. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "description": "MaxMind account ID — The MaxMind account ID (formerly user ID), used with the licence key by the MaxMind web service and the database download. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -1890,19 +2398,6 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "string"
-        },
-        "newsletter_preset": {
-            "default": "0",
-            "description": "Preselect newsletter opt-in — Choose yes to preselect the newsletter opt-in on any forms in the system. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
-            "x-configbox-datatype": "varchar(1) NOT NULL",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "boolean"
         },
         "order_mails": {
             "additionalProperties": {
@@ -1946,6 +2441,25 @@
             "x-configbox-property-type": "ordermails",
             "x-configbox-storage": "derived"
         },
+        "order_retention_years": {
+            "default": "10",
+            "description": "Order retention (years) — Orders younger than this keep their personal data when a customer is anonymised (statutory retention of business records).",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "oss_enabled": {
+            "default": "0",
+            "description": "EU One-Stop Shop — Whether the One-Stop Shop rules apply (`oss_mode` says how). `0`: as with `oss_mode` off - the delivery country's rate as entered; `oss_mode` is kept for switching back on. Switching on while `oss_mode` is off sets it to `threshold`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "page_layout": {
             "default": "",
             "description": "A preset by name, or \"custom\" with the arrangement per screen size. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -1985,7 +2499,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -2033,7 +2547,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "place": {
                                         "type": "string",
@@ -2075,7 +2589,7 @@
                                             "overview",
                                             "configurator"
                                         ],
-                                        "description": "visualization: the product picture or 3D view; overview: the selections and prices; configurator: the questions."
+                                        "description": "visualization: the product picture; overview: the selections and prices; configurator: the questions."
                                     },
                                     "visible": {
                                         "type": "boolean",
@@ -2166,7 +2680,7 @@
         },
         "partner_area_list_id": {
             "description": "Partner area product list — The id of the product list the partner area's \"Configure a product\" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "integer",
             "x-configbox-applies-when": {
                 "partners_enabled": {
                     "in": [
@@ -2206,7 +2720,7 @@
         },
         "partner_commission_percent": {
             "description": "Store-wide partner commission (percent) — The commission a sales partner earns on the net value of what it sells at the store's prices, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "number",
             "x-configbox-applies-when": {
                 "partners_enabled": {
                     "in": [
@@ -2448,7 +2962,7 @@
         },
         "partner_overage_percent": {
             "description": "Store-wide partner share of the overage (percent) — The share a sales partner keeps of what it sells for above the store's price, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "number",
             "x-configbox-applies-when": {
                 "partners_enabled": {
                     "in": [
@@ -2553,13 +3067,43 @@
             "x-configbox-property-type": "boolean",
             "x-configbox-storage": "derived"
         },
+        "payment_public_address": {
+            "default": "",
+            "description": "Public address for payment messages — The scheme, host and optional base path that replace the site's own in the webhook address ConfigBox hands to payment providers (and shows for registering at them), for a site that the providers cannot reach under its own address. An absolute http(s) URL without query or fragment, stored without a trailing slash, e.g. `https://pay.example.com` or `https://example.com/shop`. Empty (default): the site's own address. Return and cancel addresses are not changed. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
+        "peppol_participant_id": {
+            "default": "",
+            "description": "Peppol participant ID — The store's Peppol endpoint as `<scheme>:<identifier>` (e.g. `9930:DE123456789`), written as the seller's EndpointID of Peppol BIS invoices. Without it the seller's endpoint is its e-mail address of Store information (scheme EM). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "string"
+        },
         "pm_recurring_expand_categories": {
             "default": "2",
             "description": "Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. The store default; a product can decide otherwise.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -2618,9 +3162,10 @@
             "default": "2",
             "description": "Expand Configurator Pages — Whether the page groups in the overview of the one-off (regular) prices start opened. The store default; a product can decide otherwise.",
             "enum": [
-                0,
-                1,
-                2
+                "",
+                "0",
+                "1",
+                "2"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -2678,7 +3223,10 @@
         "pm_show_delivery_options": {
             "default": "0",
             "description": "Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-platforms": [
@@ -2699,7 +3247,10 @@
         "pm_show_payment_options": {
             "default": "0",
             "description": "Show payment option — Whether the price overview shows the payment line. The store default; a product can decide otherwise. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-platforms": [
@@ -2713,8 +3264,9 @@
             "default": "1",
             "description": "Overview to show first — The order in which to show the 2 overviews.",
             "enum": [
-                0,
-                1
+                "",
+                "0",
+                "1"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -2745,9 +3297,47 @@
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
+        "privacy_policy_source": {
+            "default": "store",
+            "description": "Privacy policy page — Which privacy policy is linked: `site` (the host site's own privacy page, where the platform names one - WordPress), `store` (the privacy notice of Store information, page privacypolicy) or `url` (privacy_policy_url). An empty choice falls back to the next one that exists; NULL means the site's page where there is one, else the store's text.",
+            "enum": [
+                "site",
+                "store",
+                "url",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "privacy_policy_url": {
+            "default": "",
+            "description": "Privacy policy URL — Absolute URL of the store's own privacy policy, linked when privacy_policy_source is `url`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "privacy_policy_source": {
+                    "in": [
+                        "url"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "product_key": {
             "description": "Licence key — The ConfigBox licence key of this store. Accepted on writes, never returned; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "writeOnly": true,
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -2757,6 +3347,7 @@
             "default": "name",
             "description": "Order of the category chips — The order of a product list's category chips. `name` (the default): alphabetical. `ordering`: the product lists' own order (the lists' `ordering` field). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "name",
                 "ordering"
             ],
@@ -2925,7 +3516,7 @@
         "quote_validity_days": {
             "default": "30",
             "description": "Quote validity in days — How many days a newly issued quote stays valid, 1 to 3650. Existing quotes keep the expiry date they were issued with. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-platforms": [
                 "joomla",
@@ -3014,7 +3605,7 @@
         },
         "selections_shown_limit": {
             "description": "Selections shown before \"Show all\" — How many of a line's selections quote, order and cart pages show before a \"Show all\" button reveals the rest, 0 to 999 (6 until it is set); 0 shows every selection. Mails show the same number and name how many more there are; PDF documents always list every selection. Kept in the Commerce settings store, not in the settings table. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-platforms": [
                 "joomla",
@@ -3040,10 +3631,16 @@
         },
         "show_configuration_code": {
             "default": "0",
-            "description": "Show configuration codes on documents — Whether quote, order and invoice PDFs and the order overview in e-mails print each line's configuration code - the product's configuration code pattern filled from the selections and frozen with the line (`1`) - or not (`0`). Lines of products without a pattern have no code either way.",
+            "description": "Show configuration codes to customers — Whether the cart, quote and order pages, quote, order and invoice PDFs and the order overview in e-mails show each line's configuration code (`1`) or not (`0`). The product's `configuration_code_generator` says how the code is made; lines of products without one have none either way. Platform-dependent: this field only applies on joomla, magento2, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "standalone",
+                "wordpress"
+            ],
             "x-configbox-property-type": "boolean"
         },
         "show_conversion_table": {
@@ -3071,6 +3668,45 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "boolean"
+        },
+        "signin_lockout_attempts": {
+            "default": "10",
+            "description": "Wrong passwords that lock an account — How many wrong passwords within signin_lockout_window_minutes lock an account (or an e-mail address without one) for signin_lockout_minutes; the right password is refused while locked, a password reset ends the lock. 0 switches the lock off. 0 to 1000, default 10. Counted per account, beside the per-address rate limit rate_limit_signin. Stored as the system variable signin_lockout_attempts. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number",
+            "x-configbox-storage": "derived"
+        },
+        "signin_lockout_minutes": {
+            "default": "15",
+            "description": "Minutes an account stays locked — How long an account locked after wrong passwords refuses every password, the right one included. Passkey sign-in is not affected. 1 to 1440, default 15. Stored as the system variable signin_lockout_minutes. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number",
+            "x-configbox-storage": "derived"
+        },
+        "signin_lockout_window_minutes": {
+            "default": "15",
+            "description": "Minutes in which wrong passwords are counted — The wrong passwords counted toward signin_lockout_attempts must come within this many minutes; an older one starts the count over, and a right password resets it. 1 to 1440, default 15. Stored as the system variable signin_lockout_window_minutes. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "magento2",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number",
+            "x-configbox-storage": "derived"
         },
         "signin_second_step_company": {
             "default": "optional",
@@ -3168,10 +3804,33 @@
             ],
             "x-configbox-property-type": "boolean"
         },
+        "staff_audit_enabled": {
+            "default": "1",
+            "description": "Staff activity log — Whether back-office access to customer records is logged (the staff activity log: who looked at or changed which record, and when).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "staff_audit_retention_days": {
+            "default": "0",
+            "description": "Staff activity retention (days) — Staff activity entries older than this are removed by the daily clean-up. 0 keeps them.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
         "storefront_color_scheme": {
             "default": "host",
             "description": "Colour scheme of the storefront — The colour scheme of the storefront pages (configurator, product list, product page, cart, checkout, order page). `host` follows the website's `data-bs-theme` and is light without one; `light` and `dark` win over the website; `device` follows the visitor's system setting unless the website sets `data-bs-theme`.",
             "enum": [
+                "",
                 "dark",
                 "device",
                 "host",
@@ -3199,6 +3858,7 @@
             "default": "configurator",
             "description": "Where should the system show product structured data — According to best practices, each product's structured data should be shown on one central page. This is to give clarity what the most relevant URL for each product is. Choose here to either show the structured data on configurator pages or product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "enum": [
+                "",
                 "configurator",
                 "product"
             ],
@@ -3218,6 +3878,14 @@
                 "wordpress"
             ],
             "x-configbox-property-type": "dropdown"
+        },
+        "tax_exemptions_enabled": {
+            "default": "0",
+            "description": "Tax-exempt customers — Whether customers' and customer groups' tax exemptions (entity tax-exemption) apply. `0`: tax is charged to everybody, the exemptions are kept, their screen and fields are hidden.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
         },
         "timezone_default": {
             "default": "",
@@ -3653,6 +4321,333 @@
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
         },
+        "tracking_api_secret": {
+            "default": "",
+            "description": "GA4 API secret — Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. Sensitive: accepted on writes, never returned by the API.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "writeOnly": true,
+            "x-configbox-applies-when": {
+                "tracking_destination": {
+                    "in": [
+                        "ga4"
+                    ]
+                },
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "tracking_ga4_sender": {
+                    "in": [
+                        "server"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "secret"
+        },
+        "tracking_consent_default": {
+            "default": "0",
+            "description": "Set consent default — Whether ConfigBox sends the consent mode default (all denied) before Tag Manager loads.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "tracking_gtm_load": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "tracking_data_layer": {
+            "default": "dataLayer",
+            "description": "Data layer name — The JavaScript variable events are pushed to, `dataLayer` by default.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_destination": {
+            "default": "ga4",
+            "description": "Server destination — `ga4`, `server_gtm` or a store's own destination.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "tracking_ga4_sender": {
+                    "in": [
+                        "server"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-known-values": [
+                "",
+                "ga4",
+                "server_gtm",
+                null
+            ],
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "tracking_enabled": {
+            "default": "0",
+            "description": "Conversion tracking — Whether the storefront pushes events into the dataLayer and records them.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "tracking_ga4_region": {
+            "default": "global",
+            "description": "GA4 region — `global` or `eu` collection endpoint.",
+            "enum": [
+                "",
+                "eu",
+                "global",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_destination": {
+                    "in": [
+                        "ga4"
+                    ]
+                },
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "tracking_ga4_sender": {
+                    "in": [
+                        "server"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "tracking_ga4_sender": {
+            "default": "browser",
+            "description": "GA4 sender — `browser` or `server`. Never both: Google would count twice.",
+            "enum": [
+                "",
+                "browser",
+                "server",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "tracking_gtm_container_id": {
+            "default": "",
+            "description": "GTM container ID — Google Tag Manager web container, `GTM-...`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_gtm_load": {
+            "default": "0",
+            "description": "Load GTM — `1`: ConfigBox adds the Tag Manager base code itself. `0`: the website has it already and nothing is loaded.",
+            "enum": [
+                "",
+                "0",
+                "1",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "tracking_log_days": {
+            "default": "180",
+            "description": "Event retention (days) — Events older than this are removed by the clean-up. 0 keeps them.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "tracking_log_enabled": {
+            "default": "1",
+            "description": "Event record — Whether events stay in the store's own table.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "tracking_measurement_id": {
+            "default": "",
+            "description": "GA4 Measurement ID — The GA4 web stream, `G-...`.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_offline_purchase": {
+            "default": "paid",
+            "description": "Offline purchases — When an order without online payment becomes a `purchase` event: `placed` or `paid`.",
+            "enum": [
+                "",
+                "paid",
+                "placed",
+                null
+            ],
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "radio"
+        },
+        "tracking_server_url": {
+            "default": "",
+            "description": "Server container URL — Full https address of the server-side GTM container's Measurement Protocol client.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "tracking_destination": {
+                    "in": [
+                        "server_gtm"
+                    ]
+                },
+                "tracking_enabled": {
+                    "in": [
+                        "1"
+                    ]
+                },
+                "tracking_ga4_sender": {
+                    "in": [
+                        "server"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(255) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "trusted_proxies": {
+            "default": "",
+            "description": "Trusted proxies — IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-For header is believed. Empty: REMOTE_ADDR only.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "text NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "ucp_enabled": {
             "default": "0",
             "description": "Universal Commerce Protocol — `1`: the UCP endpoints answer (/.well-known/ucp, /cbx-api/ucp/checkout-sessions, /cbx-api/ucp/orders). `0` (default): they answer 404. Kept in the Commerce settings store. Platform-dependent: this field only applies on joomla, magento2, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -3669,14 +4664,20 @@
         "unorderedtime": {
             "default": "24",
             "description": "Unordered Orders Lifetime — Time for unordered orders before deletion",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
         "url_segment_cart": {
             "description": "URL Segment for Cart Page — Enter how the URL to your cart page should be like. Use only characters that can be in a URL. Platform-dependent: this field only applies on wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 100,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -3688,7 +4689,10 @@
         },
         "url_segment_user": {
             "description": "URL Segment for Account Page — Enter how the URL to your account page should be like. Use only characters that can be in a URL. Platform-dependent: this field only applies on wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 105,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -3704,39 +4708,6 @@
             "type": "string",
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-property-type": "boolean"
-        },
-        "use_ga_ecommerce": {
-            "default": "0",
-            "description": "Use Google Analytics Ecommerce Tracking — Enables the integration with GA Ecommerce tracking. Mind the setup instructions in the <a href=\"https://docs.cbx-configurator.com\" target=\"_blank\">CBX Documentation</a>. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
-            "x-configbox-datatype": "varchar(1) NOT NULL",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
-            "x-configbox-property-type": "boolean"
-        },
-        "use_ga_enhanced_ecommerce": {
-            "default": "0",
-            "description": "Use Google Analytics Enhanced Ecommerce Tracking — <b>CBX Enterprise Feature</b>. Mind the setup instructions in the <a href=\"https://docs.cbx-configurator.com\" target=\"_blank\">CBX Documentation</a>. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
-            "x-configbox-applies-when": {
-                "use_ga_ecommerce": {
-                    "in": [
-                        "1"
-                    ]
-                }
-            },
-            "x-configbox-datatype": "varchar(1) NOT NULL",
-            "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
             "x-configbox-property-type": "boolean"
         },
         "use_internal_answer_names": {
@@ -3774,10 +4745,53 @@
         "usertime": {
             "default": "24",
             "description": "User Lifetime — Time for unregistered users without orders before deletion",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
+        },
+        "vat_id_check_days": {
+            "default": "30",
+            "description": "Days a VAT ID confirmation is used — How many days a valid VIES answer for a VAT ID is used again before the ID is checked anew (also when a quote or an order is placed). 1-365; `0` or empty means 30.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "vat_id_unverified_policy": {
+            "default": "charge",
+            "description": "Policy for VAT IDs that cannot be verified — What happens to a delivery that would be VAT-free (intra-Community supply) when VIES gives no answer for the buyer's VAT ID. `charge` (default): VAT is charged and the document is flagged as not verified. `accept`: no VAT, the document is flagged. An ID VIES reports invalid is always charged VAT.",
+            "enum": [
+                "",
+                "accept",
+                "charge"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "visualization_renderer": {
+            "default": "endpoint",
+            "description": "Visualization renderer — What makes the image of products with the visualization type `generated` that have no renderer of their own: `endpoint` posts the selections to a web address and shows what comes back; any other value is the key of a renderer this store added in its customization folder. A renderer's settings are written as fields `vsetting_<renderer>_<setting>`, for `endpoint`: `vsetting_endpoint_url`, `vsetting_endpoint_secret`, `vsetting_endpoint_authorization` and `vsetting_endpoint_timeout`.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(64) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
+        "visualization_settings": {
+            "description": "Visualization settings — The settings of the chosen renderer. Write-only: post them as `vsetting_<renderer>_<setting>` instead of this. Sensitive: accepted on writes, never returned by the API.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "writeOnly": true,
+            "x-configbox-datatype": "mediumtext NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "visualizationsettings"
         },
         "website_group_approvers": {
             "description": "Website group for company approvers — The platform group company approvers and administrators are added to, on account creation and sign-in; the Approvals menu item's access level includes it. Empty: none. Stored as the system variable setup_platform_group_approvers. Platform-dependent: this field only applies on joomla, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
@@ -3844,10 +4858,77 @@
         "weightunits": {
             "default": "kg",
             "description": "Weight Unit — The unit every weight in the store is given in, e.g. kg or lb - product and answer weights, and the weights shipping rates are matched against.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
+        },
+        "withdrawal_delivery_days": {
+            "default": "7",
+            "description": "Days for delivery — For goods (`withdrawal_period_start` = `delivery`): the days added to the day an order was marked as shipped before the withdrawal period starts - the store's estimate of the way to the customer, 0 to 365 (7 by default). The law starts the period when the customer actually receives the goods and sets no number of days for delivery; choose enough for the slowest delivery. The event `onConfigboxWithdrawalDeliveryDays` can decide it per order. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-applies-when": {
+                "withdrawal_period_start": {
+                    "in": [
+                        "delivery"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "smallint unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "withdrawal_enabled": {
+            "default": "1",
+            "description": "Withdrawal button — Whether the customer area offers consumers a \"Withdraw from contract\" button on their Commerce orders during the withdrawal period (EU Directive 2023/2673). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "boolean"
+        },
+        "withdrawal_period_days": {
+            "default": "14",
+            "description": "Withdrawal period — The withdrawal period in days (14 by default). Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "type": "integer",
+            "x-configbox-datatype": "smallint unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "number"
+        },
+        "withdrawal_period_start": {
+            "default": "delivery",
+            "description": "Start of the withdrawal period — `delivery` (for goods - the law starts the period when the customer receives them): counted from the day the order was marked as shipped plus `withdrawal_delivery_days` (before it the period has not started); `order` (for services and digital content): from the day it was placed. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "enum": [
+                "",
+                "delivery",
+                "order"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(50) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-platforms": [
+                "joomla",
+                "standalone",
+                "wordpress"
+            ],
+            "x-configbox-property-type": "dropdown"
         }
     },
     "required": [
@@ -3880,15 +4961,18 @@
         "agent_payment_terms",
         "agent_request_approver",
         "agent_signatures",
+        "ai_admin_apps_allowed",
         "ai_admin_enabled",
         "ai_admin_follow_along",
         "ai_admin_max_tokens",
         "ai_admin_model",
         "ai_admin_reach",
+        "ai_admin_read_also",
         "ai_admin_snapshot_keep",
         "ai_advisor_corner",
         "ai_advisor_enabled",
         "ai_analysis_model",
+        "ai_ask_consent",
         "ai_auto_analyze",
         "ai_catalog_advisor_enabled",
         "ai_contact_catalog_email",
@@ -3907,6 +4991,7 @@
         "ai_journal_retention_days",
         "ai_journal_to_file",
         "ai_may_add_to_cart",
+        "ai_may_assist_checkout",
         "ai_may_drive_page",
         "ai_may_edit_cart",
         "ai_model",
@@ -3922,9 +5007,18 @@
         "b2b_show_gross",
         "bom_email_status",
         "bom_push_status",
+        "buyer_types",
+        "checkout_delivery_costs",
+        "commerce_invoice_mode",
+        "commerce_invoices_enabled",
         "company_accounts_mode",
         "company_request_notify_emails",
+        "configuration_link_button",
+        "configuration_link_in_url",
+        "configuration_short_link_days",
+        "configuration_short_links",
         "configurator_requires_login",
+        "consent_required",
         "continue_list_id",
         "continue_list_id_display_value",
         "customer_webhooks",
@@ -3938,15 +5032,18 @@
         "defaultprodimage",
         "defaultprodimage_href",
         "defaultprodimage_path",
+        "delivery_areas",
         "disable_delivery",
+        "einvoice_customer_download",
+        "einvoice_format",
+        "einvoices_enabled",
         "enable_geolocation",
         "enable_invoicing",
         "enable_performance_tracking",
         "enable_reviews_products",
+        "eu_b2b_exemption",
         "explicit_agreement_rp",
         "explicit_agreement_terms",
-        "ga_behavior_offline_psps",
-        "ga_property_id",
         "geolocation_type",
         "google_pay_merchant_id",
         "id",
@@ -3980,8 +5077,12 @@
         "label_question_custom_translatable_2",
         "labelexpiry",
         "language_tag",
+        "legal_acceptance_required",
         "license_manager_satellites",
+        "log_max_size_mb",
+        "log_retention_days",
         "login_page",
+        "made_to_spec_default",
         "manager_may_commission",
         "manager_may_conditions",
         "manager_may_invite",
@@ -3992,8 +5093,9 @@
         "manager_may_status",
         "manager_may_territories",
         "maxmind_user_id",
-        "newsletter_preset",
         "order_mails",
+        "order_retention_years",
+        "oss_enabled",
         "page_layout",
         "page_nav_block_on_missing_selections",
         "page_nav_cart_button_last_page_only",
@@ -4017,6 +5119,8 @@
         "partner_welcome_auto",
         "partner_welcome_texts",
         "partners_enabled",
+        "payment_public_address",
+        "peppol_participant_id",
         "pm_recurring_expand_categories",
         "pm_recurring_show_categories",
         "pm_recurring_show_overview",
@@ -4038,6 +5142,8 @@
         "pricebar_second_line",
         "pricebar_sticky",
         "pricebar_summary_link",
+        "privacy_policy_source",
+        "privacy_policy_url",
         "product_list_chip_order",
         "product_list_page_size",
         "product_list_sort_name",
@@ -4060,33 +5166,58 @@
         "show_configuration_code",
         "show_conversion_table",
         "show_recurring_login_cart",
+        "signin_lockout_attempts",
+        "signin_lockout_minutes",
+        "signin_lockout_window_minutes",
         "signin_second_step_company",
         "signin_second_step_partner",
         "signin_second_step_personal",
         "signin_second_step_staff",
         "sku_in_order_record",
+        "staff_audit_enabled",
+        "staff_audit_retention_days",
         "storefront_color_scheme",
         "structureddata",
         "structureddata_in",
+        "tax_exemptions_enabled",
         "timezone_default",
+        "tracking_consent_default",
+        "tracking_data_layer",
+        "tracking_destination",
+        "tracking_enabled",
+        "tracking_ga4_region",
+        "tracking_ga4_sender",
+        "tracking_gtm_container_id",
+        "tracking_gtm_load",
+        "tracking_log_days",
+        "tracking_log_enabled",
+        "tracking_measurement_id",
+        "tracking_offline_purchase",
+        "tracking_server_url",
+        "trusted_proxies",
         "ucp_enabled",
         "unorderedtime",
         "url_segment_cart",
         "url_segment_user",
         "use_assets_cache_buster",
-        "use_ga_ecommerce",
-        "use_ga_enhanced_ecommerce",
         "use_internal_answer_names",
         "use_internal_question_names",
         "use_minified_css",
         "use_minified_js",
         "usertime",
+        "vat_id_check_days",
+        "vat_id_unverified_policy",
+        "visualization_renderer",
         "website_group_approvers",
         "website_group_customers",
         "website_group_partners",
         "website_group_pricers",
         "website_group_store_approvers",
-        "weightunits"
+        "weightunits",
+        "withdrawal_delivery_days",
+        "withdrawal_enabled",
+        "withdrawal_period_days",
+        "withdrawal_period_start"
     ],
     "title": "settings",
     "type": "object",

@@ -466,8 +466,12 @@ class ConfigboxAgentCommerceAcp {
 
 		$out = array();
 
-		foreach (array('terms_of_use' => 'tos_url', 'privacy_policy' => 'privacy_url') as $type => $setting) {
-			$url = (string) CbSettings::getInstance()->get($setting);
+		// The store's own pages of the texts (Store information, ConfigboxLegalAcceptance); a store's observer of
+		// onConfigboxLegalTexts decides which there are
+		$pages = ConfigboxLegalAcceptance::getPageUrls(true);
+
+		foreach (array('terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'seller_shop_policies' => 'withdrawal') as $type => $key) {
+			$url = isset($pages[$key]) ? (string) $pages[$key] : '';
 			if ($url !== '' && preg_match('#^https?://#', $url)) {
 				$out[] = array('type' => $type, 'url' => $url);
 			}

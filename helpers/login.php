@@ -197,6 +197,13 @@ class ConfigboxLoginHelper {
 	const SIGNIN_SUSPENDED = 'suspended';
 
 	/**
+	 * attemptSignIn(): the account had too many wrong passwords and is locked for a while
+	 * (ConfigboxSignInLockout). Said whether the password is right or not, and the same for what names no
+	 * account - so it tells nobody whether an address has an account.
+	 */
+	const SIGNIN_LOCKED = 'locked';
+
+	/**
 	 * Signs a customer in - into the platform AND into ConfigBox's session. One code path for every
 	 * platform; the platform's seams do the host part.
 	 *
@@ -247,19 +254,33 @@ class ConfigboxLoginHelper {
 		$cbUserId = ConfigboxUserHelper::getUserIdByEmail($login);
 		$user = $cbUserId ? ConfigboxUserHelper::getUser($cbUserId, NULL, false) : NULL;
 
+		// The lock per account (ConfigboxSignInLockout): while it lasts, no password is checked at all.
+		$namedAccount = ($user && $user->platform_user_id) ? $user->platform_user_id : $platform->getUserIdByUsername($login);
+		$lockSubject = ConfigboxSignInLockout::getSubject($login, $namedAccount ? $namedAccount : '');
+		if (ConfigboxSignInLockout::getSecondsLeft($lockSubject) > 0) {
+			return self::SIGNIN_LOCKED;
+		}
+
 		if ($user && $user->platform_user_id && ConfigboxUserHelper::authenticateUser($cbUserId, $password)) {
 			$platformUserId = $user->platform_user_id;
 		}
 		else {
 			// No ConfigBox account with that address (or one not linked to the platform): the
-			// platform's own account, by login name.
+			// platform's own account, by login name. Not the account whose password was just checked
+			// above: a second check would count the wrong password twice in the platform's own lock
+			// (Magento locks a customer after its number of failures).
+			$checkedAccount = ($user && $user->platform_user_id) ? (string) $user->platform_user_id : '';
 			$cbUserId = 0;
 			$platformUserId = $platform->getUserIdByUsername($login);
 
-			if (!$platformUserId || $platform->authenticate($login, $password) == false) {
-				return self::SIGNIN_FAILED;
+			if (!$platformUserId || (string) $platformUserId === $checkedAccount || $platform->authenticate($login, $password) == false) {
+				$locked = ConfigboxSignInLockout::recordFailure($lockSubject, $namedAccount ? $namedAccount : '');
+				return $locked ? self::SIGNIN_LOCKED : self::SIGNIN_FAILED;
 			}
 		}
+
+		// The password was right: the count of wrong ones starts over.
+		ConfigboxSignInLockout::clear($lockSubject);
 
 		ConfigboxAccountSecurity::clearPendingSignIn();
 

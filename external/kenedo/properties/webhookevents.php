@@ -26,6 +26,15 @@ class KenedoPropertyWebhookevents extends KenedoProperty {
 	}
 
 	/**
+	 * The hidden input the template posts next to the inputs, so that nothing chosen is a choice, not "unchanged".
+	 *
+	 * @return string
+	 */
+	public function getRequestMarkerName() {
+		return $this->propertyName.'_submitted';
+	}
+
+	/**
 	 * Checkboxes send nothing when none are ticked; the template posts a marker so that reads as
 	 * a deliberate empty set (refused on this required field) rather than "unchanged".
 	 *
@@ -36,7 +45,7 @@ class KenedoPropertyWebhookevents extends KenedoProperty {
 		$raw = KRequest::getVar($this->propertyName, NULL);
 
 		if ($raw === NULL) {
-			$markerSent = (KRequest::getVar($this->propertyName.'_submitted', NULL) !== NULL);
+			$markerSent = (KRequest::getVar($this->getRequestMarkerName(), NULL) !== NULL);
 			$data->{$this->propertyName} = ($markerSent) ? '' : NULL;
 			return;
 		}

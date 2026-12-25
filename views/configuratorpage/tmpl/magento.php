@@ -44,6 +44,8 @@ defined('CB_VALID_ENTRY') or die();
 		<?php echo $this->getViewOutput('navigation');?>
 	<?php } ?>
 
+	<?php echo $this->getConfigurationLinksHtml();?>
+
 	<div id="configurator-data" data-json="<?php echo hsc($this->configuratorDataJson);?>"></div>
 
 	<?php if ($this->structuredData) { ?>

@@ -120,3 +120,12 @@ body:is(.single-cb_product_list, .single-cb_product, .single-cb_page, .single-cb
 body.single-cb_internal:has(.view-cart .cb-cart-title) .wp-block-post-title {
 	display: none;
 }
+
+/* WordPress's toolbar (#wpadminbar) stays fixed over the top of the window for a signed-in user (z-index 99999, 32px,
+ * 46px up to 782px wide; WordPress itself moves the page down by it). Whatever CBX fixes to the top of the window - the
+ * help drawer, the assistant panel, the image lightbox - starts below it. admin-bar.css defines the height on <html>
+ * in wp-admin and on the storefront alike; 32px stands in on a WordPress that predates the variable.
+ * See docs/technical/com_configbox_admin_theming.md (--cb-host-top). */
+body.admin-bar {
+	--cb-host-top: var(--wp-admin--admin-bar--height, 32px);
+}

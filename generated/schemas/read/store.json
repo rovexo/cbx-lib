@@ -4,6 +4,26 @@
     "additionalProperties": false,
     "description": "Shape of one store record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
     "patternProperties": {
+        "^accessibilitystatement_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `accessibilitystatement`. Present for every ACTIVE language; the plain `accessibilitystatement` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "accessibilitystatement"
+        },
+        "^deliveryinfo_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `deliveryinfo`. Present for every ACTIVE language; the plain `deliveryinfo` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "deliveryinfo"
+        },
+        "^imprint_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `imprint`. Present for every ACTIVE language; the plain `imprint` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "imprint"
+        },
+        "^privacypolicy_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `privacypolicy`. Present for every ACTIVE language; the plain `privacypolicy` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "privacypolicy"
+        },
         "^refundpolicy_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
             "description": "One language of `refundpolicy`. Present for every ACTIVE language; the plain `refundpolicy` key holds whichever language the read asked for.",
@@ -18,9 +38,31 @@
             "type": "string",
             "description": "One language of `tac`. Present for every ACTIVE language; the plain `tac` key holds whichever language the read asked for.",
             "x-configbox-derived-from": "tac"
+        },
+        "^withdrawal_after_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `withdrawal_after`. Present for every ACTIVE language; the plain `withdrawal_after` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "withdrawal_after"
+        },
+        "^withdrawalform_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `withdrawalform`. Present for every ACTIVE language; the plain `withdrawalform` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "withdrawalform"
         }
     },
     "properties": {
+        "accessibilitystatement": {
+            "description": "Accessibility statement — The store's accessibility statement, per language - its own page in the shop (view accessibilitystatement). Required of many shops selling to consumers in the EU (European Accessibility Act).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 171,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
         "country_id": {
             "description": "Country — Select the country from where sales in this store are made. This is used for VAT calculations.",
             "type": [
@@ -36,6 +78,18 @@
                 "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
             }
         },
+        "deliveryinfo": {
+            "description": "Delivery information — Delivery costs, destinations and times, per language - its own page in the shop (view deliveryinfo), which the checkout links to.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 162,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
         "id": {
             "default": "1",
             "description": "Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -45,9 +99,36 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "imprint": {
+            "description": "Imprint — The imprint (legal notice, \"Impressum\") per language - optional: most websites keep it in their own content. Written, it has its own page in the shop (view imprint), which the checkout and the e-mail footer link to; empty, no page and no link. Versioned like the legal texts (text key imprint).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 172,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "privacypolicy": {
+            "description": "Privacy notice — The privacy notice, per language - its own page in the shop (view privacypolicy), which the checkout links to and AI agent platforms receive as the privacy policy link.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 160,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
         "refundpolicy": {
-            "description": "Refund policy — The refund policy, per language - its own page in the shop, which the checkout links to.",
-            "type": "string",
+            "description": "Withdrawal policy — The withdrawal (cancellation) policy, per language - formerly called the refund policy. Its own page in the shop (view refundpolicy), which the checkout links to and the order confirmation carries.",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 35,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -110,8 +191,18 @@
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "string"
         },
+        "shopcompanyname": {
+            "description": "Company name — The legal name of the company behind the store (for example \"Fjordholm Möbelbau GmbH\"), printed as the seller on invoices, order e-mails, documents and e-invoices. Empty means the shop name stands in for it.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "shopcomreg": {
-            "description": "Commercial Register ID — The commercial register number, printed in the legal notice of documents.",
+            "description": "Company register — The register court and the company's number in the commercial register, printed in the seller details of mails and documents.",
             "type": "string",
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -119,12 +210,25 @@
         },
         "shopdesc": {
             "description": "Shop Description — A short description of the store, per language. ConfigBox shows it nowhere itself; templates and integrations can read it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 38,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
+        },
+        "shopemailcopies": {
+            "description": "Address for the store's copies — Where the store's own copies of new orders, quote requests and withdrawals go. Empty means the sales e-mail address (shopemailsales) receives them.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         },
         "shopemailsales": {
             "description": "Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails.",
@@ -197,7 +301,7 @@
             "x-configbox-property-type": "string"
         },
         "shopowner": {
-            "description": "Company Owner — The name of the person who owns or represents the company, as printed in the legal notice of documents.",
+            "description": "Managing director — The name of the person who manages or represents the company, as printed in the seller details of mails and documents.",
             "type": [
                 "string",
                 "null"
@@ -219,6 +323,16 @@
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "phone"
+        },
+        "shoptaxregno": {
+            "description": "Tax registration number outside the EU — The store's registration number for a tax other than EU VAT (e.g. a Canadian GST/HST number). Invoices print it beside the first named tax: \"GST 5 % on … (GST no. …)\". Empty when the store has none.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         },
         "shopuid": {
             "description": "VAT IN — The store's VAT identification number, printed on invoices.",
@@ -260,9 +374,36 @@
             }
         },
         "tac": {
-            "description": "Terms and Conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept.",
-            "type": "string",
+            "description": "Terms and conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept.",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 33,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "withdrawal_after": {
+            "description": "What happens after a withdrawal — Per language: what the customer reads when they withdraw on the order's page and after it (return instructions, refund). Empty: the standard wording (KText WITHDRAWAL_AFTER_DAYS with the deadlines of the store country's law, or WITHDRAWAL_AFTER_PROMPTLY where the country rules have none). Versioned like the legal texts (text key withdrawalafter).",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 163,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
+        "withdrawalform": {
+            "description": "Model withdrawal form — The model withdrawal form, per language. Empty: the statutory model form (EU Directive 2011/83/EU, Annex I(B)) with the store's name and address. Its own printable page (view withdrawalform) and part of the order confirmation.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 161,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
@@ -276,8 +417,12 @@
         }
     },
     "required": [
+        "accessibilitystatement",
         "country_id",
+        "deliveryinfo",
         "id",
+        "imprint",
+        "privacypolicy",
         "refundpolicy",
         "shopaddress1",
         "shopaddress2",
@@ -287,9 +432,11 @@
         "shopbankname",
         "shopbic",
         "shopcity",
+        "shopcompanyname",
         "shopcomreg",
         "shopcountry",
         "shopdesc",
+        "shopemailcopies",
         "shopemailsales",
         "shopemailsupport",
         "shopfax",
@@ -302,11 +449,14 @@
         "shopowner",
         "shopphonesales",
         "shopphonesupport",
+        "shoptaxregno",
         "shopuid",
         "shopwebsite",
         "shopzipcode",
         "state_id",
-        "tac"
+        "tac",
+        "withdrawal_after",
+        "withdrawalform"
     ],
     "title": "store",
     "type": "object",

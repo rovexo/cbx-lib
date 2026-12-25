@@ -5,7 +5,7 @@ runtime API, MCP-driven tooling, tests) can understand and operate as fluently a
 This is the companion to `com_configbox_custom_question_types.md`, which covers the mechanics of
 adding a type; this guide covers the **contract that makes a type self-describing**.
 
-The problem it solves: to a model, a question type is just a string in the catalog. For the twelve
+The problem it solves: to a model, a question type is just a string in the catalog. For the thirteen
 stock types, generic guidance suffices ("choice questions take an answer id, text questions take
 the value"). A custom type — especially one whose selection is a JSON object — is a black box: the
 model guesses `"2000x1000"` or `{"width": …}`, the store rejects it, and the conversation dies.

@@ -68,6 +68,7 @@
             "default": "initiated",
             "description": "Status — Where the payment stands - authorised, captured, refunded or failed.",
             "enum": [
+                "",
                 "cancelled",
                 "failed",
                 "initiated",

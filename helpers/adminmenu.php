@@ -178,6 +178,14 @@ class ConfigboxAdminMenuHelper {
 	}
 
 	/**
+	 * @return bool Whether "VAT reports" is in the menu: its OSS return and its EC Sales List need the EU One-Stop Shop
+	 *              or the VAT-free sales to EU businesses switched on (Settings, Legal and tax)
+	 */
+	protected static function showsVatReports() {
+		return ConfigboxComplianceRules::isFeatureOn('oss') || ConfigboxComplianceRules::isFeatureOn('eu_b2b_exemption');
+	}
+
+	/**
 	 * Puts $item into $items under the key $id, right after $afterId - or at the end when $afterId is
 	 * NULL or not in the list. For observers of onConfigboxGetAdminMenu: menu lists are keyed, and PHP
 	 * has no "insert after a key" of its own.
@@ -224,6 +232,8 @@ class ConfigboxAdminMenuHelper {
 
 		$catalog = array(
 			'admindashboard'   => array('title' => 'Dashboard', 'controller' => 'admindashboard', 'ajax' => false),
+			// The setup assistant's overview (or its welcome, while the store has not been set up)
+			'adminsetupassistant' => array('title' => array('SETUP_ASSISTANT_MENU', 'Setup assistant'), 'controller' => 'adminsetupassistant'),
 			'adminproducttree' => array('title' => 'Products', 'type' => 'producttree', 'controller' => 'adminproducts'),
 		);
 		if ($showEcommerce) {
@@ -259,6 +269,16 @@ class ConfigboxAdminMenuHelper {
 			if (!$showCommerce2) {
 				$shop['adminpayments'] = array('title' => 'PAYMENTS_LEDGER_TITLE', 'controller' => 'adminpayments');
 			}
+			// The figures for the VAT returns: One-Stop Shop and EC Sales List (ConfigboxTaxReport)
+			// Each only while its feature is switched on (Settings, Legal and tax - ConfigboxComplianceRules)
+			if (!$showCommerce2 && ConfigboxTaxReport::isOffered()) {
+				if (self::showsVatReports()) {
+					$shop['adminossreport'] = array('title' => array('OSS_REPORT_MENU', 'VAT reports'), 'controller' => 'adminossreport');
+				}
+				if (ConfigboxTaxExemption::isEnabled()) {
+					$shop['admintaxexemptions'] = array('title' => array('TAX_EXEMPTIONS_TITLE', 'Tax exemptions'), 'controller' => 'admintaxexemptions');
+				}
+			}
 			$shop['adminreviews'] = array('title' => 'Reviews', 'controller' => 'adminreviews');
 
 			// Payment methods, shipping and countries are set up once: they are lists inside "Settings".
@@ -284,8 +304,24 @@ class ConfigboxAdminMenuHelper {
 				'quotes'      => array('title' => 'COMMERCE2_MENU_QUOTES', 'controller' => 'quotes'),
 				'salesorders' => array('title' => 'COMMERCE2_MENU_ORDERS', 'controller' => 'salesorders'),
 			);
+			// The Commerce orders' payments (#__cbx_payment); the classic checkout's ledger (adminpayments) is linked from there
 			if ($showEcommerce) {
-				$commerce['adminpayments'] = array('title' => 'PAYMENTS_LEDGER_TITLE', 'controller' => 'adminpayments');
+				$commerce['commercepayments'] = array('title' => 'PAYMENTS_LEDGER_TITLE', 'controller' => 'commercepayments');
+				// What the Commerce checkout offers to pay with - also a list in Settings > Payment Methods, but a new
+				// store looks for it here, beside the payments it takes (fresh-install walk, 2026-12-23). Not where the host runs the cart
+				// and the checkout (Magento): the host's checkout takes the payments there
+				if (ConfigboxCommerce2ManagerScope::isRestricted() == false && !ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+					$commerce['adminpaymentproviders'] = array('title' => 'COMMERCE2_PAYMENT_MENU', 'controller' => 'adminpaymentproviders');
+				}
+			}
+			// The figures for the VAT returns (ConfigboxTaxReport) and the customers who pay no tax (ConfigboxTaxExemption)
+			if (ConfigboxCommerce2ManagerScope::isRestricted() == false && ConfigboxTaxReport::isOffered()) {
+				if (self::showsVatReports()) {
+					$commerce['adminossreport'] = array('title' => array('OSS_REPORT_MENU', 'VAT reports'), 'controller' => 'adminossreport');
+				}
+				if (ConfigboxTaxExemption::isEnabled()) {
+					$commerce['admintaxexemptions'] = array('title' => array('TAX_EXEMPTIONS_TITLE', 'Tax exemptions'), 'controller' => 'admintaxexemptions');
+				}
 			}
 			// Orders an AI agent placed that wait for the store (Settings, Customers' AI Assistants).
 			// There while the store holds them, and as long as one still waits.
@@ -388,8 +424,14 @@ class ConfigboxAdminMenuHelper {
 		// controllers enforce, no link for whom they would refuse.
 		$assistant = array();
 
+		// What each assistant is for, whether it is ready, how to connect and use it. Also without the add-on: the page
+		// says so, and how to get it (ConfigboxAssistantPages).
+		foreach (ConfigboxAssistantPages::PAGES as $page => $controller) {
+			$assistant[$controller] = array('title' => ConfigboxAssistantPages::getTitle($page), 'controller' => $controller);
+		}
+
 		if (ConfigboxChatAdvisorHelper::currentUserMayViewJournal()) {
-			$assistant['adminchatconversations'] = array('title' => 'Conversation Journal', 'controller' => 'adminchatconversations');
+			$assistant['adminchatconversations'] = array('title' => array('CHAT_JOURNAL_TITLE', 'Conversations'), 'controller' => 'adminchatconversations');
 		}
 
 		// The recommendations are work for people (3.8.290): the supervisor, each group's people and
@@ -425,6 +467,9 @@ class ConfigboxAdminMenuHelper {
 			$system['adminshopdata'] = array('title' => 'Store Information', 'controller' => 'adminshopdata');
 		}
 		$system['adminconfig'] = array('title' => 'Settings', 'controller' => 'adminconfig');
+		$system['admintrackingevents'] = array('title' => array('TRACKING_SETTINGS_GROUP', 'Conversion tracking'), 'controller' => 'admintrackingevents');
+		// Who in the team opened, changed, downloaded or anonymised customer data (ConfigboxStaffAudit).
+		$system['adminstaffaudit'] = array('title' => array('STAFF_AUDIT_TITLE', 'Staff activity'), 'controller' => 'adminstaffaudit');
 		$system['adminhelp'] = array('title' => 'Help', 'controller' => 'adminhelp');
 		$sections['system'] = array('items' => $system);
 

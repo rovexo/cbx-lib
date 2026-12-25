@@ -2,15 +2,17 @@
 
 # Webhook payload: `order`
 
-What `resource` holds in the events about a order - as `GET /v1/commerce/orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know.
+What `resource` holds in the events about a order - as `GET /cbx-api/v1/commerce/orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A Commerce order: a faithful copy of the quote it came from (same lines, prices and tax rates), with its status, payment state and the parties involved.
 
-Events that carry it:
+## Events that carry it
 
-- [`order.created`](orders-and-payments.md#order-created) - An order was placed
-- [`order.status_changed`](orders-and-payments.md#order-status-changed) - An order changed status
-- [`order.paid`](orders-and-payments.md#order-paid) - An order was paid
+| Event | What it means | `changes` | `context` |
+|---|---|---|---|
+| [`order.created`](orders-and-payments.md#order-created) | An order was placed | - | `quoteId` |
+| [`order.status_changed`](orders-and-payments.md#order-status-changed) | An order changed status | `status` | - |
+| [`order.paid`](orders-and-payments.md#order-paid) | An order was paid | `paid`, `status` | `providerKey`, `transactionId`, `markedByHand` |
 
 ## Fields
 
@@ -90,7 +92,7 @@ Events that carry it:
 | `lines[].productId` | integer or null | yes | The product, if it still exists. |
 | `lines[].title` | string | yes | The product title, frozen with the line. |
 | `lines[].sku` | string | yes | The product's SKU, frozen with the line. |
-| `lines[].configurationCode` | string or null | yes | The configuration code (the product's code pattern filled from the selections). |
+| `lines[].configurationCode` | string or null | yes | The configuration code, made by the product's generator (`configuration_code_generator`) and frozen with the line. NULL when the product has none or it could not be made. |
 | `lines[].quantity` | integer | yes | How many. |
 | `lines[].unitPrice` | Money or null | yes | Price of one unit - an override by the store if there is one. |
 | `lines[].unitPrice.net` | string or null | yes | Net amount. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
@@ -176,11 +178,18 @@ Events that carry it:
 | `discountByRate[].discount` | string | yes | The share of the discount on this rate (net, positive), in the document's currency. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `discountByRate[].tax` | string | yes | What that share takes off the tax at this rate (positive). A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `discountPercent` | string or null | yes | The quote's own discount in percent, copied from it, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
-| `taxes` | array of object | yes | The tax per rate, from the document's frozen rates. Empty for a tax-free document. |
+| `taxes` | array of object | yes | The tax per rate, from the document's frozen rates - a rate made of two taxes (GST 5 % + PST 7 %) as two entries. Empty for a tax-free document. |
 | `taxes[].name` | string or null | yes | The tax's name frozen with the rate (e.g. VAT), or null. |
 | `taxes[].rate` | string | yes | Rate in percent. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `taxes[].taxable` | string | yes | Net amount taxed at this rate, in the document's currency. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `taxes[].amount` | string | yes | Tax at this rate, in the document's currency. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `taxes[].kind` | string | yes | primary: the tax of the rate (VAT, GST, HST ...); secondary: a second tax the place charges besides it (PST, QST, RST ...) - each its own entry with its own name and rate. A combined rate without a second tax is one primary entry. one of `primary`, `secondary` |
+| `taxPlace` | object | yes | Where the document is taxed, and the customer's tax exemption. |
+| `taxPlace.taxationCountry` | string or null | yes | ISO code of the country whose tax rate was charged - the store's own for a sale to a consumer in another EU country while the One-Stop Shop does not apply; null where no tax is due or for documents made before 3.8.406. |
+| `taxPlace.deliveryCountry` | string or null | yes | ISO code of the delivery country (XI for Northern Ireland), or null. |
+| `taxPlace.oss` | boolean | yes | Taxed at another EU member state's rate under the One-Stop Shop - declared in the store's OSS return. |
+| `taxPlace.exemptionId` | integer or null | yes | The customer's tax exemption the document was made with, or null. |
+| `taxPlace.exemptionCertificate` | string or null | yes | Its certificate number as it was when the document was made, or null. |
 | `partner` | object or null | yes | What the sales partner that raised the document earns; null without a partner. |
 | `partner.commission` | Money or null | yes | Commission the sales partner earns on the document (net). |
 | `partner.commission.net` | string or null | yes | Net amount. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
@@ -211,200 +220,194 @@ Events that carry it:
 
 ## Example
 
-A whole delivery body with this resource (illustrative - built from the schema; ids and values differ):
+A whole delivery body of [`order.created`](orders-and-payments.md#order-created), with made-up but consistent values:
 
 ```json
 {
     "event": "order.created",
-    "id": "order.created:42:2026-01-31T09:30:00Z",
-    "occurredAt": "2026-01-31T09:30:00Z",
+    "id": "order.created:2051:created",
+    "occurredAt": "2026-11-24T09:15:02Z",
     "site": "https://shop.example.com/",
     "webhook": 7,
     "resourceType": "order",
-    "resourceId": 42,
+    "resourceId": 2051,
     "resource": {
-        "id": 42,
-        "number": "number",
+        "id": 2051,
+        "number": "O-002051",
         "status": "pending",
-        "paid": true,
-        "paidAt": "2026-01-31T09:30:00Z",
-        "currency": "currency",
-        "currencyId": 42,
-        "currencyRate": "currencyRate",
-        "customerReference": "customerReference",
-        "costCenter": "costCenter",
-        "buyerNote": "buyerNote",
+        "paid": false,
+        "paidAt": null,
+        "currency": "EUR",
+        "currencyId": 1,
+        "currencyRate": "1.00000",
+        "customerReference": "PO-4471",
+        "costCenter": "Workshop 2",
+        "buyerNote": "Delivery to the side entrance, please.",
         "author": {
-            "id": 42,
+            "id": 311,
             "kind": "person",
-            "name": "name",
-            "email": "buyer@example.com",
-            "phone": "phone",
-            "taxId": "taxId",
-            "companyId": 42
+            "name": "Alex Example",
+            "email": "alex@buyer.example.com",
+            "phone": "+43 1 2345678",
+            "taxId": null,
+            "companyId": 58
         },
         "customer": {
-            "id": 42,
+            "id": 311,
             "kind": "person",
-            "name": "name",
-            "email": "buyer@example.com",
-            "phone": "phone",
-            "taxId": "taxId",
-            "companyId": 42
+            "name": "Alex Example",
+            "email": "alex@buyer.example.com",
+            "phone": "+43 1 2345678",
+            "taxId": null,
+            "companyId": 58
         },
-        "createdById": 42,
-        "handedOverFromId": 42,
-        "handedOverAt": "2026-01-31T09:30:00Z",
-        "approvedBy": {
-            "id": 42,
-            "kind": "person",
-            "name": "name",
-            "email": "buyer@example.com",
-            "phone": "phone",
-            "taxId": "taxId",
-            "companyId": 42
-        },
-        "customerUndisclosed": true,
-        "salesPartnerId": 42,
+        "createdById": null,
+        "handedOverFromId": null,
+        "handedOverAt": null,
+        "approvedBy": null,
+        "customerUndisclosed": false,
+        "salesPartnerId": null,
         "billingAddress": {
-            "addressId": 42,
-            "recipientName": "recipientName",
-            "organization": "organization",
-            "phone": "phone",
-            "email": "buyer@example.com",
-            "line1": "line1",
-            "line2": "line2",
-            "postalCode": "postalCode",
-            "city": "city",
-            "countryCode": "countryCode",
-            "subdivisionCode": "subdivisionCode",
-            "taxId": "taxId",
-            "taxIdType": "taxIdType"
+            "addressId": 402,
+            "recipientName": "Alex Example",
+            "organization": "Example Workshops Ltd",
+            "phone": "+43 1 2345678",
+            "email": "purchasing@buyer.example.com",
+            "line1": "Sample Street 12",
+            "line2": null,
+            "postalCode": "1010",
+            "city": "Vienna",
+            "countryCode": "AT",
+            "subdivisionCode": null,
+            "taxId": "ATU12345678",
+            "taxIdType": "eu_vat"
         },
         "shippingAddress": {
-            "addressId": 42,
-            "recipientName": "recipientName",
-            "organization": "organization",
-            "phone": "phone",
-            "email": "buyer@example.com",
-            "line1": "line1",
-            "line2": "line2",
-            "postalCode": "postalCode",
-            "city": "city",
-            "countryCode": "countryCode",
-            "subdivisionCode": "subdivisionCode",
-            "taxId": "taxId",
-            "taxIdType": "taxIdType"
+            "addressId": 402,
+            "recipientName": "Alex Example",
+            "organization": "Example Workshops Ltd",
+            "phone": "+43 1 2345678",
+            "email": "purchasing@buyer.example.com",
+            "line1": "Sample Street 12",
+            "line2": null,
+            "postalCode": "1010",
+            "city": "Vienna",
+            "countryCode": "AT",
+            "subdivisionCode": null,
+            "taxId": "ATU12345678",
+            "taxIdType": "eu_vat"
         },
-        "quoteId": 42,
+        "quoteId": 1042,
         "lines": [
             {
-                "id": 42,
-                "productId": 42,
-                "title": "title",
-                "sku": "sku",
-                "configurationCode": "configurationCode",
-                "quantity": 1,
+                "id": 5120,
+                "productId": 7,
+                "title": "Workbench",
+                "sku": "WB-1400",
+                "configurationCode": "WB-1400-ST40-BE",
+                "quantity": 2,
                 "unitPrice": {
-                    "net": "net",
-                    "gross": "gross",
-                    "tax": "tax",
-                    "currency": "currency"
+                    "net": "1400.00",
+                    "gross": "1680.00",
+                    "tax": "280.00",
+                    "currency": "EUR"
                 },
                 "lineTotal": {
-                    "net": "net",
-                    "gross": "gross",
-                    "tax": "tax",
-                    "currency": "currency"
+                    "net": "2800.00",
+                    "gross": "3360.00",
+                    "tax": "560.00",
+                    "currency": "EUR"
                 },
-                "taxRate": "taxRate",
-                "taxStatus": "taxStatus",
-                "priceOverridden": true,
-                "overrideReason": "overrideReason",
+                "taxRate": "20.00",
+                "taxStatus": "taxable",
+                "priceOverridden": false,
+                "overrideReason": null,
                 "prices": {
-                    "list": {},
-                    "approver": {},
-                    "partner": {}
+                    "list": {
+                        "net": "1400.00",
+                        "gross": null,
+                        "tax": null,
+                        "currency": "EUR"
+                    },
+                    "approver": null,
+                    "partner": null
                 },
-                "partner": {
-                    "commissionPercent": "commissionPercent",
-                    "commission": {},
-                    "overagePercent": "overagePercent",
-                    "overage": {},
-                    "partnerUnitPriceNet": "partnerUnitPriceNet"
-                },
+                "partner": null,
                 "selections": [
-                    {}
+                    {
+                        "questionId": 21,
+                        "answerId": 64,
+                        "question": "Frame",
+                        "value": "Steel, 40 mm",
+                        "price": {
+                            "net": "120.00",
+                            "gross": "144.00",
+                            "tax": "24.00",
+                            "currency": "EUR"
+                        },
+                        "shown": true
+                    },
+                    {
+                        "questionId": 22,
+                        "answerId": 70,
+                        "question": "Surface",
+                        "value": "Oiled beech",
+                        "price": null,
+                        "shown": true
+                    }
                 ],
-                "updatedAt": "2026-01-31T09:30:00Z"
+                "updatedAt": "2026-11-24T09:14:40Z"
             }
         ],
         "total": {
-            "net": "net",
-            "gross": "gross",
-            "tax": "tax",
-            "currency": "currency"
+            "net": "2800.00",
+            "gross": "3360.00",
+            "tax": "560.00",
+            "currency": "EUR"
         },
         "listTotal": {
-            "net": "net",
-            "gross": "gross",
-            "tax": "tax",
-            "currency": "currency"
+            "net": "2800.00",
+            "gross": "3360.00",
+            "tax": "560.00",
+            "currency": "EUR"
         },
         "discount": {
-            "net": "net",
-            "gross": "gross",
-            "tax": "tax",
-            "currency": "currency"
+            "net": "0.00",
+            "gross": null,
+            "tax": null,
+            "currency": "EUR"
         },
-        "discountByRate": [
-            {
-                "rate": "rate",
-                "discount": "discount",
-                "tax": "tax"
-            }
-        ],
-        "discountPercent": "discountPercent",
+        "discountByRate": [],
+        "discountPercent": null,
         "taxes": [
             {
-                "name": "name",
-                "rate": "rate",
-                "taxable": "taxable",
-                "amount": "amount"
+                "name": "VAT",
+                "rate": "20.00",
+                "taxable": "2800.00",
+                "amount": "560.00",
+                "kind": "primary"
             }
         ],
-        "partner": {
-            "commission": {
-                "net": "net",
-                "gross": "gross",
-                "tax": "tax",
-                "currency": "currency"
-            },
-            "overage": {
-                "net": "net",
-                "gross": "gross",
-                "tax": "tax",
-                "currency": "currency"
-            },
-            "partnerTotalNet": "partnerTotalNet",
-            "partnerTotalTax": "partnerTotalTax",
-            "partnerTotalGross": "partnerTotalGross"
+        "taxPlace": {
+            "taxationCountry": "AT",
+            "deliveryCountry": "AT",
+            "oss": false,
+            "exemptionId": null,
+            "exemptionCertificate": null
         },
+        "partner": null,
         "payment": {
-            "providerKey": "providerKey",
-            "transactionId": "transactionId"
+            "providerKey": "stripe",
+            "transactionId": null
         },
-        "storeApproval": {
-            "status": "status",
-            "requestedAt": "2026-01-31T09:30:00Z",
-            "decidedAt": "2026-01-31T09:30:00Z",
-            "decidedById": 42,
-            "note": "note"
-        },
-        "placedByAgent": "placedByAgent",
+        "storeApproval": null,
+        "placedByAgent": null,
         "source": "native",
-        "createdAt": "2026-01-31T09:30:00Z",
-        "updatedAt": "2026-01-31T09:30:00Z"
+        "createdAt": "2026-11-24T09:15:02Z",
+        "updatedAt": "2026-11-24T09:15:02Z"
+    },
+    "context": {
+        "quoteId": 1042
     }
 }
 ```

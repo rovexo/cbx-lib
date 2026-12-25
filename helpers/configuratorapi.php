@@ -230,6 +230,44 @@ class ConfigboxConfiguratorApiHelper {
 	}
 
 	/**
+	 * The picture of a configuration, for the runtime API (configuratorpage.getVisualization).
+	 *
+	 * @param int $positionId
+	 * @return array cartPositionId, productId, type, state, imageUrl, modelUrl, productImageUrl, alt
+	 */
+	public static function getVisualization($positionId) {
+
+		$productId = (int) ConfigboxConfiguration::getInstance((int) $positionId)->getProductId();
+		$product = ConfigboxCacheHelper::getProduct($productId);
+		$type = !empty($product->visualization_type) ? (string) $product->visualization_type : 'none';
+
+		$picture = array('state' => ConfigboxVisualization::STATE_NONE, 'imageUrl' => '', 'modelUrl' => '');
+
+		if (ConfigboxVisualization::isGenerated($product)) {
+			$picture = (array) ConfigboxVisualization::getForPosition($positionId, ConfigboxVisualization::MODE_VISITOR);
+		}
+		else {
+			$merged = ConfigboxStorefrontCatalogHelper::getConfigurationImage($positionId);
+			if ($merged) {
+				$picture = array('state' => ConfigboxVisualization::STATE_READY, 'imageUrl' => $merged['url'], 'modelUrl' => '');
+			}
+		}
+
+		$absolute = function($url) { return ((string) $url === '') ? null : ConfigboxStorefrontCatalogHelper::absoluteUrl($url); };
+
+		return array(
+			'cartPositionId'  => (int) $positionId,
+			'productId'       => $productId,
+			'type'            => $type,
+			'state'           => $picture['state'],
+			'imageUrl'        => $absolute($picture['imageUrl']),
+			'modelUrl'        => $absolute($picture['modelUrl']),
+			'productImageUrl' => $absolute($product->prod_image_href ?? ''),
+			'alt'             => (string) ($product->title ?? ''),
+		);
+	}
+
+	/**
 	 * The legacy makeSelection answer (ConfigboxConfiguratorHelper::getMakeSelectionResponse) with
 	 * every selection in it in its public form - see projectSelection(). The configurator's own
 	 * makeSelection task and setSelection both read the engine's answer through this.
@@ -950,6 +988,18 @@ class ConfigboxConfiguratorApiHelper {
 		return number_format((float) $value, $decimals, '.', '');
 	}
 
+	/**
+	 * A tax rate as the API gives it: two decimals, more where the rate has them - "19.00", but Québec's QST "9.975"
+	 * and GST + QST "14.975", never a rounded 14.98 (the rate charged has three decimals).
+	 *
+	 * @param float|string $value percent
+	 * @return string
+	 */
+	public static function rateDecimal($value) {
+		$text = number_format(round((float) $value, 4), 4, '.', '');
+		return preg_replace('/(\.\d\d\d*?)0+$/', '$1', $text);
+	}
+
 	// -------------------------------------------------------------------------------------------
 	// Structure — what is there to configure
 	// -------------------------------------------------------------------------------------------
@@ -1020,8 +1070,13 @@ class ConfigboxConfiguratorApiHelper {
 
 		}
 
+		$projected = self::projectProduct($product);
+
+		// An unpublished product is answered, and says so. A draft the builder sees as published is not published.
+		$projected['isPublished'] = (!empty($product->published) && !ConfigboxDraftVisibility::isDraft('product', $productId));
+
 		return array(
-			'product' => self::projectProduct($product),
+			'product' => $projected,
 			'pages'   => $pagesOut,
 		);
 
@@ -1158,7 +1213,8 @@ class ConfigboxConfiguratorApiHelper {
 		$currency = self::getCurrencyInfo();
 		$cacheKey = 'startingconfiguration.product_'.$productId.'_'.preg_replace('/[^a-z0-9]/i', '', (string) $currency['code']);
 
-		$cached = ConfigboxCacheHelper::getFromCache($cacheKey);
+		// Durable: one small entry per product, which must outlast APCu emptying itself (ConfigboxCacheHelper::writeToCache())
+		$cached = ConfigboxCacheHelper::getFromCache($cacheKey, true);
 
 		if (is_array($cached)) {
 			return $cached;
@@ -1187,7 +1243,7 @@ class ConfigboxConfiguratorApiHelper {
 			'complete' => (bool) $state['complete'],
 		);
 
-		ConfigboxCacheHelper::writeToCache($cacheKey, $result);
+		ConfigboxCacheHelper::writeToCache($cacheKey, $result, true);
 
 		return $result;
 
@@ -1234,6 +1290,11 @@ class ConfigboxConfiguratorApiHelper {
 			$out['selectionFormat'] = (string) $formatHint;
 		}
 
+		// A question that only shows something. Emitted only when false: every other one takes a selection.
+		if ($question->takesSelection() == false) {
+			$out['takesSelection'] = false;
+		}
+
 		// The machine-readable companion: a JSON Schema of the stored selection value,
 		// with per-property descriptions. See ConfigboxQuestion::getSelectionSchema().
 		$selectionSchema = $question->getSelectionSchema();
@@ -1268,6 +1329,20 @@ class ConfigboxConfiguratorApiHelper {
 			$out['answered']    = !$question->isEmptySelection($selection);
 			$out['selection']   = self::projectSelection($selection, $question);
 			$out['outputValue'] = ($selection === null) ? '' : (string) $question->getOutputValue($selection);
+
+			$displayValues = $question->getDisplayValues();
+			if (count($displayValues)) {
+				$out['displayValues'] = $displayValues;
+				$displayUnits = array_intersect_key($question->getDisplayUnits(), $displayValues);
+				if (count($displayUnits)) {
+					$out['displayUnits'] = $displayUnits;
+				}
+			}
+
+			$displayText = $question->getDisplayText();
+			if ($displayText !== '') {
+				$out['displayText'] = $displayText;
+			}
 
 		}
 
@@ -1611,7 +1686,8 @@ class ConfigboxConfiguratorApiHelper {
 
 			$question = ConfigboxQuestion::getQuestion($questionId);
 
-			if (!$question->published || !$question->applies()) {
+			// One that takes no selection has nothing to pick
+			if (!$question->published || !$question->takesSelection() || !$question->applies()) {
 				unset($question);
 				continue;
 			}
@@ -2022,6 +2098,11 @@ class ConfigboxConfiguratorApiHelper {
 		}
 		else {
 			$out['field'] = isset($condition['field']) ? (string) $condition['field'] : '';
+
+			// Every other type explains itself - the stock date difference and a store's own alike
+			if (empty($out['unknownType'])) {
+				$out = array_merge($out, $handler->getExplanation($condition, $selections));
+			}
 		}
 
 		return $out;
@@ -3023,21 +3104,35 @@ class ConfigboxConfiguratorApiHelper {
 			// With Commerce on, the cart becomes a quote or an order taxed by ITS address, not by the session
 			// that priced the cart: the figures are the ones that document would get, for the address the
 			// customer chose - none yet, so their default one - and `taxBasis` says which address that is.
-			$preview = self::commerceCartPreview($cartDetails, !empty($cartDetails->positions) ? array_values($cartDetails->positions) : array());
+			$cartPositions = !empty($cartDetails->positions) ? array_values($cartDetails->positions) : array();
+			$preview = self::commerceCartPreview($cartDetails, $cartPositions);
+			$factor = self::cartFactor($inBaseCurrency);
+
+			// Without a document to preview (a guest, Commerce off) the cart's own taxes stand - but in another
+			// currency they are worked out from the converted net, as the order will do it (figuresIn()). The
+			// euro tax converted and rounded comes out a cent off: 2 x 156.65 is 313.30, 19 % of 1648.98 is 313.31.
+			$figures = null;
 			if ($preview) {
-				// In the customer's currency as the cart page has them: converted line by line, then added up
-				$factor = self::cartFactor($inBaseCurrency);
 				$figures = ($factor === 1.0) ? $preview->figures : Commerce2FreezeService::figuresIn($preview->figures, $factor);
+			}
+			elseif ($factor !== 1.0 && $cartPositions) {
+				$figures = Commerce2FreezeService::figuresIn(Commerce2FreezeService::figuresForTreatment($cartPositions, null), $factor);
+			}
+
+			if ($figures) {
+				// In the customer's currency as the cart page has them: converted line by line, then added up
 				$out['totals']['items'] = self::moneyIn($figures->net, $figures->gross, $inBaseCurrency);
 				$out['totals']['discount'] = ($figures->discount != 0.0) ? self::moneyIn($figures->discount, $figures->discountGross, $inBaseCurrency) : null;
 				$out['totals']['taxes'] = array();
 				foreach ($figures->taxesByRate as $row) {
 					$out['totals']['taxes'][] = array(
-						'rate'      => self::decimal($row['rate']),
+						'rate'      => self::rateDecimal($row['rate']),
 						'amount'    => self::decimal($row['amount']),
 					) + self::currencyOf($row['amount'], $inBaseCurrency);
 				}
-				$out['totals']['taxBasis'] = Commerce2FreezeService::previewBasis($preview);
+				if ($preview) {
+					$out['totals']['taxBasis'] = Commerce2FreezeService::previewBasis($preview);
+				}
 
 				// Each line at the rate its document line gets (none for a VAT-free export or supply)
 				foreach ($figures->lines as $index => $line) {
@@ -3046,8 +3141,9 @@ class ConfigboxConfiguratorApiHelper {
 					}
 					$rate = ((float) $line->tax != 0.0) ? (float) $line->rate : 0.0;
 					$net = (float) $out['positions'][$index]['lineTotal']['net'];
-					$out['positions'][$index]['lineTotal'] = self::moneyIn($net, $net + round($net * $rate / 100, 2), $inBaseCurrency);
-					$out['positions'][$index]['taxRate'] = self::decimal($rate);
+					$tax = ($rate != 0.0) ? ConfigboxTaxRates::taxOn($net, $rate, isset($line->components) ? $line->components : null, 2) : 0.0;
+					$out['positions'][$index]['lineTotal'] = self::moneyIn($net, $net + $tax, $inBaseCurrency);
+					$out['positions'][$index]['taxRate'] = self::rateDecimal($rate);
 				}
 			}
 
@@ -3184,6 +3280,8 @@ class ConfigboxConfiguratorApiHelper {
 			'quantity'       => (int) $position->quantity,
 			'isConfigurable' => !empty($position->isConfigurable),
 			'selections'     => $selections,
+			// NULL while there is none (the product has no code, or it is made with the quote or order)
+			'configurationCode' => !empty($position->configurationCode) ? (string) $position->configurationCode : null,
 		);
 
 		if (self::mayShowPrices($position->prod_id)) {
@@ -3207,8 +3305,8 @@ class ConfigboxConfiguratorApiHelper {
 			// what it is settles both.
 			$out['lineTotal'] = self::cartMoney($net, $gross, $inBaseCurrency);
 
-			// The rate of the tax in lineTotal.tax, as a percentage decimal string ("19.00").
-			$out['taxRate'] = isset($position->productData->taxRate) ? self::decimal($position->productData->taxRate) : null;
+			// The rate of the tax in lineTotal.tax, as a percentage decimal string ("19.00"; "14.975" for GST + QST).
+			$out['taxRate'] = isset($position->productData->taxRate) ? self::rateDecimal($position->productData->taxRate) : null;
 
 		}
 
@@ -3241,7 +3339,7 @@ class ConfigboxConfiguratorApiHelper {
 				continue;
 			}
 
-			$rate = self::decimal(isset($position->productData->taxRate) ? $position->productData->taxRate : 0);
+			$rate = self::rateDecimal(isset($position->productData->taxRate) ? $position->productData->taxRate : 0);
 
 			if (!isset($byRate[$rate])) {
 				$byRate[$rate] = 0.0;

@@ -94,8 +94,8 @@ assistant, on the spot and without AI:
   never reached the cart, working on a line of an old cart.
 
 What a check notices is marked **Serious**, **Worth a look** or **Minor**, listed at the top of the
-session with links to the requests it is about, and counted in the journal's list (filter **Check
-findings**). The same thing noticed several times is one entry that names every
+session with links to the requests it is about. The list finds such sessions under **What happened** →
+**Your store noticed something odd**. The same thing noticed several times is one entry that names every
 request it happened in. A session with such a finding is reviewed first - whatever the assistant said about it.
 
 ## What an assistant is told about your products
@@ -119,19 +119,14 @@ quote, and the assistant can request one.
 continues in a new, empty cart. An assistant that wants to change a quote puts its items back into
 the cart, changes them and requests a new quote; the first one stays valid until it expires.
 
-## Read it: Humans, Agents, Both
+## Read it
 
-You read all of it where your visitors' conversations already are. Both screens have one switch at
-the top:
+You read all of it where your visitors' conversations already are:
 
-**Humans** - what visitors said to your own assistant. **Agents** - what customers' assistants ran
-into. **Both** - everything, which is what you see when you open the screen.
-
-- **AI Assistant → Conversation Journal** lists the sessions of AI agents next to the
-  conversations, marked **AI agent**, with the assistant's name and who it acted for. Open one to
-  read it like a conversation - each request, what your store answered, what your store's checks
-  noticed, the assistant's feedback - and follow the button **Everything this assistant did that
-  day** to the agent activity list.
+- **AI Assistant → Conversations** has a tab **Customers' AI agents**: for which customer, which
+  assistant, how many steps, and how it ended. Open one to read it like a conversation - what the
+  assistant looked for, what it chose, what your store refused and why, the feedback it gave. The quote
+  or the order it ended up with is a link. **Every request, word for word** has the rest.
 - **AI Assistant → Recommendations** has what to do about it. An entry that came from an assistant
   is marked **AI agent**, one that both visitors and assistants ran into **Humans and AI agents**,
   and the quotes below it say who said them.
@@ -149,7 +144,7 @@ Connect an assistant to a test account and ask it:
 3. *Put it in the cart and get me a quote.*
 4. *Change that quote: make it one size larger.*
 
-Then open the Conversation Journal, choose **Agents**, and read what your store looked like from
+Then open Conversations, choose the tab **Customers' AI agents**, and read what your store looked like from
 the other side.
 
 ## Good to know

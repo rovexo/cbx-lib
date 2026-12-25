@@ -123,6 +123,7 @@ class ConfigboxModelPartSyncRuns extends KenedoModel {
 		);
 
 		$propDefs['message'] = array(
+			'readNullable' => true,
 			'name'=>'message', 'dataType' => 'text',
 			'label'=>KText::_('Result'),
 			'type'=>'string',

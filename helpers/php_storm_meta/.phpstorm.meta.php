@@ -47,6 +47,7 @@ namespace PHPSTORM_META {
 	override(\ConfigboxCondition::getCondition(0), map([
 		'Calculation' => \ConfigboxConditionCalculation::class,
 		'CustomerGroup' => \ConfigboxConditionCustomerGroup::class,
+		'DateDifference' => \ConfigboxConditionDateDifference::class,
 		'Negation' => \ConfigboxConditionNegation::class,
 		'QuestionProperty' => \ConfigboxConditionQuestionProperty::class,
 	]));

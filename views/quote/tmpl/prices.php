@@ -58,7 +58,11 @@ $money = function($amount) use ($quote) {
 			<tr class="cb-quote-line<?php echo $own ? ' cb-quote-line-own' : '';?>">
 				<td>
 					<div class="fw-semibold"><?php echo hsc($line['title']);?></div>
-					<?php echo $this->getLineSelectionsHtml($line['lineId'], isset($line['configurationCode']) ? $line['configurationCode'] : '');?>
+					<?php if (!empty($line['sku'])) { ?>
+						<div class="small cb-quote-line-sku"><?php echo KText::_('ORDER_LINE_SKU', 'SKU');?>: <?php echo hsc($line['sku']);?></div>
+					<?php } ?>
+					<?php echo $this->getLineCodeHtml($line['lineId']);?>
+					<?php echo $this->getLineSelectionsHtml($line['lineId']);?>
 					<?php if ($lineRow && $lineRow->partner_unit_price_net !== null) { ?>
 						<div class="small text-body-secondary cb-quote-line-partner-price"><?php echo hsc(sprintf(KText::_('LINE_PRICES_PARTNER_CHARGES', 'The sales partner charges its customer %s'), ConfigboxCurrencyHelper::getFormattedIn($lineRow->partner_unit_price_net, $quote['currency'])));?></div>
 					<?php } ?>

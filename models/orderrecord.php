@@ -1117,7 +1117,28 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			}
 			else {
 
-				$rate = $this->findOrderRateForPlace($orderId, $taxClassId, $countryId, $stateId, $countyId, $cityId);
+				// Taxed where the order was taxed (One-Stop Shop, ConfigboxOss): the store's own country for a sale
+				// below the threshold - that country's rate, without the delivery's state or city. A tax the
+				// customer is exempt from stays out (ConfigboxTaxExemption).
+				$placeCountryId = $countryId;
+				$placeStateId = $stateId;
+				$placeCountyId = $countyId;
+				$placeCityId = $cityId;
+				$skip = array();
+				if ($orderId) {
+					$treatment = ConfigboxTaxTreatment::forOrder($orderId);
+					$taxedIn = (string) $treatment->taxationCountryCode;
+					if ($taxedIn !== '' && $taxedIn !== (string) $treatment->deliveryCountryCode && $taxedIn !== 'XI') {
+						$taxedInId = (int) ConfigboxCountryHelper::getCountryIdByCountry2Code($taxedIn);
+						if ($taxedInId) {
+							$placeCountryId = $taxedInId;
+							$placeStateId = $placeCountyId = $placeCityId = 0;
+						}
+					}
+					$skip = !empty($treatment->exemptTaxes) ? (array) $treatment->exemptTaxes : array();
+				}
+
+				$rate = $this->findOrderRateForPlace($orderId, $taxClassId, $placeCountryId, $placeStateId, $placeCountyId, $placeCityId, $skip);
 
 				if ($rate === null) {
 					KLog::log('Could not find tax rate for tax class id: '.$taxClassId, 'error', KText::_('Could not find tax rate for tax class id: "'.$taxClassId.'"'));
@@ -1152,7 +1173,7 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 	 * @param int $cityId
 	 * @return array|null {tax_rate: string|float, tax_code: string}, NULL when the order has no such tax class
 	 */
-	protected function findOrderRateForPlace($orderId, $taxClassId, $countryId, $stateId, $countyId, $cityId) {
+	protected function findOrderRateForPlace($orderId, $taxClassId, $countryId, $stateId, $countyId, $cityId, $skip = array()) {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT * FROM `#__cbcheckout_order_tax_class_rates` WHERE `order_id` = :orderId AND `tax_class_id` = :taxClassId", array('orderId' => (int) $orderId, 'taxClassId' => (int) $taxClassId));
@@ -1174,13 +1195,24 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			}
 		}
 
-		$result = array('tax_rate' => $rows[0]['default_tax_rate'], 'tax_code' => '');
+		// A rate made of two taxes (3.8.404): the rate charged is both (ConfigboxTaxRates::combine())
+		$withSecond = function ($rate, $row, $prefix) use ($skip) {
+			if ($rate === null || !array_key_exists($prefix.'tax2_rate', $row)) {
+				return $rate;
+			}
+			$entry = array('tax_rate' => $rate, 'tax_name' => $row[$prefix.'tax_name'], 'tax2_name' => $row[$prefix.'tax2_name'],
+				'tax2_rate' => $row[$prefix.'tax2_rate'], 'tax2_compound' => $row[$prefix.'tax2_compound']);
+			$components = ConfigboxTaxRates::componentsOf($entry, $skip);
+			return (count($components) > 1 || $skip) ? ConfigboxTaxRates::combine($components) : $rate;
+		};
+
+		$result = array('tax_rate' => $withSecond($rows[0]['default_tax_rate'], $rows[0], 'default_'), 'tax_code' => '');
 
 		if (!empty($rows[0]['most_specific_wins'])) {
 
 			foreach ($places as $row) {
 				if ($row['tax_rate'] !== null) {
-					$result['tax_rate'] = $row['tax_rate'];
+					$result['tax_rate'] = $withSecond($row['tax_rate'], $row, '');
 					break;
 				}
 			}
@@ -1221,14 +1253,70 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 	function freezeTaxRates($orderId) {
 
 		$db = KenedoPlatform::getDb();
+
+		// The tax's name and a second tax (3.8.404) travel with the rates
+		$second = ConfigboxUpdateHelper::tableFieldExists('#__cbcheckout_order_tax_class_rates', 'default_tax2_rate');
+		$columns = $second ? ", `tax_name`, `tax2_name`, `tax2_rate`, `tax2_compound`, `default_tax_name`, `default_tax2_name`, `default_tax2_rate`, `default_tax2_compound`" : '';
+		$values = $second ? ", tcr.`tax_name`, tcr.`tax2_name`, tcr.`tax2_rate`, IFNULL(tcr.`tax2_compound`, 0), tc.`tax_name`, tc.`tax2_name`, tc.`tax2_rate`, IFNULL(tc.`tax2_compound`, 0)" : '';
+
 		$db->setPreparedQuery("
 			INSERT INTO `#__cbcheckout_order_tax_class_rates`
-			(`order_id`, `tax_class_id`, `city_id`, `county_id`, `state_id`, `country_id`, `tax_rate`, `default_tax_rate`, `tax_code`, `most_specific_wins`)
-			SELECT :orderId, tc.`id`, IFNULL(tcr.`city_id`, 0), IFNULL(tcr.`county_id`, 0), IFNULL(tcr.`state_id`, 0), IFNULL(tcr.`country_id`, 0), tcr.`tax_rate`, tc.`default_tax_rate`, IFNULL(tcr.`tax_code`, ''), 1
+			(`order_id`, `tax_class_id`, `city_id`, `county_id`, `state_id`, `country_id`, `tax_rate`, `default_tax_rate`, `tax_code`, `most_specific_wins`".$columns.")
+			SELECT :orderId, tc.`id`, IFNULL(tcr.`city_id`, 0), IFNULL(tcr.`county_id`, 0), IFNULL(tcr.`state_id`, 0), IFNULL(tcr.`country_id`, 0), tcr.`tax_rate`, tc.`default_tax_rate`, IFNULL(tcr.`tax_code`, ''), 1".$values."
 			FROM `#__configbox_tax_classes` AS tc
 			LEFT JOIN `#__configbox_tax_class_rates` AS tcr ON tc.`id` = tcr.`tax_class_id`", array('orderId' => (int) $orderId));
 		$db->query();
 
+		$this->freezeEuTableRates($orderId);
+
+	}
+
+	/**
+	 * The EU VAT rate table's rates (ConfigboxEuVatRates) as the order's own country rows: for each tax class with
+	 * an EU rate category, every member state without a rate of its own gets the table's rate of today - so the
+	 * order keeps it when the table changes.
+	 *
+	 * @param int $orderId
+	 */
+	protected function freezeEuTableRates($orderId) {
+
+		if (!ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_classes', 'eu_rate_category') || !ConfigboxUpdateHelper::tableExists('#__cbx_eu_vat_rate')) {
+			return;
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setQuery("SELECT `id`, `eu_rate_category`, `default_tax_rate` FROM `#__configbox_tax_classes` WHERE `eu_rate_category` IS NOT NULL AND `eu_rate_category` <> ''");
+		$classes = (array) $db->loadObjectList();
+		if (!$classes) {
+			return;
+		}
+
+		foreach ($classes as $class) {
+
+			$db->setPreparedQuery("SELECT `country_id`, `tax_rate` FROM `#__cbcheckout_order_tax_class_rates` WHERE `order_id` = :orderId AND `tax_class_id` = :classId AND `country_id` <> 0",
+				array('orderId' => (int) $orderId, 'classId' => (int) $class->id));
+			$own = array();
+			foreach ((array) $db->loadObjectList() as $row) {
+				if ($row->tax_rate !== null) {
+					$own[(int) $row->country_id] = true;
+				}
+			}
+
+			foreach (ConfigboxEuVatRates::COUNTRIES as $code) {
+				$countryId = (int) ConfigboxCountryHelper::getCountryIdByCountry2Code($code === 'GR' ? 'GR' : $code);
+				if (!$countryId || isset($own[$countryId])) {
+					continue;
+				}
+				$rate = ConfigboxEuVatRates::rateFor($code, (string) $class->eu_rate_category);
+				if ($rate === null) {
+					continue;
+				}
+				$db->setPreparedQuery("INSERT INTO `#__cbcheckout_order_tax_class_rates` (`order_id`, `tax_class_id`, `city_id`, `county_id`, `state_id`, `country_id`, `tax_rate`, `default_tax_rate`, `tax_code`, `most_specific_wins`)
+					VALUES (:orderId, :classId, 0, 0, 0, :countryId, :rate, :defaultRate, '', 1)",
+					array('orderId' => (int) $orderId, 'classId' => (int) $class->id, 'countryId' => $countryId, 'rate' => (float) $rate, 'defaultRate' => $class->default_tax_rate));
+				$db->query();
+			}
+		}
 	}
 
 	function getOrderRecordTaxCode($orderId, $taxClassId, $orderAddress, $checkVatFree = true) {
@@ -1298,6 +1386,11 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			if ($response === false) {
 				throw KenedoSystemException::logged('Could not update order status of order "'.$orderId.'" to "'.$status.'". A status update plugin returned false.');
 			}
+		}
+
+		// Cancelled or refunded: the tax returns correct it from now on (ConfigboxTaxReport)
+		if (in_array((int) $status, ConfigboxTaxReport::reversalStatuses(), true)) {
+			ConfigboxTaxReport::markReversed('classic', (int) $orderId);
 		}
 
 		return true;
@@ -1533,8 +1626,10 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 				ConfigboxCacheHelper::copyTranslationToOrder($orderRecord->id, '#__configbox_strings', 52, $cartPosition->productData->id); // Product Custom 5
 				ConfigboxCacheHelper::copyTranslationToOrder($orderRecord->id, '#__configbox_strings', 53, $cartPosition->productData->id); // Product Custom 6
 
-				// The configuration code, frozen with the position (NULL without a pattern)
-				$position->configuration_code = ConfigboxBomHelper::configurationCodeOfCartPosition($cartPosition);
+				// The configuration code, frozen with the position, or why there is none
+				foreach (ConfigboxConfigurationCodes::getDocumentColumns($cartPosition) as $column => $value) {
+					$position->$column = $value;
+				}
 
 				// Insert the position
 				$db->insertObject('#__cbcheckout_order_positions', $position, 'id');
@@ -1925,6 +2020,14 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 			}
 		}
 
+		// None made: the product image below
+		if (ConfigboxVisualization::isGenerated($cartPosition->productData)) {
+			$generated = ConfigboxProductImageHelper::createGeneratedImage($cartPosition->id, $dirPositionImages.'/'.$orderRecordId.'-'.$orderPositionId);
+			if ($generated !== '') {
+				return basename($generated);
+			}
+		}
+
 		switch ($cartPosition->productData->visualization_type) {
 
 			case 'none':
@@ -1974,14 +2077,23 @@ class ConfigboxModelOrderRecord extends KenedoModel {
 	 * Stores the Google Analytics Client ID (for transaction tracking in GA Enhanced Ecommerce and payment
 	 * tracking in regular Ecommerce). Used on checkout page.
 	 *
+	 * The consent answer is stored with it (tracking_consent): 1 = the visitor granted statistics in the store's
+	 * cookie banner, NULL = not asked (the store does not wait for consent). ObserverGoogleAnalytics sends the
+	 * purchase only with 1 while the store waits for consent.
+	 *
 	 * @param int $orderId
 	 * @param string $clientId
+	 * @param int|null $consent
 	 * @throws Exception In case the UPDATE query fails
 	 */
-	function storeGaClientId($orderId, $clientId) {
+	function storeGaClientId($orderId, $clientId, $consent = null) {
 
 		$db = KenedoPlatform::getDb();
-		$query = "UPDATE `#__cbcheckout_order_records` SET `ga_client_id` = '".$db->getEscaped($clientId)."' WHERE `id` = ".intval($orderId);
+		$query = "UPDATE `#__cbcheckout_order_records` SET `ga_client_id` = '".$db->getEscaped($clientId)."'";
+		if (ConfigboxUpdateHelper::tableFieldExists('#__cbcheckout_order_records', 'tracking_consent')) {
+			$query .= ", `tracking_consent` = ".(($consent === null) ? 'NULL' : (int) $consent);
+		}
+		$query .= " WHERE `id` = ".intval($orderId);
 		$db->setQuery($query);
 		$db->query();
 

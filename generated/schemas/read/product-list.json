@@ -23,7 +23,10 @@
     "properties": {
         "description": {
             "description": "Description — Rich text rendered above the products. Accepts HTML.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 40,
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "translatable",
@@ -68,7 +71,10 @@
         },
         "label": {
             "description": "URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-            "type": "string",
+            "type": [
+                "string",
+                "null"
+            ],
             "x-configbox-langtype": 19,
             "x-configbox-logical-type": "string",
             "x-configbox-platforms": [
@@ -102,8 +108,9 @@
             "default": "0",
             "description": "Product order — How products are ordered on the list page. `manual` uses the order set by the assignment records; the other values sort by the named field.",
             "enum": [
-                0,
-                1
+                "",
+                "0",
+                "1"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(50) NOT NULL",
@@ -126,6 +133,39 @@
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true
+        },
+        "tracking_category": {
+            "default": "",
+            "description": "Tracking category — Category path for products without one of their own.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(500) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_list_id": {
+            "default": "",
+            "description": "Tracking ID — `item_list_id` in GA4. Generated from the title when empty.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(50) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "tracking_list_name": {
+            "default": "",
+            "description": "Tracking name — `item_list_name` in GA4.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(100) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
         }
     },
     "required": [
@@ -138,7 +178,10 @@
         "ordering",
         "product_sorting",
         "published",
-        "title"
+        "title",
+        "tracking_category",
+        "tracking_list_id",
+        "tracking_list_name"
     ],
     "title": "product-list",
     "type": "object",

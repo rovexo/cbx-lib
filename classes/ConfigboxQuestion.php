@@ -183,6 +183,38 @@ class ConfigboxQuestion extends ConfigboxRecordQuestion {
 	}
 
 	/**
+	 * Whether the answers price a question of this type: its selection is one of the question's answers
+	 * (an answer id), and the chosen answer's price, recurring price and weight are what the configuration
+	 * costs and weighs - as for the stock radio buttons, dropdown, images and check box.
+	 *
+	 * The question form asks it for a store's own type: a type priced by its answers gets no Calculations
+	 * section (price, recurring price and weight calculation), because a calculation on the question would
+	 * price over its answers. A type whose value the customer enters - a number, a text, a composite, also
+	 * one that refers to answers, such as a quantity per answer - is priced through those calculations
+	 * (docs/customization/com_configbox_custom_question_types.md, §2.6) and keeps the base answer, false.
+	 *
+	 * Static so the form can ask by type NAME, before any question of the type exists; a type's class
+	 * overrides it. A type without a class counts as one without answers.
+	 *
+	 * @return bool
+	 * @see typeIsPricedByAnswers()
+	 */
+	public static function isPricedByAnswers() {
+		return false;
+	}
+
+	/**
+	 * What the class of a question type answers to isPricedByAnswers(); false for a type without a class.
+	 *
+	 * @param string $type A question_type value
+	 * @return bool
+	 */
+	public static function typeIsPricedByAnswers($type) {
+		$className = self::getTypeClassName($type);
+		return ($className !== null) && (bool) $className::isPricedByAnswers();
+	}
+
+	/**
 	 * The types a SAVED question of this type may still be changed to.
 	 *
 	 * A question's type decides what its selection is (an answer id, a text, a number, a date, a
@@ -292,6 +324,32 @@ class ConfigboxQuestion extends ConfigboxRecordQuestion {
 	 */
 	function onSelectionCopied($selection, $sourcePositionId, $targetPositionId) {
 		return $selection;
+	}
+
+	/**
+	 * What a link to the configuration carries for this question (ConfigboxConfigurationLinks). The link can be passed
+	 * on to anybody.
+	 *
+	 * The base types return the selection as it is. A type whose selection means nothing outside its position returns a
+	 * reference that getSelectionFromLink() understands; one whose value must not travel returns null.
+	 *
+	 * @param string $selection A stored selection
+	 * @return string|null null to leave the question out of links
+	 */
+	public function getLinkSelection($selection) {
+		return $selection;
+	}
+
+	/**
+	 * The other way round: the selection for a new position, from what a link carries. Anybody can write a link, so trust
+	 * nothing in it. Whether the question takes the selection now is checked afterwards.
+	 *
+	 * @param string $linkSelection What getLinkSelection() returned once
+	 * @param int $targetPositionId The new position
+	 * @return string|null null when nothing can be made of it any more
+	 */
+	public function getSelectionFromLink($linkSelection, $targetPositionId) {
+		return $linkSelection;
 	}
 
 	/**
@@ -637,6 +695,44 @@ class ConfigboxQuestion extends ConfigboxRecordQuestion {
 	}
 
 	/**
+	 * Why a selection made earlier cannot be ordered any more - asked right before an order is made of a cart
+	 * (ConfigboxCheckoutIssues), and by the cart page. '' = it can. Here: the store switched the chosen answer off,
+	 * or a rule added since excludes it. The calendar type adds a date that is too early by now; a type of your own
+	 * overrides this.
+	 *
+	 * @param mixed $selection The stored selection, never an empty one
+	 * @return string A sentence for the customer
+	 */
+	function getCheckoutIssue($selection) {
+
+		// Only where the selection is one of the question's answers (published ones are loaded)
+		if ($this->selectionIsAnswerId() == false) {
+			return '';
+		}
+
+		if (!isset($this->answers[$selection])) {
+			return KText::_('CHECKOUT_ISSUE_ANSWER_GONE', 'This answer is no longer offered.');
+		}
+
+		if ($this->answers[$selection]->applies() == false) {
+			return KText::_('CHECKOUT_ISSUE_ANSWER_EXCLUDED', 'This answer can no longer be chosen with the rest of this configuration.');
+		}
+
+		return '';
+	}
+
+	/**
+	 * Whether the minimum or maximum comes from a calculation, so that it can change with any selection.
+	 * The configurator then gets both anew with every answer (validationValues).
+	 *
+	 * @return bool
+	 * @see ConfigboxModelCartposition::getDynamicValidationValues()
+	 */
+	function hasCalculatedLimits() {
+		return (!empty($this->calcmodel_id_min_val) || !empty($this->calcmodel_id_max_val));
+	}
+
+	/**
 	 * @return float|null A number with the minimum or NULL if there is no minimum
 	 */
 	function getMinimumValue($selections = NULL) {
@@ -804,6 +900,74 @@ class ConfigboxQuestion extends ConfigboxRecordQuestion {
 
 	function getType() {
 		return $this->question_type;
+	}
+
+	/**
+	 * Whether the customer answers this question at all. A type that only shows something (the stock
+	 * `calculatedinfo`) returns false: the runtime API says so (`takesSelection`), and the lists of what
+	 * can still be answered leave the question out.
+	 *
+	 * @return bool
+	 */
+	public function takesSelection() {
+		return true;
+	}
+
+	/**
+	 * Values the question shows that depend on the configuration, by a key of the type's choosing.
+	 *
+	 * The answer to every selection carries them for the questions of the current page
+	 * (`displayValues`), and the configurator page writes each into the question's elements with
+	 * `data-display-value="<key>"`, then fires `cbDisplayValuesChange` on the question. So a custom type
+	 * gets a live figure by returning it here and rendering such an element.
+	 *
+	 * @param string[]|null $selections Selections keyed by question id; NULL for the live configuration
+	 * @return string[] key => plain text as the customer reads it
+	 */
+	public function getDisplayValues($selections = NULL) {
+		return array();
+	}
+
+	/**
+	 * The units of the display values that have one, by the same keys. They do not depend on the
+	 * configuration, so the page prints them once beside the value.
+	 *
+	 * @return string[] key => unit in the customer's language
+	 */
+	public function getDisplayUnits() {
+		return array();
+	}
+
+	/**
+	 * What the question tells the customer, as plain text with the current values in it. Only for a
+	 * type that shows something of its own.
+	 *
+	 * @param string[]|null $selections
+	 * @return string
+	 */
+	public function getDisplayText($selections = NULL) {
+		return '';
+	}
+
+	/**
+	 * getDisplayValues() of every question of a page that has some, in the live configuration.
+	 *
+	 * @param int $pageId
+	 * @return array[] question id => values
+	 */
+	public static function getPageDisplayValues($pageId) {
+
+		$out = array();
+
+		foreach ((ConfigboxAssignmentsHelper::getPageQuestionIds((int) $pageId) ?: array()) as $questionId) {
+			$values = self::getQuestion($questionId)->getDisplayValues();
+			if (count($values)) {
+				$out[$questionId] = $values;
+			}
+		}
+
+		return $out;
+
 	}
 
 	/**

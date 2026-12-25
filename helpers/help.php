@@ -6,8 +6,8 @@
  * This helper reads those files straight from the installed component - no network, no build step -
  * and renders them as HTML for the adminhelp view (the full guide browser) and the per-screen
  * help panel. The Markdown renderer intentionally covers only the constructs the authoring
- * standard allows (headings, paragraphs, lists with nested content, tables, blockquotes, fenced
- * code, images, emphasis, inline code and relative links).
+ * standard allows (headings, paragraphs, lists with nested content, tables, blockquotes,
+ * admonitions, fenced code, images, emphasis, inline code and relative links).
  */
 class ConfigboxHelpHelper {
 
@@ -73,6 +73,9 @@ class ConfigboxHelpHelper {
 			'admincustomergroups' 	=> 'commerce/set-up-customer-groups.md',
 			'admincurrencies' 		=> 'commerce/manage-currencies.md',
 			'admintaxclasses' 		=> 'commerce/set-up-taxes.md',
+			'admineuvatrates' 		=> 'commerce/set-up-taxes.md',
+			'admintaxexemptions' 	=> 'commerce/set-up-taxes.md',
+			'adminossreport' 		=> 'commerce/set-up-taxes.md',
 			'admincountries' 		=> 'commerce/set-up-taxes.md',
 			'adminstates' 			=> 'commerce/set-up-taxes.md',
 			'admincounties' 		=> 'commerce/set-up-taxes.md',
@@ -83,6 +86,7 @@ class ConfigboxHelpHelper {
 			'adminpaymentmethods' 	=> 'commerce/set-up-payment-methods.md',
 			'adminpaymentproviders' => 'commerce/set-up-payment-methods.md',
 			'adminpayments' 		=> 'orders/track-payments.md',
+			'commercepayments' 		=> 'orders/track-payments.md',
 
 			'adminorders' 			=> 'orders/process-an-order.md',
 			'adminorderslip' 		=> 'orders/process-an-order.md',
@@ -109,6 +113,9 @@ class ConfigboxHelpHelper {
 			'invitations' 			=> 'commerce/invite-a-sales-partners-employee-or-a-customer.md',
 			'managerhome' 			=> 'commerce/give-a-regional-sales-manager-their-own-view.md',
 
+			'adminbackendassistant'  => 'ai-assistant/work-from-your-own-claude-app.md',
+			'adminbuilderassistant'  => 'products/build-a-product-in-the-shop.md',
+			'adminshopassistant'     => 'ai-assistant/set-up-the-assistant.md',
 			'agentactivity' 		=> 'ai-assistant/see-what-assistants-did.md',
 			'adminchatconversations' => 'ai-assistant/read-the-conversation-journal.md',
 			'adminchatrecommendations' => 'ai-assistant/send-recommendations-to-your-team.md',
@@ -120,6 +127,9 @@ class ConfigboxHelpHelper {
 			'adminwebhooks'          => 'settings/connect-webhooks.md',
 			'adminwebhookdeliveries' => 'settings/connect-webhooks.md',
 			'admincustomerwebhooks'  => 'settings/customer-webhooks.md',
+			'adminstaffaudit'        => 'settings/data-protection-gdpr.md',
+			'admintrackingevents'    => 'settings/follow-your-conversions.md',
+			'admingooglesetup'       => 'settings/follow-your-conversions.md',
 
 			'adminparts'             => 'materials/keep-the-parts-catalogue-in-sync.md',
 			'adminpartsources'       => 'materials/keep-the-parts-catalogue-in-sync.md',
@@ -407,15 +417,21 @@ class ConfigboxHelpHelper {
 		// Property definitions carry such links in their notes, and they are also read where no
 		// address can be routed (a console command storing a record) - there the text stands alone.
 		try {
-			$url = self::getHelpUrl($articlePath);
+			$url = self::getHelpUrl($articlePath, false);
 		}
 		catch (Throwable $e) {
 			return hsc($text);
 		}
 
+		// The router may also answer with nothing there instead of failing
+		if ((string) $url === '') {
+			return hsc($text);
+		}
+
 		$anchor = preg_replace('/[^a-z0-9-]/', '', (string) $anchor);
 
-		return '<a class="cb-help-article-link" href="'.hsc($url).($anchor !== '' ? '#'.$anchor : '').'" data-help-article="'.hsc($articlePath).'"'
+		// getRoute() may answer with &amp; already
+		return '<a class="cb-help-article-link" href="'.hsc(htmlspecialchars_decode($url)).($anchor !== '' ? '#'.$anchor : '').'" data-help-article="'.hsc($articlePath).'"'
 			.($anchor !== '' ? ' data-help-anchor="'.$anchor.'"' : '').'>'
 			.'<i class="fa fa-question-circle" aria-hidden="true"></i> '.hsc($text).'</a>';
 	}
@@ -509,12 +525,12 @@ class ConfigboxHelpHelper {
 	 * @param string|null $articlePath article path relative to docs/admin-guide, NULL for the landing page
 	 * @return string
 	 */
-	public static function getHelpUrl($articlePath = NULL) {
+	public static function getHelpUrl($articlePath = NULL, $encode = true) {
 		$url = 'index.php?option=com_configbox&controller=adminhelp';
 		if ($articlePath) {
 			$url .= '&article='.urlencode($articlePath);
 		}
-		return KLink::getRoute($url);
+		return KLink::getRoute($url, $encode);
 	}
 
 	/**
@@ -599,14 +615,14 @@ class ConfigboxHelpHelper {
 			}
 
 			usort($system['articles'], function($a, $b) {
-				return $a['position'] - $b['position'];
+				return $a['position'] <=> $b['position'];
 			});
 
 			$systems[] = $system;
 		}
 
 		usort($systems, function($a, $b) {
-			return $a['position'] - $b['position'];
+			return $a['position'] <=> $b['position'];
 		});
 
 		self::$guideIndex = array(
@@ -699,7 +715,7 @@ class ConfigboxHelpHelper {
 			'title' => ($title) ? $title : (isset($frontMatter['sidebar_label']) ? $frontMatter['sidebar_label'] : $articlePath),
 			'label' => (isset($frontMatter['sidebar_label'])) ? $frontMatter['sidebar_label'] : $title,
 			'description' => (isset($frontMatter['description'])) ? $frontMatter['description'] : '',
-			'position' => (isset($frontMatter['sidebar_position'])) ? (int)$frontMatter['sidebar_position'] : 99,
+			'position' => (isset($frontMatter['sidebar_position'])) ? (float)$frontMatter['sidebar_position'] : 99,
 		);
 	}
 
@@ -888,6 +904,18 @@ class ConfigboxHelpHelper {
 				continue;
 			}
 
+			// Admonition (Docusaurus): ":::warning Optional title" ... ":::"
+			if (preg_match(self::ADMONITION_OPEN_PATTERN, $line, $matches)) {
+				$html .= self::renderAdmonition($lines, $i, $matches, $baseRelDir);
+				continue;
+			}
+
+			// A closing fence without its opening one: dropped, not shown as text
+			if (preg_match('/^\s*:{3,}\s*$/', $line)) {
+				$i++;
+				continue;
+			}
+
 			// Heading
 			if (preg_match('/^(#{1,6})\s+(.*)$/', $line, $matches)) {
 				$level = strlen($matches[1]);
@@ -949,7 +977,7 @@ class ConfigboxHelpHelper {
 			while ($i < $count && trim($lines[$i]) !== ''
 				&& !preg_match('/^(\s*)([-*]|\d+\.)\s+/', $lines[$i])
 				&& !preg_match('/^#{1,6}\s+/', $lines[$i])
-				&& !preg_match('/^\s*(>|```)/', $lines[$i])
+				&& !preg_match('/^\s*(>|```|:::)/', $lines[$i])
 				&& strpos(trim($lines[$i]), '|') !== 0) {
 				$paragraph[] = trim($lines[$i]);
 				$i++;
@@ -967,6 +995,66 @@ class ConfigboxHelpHelper {
 
 		return $html;
 	}
+
+	/**
+	 * Renders a Docusaurus admonition as a box: ":::note Title" (or ":::note[Title]") opens it, a line of the same
+	 * number of colons closes it. The body is Markdown of its own, so an admonition may hold lists, code or another
+	 * admonition fenced with more colons. Without a closing fence the box runs to the end of the content, as in
+	 * Docusaurus.
+	 *
+	 * Output: <aside class="cb-help-admonition cb-help-admonition--{type}"> with an optional
+	 * <p class="cb-help-admonition-title"> - help.css styles it per type through --cb-help-admonition-* tokens.
+	 *
+	 * @param string[] $lines
+	 * @param int $i Index of the opening line; left at the line after the closing fence
+	 * @param string[] $matches The match of ADMONITION_OPEN_PATTERN on the opening line
+	 * @param string $baseRelDir
+	 * @return string
+	 */
+	protected static function renderAdmonition($lines, &$i, $matches, $baseRelDir) {
+
+		$fence = $matches[1];
+		$type = strtolower($matches[2]);
+		$type = isset(self::$admonitionTypes[$type]) ? self::$admonitionTypes[$type] : 'note';
+		// preg_match leaves out groups that took no part at the end of the match
+		$title = (isset($matches[3]) && $matches[3] !== '') ? $matches[3] : (isset($matches[4]) ? $matches[4] : '');
+		$title = trim($title);
+
+		$body = array();
+		$count = count($lines);
+		$i++;
+		while ($i < $count && !preg_match('/^\s*'.preg_quote($fence, '/').'\s*$/', $lines[$i])) {
+			$body[] = $lines[$i];
+			$i++;
+		}
+		$i++;
+
+		$html = '<aside class="cb-help-admonition cb-help-admonition--'.$type.'" role="note">'."\n";
+		if ($title !== '') {
+			$html .= '<p class="cb-help-admonition-title">'.self::renderInline($title, $baseRelDir).'</p>'."\n";
+		}
+		$html .= self::renderBlocks($body, $baseRelDir);
+		$html .= '</aside>'."\n";
+
+		return $html;
+	}
+
+	/**
+	 * Opening line of an admonition: the fence (3+ colons), the type, then a title in brackets or after a space.
+	 */
+	const ADMONITION_OPEN_PATTERN = '/^\s*(:{3,})([a-z]+)(?:\[([^\]]*)\])?(?:\s+(.*))?\s*$/i';
+
+	/**
+	 * @var string[] Admonition types Docusaurus knows => the box drawn (class suffix). Unknown types draw a note.
+	 */
+	protected static $admonitionTypes = array(
+		'note' => 'note',
+		'tip' => 'tip',
+		'info' => 'info',
+		'warning' => 'warning',
+		'caution' => 'warning',
+		'danger' => 'danger',
+	);
 
 	/**
 	 * A table starts with a | line followed by a |---|---| separator line.

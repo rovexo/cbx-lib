@@ -13,6 +13,15 @@ defined('CB_VALID_ENTRY') or die();
 class KenedoPropertyApitokenscopes extends KenedoProperty {
 
 	/**
+	 * The hidden input the template posts next to the inputs, so that nothing chosen is a choice, not "unchanged".
+	 *
+	 * @return string
+	 */
+	public function getRequestMarkerName() {
+		return $this->propertyName.'_submitted';
+	}
+
+	/**
 	 * Checkboxes send nothing at all when none are ticked, which is indistinguishable from the field
 	 * not being in the request - and absent must mean "unchanged" so seeding from the stored record
 	 * works. The template posts this marker alongside the checkboxes; marker without values is a
@@ -25,7 +34,7 @@ class KenedoPropertyApitokenscopes extends KenedoProperty {
 		$raw = KRequest::getVar($this->propertyName, NULL);
 
 		if ($raw === NULL) {
-			$markerSent = (KRequest::getVar($this->propertyName.'_submitted', NULL) !== NULL);
+			$markerSent = (KRequest::getVar($this->getRequestMarkerName(), NULL) !== NULL);
 			$data->{$this->propertyName} = ($markerSent) ? '' : NULL;
 			return;
 		}
@@ -130,6 +139,11 @@ class KenedoPropertyApitokenscopes extends KenedoProperty {
 
 		return $wheres;
 
+	}
+
+	/** The stored scopes, as a list: escaped text. */
+	function getCellContentInListingTable($record) {
+		return $this->getTextCellContent($record);
 	}
 
 	function getOutputValueFromRecordData($record) {

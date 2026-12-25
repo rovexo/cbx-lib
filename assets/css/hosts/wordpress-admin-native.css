@@ -562,3 +562,18 @@
 	z-index:1;
 	box-shadow:0 0 0 1px var(--cb-surface), 0 0 0 3px var(--cb-skin-accent);
 }
+
+/* WordPress core draws a tick into every checked checkbox and a dot into every checked radio (::before). A Bootstrap
+   switch has its own knob and a Bootstrap radio its own dot, so the second one is taken away. */
+.cb-content .form-switch .form-check-input:checked::before,
+.cb-content .cb-compliance-switch:checked::before,
+.cb-content input[type=radio].form-check-input:checked::before {
+	content:none;
+}
+
+/* WordPress draws a plain radio with its border (appearance none); admin.css takes the border off the generated
+   forms' radios, which left the unticked ones invisible here. Give them WordPress's own circle back. */
+.cb-content input[type=radio]:not(.form-check-input) {
+	border:1px solid #8c8f94;
+	border-radius:50%;
+}

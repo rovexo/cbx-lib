@@ -109,11 +109,11 @@ The columns:
 | **Stripe** | Yes - Stripe Shared Payment Tokens (1) | Yes | No (2) | Yes |
 | **Braintree** | Yes - from Braintree's vault (3) | Yes - enter the **Tokenization key** | No (4) | No (5) |
 | **Adyen (AI agents)** | Yes - from Adyen's vault | Yes | Yes (6) | Yes |
-| **PayPal (AI agents)** | No - use Braintree (3) | Yes, on "Agent Ready" accounts only (7) | Yes (6) | Yes |
-| **Mollie (AI agents)** | No | Yes - enter the **Profile ID** | No | Yes |
+| **PayPal** | No - use Braintree (3) | Yes, on "Agent Ready" accounts only (7) | Yes (6) | Yes |
+| **Mollie** | No | Yes - enter the **Profile ID** | No | Yes |
 | **Authorize.net (AI agents)** | No | Yes - enter the **Payment gateway ID** | Depends on your processor (6) | No (8) |
 | **Saferpay (AI agents)** | No | Yes | Yes, with Worldline as acquirer (6) | No (5) |
-| **PayU (AI agents)** | No | Yes | No | Yes |
+| **PayU** | No | Yes | No | Yes |
 
 Before you switch a provider to live, make a test payment and a refund in its test mode.
 

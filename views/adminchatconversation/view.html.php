@@ -2,9 +2,12 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * One chat advisor conversation: the color-coded timeline (visitor and assistant bubbles, the
- * model's reasoning, every tool call with its outcome), the selections before/after each turn,
- * and the lessons-learned panel with its analysis trigger.
+ * One conversation with the assistant, or one session of a customer's own AI agent: what it taught us, what was said
+ * and done in the order it happened, and next to it how far it got, what they ended up with and who it was. At the end,
+ * folded away, every step word for word (the timeline with the model's reasoning and raw calls).
+ *
+ * CUSTOMIZING IT. Each part is a template of its own (tmpl/), loaded with renderView(). What the talk shows goes through
+ * onConfigboxChatConversationFlow(&$flow, $conversation) as a list of items (see addFlow()); the part `flowitem` draws one.
  *
  * @see ConfigboxControllerAdminchatconversations
  */
@@ -19,6 +22,7 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 	function getViewCssClasses() {
 		$classes = parent::getViewCssClasses();
 		$classes[] = 'cadv-journal';
+		$classes[] = 'cadv-conversations';
 		return $classes;
 	}
 
@@ -30,6 +34,42 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 
 	/** @var string Who the visitor was, resolved for display */
 	public $userDisplay;
+
+	/** @var string What the page calls the conversation: the first message, or the agent and its customer */
+	public $heading = '';
+
+	/** @var string[] What stands under the heading: product, when, how much */
+	public $subline = array();
+
+	/** @var array[] What was said and done, in order - addFlow() */
+	public $flow = array();
+
+	/** @var array The item of the flow the part `flowitem` draws */
+	public $flowItem = array();
+
+	/** @var array[] How far they got: name, reached, note, documents */
+	public $reached = array();
+
+	/** @var array[] What they ended up with: name, value, byVisitor */
+	public $result = array();
+
+	/** @var array[] The quotes and orders that came out of it: type, number, at, url */
+	public $documents = array();
+
+	/** @var array The customer, when there was one: name, url - and whether it was an anonymous visitor */
+	public $who = array('name' => '', 'url' => '', 'startedOn' => '');
+
+	/** @var array[] The technical details: label, value */
+	public $details = array();
+
+	/** @var array Where it stands in the list it was opened from: number, total, previous, next (addresses, '' without) */
+	public $position = array('number' => 0, 'total' => 0, 'previous' => '', 'next' => '');
+
+	/** @var array For a session: kind, label - how it ended */
+	public $outcome = array('kind' => '', 'label' => '');
+
+	/** @var object[] For a session: what the agent told the store (its reports) - words, about */
+	public $reports = array();
 
 	/** @var array{questions: array<int,string>, answers: array<int,string>} Labels for the ids events carry */
 	public $labels = array('questions' => array(), 'answers' => array());
@@ -236,9 +276,6 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 		return trim((string) $key);
 	}
 
-	/**
-	 * @return ConfigboxModelChatConversations
-	 */
 	/** @var bool Whether this is a session of a customer's AI agent */
 	public $isAgentSession = false;
 
@@ -248,17 +285,21 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 	/** @var string The agent activity log, narrowed to this session's connection and day */
 	public $activityUrl = '';
 
+	/**
+	 * @return ConfigboxModelChatConversations
+	 */
 	function getDefaultModel() {
 		return KenedoModel::getModel('ConfigboxModelChatConversations');
 	}
 
 	function getPageTitle() {
-		return ($this->conversation) ? $this->conversation->reference : KText::_('Conversation Journal');
+		return ($this->conversation) ? $this->conversation->reference : KText::_('CHAT_JOURNAL_TITLE', 'Conversations');
 	}
 
 	function getStyleSheetUrls() {
 		$urls = parent::getStyleSheetUrls();
 		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/chatadvisorjournal.css';
+		$urls[] = KenedoPlatform::p()->getUrlAssets().'/css/conversations.css';
 		return $urls;
 	}
 
@@ -283,11 +324,12 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 
 		if (!$this->conversation) {
 			$this->turns = array();
-			$this->pageTitle = KText::_('Conversation Journal');
+			$this->pageTitle = KText::_('CHAT_JOURNAL_TITLE', 'Conversations');
 			return;
 		}
 
 		$this->pageTitle = $this->getPageTitle();
+		$this->preparePosition();
 
 		// A session of a customer's AI agent reads differently: steps, not messages. See tmpl/agent.php.
 		if ((string) $this->conversation->persona === ConfigboxAgentJournalHelper::PERSONA) {
@@ -300,6 +342,8 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 				'connection' => (string) $this->conversation->connection_key,
 				'period'     => $this->conversation->session_day.'..'.$this->conversation->session_day,
 			)), false);
+
+			$this->prepareSession();
 
 			return;
 		}
@@ -327,6 +371,8 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 			$turn->before = is_array($decoded = json_decode((string) $turn->selections_before, true)) ? $decoded : array();
 			$turn->after  = is_array($decoded = json_decode((string) $turn->selections_after, true)) ? $decoded : array();
 			$this->stampPreviousLabels($turn);
+			// A question deleted since is still named in what was noted down back then
+			$this->labels['questions'] += $this->getSnapshotTitles($turn->before) + $this->getSnapshotTitles($turn->after);
 		}
 
 		$this->lessons = $this->getLessonsByCategory();
@@ -342,6 +388,901 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 			$this->userDisplay .= ' — '.KText::_('anonymous visitor');
 		}
 
+		$this->prepareConversation($user);
+
+	}
+
+	// ================================================================================================
+	// Reading it: heading, flow, side
+	// ================================================================================================
+
+	/**
+	 * Its place in the list it was opened from, with the way to the ones before and after it.
+	 */
+	protected function preparePosition() {
+
+		parse_str((string) parse_url($this->closeUrl, PHP_URL_QUERY), $query);
+
+		if ($this->returnParam === '' && (string) $this->conversation->persona === ConfigboxAgentJournalHelper::PERSONA) {
+			$query['filter_source'] = ConfigboxAgentJournalHelper::SOURCE_AGENT;
+			$this->closeUrl = ConfigboxChatJournalHelper::getListUrl(array('source' => ConfigboxAgentJournalHelper::SOURCE_AGENT));
+		}
+
+		$ids = $this->getDefaultModel()->getJournalIds(ConfigboxChatJournalHelper::readFilters($query));
+		$index = array_search((int) $this->conversation->id, $ids, true);
+
+		if ($index === false) {
+			return;
+		}
+
+		$this->position = array(
+			'number'   => $index + 1,
+			'total'    => count($ids),
+			'previous' => isset($ids[$index - 1]) ? ConfigboxChatJournalHelper::getConversationUrl($ids[$index - 1], $this->closeUrl) : '',
+			'next'     => isset($ids[$index + 1]) ? ConfigboxChatJournalHelper::getConversationUrl($ids[$index + 1], $this->closeUrl) : '',
+		);
+	}
+
+	/**
+	 * Adds an item to the flow.
+	 *
+	 * @param string $type place | visitor | assistant | did
+	 * @param array  $data label (place), text and time (visitor), text (assistant, as the model wrote it); for `did`:
+	 *                     kind (ok | visitor | quiet | cart | no | wish | error), title, strong (what stands out after it),
+	 *                     values (list of name, value), note
+	 */
+	protected function addFlow($type, array $data) {
+		$this->flow[] = array('type' => $type) + $data + array('label' => '', 'text' => '', 'time' => '', 'kind' => 'ok', 'title' => '', 'strong' => '', 'values' => array(), 'note' => '');
+	}
+
+	/**
+	 * @param object|null $user The visitor's customer record
+	 */
+	protected function prepareConversation($user) {
+
+		$conversation = $this->conversation;
+		$first = $this->turns ? reset($this->turns) : null;
+
+		$this->heading = sprintf(KText::_('CHAT_JOURNAL_QUOTED', '“%s”'), ConfigboxChatJournalHelper::getTitle($first ? $first->visitor_message : ''));
+		$this->subline = array_filter(array(
+			$this->getProductTitle(),
+			ConfigboxChatJournalHelper::formatSpan($conversation->created_at, $conversation->updated_at),
+			ConfigboxChatJournalHelper::countMessages(count($this->turns)),
+		));
+
+		$this->prepareFlow();
+		$this->prepareResult();
+		$this->prepareReached();
+
+		$isKnown = ($user && empty($user->is_temporary) && !empty($user->billing_email));
+		$this->who['name'] = $isKnown
+			? (trim(($user->billing_first_name ?? '').' '.($user->billing_last_name ?? '')) ?: (string) $user->billing_email)
+			: KText::_('CHAT_TALK_WHO_ANONYMOUS', 'A visitor without an account');
+		$this->who['url'] = $isKnown ? $this->getCustomerUrl($conversation->user_id) : '';
+		// The visitor's browser named it: a link only where it is one
+		$this->who['startedOn'] = preg_match('~^https?://~i', (string) $conversation->page_url) ? (string) $conversation->page_url : '';
+
+		$waits = array_map(function($turn) { return (int) $turn->duration_ms; }, (array) $this->turns);
+
+		$this->details = array(
+			array(KText::_('CHAT_TALK_DETAIL_NUMBER', 'Number'), $conversation->reference),
+			array(KText::_('CHAT_TALK_DETAIL_MODEL', 'AI model'), $conversation->model),
+			array(KText::_('CHAT_TALK_DETAIL_TOKENS', 'Tokens'), sprintf(KText::_('CHAT_TALK_DETAIL_TOKENS_VALUE', '%1$s in, %2$s out'),
+				ConfigboxCurrencyHelper::getFormattedDecimal((int) $conversation->tokens_in, 0, true), ConfigboxCurrencyHelper::getFormattedDecimal((int) $conversation->tokens_out, 0, true))),
+			array(KText::_('CHAT_TALK_DETAIL_WAIT', 'Longest wait'), $waits ? sprintf(KText::_('CHAT_TALK_DETAIL_SECONDS', '%s seconds'), ConfigboxCurrencyHelper::getFormattedDecimal(max($waits) / 1000, 1, false)) : ''),
+			array(KText::_('CHAT_TALK_DETAIL_PRODUCT', 'Product number'), (int) $conversation->product_id ?: ''),
+			array(KText::_('CHAT_TALK_DETAIL_CONFIGURATION', 'Configuration number'), (int) $conversation->cart_position_id ?: ''),
+			array(KText::_('CHAT_TALK_DETAIL_CUSTOMER', 'Customer number'), (int) $conversation->user_id ?: ''),
+			$this->getMood(),
+		);
+	}
+
+	/**
+	 * How the visitor seemed to feel, as the review read it: said in "What it taught us" when they were unhappy, else a
+	 * detail among others.
+	 *
+	 * @return array label, value
+	 */
+	protected function getMood() {
+
+		$mood = (string) $this->conversation->satisfaction;
+
+		return array(KText::_('CHAT_TALK_DETAIL_MOOD', 'Mood'), ($mood === '' || $mood === 'no-indication') ? ''
+			: implode(' · ', array_filter(array(mb_convert_case(mb_substr(ConfigboxChatAdvisorHelper::getSatisfactionLabel($mood), 0, 1), MB_CASE_UPPER).mb_substr(ConfigboxChatAdvisorHelper::getSatisfactionLabel($mood), 1), (string) $this->conversation->satisfaction_note))));
+	}
+
+	/**
+	 * @return string
+	 */
+	public function getProductTitle() {
+
+		if ((string) $this->conversation->product_title !== '') {
+			return (string) $this->conversation->product_title;
+		}
+
+		return (int) $this->conversation->product_id ? sprintf(KText::_('CHAT_JOURNAL_PRODUCT_DELETED', 'Deleted product %s'), (int) $this->conversation->product_id) : '';
+	}
+
+	/**
+	 * @param int $id
+	 * @return string The customer's page, '' without one
+	 */
+	protected function getCustomerUrl($id) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_party` WHERE `id` = ?", array((int) $id));
+
+		return (int) $db->loadResult() ? KLink::getRoute('index.php?option=com_configbox&controller=parties&task=edit&id='.(int) $id, false) : '';
+	}
+
+	/**
+	 * What was said and done, from the turns and their events.
+	 */
+	protected function prepareFlow() {
+
+		$place = '';
+		$day = '';
+		$previous = null;
+
+		foreach ($this->turns as $turn) {
+
+			$here = $this->getPlaceLabel($turn->surface);
+
+			if ($here !== '' && $here !== $place) {
+				$this->addFlow('place', array('label' => $here));
+				$place = $here;
+			}
+
+			// Between two messages the visitor may have gone on by themselves
+			if ($previous !== null) {
+				$this->addOwnChanges($previous, $turn);
+			}
+
+			// The day once, and then only the time - a conversation may go on for days
+			$turnDay = ConfigboxChatJournalHelper::formatDay($turn->created_at);
+			$this->addFlow('visitor', array(
+				'text' => trim((string) $turn->visitor_message),
+				'time' => ($turnDay !== $day) ? ConfigboxChatJournalHelper::formatMoment($turn->created_at) : ConfigboxChatJournalHelper::formatTime($turn->created_at),
+			));
+			$day = $turnDay;
+
+			$this->addTurnActions($turn);
+
+			if (trim((string) $turn->error) !== '') {
+				$this->addFlow('did', array('kind' => 'error', 'title' => KText::_('CHAT_SIGNAL_NO_ANSWER', 'The assistant did not answer'),
+					'note' => sprintf(KText::_('CHAT_TALK_VISITOR_SAW', 'The visitor saw: “%s”'), trim((string) $turn->error))));
+			}
+			if (trim((string) $turn->reply) !== '') {
+				$this->addFlow('assistant', array('text' => (string) $turn->reply));
+			}
+
+			$previous = $turn;
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxChatConversationFlow', array(&$this->flow, $this->conversation));
+	}
+
+	/**
+	 * @param string $surface
+	 * @return string
+	 */
+	protected function getPlaceLabel($surface) {
+
+		switch ((string) $surface) {
+			case 'productlist':
+				return KText::_('CHAT_TALK_PLACE_FINDER', 'In the product finder');
+			case 'cart':
+				return KText::_('CHAT_TALK_PLACE_CART', 'In the cart');
+			case 'configurator':
+				$product = $this->getProductTitle();
+				return ($product !== '') ? sprintf(KText::_('CHAT_TALK_PLACE_CONFIGURING', 'Configuring: %s'), $product) : KText::_('CHAT_SURFACE_CONFIGURATOR', 'Configurator');
+		}
+
+		return (string) ConfigboxChatAdvisorHelper::getSurfaceLabel($surface);
+	}
+
+	/**
+	 * What the visitor chose on the page between two messages: what the second one found different from what the first
+	 * one left behind. A question that went away because of another choice is not one of them.
+	 *
+	 * @param object $previous
+	 * @param object $turn
+	 */
+	protected function addOwnChanges($previous, $turn) {
+
+		$titles = $this->getSnapshotTitles($turn->before);
+
+		if (!$titles || !$previous->after) {
+			return;
+		}
+
+		$changes = array_diff_assoc($this->getSnapshotValues($turn->before), $this->getSnapshotValues($previous->after));
+		$values = array();
+
+		foreach ($changes as $questionId => $value) {
+			$values[] = array('name' => $titles[$questionId], 'value' => $value);
+		}
+
+		if ($values) {
+			$this->addFlow('did', array('kind' => 'visitor', 'title' => KText::_('CHAT_TALK_VISITOR_CHOSE', 'Visitor chose on the page'), 'values' => $values));
+		}
+	}
+
+	/**
+	 * What the assistant did in one turn. Choices made in a row are one item.
+	 *
+	 * @param object $turn
+	 */
+	protected function addTurnActions($turn) {
+
+		$chosen = array();
+
+		$flush = function() use (&$chosen) {
+			if ($chosen) {
+				$this->addFlow('did', array('title' => KText::_('CHAT_TALK_ASSISTANT_CHOSE', 'Assistant chose'), 'values' => array_values($chosen)));
+				$chosen = array();
+			}
+		};
+
+		foreach ($turn->timeline as $entry) {
+
+			$event = $entry['event'];
+			$type = (string) $event->event_type;
+
+			if ($type === 'set_selection' && $event->accepted == '1') {
+				// The same question once more replaces the first
+				$chosen[(int) $event->question_id] = array('name' => $this->getQuestionLabel($event->question_id), 'value' => $this->getSelectionLabel($event->outcome, $event->selection));
+				continue;
+			}
+
+			$item = $this->getFlowItem($event, $entry);
+
+			if ($item) {
+				$flush();
+				$this->addFlow('did', $item);
+			}
+		}
+
+		$flush();
+	}
+
+	/**
+	 * One thing the assistant did, in words; null for what the page keeps for the word-for-word part (thoughts, lookups).
+	 *
+	 * @param object $event
+	 * @param array  $entry Its timeline entry
+	 * @return array|null as addFlow() takes it
+	 */
+	protected function getFlowItem($event, array $entry) {
+
+		$isDone = ($event->accepted == '1');
+		$outcome = (string) $event->outcome;
+
+		switch ((string) $event->event_type) {
+
+			case 'set_selection':
+
+				$question = $this->getQuestionLabel($event->question_id);
+				$wanted = $this->getSelectionLabel(null, $event->selection);
+				// The number of an answer that is gone says nothing
+				if ($outcome === 'ANSWER_NOT_SELECTABLE' && $wanted === (string) $event->selection && ctype_digit($wanted)) {
+					$wanted = '';
+				}
+				$what = $question.(($wanted !== '') ? ': '.$wanted : '');
+
+				if ($outcome === 'needs-confirmation') {
+					return array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_ASKED_FIRST', 'Asked before choosing'), 'strong' => $what);
+				}
+				if (strpos($outcome, 'not-needed') === 0) {
+					return array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_NOT_NEEDED', 'Left out as not needed:'), 'strong' => $what);
+				}
+				if ($outcome === 'not-the-size-named') {
+					return array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_NOT_THE_SIZE', 'Did not choose a size that differs from the one named:'), 'strong' => $what);
+				}
+
+				return array('kind' => 'no', 'title' => sprintf(KText::_('CHAT_TALK_NOT_POSSIBLE', '%s was not possible'), $what), 'note' => $this->getRefusalReason($outcome));
+
+			case 'cart':
+			case 'add_product_to_cart':
+				return $isDone
+					? array('kind' => 'cart', 'title' => KText::_('CHAT_TALK_IN_CART', 'Put in the cart'))
+					: array('kind' => 'no', 'title' => KText::_('CHAT_TALK_CART_REFUSED', 'Could not be put in the cart'), 'note' => $this->getRefusalReason($outcome));
+
+			case 'open_configurator':
+				$product = $this->getEventProduct($event, $entry);
+				return $isDone ? array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_OPENED_CONFIGURATOR', 'Opened the configurator'), 'strong' => $product) : null;
+
+			case 'scroll_to_question':
+				return $isDone ? array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_TOOK_TO', 'Took the visitor to'), 'strong' => $this->getQuestionLabel($event->question_id)) : null;
+
+			case 'show_page':
+				$payload = json_decode((string) $event->payload, true);
+				$title = !empty($payload['pageId']) ? $this->getPageTitleById((int) $payload['pageId']) : '';
+				return ($isDone && $title !== '') ? array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_TOOK_TO', 'Took the visitor to'), 'strong' => $title) : null;
+
+			case 'edit_configuration':
+				return $isDone ? array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_REOPENED', 'Opened the configuration again to change it')) : null;
+
+			case 'set_cart_quantity':
+				return $isDone ? array('kind' => 'cart', 'title' => KText::_('CHAT_TALK_QUANTITY', 'Changed the quantity in the cart')) : null;
+
+			case 'remove_cart_line':
+				return $isDone ? array('kind' => 'cart', 'title' => KText::_('CHAT_TALK_REMOVED', 'Took an item out of the cart')) : null;
+
+			case 'copy_cart_line':
+				return $isDone ? array('kind' => 'cart', 'title' => KText::_('CHAT_TALK_COPIED', 'Copied an item in the cart')) : null;
+
+			case 'ask_which_cart_line':
+				return $isDone ? array('kind' => 'quiet', 'title' => KText::_('CHAT_TALK_WHICH_ITEM', 'Asked which item in the cart was meant')) : null;
+
+			case 'open_checkout':
+				return $isDone ? array('kind' => 'cart',
+					'title' => ((string) $event->detail === 'quote') ? KText::_('CHAT_TALK_OPENED_QUOTE', 'Opened the quote request') : KText::_('CHAT_TALK_OPENED_CHECKOUT', 'Opened the checkout'),
+					'note' => KText::_('CHAT_TALK_NOT_KEPT', 'What is said there is not kept, because it holds personal details.')) : null;
+
+			case 'wish':
+				// The assistant's own remarks about the store are in the recommendations; this is what the visitor asked for
+				$payload = json_decode((string) $event->payload, true);
+				$asked = !empty($payload['visitorRequest']) ? (string) $payload['visitorRequest'] : '';
+				return ($asked !== '') ? array('kind' => 'wish', 'title' => KText::_('CHAT_TALK_MISSING', 'Asked for something you do not have:'), 'strong' => $asked) : null;
+
+			case 'unacted_cue':
+				return array('kind' => 'no', 'title' => KText::_('CHAT_SIGNAL_MISSED_HINT', 'The assistant missed a hint'), 'note' => $this->getCueLabel((string) $event->category, $event->selection));
+		}
+
+		return null;
+	}
+
+	/**
+	 * Why the store said no, in words.
+	 *
+	 * @param string $code
+	 * @return string '' when there is nothing to say
+	 */
+	protected function getRefusalReason($code) {
+
+		$reasons = array(
+			'ANSWER_NOT_SELECTABLE'      => KText::_('CHAT_REFUSAL_NOT_SELECTABLE', 'It does not go together with what was chosen before.'),
+			'SELECTION_REJECTED'         => KText::_('CHAT_REFUSAL_REJECTED', 'The configurator did not take this value.'),
+			'UNKNOWN_ANSWER'             => KText::_('CHAT_REFUSAL_UNKNOWN', 'There is no such answer to this question.'),
+			'CONFIGURATION_INCOMPLETE'   => KText::_('CHAT_REFUSAL_INCOMPLETE', 'Something was still to be chosen.'),
+			'did-not-stick'              => KText::_('CHAT_REFUSAL_DID_NOT_STICK', 'It was chosen, but another choice took it back.'),
+		);
+
+		return isset($reasons[$code]) ? $reasons[$code] : '';
+	}
+
+	/**
+	 * @param object $event
+	 * @param array  $entry
+	 * @return string The title of the product the assistant opened
+	 */
+	protected function getEventProduct($event, array $entry) {
+
+		foreach (array($event->payload, $entry['tool'] ? $entry['tool']->payload : null) as $json) {
+			$payload = json_decode((string) $json, true);
+			foreach (array('productId', 'product_id') as $key) {
+				if (is_array($payload) && !empty($payload[$key])) {
+					$product = ConfigboxCacheHelper::getProduct((int) $payload[$key]);
+					return $product ? (string) $product->title : '';
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * @param int $pageId
+	 * @return string
+	 */
+	protected function getPageTitleById($pageId) {
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = 3 AND `key` = ? AND `language_tag` = ?", array((int) $pageId, KText::getLanguageTag()));
+
+		return (string) $db->loadResult();
+	}
+
+	/**
+	 * The question titles out of one selections snapshot.
+	 *
+	 * @param string[] $lines
+	 * @return string[] question id => title
+	 * @see getSnapshotValues()
+	 */
+	protected function getSnapshotTitles(array $lines) {
+
+		$titles = array();
+
+		foreach ($lines as $line) {
+			if (preg_match('/^(.*)\[#(\d+)\]:/', (string) $line, $matches)) {
+				$titles[(int) $matches[2]] = trim($matches[1]);
+			}
+		}
+
+		return $titles;
+	}
+
+	/**
+	 * What they ended up with: the selections after the last message, with who made each.
+	 */
+	protected function prepareResult() {
+
+		$last = null;
+		$byAssistant = array();
+
+		foreach ($this->turns as $turn) {
+			if ($this->getSnapshotValues($turn->after)) {
+				$last = $turn;
+			}
+			foreach ($turn->events as $event) {
+				if ((string) $event->event_type === 'set_selection' && $event->accepted == '1') {
+					$byAssistant[(int) $event->question_id] = trim((string) $event->outcome);
+				}
+			}
+		}
+
+		if (!$last) {
+			return;
+		}
+
+		$titles = $this->getSnapshotTitles($last->after);
+		$presets = array();
+		foreach ($last->after as $line) {
+			if (strpos((string) $line, '[matches the preset default]') !== false && preg_match('/\[#(\d+)\]:/', (string) $line, $matches)) {
+				$presets[(int) $matches[1]] = true;
+			}
+		}
+
+		foreach ($this->getSnapshotValues($last->after) as $questionId => $value) {
+			$this->result[] = array(
+				'name'      => $titles[$questionId],
+				'value'     => $value,
+				// Neither the assistant's choice nor what the product comes with
+				'byVisitor' => (!isset($presets[$questionId]) && (!isset($byAssistant[$questionId]) || $byAssistant[$questionId] !== $value)),
+			);
+		}
+	}
+
+	/**
+	 * The four steps, with when each was reached as far as that is known, and what came of the last one.
+	 */
+	protected function prepareReached() {
+
+		$conversation = $this->conversation;
+		$stage = (int) $conversation->stage;
+		$first = $this->turns ? reset($this->turns) : null;
+
+		$times = array('set_selection' => '', 'cart' => '', 'open_checkout' => '');
+		$way = '';
+
+		foreach ($this->turns as $turn) {
+			foreach ($turn->events as $event) {
+				$type = ((string) $event->event_type === 'add_product_to_cart') ? 'cart' : (string) $event->event_type;
+				if (isset($times[$type]) && $times[$type] === '' && $event->accepted == '1') {
+					$times[$type] = (string) $turn->created_at;
+					$way = ($type === 'open_checkout') ? (string) $event->detail : $way;
+				}
+			}
+		}
+
+		$documents = ConfigboxChatOutcomeHelper::getDocuments(array((int) $conversation->id));
+
+		foreach ((isset($documents[(int) $conversation->id]) ? $documents[(int) $conversation->id] : array()) as $document) {
+			$isOrder = ($document['type'] === ConfigboxChatOutcomeHelper::ORDER);
+			$document['label'] = sprintf($isOrder ? KText::_('CHAT_TALK_ORDER', 'Order %s') : KText::_('CHAT_TALK_QUOTE', 'Quote %s'), $document['number']);
+			$document['url'] = $this->getDocumentUrl($document);
+			$this->documents[] = $document;
+		}
+
+		$inCart = $conversation->in_cart_at ? (string) $conversation->in_cart_at : $times['cart'];
+		$onward = $times['open_checkout'] !== '' ? $times['open_checkout'] : ($this->documents ? $this->documents[0]['at'] : '');
+		$answers = count($this->result);
+
+		$types = array_column($this->documents, 'type');
+		$last = KText::_('CHAT_STAGE_ONWARD', 'On to checkout or quote');
+		if (in_array(ConfigboxChatOutcomeHelper::ORDER, $types, true)) {
+			$last = KText::_('CHAT_AGENT_ENDED_ORDER', 'Ordered');
+		}
+		elseif (in_array(ConfigboxChatOutcomeHelper::QUOTE, $types, true)) {
+			$last = KText::_('CHAT_AGENT_ENDED_QUOTE', 'Asked for a quote');
+		}
+		elseif ($stage === ConfigboxChatOutcomeHelper::STAGE_ONWARD) {
+			$last = ($way === 'quote') ? KText::_('CHAT_TALK_WENT_QUOTE', 'Went on to the quote request') : KText::_('CHAT_TALK_WENT_CHECKOUT', 'Went on to the checkout');
+		}
+
+		$this->reached = array(
+			ConfigboxChatOutcomeHelper::STAGE_ASKED => array('name' => KText::_('CHAT_STAGE_ASKED', 'Asked'),
+				'note' => array(ConfigboxChatJournalHelper::formatTime($conversation->created_at), $first ? ConfigboxChatAdvisorHelper::getSurfaceLabel($first->surface) : '')),
+			ConfigboxChatOutcomeHelper::STAGE_CONFIGURED => array('name' => KText::_('CHAT_STAGE_CONFIGURED', 'Configured'),
+				'note' => array(ConfigboxChatJournalHelper::formatTime($times['set_selection']), !$answers ? '' : (($answers === 1) ? KText::_('CHAT_TALK_ANSWER_ONE', '1 answer') : sprintf(KText::_('CHAT_TALK_ANSWERS', '%s answers'), $answers)))),
+			ConfigboxChatOutcomeHelper::STAGE_CART => array('name' => KText::_('CHAT_FIGURE_CART', 'Put it in the cart'),
+				'note' => array($this->formatReached($inCart))),
+			ConfigboxChatOutcomeHelper::STAGE_ONWARD => array('name' => $last, 'note' => array($this->formatReached($onward)), 'documents' => $this->documents),
+		);
+
+		foreach ($this->reached as $key => $step) {
+			$this->reached[$key]['reached'] = ($stage >= $key);
+			$this->reached[$key]['note'] = ($stage >= $key) ? implode(', ', array_filter($step['note'], 'strlen')) : '';
+			$this->reached[$key] += array('documents' => array());
+		}
+	}
+
+	/**
+	 * The time of a step - with the day when it was not the day the conversation began.
+	 *
+	 * @param string $datetime UTC
+	 * @return string
+	 */
+	protected function formatReached($datetime) {
+
+		if (!$datetime) {
+			return '';
+		}
+
+		$isSameDay = (KenedoTimeHelper::getFormatted($datetime, 'Y-m-d') === KenedoTimeHelper::getFormatted($this->conversation->created_at, 'Y-m-d'));
+
+		return $isSameDay ? ConfigboxChatJournalHelper::formatTime($datetime) : ConfigboxChatJournalHelper::formatMoment($datetime);
+	}
+
+	// ================================================================================================
+	// A session of a customer's AI agent
+	// ================================================================================================
+
+	protected function prepareSession() {
+
+		$session = $this->conversation;
+		$actor = ConfigboxChatJournalHelper::getActor($session);
+		$agent = ConfigboxChatJournalHelper::getAgentName($session);
+
+		$this->heading = sprintf(KText::_('CHAT_SESSION_HEADING', '%1$s for %2$s'), $agent, $actor['name']);
+		$this->subline = array_filter(array(
+			$actor['company'],
+			ConfigboxChatJournalHelper::formatSpan($session->created_at, $session->updated_at),
+			ConfigboxChatJournalHelper::countSteps($session->turn_count),
+		));
+
+		$outcomes = ConfigboxChatJournalHelper::getAgentOutcomes(array($session));
+		$this->outcome = $outcomes[(int) $session->id];
+
+		$this->who['name'] = $agent;
+		$this->who['startedOn'] = sprintf(KText::_('CHAT_SESSION_FOR', 'for %s'), implode(', ', array_filter($actor)));
+		$this->who['url'] = $this->getCustomerUrl($session->user_id);
+
+		$this->details = array(
+			array(KText::_('CHAT_TALK_DETAIL_NUMBER', 'Number'), $session->reference),
+			array(KText::_('CHAT_SESSION_CALLS', 'Requests'), (int) $session->turn_count),
+			array(KText::_('CHAT_SESSION_REFUSED', 'Refused'), (int) $session->refusal_count),
+			array(KText::_('CHAT_SESSION_FAILED', 'Failed'), (int) $session->error_count),
+			array(KText::_('CHAT_TALK_DETAIL_CUSTOMER', 'Customer number'), (int) $session->user_id ?: ''),
+			$this->getMood(),
+		);
+
+		$this->prepareSessionFlow();
+	}
+
+	/**
+	 * What the agent did, from its requests and the store's answers.
+	 */
+	protected function prepareSessionFlow() {
+
+		$titles = $this->loadSessionQuestionTitles();
+		$place = '';
+
+		$go = function($label) use (&$place) {
+			if ($label !== $place) {
+				$place = $label;
+				$this->addFlow('place', array('label' => $label));
+			}
+		};
+
+		foreach ($this->steps as $step) {
+
+			if ($step['type'] === 'agent_report') {
+				$payload = $step['payload'];
+				$words = !empty($payload['what_happened']) ? (string) $payload['what_happened'] : '';
+				if ($words !== '') {
+					$this->reports[] = (object) array('words' => $words, 'about' => !empty($payload['trying_to']) ? (string) $payload['trying_to'] : '');
+					$this->addFlow('did', array('kind' => 'wish', 'title' => KText::_('CHAT_SESSION_REPORTED', 'Told you:'), 'strong' => $words));
+				}
+				continue;
+			}
+
+			if ($step['type'] === 'agent_repeat') {
+				$this->addFlow('did', array('kind' => 'no', 'title' => KText::_('CHAT_SIGNAL_CIRCLES', 'Went in circles'), 'note' => $step['reason']));
+				continue;
+			}
+
+			if ($step['type'] === 'agent_finding') {
+				if ($step['outcome'] !== ConfigboxAgentCheckHelper::SEVERITY_LOW) {
+					$this->addFlow('did', array('kind' => 'no', 'title' => KText::_('CHAT_SIGNAL_AGENT_FINDINGS', 'Your store noticed something odd'), 'note' => $step['reason']));
+				}
+				continue;
+			}
+
+			if ($step['type'] !== 'call' && $step['type'] !== 'agent_failure') {
+				continue;
+			}
+
+			$label = $this->getSessionPlace($step);
+			if ($label !== '') {
+				$go($label);
+			}
+
+			$this->noteSessionResult($step);
+
+			foreach ($this->getSessionItems($step, $titles) as $item) {
+				$this->addFlow('did', $item);
+				foreach ((!isset($item['kind']) && !empty($item['values'])) ? $item['values'] : array() as $value) {
+					$this->result[$value['name']] = $value + array('byVisitor' => false);
+				}
+			}
+		}
+
+		KenedoObserver::triggerEvent('onConfigboxChatConversationFlow', array(&$this->flow, $this->conversation));
+	}
+
+	/**
+	 * What came out of a session, from the store's answers: its quotes and orders, and which configuration was the last one.
+	 *
+	 * @param array $step
+	 */
+	protected function noteSessionResult(array $step) {
+
+		if ($step['outcome'] !== 'ok') {
+			return;
+		}
+
+		// Another configuration begins
+		if (in_array($step['tool'], array('cbx_shop_start_configuration', 'cbx_shop_configure_from_code', 'cbx_shop_edit_cart_line'), true)) {
+			$this->result = array();
+		}
+
+		$types = array('cbx_shop_request_quote' => 'quote', 'cbx_shop_place_order' => 'order', 'cbx_shop_accept_quote' => 'order');
+		$type = isset($types[$step['tool']]) ? $types[$step['tool']] : '';
+
+		if ($type === '' || empty($step['answer'][$type.'Id']) || empty($step['answer'][$type.'Number'])) {
+			return;
+		}
+
+		$this->documents[] = array(
+			'type'  => $type,
+			'label' => sprintf(($type === 'order') ? KText::_('CHAT_TALK_ORDER', 'Order %s') : KText::_('CHAT_TALK_QUOTE', 'Quote %s'), $step['answer'][$type.'Number']),
+			'url'   => ConfigboxAgentLogHelper::getSubjectAdminUrl((object) array('subject_type' => $type, 'subject_id' => (int) $step['answer'][$type.'Id'])),
+		);
+	}
+
+	/**
+	 * Where a request belongs: looking around, configuring something, the cart, quotes and orders. '' leaves it where it is.
+	 *
+	 * @param array $step
+	 * @return string
+	 */
+	protected function getSessionPlace(array $step) {
+
+		$tool = $step['tool'];
+
+		if (in_array($tool, array('cbx_shop_start_configuration', 'cbx_shop_configure_from_code', 'cbx_shop_edit_cart_line'), true)) {
+			$product = isset($step['answer']['product']['title']) ? (string) $step['answer']['product']['title'] : '';
+			return ($product !== '') ? sprintf(KText::_('CHAT_TALK_PLACE_CONFIGURING', 'Configuring: %s'), $product) : '';
+		}
+		if (preg_match('/^cbx_shop_(search_products|list_products|get_product|get_account)$/', $tool)) {
+			return KText::_('CHAT_SESSION_PLACE_LOOKING', 'Looking around');
+		}
+		if (preg_match('/_(quote|quotes|order|orders|approval|approvals)$/', $tool)) {
+			return KText::_('CHAT_SESSION_PLACE_DOCUMENTS', 'Quotes and orders');
+		}
+
+		return '';
+	}
+
+	/**
+	 * One request in words.
+	 *
+	 * @param array    $step   ConfigboxAgentJournalHelper::getSteps()
+	 * @param string[] $titles question id => title
+	 * @return array[] as addFlow() takes them
+	 */
+	protected function getSessionItems(array $step, array $titles) {
+
+		$tool = $step['tool'];
+		$answer = $step['answer'];
+		$args = $step['args'];
+		$note = $this->describeSessionAnswer($answer);
+
+		$getTitle = function($questionId) use ($titles) {
+			return isset($titles[(int) $questionId]) ? $titles[(int) $questionId] : KText::_('Question').' #'.(int) $questionId;
+		};
+
+		if ($step['outcome'] !== 'ok') {
+
+			$isError = ($step['outcome'] === 'error');
+			$what = !empty($args['question_id']) ? $getTitle($args['question_id']) : $this->getSessionActionLabel($step);
+
+			if ($step['outcome'] === 'parked') {
+				return array(array('kind' => 'quiet', 'title' => $what, 'note' => KText::_('AGENTJOURNAL_STEP_PARKED', 'Waits for approval')));
+			}
+
+			return array(array(
+				'kind'  => $isError ? 'error' : 'no',
+				'title' => sprintf($isError ? KText::_('CHAT_SESSION_STEP_FAILED', '%s: failed') : KText::_('CHAT_SESSION_STEP_REFUSED', '%s: refused'), $what),
+				'note'  => ConfigboxAgentLogHelper::cut($step['reason'], 400),
+			));
+		}
+
+		switch ($tool) {
+
+			case 'cbx_shop_apply_selections':
+
+				$chosen = array();
+				$items = array();
+
+				foreach ((isset($answer['results']['items']) ? (array) $answer['results']['items'] : array()) as $result) {
+					$title = $getTitle(isset($result['questionId']) ? $result['questionId'] : 0);
+					$value = isset($result['text']) ? (string) $result['text'] : (isset($result['requested']) ? (string) $result['requested'] : '');
+					if (isset($result['outcome']) && $result['outcome'] === 'refused') {
+						$items[] = array('kind' => 'no', 'title' => sprintf(KText::_('CHAT_TALK_NOT_POSSIBLE', '%s was not possible'), $title), 'note' => isset($result['reason']) ? ConfigboxAgentLogHelper::cut((string) $result['reason'], 400) : '');
+					}
+					else {
+						$chosen[] = array('name' => $title, 'value' => $value);
+					}
+				}
+
+				if ($chosen) {
+					array_unshift($items, array('title' => KText::_('CHAT_SESSION_CHOSE', 'Chose'), 'values' => $chosen, 'note' => $note));
+				}
+
+				return $items;
+
+			case 'cbx_shop_set_selection':
+
+				$value = isset($answer['question']['outputValue']) ? (string) $answer['question']['outputValue'] : '';
+
+				if (isset($answer['accepted']) && $answer['accepted'] === false) {
+					return array(array('kind' => 'no', 'title' => sprintf(KText::_('CHAT_TALK_NOT_POSSIBLE', '%s was not possible'), $getTitle(isset($args['question_id']) ? $args['question_id'] : 0))));
+				}
+
+				return array(array('title' => KText::_('CHAT_SESSION_CHOSE', 'Chose'),
+					'values' => array(array('name' => $getTitle(isset($args['question_id']) ? $args['question_id'] : 0), 'value' => $value)), 'note' => $note));
+
+			case 'cbx_shop_add_to_cart':
+				return array(array('kind' => 'cart', 'title' => KText::_('CHAT_TALK_IN_CART', 'Put in the cart'), 'note' => $note));
+
+			case 'cbx_shop_request_quote':
+				return array(array('kind' => 'cart', 'title' => KText::_('CHAT_AGENT_ENDED_QUOTE', 'Asked for a quote'), 'note' => $note));
+
+			case 'cbx_shop_place_order':
+			case 'cbx_shop_accept_quote':
+				return (isset($answer['ordered']) && $answer['ordered'] === false)
+					? array(array('kind' => 'quiet', 'title' => KText::_('CHAT_AGENT_ENDED_WAITING', 'Wanted to order, waits for approval'), 'note' => $note))
+					: array(array('kind' => 'cart', 'title' => KText::_('CHAT_AGENT_ENDED_ORDER', 'Ordered'), 'note' => $note));
+
+			case 'cbx_shop_search_products':
+				if (!empty($args['query'])) {
+					return array(array('title' => KText::_('CHAT_SESSION_SEARCHED', 'Looked for'), 'strong' => sprintf(KText::_('CHAT_JOURNAL_QUOTED', '“%s”'), $args['query']), 'note' => $note));
+				}
+		}
+
+		return array(array('title' => $this->getSessionActionLabel($step), 'note' => $note));
+	}
+
+	/**
+	 * What a request was for, in words.
+	 *
+	 * @param array $step
+	 * @return string
+	 */
+	protected function getSessionActionLabel(array $step) {
+
+		$labels = array(
+			'cbx_shop_get_account'         => KText::_('CHAT_SESSION_ACCOUNT', 'Looked at the account'),
+			'cbx_shop_search_products'     => KText::_('CHAT_SESSION_PRODUCTS', 'Looked at the products'),
+			'cbx_shop_list_products'       => KText::_('CHAT_SESSION_PRODUCTS', 'Looked at the products'),
+			'cbx_shop_get_product'         => KText::_('CHAT_SESSION_PRODUCT', 'Looked at a product'),
+			'cbx_shop_start_configuration' => KText::_('CHAT_SESSION_START', 'Started a configuration'),
+			'cbx_shop_get_configuration'   => KText::_('CHAT_SESSION_READ', 'Read the configuration'),
+			'cbx_shop_set_selection'       => KText::_('CHAT_SESSION_CHOOSE', 'Choose an answer'),
+			'cbx_shop_apply_selections'    => KText::_('CHAT_SESSION_CHOOSE_MANY', 'Choose several answers'),
+			'cbx_shop_add_to_cart'         => KText::_('CHAT_SESSION_ADD', 'Put it in the cart'),
+			'cbx_shop_get_cart'            => KText::_('CHAT_SESSION_CART', 'Looked at the cart'),
+			'cbx_shop_set_cart_quantity'   => KText::_('CHAT_TALK_QUANTITY', 'Changed the quantity in the cart'),
+			'cbx_shop_remove_cart_line'    => KText::_('CHAT_TALK_REMOVED', 'Took an item out of the cart'),
+			'cbx_shop_copy_cart_line'      => KText::_('CHAT_TALK_COPIED', 'Copied an item in the cart'),
+			'cbx_shop_edit_cart_line'      => KText::_('CHAT_TALK_REOPENED', 'Opened the configuration again to change it'),
+			'cbx_shop_request_quote'       => KText::_('CHAT_SESSION_ASK_QUOTE', 'Ask for a quote'),
+			'cbx_shop_get_quote'           => KText::_('CHAT_SESSION_QUOTE', 'Looked at a quote'),
+			'cbx_shop_list_quotes'         => KText::_('CHAT_SESSION_QUOTES', 'Looked at the quotes'),
+			'cbx_shop_accept_quote'        => KText::_('CHAT_SESSION_ACCEPT', 'Accept a quote'),
+			'cbx_shop_place_order'         => KText::_('CHAT_SESSION_ORDER', 'Place the order'),
+			'cbx_shop_get_order'           => KText::_('CHAT_SESSION_READ_ORDER', 'Looked at an order'),
+			'cbx_shop_list_orders'         => KText::_('CHAT_SESSION_ORDERS', 'Looked at the orders'),
+			'cbx_shop_save_address'        => KText::_('CHAT_SESSION_ADDRESS', 'Saved an address'),
+		);
+
+		if (isset($labels[$step['tool']])) {
+			return $labels[$step['tool']];
+		}
+
+		// The sentence of the activity log; the tool's own name is the last resort
+		return ($step['summary'] !== '') ? $step['summary'] : ucfirst(str_replace('_', ' ', (string) preg_replace('/^cbx_(shop_)?/', '', $step['tool'])));
+	}
+
+	/**
+	 * What an answer says that is worth reading: numbers of documents, how many were found, the price.
+	 *
+	 * @param array $answer
+	 * @return string
+	 */
+	protected function describeSessionAnswer(array $answer) {
+
+		$facts = array();
+
+		foreach (array('orderNumber' => KText::_('CHAT_TALK_ORDER', 'Order %s'), 'quoteNumber' => KText::_('CHAT_TALK_QUOTE', 'Quote %s')) as $key => $text) {
+			$number = isset($answer[$key]) ? $answer[$key] : (isset($answer['quote'][$key]) ? $answer['quote'][$key] : '');
+			if (is_scalar($number) && (string) $number !== '') {
+				$facts[] = sprintf($text, $number);
+				break;
+			}
+		}
+
+		if (isset($answer['products']) && is_array($answer['products'])) {
+			$count = isset($answer['products']['count']) ? (int) $answer['products']['count'] : count($answer['products']);
+			$facts[] = ($count === 1) ? KText::_('CHAT_SESSION_FOUND_ONE', 'Found 1 product') : sprintf(KText::_('CHAT_SESSION_FOUND', 'Found %s products'), $count);
+		}
+		if (isset($answer['quantity']) && is_scalar($answer['quantity'])) {
+			$facts[] = sprintf(KText::_('CHAT_SESSION_QUANTITY', 'now %s'), $answer['quantity']);
+		}
+
+		foreach (array(array('totals', 'items'), array('totals'), array('price', 'total'), array('cart', 'totals', 'items'), array('quote', 'totals')) as $path) {
+			$node = $answer;
+			foreach ($path as $part) {
+				$node = (is_array($node) && isset($node[$part])) ? $node[$part] : null;
+			}
+			if (is_array($node) && isset($node['net']) && is_numeric($node['net'])) {
+				$currency = isset($node['currency']) ? $node['currency'] : (isset($answer['currency']) ? $answer['currency'] : (isset($answer['quote']['currency']) ? $answer['quote']['currency'] : ''));
+				$facts[] = sprintf(KText::_('CHAT_SESSION_NET', '%s net'), trim($currency.' '.ConfigboxCurrencyHelper::getFormattedDecimal((float) $node['net'], 2, false)));
+				break;
+			}
+		}
+
+		return implode(' · ', $facts);
+	}
+
+	/**
+	 * The titles of the questions a session's requests name.
+	 *
+	 * @return string[] question id => title
+	 */
+	protected function loadSessionQuestionTitles() {
+
+		$ids = array();
+
+		foreach ($this->steps as $step) {
+			if (!empty($step['args']['question_id']) && is_scalar($step['args']['question_id'])) {
+				$ids[] = (int) $step['args']['question_id'];
+			}
+			foreach ((isset($step['answer']['results']['items']) ? (array) $step['answer']['results']['items'] : array()) as $result) {
+				$ids[] = isset($result['questionId']) ? (int) $result['questionId'] : 0;
+			}
+		}
+
+		$ids = array_values(array_unique(array_filter($ids)));
+
+		if (!$ids) {
+			return array();
+		}
+
+		$db = KenedoPlatform::getDb();
+		$db->setPreparedQuery("SELECT `key`, `text` FROM `#__configbox_strings` WHERE `type` = 4 AND `key` IN (:keys) AND `language_tag` = :language",
+			array('keys' => $ids, 'language' => KText::getLanguageTag()));
+
+		$titles = array();
+		foreach ((array) $db->loadObjectList() as $row) {
+			$titles[(int) $row->key] = (string) $row->text;
+		}
+
+		return $titles;
 	}
 
 	/**
@@ -863,6 +1804,11 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 	public function renderMarkdown() {
 
 		$conversation = $this->conversation;
+
+		if ($this->isAgentSession) {
+			return '# '.$conversation->reference."\n\n".$this->heading."\n\n".implode(' - ', $this->subline)."\n\n```\n".ConfigboxAgentJournalHelper::buildTranscript($conversation)."\n```\n";
+		}
+
 		$out = array();
 
 		$out[] = '# '.$conversation->reference;
@@ -1144,6 +2090,25 @@ class ConfigboxViewAdminchatconversation extends KenedoView {
 
 		return (string) $event->event_type;
 
+	}
+
+
+	/**
+	 * Where a quote or an order that came out of the conversation opens. An order of the host shop's own checkout opens
+	 * in the shop's back office when the platform knows the address (getHostOrderAdminUrl()); '' shows its number
+	 * without a link.
+	 *
+	 * @param array $document one of ConfigboxChatOutcomeHelper::getDocuments()
+	 * @return string
+	 */
+	protected function getDocumentUrl(array $document) {
+
+		if (!empty($document['hostOrder'])) {
+			$platform = KenedoPlatform::p();
+			return method_exists($platform, 'getHostOrderAdminUrl') ? (string) $platform->getHostOrderAdminUrl((string) $document['number']) : '';
+		}
+
+		return ConfigboxAgentLogHelper::getSubjectAdminUrl((object) array('subject_type' => $document['type'], 'subject_id' => $document['id']));
 	}
 
 }

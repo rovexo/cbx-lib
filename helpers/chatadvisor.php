@@ -194,6 +194,9 @@ class ConfigboxChatAdvisorHelper {
 		elseif (empty($settings['enabled'])) {
 			return false;
 		}
+		elseif (ConfigboxChatCheckoutHelper::isCheckoutSurface($surface) && !$settings['mayAssistCheckout']) {
+			return false;
+		}
 
 		// Memoised because this is asked several times per request - the view, its assets, its init
 		// call and the controller - and a site's check may hit the database or the session. Per
@@ -237,13 +240,13 @@ class ConfigboxChatAdvisorHelper {
 	 * capability, never gain it.
 	 *
 	 * @param string $surface
-	 * @return string 'configurator', 'cart' or 'productlist'
+	 * @return string 'configurator', 'cart', 'productlist', 'checkout' or 'quoterequest'
 	 */
 	public static function normalizeSurface($surface) {
 
 		$surface = (string) $surface;
 
-		if ($surface === 'cart' || $surface === 'productlist') {
+		if ($surface === 'cart' || $surface === 'productlist' || ConfigboxChatCheckoutHelper::isCheckoutSurface($surface)) {
 			return $surface;
 		}
 
@@ -473,7 +476,7 @@ JS;
 	 * (its own table #__configbox_config_ai), with a legacy JSON-file override.
 	 *
 	 * @return array{enabled: bool, apiKey: string, model: string, maxTokens: int, persona: string,
-	 *               greeting: string, houseRules: string, mayAddToCart: bool, mayDrivePage: bool,
+	 *               greeting: string, houseRules: string, mayAddToCart: bool, mayDrivePage: bool, mayAssistCheckout: bool,
 	 *               corner: string, mayEditCart: bool, rateLimit: int, journal: bool, journalToFile: bool,
 	 *               autoAnalyze: bool}
 	 */
@@ -507,11 +510,14 @@ JS;
 			'mayAddToCart' => (self::readSetting($row, 'ai_may_add_to_cart') != '0'),
 			'mayDrivePage' => (self::readSetting($row, 'ai_may_drive_page') != '0'),
 			'mayEditCart'  => (self::readSetting($row, 'ai_may_edit_cart') != '0'),
+			'mayAssistCheckout' => (self::readSetting($row, 'ai_may_assist_checkout') != '0'),
 			'rateLimit'    => (int) self::readSetting($row, 'ai_rate_limit_per_hour'),
 			'journal'      => (self::readSetting($row, 'ai_journal_enabled') != '0'),
 			'journalToFile'=> (self::readSetting($row, 'ai_journal_to_file') == '1'),
 			'retentionDays'=> (int) self::readSetting($row, 'ai_journal_retention_days'),
 			'autoAnalyze'  => (self::readSetting($row, 'ai_auto_analyze') != '0'),
+			// The visitor agrees before the first message (views/chatadvisor/tmpl/notice.php, sendMessage()).
+			'askConsent'   => (self::readSetting($row, 'ai_ask_consent') == '1'),
 		);
 
 		// Pre-3.7.6 installs configured the advisor in a JSON file. The migration imports it, but a
@@ -893,6 +899,12 @@ JS;
 			else {
 				$note .= " You can READ the cart but not change it - if they want something changed, removed "
 					."or added, tell them to use the cart's own controls.";
+			}
+
+			// The next page, where the assistant goes on helping
+			if (ConfigboxChatCheckoutHelper::getWaysOut()) {
+				$note .= " When they want to go on (order, check out, request a quote), call open_checkout: it takes them "
+					."there, and you help them fill in that page.";
 			}
 
 			// THE LINE THEIR OWN WORDS NAME, RESOLVED HERE RATHER THAN ASKED FOR AGAIN.
@@ -1318,9 +1330,14 @@ JS;
 			// A row the finder started reaches its first configuration: bind it. The user check is
 			// the same ownership the controller enforced for the position - the reference alone is
 			// public, and a row must not be re-pointed at someone else's configuration by echoing it.
-			if ($found && (int) $found->cart_position_id === 0 && $cartPositionId
-				&& (int) $found->user_id === (int) ConfigboxUserHelper::getUserId()) {
+			// In the finder most visitors have no user yet - they get one with their first configuration.
+			// Such a row names nobody, so it is bound only in the session it was started in.
+			$userId = (int) ConfigboxUserHelper::getUserId();
 
+			if ($found && (int) $found->cart_position_id === 0 && $cartPositionId
+				&& (($userId && (int) $found->user_id === $userId) || ((int) $found->user_id === 0 && self::isStartedHere($found->id)))) {
+
+				$found->user_id = $userId;
 				$found->cart_position_id = (int) $cartPositionId;
 				$found->product_id = (int) $productId;
 				$found->page_url = substr((string) $pageUrl, 0, 1024);
@@ -1329,6 +1346,7 @@ JS;
 				$db->setQuery("UPDATE `#__configbox_chat_conversations` SET "
 					."`cart_position_id` = ".(int) $found->cart_position_id.", "
 					."`product_id` = ".(int) $found->product_id.", "
+					."`user_id` = ".(int) $found->user_id.", "
 					."`page_url` = '".$db->getEscaped($found->page_url)."', "
 					."`updated_at` = '".$db->getEscaped($found->updated_at)."' "
 					."WHERE `id` = ".(int) $found->id);
@@ -1351,11 +1369,32 @@ JS;
 		$row->model = $settings['model'];
 		$row->created_at = KenedoTimeHelper::nowUtc();
 		$row->updated_at = KenedoTimeHelper::nowUtc();
+		// Asked in the cart: the line is in it already
+		if ($surface === 'cart' && $cartPositionId) {
+			$row->in_cart_at = $row->created_at;
+		}
 
 		$db->insertObject('#__configbox_chat_conversations', $row, 'id');
 
+		if ($row->user_id === 0) {
+			$started = (array) KSession::get(self::STARTED_KEY, array(), 'com_configbox');
+			$started[] = (int) $row->id;
+			KSession::set(self::STARTED_KEY, array_slice($started, -20), 'com_configbox');
+		}
+
 		return $row;
 
+	}
+
+	/** Session: the conversations this visitor started before having a user. */
+	const STARTED_KEY = 'chatadvisor_started';
+
+	/**
+	 * @param int $conversationId
+	 * @return bool Whether the conversation began in this session, by a visitor without a user
+	 */
+	protected static function isStartedHere($conversationId) {
+		return in_array((int) $conversationId, (array) KSession::get(self::STARTED_KEY, array(), 'com_configbox'), true);
 	}
 
 	/**
@@ -2681,7 +2720,7 @@ JS;
 			$trigger = ConfigboxChatAnalysisScheduleHelper::getDefaultTrigger();
 		}
 
-		// ONE RUN AT A TIME. The scheduled job and somebody's click on "Run the analysis now" would
+		// ONE RUN AT A TIME. The scheduled job and somebody's click on "Read them now" would
 		// otherwise pick the same due conversations and pay for each review twice.
 		if (ConfigboxChatAnalysisScheduleHelper::acquireLock() == false) {
 			return array('analyzed' => array(), 'failed' => array(), 'pruned' => 0, 'skipped' => 'running');
@@ -3371,6 +3410,20 @@ JS;
 			// top: a copy that nobody is taken to configure is an unfinished line the visitor never
 			// asked for and cannot see.
 			$mayEditCart = ($settings['mayEditCart'] && self::cartIsEditable($cartPositionId));
+
+			$waysOut = ConfigboxChatCheckoutHelper::getWaysOut();
+
+			if ($waysOut) {
+				$tools[] = array(
+					'name'        => 'open_checkout',
+					'description' => 'Take the visitor from the cart to the next page: `checkout` to order, `quote` to request a non-binding quote. Only what is open to them is listed. The conversation goes along and you help them fill in that page. Nothing is ordered or requested by opening it. Only when they said they want to go on.',
+					'input_schema' => array(
+						'type'       => 'object',
+						'properties' => array('way' => array('type' => 'string', 'enum' => array_keys($waysOut))),
+						'required'   => array('way'),
+					),
+				);
+			}
 
 			// READING THE CART IS NOT CHANGING IT, so this one is not behind the edit permission: a
 			// visitor on the cart page asking "what have I got in here?" deserves an answer even in a
@@ -4224,6 +4277,20 @@ JS;
 			// not looking at. It learns the ids from list_cart_lines and nowhere else.
 			// -------------------------------------------------------------------------------------
 
+			case 'open_checkout':
+
+				$waysOut = ($surface === 'cart') ? ConfigboxChatCheckoutHelper::getWaysOut() : array();
+				$way = isset($input['way']) ? (string) $input['way'] : '';
+
+				if (!isset($waysOut[$way])) {
+					return array('ok' => false, 'error' => $waysOut ? 'Pass one of: '.implode(', ', array_keys($waysOut)).'.' : 'Not open to this visitor.');
+				}
+
+				$turn->uiCommands[] = array('command' => 'openUrl', 'url' => $waysOut[$way]);
+				$turn->actions[] = array('action' => 'open_checkout', 'accepted' => true, 'outcome' => 'done', 'reason' => $way);
+
+				return array('ok' => true, 'note' => 'The page opens right after your reply. Say in one sentence where they are going and that you help them there.');
+
 			case 'list_cart_lines':
 
 				$lines = self::getCartLines($cartPositionId);
@@ -4919,6 +4986,11 @@ JS;
 					continue;
 				}
 
+				// It only shows something: nothing to offer
+				if (isset($question['takesSelection']) && $question['takesSelection'] === false) {
+					continue;
+				}
+
 				$options = array();
 
 				foreach ((isset($question['answers']) ? $question['answers'] : array()) as $answer) {
@@ -5304,6 +5376,8 @@ JS;
 	 *   'configurator'  the configuring assistant (also 'configuratorpage')
 	 *   'cart'          the advisor on the cart, bound to the cart's lines (getPanelBinding()) -
 	 *                   $view: ConfigboxViewCart after display(); only where its showAdvisor says so
+	 *   'checkout'      the Commerce checkout - $view: ConfigboxViewCommerce2Checkout after display()
+	 *   'quoterequest'  the quote request - $view: ConfigboxViewCommerce2Exit after display()
 	 *
 	 * Render the page's view first, then add this after it. The panel brings its own assets.
 	 *
@@ -5315,6 +5389,12 @@ JS;
 
 		if (self::$panelRendered) {
 			return '';
+		}
+
+		// The administrator building here gets the builder, on every page that could have the visitors' panel
+		if (ConfigboxBuilderSession::isActive()) {
+			self::$panelRendered = true;
+			return KenedoView::getView('ConfigboxViewBuilder')->setKind((string) $kind)->getViewOutput();
 		}
 
 		switch ((string) $kind) {
@@ -5356,6 +5436,19 @@ JS;
 					->setCartPositionId($binding['cartPositionId'])
 					->setProductId($binding['productId'])
 					->setCartLines($binding['lines']);
+				break;
+
+			case 'checkout':
+			case 'quoterequest':
+				// Not on an empty cart, nor where the page only says why nothing is open to this person
+				if (!$view || empty($view->hasItems) || !empty($view->blockedMessage) || !self::isConfigured($kind)) {
+					return '';
+				}
+				$panel = KenedoView::getView('ConfigboxViewChatadvisor')
+					->setSurface($kind)
+					->setCartId($view->cartId)
+					->setQuoteId(isset($view->quoteId) ? $view->quoteId : 0)
+					->setWay(isset($view->way) ? $view->way : '');
 				break;
 
 			default:
@@ -6552,8 +6645,8 @@ JS;
 	 * write (bold, italic, inline code) rendered, line breaks kept. Without this the journal
 	 * showed literal ** asterisks ** in every reply bubble.
 	 *
-	 * Markdown links `[label](url)` become `<a class="cb-model-link">` for http(s), `index.php?` and
-	 * site paths only - rendered on the already-escaped text, so a `javascript:` address stays text.
+	 * Markdown links `[label](url)` become `<a class="cb-model-link">` for http(s), `index.php?`,
+	 * site paths and the assistant's `#cb-part-<id>` only - rendered on the already-escaped text, so a `javascript:` address stays text.
 	 * The back-office assistant links the admin to places this way (cbx_backoffice_link).
 	 *
 	 * @param string $text
@@ -6568,15 +6661,70 @@ JS;
 		// harmless; only http(s), a back-office "index.php?" and a site path are taken, so a
 		// "javascript:" address stays text. The panel decides on click whether a link opens inside
 		// the back office or in a new tab.
-		$html = preg_replace_callback('/\[([^\]\n]+)\]\(((?:https?:\/\/|index\.php\?|\/)[^\s()]+)\)/', function ($matches) {
-			return '<a href="'.$matches[2].'" class="cb-model-link">'.$matches[1].'</a>';
+		// "#cb-part-p3" is the back-office assistant's "Show me": a part of the screen beside the panel
+		// (ConfigboxAdminAssistantScreen), outlined by the panel's script.
+		$html = preg_replace_callback('/\[([^\]\n]+)\]\(((?:https?:\/\/|index\.php\?|\/)[^\s()]+|#cb-part-[a-z0-9]+)\)/', function ($matches) {
+			$label = $matches[1];
+			// A "Show me" the model wrote in English in an answer in another language: in the admin's language
+			if (strpos($matches[2], '#cb-part-') !== false && strcasecmp(trim($label), 'Show me') === 0) {
+				$label = hsc(ConfigboxAdminAssistantScreen::getShowMeLabel());
+			}
+			return '<a href="'.$matches[2].'" class="cb-model-link">'.$label.'</a>';
 		}, $html);
 
 		$html = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong>$1</strong>', $html);
 		$html = preg_replace('/(^|[^*\w])\*([^*\n]+)\*(?![\w*])/', '$1<em>$2</em>', $html);
 		$html = preg_replace('/`([^`\n]+)`/', '<code>$1</code>', $html);
 
-		return nl2br($html);
+		return self::renderModelTables($html);
+
+	}
+
+	/**
+	 * Line breaks kept, and Markdown tables (a header row, a row of dashes, rows) as HTML tables.
+	 *
+	 * @param string $html Escaped text with its inline Markdown rendered
+	 * @return string HTML
+	 */
+	protected static function renderModelTables($html) {
+
+		$getCells = function ($line) {
+			return array_map('trim', explode('|', preg_replace('/^\s*\||\|\s*$/', '', $line)));
+		};
+
+		$lines = preg_split('/\r\n|\r|\n/', $html);
+		$count = count($lines);
+		$out = '';
+		$text = array();
+
+		for ($i = 0; $i < $count; $i++) {
+
+			$isTable = (strpos(ltrim($lines[$i]), '|') === 0 && isset($lines[$i + 1]) && preg_match('/^\s*\|(\s*:?-+:?\s*\|)+\s*$/', $lines[$i + 1]));
+
+			if (!$isTable) {
+				$text[] = $lines[$i];
+				continue;
+			}
+
+			$out .= nl2br(rtrim(implode("\n", $text)));
+			$text = array();
+
+			$header = $getCells($lines[$i]);
+			$out .= '<table class="cb-model-table"><thead><tr><th scope="col">'.implode('</th><th scope="col">', $header).'</th></tr></thead><tbody>';
+
+			for ($i += 2; $i < $count && strpos(ltrim($lines[$i]), '|') === 0; $i++) {
+				$out .= '<tr><td>'.implode('</td><td>', $getCells($lines[$i])).'</td></tr>';
+			}
+
+			$out .= '</tbody></table>';
+
+			// The empty line after a table is Markdown's, not a gap to show
+			if ($i < $count && trim($lines[$i]) !== '') {
+				$i--;
+			}
+		}
+
+		return $out.nl2br(implode("\n", $text));
 
 	}
 
@@ -6623,6 +6771,8 @@ JS;
 			'configurator' => KText::_('CHAT_SURFACE_CONFIGURATOR', 'Configurator'),
 			'cart'         => KText::_('CHAT_SURFACE_CART', 'Cart'),
 			'productlist'  => KText::_('CHAT_SURFACE_PRODUCTLIST', 'Product finder'),
+			'checkout'     => KText::_('CHAT_SURFACE_CHECKOUT', 'Checkout'),
+			'quoterequest' => KText::_('CHAT_SURFACE_QUOTEREQUEST', 'Quote request'),
 		);
 
 		return isset($labels[$surface]) ? $labels[$surface] : (string) $surface;
@@ -8435,7 +8585,7 @@ JS;
 					$siblings = $titles;
 					unset($siblings[$answerId]);
 
-					$words = array_map(array('self', 'withPlainNumbers'), self::namingWords($title, $siblings));
+					$words = array_map(array(self::class, 'withPlainNumbers'), self::namingWords($title, $siblings));
 
 					$short = self::withPlainNumbers(self::ruleSubject($title));
 					$sharedWithSibling = false;

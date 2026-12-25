@@ -312,10 +312,6 @@
 
 /* ---- The cart beside the cards: each line with its picture and main selections --------------------- */
 
-.cb-content .commerce2-summary-item-pictured {
-	grid-template-columns: calc(4.5 * var(--cbx-rem, 1rem)) auto minmax(0, 1fr) auto;
-}
-
 .cb-content .commerce2-exit-cart .commerce2-summary-item {
 	gap: var(--cb-gap-2xs) var(--cb-gap-xs);
 	padding: var(--cb-gap-md) 0;
@@ -327,44 +323,8 @@
 	border-bottom: 0;
 }
 
-/* The picture keeps its box from the start; layered visualizations stack in it. The box has no ground of its own:
- * a square picture would stand between two bars in it */
-.cb-content .commerce2-summary-item-picture {
-	position: relative;
-	grid-row: 1 / span 2;
-	align-self: start;
-	aspect-ratio: 4 / 3;
-	margin-right: var(--cb-gap-2xs);
-	overflow: hidden;
-	border-radius: var(--cb-radius-inner);
-}
-
-.cb-content .commerce2-summary-item-picture img {
-	display: block;
-	width: 100%;
-	height: 100%;
-	max-width: none;
-	object-fit: contain;
-}
-
-/* A plain picture in its own proportions, so its own corners are the round ones */
-.cb-content .commerce2-summary-item-picture > img {
-	position: absolute;
-	inset: 0;
-	width: auto;
-	height: auto;
-	max-width: 100%;
-	max-height: 100%;
-	margin: auto;
-	border-radius: var(--cb-radius-inner);
-}
-
-.cb-content .commerce2-summary-item-picture .visualization-frame,
-.cb-content .commerce2-summary-item-picture .base-image,
-.cb-content .commerce2-summary-item-picture .visualization-image {
-	position: absolute;
-	inset: 0;
-}
+/* The pictured line and its picture box (layered visualizations stacked) are commerce2-checkout.css', which every
+ * screen with the summary loads */
 
 .cb-content .commerce2-summary-item-selections {
 	grid-column: 1 / -1;
@@ -372,11 +332,6 @@
 	line-height: 1.4;
 	color: var(--cb-text-muted);
 	overflow-wrap: anywhere;
-}
-
-.cb-content .commerce2-summary-item-pictured .commerce2-summary-item-selections {
-	grid-column: 2 / -1;
-	align-self: start;
 }
 
 /* ---- Phones ----------------------------------------------------------------------------------- */

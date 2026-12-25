@@ -6,7 +6,7 @@ description: Create the configurator steps and the inputs on them — every ques
 
 # Add pages and questions
 
-> **Audience:** store admins · **Scope:** pages and the question form · **Last reviewed:** 2026-12-12
+> **Audience:** store admins · **Scope:** pages and the question form · **Last reviewed:** 2026-12-21
 
 **What this does** — Gives your product its configuration steps (**pages**) and the inputs on them
 (**questions**). After this, choice questions still need [answers](add-answers.md).
@@ -30,7 +30,7 @@ description: Create the configurator steps and the inputs on them — every ques
 1. Click the page in the tree and then **Add question** below its questions. The question form
    opens:
 
-   ![The question form](./img/question-edit.jpeg)
+   ![The question form](./img/question-edit.webp)
 
 2. In **General**:
    - **Title** — per language; the question text customers see.
@@ -63,6 +63,7 @@ description: Create the configurator steps and the inputs on them — every ques
 | RAL color picker | the standardized RAL swatch catalog | industrial colors |
 | File upload | drag-and-drop upload | customer artwork, documents |
 | Choices + text field | predefined values plus a custom entry | "pick one or type your own" |
+| Text with calculated values | a text whose figures change as they choose; nothing to answer | volume, area, the current weight (from CBX 4.1) |
 
 Type-specific settings worth knowing:
 
@@ -74,8 +75,12 @@ Type-specific settings worth knowing:
   entry the basket's quantity, so prices can depend on it — see
   [Prices by quantity](../pricing/quantity-based-pricing.md).
 - **Slider**: the number of steps.
-- **Calendar**: first day of week and how far into the past/future dates may lie.
+- **Calendar**: first day of week, and the earliest and latest date a customer may pick. Each can be a number
+  of days from today, a fixed date, or the result of a calculation that returns a date - for example "at
+  least the rental days after delivery". See [Ask for dates that depend on each other](ask-for-dates.md).
 - **File upload**: allowed extensions, allowed file kinds, maximum size.
+- **Text with calculated values** (from CBX 4.1): the text, its calculations and their units — see
+  [Show calculated values](show-calculated-values.md).
 
 ## What happens next
 

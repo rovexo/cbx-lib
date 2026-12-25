@@ -1,0 +1,188 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/visualization/request.json",
+    "title": "Visualization request",
+    "description": "What CBX posts to an image endpoint: one product with one set of selections. No customer, no price and no cart. New fields may be added at any time - ignore what you do not know.",
+    "type": "object",
+    "required": [
+        "version",
+        "test",
+        "language",
+        "product",
+        "selections",
+        "size",
+        "extra"
+    ],
+    "properties": {
+        "version": {
+            "type": "integer",
+            "const": 1,
+            "description": "Version of this shape. It goes up only when a field changes its meaning or goes away."
+        },
+        "test": {
+            "type": "boolean",
+            "description": "True when staff press \"Try it\" in the back office. Answer as always; it is there for your logs and statistics."
+        },
+        "language": {
+            "type": "string",
+            "description": "Language of the texts, as a language tag.",
+            "examples": [
+                "en-GB"
+            ]
+        },
+        "product": {
+            "type": "object",
+            "required": [
+                "id",
+                "sku",
+                "title"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "The product's ID in CBX."
+                },
+                "sku": {
+                    "type": "string",
+                    "description": "The product's SKU, empty when it has none."
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "selections": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/VisualizationSelection"
+            },
+            "description": "Every question with a selection, in the order of the configurator. A question without one is left out."
+        },
+        "size": {
+            "type": "object",
+            "required": [
+                "width",
+                "height"
+            ],
+            "description": "The size the store would like, in pixels. Another size works too: the store fits the picture into its place.",
+            "properties": {
+                "width": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 8000
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 8000
+                }
+            }
+        },
+        "extra": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the store's own code added (event `onConfigboxVisualizationRequest`). Empty in a standard store."
+        }
+    },
+    "examples": [
+        {
+            "version": 1,
+            "test": false,
+            "language": "en-GB",
+            "product": {
+                "id": 12,
+                "sku": "SHELF",
+                "title": "Shelf"
+            },
+            "selections": [
+                {
+                    "questionId": 81,
+                    "internalName": "width",
+                    "type": "textbox",
+                    "title": "Width",
+                    "selection": "1200",
+                    "answerId": null,
+                    "sku": "",
+                    "text": "1200 mm"
+                },
+                {
+                    "questionId": 82,
+                    "internalName": "colour",
+                    "type": "radiobuttons",
+                    "title": "Colour",
+                    "selection": "417",
+                    "answerId": 417,
+                    "sku": "OAK",
+                    "text": "Oak"
+                }
+            ],
+            "size": {
+                "width": 1200,
+                "height": 1200
+            },
+            "extra": {}
+        }
+    ],
+    "$defs": {
+        "VisualizationSelection": {
+            "title": "Visualization selection",
+            "description": "One question and what is chosen or entered.",
+            "type": "object",
+            "required": [
+                "questionId",
+                "internalName",
+                "type",
+                "title",
+                "selection",
+                "answerId",
+                "sku",
+                "text"
+            ],
+            "properties": {
+                "questionId": {
+                    "type": "integer",
+                    "description": "The question's ID in CBX."
+                },
+                "internalName": {
+                    "type": "string",
+                    "description": "The question's internal name, empty when it has none. The best thing to go by: it is the same in every language and survives a product copy."
+                },
+                "type": {
+                    "type": "string",
+                    "description": "The question type.",
+                    "examples": [
+                        "radiobuttons",
+                        "dropdown",
+                        "textbox",
+                        "slider",
+                        "upload"
+                    ]
+                },
+                "title": {
+                    "type": "string",
+                    "description": "The question's title in `language`."
+                },
+                "selection": {
+                    "type": "string",
+                    "description": "The chosen answer's ID, or what was entered. For an upload a JSON text about the file."
+                },
+                "answerId": {
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "description": "The chosen answer's ID, null for an entered value."
+                },
+                "sku": {
+                    "type": "string",
+                    "description": "The chosen answer's SKU, empty when it has none."
+                },
+                "text": {
+                    "type": "string",
+                    "description": "What a person reads: the answer's title, or the entered value with its unit. In `language`."
+                }
+            }
+        }
+    }
+}

@@ -121,6 +121,7 @@ JsonResponses.prototype.configuratorUpdates = {
 		}
 	},
 	"validationValues": {"1":{"minval":1, "maxval":2}, "2":{"minval":1, "maxval":2}},
+	"displayValues": {"3":{"result1":"1.25", "weight":"12.4"}},
 	"itemVisibility": {
 		"questions": {
 			"20": true,

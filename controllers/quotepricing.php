@@ -180,7 +180,7 @@ class ConfigboxControllerQuotepricing extends KenedoController {
 			return;
 		}
 
-		KenedoPlatform::p()->sendSystemMessage($message);
+		KenedoPlatform::p()->sendSystemMessage($message, 'error');
 		$this->redirectTo($pageLink);
 	}
 

@@ -27,6 +27,11 @@
  *
  *  - checkField(form, control) checks and marks one field, for forms that save each field on its own.
  *
+ * A form whose fields stand elsewhere on the page - because a form cannot stand in another form - takes them by the
+ * HTML attribute form="<the form's id>" (form.elements has them), and the element around them carries
+ * data-form-part="<the form's id>": its summary and its marks are looked for there (the sign-in in "Your details",
+ * views/commerce2guestdetails).
+ *
  * Every word comes from the page (the form's data-msg-* attributes).
  */
 define([], function() {
@@ -49,10 +54,13 @@ define([], function() {
 		return anchor.offsetParent !== null || anchor.getClientRects().length > 0;
 	};
 
-	/** @returns {HTMLElement[]} the form's fields, one per name, in the order they stand */
+	/** @returns {HTMLElement} where the form's fields stand: the form, or the part of the page marked data-form-part with its id */
+	const getScope = (form) => (form.id && document.querySelector(`[data-form-part="${CSS.escape(form.id)}"]`)) || form;
+
+	/** @returns {HTMLElement[]} the form's fields, one per name, in the order they stand (those that name it in form="..." too) */
 	const getControls = (form) => {
 		const seen = new Set();
-		return Array.from(form.querySelectorAll('input, select, textarea')).filter((control) => {
+		return Array.from(form.elements).filter((control) => control.matches('input, select, textarea')).filter((control) => {
 			if (!control.name || control.type === 'submit' || control.type === 'button' || seen.has(control.name)) {
 				return false;
 			}
@@ -196,7 +204,7 @@ define([], function() {
 	};
 
 	/** @returns {HTMLElement|null} where problems without a field of their own are said */
-	const getSummary = (form) => form.querySelector('[data-form-issues-summary]');
+	const getSummary = (form) => getScope(form).querySelector('[data-form-issues-summary]');
 
 	/**
 	 * Says how many fields are marked, and anything else the server said.
@@ -207,7 +215,7 @@ define([], function() {
 	 */
 	const summarize = (form, extra) => {
 
-		const number = form.querySelectorAll('[aria-invalid="true"]').length;
+		const number = getScope(form).querySelectorAll('[aria-invalid="true"]').length;
 		const summary = getSummary(form);
 
 		if (summary) {
@@ -224,7 +232,7 @@ define([], function() {
 
 	/** Puts the cursor into the first marked field and brings it into view. */
 	const focusFirst = (form) => {
-		const first = form.querySelector('[aria-invalid="true"]');
+		const first = getScope(form).querySelector('[aria-invalid="true"]');
 		if (!first) {
 			return;
 		}
@@ -347,18 +355,20 @@ define([], function() {
 				}
 			};
 
-			form.addEventListener('input', again);
-			form.addEventListener('change', again);
+			const scope = getScope(form);
+
+			scope.addEventListener('input', again);
+			scope.addEventListener('change', again);
 
 			// A field that was typed in is checked as it is left - the note shows before the form is
 			// sent. One only passed through (tabbing) is left alone, so an empty form is not all red.
 			// Focus that leaves the form altogether (a close or cancel button, another part of the page)
 			// is no moment to check: the marks would change the form's height under the pointer, and in a
 			// centred modal the close button moves away before the click lands.
-			form.addEventListener('focusout', (event) => {
+			scope.addEventListener('focusout', (event) => {
 				const control = getNamed(event.target);
 				const next = event.relatedTarget;
-				if (next instanceof Node && !form.contains(next)) {
+				if (next instanceof Node && !scope.contains(next)) {
 					return;
 				}
 				if (control.name && control.dataset?.formIssuesTouched === '1') {

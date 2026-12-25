@@ -27,15 +27,14 @@ when. Once the list is set **ready**, every order of the product carries its res
 
 1. Open the product (**CBX → Products**, click the product) and scroll to the **Materials list**
    group. It shows the list's **status** (in progress or ready), its **revision** (counts up with
-   every change), the **configuration code** pattern, and three lists: **Groups**, **Rows** and
-   **Reference configurations**.
+   every change), and three lists: **Groups**, **Rows** and **Reference configurations**.
 
-   ![The Materials list group on the product](img/product-materials-group.jpeg)
+   ![The Materials list group on the product](img/product-materials-group.webp)
 
 2. Add a row: click **Add** above **Rows**. A row reads as a sentence - *which part · how much ·
    when*:
 
-   ![A row of the materials list](img/row-fixed-part.jpeg)
+   ![A row of the materials list](img/row-fixed-part.webp)
 
    - **Which part** - one of four kinds, below.
    - **How much** - **A quantity** (a number, or a **calculation** so the amount follows the
@@ -57,7 +56,7 @@ when. Once the list is set **ready**, every order of the product carries its res
      **Not decided yet** is a gap the check reports and a problem line on an order that lands on
      it.
 
-     ![A grid chosen by two answers](img/row-grid.jpeg)
+     ![A grid chosen by two answers](img/row-grid.webp)
 
    - **By part number pattern** - write the part number with placeholders in braces naming the
      product's questions by their internal name, such as `PRF-{frame}-{width}`. Each placeholder
@@ -84,11 +83,8 @@ when. Once the list is set **ready**, every order of the product carries its res
    fields, add an attribute with a **name** production will see and where its **value comes
    from** - a fixed text, the chosen answer's SKU, what the customer entered, or a calculation.
    They travel with every line the row yields, into the CSV, the production sheet and the ERP.
-6. Optionally give the product a **configuration code** pattern on the product itself, such as
-   `WB-{frame}-{width}`, built like a part-number pattern. Every order line then carries a
-   readable code. It is an attribute, never a key. To print the code under each line item of
-   quotes, orders, invoices and the order mails, switch on **Settings → Materials lists → Print
-   the configuration code on quotes, orders and invoices**.
+6. Optionally give the product a [configuration code](../products/configuration-codes.md). Every line of the list
+   then carries it to production.
 7. Check the list - [Check a materials list](check-a-materials-list.md) - and set its **status**
    to **ready** on the product. Until then, orders of this product get no materials.
 
