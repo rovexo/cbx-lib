@@ -4,8 +4,6 @@ description: "The storefront builder: change its bar, toolbar and release dialog
 
 # Customizing the storefront builder
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** developers · **What it is:** `docs/technical/com_configbox_storefront_builder.md`
 
 The builder is a bar, a toolbar and a dialog on the shop's own pages. A store changes them like any other view.

@@ -8,8 +8,6 @@ description: Choose a geolocation service - MaxMind, IPinfo, IP2Location.io or C
 
 > **Audience:** store admins · **Scope:** the section IP Geolocation tracking, and the account at each service · **Last reviewed:** 2026-12-24
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has MaxMind only.
-
 **What this does** — The store guesses from the IP address where a visitor is. The cart then counts tax for that
 country, and a new address in the checkout starts with it, in countries with states also with the state. It is only a
 first guess: the customer can always change it.

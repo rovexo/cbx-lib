@@ -43,7 +43,7 @@ The wording of this screen, text by text: [Default texts](texts/checkout-and-quo
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). A signed-in customer with one saved address; the Commerce checkout is shown down to its billing section ("Review & place order" follows below it). The page "Checkout & quotes" has no picture yet.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). A signed-in customer with one saved address; the Commerce checkout is shown down to its billing section ("Review & place order" follows below it). The page "Checkout & quotes" has no picture yet.
 
 ![The Commerce checkout on a wide screen: Back to cart, the title "Checkout" with the badge "Secure checkout", section 1 "Shipping address" with the contact e-mail, the saved address chosen and "Add a new address", section 2 "Billing address" with "Billing address same as shipping"; on the right the order summary with the line, net total, VAT 19 %, total, "Tax for delivery to Linz, Austria." and "Your details are handled securely."](img/checkout-1440.webp)
 

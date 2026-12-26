@@ -6,8 +6,6 @@ description: What differs for a store in Switzerland or the United Kingdom - no 
 
 # Selling from Switzerland or the UK
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has no Settings › Legal and tax.
-
 > **Audience:** stores in Switzerland or the United Kingdom · **Scope:** Settings › Legal and tax, Countries in
 > Settings · **Last reviewed:** 2026-12-21
 

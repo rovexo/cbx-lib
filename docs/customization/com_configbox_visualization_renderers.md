@@ -3,8 +3,6 @@
 How a product with the visualization **Generated image** gets its picture or 3D model, and how to make it yourself inside
 CBX: a small PHP class that becomes a choice of "Who makes the image?" on the product form and in the Settings.
 
-> **Available from CBX 4.1.0.**
-
 Read `com_configbox_customization_overview.md` first. Paths are relative to the component root
 `docroot/components/com_configbox/`; `getDirCustomization()` is `KenedoPlatform::p()->getDirCustomization()`. Renderers work
 the same on every platform. Component version: **3.8.780**.

@@ -479,8 +479,6 @@ the base `getDataFromRequest()` — only use them for trusted admin-only fields)
 
 ### Several choices of a fixed set - the `checkboxes` type
 
-> **Available from CBX 4.1.0.**
-
 `'type' => 'checkboxes'` draws one checkbox per entry of `choices` (key => label), with an optional line under each
 from `choiceNotes` (key => text), and stores the ticked keys comma-separated in a VARCHAR column (`orders,customers`;
 `''` for none). An unknown key is refused on storing. Lists show the labels; the schemas describe the value as a

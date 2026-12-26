@@ -37,7 +37,7 @@ this page.
 | **[The HTTP API](http-api.md)** | A token-authenticated REST surface over the whole catalog, described by OpenAPI 3.1, plus a runtime API that configures a product without a browser |
 | **[The CLI](cli.md)** | The `configbox:*` suite on all three hosts, deploy gates that exit non-zero, and a `custom` namespace for site-specific commands |
 | **[The MCP server](mcp-server.md)** | Typed tools that let an AI assistant read, author and operate a store — over stdio or over HTTP with a scoped token |
-| **[AI in the back office](ai-back-office.md)** | Run the store by asking: an AI Backend Assistant on every back-office screen that builds products, rules and prices and runs the store while you watch, [products built on the shop's own page and released with a click](ai-back-office.md#build-a-product-in-the-shop-on-the-real-page) (from CBX 4.1.0), the same abilities for your own AI tool, and the documentation as an MCP server that answers any question |
+| **[AI in the back office](ai-back-office.md)** | Run the store by asking: an AI Backend Assistant on every back-office screen that builds products, rules and prices and runs the store while you watch, [products built on the shop's own page and released with a click](ai-back-office.md#build-a-product-in-the-shop-on-the-real-page), the same abilities for your own AI tool, and the documentation as an MCP server that answers any question |
 | **[The agentic storefront](agentic-storefront.md)** | Your customers' own AI assistants can browse, configure and fill a cart — headless over MCP, with per-customer pricing and OAuth 2.1 consent |
 | **[The AI assistant](ai-assistant.md)** | Two assistants on one configuration: the configurator chat advisor, which helps through the checkout and the quote request too, and a product finder that works the whole catalog and hands the visitor over. Both act through the same API the page uses, journal what they do up to the cart, and file what they could not do |
 | **[Conversation insights](ai-assistant.md#what-it-could-not-do-becomes-data)** | Every assistant conversation reviewed for you: what visitors wanted and did not get, in their own words, turned into a self-maintaining to-do list per team - content, product, developers, the store team, the vendor - with figures on how it moves and an e-mail the assistant drafts |
@@ -50,7 +50,7 @@ this page.
 | **[Platform & extensibility](platform-and-extensibility.md)** | Generated record classes and schemas, prepared statements, exceptions, pluggable product knowledge for the AI assistants, and what the customization layer learned to extend |
 | **[Materials lists](materials-lists.md)** | A bill of materials resolved from the configuration, a parts catalogue synced from the ERP, a regression check for the list, and every order carrying its frozen materials |
 | **[Prices & tax display](prices-and-tax-display.md)** | Net or gross by customer group, "VAT 19 %" next to every tax amount, "from" prices for configurable products, EU VAT decided from the document's own addresses, discounts split over tax rates, documents in the customer's currency, and prices on request that no page, search engine or AI assistant can see |
-| **[Legal, tax & data protection (GDPR)](legal-and-data-protection.md)** | From CBX 4.1.0: the customer's own data download, export and anonymising on request, a record of who opens customer data, tracking that waits for cookie consent, the legal checkout and the withdrawal button, the EU One-Stop Shop, invoices and e-invoices - and a country guide that says which of them a store needs. Best effort, not legal or tax advice |
+| **[Legal, tax & data protection (GDPR)](legal-and-data-protection.md)** | The customer's own data download, export and anonymising on request, a record of who opens customer data, tracking that waits for cookie consent, the legal checkout and the withdrawal button, the EU One-Stop Shop, invoices and e-invoices - and a country guide that says which of them a store needs. Best effort, not legal or tax advice |
 | **[Accounts & sign-in](accounts-and-sign-in.md)** | The store's own sign-in page and a sign-in card that lets the interrupted action carry on, invitations with a one-time link, customer and partner areas, one signed-in state with the website, and a second sign-in step and passkeys - optional, suggested or required per kind of account (Joomla) |
 | **[Documents & branding](documents-and-branding.md)** | The store's logo and details on every e-mail and PDF, one A4 design for all eight document types, the configuration code on each line |
 | **[Languages](../platforms-and-languages.md#languages-currencies-and-taxes)** | Nineteen more interface languages besides English - German, French, Canadian French, Norwegian (Bokmål), Swedish, Danish, Finnish, Dutch, Spanish, European and Brazilian Portuguese, Italian, Polish, Czech, Slovak, Hungarian, Romanian, Russian and Turkish - for the storefront and the back office alike, each screen translated as it lands |
@@ -72,17 +72,17 @@ this page.
   calculations and run admin operations — over stdio, or over HTTP with a scoped token. Everything
   runs the same validation an admin form runs.
 
-- **Build a product by describing it, on the shop's real page** *(from CBX 4.1.0)*. The assistant sits beside the
+- **Build a product by describing it, on the shop's real page**. The assistant sits beside the
   storefront, the product grows in the shop's own design, and only your own people see it until somebody presses
   **Release**. A product that is already public is changed in a hidden working copy and stays the same product, so links,
   carts, quotes and orders keep working.
   → [Build a product in the shop](ai-back-office.md#build-a-product-in-the-shop-on-the-real-page)
 
-- **Your own Claude app works in the back office** *(from CBX 4.1.0)*. Type in the Claude app or Claude Code; it works with your
+- **Your own Claude app works in the back office**. Type in the Claude app or Claude Code; it works with your
   account's rights and on your own subscription, and your screen follows along.
   → [Your own Claude app](ai-back-office.md#your-own-claude-app-works-in-the-back-office)
 
-- **Products in 3D, drawn from what the customer chose** *(from CBX 4.1.0)*. CBX hands the selections to a program of yours
+- **Products in 3D, drawn from what the customer chose**. CBX hands the selections to a program of yours
   and shows what it sends back: an image, or a 3D model the customer turns around. It suits products made to measure.
   → [Images and 3D models](configurator-and-storefront.md#each-configuration-drawn-as-it-is-in-3d-too)
 
@@ -209,7 +209,7 @@ this page.
   selling, customers and partners, AI, going live - asks whether the store is an online shop, quotes
   for businesses, works with sales partners, company accounts, AI assistants or purchasing systems, and
   which country's law applies, and goes through only the steps those need, each saying live whether it
-  is done (from CBX 4.1.0; 4.0.x has the earlier one in two parts). The Settings screen reads as eight
+  is done. The Settings screen reads as eight
   sections, settings of features that are off stay hidden, a **Store setup** card on the dashboard lists what is still missing, and every date is
   shown in the reader's own time zone. → [Set up the store](../../admin-guide/getting-started/run-the-setup-wizard.md) ·
   [The admin](admin-experience.md#settings-in-eight-sections)
@@ -221,8 +221,8 @@ this page.
 
 - **Data protection has tools, not only a policy.** Customers download their own data; staff export or anonymise a
   person's data on request, keeping what tax law says must stay; the store records who opened customer data, and
-  tracking waits for cookie consent. A country guide says which legal and tax features a store needs (from CBX
-  4.1.0; best effort, not legal or tax advice). → [Legal, tax and data protection](legal-and-data-protection.md)
+  tracking waits for cookie consent. A country guide says which legal and tax features a store needs (best
+  effort, not legal or tax advice). → [Legal, tax and data protection](legal-and-data-protection.md)
 
 - **Accounts can take a second step.** On Joomla, customers protect their sign-in with an
   authenticator app, backup codes or passkeys (and sign in with a passkey alone); the store makes it

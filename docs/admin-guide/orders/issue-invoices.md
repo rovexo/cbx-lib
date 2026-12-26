@@ -31,8 +31,6 @@ details in the footer.
 
 ## In CBX or elsewhere?
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has no switch in Settings › Legal and tax.
-
 The switch is **Invoices for checkout orders** in **Settings › Legal and tax** (its modes are below). The law asks you
 to issue an invoice - in the EU to every business customer and, in many countries, on request to consumers - but not
 to issue it from CBX.
@@ -64,8 +62,6 @@ CBX keeps every invoice it made (Settings › Data protection › *Keep orders f
 customer - 10 years by default).
 
 ## Orders of the checkout (Commerce)
-
-> **Available from CBX 4.1.0.** CBX 4.0.x makes no invoices for orders of the checkout.
 
 Every order placed in the checkout - by a customer, a company account, from a quote or by an AI agent - gets an
 invoice of its own besides its order confirmation.

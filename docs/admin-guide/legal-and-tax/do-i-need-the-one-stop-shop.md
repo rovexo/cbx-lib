@@ -6,8 +6,6 @@ description: When a store in the EU must charge the VAT of its consumers' countr
 
 # Do I need the One-Stop Shop?
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has no One-Stop Shop.
-
 > **Audience:** store owners in the EU · **Scope:** Settings › Legal and tax › EU One-Stop Shop, the dashboard's
 > threshold tile, Orders › VAT reports · **Last reviewed:** 2026-12-21
 

@@ -151,7 +151,7 @@ $hasActiveFilter = ((string) $this->filters['search'] !== '' || !in_array((strin
 				<?php /* The ID choice sits between the findings and the acknowledgements, because it changes
 				         what the findings say - it is the decision they follow from, not another tick. */ ?>
 				<div class="cb-pt-id-choice"></div>
-				<div class="cb-pt-acknowledgements"></div>
+				<div class="cb-pt-acknowledgements" data-text-ack-language="<?php echo hsc(KText::_('PT_ACK_LANGUAGE', 'I understand texts in languages this site does not have are not imported.'));?>"></div>
 
 				<div class="cb-pt-actions d-flex gap-2 mt-3">
 					<button type="button" class="btn btn-primary trigger-pt-start" disabled>

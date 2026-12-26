@@ -618,7 +618,7 @@ store-running writes (`store`, `customers`, `orders`, `system`, all `:write`). M
 rewrote every already-stored token's scopes through the same expansion (and widened the `scopes`
 column to `VARCHAR(512)` — a token holding all twelve scopes is longer than the old vocabulary ever
 produced) — nothing narrowed automatically, so an existing token kept everything it had. Use the new
-names directly; the old ones stop working next release.
+names directly; the old ones stop working in a later release.
 
 **`--for-customer` and `--order-limit` are for storefront tokens.** `--for-customer=<id>` binds the
 token to a ConfigBox customer, so it shops as them. `--order-limit=<amount>` (only meaningful with
@@ -851,6 +851,11 @@ record gets a new ID anyway.
 References *out* of the package — tax classes, customer groups, product lists — are matched **by name**
 against the target's own records, never invented. One that cannot be found is reported and the field is
 left empty.
+
+**Languages are matched by base language.** A tag the target lacks fills the target's active tag of the
+same language (en-US -> en-GB, fr-CA -> fr-FR, pt-BR -> pt-PT and back) unless the package carries that tag
+itself. The check (and so the import's output) names each mapping as a notice, and each language the target
+has no active language for as a warning: its texts are not imported.
 
 **When it fails, four things are reported, because a CLI has nobody to ask a follow-up.** What went
 wrong, **where in the package**, what state the install is in now, and where to look:

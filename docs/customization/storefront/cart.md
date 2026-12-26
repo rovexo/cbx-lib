@@ -43,7 +43,7 @@ The wording of this screen, text by text: [Default texts](texts/cart.md).
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The cart on a wide screen: a line card with picture, title, price, answer chips, "All selections and prices", the quantity stepper and Change, Copy, Remove; on the right the summary card with net price, tax, payable amount and the way on (a picture from before the cart had Checkout, Request a quote, Save cart and Sign in of its own); the product advisor's round button in the bottom-right corner.](img/cart-1440.webp)
 
@@ -308,7 +308,7 @@ they go on calling yours through `$this->renderView('<part>')`.
 | `phonebar` | `$this->primaryExit`: `label` (the summary's full label), `barLabel` (the short one for the bar), `href`, `hook` (the class of the summary's button, for `data-exit`); `$this->totalPayable`; `$this->displayPricing`. Keep `.cb-cart-phonebar`, `.cb-cart-phonebar-exit[data-exit]` and `data-cb-obstruction`. Not rendered when there is no exit |
 | `positions` | `$this->cart->positions`, and `$this->shownPrices[<position id>]` for the prices a line may show (`regular`, `recurring`, `questions`, `questionsRecurring`). Keep `.cb-cart-quantity-error` after the stepper (empty, `aria-live`, named in the field's `aria-describedby`): the refusal is written there |
 | `commerce2buttons`, `cartlinks` | `$this->waysOut`: one entry per way, `kind` `button` or `link`, with `label`, `barLabel`, `href`, `cssClass`, `icon`, `attributes` and for a link `lead`. Keep the attributes: they open the dialogs |
-| `lineissues` (from CBX 4.1) | `$this->lineIssues`: what of this line cannot be ordered any more, such as a date outside its limits by now (`ConfigboxCheckoutIssues::getForCart()`, with `urlChange`, the way to the question - `''` for a product that is switched off, which can only be removed; `ConfigboxCheckoutIssues::describe()` puts one in words). `positions` shows it only for a line that has some. The refusal is on the server, whatever the template shows |
+| `lineissues` | `$this->lineIssues`: what of this line cannot be ordered any more, such as a date outside its limits by now (`ConfigboxCheckoutIssues::getForCart()`, with `urlChange`, the way to the question - `''` for a product that is switched off, which can only be removed; `ConfigboxCheckoutIssues::describe()` puts one in words). `positions` shows it only for a line that has some. The refusal is on the server, whatever the template shows |
 | `summary`, `cartbuttons`, `dialogs` | as in the templates table at the top of this page; the figures come from `$this->cart`, shown only with `$this->displayPricing` / `$this->displayRecurringPricing` |
 
 Styling: the actions of a line are `.cb-cart-line-actions` (no underline at rest, underlined under the pointer

@@ -44,7 +44,7 @@ The wording of this screen, text by text: [Default texts](texts/configurator.md)
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The configurator in the standard layout: the picture left, the questions as text tiles with prices right (the chosen tile has a check), the overview card under the picture, the sticky price bar with the amount, "net · incl. tax", Add to a quote and Add to cart, and the product advisor's round button in the bottom-right corner.](img/configurator-1440.webp)
 
@@ -115,7 +115,7 @@ Each type is a view of its own, `question_<type>`, sharing the frame from `quest
 | `question_colorpicker` | A swatch button (read as "Change colour") and a hex field; an eyedropper "Pick a colour from the screen" where the browser has one |
 | `question_ralcolorpicker` | A tile that opens a dialog with colour groups as chips and swatches (`cb-swatch`) |
 | `question_upload` | A drop zone "Drop a file here or choose one", a progress bar, the file as a tile with an × button (read as "Remove the file") |
-| `question_calculatedinfo` | (From CBX 4.1) No control: a card without a border (`.cb-question-info`) with the store's text, calculated values and the weight in it. Labels are muted; each value stands out (`.cb-display-value`), its unit after it (`.cb-display-unit`); a two-column table lines the values up on the right. The values change with every selection and are dimmed until the new ones arrive (`aria-busy`). "–" stands for a value there is none for. Greyed out by a rule, the card is dashed |
+| `question_calculatedinfo` | No control: a card without a border (`.cb-question-info`) with the store's text, calculated values and the weight in it. Labels are muted; each value stands out (`.cb-display-value`), its unit after it (`.cb-display-unit`); a two-column table lines the values up on the right. The values change with every selection and are dimmed until the new ones arrive (`aria-busy`). "–" stands for a value there is none for. Greyed out by a rule, the card is dashed |
 
 Each answer tile can carry a price (`cb-tile-aside`, with a was-price and a recurring price), and an
 availability ("Not available", "Available on %s"). A question or answer that a rule switches off is
@@ -336,7 +336,7 @@ focus on **OK** and gives it back where it was; the quote dialog does not give t
 | `steps-buttons` | More than one page and **Show page navigation with next and previous buttons** | Back, and Next with the next page's name; on phones also the step count "Step %s of %s" |
 | `steps-single` | One page | No step navigation |
 | `block-on-missing` | **Block Navigation if selections are missing.** | Going forward (Next, or a later step) first checks the current page; with answers missing, the shopper stays and the questions say so. Next and Add to cart are dimmed to 45 % while answers are missing, but stay pressable. Adding to the cart or a quote always checks the whole product, with or without this setting. |
-| `visual-composite` / `visual-picture` | **What type of visualization do you want to use?** | Layered answer images; the product's picture. **Generated image** (from CBX 4.1.0): an image or 3D model made of the selections, see [visualization renderers](../com_configbox_visualization_renderers.md) |
+| `visual-composite` / `visual-picture` | **What type of visualization do you want to use?** | Layered answer images; the product's picture. **Generated image**: an image or 3D model made of the selections, see [visualization renderers](../com_configbox_visualization_renderers.md) |
 | `prices-*` | [Price state](../../functional/com_configbox_storefront_screens.md#12-price-state-shown-on-request-or-hidden), plus the product's **Show Prices** | Price bar: the total (net with the gross beside it for B2B, gross with "incl. tax" for B2C) and the shipping time; with prices on request the note; hidden: nothing. Answer tiles show prices only while prices are shown. |
 | `finish-*` | [The finish buttons](#the-finish-buttons) | The buttons in the bar |
 | `advisor` | **Enable the configurator advisor** (AI licence) | The floating [advisor button](#the-product-advisor) and its chat window |

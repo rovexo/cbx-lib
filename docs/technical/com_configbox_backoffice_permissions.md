@@ -20,7 +20,7 @@ the proposal for the full set is the Rovexo-internal `docs/internal/specs/backen
 | Settings | `adminconfig` |
 | Lists kept inside Settings | `admincurrencies`, `admintaxclasses`, `adminsalutations`, `admincustomergroups`, `adminpaymentmethods`, `adminpaymentproviders`, `adminshippers`, `adminzones`, `adminshippingmethods`, `admincountries`, `adminstates`, `admincounties`, `admincities`, `adminconnectors` |
 | Licence and setup | `adminlicense`, `adminpostinstall` (the first-run setup wizard), `adminsetupassistant` (the setup assistant) |
-| API keys (from CBX 4.1.0: a key works on its own and can carry the right to change the settings) | `adminapitokens` |
+| API keys (a key works on its own and can carry the right to change the settings) | `adminapitokens` |
 | Switching Commerce on and off | `commerce2switch` |
 
 Deliberately **not** under it: Store Information, Customer Fields, Notifications, webhooks

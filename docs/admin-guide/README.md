@@ -84,7 +84,7 @@ Pick what you want to do.
 | Create a configurable product | [Add a product](products/add-a-product.md) |
 | Add the steps and the choices | [Add pages and questions](products/add-pages-and-questions.md) · [Add answers to a question](products/add-answers.md) |
 | Show a live picture of the configuration | [Set up the visual preview](products/set-up-the-visual-preview.md) |
-| Show each configuration in 3D, or as an image a program draws (from CBX 4.1.0) | [Show generated images and 3D models](products/show-generated-images.md) |
+| Show each configuration in 3D, or as an image a program draws | [Show generated images and 3D models](products/show-generated-images.md) |
 | Add specifications, delivery terms, pictures and videos | [Add product detail panes](products/product-detail-panes.md) · [Add a media gallery](products/product-media-gallery.md) |
 | Fix something while looking at the live page | [Edit from the storefront as a manager](products/edit-from-the-storefront.md) |
 | Copy a product, retire one, or move it to another site | [Copy and retire products](products/copy-and-retire-products.md) · [Move products between sites](products/move-products-between-sites.md) |
@@ -120,7 +120,7 @@ Pick what you want to do.
 | Answer a customer who asks for their data or wants it deleted, wait for cookie consent, see who opened customer data (GDPR) | [Data protection (GDPR) - and around the world](settings/data-protection-gdpr.md) |
 | Make your storefront usable for everyone | [Make your store accessible](settings/make-your-store-accessible.md) |
 
-The legal and tax features are available from CBX 4.1.0. On Magento 2 the checkout, its legal parts, the tax and the
+On Magento 2 the checkout, its legal parts, the tax and the
 invoices are Magento's own. These pages are our best effort, based on careful research - not legal or tax advice.
 
 ### Daily operations
@@ -129,7 +129,7 @@ invoices are Magento's own. These pages are our best effort, based on careful re
 |---|---|
 | Work an order from placed to shipped | [Process an order](orders/process-an-order.md) |
 | Handle quotes and saved carts | [Handle quotations and saved carts](orders/quotations-and-saved-carts.md) |
-| Send invoices and see what is paid | [Issue invoices](orders/issue-invoices.md) · [E-invoicing](orders/e-invoicing.md) (from CBX 4.1.0) · [Track payments](orders/track-payments.md) |
+| Send invoices and see what is paid | [Issue invoices](orders/issue-invoices.md) · [E-invoicing](orders/e-invoicing.md) · [Track payments](orders/track-payments.md) |
 | Send the right e-mail at the right moment | [Order e-mails with Commerce](orders/send-commerce-order-emails.md) · without Commerce: [Set up the order emails](orders/set-up-order-emails.md) |
 | Look after customers and reviews | [Manage customers](orders/manage-customers.md) · [Moderate reviews](orders/moderate-reviews.md) |
 | See how the store is doing | [Read the dashboard](getting-started/check-the-dashboard.md) |
@@ -138,7 +138,7 @@ invoices are Magento's own. These pages are our best effort, based on careful re
 
 | You want to … | Guide |
 |---|---|
-| Build products and run the store by describing what you want | [Run your store with the AI Backend Assistant](ai-assistant/run-your-store-with-the-backend-assistant.md) · [Work from your own Claude app](ai-assistant/work-from-your-own-claude-app.md) (from CBX 4.1.0) · [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) |
+| Build products and run the store by describing what you want | [Run your store with the AI Backend Assistant](ai-assistant/run-your-store-with-the-backend-assistant.md) · [Work from your own Claude app](ai-assistant/work-from-your-own-claude-app.md) · [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) |
 | Get an answer to any question about CBX | [Get answers with AI](ai-assistant/get-answers-with-ai.md) |
 | Put an AI advisor on your configurator pages | [Set up the assistant](ai-assistant/set-up-the-assistant.md) |
 | Learn what visitors ask and your store does not answer | [Work on recommendations](ai-assistant/send-recommendations-to-your-team.md) · [Work the wishlist](ai-assistant/work-the-wishlist.md) |
@@ -180,7 +180,7 @@ part of this guide, with a landing page that lists its tasks.
   page and sign-in security, data protection (GDPR), API keys and webhooks.
 - **[Legal and tax](legal-and-tax/README.md)** — which legal and tax features your store needs in your
   country, switching them on and off, the EU One-Stop Shop, VAT-free sales to EU businesses, and taxes
-  in Canada, the US, Switzerland and the UK (from CBX 4.1.0).
+  in Canada, the US, Switzerland and the UK.
 - **[CBX on Magento 2](magento2/README.md)** — for Magento-hosted stores: who does what,
   why your CBX menu is shorter, which parts of this guide apply, and how to connect CBX to
   a Magento catalog product.

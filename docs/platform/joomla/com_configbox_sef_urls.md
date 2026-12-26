@@ -211,7 +211,7 @@ Since only J4+ is supported, the following pre-J4 / pre-3.0 debris was deleted f
 | `doLegacyFixesBuildRoute()` / `doLegacyFixesParseRoute()` (methods in `helpers/router.php`) + their two call sites (in `router.php`) | `KenedoRouterHelper`, `ConfigboxBuildRoute`/`ConfigboxParseRoute` | Rewrote **CB 2.6-era** inbound URLs (`view=grandorder→cart`, `category→configuratorpage`, `products→productlisting`, `cat_id→page_id`, `cborder_id→order_id`) |
 
 > ⚠️ **Behaviour change:** old CB 2.6-style inbound URLs using those view names / parameters are **no
-> longer translated** and will 404. This was an explicit decision for the major release — if any of
+> longer translated** and will 404. This was an explicit decision for CBX 4 — if any of
 > those old links are still live externally, reintroduce a redirect at the web-server level rather
 > than restoring the router methods.
 

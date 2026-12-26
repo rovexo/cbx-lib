@@ -1,7 +1,7 @@
 ---
 sidebar_label: "Legal, tax & data protection (GDPR)"
 sidebar_position: 17.5
-description: "From CBX 4.1.0: tools for the GDPR and similar laws - the customer's own data download, export and anonymising on request, the staff activity record, waiting for cookie consent - plus the legal checkout, the withdrawal button, the EU One-Stop Shop, invoices and e-invoices, and a country guide that says which of them a store needs. Best effort, not legal or tax advice."
+description: "Tools for the GDPR and similar laws - the customer's own data download, export and anonymising on request, the staff activity record, waiting for cookie consent - plus the legal checkout, the withdrawal button, the EU One-Stop Shop, invoices and e-invoices, and a country guide that says which of them a store needs. Best effort, not legal or tax advice."
 ---
 
 # Latest features: legal, tax and data protection (GDPR)
@@ -10,7 +10,7 @@ description: "From CBX 4.1.0: tools for the GDPR and similar laws - the customer
 anonymise a person's data on request; the store records who in the team opened customer data; tracking, maps and
 videos wait for the visitor's yes. Around them: the legal checkout, the withdrawal button, the EU's VAT rules and
 invoices. A country guide and the setup assistant say which of these a store needs, and Settings › Legal and tax
-switches each one. Available from CBX 4.1.0.
+switches each one.
 
 ← [Back to Latest features](README.md)
 

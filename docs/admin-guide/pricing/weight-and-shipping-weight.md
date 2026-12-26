@@ -49,5 +49,5 @@ the resulting shipping cost in the cart and the live summary if you enabled it.
 - Weight is separate from price: an answer can add weight without adding cost, and vice versa.
 - No shipping method reacting to weight? Check the method's weight bands in the commerce system,
   and that shipping isn't disabled in **Settings**.
-- From CBX 4.1 you can show customers the current weight while they configure — see
+- You can show customers the current weight while they configure — see
   [show calculated values](../products/show-calculated-values.md).

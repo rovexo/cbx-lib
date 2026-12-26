@@ -6,8 +6,6 @@ description: Take card payments with Authorize.net on your own payment page (Acc
 
 # Set up Authorize.net
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Authorize.net only for payments from AI agents and in the classic checkout.
-
 > **Audience:** store admins, with access to your company's Authorize.net Merchant Interface · **Scope:** Authorize.net as a
 > payment provider of Commerce · **Last reviewed:** 2026-12-24
 

@@ -6,8 +6,6 @@ description: Take card payments with Saferpay (Worldline) on your own payment pa
 
 # Set up Saferpay
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Saferpay only for payments from AI agents and in the classic checkout.
-
 > **Audience:** store admins, with access to your company's Saferpay Backoffice · **Scope:** Saferpay (Worldline) as a
 > payment provider of Commerce · **Last reviewed:** 2026-12-24
 

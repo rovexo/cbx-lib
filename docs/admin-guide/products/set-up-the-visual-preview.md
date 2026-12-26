@@ -21,7 +21,7 @@ On the product form, **Visualization → What type of visualization do you want 
 - **No visualization** — the configurator runs without a preview.
 - **Composite Image** — 2D layering: a **base image** plus one transparent overlay per selected
   answer. All you need is image files; this is the right choice for most products.
-- **Generated image** (from CBX 4.1.0) — a program draws each configuration, as an image or as a 3D model
+- **Generated image** — a program draws each configuration, as an image or as a 3D model
   customers can turn around. For products made to measure, or with more combinations than anybody can
   draw. → [Show generated images and 3D models](show-generated-images.md)
 

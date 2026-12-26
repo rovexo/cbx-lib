@@ -63,7 +63,7 @@ description: Create the configurator steps and the inputs on them — every ques
 | RAL color picker | the standardized RAL swatch catalog | industrial colors |
 | File upload | drag-and-drop upload | customer artwork, documents |
 | Choices + text field | predefined values plus a custom entry | "pick one or type your own" |
-| Text with calculated values | a text whose figures change as they choose; nothing to answer | volume, area, the current weight (from CBX 4.1) |
+| Text with calculated values | a text whose figures change as they choose; nothing to answer | volume, area, the current weight |
 
 Type-specific settings worth knowing:
 
@@ -79,7 +79,7 @@ Type-specific settings worth knowing:
   of days from today, a fixed date, or the result of a calculation that returns a date - for example "at
   least the rental days after delivery". See [Ask for dates that depend on each other](ask-for-dates.md).
 - **File upload**: allowed extensions, allowed file kinds, maximum size.
-- **Text with calculated values** (from CBX 4.1): the text, its calculations and their units — see
+- **Text with calculated values**: the text, its calculations and their units — see
   [Show calculated values](show-calculated-values.md).
 
 ## What happens next

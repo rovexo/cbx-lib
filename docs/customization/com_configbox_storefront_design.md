@@ -4,9 +4,6 @@ description: "The storefront's design rules for anyone who designs or restyles a
 
 # Storefront design guide
 
-> **For the next CBX 4 release.** This guide describes the storefront as it comes with the next CBX 4
-> release. On CBX 4.0.x the storefront looks different and some of these settings do not exist yet.
-
 The CBX storefront is the product list, product page, configurator, cart, checkout, quotes, orders and
 the customer and sales partner areas a shopper sees. It is **white-label**: it sits inside a store's
 own website (Joomla, WordPress or Magento), and a store makes it its own mostly by changing one accent

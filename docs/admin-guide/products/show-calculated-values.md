@@ -8,8 +8,6 @@ description: Tell customers the volume, area or weight of what they are configur
 
 > **Audience:** store admins · **Scope:** the question type "As text with calculated values, without an answer" · **Last reviewed:** 2026-12-21
 
-> **Available from CBX 4.1**, the next minor release. CBX 4.0.x does not have it.
-
 **What this does** — Shows customers a text of yours with live figures in it: how much the planter holds, the area to
 paint, what the product weighs right now. The figures change with every choice. There is nothing to answer.
 

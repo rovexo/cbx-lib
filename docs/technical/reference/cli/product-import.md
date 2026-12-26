@@ -80,6 +80,8 @@ Everything inside the imported product that refers to a renumbered item is updat
 
 REFERENCES OUT OF THE PACKAGE — tax classes, customer groups, product lists — are matched BY NAME against what this install already has. One that cannot be found is reported and the field is left empty; it is never invented, because a package cannot know this shop's tax rate.
 
+LANGUAGES. The package carries the texts in the source site's languages. A language this site has under another tag is mapped to it: en-US texts land in en-GB (and back), likewise fr-CA/fr-FR, pt-BR/pt-PT. Where the package also carries this site's own tag, that one wins. The check names each mapping (notice) and each language this site has no active language for (warning: those texts are not imported).
+
 Related: `configbox:product:export` writes a package. The Product Transfer admin screen does the same job with the findings on screen and a tick per warning.
 
 ## Exit codes

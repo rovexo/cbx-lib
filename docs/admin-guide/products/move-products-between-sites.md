@@ -72,10 +72,17 @@ common ones:
 - **Saved cart data will be deleted.** Also only in that mode: removing a question that customers have
   answered removes their saved answers with it. The message tells you how many. **This cannot be
   undone.**
+- **A language this site does not have.** The package has texts in a language for which this site
+  has no active language, for example German on a site that is in English only. Those texts are not
+  imported. Switch the language on first (Settings, Active languages) if you need them.
+
+Languages written differently on the two sites are matched for you. A site in American English (en-US)
+and one in British English (en-GB) both have English, so the package's English texts arrive as this
+site's English; the same goes for fr-CA and fr-FR, pt-BR and pt-PT and other pairs. A notice says which
+language was taken for which. If the package has texts in exactly this site's language as well, those
+are used.
 
 ## Keep them hidden first
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
 
 Tick **Keep them hidden until I release them in the builder** to look at the products in your shop before anybody else does. New
 products stay hidden. A product that is public already is not touched: the package becomes its

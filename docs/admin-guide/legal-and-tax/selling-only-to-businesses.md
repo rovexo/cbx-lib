@@ -6,8 +6,6 @@ description: A store that sells only to businesses (B2B) can leave the withdrawa
 
 # Selling only to businesses (B2B): what you can leave off
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has no Settings › Legal and tax.
-
 > **Audience:** store owners · **Scope:** Settings › Legal and tax, the setup assistant's answer *Who buys from
 > you? Businesses* · **Last reviewed:** 2026-12-21
 

@@ -11,11 +11,6 @@ without overlooking a detail: every screen a shopper can reach, what it is for, 
 the store's settings and the visitor, what it says in each state, and the rules every screen
 follows.
 
-> **For the next CBX 4 release.** This section describes the storefront as it comes with the next
-> CBX 4 release: its design, the colour scheme setting and several screens are new there, and on
-> CBX 4.0.x the storefront looks different. The pictures were taken in a demo store before the
-> release and are replaced by final ones when it is out.
-
 The storefront is white-label. It sits inside the store's own website (Joomla, WordPress or
 Magento), and one store can show the same screen in several ways: a guest may see prices where a
 sales partner sees "Prices on request"; a store with Commerce has other ways out of the cart than a

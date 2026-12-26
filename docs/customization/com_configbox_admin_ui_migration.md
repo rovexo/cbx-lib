@@ -1,9 +1,9 @@
-# Customization — Admin UI Migration Guide (major release)
+# Customization — Admin UI Migration Guide (CBX 3 to CBX 4)
 
 **Who this is for:** developers with customization work on the CBX **admin (backend)** UI — custom
-CSS, custom admin JS, or overridden backend view/property templates. The upcoming **major release**
-modernizes the admin form & list markup, CSS and JavaScript, and **deliberately introduces breaking
-changes** to the admin HTML structure and CSS class names. This guide tells you exactly what changed and
+CSS, custom admin JS, or overridden backend view/property templates. **CBX 4** modernized the admin
+form & list markup, CSS and JavaScript, and **deliberately introduced breaking changes** to the admin
+HTML structure and CSS class names. This guide tells you exactly what changed and
 how to amend your customizations.
 
 If you only customize the **frontend** (configurator, cart, checkout, customer form), or you do not

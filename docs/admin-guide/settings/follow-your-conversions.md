@@ -8,8 +8,6 @@ description: Send every step from the first look to the order to Google Tag Mana
 
 > **Audience:** store owners and whoever looks after the advertising · **Scope:** the Conversion tracking screen, its settings and the tracking fields of products, product lists and customer groups · **Last reviewed:** 2026-12-24
 
-> **Available from CBX 4.1.0.**
-
 **What this does** — Your store reports what visitors do: a product viewed, a configuration started, something put
 into the cart, an order, a quote. Google Tag Manager passes this on to Google Analytics and your advertising
 accounts. The store also keeps a list of its own, so you can look up what happened without Google.

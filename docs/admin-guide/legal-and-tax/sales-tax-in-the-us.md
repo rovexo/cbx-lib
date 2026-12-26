@@ -36,8 +36,7 @@ CBX does not decide where you have nexus. Enter rates only for the places you mu
    you collect.
 2. Where counties or cities add their own rate, add them in **Counties** and **Cities** with the **combined** rate
    (state + county + city + district). The most specific place wins; nothing is added up.
-3. To show the state and local parts separately, use **Name of the tax** and a **Second tax** on the rate (from CBX
-   4.1.0). CBX still charges the total.
+3. To show the state and local parts separately, use **Name of the tax** and a **Second tax** on the rate. CBX still charges the total.
 
 Details: [Set up taxes](../commerce/set-up-taxes.md), section *County and city rates*.
 
@@ -45,8 +44,6 @@ CBX taxes by the delivery address. **Shipping:** point your shipping methods at 
 collect in.
 
 ## Tax-exempt customers
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
 
 The switch **Tax-exempt customers** (Settings › Legal and tax) is recommended for US stores.
 

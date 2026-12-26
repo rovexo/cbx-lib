@@ -6,9 +6,6 @@ description: The reverse charge for deliveries to businesses in other EU countri
 
 # VAT-free sales to EU businesses and the VIES check
 
-> **Available from CBX 4.1.0.** CBX 4.0.x makes these sales VAT-free too, but with a simpler VAT ID check: without
-> the switch, the consultation number and the EC Sales List.
-
 > **Audience:** store owners in the EU · **Scope:** Settings › Legal and tax › VAT-free sales to businesses in other
 > EU countries, Settings › VAT ID check, the order's VAT ID panel, Orders › VAT reports › EC Sales List ·
 > **Last reviewed:** 2026-12-21

@@ -3,8 +3,6 @@
 How the store finds out where a visitor is, and how to add a service of your own: a small PHP class that becomes a choice
 of *Settings → IP Geolocation tracking → Geolocation service*, with its settings below it.
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has MaxMind only, without a registry.
-
 Read `com_configbox_customization_overview.md` first. Paths are relative to the component root
 `docroot/components/com_configbox/`. Component version: **3.8.740**. How a store owner sets the shipped ones up:
 [Locate visitors by IP address](../admin-guide/settings/locate-visitors-by-ip-address.md).

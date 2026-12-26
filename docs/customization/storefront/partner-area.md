@@ -25,9 +25,9 @@ each tab is a screen of its own, with its own address. US-6a.1 to US-6a.6.
 | **Data** | The frame's: `state`, `tab`, `tabs`, `partner` (a `#__cbx_company` row), `rates`, `earnings`, the filters and their labels. Each tab: see its block. See [Data](#data) |
 | **Texts** | Frame `COMMERCE2_PARTNER_*`, tab row `COMMERCE2_AREA_TABS_*`; each tab: see its block. Most with an English default; override in `language_overrides/<tag>/overrides.ini` |
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark
+Pictures taken in a demo store, in light and dark
 (the docs show the one that matches your reading theme). They show a supervisor of an approved
-partner unless a caption says otherwise; names and e-mail addresses are demo data. The pictures show the area before its redesign moved it into the storefront design; new ones follow with the release.
+partner unless a caption says otherwise; names and e-mail addresses are demo data. The pictures show the area before its redesign moved it into the storefront design; new ones follow.
 
 ## Questions for this screen
 

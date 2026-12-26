@@ -69,9 +69,6 @@ The storefront section describes **every screen a shopper can reach**, written s
 an AI design tool such as Claude Design, and a coding agent can each take it from there without
 reading core code or clicking through a demo store.
 
-> **For the next CBX 4 release.** The storefront section describes the storefront that comes with
-> the next CBX 4 release; on CBX 4.0.x several screens look different.
-
 **Start at [Designing a custom storefront](storefront/README.md).** It has the way of working, from
 the questions to ask about the store through to handing the design to code, and links everything
 else:
@@ -156,7 +153,7 @@ Bring your own numbers and your own part logic into calculations.
 | Configuration codes made your way, or by your ERP | A code generator: a small PHP class that becomes a choice on the product form. | [Configuration codes](com_configbox_configuration_codes.md) |
 | Where the buttons for a link to the configuration stand, and what a link carries | A template part, two methods of a question type, and events. | [Links to a configuration](com_configbox_configuration_links.md) |
 | Another service that says where a visitor is | A geolocation provider: a small PHP class that becomes a choice in the Settings. | [Geolocation providers](com_configbox_geolocation_providers.md) |
-| An image or a 3D model of each configuration, drawn by your code (from CBX 4.1.0) | A visualization renderer: a small PHP class that becomes a choice on the product form and in the Settings. A program outside CBX needs no PHP: [the image endpoint](../technical/com_configbox_visualization_endpoint.md). | [Visualization renderers](com_configbox_visualization_renderers.md) |
+| An image or a 3D model of each configuration, drawn by your code | A visualization renderer: a small PHP class that becomes a choice on the product form and in the Settings. A program outside CBX needs no PHP: [the image endpoint](../technical/com_configbox_visualization_endpoint.md). | [Visualization renderers](com_configbox_visualization_renderers.md) |
 | Part logic no table expresses | A materials row kind of your own, such as a run cut into segments or a stair with a riser per step. | [Custom materials row kinds](com_configbox_custom_bom_row_kinds.md) |
 | A payment method | Add a payment provider or an offline method as one folder. | [Payment connectors](com_configbox_payment_connectors.md) |
 
@@ -190,7 +187,7 @@ React when something happens, and connect the systems around the store.
 | Follow conversions | What the storefront tells Tag Manager and Google Analytics, the Tracking IDs of products and lists, and how to add events, fields and a destination of your own. | [Conversion tracking](com_configbox_conversion_tracking.md) |
 | Connect your cookie banner | Your consent tool (Cookiebot, Complianz, Klaro, your CMS's own) tells CBX what the visitor agreed to with one window event; Google Analytics, Google Maps and other sites' videos wait for it. Your own scripts can wait for a category the same way. | [Cookie consent](com_configbox_cookie_consent.md) |
 | Answer data protection requests with your own data | Add your own tables to the customer's data download and to the anonymisation on a deletion request, react before and after, log your own back-office screens in Staff activity. | [Privacy tools](com_configbox_privacy_tools.md) |
-| Change the storefront builder | Its bar, toolbar and release dialog are templates; an event can stop a release or tell another system about it. From CBX 4.1.0. | [Customizing the storefront builder](com_configbox_storefront_builder_customizing.md) |
+| Change the storefront builder | Its bar, toolbar and release dialog are templates; an event can stop a release or tell another system about it. | [Customizing the storefront builder](com_configbox_storefront_builder_customizing.md) |
 | Make products findable by your data | Put your own fields, such as an article number, into the site search and weight them, or answer searches with a search provider of your own. | [Customizing the site search](com_configbox_site_search_customizing.md); start with [getting started](com_configbox_site_search_getting_started.md), reference: [site search](com_configbox_site_search.md) |
 
 ### AI assistants

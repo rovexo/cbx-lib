@@ -30,7 +30,7 @@ their way around. Most of that work is not hard, only long.
 
 **Key benefits:**
 - **A product from a description**, built and checked in minutes, in every language the store runs.
-- **You watch it happen**: the back office follows the assistant to whatever it has just built, and from CBX 4.1.0 the
+- **You watch it happen**: the back office follows the assistant to whatever it has just built, and the
   product grows on the shop's own page, hidden from visitors until you release it.
 - **It cannot do more than you allow**: a reach setting for the panel, a scoped key for your own tool,
   and the same checks a form applies.
@@ -40,8 +40,8 @@ their way around. Most of that work is not hard, only long.
 | Piece | What it is | Admin guide |
 |---|---|---|
 | **AI Backend Assistant** | A chat panel on every CBX screen of the back office | [Run your store with the AI Backend Assistant](../../admin-guide/ai-assistant/run-your-store-with-the-backend-assistant.md) |
-| **The builder in the shop** (from CBX 4.1.0) | The assistant beside the real product page; hidden until released | [Build a product in the shop](../../admin-guide/products/build-a-product-in-the-shop.md) |
-| **Your own Claude app** (from CBX 4.1.0) | The Claude app or Claude Code works in the back office with your rights, and your screen follows | [Work from your own Claude app](../../admin-guide/ai-assistant/work-from-your-own-claude-app.md) |
+| **The builder in the shop** | The assistant beside the real product page; hidden until released | [Build a product in the shop](../../admin-guide/products/build-a-product-in-the-shop.md) |
+| **Your own Claude app** | The Claude app or Claude Code works in the back office with your rights, and your screen follows | [Work from your own Claude app](../../admin-guide/ai-assistant/work-from-your-own-claude-app.md) |
 | **The store's MCP server** | The same abilities for Claude, Claude Code or any MCP tool, with an API key | [Connect your own AI assistant](../../admin-guide/ai-assistant/connect-your-own-ai-assistant.md) |
 | **The documentation's MCP server** | The whole documentation, searchable and readable by any AI tool, free | [Get answers with AI](../../admin-guide/ai-assistant/get-answers-with-ai.md) |
 
@@ -60,7 +60,7 @@ It reaches as far as the store allows. **What the assistant may change** has thr
 catalog (the default), the catalog plus settings, tax, shipping and payment, or everything an
 administrator can change — customers, reviews, the status of
 orders, pending payments checked with the provider, API keys, and the installation's housekeeping.
-**What the assistant may also read** (from CBX 4.1.0) lets it read quotes, orders and payments,
+**What the assistant may also read** lets it read quotes, orders and payments,
 customers, or the store's health without changing them, so it can answer "how many quotes this week?"
 on the narrower settings too.
 
@@ -85,7 +85,7 @@ the store's own key. The list is shorter than the storefront advisor's because o
 read attached images while they work are offered here.
 
 Images work too: paste a screenshot or drop a photo on the panel and say *"use it as the product
-picture"*. From CBX 4.1.0 the panel also takes other files a field of the store accepts, such as a film for the
+picture"*. The panel also takes other files a field of the store accepts, such as a film for the
 gallery, and where a wish goes beyond the settings it names the right customization guides and writes the brief for a
 developer or an AI coding agent.
 
@@ -94,8 +94,6 @@ developer or an AI coding agent.
 - [How it is built](../../technical/com_configbox_authoring_assistant.md)
 
 ## Your own Claude app works in the back office
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
 
 An administrator connects the Claude app they already have, the desktop app or Claude Code. They type there, and the app does
 in the store what the panel's assistant can do. The open back office follows it: screens open and refresh, the page scrolls,
@@ -116,8 +114,6 @@ parts are outlined, and values are proposed in the form.
 - [How it is built](../../technical/com_configbox_assistant_app.md)
 
 ## Build a product in the shop, on the real page
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
 
 The assistant also works in the shop itself. **Open the builder** opens the storefront with the assistant beside it: describe
 a product, and the real product page grows in front of you, in the shop's own design. Nothing is public until you say so.

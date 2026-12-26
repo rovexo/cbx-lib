@@ -75,7 +75,7 @@ The root entity of a configurable product. Organized into sections:
 ### Visualization
 - **Visualization type** — how the configured product is previewed: none, **composite image** (2D
   layered images) or **generated image** (a program or a renderer of the store makes an image or a 3D model of
-  the selections; from CBX 4.1.0, `docs/technical/com_configbox_visualization_endpoint.md`). Affects which visualization the configurator shows and
+  the selections; `docs/technical/com_configbox_visualization_endpoint.md`). Affects which visualization the configurator shows and
   which per-answer visualization fields are relevant.
 - **Base image** — the bottom layer for 2D composite visualization.
 

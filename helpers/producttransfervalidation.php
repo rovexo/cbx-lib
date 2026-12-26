@@ -44,6 +44,7 @@ class ConfigboxProductTransferValidationHelper {
 	const KIND_CART_DATA_LOSS = 'cart_data_loss';
 	const KIND_OVERWRITE      = 'overwrite';
 	const KIND_ID_CONFLICT    = 'id_conflict';
+	const KIND_LANGUAGE       = 'language';
 
 	/**
 	 * The record classes an exact-ID import writes under the package's own IDs, and how to ask this
@@ -150,13 +151,19 @@ class ConfigboxProductTransferValidationHelper {
 		self::checkFormatVersion($manifest, $findings);
 		self::checkCbxVersions($manifest, $findings);
 
+		$packageTags = array();
+
 		foreach ($manifest['products'] ?? array() as $manifestProduct) {
 
 			$package = ConfigboxProductTransferHelper::readProductPackage($zipPath, $manifestProduct['id']);
 
 			$products[] = self::validateProduct($package, $mode, $findings, $resolvedReferences, $reassign, $idConflicts, $isHidden);
 
+			self::collectLanguageTags($package['tree'] ?? array(), $packageTags);
+
 		}
+
+		self::checkLanguages($packageTags, $findings);
 
 		$warningKinds = array();
 
@@ -285,6 +292,111 @@ class ConfigboxProductTransferValidationHelper {
 					self::describeVersion($there['customization'] ?? NULL),
 					self::describeVersion($here['customization'])));
 		}
+
+	}
+
+	/**
+	 * Names the package's languages that do not land under their own tag here.
+	 *
+	 * A package from a site whose English is en-US imported into a shop on en-GB used to drop every English
+	 * text without a word, and the products were missing from the English lists. Now a tag this site lacks
+	 * is taken over by the active tag of the same language (a notice says which to which), and a language
+	 * this site has no active tag for at all is a warning: its texts are not imported, and that is the
+	 * operator's decision. @see KenedoLanguageHelper::getTransferLanguageMapping, which the import follows too.
+	 *
+	 * @param string[] $packageTags Tags the package carries texts for
+	 * @param array[]  $findings
+	 * @return void
+	 */
+	protected static function checkLanguages(array $packageTags, array &$findings) {
+
+		$activeTags = array_keys(KenedoLanguageHelper::getActiveLanguages());
+		$mapping = KenedoLanguageHelper::getTransferLanguageMapping($packageTags, $activeTags);
+
+		foreach ($mapping['missing'] as $tag) {
+			$findings[] = self::finding(self::LEVEL_WARNING, self::KIND_LANGUAGE,
+				sprintf(KText::_('PT_FINDING_LANGUAGE_MISSING', 'The package has texts in %s, a language this site has no active language for. Those texts are not imported.'),
+					self::describeLanguage($tag)));
+		}
+
+		foreach ($mapping['mapped'] as $tag => $targetTags) {
+
+			$targets = array();
+
+			foreach ($targetTags as $targetTag) {
+				$targets[] = self::describeLanguage($targetTag);
+			}
+
+			$findings[] = self::finding(self::LEVEL_NOTICE, self::KIND_LANGUAGE,
+				sprintf(KText::_('PT_FINDING_LANGUAGE_MAPPED', 'The package has texts in %s, which this site does not have. They are imported as %s, the same language on this site.'),
+					self::describeLanguage($tag), implode(', ', $targets)));
+
+		}
+
+	}
+
+	/**
+	 * Gathers the language tags of every translatable field in a product's record tree.
+	 *
+	 * @param array    $node     A node of the package's tree (modelName, record, childRecords, propertyChildEntries)
+	 * @param string[] $tags     Collected
+	 * @return void
+	 */
+	protected static function collectLanguageTags(array $node, array &$tags) {
+
+		if (!empty($node['modelName']) && !empty($node['record'])) {
+
+			try {
+				$properties = KenedoModel::getModel($node['modelName'])->getProperties();
+			}
+			catch (Throwable $e) {
+				// A model this install does not know is reported by the import itself
+				$properties = array();
+			}
+
+			foreach ($properties as $property) {
+				if ($property instanceof KenedoPropertyTranslatable) {
+					foreach (KenedoLanguageHelper::getTagsInTransferRecord($node['record'], $property->propertyName) as $tag) {
+						if (!in_array($tag, $tags, true)) {
+							$tags[] = $tag;
+						}
+					}
+				}
+			}
+
+		}
+
+		foreach ($node['childRecords'] ?? array() as $childNode) {
+			self::collectLanguageTags((array) $childNode, $tags);
+		}
+
+		foreach ($node['propertyChildEntries'] ?? array() as $entryNodes) {
+			foreach ((array) $entryNodes as $entryNode) {
+				self::collectLanguageTags((array) $entryNode, $tags);
+			}
+		}
+
+	}
+
+	/**
+	 * "en-US (English)" - the tag says which variant, the name says what it is to somebody who does not read tags.
+	 *
+	 * @param string $tag
+	 * @return string
+	 */
+	protected static function describeLanguage($tag) {
+
+		if (!class_exists('Locale')) {
+			return $tag;
+		}
+
+		$name = (string) Locale::getDisplayLanguage(str_replace('-', '_', $tag), str_replace('-', '_', KText::getLanguageTag()));
+
+		if ($name === '' || strcasecmp($name, KenedoLanguageHelper::getBaseLanguage($tag)) === 0) {
+			return $tag;
+		}
+
+		return $tag.' ('.$name.')';
 
 	}
 

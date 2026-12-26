@@ -1,12 +1,10 @@
 # com_configbox - The product builder on the storefront
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Scope:** how an administrator builds a product on the storefront while the public does not see it: the builder
 > session, drafts, and what keeps them from visitors · **Plan:** `docs/internal/specs/com_configbox_storefront_builder_proposal.md`
 
 **Built (3.8.530):** the session, drafts, the bar and the assistant's panel on the storefront, the page that follows, "Point at
-it", working copies, hidden imports and the release. Joomla and WordPress (CBX 4.1.0); Magento still to do (section 9).
+it", working copies, hidden imports and the release. Joomla and WordPress; Magento still to do (section 9).
 
 ## 1. The builder session
 

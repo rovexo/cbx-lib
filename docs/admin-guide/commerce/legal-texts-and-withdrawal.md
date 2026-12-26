@@ -6,8 +6,6 @@ description: Your terms, privacy notice, withdrawal policy and model withdrawal 
 
 # Legal texts and the right of withdrawal
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** store owners · **Scope:** Store information (the texts), Settings › Legal texts and right of
 > withdrawal, the product field *Made to the customer's specification*, the order page · **Last reviewed:** 2026-12-21
 

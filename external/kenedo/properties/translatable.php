@@ -31,13 +31,48 @@ class KenedoPropertyTranslatable extends KenedoProperty {
 		return $this->getTextCellContent($record);
 	}
 
+	/**
+	 * Takes the texts per active language. A package from a site whose English is en-US carries title_en_US,
+	 * which a shop on en-GB never asked for - the texts were dropped and the products vanished from the
+	 * English lists. A tag this site lacks now fills the active tags of the same language, unless the
+	 * package carries those exactly. @see KenedoLanguageHelper::getTransferLanguageMapping
+	 */
 	function getDataFromTransferRecord(&$data, $transferRecord, $propertyFilePaths, $filesBaseDir) {
 
+		$transferRecord = (array) $transferRecord;
 		$languages = KenedoLanguageHelper::getActiveLanguages();
 
+		$mapping = KenedoLanguageHelper::getTransferLanguageMapping(
+			KenedoLanguageHelper::getTagsInTransferRecord($transferRecord, $this->propertyName),
+			array_keys($languages)
+		);
+
 		foreach ($languages as $language) {
+
 			$key = KenedoLanguageHelper::getTranslationKey($this->propertyName, $language->tag);
-			$data->$key = $transferRecord[$key] ?? null;
+
+			if (array_key_exists($key, $transferRecord)) {
+				$data->$key = $transferRecord[$key];
+				continue;
+			}
+
+			$data->$key = null;
+
+			foreach ($mapping['mapped'] as $packageTag => $targetTags) {
+
+				if (!in_array($language->tag, $targetTags, true)) {
+					continue;
+				}
+
+				$value = $transferRecord[KenedoLanguageHelper::getTranslationKey($this->propertyName, $packageTag)] ?? null;
+
+				if ($value !== null && $value !== '') {
+					$data->$key = $value;
+					break;
+				}
+
+			}
+
 		}
 
 	}

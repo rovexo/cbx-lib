@@ -8,8 +8,6 @@ description: Describe a product to the assistant right in your shop, watch the p
 
 > **Audience:** store owners and shop managers · **Scope:** building and changing products with the assistant on the shop's own pages · **Last reviewed:** 2026-12-22
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 **What this does** — You open your shop with the assistant beside it. You say what you want, the assistant builds it, and
 the page shows it at once. Everything it adds is **hidden from your visitors** until you release it.
 

@@ -41,7 +41,7 @@ The wording of this screen, text by text: [Default texts](texts/classic-checkout
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The classic checkout under the cart lines: section 1 "Your address" with the customer form (billing address, "Same as billing" for delivery), and section 2 "Review your order" with the order record and "Order and pay". The picture still shows the earlier address form; the text on this page describes the new one.](img/checkout-classic-1440.webp)
 

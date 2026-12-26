@@ -40,7 +40,7 @@ The wording of this screen, text by text: [Default texts](texts/classic-quotes-a
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The sign-in card: e-mail, password with Forgot your password and a show-password button, Keep me signed in, Sign in, Sign in with a passkey, and under "New here?" the link cards Become a sales partner and Open a customer account.](img/sign-in-1440.webp)
 

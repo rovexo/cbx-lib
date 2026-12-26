@@ -6,8 +6,6 @@ description: Choose how a product's configuration code is made - from a pattern,
 
 # Give every configuration a code
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has only the pattern, in the materials list.
-
 > **Audience:** store admins · **Scope:** the group **Configuration code** on the product, and codes on quotes and orders · **Last reviewed:** 2026-12-24
 
 A configuration code such as `WB-1400-ST40-BE` says in one line what the customer chose. It goes with the item into the

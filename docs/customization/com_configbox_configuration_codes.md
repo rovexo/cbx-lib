@@ -4,8 +4,6 @@ How a product's **configuration code** is made, and how to add your own way of m
 becomes a choice of "How is the code made?" on the product form, under a name your colleagues understand. Use it when
 the code follows rules no pattern expresses, or when another system (an ERP, a PLM, a CPQ) gives out the codes.
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 Read `com_configbox_customization_overview.md` first. Paths are relative to the component root
 `docroot/components/com_configbox/`; `getDirCustomization()` is `KenedoPlatform::p()->getDirCustomization()`.
 Generators work the same on every platform; where Magento 2 keeps cart and order lines itself, its module shows and stores

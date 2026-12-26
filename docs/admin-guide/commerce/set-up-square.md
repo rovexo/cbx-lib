@@ -6,8 +6,6 @@ description: Take card payments with Square's card form on your own payment page
 
 # Set up Square
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Square only in the classic checkout.
-
 > **Audience:** store admins, with access to your company's Square account · **Scope:** Square as a payment provider of
 > Commerce · **Last reviewed:** 2026-12-23
 

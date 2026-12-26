@@ -6,9 +6,6 @@ description: Per country and kind of buyer - Germany, Austria, the rest of the E
 
 # Which legal and tax features your store needs
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has neither Settings › Legal and tax nor the setup step *Your country
-> and the law*, and most of the features on this page are new in 4.1.0 as well.
-
 > **Audience:** store owners · **Scope:** the legal and tax features of CBX, Settings › Legal and tax, the setup
 > assistant's step *Your country and the law* · **Last reviewed:** 2026-12-21
 

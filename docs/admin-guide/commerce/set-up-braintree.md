@@ -6,8 +6,6 @@ description: Take card payments with Braintree's Drop-in on your own payment pag
 
 # Set up Braintree
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Braintree only for payments from AI agents, not in the checkout.
-
 > **Audience:** store admins, with access to your company's Braintree account · **Scope:** Braintree as a payment
 > provider of Commerce · **Last reviewed:** 2026-12-23
 

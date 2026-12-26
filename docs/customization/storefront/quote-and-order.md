@@ -42,7 +42,7 @@ The wording of this screen, text by text: [Default texts](texts/quote-and-order.
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others. The quote page gets its pictures with the release.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others. Pictures of the quote page follow.
 
 ![The order page right after ordering: "Thank you, we have received your order", the facts bar (order number, date, ordered by, Status "Pending", Payment "Awaiting payment"), the two address cards, the lines with configuration code and "Show all 11 selections", the totals, and Continue shopping, Download as PDF, To your orders.](img/order-page-1440.webp)
 

@@ -8,13 +8,6 @@ description: Your start page - what waits for you, how the store is doing, and w
 
 > **Audience:** store admins · **Scope:** the CBX Dashboard screen · **Last reviewed:** 2026-12-23
 
-:::note CBX 4.0 looks different
-This guide shows CBX 4.1. CBX 4.0 has the older dashboard: cards side by side instead of one list - *Store at a
-glance* on top, *Account requests*, *Store setup*, the *Commerce* panel open, then *Catalog*, *News*, *Health* and
-*System*. They tell you the same things, but every card shows to everyone who opens the dashboard, and there is
-no box to ask the assistant.
-:::
-
 **What this does** — The Dashboard is your start page. It lists what waits for **you** — what you
 may decide or fix, nothing else — and shows how the store is doing beside it. At the bottom, a line
 sums up the store itself: setup, health, licence, server and catalog. It is the first place to look

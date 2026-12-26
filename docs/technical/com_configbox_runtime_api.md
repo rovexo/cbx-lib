@@ -98,7 +98,7 @@ and needs a `cartPositionId`.
 
 **Unpublished products.** `product.isPublished` is false for a product the store has not published or has taken off the
 shop; `startConfiguration` says the same. Its title and the titles of its published pages are answered, its questions are not. A
-product made in the storefront builder (from CBX 4.1.0) and not released yet answers `404 PRODUCT_NOT_FOUND`
+product made in the storefront builder and not released yet answers `404 PRODUCT_NOT_FOUND`
 (`com_configbox_storefront_builder.md`).
 
 ### 3. Choose — `setSelection`
@@ -150,7 +150,7 @@ GET …&task=getVisualization&cartPositionId=757
                 "productImageUrl": "https://…/product_images/shelf.jpg", "alt": "Shelf"}}
 ```
 
-The picture of the configuration as it is now; from CBX 4.1.0. For a product with the visualization *Generated image*, and
+The picture of the configuration as it is now. For a product with the visualization *Generated image*, and
 for a composite image its layers merged into one. Ask again after each change of a selection. `state` is `ready`, `none`
 (there is no picture of these selections) or `failed`; with the last two show `productImageUrl`. `modelUrl` is a GLB file.
 Every address is `null` where there is none. The answer waits until a new picture is made, so do not let

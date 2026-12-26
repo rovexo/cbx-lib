@@ -6,8 +6,6 @@ description: Have every invoice made as an e-invoice too - ZUGFeRD / Factur-X, X
 
 # E-invoicing
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** store admins · **Scope:** invoices of checkout orders (and of classic orders, as a download) · **Last reviewed:** 2026-12-21
 
 > **Best effort, not legal or tax advice.** We researched these rules carefully and keep them up to date as well as we

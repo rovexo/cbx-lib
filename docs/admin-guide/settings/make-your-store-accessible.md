@@ -38,9 +38,6 @@ More: [Which legal and tax features your store needs](../legal-and-tax/README.md
 
 ## What CBX does for you
 
-> **Available from CBX 4.1.0:** the skip link, the one focus ring and the list of problems at the top of the
-> checkout. CBX 4.0.x does not have them.
-
 - **Everything works with the keyboard alone.** Tab, Shift+Tab, Space, Enter and the arrow keys reach and use
   every control: answers and picture tiles, sliders, lists, the price bar, the cart's quantity, dialogs and
   the whole checkout. We test the way from the first answer to a placed order without a mouse.

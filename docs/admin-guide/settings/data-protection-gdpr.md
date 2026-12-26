@@ -6,8 +6,6 @@ description: The data protection laws of the EU, the UK, Switzerland, Canada and
 
 # Data protection (GDPR) - and around the world
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** store admins · **Scope:** Settings > Data protection, the customer screens, Staff activity, the
 > customer's Account page · **Last reviewed:** 2026-12-21
 

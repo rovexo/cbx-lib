@@ -16,7 +16,7 @@ changing a setting.
   screen.
 - **Commerce** — **Quotes**, **Direct customers**, **Sales partners**, **Invitations** and
   **Approvals** are shown while Commerce is switched on; while it is off, their sections say so.
-- **Administrators' own Claude apps** (from CBX 4.1.0) — whether administrators may connect their own Claude app to the back
+- **Administrators' own Claude apps** — whether administrators may connect their own Claude app to the back
   office, and the list of all connected apps, each with **Pause** and **Disconnect**. An app has the rights of the person
   who connected it.
 - **IP Geolocation tracking** — the service that says where a visitor is, with its key or database file, and **Try it** for one

@@ -74,12 +74,19 @@ Run `bin/magento configbox:search-index` once, so that Magento's search finds pr
 **Update:** make a backup, then:
 
 ```bash
+bin/magento maintenance:enable
 composer update rovexo/cbx-magento rovexo/cbx-lib
 bin/magento setup:upgrade
 bin/magento configbox:search-index
+bin/magento cache:flush
+bin/magento maintenance:disable
 ```
 
-In production mode, deploy the shop as above.
+Keep visitors out with maintenance mode until `setup:upgrade` has run: CBX updates its database only there, and until
+then the new files work with the database of the old version. Always update both packages together; a new module needs
+a matching engine, and with the module alone Composer may keep the old engine without a word. In
+production mode, deploy the shop as above after `setup:upgrade`, before `cache:flush` and `maintenance:disable`. If the
+shop uses Varnish or a CDN, empty its page cache too.
 
 **Remove:** make a backup and take the CBX Configuration option off your products, so that nobody orders them without a
 configuration. Then:

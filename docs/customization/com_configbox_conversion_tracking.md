@@ -10,8 +10,6 @@ description: "What the storefront puts into the dataLayer, which identifiers pro
 > `helpers/trackingidentifiers.php` · **Settings:** Settings > Connections and tracking > *Conversion tracking* ·
 > **Story:** D17 (`tests/journeys`)
 
-> **Available from CBX 4.1.0.**
-
 One event goes to up to three places: the page's `dataLayer` (Tag Manager and every tag in it), the store's own
 record (`#__configbox_tracking_events`) and, if the store chose so, from the server to Google Analytics or a
 server-side Tag Manager container.

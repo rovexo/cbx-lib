@@ -8,8 +8,6 @@ description: Links that open the configurator with a customer's selections in it
 
 > **Audience:** store admins · **Scope:** Settings › Configurator › Links to a configuration · **Last reviewed:** 2026-12-24
 
-> **Available from CBX 4.1.0**, the next minor release. CBX 4.0.x does not have it.
-
 **What this does** — Gives customers a link to what they are configuring. Whoever opens it gets the configurator with the
 same selections. Customers use it to continue on another device, to ask a colleague, or to send your team a question.
 

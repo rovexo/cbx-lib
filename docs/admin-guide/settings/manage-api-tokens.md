@@ -16,7 +16,7 @@ every one of those callers must present an **API key** to be let in. The **API K
 in the CBX menu is where you create keys, decide exactly what each one may touch, see when each
 was last used, and shut one off when it should no longer have access.
 
-**Who may open it** — from CBX 4.1.0, whoever may change the CBX settings. A key works on its own and can carry the right to
+**Who may open it** — whoever may change the CBX settings. A key works on its own and can carry the right to
 change the settings, so nobody without that right can make one.
 
 ## What a key may touch: the areas

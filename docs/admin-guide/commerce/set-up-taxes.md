@@ -186,8 +186,6 @@ A quote or an order is taxed for the county or city of its delivery address. CBX
 
 ## Sales to consumers in other EU countries (One-Stop Shop)
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 When your company country is in the EU, a private customer (no VAT ID) in **another** EU country is taxed
 either at **your** VAT rate or at the rate of **their** country. Which one is set in **Settings**, section
 **Quotes and prices**, group **Sales to consumers in other EU countries**, field **VAT on sales to consumers in other EU countries**:
@@ -217,8 +215,6 @@ Hungary. Off by default. It applies only to sales taxed under the One-Stop Shop.
 
 ## The EU VAT rate table
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 CBX ships the VAT rates of all 27 member states - standard, reduced, second reduced, super-reduced, zero and
 parking rates, each with the date it applies from - and keeps them current with its updates. You find them in
 **Settings**, section **Quotes and prices**, group **Sales to consumers in other EU countries**, list **EU VAT rates**, where you can correct or
@@ -236,8 +232,6 @@ differently there. A few entries are marked as uncertain in their note (some par
 your tax adviser's figures if you sell such goods.
 
 ## Two taxes on one rate (Canada and others)
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
 
 Some places charge two taxes on the same sale. In Canada, British Columbia charges **GST 5 %** and **PST 7 %**;
 Quebec charges **GST 5 %** and **QST 9.975 %**, both on the net price; Ontario charges one
@@ -271,8 +265,6 @@ and the order's total is the net plus them. A rate with one tax (HST, VAT) is ro
 
 ## Tax-exempt customers
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 A customer who shows you an exemption certificate - a reseller, a public body, a charity - pays no tax, or only no
 second tax (a reseller in British Columbia pays GST but no PST). Record the certificate:
 
@@ -289,8 +281,6 @@ number. The **Dashboard** warns 30 days before a certificate expires. Exemptions
 cannot enter them.
 
 ## VAT reports
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have them.
 
 **Orders** > **VAT reports** (in the Commerce menu, or the shop menu with Commerce off) gives you, per quarter:
 

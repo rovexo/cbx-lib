@@ -173,7 +173,7 @@ RFC 8414 and RFC 9728 pin the metadata to fixed paths at the **site root**, not 
 |---|---|
 | `/.well-known/oauth-authorization-server` | `oauth` / `asMetadata` |
 | `/.well-known/oauth-protected-resource/cbx-api/mcp` | `oauth` / `prMetadata` |
-| `/.well-known/oauth-protected-resource/cbx-api/backoffice/mcp` (from CBX 4.1.0) | `oauth` / `backOfficePrMetadata` |
+| `/.well-known/oauth-protected-resource/cbx-api/backoffice/mcp` | `oauth` / `backOfficePrMetadata` |
 
 An OAuth client fetches these **before** it holds any token, so they are pre-auth by design. The
 catch on WordPress is not the adapter but the web server: the stock nginx recipe denies everything

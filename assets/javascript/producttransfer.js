@@ -516,7 +516,8 @@ define(['cbj', 'configbox/server', 'configbox/poller'], function(cbj, server, po
 				missing_reference: 'I understand some referenced records do not exist here.',
 				cart_data_loss: 'I understand saved customer cart data will be deleted, and this cannot be undone.',
 				overwrite: 'I understand existing products will be overwritten and records not in the package removed.',
-				id_conflict: 'I understand records belonging to other products share these IDs.'
+				id_conflict: 'I understand records belonging to other products share these IDs.',
+				language: cbj('.view-adminproducttransfer .cb-pt-acknowledgements').attr('data-text-ack-language')
 			};
 
 			return labels[kind] || ('I understand: ' + kind);

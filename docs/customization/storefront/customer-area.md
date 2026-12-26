@@ -24,9 +24,9 @@ tabs, and each tab is a screen of its own, with its own address. US-6a.7, US-6a.
 | **Data** | The frame: `$this->tabs`, `tabUrls` and `tabCounts` (from `ConfigboxCommerce2CustomerArea::getTabs()`), `$this->membership` (the person's place in a company, or `null`), `companyState` and `personName`. Each tab: see its block. See [Data](#data) |
 | **Texts** | The frame: `COMMERCE2_CUSTOMER_AREA_TITLE`, `COMMERCE2_CUSTOMER_BADGE_*`, `COMMERCE2_PARTNER_NEW_QUOTE`, the tab names (`COMMERCE2_PARTNER_TAB_*`, `COMMERCE2_CUSTOMER_TAB_*`, `AGENTLOG_TITLE`, `AGENT_PAGE_TITLE`, `ACCOUNT_TAB_TITLE`), the tab row `COMMERCE2_AREA_*`; the request page `COMMERCE2_COMPANY_*`, `COMMERCE2_CUSTOMER_STEP_*`. Each tab: see its block. Most keys have an English default; override in `language_overrides/<tag>/overrides.ini` |
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark
+Pictures taken in a demo store, in light and dark
 (the docs show the one that matches your reading theme). They show a company administrator unless a
-caption says otherwise; names and e-mail addresses are demo data. The pictures show the area before its redesign moved it into the storefront design; new ones follow with the release.
+caption says otherwise; names and e-mail addresses are demo data. The pictures show the area before its redesign moved it into the storefront design; new ones follow.
 
 ## Questions for this screen
 

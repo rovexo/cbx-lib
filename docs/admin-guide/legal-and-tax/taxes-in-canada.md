@@ -6,8 +6,6 @@ description: GST, HST, PST and QST per province with worked examples, how to ent
 
 # Taxes in Canada: GST, HST, PST and QST
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has neither the second tax on a rate nor tax-exempt customers.
-
 > **Audience:** stores in Canada or selling to Canada · **Scope:** tax classes and the Countries/States lists in
 > Settings, Tax exemptions, invoices · **Last reviewed:** 2026-12-21
 

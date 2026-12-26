@@ -146,8 +146,6 @@ both on Mollie's page.
 
 ## Braintree
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Braintree only for payments from AI agents, not in the checkout.
-
 Cards through Braintree (a PayPal service). In the Commerce checkout customers enter their card in Braintree's Drop-in on
 your payment page; where the bank asks for 3-D Secure, its check opens over the page. CBX charges the card when the customer
 presses **Pay**, and voids at once anything Braintree took in another currency.
@@ -203,8 +201,6 @@ payment page. The money is taken at once. Bizum, and the option to pay on Redsys
 
 ## Authorize.net
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Authorize.net only for payments from AI agents and in the classic checkout.
-
 The long-established US and Canada card gateway.
 
 **With Commerce switched on**, customers pay on Authorize.net's payment form and come back to your shop. Follow the
@@ -219,8 +215,6 @@ of this section is about the payment method without Commerce.
   re-checking, just a little later.
 
 ## Square
-
-> **Available from CBX 4.1.0.** CBX 4.0.x has Square only in the classic checkout.
 
 Popular with US small and mid-size merchants.
 
@@ -285,8 +279,6 @@ pays on Adyen's hosted checkout page.
 
 ## Saferpay (Worldline)
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has Saferpay only for payments from AI agents and in the classic checkout.
-
 The incumbent gateway in Switzerland, France, Germany and Benelux.
 
 **With Commerce switched on**, customers pay on Saferpay's payment page and come back to your shop. Follow the
@@ -340,8 +332,6 @@ rest of this section is about the payment method without Commerce, where custome
   notification automatically with each payment.
 
 ## PayU
-
-> **Available from CBX 4.1.0.** CBX 4.0.x has PayU only for payments from AI agents and in the classic checkout.
 
 Cards through PayU, Poland's leading provider and a CEE staple. In the Commerce checkout customers enter their card in
 PayU's fields on your payment page (PayU's Secure Form): number, expiry and code are frames of PayU's, so the card never

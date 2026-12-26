@@ -6,10 +6,6 @@ description: Every step of the setup assistant explained for somebody new to CBX
 
 # The setup assistant, step by step
 
-> **Available from CBX 4.1.0:** the setup assistant in six phases as this page describes it. CBX 4.0.x has the
-> earlier one in two parts: the first steps (licence key, languages, tax basis, store information, currencies), then
-> *What will you use?* and the steps those features need - without phases and without the legal and tax steps.
-
 > **Audience:** store owners and admins setting up CBX for the first time · **Scope:** each step of the
 > setup assistant, as decision help · **Last reviewed:** 2026-12-22
 

@@ -3,7 +3,7 @@ title: Shop assistant
 article: ai-assistant/set-up-the-assistant.md
 ---
 
-What the assistant for your customers is for, whether everything it needs is there, and how customers use it. From CBX 4.1.0.
+What the assistant for your customers is for, whether everything it needs is there, and how customers use it.
 
 - **The chat in your shop** and **The customer's own AI app** — the two ways customers talk to it. The first runs on the store's
   key, the second on the customer's own subscription.

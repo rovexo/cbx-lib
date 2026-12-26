@@ -8,8 +8,6 @@ description: Connect your own Claude app to your store's back office. You type i
 
 > **Audience:** everybody who works in the back office · **Scope:** connecting your own Claude app, working with it, pausing and disconnecting it · **Last reviewed:** 2026-12-23
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 **What this does** - You type in the Claude app or in Claude Code, and it works in your store: it builds products, changes
 prices and texts, looks things up and checks its work. The back office you have open follows it. It opens the screens it
 works on, scrolls, points at things, refreshes what has changed and proposes values in the form in front of you. It can do

@@ -97,7 +97,7 @@ Two things provide it:
    `getToolDefinitions()` additionally refuses any `cbx_shop_*` tool explicitly: "shop as a
    customer" is exactly the capability nobody expects an admin panel to have.
 
-   **What the assistant may also read** (`ai_admin_read_also`, migration 3.8.680, CBX 4.1.0) adds scope areas at
+   **What the assistant may also read** (`ai_admin_read_also`, migration 3.8.680) adds scope areas at
    `read` only on top of `catalog` or `store` (`store` gets the law and tax figures of `cbx_get_store_health` without
    it): `orders`, `customers`, `system` (`getReadAlsoChoices()`, event
    `onConfigboxGetAdminAssistantReadAlsoChoices`). The reach still decides what it changes; `everything` reads them
@@ -613,7 +613,7 @@ group in the settings form. All they share with the storefront advisor is the **
 | `ai_admin_model` | empty — *Recommended, currently Claude Sonnet 5* | Authoring is long-horizon work with many tool calls; a cheaper model loses the thread of a twenty-step build. **Empty is a listed choice**, not a missing one: the settings row exists before anyone opens the group, and an edit form renders what it loaded rather than the declared default — so it used to say "none selected" on a store that was running Sonnet |
 | `ai_admin_max_tokens` | `8000` | See below |
 | `ai_admin_reach` | `catalog` | `catalog`, `store` or `everything` — the scope grant for a turn. None of the three includes `code:write` |
-| `ai_admin_read_also` | empty | Comma-separated scope areas read on top of the reach: `orders`, `customers`, `system` (property type `checkboxes`). Shown for `catalog` and `store` only. From CBX 4.1.0 |
+| `ai_admin_read_also` | empty | Comma-separated scope areas read on top of the reach: `orders`, `customers`, `system` (property type `checkboxes`). Shown for `catalog` and `store` only. |
 | `ai_admin_snapshot_keep` | `10` | Automatic safety copies kept per product. 0 means the default, never "delete them all" — `prune()` reads it the same way |
 | `ai_admin_follow_along` | `1` | Default for the panel's own toggle |
 

@@ -32,7 +32,109 @@ class KenedoLanguageHelper {
 		return $propertyName . '_' . self::getTagKey($tag);
 	}
 
-	
+	/**
+	 * The language a tag names without its region: "en" for en-GB and en-US, "pt" for pt-BR and pt-PT.
+	 *
+	 * @param string $tag e.g. en-GB (en_GB is read the same)
+	 * @return string e.g. en
+	 */
+	public static function getBaseLanguage($tag) {
+		$parts = explode('-', str_replace('_', '-', (string) $tag));
+		return strtolower($parts[0]);
+	}
+
+	/**
+	 * The language tags a record from a product package carries for one translatable property, read off
+	 * its keys (title_en_US -> en-US). A package says nothing else about its languages: it holds what the
+	 * source site had active, which need not be what this site has.
+	 *
+	 * Only keys whose rest has the shape of a tag count (en_GB, sr_Latn_RS, es_419), so a property named
+	 * like the start of another (title, title_short) is not mistaken for a language.
+	 *
+	 * @param array|object $transferRecord
+	 * @param string       $propertyName
+	 * @return string[] e.g. ['en-US', 'de-DE']
+	 */
+	public static function getTagsInTransferRecord($transferRecord, $propertyName) {
+
+		$prefix = $propertyName . '_';
+		$tags = array();
+
+		foreach (array_keys((array) $transferRecord) as $key) {
+
+			$key = (string) $key;
+
+			if (strpos($key, $prefix) !== 0) {
+				continue;
+			}
+
+			$tagKey = substr($key, strlen($prefix));
+
+			if (preg_match('/^[a-z]{2,3}(?:_[A-Z][a-z]{3})?(?:_(?:[A-Z]{2}|[0-9]{3}))?$/', $tagKey)) {
+				$tags[] = str_replace('_', '-', $tagKey);
+			}
+
+		}
+
+		return $tags;
+
+	}
+
+	/**
+	 * How texts in a product package's languages land on this site's active languages.
+	 *
+	 * A tag this site has active is taken as it is. A tag it does not have goes to the active tags of the
+	 * same language (en-US -> en-GB, fr-CA -> fr-FR, pt-BR -> pt-PT and back), but only to those the
+	 * package does not carry itself: the exact tag always wins over a fallback. A tag with no active tag
+	 * of its language is missing - its texts have nowhere to go.
+	 *
+	 * The import (KenedoPropertyTranslatable::getDataFromTransferRecord) and the check that reports it
+	 * (ConfigboxProductTransferValidationHelper) both ask this, so what the check says is what happens.
+	 *
+	 * @param string[] $packageTags Tags the package carries texts for
+	 * @param string[] $activeTags  This site's active tags
+	 * @return array{mapped: array<string, string[]>, missing: string[]} mapped: package tag => active tags it fills
+	 */
+	public static function getTransferLanguageMapping(array $packageTags, array $activeTags) {
+
+		$packageTags = array_values(array_unique($packageTags));
+		$activeTags = array_values($activeTags);
+
+		$mapped = array();
+		$missing = array();
+
+		foreach ($packageTags as $packageTag) {
+
+			if (in_array($packageTag, $activeTags, true)) {
+				continue;
+			}
+
+			$sameLanguage = array();
+
+			foreach ($activeTags as $activeTag) {
+				if (self::getBaseLanguage($activeTag) === self::getBaseLanguage($packageTag)) {
+					$sameLanguage[] = $activeTag;
+				}
+			}
+
+			if (!$sameLanguage) {
+				$missing[] = $packageTag;
+				continue;
+			}
+
+			$targets = array_values(array_diff($sameLanguage, $packageTags));
+
+			if ($targets) {
+				$mapped[$packageTag] = $targets;
+			}
+
+		}
+
+		return array('mapped' => $mapped, 'missing' => $missing);
+
+	}
+
+
 	protected static $activeLanguages;
 	protected static $memoizedActiveLanguageTags;
 	protected static $memoizedMainLanguageTag;

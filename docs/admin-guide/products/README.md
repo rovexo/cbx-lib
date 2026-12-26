@@ -30,15 +30,15 @@ inputs), and choice questions offer **Answers**. You build all of it from the pr
 5. **[Ask for dates that depend on each other](ask-for-dates.md)** — limits for calendar questions, a date
    calculated from another, and the days between two dates in rules and prices.
 6. **[Show calculated values](show-calculated-values.md)** — a text with live figures such as the
-   volume or the weight (from CBX 4.1).
+   volume or the weight.
 7. **[Give every configuration a code](configuration-codes.md)** — a code such as `WB-1400-ST40` in the
-   cart, on quotes, orders and in your ERP (from CBX 4.1).
+   cart, on quotes, orders and in your ERP.
 8. **[Set up the visual preview](set-up-the-visual-preview.md)** — 2D composite layers that update
    with every choice.
 9. **[Show generated images and 3D models](show-generated-images.md)** — a program of your own draws each configuration, as an
-   image or as a 3D model customers can turn around (from CBX 4.1.0).
+   image or as a 3D model customers can turn around.
 10. **[Let customers share a configuration](links-to-a-configuration.md)** — links that open the configurator with
-   the customer's selections, long or short (from CBX 4.1.0).
+   the customer's selections, long or short.
 11. **[Manage product lists](manage-product-lists.md)** — the catalogs your storefront shows.
 12. **[Add product detail panes](product-detail-panes.md)** — the titled info blocks (specs, care,
    delivery) on a product's storefront detail page.
@@ -47,7 +47,7 @@ inputs), and choice questions offer **Answers**. You build all of it from the pr
 14. **[Copy and retire products](copy-and-retire-products.md)** — duplicate a product's structure,
    and take a product offline without deleting its history.
 15. **[Build a product in the shop](build-a-product-in-the-shop.md)** — describe a product to the
-   assistant on the shop's own pages, try it, and release it when it is ready (from CBX 4.1.0).
+   assistant on the shop's own pages, try it, and release it when it is ready.
 16. **[Edit from the storefront as a manager](edit-from-the-storefront.md)** — tweak questions and
    answers inline, while looking at the live configurator.
 17. **[Move products between sites](move-products-between-sites.md)** — export a product and

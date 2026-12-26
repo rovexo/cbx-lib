@@ -351,7 +351,7 @@ Products referenced by past orders should be retired rather than deleted, and th
 ## Setup, health and the recurring jobs
 
 - [Set up the store](../../admin-guide/getting-started/run-the-setup-wizard.md) — one **setup
-  assistant** in six phases (from CBX 4.1.0; 4.0.x has the earlier one in two parts): **Your store**,
+  assistant** in six phases: **Your store**,
   **Legal and tax**, **Selling**, **Customers and partners**, **AI** and **Go live**. It opens by itself
   the first time CBX is opened, starting with an optional AI helper that explains each step and drafts
   a first version of the legal texts. *What will you use?* — an online shop, quotes for business

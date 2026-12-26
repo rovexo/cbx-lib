@@ -28,7 +28,7 @@ has to be reachable by things that are not browsers: apps, tests and AI assistan
 - An AI advisor beside the configurator that explains, compares and makes the selections for the
   visitor.
 - Product pages with a media gallery (pictures, videos, YouTube, embedded pages).
-- An image or a 3D model of exactly what the customer configures, drawn by a program of the store's own (from CBX 4.1.0).
+- An image or a 3D model of exactly what the customer configures, drawn by a program of the store's own.
 - The configurator can be reserved for signed-in customers, on every host.
 - Every price follows the customer's group: net or gross, hidden, or "on request".
 - Everything the page does can be done headlessly, through the same API.
@@ -66,7 +66,7 @@ cart and checkout.
 
 ## Each configuration drawn as it is, in 3D too
 
-Stacked images show a colour well and a width badly. With the visualization **Generated image** (from CBX 4.1.0) CBX hands
+Stacked images show a colour well and a width badly. With the visualization **Generated image** CBX hands
 the selections to a program and shows the image it sends back, or a **3D model** the customer turns with the mouse or a finger.
 The program is anything that answers an HTTP request: a render farm, a CAD system, a script. A few lines of PHP in the store's
 customization folder do as well, without another server.
@@ -157,8 +157,6 @@ unaffected.
 
 ## Live figures in the configurator
 
-> **Available from CBX 4.1**, the next minor release. CBX 4.0.x does not have it.
-
 A question can now show instead of ask: a text of the store's own with calculated values in it - the volume, the area to
 paint, the current weight - each with its unit, updated with every choice. It never blocks the cart and stays out of
 the overview and the order.
@@ -168,7 +166,7 @@ the overview and the order.
 
 ## Questions that can describe themselves
 
-CBX ships thirteen question types (twelve on 4.0.x). What is new is that a **custom** type no longer has to be a black box
+CBX ships thirteen question types. What is new is that a **custom** type no longer has to be a black box
 to everything except its own template: a type can now state what a selection means, what it accepts,
 and what SKU it stands for — which is what lets the chat advisor, the runtime API and any headless
 client operate it as fluently as a stock type instead of guessing at its payload shape.

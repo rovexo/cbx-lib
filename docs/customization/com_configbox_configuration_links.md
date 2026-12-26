@@ -3,8 +3,6 @@
 Links that open the configurator with a configuration in it: where the buttons stand and how they look, what a question type
 of yours puts into a link, and how to step in when a link is opened.
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 Read `com_configbox_customization_overview.md` first. Paths are relative to the component root
 `docroot/components/com_configbox/`. Component version: **3.8.790**. For store admins:
 [Let customers share a configuration](../admin-guide/products/links-to-a-configuration.md).

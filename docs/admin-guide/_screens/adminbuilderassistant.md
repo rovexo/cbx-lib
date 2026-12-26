@@ -3,7 +3,7 @@ title: Product builder assistant
 article: products/build-a-product-in-the-shop.md
 ---
 
-What the assistant on the real shop pages is for, whether everything it needs is there, and how to get there. From CBX 4.1.0.
+What the assistant on the real shop pages is for, whether everything it needs is there, and how to get there.
 
 - **Is everything ready?** — the add-on, the setting, the store's public address, and whether somebody is there to build with:
   your own Claude app or the chat panel.

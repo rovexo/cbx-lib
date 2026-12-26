@@ -46,7 +46,7 @@ The wording of this screen, text by text: [Default texts](texts/product-page.md)
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The product page on a wide screen: gallery with arrows, counter and thumbnails on the left; title, "Write the first review", lead, from-price with "net", Configure Conference table and Buy as shown, and the article number on the right; the advisor's round button bottom right.](img/product-page-1440.webp)
 

@@ -32,7 +32,7 @@ The assistant never sees your database directly and never bypasses the store's o
 change it makes goes through the same validation a person saving a form goes through, and it can
 only reach the areas its key was given.
 
-> **From CBX 4.1.0 there is a way without a key:** you connect your own Claude app, it has the rights of your account, and
+> **There is a way without a key:** you connect your own Claude app, it has the rights of your account, and
 > your screen follows it. See [Work from your own Claude app](work-from-your-own-claude-app.md).
 
 ## What you need

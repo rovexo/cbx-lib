@@ -131,7 +131,7 @@ The mode is chosen **at import time**, so one package can go either way.
 | Option | |
 |---|---|
 | `isHidden` | the product is stored unpublished, whatever the package says; the caller registers the draft |
-| `targetIds` | `exact` only: model class => (id in the package => id here). The storefront builder releases a working copy with it, over the ids of the original. From CBX 4.1.0 |
+| `targetIds` | `exact` only: model class => (id in the package => id here). The storefront builder releases a working copy with it, over the ids of the original. |
 | `uniqueSegments` | a taken SEF segment gets a number instead of stopping the import |
 | `removeCalculationIds` | calculations to delete at the end if nothing uses them any more |
 
@@ -295,6 +295,23 @@ This is why they are not one list:
 Pruning itself runs **deep to shallow** — answers, then questions, then pages — because
 `questions.page_id → pages` is `NO ACTION` and a page cannot go before its questions do.
 
+### Languages: same language, another tag
+
+A package carries each translatable field under the source's tags (`title_en_US`); it says nothing else
+about its languages. `KenedoLanguageHelper::getTransferLanguageMapping()` decides where those land, and
+both the import (`KenedoPropertyTranslatable::getDataFromTransferRecord()`) and the check
+(`checkLanguages()`) ask it, so the report is what happens:
+
+- a tag this site has active is taken as it is;
+- a tag it lacks goes to the active tags of the same base language (en-US -> en-GB, fr-CA -> fr-FR,
+  pt-BR -> pt-PT and back), but only to those the package does not carry itself: an exact tag always wins
+  over a fallback. Reported as a **notice** (kind `language`);
+- a tag with no active tag of its language is a **warning** (kind `language`): its texts are not imported.
+
+Before 4.1.1, an en-US package imported into an en-GB shop dropped every English text without a
+word, and the products were missing from the English lists. Pinned by journey A04 ("into a store whose
+English is en-US").
+
 ### The version check
 
 A core or customization version mismatch is **always a warning, never a blocker**. Two installs on
@@ -337,7 +354,7 @@ than 24 hours.
 Export goes as a **real form submission**, not XHR — the answer is a file download and XHR cannot hand
 the browser one.
 
-**Keep them hidden until I release them in the builder** (`is_hidden`; from CBX 4.1.0; shown to those who may use the storefront builder)
+**Keep them hidden until I release them in the builder** (`is_hidden`; shown to those who may use the storefront builder)
 imports as drafts, and a replacement of a public product as its working copy: see
 [the storefront builder](com_configbox_storefront_builder.md#6-hidden-imports).
 

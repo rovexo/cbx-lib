@@ -41,7 +41,7 @@ Product            "Shirt Configurator"
   → [Pricing & calculations](../pricing/README.md)
 - **Visual preview** — per product you choose none or **Composite Image** (2D: a base image plus
   one overlay layer per selected answer), → [Set up the visual preview](set-up-the-visual-preview.md),
-  or **Generated image** (from CBX 4.1.0: a program draws it, 3D too). → [Show generated images and 3D models](show-generated-images.md)
+  or **Generated image** (a program draws it, 3D too). → [Show generated images and 3D models](show-generated-images.md)
 - **Detail panes** — the tabbed info blocks on the product's detail page (specs, delivery info…).
 - **Product Lists** — the catalogs on your storefront; a product appears in the lists you tick on
   its form. → [Manage product lists](manage-product-lists.md)

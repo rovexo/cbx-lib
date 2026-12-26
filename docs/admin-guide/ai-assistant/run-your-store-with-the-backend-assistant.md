@@ -69,8 +69,6 @@ on the order screen.
 
 ### Let it read your sales
 
-> **Available from CBX 4.1.0.**
-
 With the first two choices, **What the assistant may also read** appears below the reach. Tick what
 the assistant may read without being allowed to change it:
 
@@ -119,9 +117,9 @@ conversation is there when you come back.
   walnut, and a cable outlet option. Price it at 900 EUR plus 4 EUR per extra centimetre."*
 - *"Add the cable outlet option to all our desks, at 35 EUR."*
 - *"Here is a photo of the lamp — use it as the product picture."* (Add an image with the paperclip,
-  paste a screenshot, or drop a file on the panel. From CBX 4.1.0 you can add up to five files per message, videos for the
+  paste a screenshot, or drop a file on the panel. You can add up to five files per message, videos for the
   product gallery included.)
-- *"Can this question look completely different?"* (From CBX 4.1.0 the assistant says what settings can do, and gives you the
+- *"Can this question look completely different?"* (The assistant says what settings can do, and gives you the
   documentation links and a brief for a developer or an AI coding agent where it takes more.)
 - *"Write detail panes for the desk: dimensions, materials, delivery time 3 weeks, 5 years warranty."*
 

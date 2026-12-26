@@ -6,8 +6,6 @@ description: Take card payments with PayU's fields on your payment page - what t
 
 # Set up PayU
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has PayU only for payments from AI agents and in the classic checkout.
-
 > **Audience:** store admins, with access to your company's PayU merchant panel · **Scope:** PayU as a payment provider of
 > Commerce · **Last reviewed:** 2026-12-23
 

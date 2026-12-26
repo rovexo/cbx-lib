@@ -5,8 +5,6 @@ customer's selections. This page is for whoever writes that program: what CBX se
 keeps and fails. It also covers the other direction, `POST /cbx-api/v1/visualizations/{renderer}`: this store's own
 renderers, for other programs.
 
-> **Available from CBX 4.1.0.**
-
 To make the pictures inside CBX, without a program of their own, see
 `docs/customization/com_configbox_visualization_renderers.md`. The setup in the back office is the admin guide's
 `products/show-generated-images.md`.

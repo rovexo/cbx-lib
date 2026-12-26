@@ -42,7 +42,7 @@ availability and position.
    - **Default** — preselect this answer when the customer arrives.
    - **Picker Image** — the image used in clickable-image questions; a **Visualization Image**
      (plus stacking order) is the overlay layer for the product's 2D composite preview. A 3D model, or an image a
-     program draws, needs neither (from CBX 4.1.0): [Show generated images and 3D models](show-generated-images.md).
+     program draws, needs neither: [Show generated images and 3D models](show-generated-images.md).
    - **Availability**: **Available** switches the answer on/off; **Availability date** makes it
      selectable only from a date, and "disable when not available" shows it greyed-out with an
      "Available on …" note instead of hiding it.

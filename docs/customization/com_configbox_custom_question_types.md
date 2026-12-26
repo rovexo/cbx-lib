@@ -418,7 +418,7 @@ What each of these is for, and why it is not optional for a composite type:
 | `isEmptySelection($selection)` | What "not answered" is for this type. Base: `''` and `null` | a `{"w":"","h":""}` counts as answered: a required question passes empty |
 | `getComparableValue($selection)` | The scalar the min/max validation compares, and what the base `selected` field reads | `floatval(<json>)` is `0` |
 | `isValidValue($value)` | The gate; return `true`, or the message the customer reads | anything is accepted |
-| `getCheckoutIssue($selection)` | (from CBX 4.1) Why a stored selection that nobody changed cannot be ordered any more: a sentence for the customer, `''` when it can. For values that get old, such as dates or time slots; asked by the cart and before every order | where the selection is an answer id (`selectionIsAnswerId()`): the answer is switched off, or a rule excludes it by now; otherwise nothing |
+| `getCheckoutIssue($selection)` | Why a stored selection that nobody changed cannot be ordered any more: a sentence for the customer, `''` when it can. For values that get old, such as dates or time slots; asked by the cart and before every order | where the selection is an answer id (`selectionIsAnswerId()`): the answer is switched off, or a rule excludes it by now; otherwise nothing |
 | `getOutputValue($selection)` | What a human sees — everywhere. **Plain text**: pages, mails and PDFs escape it; a type that must return markup overrides the static `outputIsHtml()` with `true` and escapes the customer's part itself. The chat advisor reads it to the visitor after every change | the customer hears `{"w":"1200","h":"800"}` |
 | `getSku($selection)` | The SKU frozen onto the order line (`#__cbcheckout_order_configurations.option_sku`). Base: the picked answer's `sku`; a free-entry type returns `null` without an override | the order line has no SKU however precisely the selection describes a part |
 | `getInitialValue()` | The value a fresh configuration starts with, if not empty | — |
@@ -685,8 +685,6 @@ Your class reads the settings straight off the record (`$this->panel_max_width`)
   wants three changes the question, not the line (`com_configbox_question_types_and_ai.md`, §6).
 
 ### 2.10 A type that shows live figures, or takes no answer
-
-> **Available from CBX 4.1**, the next minor release. CBX 4.0.x does not have it.
 
 The stock type `calculatedinfo` ("As text with calculated values, without an answer") shows a rich text with
 the results of calculations in it - a volume, an area, the weight as configured - and asks nothing. Three methods

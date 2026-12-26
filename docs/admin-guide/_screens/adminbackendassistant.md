@@ -3,7 +3,7 @@ title: Backend assistant
 article: ai-assistant/work-from-your-own-claude-app.md
 ---
 
-What the back office's assistant is for, whether everything it needs is there, and how to connect and use it. From CBX 4.1.0.
+What the back office's assistant is for, whether everything it needs is there, and how to connect and use it.
 
 - **Your own Claude app** and **The chat panel** — the two ways to talk to it. The first runs on your own Claude subscription,
   the second on a key from an AI provider, who bills the store.

@@ -42,7 +42,7 @@ The wording of this screen, text by text: [Default texts](texts/product-list.md)
 
 ## What it looks like
 
-Pictures of the next CBX 4 release, taken in a demo store before it was final, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
+Pictures taken in a demo store, in light and dark (the docs show the one that matches your reading theme). They show one variant each; the text below covers the others.
 
 ![The product list on a wide screen: title and Sort by, tabs with All chosen, the featured product as a wide card with picture, eyebrow, description, from-price and Configure, then the grid of product cards; the advisor's round button bottom right.](img/product-list-1440.webp)
 

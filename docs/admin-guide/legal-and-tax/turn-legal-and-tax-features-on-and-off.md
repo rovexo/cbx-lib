@@ -6,8 +6,6 @@ description: The switches in Settings › Legal and tax - what each one turns on
 
 # Turn legal and tax features on and off
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** store owners · **Scope:** Settings › Legal and tax, the setup assistant's step *Your country and
 > the law* · **Last reviewed:** 2026-12-21
 

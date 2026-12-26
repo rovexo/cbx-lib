@@ -40,7 +40,7 @@ answers come afterwards.
    at the top of the product's page — see [Add a media gallery](product-media-gallery.md).
 4. In **Visualization**, pick what customers see while configuring: **No visualization** or
    **Composite Image** (2D layered preview — set the **Base image** here, per-answer overlays come
-   later on the answers) or **Generated image** (from CBX 4.1.0: a program draws each configuration, see
+   later on the answers) or **Generated image** (a program draws each configuration, see
    [Show generated images and 3D models](show-generated-images.md)).
 5. In **Base price**, set the starting price before any options, and the product's **tax class**.
    A parallel **Base price Recurring** section exists for subscription-style pricing — leave it
@@ -63,8 +63,6 @@ The product appears in the tree — now [add its pages and questions](add-pages-
 Once **displayed** is on Yes, it is live in every list you ticked.
 
 ## Page layout
-
-> Page layout comes with the next CBX 4 release. In CBX 4.0.x the product form does not have this section yet.
 
 The **Page layout** section of the product form decides how the configurator page is arranged.
 There are three parts to arrange: the **product picture**, the **configuration

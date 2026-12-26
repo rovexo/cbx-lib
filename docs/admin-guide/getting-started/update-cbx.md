@@ -51,20 +51,26 @@ products, customers and orders.
 In the root folder of the Magento installation, a developer runs:
 
 ```bash
+bin/magento maintenance:enable
 composer update rovexo/cbx-magento rovexo/cbx-lib
 bin/magento setup:upgrade
-```
-
-Then deploy the store as after any module update. Last, write the products' texts into Magento's search again:
-
-```bash
 bin/magento configbox:search-index
+bin/magento cache:flush
+bin/magento maintenance:disable
 ```
+
+- **Maintenance mode** keeps visitors out until `setup:upgrade` has run. On Magento, CBX brings its database up to
+  date only in `setup:upgrade`, never on a page view, so until then the new files would work with the old database.
+- **Name both packages.** A new module needs a matching engine; with the module alone, Composer may keep the old
+  engine without a word.
+- **In production mode**, deploy the store after `setup:upgrade`, as after any module update
+  (`setup:di:compile` and `setup:static-content:deploy`), then flush the cache and end maintenance mode.
+- If the store uses Varnish or a CDN, empty its page cache too.
 
 ## Check that it worked
 
-1. Open the CBX **Dashboard**. CBX brings its database up to date by itself the first time it runs. If a
-   step failed, the dashboard says so.
+1. Open the CBX **Dashboard**. CBX brings its database up to date by itself the first time it runs (on
+   Magento in `setup:upgrade`). If a step failed, the dashboard says so.
 2. Open a product in your store, configure it and check the price.
 3. Put it into the cart and go through to the last step of the checkout.
 

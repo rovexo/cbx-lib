@@ -6,8 +6,6 @@ description: Let a program of your own draw each configuration - as an image, or
 
 # Show generated images and 3D models
 
-> **Available from CBX 4.1.0.** CBX 4.0.x has only composite images.
-
 > **Audience:** store admins · **Scope:** the visualization **Generated image**, per product and for all products · **Last reviewed:** 2026-12-24
 
 With a generated image, a program gets what the customer chose and sends back the matching image, or a 3D model the

@@ -227,7 +227,7 @@ layer — one child article per area, same linking rule.
 | [Materials lists](latest/materials-lists.md) | A bill of materials resolved from the configuration and frozen onto every order |
 | [Webhooks](latest/webhooks.md) | Signed, retried JSON events to other systems |
 | [Prices & tax display](latest/prices-and-tax-display.md) | Net or gross by customer group, the tax rate next to every amount, EU VAT by the document's addresses, documents in the customer's currency, prices on request |
-| [Legal, tax & data protection (GDPR)](latest/legal-and-data-protection.md) | From CBX 4.1.0: GDPR tools (the customer's data download, export and anonymising on request, staff activity, cookie consent), the legal checkout and withdrawal, the EU One-Stop Shop, invoices and e-invoices, a country guide - not legal or tax advice |
+| [Legal, tax & data protection (GDPR)](latest/legal-and-data-protection.md) | GDPR tools (the customer's data download, export and anonymising on request, staff activity, cookie consent), the legal checkout and withdrawal, the EU One-Stop Shop, invoices and e-invoices, a country guide - not legal or tax advice |
 | [Accounts & sign-in](latest/accounts-and-sign-in.md) | A sign-in page and modal, a second sign-in step and passkeys, invitations, customer and partner areas, one signed-in state |
 | [Documents & branding](latest/documents-and-branding.md) | Logo and store details on every e-mail and A4 PDF, the configuration code on each line |
 | [Platform & extensibility](latest/platform-and-extensibility.md) | Generated types, prepared statements, exceptions, and what the customization layer can extend |

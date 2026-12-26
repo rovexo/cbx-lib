@@ -8,7 +8,7 @@ The inputs on a configurator page — what you ask the customer, and how they an
 - **Title** — per language; the question text customers see.
 - **How do you want to display the question?** — the question type: choice types (radio,
   dropdown, checkbox, clickable images) take **Answers**; value types (text, number, slider,
-  calendar, file upload) take what the customer types or picks; **text with calculated values** (from CBX 4.1) asks
+  calendar, file upload) take what the customer types or picks; **text with calculated values** asks
   nothing and shows figures such as the volume or the weight. Once the question is saved the
   type is fixed, because its rules, calculations and settings are written against it. The only
   changes still offered are to a type that reads the same kind of selection: between the four

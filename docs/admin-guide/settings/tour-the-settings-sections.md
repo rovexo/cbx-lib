@@ -107,7 +107,7 @@ internal names visible.
 
 The group also contains two groups of their own: **Selection overview on configurator pages** - next - and **Links to a
 configuration**, which says whether customers can share what they configured, and for how many days a short link works. See
-[Let customers share a configuration](../products/links-to-a-configuration.md) (from CBX 4.1).
+[Let customers share a configuration](../products/links-to-a-configuration.md).
 
 ### Selection overview on configurator pages
 
@@ -146,7 +146,7 @@ override the overview detail individually.
 
 ### Generated product images
 
-From CBX 4.1.0. For products whose visualization is a **Generated image**: the program, or your developer's renderer, that
+For products whose visualization is a **Generated image**: the program, or your developer's renderer, that
 makes an image or a 3D model of what the customer chose. Enter it here for all products; a product can have one of its own.
 **Make an image** tries it, **Discard all kept images** has every image made again. See
 [Show generated images and 3D models](../products/show-generated-images.md).

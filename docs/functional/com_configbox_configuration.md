@@ -264,7 +264,7 @@ attributes" mechanism.)
 ### 1.13 IP Geolocation tracking
 - **Enable geolocation** — detect the customer's country by IP. Affects the pre-fill of country and
   initial tax/availability before an address is entered.
-- **Geolocation service** (from 4.1.0) — MaxMind's database file on the server, MaxMind's web service, IPinfo, IP2Location.io,
+- **Geolocation service** — MaxMind's database file on the server, MaxMind's web service, IPinfo, IP2Location.io,
   Cloudflare's headers, or one of the store's own. Only the chosen service's settings show; those of the others are kept.
 - **Database file** — which MaxMind file is installed and how old it is (a warning after 30 days); upload a `.mmdb` or
   `.tar.gz`, or have the store download it. A wrong file is refused and the installed one stays.

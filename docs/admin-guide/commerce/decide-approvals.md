@@ -8,14 +8,6 @@ description: Everything that waits for the store's yes or no - the lists of peop
 
 > **Audience:** store admins · **Scope:** the Settings section **Approvals** (who decides), the permission **Decide approvals**, the storefront page **Approvals**, the website groups and the setup checklist items that go with them · **Last reviewed:** 2026-12-14
 
-:::note CBX 4.0 looks a bit different
-This guide shows CBX 4.1. CBX 4.0 does the same, but on your website's **Approvals** page each item is
-open from the start, and the recent decisions are at the bottom under **Decided lately** instead of on a tab.
-A new company is created from the request at once, and you complete it in its record afterwards. The company
-form that opens while you approve comes with 4.1.
-
-:::
-
 **What this does** — Several things in your store wait for somebody's yes or no: a company that
 wants to become a sales partner, a customer who asks for a company account, a partner that wants
 its company details changed, a customer who asks to use an AI agent, an order an AI agent placed,

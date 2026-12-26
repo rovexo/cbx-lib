@@ -34,9 +34,9 @@ It is off until you configure it; see [Set up the assistant](set-up-the-assistan
 > - **[Connect your own AI assistant](connect-your-own-ai-assistant.md)** — Claude, Claude Code or
 >   any tool that speaks MCP does the same work through your store's MCP server.
 >   Your own Claude app can also work in the back office **with your account's rights and without a key**, while your screen
->   follows along: **[Work from your own Claude app](work-from-your-own-claude-app.md)** (from CBX 4.1.0).
+>   follows along: **[Work from your own Claude app](work-from-your-own-claude-app.md)**.
 >
-> From CBX 4.1.0 the menu **AI Assistant** has a page for each assistant - **Backend assistant**, **Product builder assistant**,
+> The menu **AI Assistant** has a page for each assistant - **Backend assistant**, **Product builder assistant**,
 > **Shop assistant** - that checks whether everything is ready and shows how to connect and use it.
 >
 > And any question about CBX gets an answer from an AI that has read the whole documentation:

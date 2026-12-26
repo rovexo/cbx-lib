@@ -23,9 +23,9 @@ Copy the file to `data/customization/templates/adminassistant/` and change it th
 | `header.php` | avatar, what it sees ("Your conversations" while the list is open), history, new conversation, close (× at every width; the back arrow is in the markup but hidden - show it in custom.css if you prefer it on narrow windows); "Open the builder" on a row of its own under the title | `.cb-assistant-sees`, `.cb-assistant-sees-history`, `.cb-assistant-header-tools`, `.cb-assistant-open-builder`, `.cb-assistant-history`, `.cb-assistant-restart`, `.cb-assistant-close`, `.cb-assistant-back` |
 | `intro.php` | the empty state with this screen's suggestions (`$this->suggestionSets`) | `.cb-assistant-intro-set[data-suggestions-for]`, `.cb-assistant-suggestion[data-prompt][data-send]` |
 | `connect.php` | no key yet: choose a provider and paste a key; or, without the permission, the note for a colleague | `input[name=cb-assistant-provider]`, `.cb-assistant-connect-key`, `.cb-assistant-connect-go`, `.cb-assistant-copy-note` |
-| `choose.php` | no key yet: with one's own Claude app, or in the panel (from CBX 4.1.0) | `.cb-assistant-choose`, `.cb-assistant-connect-app-open`, `.cb-assistant-choose-provider`, `.cb-assistant-choose-form` |
-| `ownapp.php` | the administrator's own Claude app: state, Pause, Disconnect, Follow along, what it did (from CBX 4.1.0) | the hooks named at the top of the file |
-| `connectapp.php` | the window that connects it (from CBX 4.1.0). The ways to connect are the part `guide` of the view `adminassistantpage`, see below | `dialog.cb-assistant-connect-app`, `.cb-assistant-connect-app-close` |
+| `choose.php` | no key yet: with one's own Claude app, or in the panel | `.cb-assistant-choose`, `.cb-assistant-connect-app-open`, `.cb-assistant-choose-provider`, `.cb-assistant-choose-form` |
+| `ownapp.php` | the administrator's own Claude app: state, Pause, Disconnect, Follow along, what it did | the hooks named at the top of the file |
+| `connectapp.php` | the window that connects it. The ways to connect are the part `guide` of the view `adminassistantpage`, see below | `dialog.cb-assistant-connect-app`, `.cb-assistant-connect-app-close` |
 | `history.php` | the earlier conversations | `.cb-assistant-history-panel` |
 | `composer.php` | the screen chip, attachments, the box, send and stop, model and the backup line | `.cb-assistant-context`, `.cb-assistant-input`, `.cb-assistant-send`, `.cb-assistant-stop-compose` |
 | `cards.php` | `<template>`s the script copies: steps, What I changed, proposals, draft and its preview, the editor banner, error and paused cards. A record added or removed reads as a plain sentence from the server (`ASSISTANT_CHANGE_ADDED` / `_REMOVED` with an `ASSISTANT_NOUN_*` text, overridable in `overrides.ini`); an update names its fields | the `cb-assistant-tpl-*` classes and the hook classes inside |
@@ -86,7 +86,7 @@ class `cb-assistant-pointed` and fires `cbx:assistant-pointed` (bubbling, `detai
 **Links in the answers** (`a.cb-model-link`): `#cb-part-<id>`, or a back-office address ending in it, outlines the part;
 the panel stamps each such link with `data-cb-screen-url`, the screen it was written for, and a click from another
 screen opens that screen first. A link into the back office opens beside the panel (`kenedo.loadSubview()`, at the new
-screen's top unless it names a `focus` field); any other link opens a new tab. Since CBX 4.1.0.
+screen's top unless it names a `focus` field); any other link opens a new tab.
 
 **Reading back-office addresses** works the same on every platform: `.cb-assistant` carries
 `data-cb-backoffice-address`, how this platform writes them (`ConfigboxBackOfficeMap::getAddressForm()`, learnt from
@@ -146,8 +146,6 @@ The page side is the AMD module `configbox/adminassistantpage` (`readScreen`, `p
 
 ## An administrator's own Claude app
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 What is behind it: `docs/technical/com_configbox_assistant_app.md`.
 
 **Templates.** The parts `choose`, `ownapp` and `connectapp` above, and those of the view `adminassistantapp`
@@ -179,8 +177,6 @@ the part `guide` of the view `adminassistantpage`. The list is the property type
 **Not changeable:** that an app has the rights of its administrator and no others.
 
 ## The three pages under "AI Assistant"
-
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have them.
 
 **Backend assistant**, **Product builder assistant** and **Shop assistant** say what each assistant is for, check whether
 everything it needs is there, and show how to connect and use it. A page is data from `ConfigboxAssistantPages::getPage($id)`

@@ -311,7 +311,7 @@ in the tile, visually hidden, so keyboard and change events are the input's own)
 | **colorpicker** (`question_colorpicker`) | swatch button (`.color-picker-output`, opens Spectrum in `.wrapper-flat-spectrum`), hex field `.color-picker-hex`, eyedropper `.trigger-pick-screen-color` where the browser has `EyeDropper` | `.spectrum-input` | colour string (e.g. `#aabbcc`) |
 | **ralcolorpicker** (`question_ralcolorpicker`) | a field button (`.trigger-show-ralcolorpicker`) opening a dialog: group chips `.trigger-filter-ral-colors`, swatches `.trigger-pick-ral-color` (`aria-pressed`) | `.ral-color-input` (wrapper adds `data-selection-group-id`) | the bare RAL code |
 | **upload** (`question_upload`) | `.upload-drop-zone` - the file field's `<label>`, so a click opens the chooser and a drop hands the file over; `.upload-progress` while it uploads | `.trigger-remove-file`, `.upload-current-file` (`[hidden]` without a file) | JSON file descriptor |
-| **calculatedinfo** (`question_calculatedinfo`, from CBX 4.1) | none: the text in `.cb-question-info`, each value in a `span.cb-display-value[data-display-value="<key>"]`, its unit in `.cb-display-unit`; `aria-busy` while a selection is on its way | none | none |
+| **calculatedinfo** (`question_calculatedinfo`) | none: the text in `.cb-question-info`, each value in a `span.cb-display-value[data-display-value="<key>"]`, its unit in `.cb-display-unit`; `aria-busy` while a selection is on its way | none | none |
 
 > **Contract note.** Choice types post their value under a real input `name` (`question-<id>` /
 > `choice-<id>`); the free-value types carry their value only in a field addressed by **CSS id** and
@@ -598,7 +598,7 @@ This is the entire server-side sequence. It builds an associative array `$respon
 10. **Missing selections** — `getMissingSelections(...)` for page and product →
     `missingPageSelections` / `missingProductSelections`.
 11. **Pricing** — if `ConfigboxPermissionHelper::canSeePricing()`, `getPricing()` → `pricing`.
-12. **Display values** (from CBX 4.1) — after the engine, in the controller's `sendResponse()`:
+12. **Display values** — after the engine, in the controller's `sendResponse()`:
     `ConfigboxQuestion::getPageDisplayValues($pageId)` → `displayValues`, the figures the page's questions show
     (`{questionId: {key: text}}`; absent when there are none, on an error and while a confirmation is open).
 

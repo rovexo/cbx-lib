@@ -10,14 +10,6 @@ description: Companies that sell for you - account requests, approval, employees
 
 > **Add-on:** Sales partners are part of the add-on **Sales partner portal**. Without it their screens are hidden and their data is kept. See [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 
-:::note CBX 4.0 looks a bit different
-This guide shows CBX 4.1. CBX 4.0 does the same, but each account request is a card with everything
-open, not a line you click. For a new company, press **Create company and approve** there: the company is
-created from the request at once, and you complete it in its record afterwards. The company form that opens
-while you approve comes with 4.1.
-
-:::
-
 **What this does** — A sales partner is a company that sells your products to customers of its
 own. Its employees sign in to your shop, keep their customers there, and raise quotes and orders
 for them; you see everything, and the company earns a commission. This article covers the whole

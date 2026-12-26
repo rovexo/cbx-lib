@@ -1,7 +1,5 @@
 # An administrator's own Claude app in the back office
 
-> **Available from CBX 4.1.0.** CBX 4.0.x does not have it.
-
 > **Audience:** developers · **Scope:** how the app signs in, what it may do, and how the browser follows · **Guide:**
 > `docs/admin-guide/ai-assistant/work-from-your-own-claude-app.md` · **Customizing:**
 > `docs/customization/com_configbox_back_office_assistant.md`
