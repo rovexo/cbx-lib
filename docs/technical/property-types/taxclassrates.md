@@ -5,7 +5,7 @@ The tax rates of one geographic zone, one rate per tax class.
 **Storage kind:** `derived` · **Column:** none
 
 It sits on a geography record — a country, state, county or city — and edits that zone's row in
-`#__configbox_tax_class_rates` for every tax class that exists. You will not add one to a new model:
+`#__cbx_tax_class_rates` (old name `#__configbox_tax_class_rates`) for every tax class that exists. You will not add one to a new model:
 it is specific to the four geography models, and `taxclasstype` is what tells it which.
 
 ## Settings
@@ -28,13 +28,13 @@ combined sales-tax rate on the most specific place.
 ## The record shape follows the data
 
 The property does not map to one column. `getSelectsForGetRecord()` and `getJoinsForGetRecord()`
-loop over `ConfigboxPrices::getTaxClasses()` and emit **one join and two selects per tax class**,
-aliased `tcr_<id>`, producing record keys:
+ask `Pricing\Tax\PlaceTaxRates`, which gives **one join and six selects per tax class**, aliased `tcr_<id>`, producing record keys:
 
 | Key | Holds |
 |---|---|
 | `tax_rate_tcr_<taxClassId>` | the percentage rate; `null` when the zone has none of its own - 0 is a rate |
 | `tax_code_tcr_<taxClassId>` | the reporting code |
+| `tax_name_tcr_…`, `tax2_name_tcr_…`, `tax2_rate_tcr_…`, `tax2_compound_tcr_…` | the tax's name; a second tax's name, rate and whether it is charged on the first |
 
 So the number of values is not fixed by the definition — it follows the tax classes that exist.
 Generated artifacts describe the property, not the per-class values, because the per-class values

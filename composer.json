@@ -1,6 +1,7 @@
 {
     "name": "rovexo/cbx-lib",
     "description": "CBX — web-based product configurator and ecommerce application.",
+    "version": "4.2.0",
     "type": "library",
     "license": "proprietary",
     "authors": [
@@ -21,16 +22,17 @@
         "ext-zip": "*"
     },
     "autoload": {
+        "psr-4": {
+            "Rovexo\\CbxCore\\": "src/"
+        },
         "classmap": [
             "KenedoLoader.php",
             "classes/",
             "configbox.php",
             "controller.php",
-            "controllers/",
             "external/",
             "generated/",
             "helpers/",
-            "models/",
             "observers/",
             "payment_providers/",
             "payments/",

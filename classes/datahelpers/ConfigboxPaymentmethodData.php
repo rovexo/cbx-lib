@@ -14,6 +14,8 @@ class ConfigboxPaymentmethodData {
 	public $price_max = 0.0000;
 	public $connector_name = '';
 	public $taxRate = 20.000;
+	/** @var float|int|string As stored; the loaded method has basePriceNet in its place */
+	public $price = 0;
 	public $basePriceNet = 0;
 	public $basePriceTax = 0;
 	public $basePriceGross = 0;

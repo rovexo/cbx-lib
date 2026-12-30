@@ -7,7 +7,7 @@ Send a sales partner a message from the person you act for - the dealer locator'
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":true}` |

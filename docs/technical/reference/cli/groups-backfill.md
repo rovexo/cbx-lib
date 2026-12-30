@@ -27,8 +27,8 @@ The `configbox:groups:backfill` command puts the site's accounts into the websit
 
 ```
 Sales partners    the account works for an approved sales partner
-Direct customers  a member of a customer's company, or an account with a quote, an order or a
-                  saved address in the shop
+Direct customers  a member of a customer's company, or an account with a quote, an order or a saved address
+                  in the shop
 Approvers         an approver or administrator of a customer's company
 ```
 

@@ -145,8 +145,10 @@ Beyond the type, every schema field carries the facts the definitions know, nati
 | `x-configbox-property-type` | always | the Kenedo property type (`join`, `translatable`, …) |
 | `x-configbox-logical-type` | always | what the value MEANS — `integer`, `number`, `boolean`, `enum`, `datetime`, `json` or `string` — as opposed to `type`, which stays honest about mysqli handing everything over as a string. The record stubs note it (`logical: boolean`) only where the column type masks it. |
 | `x-configbox-references` | `join`/`calculation` | the target as `{entity, model, property, schema}` — entity/schema are null when the target model does not take part in generation |
-| `x-configbox-langtype` | translatables | the field's slot in `#__configbox_strings` |
-| `x-configbox-platforms` | definition declares `'platforms'` | where the field exists; see below |
+| `x-configbox-langtype` | translatables | the field's slot in `#__cbx_strings` (old name `#__configbox_strings`) |
+| `x-configbox-only-where` | `'platforms'` is a constant of `OnlyWhere` | what the host has to be for the field to apply; see below |
+| `x-configbox-platforms` | `'platforms'` is a list of names (a store's field) | the hosts the field applies on; see below |
+| `x-configbox-default-elsewhere`, `x-configbox-platform-defaults` | `'defaultElsewhere'`, `'platformDefaults'` | what a new record starts with where the field does not apply |
 | `x-configbox-origin` | customization-added fields | see §2 |
 | `x-configbox-datatype` | column-backed fields | the column DDL (`int unsigned NOT NULL`) — structured, because DDL generation will one day read it |
 | `x-configbox-storage` | derived fields only | `"derived"` — the field is on the record but not a column (`column` is the unstated norm) |
@@ -232,17 +234,17 @@ OpenAPI description composes from.
 
 ## 2b. Platform-limited properties — `'platforms'`
 
-A property that exists only on some platforms declares it:
+A property that means something on some hosts only declares where:
 
 ```php
-'platforms' => array('joomla', 'standalone', 'wordpress'),   // i.e. not on magento2
+'platforms' => OnlyWhere::CBX_SHOWS_PRODUCTS,   // not where the host has the product pages
 ```
 
-Absent means every platform. `KenedoModel::getProperties()` enforces the declaration at runtime —
-one filter, replacing per-model `if (KenedoPlatform::getName() …)` branches around definitions —
-while generation reads `getPropertiesForAllPlatforms()` and emits the **union**, so one committed
-artifact set is correct on every platform and `--check` agrees wherever it runs. Form-only
-conditionals (an `invisible` flag, a label swap) stay imperative: they are cosmetics, not shape.
+Absent means everywhere. The core says what the host has to be, never its name: a host that is new to CBX
+needs no change here. A store's own field may list names (`array('joomla', 'wordpress')`).
+
+The property exists on every host all the same. Generation reads `getPropertiesForAllPlatforms()`, so one
+committed artifact set is correct on every platform and `--check` agrees wherever it runs.
 
 ---
 
@@ -274,18 +276,18 @@ Nothing is lost by not naming files after the model: every schema carries the re
     "modelBase": "admintaxclasses",
     "primaryKey": "id",
     "recordClass": "ConfigboxRecordTaxClass",
-    "table": "#__configbox_tax_classes"
+    "table": "#__cbx_tax_classes"
 }
 ```
 
 Treat a name as published: renaming one changes a class name and a schema URL.
 
 **Returning `''` opts a model out.** Exactly one model still does:
-`ConfigboxModelCustomerGroups` (`models/customergroups.php:13-15`), because it assembles group
+`ConfigboxModelCustomerGroups` (`src/Customer/Models/CustomerGroupsModel.php`), because it assembles group
 records with per-group pricing of its own — it overrides `getRecord()`/`getRecords()`, so its
 property definitions do not describe the records it returns. The other two former opt-outs were
 re-examined and opted **in**: `ConfigboxModelConfig` generates as **`settings`**
-(`models/config.php:18-20`) and `ConfigboxModelShopData` as **`store`** (`models/shopdata.php:17-19`)
+(`src/Store/Models/ConfigModel.php`) and `ConfigboxModelShopData` as **`store`** (`src/Store/Models/ShopDataModel.php`)
 — both are singletons whose records *are* the property-driven ones (their overrides only add a
 legacy key or call `parent`), so "doesn't follow the definitions" was never true of them; create and
 delete are withheld via `getApiOperations()` and the secret-bearing settings fields are
@@ -329,7 +331,7 @@ The defaults in force:
 
 **Why 255 and not wider.** utf8mb4 charges 4 bytes per character, so a `varchar(1000)` column costs
 4000 bytes of MySQL's 65535-byte row limit. The wide tables exhaust that long before every column is
-converted — `#__configbox_questions` alone would need about 132000 bytes. 255 fits every table with
+converted — `#__cbx_questions` (old name `#__configbox_questions`) alone would need about 132000 bytes. 255 fits every table with
 room to spare.
 
 **Signedness is not derived from `signed`.** That flag governs form validation; most money columns
@@ -383,12 +385,12 @@ an explicit `dataType` instead.
 
 Records come from mysqli via `loadObject()`, which hands every value over as a string — but they no
 longer stay that way: **`KenedoModel::castRecordValues()` casts numeric columns to real ints and
-floats on read** (`KenedoModel.php:1120`, run inside `getRecord()`/`getRecords()`), so a record's
+floats on read** (`src/Framework/Mvc/Model.php`, run inside `getRecord()`/`getRecords()`), so a record's
 `id` is an `int` and a rate is a `float` by the time any caller sees it. `'1'`/`'0'` **booleans
 deliberately stay strings** — the codebase compares them loosely everywhere, and casting them would
 turn `$record->published == '1'` sites into subtle behavior changes for zero gain. The record
 classes document exactly that reality, with the column type noted alongside — the committed
-`generated/records/read/tax-class.php:24-25`:
+`generated/records/read/tax-class.php`:
 
 ```php
 /**
@@ -406,7 +408,7 @@ Two consequences worth knowing:
   runtime type after casting; the bracketed DDL is the column. `dataType` drives the schema and,
   later, DDL.
 
-**Translatable fields** are stored in the EAV table `#__configbox_strings`, not as columns, and at
+**Translatable fields** are stored in the EAV table `#__cbx_strings`, not as columns, and at
 runtime a record carries the bare key plus one per active language (`title`, `title_en_GB`,
 `title_de_DE`). Since the active-language list is per-install, the committed base artifacts document
 only the bare key — per-language keys depend on the install's active languages, which committed
@@ -487,10 +489,9 @@ annotations for all 45 generated models is still open.
 |---|---|---|
 | Generator | `components/com_configbox/helpers/typegen/ConfigboxTypeGenerator.php` | submodule |
 | CLI core | `components/com_configbox/helpers/cli.php` (`generateTypes`, `checkTypes`, `reportTypeSchemaDrift`) | submodule |
-| Joomla command | `administrator/components/com_configbox/src/Console/GenerateTypesCommand.php` | outer repo |
+| Command | `components/com_configbox/src/Api/Commands/GenerateTypesCommand.php` | submodule |
 
-The generator is platform-agnostic and lives in the shared component, so the WordPress and Magento
-builds can drive it through their own thin wrappers. Only the console command is Joomla-specific.
+The generator and its command are in the shared component and the same on every platform.
 
 ---
 

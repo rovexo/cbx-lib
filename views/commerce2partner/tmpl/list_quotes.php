@@ -53,7 +53,9 @@ defined('CB_VALID_ENTRY') or die();
 					<td data-label="<?php echo hsc(KText::_('COMMERCE2_STORE_QUOTE_VALID_UNTIL'));?>"><?php echo hsc(ConfigboxStorefrontCommerceHelper::getValidUntilText($quote));?></td>
 					<td class="c2p-actions">
 						<a href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
-						<a class="c2p-quote-pdf" href="<?php echo $this->quotePdfUrls[$quote->id];?>" target="_blank" rel="noopener">PDF</a>
+						<?php if ($this->quotePdfUrls[$quote->id] !== '') { ?>
+							<a class="c2p-quote-pdf" href="<?php echo $this->quotePdfUrls[$quote->id];?>" target="_blank" rel="noopener">PDF</a>
+						<?php } ?>
 					</td>
 				</tr>
 			<?php } ?>

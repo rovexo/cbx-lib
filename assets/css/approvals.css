@@ -360,6 +360,12 @@
 	gap: 0 calc(1.5 * var(--cbx-rem, 1rem));
 }
 
+.cb-approvals-view .cb-approval-quote-note {
+	margin: 0;
+	padding: calc(.75 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	border-left: 3px solid var(--cb-border);
+}
+
 .cb-approvals-view .cb-approvals-table {
 	width: 100%;
 	margin: 0;

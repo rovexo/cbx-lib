@@ -7,7 +7,7 @@ Ask every pollable payment provider about the payments still pending here - the 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `orders:write` |
+| Needs | `payments:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":true}` |
 

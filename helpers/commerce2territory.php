@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * for it at the store (the regional sales manager).
  *
  * A TERRITORY is a country, or one level below it: a state / province / region, named by its
- * ISO 3166-2 code (`AT-4`, `US-CA` - the codes `#__configbox_states.iso_code` already holds, and the
+ * ISO 3166-2 code (`AT-4`, `US-CA` - the codes `#__cbx_states.iso_code` already holds, and the
  * ones the map's outlines carry). `region_code` is '' for the whole country.
  *
  * Territories are a store feature that is switched on in the sales partner settings
@@ -30,6 +30,12 @@ class ConfigboxCommerce2Territory {
 	protected static $regions = array();
 
 	/**
+	 * @var int|null A fixed "now" for resolvePeriod() when the caller hands none in: a test's clock (the
+	 * recorder of tests/php/mvc-nets sets it). Null, as it is in every request of a store: the clock.
+	 */
+	protected static $fixedNow;
+
+	/**
 	 * @return bool Whether the store works with sales territories.
 	 */
 	public static function isEnabled() {
@@ -50,7 +56,7 @@ class ConfigboxCommerce2Territory {
 			self::$countries = array();
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `country_2_code`, `country_name` FROM `#__configbox_countries` WHERE `country_2_code` != '' ORDER BY `country_name`");
+			$db->setQuery("SELECT `country_2_code`, `country_name` FROM `#__cbx_countries` WHERE `country_2_code` != '' ORDER BY `country_name`");
 			$rows = (array) $db->loadObjectList();
 
 			// English keeps the store's own names - they are English already, and its list is the one
@@ -113,8 +119,8 @@ class ConfigboxCommerce2Territory {
 			// The store's own list names them as the store does - and adds what only it knows.
 			$db = KenedoPlatform::getDb();
 			$db->setQuery("SELECT s.`iso_code`, s.`name`
-				FROM `#__configbox_states` AS s
-				JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id`
+				FROM `#__cbx_states` AS s
+				JOIN `#__cbx_countries` AS c ON c.`id` = s.`country_id`
 				WHERE c.`country_2_code` = '".$db->getEscaped($countryCode)."' AND s.`iso_code` LIKE '".$db->getEscaped($countryCode)."-%'");
 
 			foreach ((array) $db->loadObjectList() as $row) {
@@ -636,7 +642,10 @@ class ConfigboxCommerce2Territory {
 	 */
 	public static function resolvePeriod($key, $now = null) {
 
-		$now = ($now === null) ? time() : (int) $now;
+		if ($now === null) {
+			$now = (self::$fixedNow === null) ? time() : self::$fixedNow;
+		}
+		$now = (int) $now;
 		$day = 86400;
 
 		if (preg_match('/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/', (string) $key, $range)) {

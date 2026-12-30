@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The Joomla admin menu says "CBX", not "ConfigBox".
  *

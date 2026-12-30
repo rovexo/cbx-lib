@@ -24,13 +24,13 @@ php cli/joomla.php configbox:migrate [--clear-failed-flag] [--status]
 
 ## Details
 
-The `configbox:migrate` command applies every CBX update script that has not run yet, for both the core track and the customization track, and records the installed version in #__configbox_system_vars. It is safe to run repeatedly — already-applied scripts are skipped.
+The `configbox:migrate` command applies every CBX update script that has not run yet, for both the core track and the customization track, and records the installed version in #__cbx_system_vars. It is safe to run repeatedly — already-applied scripts are skipped.
 
 ```
 php cli/joomla.php configbox:migrate
 ```
 
-CBX tracks its own schema version in #__configbox_system_vars, so Joomla's own extension version says nothing about whether CBX migrations are outstanding. Use `--status` to see what is pending without applying anything:
+CBX tracks its own schema version in #__cbx_system_vars, so the version the website system shows for its extension says nothing about whether CBX migrations are outstanding. Use `--status` to see what is pending without applying anything:
 
 ```
 php cli/joomla.php configbox:migrate --status
@@ -42,7 +42,7 @@ If a previous update failed, CBX freezes further updates behind a `failed_update
 php cli/joomla.php configbox:migrate --clear-failed-flag
 ```
 
-Or lift the freeze as its own, explained step with `configbox:migrate:unblock` (shows which script failed and why, prompts before clearing; `--dry-run` to only look).
+Or lift the freeze as its own, explained step with `php cli/joomla.php configbox:migrate:unblock` (shows which script failed and why, prompts before clearing; `--dry-run` to only look).
 
 When a script fails, this command prints the failing script, the exception chain and the tail of the migration log (`logs/configbox/configbox_upgrade_errors.log`). Add `-v` for the full stack trace.
 

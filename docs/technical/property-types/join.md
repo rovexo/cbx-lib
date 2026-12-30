@@ -87,7 +87,7 @@ and the browser choked on the options. `pickerSearch` declares the alternative:
 - `limit` — matches per answer (default 50); `minChars` — typed before the first search (default 0,
   so the list opens with the first matches for an empty term and never looks broken).
 
-The search runs through `controllers/adminpicker.php` (`task=search&model=…&property=…&term=…`),
+The search runs through `src/Store/Controllers/Admin/PickerController.php` (`task=search&model=…&property=…&term=…`),
 admin-gated, and refuses any property that did not declare `pickerSearch` — it is not a way to read a
 table. The referenced model answers with **`searchForPicker($term, $limit, $fields)`** when it has one
 (a prepared `LIKE` query with a `LIMIT`, the way a large table wants to be asked —

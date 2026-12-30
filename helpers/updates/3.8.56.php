@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Invitations: the store invites a person to an account - an employee of a sales partner, somebody
  * of a direct customer company, or a single direct customer without a company.

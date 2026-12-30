@@ -5,7 +5,7 @@ defined('CB_VALID_ENTRY') or die();
  * Customer API keys: keys customers and the people of sales partners issue themselves, in the
  * customer or partner area, for their own scripts and systems.
  *
- * WHAT A KEY IS. A row in #__configbox_api_tokens like every other key - hashed, verified and revoked
+ * WHAT A KEY IS. A row in #__cbx_api_tokens like every other key - hashed, verified and revoked
  * by ConfigboxApiTokenHelper - with `kind` = 'customer' (migration 3.8.160). It is bound to ONE person
  * (cb_user_id) and acts as that person:
  *
@@ -29,7 +29,7 @@ defined('CB_VALID_ENTRY') or die();
  * "Order - within the limits"), two for sales partners, and `custom` for picking the party-side
  * scopes one by one. The preset's key is stored in `level`; the scopes are stored explicitly like on
  * every token, so a preset can change later without touching a key. Until ConfigboxAgentPermission
- * narrows the MCP tools by level, `configure` and `quotes` carry the same scopes (storefront:write).
+ * narrows the MCP tools by level, `configure` and `quotes` carry the same scopes (shop:manage).
  *
  * SAFETY ON EVERY REQUEST (checkRequest()): the expiry (a key always has one, at most a year), the
  * optional address list, the store's and the account's permission for machine access
@@ -74,33 +74,34 @@ class ConfigboxCustomerApiKeys {
 		$s = function ($area, $level) {
 			return ConfigboxApiTokenHelper::scope($area, $level);
 		};
-		$sf = ConfigboxApiTokenHelper::AREA_STOREFRONT;
+		$sf = ConfigboxApiTokenHelper::AREA_SHOP;
 		$ac = ConfigboxApiTokenHelper::AREA_ACCOUNT;
 		$pa = ConfigboxApiTokenHelper::AREA_PARTNER;
-		$r = ConfigboxApiTokenHelper::LEVEL_READ;
-		$w = ConfigboxApiTokenHelper::LEVEL_WRITE;
+		$company = $s(ConfigboxApiTokenHelper::AREA_COMPANY, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$r = ConfigboxApiTokenHelper::LEVEL_VIEW;
+		$w = ConfigboxApiTokenHelper::LEVEL_MANAGE;
 		$o = ConfigboxApiTokenHelper::LEVEL_ORDER;
 
 		$presets = array(
 			self::LEVEL_READ => array(
 				'label'  => KText::_('API_KEY_LEVEL_READ', 'See products and prices'),
 				'text'   => KText::_('API_KEY_LEVEL_READ_TEXT', 'Reads products with your prices, and your quotes and orders with their status. Changes nothing. For an ERP or a purchasing system that keeps itself up to date.'),
-				'scopes' => array($s($sf, $r), $s($ac, $r)),
+				'scopes' => array($s($sf, $r), $s($ac, $r), $company),
 			),
 			self::LEVEL_CONFIGURE => array(
 				'label'  => KText::_('API_KEY_LEVEL_CONFIGURE', 'Configure products and fill the cart'),
 				'text'   => KText::_('API_KEY_LEVEL_CONFIGURE_TEXT', 'Also configures products and puts them in your cart.'),
-				'scopes' => array($s($sf, $w), $s($ac, $r)),
+				'scopes' => array($s($sf, $w), $s($ac, $r), $company),
 			),
 			self::LEVEL_QUOTES => array(
 				'label'  => KText::_('API_KEY_LEVEL_QUOTES', 'Configure products and request quotes'),
 				'text'   => KText::_('API_KEY_LEVEL_QUOTES_TEXT', 'Also requests quotes in your name. For a buyer\'s tool that prepares quotes.'),
-				'scopes' => array($s($sf, $w), $s($ac, $w)),
+				'scopes' => array($s($sf, $w), $s($ac, $w), $company),
 			),
 			self::LEVEL_ORDERS => array(
 				'label'  => KText::_('API_KEY_LEVEL_ORDERS', 'Order - within the limits'),
 				'text'   => KText::_('API_KEY_LEVEL_ORDERS_TEXT', 'Also accepts quotes and orders in your name, within your order limits. Larger orders wait for approval.'),
-				'scopes' => array($s($sf, $o), $s($ac, $w)),
+				'scopes' => array($s($sf, $o), $s($ac, $w), $company),
 			),
 		);
 
@@ -108,12 +109,12 @@ class ConfigboxCustomerApiKeys {
 			$presets[self::PRESET_PARTNER_READ] = array(
 				'label'  => KText::_('API_KEY_PRESET_PARTNER_READ', 'Read my customers, their quotes and orders'),
 				'text'   => KText::_('API_KEY_PRESET_PARTNER_READ_TEXT', 'Products with your partner prices, your customers, and their quotes and orders. Changes nothing. For a CRM or a report.'),
-				'scopes' => array($s($sf, $r), $s($ac, $r), $s($pa, $r)),
+				'scopes' => array($s($sf, $r), $s($ac, $r), $company, $s($pa, $r)),
 			);
 			$presets[self::PRESET_PARTNER_SYNC] = array(
 				'label'  => KText::_('API_KEY_PRESET_PARTNER_SYNC', 'Keep my customers in sync'),
 				'text'   => KText::_('API_KEY_PRESET_PARTNER_SYNC_TEXT', 'Everything above, and adds and changes your customers - for a CRM or a shop that sends its customers here.'),
-				'scopes' => array($s($sf, $r), $s($ac, $w), $s($pa, $w)),
+				'scopes' => array($s($sf, $r), $s($ac, $w), $company, $s($pa, $w)),
 			);
 		}
 
@@ -258,7 +259,7 @@ class ConfigboxCustomerApiKeys {
 
 		$ids = array_keys(self::getHolders($issuerCbUserId));
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, TRIM(CONCAT(COALESCE(`billing_first_name`, ''), ' ', COALESCE(`billing_last_name`, ''))) AS `name`, `billing_email` FROM `#__configbox_users` WHERE `id` IN (:ids)", array('ids' => $ids));
+		$db->setPreparedQuery("SELECT `id`, TRIM(CONCAT(COALESCE(`billing_first_name`, ''), ' ', COALESCE(`billing_last_name`, ''))) AS `name`, `billing_email` FROM `#__cbx_users` WHERE `id` IN (:ids)", array('ids' => $ids));
 		$names = array();
 
 		foreach ((array) $db->loadObjectList() as $row) {
@@ -360,7 +361,7 @@ class ConfigboxCustomerApiKeys {
 		$minted = ConfigboxApiTokenHelper::mint($name, $scopes, '+'.$days.' days', $holderCbUserId);
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_api_tokens` SET `kind` = :kind, `level` = :level, `allowed_ips` = :ips, `issued_by_user_id` = :issuer WHERE `id` = :id", array(
+		$db->setPreparedQuery("UPDATE `#__cbx_api_tokens` SET `kind` = :kind, `level` = :level, `allowed_ips` = :ips, `issued_by_user_id` = :issuer WHERE `id` = :id", array(
 			'kind'   => self::KIND,
 			'level'  => (string) $preset,
 			'ips'    => implode(',', $ips),
@@ -430,8 +431,8 @@ class ConfigboxCustomerApiKeys {
 				t.`cb_user_id`, t.`issued_by_user_id`, t.`revoked_by`, t.`revoke_reason`,
 				TRIM(CONCAT(COALESCE(u.`billing_first_name`, ''), ' ', COALESCE(u.`billing_last_name`, ''))) AS `holder_name`,
 				u.`billing_email` AS `holder_email`, u.`billing_company_name` AS `holder_company`
-			FROM `#__configbox_api_tokens` AS t
-			LEFT JOIN `#__configbox_users` AS u ON u.`id` = t.`cb_user_id`
+			FROM `#__cbx_api_tokens` AS t
+			LEFT JOIN `#__cbx_users` AS u ON u.`id` = t.`cb_user_id`
 			WHERE ".$where."
 			ORDER BY t.`id` DESC
 			LIMIT ".max(1, (int) $limit),
@@ -500,7 +501,7 @@ class ConfigboxCustomerApiKeys {
 	 */
 	protected static function loadKey($tokenId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `cb_user_id`, `issued_by_user_id` FROM `#__configbox_api_tokens` WHERE `id` = :id AND `kind` = :kind", array('id' => (int) $tokenId, 'kind' => self::KIND));
+		$db->setPreparedQuery("SELECT `id`, `cb_user_id`, `issued_by_user_id` FROM `#__cbx_api_tokens` WHERE `id` = :id AND `kind` = :kind", array('id' => (int) $tokenId, 'kind' => self::KIND));
 		$row = $db->loadObject();
 		return $row ? $row : null;
 	}
@@ -528,7 +529,7 @@ class ConfigboxCustomerApiKeys {
 		$holder = ConfigboxApiTokenHelper::getBoundUserId($row);
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `is_temporary` FROM `#__configbox_users` WHERE `id` = :id", array('id' => $holder));
+		$db->setPreparedQuery("SELECT `is_temporary` FROM `#__cbx_users` WHERE `id` = :id", array('id' => $holder));
 		$isTemporary = $db->loadResult();
 
 		if ($holder <= 0 || $isTemporary === null || (int) $isTemporary !== 0) {

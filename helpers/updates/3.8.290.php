@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -25,9 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  *      others are dropped, logged and listed once in Settings (same as 3.8.285 for approvals). The
  *      software vendor's contact is not converted - that audience is the Insights Hub relay.
  *   5. The permission "See all recommendations" (configbox.recommendations) is DECIDED - granted to
- *      nobody - so a new action does not let every back-office user in (an undecided action passes
- *      everybody who can manage ConfigBox). Before, only Super Users saw the list; that stays so
- *      until the site's administrator grants it.
+ *      nobody: only Super Users see the list until the site's administrator grants it.
  *
  * Idempotent: every statement is guarded or only matches rows of before.
  *

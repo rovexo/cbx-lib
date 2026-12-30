@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 class KenedoDatabase {
 
 	protected $db;
@@ -26,7 +29,18 @@ class KenedoDatabase {
 
 	protected $queryList = array();
 
+	/**
+	 * @var mysqli|\Rovexo\CbxCore\Framework\Database\Shared\PdoLink|false|NULL The connection. A PdoLink where the host has
+	 * handed over a PDO connection of its own: it has the methods and properties of mysqli that are used here. Ask
+	 * getLink() for it.
+	 */
 	protected $link;
+
+	/**
+	 * @var string The SQL mode connect() set for this connection ('' before a connection is made)
+	 * @see KenedoDatabase::getSessionSqlMode()
+	 */
+	protected $sessionSqlMode = '';
 	protected $start = 0;
 	protected $limit = NULL;
 
@@ -51,6 +65,54 @@ class KenedoDatabase {
 	 */
 	protected $lastStmtInsertId;
 
+	/**
+	 * @var array<string, mysqli_stmt|\Rovexo\CbxCore\Framework\Database\Shared\PdoPrepared> The prepared statements of this connection that are kept to be run again, by their SQL and the
+	 * kinds of their values - the one used last at the end. See executePrepared().
+	 */
+	protected $preparedStatements = array();
+
+	/**
+	 * @var int How many prepared statements are kept at most; the one used longest ago is closed for a new one
+	 */
+	protected $preparedStatementsLimit = 64;
+
+	/**
+	 * @var \Rovexo\CbxCore\Framework\Data\TableUse|NULL Told every statement that runs, see query()
+	 */
+	protected static $tableUse;
+
+	/**
+	 * @var \Rovexo\CbxCore\Framework\Database\TableNames|NULL Puts the table names of every statement into the
+	 * generation of names the database has (configbox_... or cbx_...), see nameTablesAsTheDatabaseDoes()
+	 */
+	protected static $tableNames;
+
+	/**
+	 * @var \Rovexo\CbxCore\Framework\Database\QueryReports|NULL See tellHost()
+	 */
+	protected static $hostQueries;
+
+	/**
+	 * @var float|NULL When the statement under way was sent
+	 */
+	protected $sentAt;
+
+	/**
+	 * @var string The last prepared statement as it was sent, with ? for each value
+	 */
+	protected $sentQuery = '';
+
+	/**
+	 * @var array The values of $sentQuery, in its order
+	 */
+	protected $sentValues = array();
+
+	/**
+	 * @var bool FALSE while a statement is to reach the server with the table names it was written with
+	 * @see withTableNamesAsWritten()
+	 */
+	protected $translateTableNames = true;
+
 	protected $hostname;
 	protected $username;
 	protected $password;
@@ -67,9 +129,80 @@ class KenedoDatabase {
 	}
 
 	function __destruct() {
+		$this->forgetPreparedStatements();
 		if (is_a($this->link , 'mysqli') || is_resource($this->link)) {
 			mysqli_close($this->link);
 		}
+	}
+
+	/**
+	 * Closes the prepared statements kept for this connection. Call it before the connection is closed or
+	 * replaced (a platform's changeConnection()): a statement belongs to the connection it was prepared on.
+	 */
+	public function forgetPreparedStatements() {
+
+		foreach ($this->preparedStatements as $stmt) {
+			try {
+				$stmt->close();
+			}
+			catch (Throwable $e) {
+				// The connection is gone already - so is the statement
+			}
+		}
+
+		$this->preparedStatements = array();
+
+	}
+
+	/**
+	 * The SQL mode of ConfigBox's own connection for a database server: the default modes of MySQL 8.0, written
+	 * out so that the component behaves the same on every host.
+	 *
+	 * On MariaDB without ONLY_FULL_GROUP_BY. MySQL (since 5.7.5) accepts a column that is not grouped when it
+	 * depends on the grouped ones (`SELECT p.id, p.published ... GROUP BY p.id`, id being the key); MariaDB's
+	 * mode of the same name knows no such dependence and refuses that statement with error 1055. With the mode
+	 * on, statements of the component and of stores that are right on MySQL fail on MariaDB only.
+	 *
+	 * @param string $serverInfo What the server says about itself (mysqli's server_info, or VERSION())
+	 * @return string The modes, separated by commas
+	 */
+	public function getSqlModeFor($serverInfo) {
+
+		$modes = array('ONLY_FULL_GROUP_BY', 'STRICT_TRANS_TABLES', 'NO_ZERO_IN_DATE', 'NO_ZERO_DATE', 'ERROR_FOR_DIVISION_BY_ZERO', 'NO_ENGINE_SUBSTITUTION');
+
+		if (stripos((string) $serverInfo, 'mariadb') !== false) {
+			$modes = array_values(array_diff($modes, array('ONLY_FULL_GROUP_BY')));
+		}
+
+		return implode(',', $modes);
+
+	}
+
+	/**
+	 * The SQL mode this connection runs in outside update scripts, as connect() set it. The update scripts run
+	 * with an empty mode and put this one back (Rovexo\CbxCore\Framework\Updates\Updates).
+	 *
+	 * @return string The modes, separated by commas
+	 */
+	public function getSessionSqlMode() {
+
+		// '' only where a subclass made its link without setting the mode: then the modes for an unknown server
+		return ($this->sessionSqlMode !== '') ? $this->sessionSqlMode : $this->getSqlModeFor('');
+
+	}
+
+	/**
+	 * @return mysqli|\Rovexo\CbxCore\Framework\Database\Shared\PdoLink The connection
+	 * @throws Exception when there is none
+	 */
+	protected function getLink() {
+
+		if (!$this->link) {
+			throw new Exception('There is no connection to the database.');
+		}
+
+		return $this->link;
+
 	}
 
 	protected function createDatabaseLink() {
@@ -84,7 +217,12 @@ class KenedoDatabase {
 		$this->database = $connectionData->database;
 		$this->prefix 	= $connectionData->prefix;
 
-		$this->link = mysqli_connect( $this->hostname, $this->username, $this->password, $this->database, $this->port, $this->socket );
+		$tls = $connectionData->tls ?? NULL;
+
+		// Hosts from before the contracts give a plain object, without the encryption
+		$this->link = ($connectionData instanceof \Rovexo\CbxCore\Framework\Platform\DatabaseCredentials && $tls !== NULL)
+			? \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\EncryptedLink::class)->open($connectionData, $tls)
+			: mysqli_connect( $this->hostname, $this->username, $this->password, $this->database, $this->port, $this->socket );
 
 		if ($this->link == false) {
 			$internalLogMessage = 'Could not establish a connection to the database. Connection error message is "'.mysqli_connect_error().'".';
@@ -118,7 +256,10 @@ class KenedoDatabase {
 		// every NOW() write and every "DATE_SUB(NOW(), ...)" window an hour off against the UTC columns. An
 		// offset, not 'UTC': named zones need MySQL's zone tables, which many servers never load. This is
 		// ConfigBox's own connection, so the host's queries keep their zone.
-		$this->link->query("SET SESSION $isolationVar = 'REPEATABLE-READ', sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION', group_concat_max_len = 20000, time_zone = '+00:00'");
+		//
+		// The modes are those of getSqlModeFor(): on MariaDB without ONLY_FULL_GROUP_BY, see there.
+		$this->sessionSqlMode = $this->getSqlModeFor($this->link->server_info);
+		$this->link->query("SET SESSION $isolationVar = 'REPEATABLE-READ', sql_mode = '".$this->sessionSqlMode."', group_concat_max_len = 20000, time_zone = '+00:00'");
 
 		// utf8mb4, not mysql's "utf8" - which is utf8mb3 and cannot carry ANY four-byte character:
 		// emoji, and plenty of CJK and historic scripts. The tables have been utf8mb4 for years, so
@@ -189,7 +330,7 @@ class KenedoDatabase {
 	}
 
 	public function getEscaped($text) {
-		return mysqli_real_escape_string($this->link, (string)$text);
+		return $this->getLink()->real_escape_string((string)$text);
 	}
 
 	public function getQuoted($text) {
@@ -197,11 +338,11 @@ class KenedoDatabase {
 	}
 
 	public function getErrorNum() {
-		return mysqli_errno($this->link);
+		return $this->getLink()->errno;
 	}
 
 	public function getErrorMsg() {
-		return mysqli_error($this->link);
+		return $this->getLink()->error;
 	}
 
 	public function splitSql($string) {
@@ -239,14 +380,14 @@ class KenedoDatabase {
 	 * Named placeholders (recommended):
 	 *
 	 *     $db->setPreparedQuery("
-	 *         SELECT * FROM #__configbox_questions
+	 *         SELECT * FROM #__cbx_questions
 	 *         WHERE product_id = :productId AND published = :published
 	 *     ", array('productId' => $productId, 'published' => 1));
 	 *     $questions = $db->loadObjectList();
 	 *
 	 * Positional placeholders (a single scalar is treated as a one-element list):
 	 *
-	 *     $db->setPreparedQuery("UPDATE #__configbox_products SET title = ? WHERE id = ?", array($title, $id));
+	 *     $db->setPreparedQuery("UPDATE #__cbx_products SET title = ? WHERE id = ?", array($title, $id));
 	 *     $db->query();
 	 *
 	 * IN lists - an array value expands to one placeholder per element:
@@ -268,6 +409,7 @@ class KenedoDatabase {
 	 * @param array|string|int|float|bool|NULL $params The values to bind
 	 * @param int $start LIMIT offset (both 0 = no limit clause)
 	 * @param int $limit LIMIT row count
+	 * @return void
 	 * @see KenedoDatabase::setQuery for the classic string-built path
 	 */
 	public function setPreparedQuery($query, $params, $start = 0, $limit = 0) {
@@ -299,7 +441,7 @@ class KenedoDatabase {
 	 * $params argument), the query runs as a mysqli prepared statement; without them this is the
 	 * classic string query, unchanged.
 	 *
-	 * @return bool|mysqli_result
+	 * @return bool|mysqli_result|\Rovexo\CbxCore\Framework\Database\Shared\PdoResult
 	 * @throws Exception if the query went bad (or no query was set)
 	 * @see KenedoDatabase::setQuery, KenedoDatabase::setPreparedQuery
 	 */
@@ -312,13 +454,21 @@ class KenedoDatabase {
 
 		$this->refuseAfterLostTransaction();
 
+		// Which tables the request reads and changes: the cache keeps an entry with the tables it was built from, and
+		// after a save leaves behind only the entries made from the tables that changed (Framework\Data\TableUse)
+		if (self::$tableUse === NULL) {
+			self::$tableUse = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Data\TableUse::class);
+		}
+		self::$tableUse->observe($this->nameTablesForTheCache($this->query), (string) $this->prefix);
+
 		// Replace the table prefix
-		$query = str_replace('#__', $this->prefix, $this->query);
+		$query = str_replace('#__', $this->prefix, $this->nameTablesAsTheDatabaseDoes($this->query));
 
 		// Increment the query count
 		$this->queryCount++;
 
 		$startTime = microtime(true);
+		$this->sentAt = $startTime;
 
 		if ($this->queryParams !== NULL) {
 			// Prepared path. Failures throw in there, so $this->result is never false afterwards.
@@ -333,27 +483,315 @@ class KenedoDatabase {
 
 			// Do the query. Where the driver throws by itself (PHP's default since 8.1) a refused statement
 			// is logged and counted here as the others are, and the driver's exception goes to the caller as it is.
-			try {
-				$this->result = mysqli_query($this->link, $query, MYSQLI_STORE_RESULT);
-			}
-			catch (mysqli_sql_exception $e) {
-				$this->recordQueryFailure($query, $e->getCode(), $e->getMessage());
-				$this->noteLostTransaction($e->getCode());
-				throw $e;
+			// At most twice: see getQueryAfterRename()
+			for ($attempt = 1; ; $attempt++) {
+
+				$refusal = NULL;
+
+				try {
+					$this->result = $this->getLink()->query($query);
+				}
+				catch (mysqli_sql_exception $e) {
+					$refusal = $e;
+				}
+
+				if ($refusal === NULL && $this->result !== false) {
+					break;
+				}
+
+				// Kept now: the look at the names is a statement on the same connection
+				$errorNum = $refusal ? $refusal->getCode() : $this->getErrorNum();
+				$errorMsg = $refusal ? $refusal->getMessage() : $this->getErrorMsg();
+
+				$queryAfterRename = ($attempt == 1) ? $this->getQueryAfterRename($errorNum) : NULL;
+
+				if ($queryAfterRename !== NULL) {
+					$query = $queryAfterRename;
+					continue;
+				}
+
+				if ($refusal) {
+					$this->recordQueryFailure($query, $errorNum, $errorMsg);
+					$this->noteLostTransaction($errorNum);
+					throw $refusal;
+				}
+
+				// Logged with the caller; always throws
+				$this->handleQueryFailure($query, $errorNum, $errorMsg);
+
 			}
 		}
+
+		$this->tellHost(($this->queryParams !== NULL) ? $this->sentQuery : $query, ($this->queryParams !== NULL) ? $this->sentValues : array());
 
 		// If it's a query that returns no result set, then log it right here
 		if ($this->result === true) {
 			$this->addQueryListItem($startTime);
 		}
 
-		// Log failed queries including the caller
-		if ($this->result === false) {
-			$this->handleQueryFailure($query, $this->getErrorNum(), $this->getErrorMsg());
+		return $this->result;
+	}
+
+	/**
+	 * A host that wants to hear of the statements (Framework\Platform\HostQueries) is told of one that was sent.
+	 *
+	 * @param string $query The SQL as sent to the server
+	 * @param array $values One for each ? in it
+	 * @param int|string|NULL $errorNum The server's error number, NULL when the statement ran
+	 * @param string $errorMsg
+	 * @return void
+	 */
+	protected function tellHost($query, array $values = array(), $errorNum = NULL, $errorMsg = '') {
+
+		if (self::$hostQueries === NULL) {
+			self::$hostQueries = Cbx::get(\Rovexo\CbxCore\Framework\Database\QueryReports::class);
 		}
 
-		return $this->result;
+		if (self::$hostQueries->areWanted()) {
+
+			$now = microtime(true);
+			$startedAt = $this->sentAt ?? $now;
+
+			self::$hostQueries->tell(new \Rovexo\CbxCore\Framework\Platform\SentQuery(
+				(string) $query,
+				array_map(function($value) { return is_scalar($value) ? $value : NULL; }, array_values($values)),
+				$startedAt,
+				($now - $startedAt) * 1000,
+				$this->isOnHostConnection(),
+				($errorNum === NULL) ? NULL : (int) $errorNum,
+				(string) $errorMsg
+			));
+
+		}
+
+		$this->sentAt = NULL;
+
+	}
+
+	/**
+	 * @return bool Whether the statements go over the connection of the application (Framework\Platform\SharedConnection)
+	 */
+	protected function isOnHostConnection() {
+		return false;
+	}
+
+	/**
+	 * The query that is set, for a second try after the server said that a table is not there (1146): with the names
+	 * the database has now, when the tables were renamed after this process had asked for their names.
+	 *
+	 * The update that renames the tables runs in one process. Another one - a page somebody has open, a scheduled job -
+	 * may have asked just before and would go on with the old names to its end. A statement refused with 1146 has
+	 * changed nothing, so it can be sent again. Nor can a transaction be cut in two by it: the rename is one statement
+	 * for all tables and waits for every transaction that has used one of them.
+	 *
+	 * @param int|string $errorNum The server's error number
+	 * @return string|NULL The query with the prefix in place; NULL when the names are the same as before, so that the
+	 *                     failure is a real one
+	 * @see \Rovexo\CbxCore\Framework\Database\TableNames::hasChanged()
+	 */
+	protected function getQueryAfterRename($errorNum) {
+
+		if ((int) $errorNum !== 1146 || !$this->translateTableNames || !$this->query) {
+			return NULL;
+		}
+
+		if (!$this->getTableNames()->hasChanged()) {
+			return NULL;
+		}
+
+		// They name tables that are gone
+		$this->forgetPreparedStatements();
+
+		return str_replace('#__', $this->prefix, $this->nameTablesAsTheDatabaseDoes($this->query));
+
+	}
+
+	/**
+	 * The tables that are renamed from configbox_... and cbcheckout_... to cbx_... (the list:
+	 * compat/table-names.php) are named in a statement as the database has them: on a database with the new
+	 * names `#__configbox_products` is sent as `#__cbx_products`, on one with the old names `#__cbx_products` as
+	 * `#__configbox_products`. A statement that names no such table comes back as it is.
+	 *
+	 * @param string $query A statement with #__ or the prefix itself before table names
+	 * @return string
+	 * @see \Rovexo\CbxCore\Framework\Database\TableNames::inStatement()
+	 */
+	protected function nameTablesAsTheDatabaseDoes($query) {
+
+		if (!$this->translateTableNames) {
+			return $query;
+		}
+
+		$tableNames = $this->getTableNames();
+		$inUse = $tableNames->inStatement($query, (string) $this->prefix);
+
+		// A statement that comes back changed on a database with the new names had an old name: a store's own SQL
+		// from before the rename. It goes on working; the place gets a line in configbox_deprecated.log, once a day.
+		// Not while update scripts run: they were written with the old names and keep them. Nothing is written
+		// here, in the middle of a statement. @see \Rovexo\CbxCore\Framework\Compat\OldStyleUse
+		if ($inUse !== $query && $tableNames->isRenamed()) {
+			try {
+				if (Cbx::get(\Rovexo\CbxCore\Framework\Updates\UpdateProgress::class)->getScript() === null) {
+					Cbx::get(\Rovexo\CbxCore\Framework\Compat\OldStyleUse::class)->noteStatement((string) $query, (string) $this->prefix, $tableNames);
+				}
+			}
+			catch (\Throwable $notInTheWay) {
+				// A service cannot be made (a store's class in its place that fails): the statement is sent all the same
+			}
+		}
+
+		return $inUse;
+
+	}
+
+	/**
+	 * The statement as the cache reads its tables from it: with the old names, whatever the statement says and
+	 * whatever the database has, so that a table has one name there.
+	 *
+	 * @param string $query
+	 * @return string
+	 * @see \Rovexo\CbxCore\Framework\Database\TableNames::inOldNames()
+	 */
+	protected function nameTablesForTheCache($query) {
+
+		if (!$this->translateTableNames) {
+			return $query;
+		}
+
+		return $this->getTableNames()->inOldNames($query, (string) $this->prefix);
+
+	}
+
+	/**
+	 * @return \Rovexo\CbxCore\Framework\Database\TableNames
+	 */
+	protected function getTableNames() {
+
+		if (self::$tableNames === NULL) {
+			self::$tableNames = Cbx::get(\Rovexo\CbxCore\Framework\Database\TableNames::class);
+		}
+
+		return self::$tableNames;
+
+	}
+
+	/**
+	 * Runs a piece of work whose statements reach the server with the table names they were written with: no
+	 * name is translated between configbox_... and cbx_... meanwhile. For the one piece of code that has to
+	 * tell the two generations apart - the update script that renames the tables (RENAME TABLE old TO new
+	 * would otherwise name the same table twice) - and for a look at what is really there.
+	 *
+	 * @param callable $work Called without arguments
+	 * @return mixed What the work returned
+	 */
+	public function withTableNamesAsWritten($work) {
+
+		$before = $this->translateTableNames;
+		$this->translateTableNames = false;
+
+		try {
+			return call_user_func($work);
+		}
+		finally {
+			$this->translateTableNames = $before;
+		}
+
+	}
+
+	/**
+	 * Whether the database has a table under exactly this name: no name is translated. The connection is asked
+	 * directly - the statement is not counted, not logged, and the query that is set stays the one that is
+	 * set. TableNames asks this once per request, from inside query(), to learn which generation of names the
+	 * database has.
+	 *
+	 * @param string $tableName With #__ for the prefix
+	 * @return bool FALSE also when the database cannot be asked
+	 */
+	public function hasTableAsWritten($tableName) {
+
+		return count($this->getTablesAsWritten(array($tableName))) > 0;
+
+	}
+
+	/**
+	 * Whether a table can be read under exactly this name, asked by reading nothing from it. The quick question
+	 * for a table that is nearly always there: on MySQL 8 the first look of a connection into information_schema
+	 * takes two milliseconds. FALSE also when the database cannot be asked. Not counted and not logged, like
+	 * hasTableAsWritten().
+	 *
+	 * @param string $tableName With #__ for the prefix
+	 * @return bool
+	 */
+	public function canReadTableAsWritten($tableName) {
+
+		$name = str_replace(array('#__', '`'), array((string) $this->prefix, '``'), (string) $tableName);
+
+		try {
+			return is_object($this->getLink()->query('SELECT 1 FROM `'.$name.'` LIMIT 0'));
+		}
+		catch (Throwable $e) {
+			return false;
+		}
+
+	}
+
+	/**
+	 * Which of some tables the database has, each under exactly the name given: no name is translated. One
+	 * statement for all of them, sent to the connection directly like hasTableAsWritten(). TableNames asks for
+	 * the table of the system variables under both of its names this way: which generation the database has
+	 * and whether that table is there at all are one look, once per request.
+	 *
+	 * @param string[] $tableNames With #__ for the prefix
+	 * @return string[] The names of them that are there, as they were given; empty also when the database cannot be asked
+	 */
+	public function getTablesAsWritten($tableNames) {
+
+		if (!$tableNames) {
+			return array();
+		}
+
+		try {
+			$link = $this->getLink();
+		}
+		catch (Throwable $e) {
+			return array();
+		}
+
+		$asked = array();
+		$quoted = array();
+
+		foreach ($tableNames as $tableName) {
+			// The name goes to the server as it was written; what comes back is matched whatever its case
+			$name = str_replace('#__', (string) $this->prefix, (string) $tableName);
+			$asked[strtolower($name)] = (string) $tableName;
+			$quoted[] = "'".$link->real_escape_string($name)."'";
+		}
+
+		// Half the time of SHOW TABLES LIKE on MySQL 8.4 (0.2 against 0.5 milliseconds on the dev site)
+		try {
+			$result = $link->query("SELECT `TABLE_NAME` FROM `INFORMATION_SCHEMA`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` IN (".implode(', ', $quoted).")");
+		}
+		catch (Throwable $e) {
+			return array();
+		}
+
+		if (!is_object($result)) {
+			return array();
+		}
+
+		$found = array();
+
+		while ($row = $result->fetch_row()) {
+			$name = strtolower((string) $row[0]);
+			if (isset($asked[$name])) {
+				$found[] = $asked[$name];
+			}
+		}
+
+		$result->free();
+
+		return $found;
+
 	}
 
 	/**
@@ -425,7 +863,7 @@ class KenedoDatabase {
 		// Figure out which call started the query. Go into the stack and find the first entry that is outside this class
 		$i = -1;
 		foreach ($stack as $line) {
-			if (empty($line['class']) || $line['class'] != __CLASS__ ) {
+			if (empty($line['class']) || !is_a($line['class'], __CLASS__, true)) {
 				break;
 			}
 			$i++;
@@ -468,6 +906,8 @@ class KenedoDatabase {
 
 		KLog::log($logEntry, 'db_error');
 
+		$this->tellHost($query, ($params !== NULL) ? $this->sentValues : array(), $errorNum, $errorMsg);
+
 		return $logEntry;
 
 	}
@@ -476,84 +916,175 @@ class KenedoDatabase {
 	 * Runs the current query as a mysqli prepared statement. Internal - set your query up with
 	 * setPreparedQuery() (or setQuery() with $params) and call query() or any load*() method.
 	 *
+	 * A STATEMENT IS PREPARED ONCE PER CONNECTION AND KEPT. Preparing is a round trip to the server of its own,
+	 * which made a prepared read cost twice a classic one (139 against 72 millionths of a second on the dev
+	 * site). The same SQL run again - the next record by its id - only sends its values. The newest
+	 * $preparedStatementsLimit statements are kept; a result stays readable after its statement ran again,
+	 * since mysqlnd hands each result over whole.
+	 *
 	 * @param string $query SQL with placeholders, prefix already replaced
 	 * @param array $params The values to bind
-	 * @return bool|mysqli_result true for statements without a result set, mirroring mysqli_query()
+	 * @return bool|mysqli_result|\Rovexo\CbxCore\Framework\Database\Shared\PdoResult true for statements without a result set, mirroring mysqli_query()
 	 * @throws Exception on prepare/execute failure (logged like any failed query) or bad parameters
 	 */
 	protected function executePrepared($query, $params) {
 
-		if (!function_exists('mysqli_stmt_get_result')) {
+		$link = $this->getLink();
+
+		if ($link instanceof mysqli && !function_exists('mysqli_stmt_get_result')) {
 			throw new Exception('Prepared queries need the mysqlnd driver (mysqli_stmt_get_result() is missing in this PHP build). Use the classic setQuery() path on this host.');
 		}
 
 		list($sql, $values) = $this->compilePreparedQuery($query, $params);
 
-		$stmt = NULL;
-		$result = false;
-
-		// The global mysqli report mode differs by host platform (Joomla and WordPress switch it
-		// off, Magento and standalone keep PHP's strict default, which THROWS instead of returning
-		// false). Handle both, so a failed prepared query always takes the same logged path as a
-		// failed classic query.
-		try {
-
-			$stmt = mysqli_prepare($this->link, $sql);
-
-			if ($stmt === false) {
-				$this->handleQueryFailure($sql, mysqli_errno($this->link), mysqli_error($this->link), $params);
+		$types = '';
+		foreach ($values as $value) {
+			if (is_int($value)) {
+				$types .= 'i';
 			}
+			elseif (is_float($value)) {
+				$types .= 'd';
+			}
+			else {
+				$types .= 's';
+			}
+		}
 
-			if (count($values)) {
+		// A statement is kept for its text AND the kinds of its values. MySQL 8 settles on the kind a placeholder
+		// got: after `name = ?` once ran with a whole number, the same statement compares a text as a number
+		// ('Wien' is 0, and so is every name that is no number: all rows match).
+		$keptAs = $sql . "\0" . $types;
 
-				$types = '';
-				foreach ($values as $value) {
-					if (is_int($value)) {
-						$types .= 'i';
+		$askedForNames = false;
+
+		// A kept statement the server no longer takes is prepared again, once; and once a statement is sent with the
+		// names the tables were given meanwhile
+		for ($attempt = 1; ; $attempt++) {
+
+			$stmt = NULL;
+			$result = false;
+			$wasKept = false;
+			$errorNum = 0;
+			$errorMsg = '';
+
+			// The global mysqli report mode differs by host platform (Joomla and WordPress switch it
+			// off, Magento and standalone keep PHP's strict default, which THROWS instead of returning
+			// false). Handle both, so a failed prepared query always takes the same logged path as a
+			// failed classic query.
+			try {
+
+				if (isset($this->preparedStatements[$keptAs])) {
+					// Taken out while it runs; it goes back in at the end, as the one used last
+					$stmt = $this->preparedStatements[$keptAs];
+					unset($this->preparedStatements[$keptAs]);
+					$wasKept = true;
+				}
+				else {
+					$stmt = $link->prepare($sql);
+				}
+
+				if ($stmt === false) {
+					$errorNum = $link->errno;
+					$errorMsg = $link->error;
+				}
+				else {
+
+					if (count($values)) {
+						$stmt->bind_param($types, ...$values);
 					}
-					elseif (is_float($value)) {
-						$types .= 'd';
+
+					if ($stmt->execute() === false) {
+						$errorNum = $stmt->errno;
+						$errorMsg = $stmt->error;
 					}
 					else {
-						$types .= 's';
+
+						$result = $stmt->get_result();
+
+						if ($result === false) {
+
+							if ($stmt->errno) {
+								$errorNum = $stmt->errno;
+								$errorMsg = $stmt->error;
+							}
+
+							// A statement without a result set (INSERT, UPDATE, DELETE, DDL) - mirror mysqli_query()
+							$result = true;
+						}
 					}
 				}
 
-				$stmt->bind_param($types, ...$values);
+			}
+			catch (mysqli_sql_exception $e) {
+				$errorNum = $e->getCode() ? $e->getCode() : -1;
+				$errorMsg = $e->getMessage();
+			}
+			catch (Throwable $e) {
+				// Values that do not fit the placeholders, and the like: the statement is not kept
+				$this->closePreparedStatement($stmt);
+				throw $e;
 			}
 
-			if ($stmt->execute() === false) {
-				$this->handleQueryFailure($sql, $stmt->errno, $stmt->error, $params);
+			if ($errorNum == 0 && $errorMsg === '') {
+				break;
 			}
 
-			$result = $stmt->get_result();
+			// A statement that failed is not kept: the next call prepares a fresh one
+			$this->closePreparedStatement($stmt);
 
-			if ($result === false) {
+			// 1615: the statement has to be prepared again (a table it uses was changed); 1243: the server does
+			// not know the statement any more. Both only say that the kept one is no good.
+			if ($wasKept && $attempt == 1 && in_array($errorNum, array(1615, 1243))) {
+				continue;
+			}
 
-				if ($stmt->errno) {
-					$this->handleQueryFailure($sql, $stmt->errno, $stmt->error, $params);
+			if (!$askedForNames) {
+				$askedForNames = true;
+				$queryAfterRename = $this->getQueryAfterRename($errorNum);
+				if ($queryAfterRename !== NULL) {
+					list($sql, $values) = $this->compilePreparedQuery($queryAfterRename, $params);
+					$keptAs = $sql . "\0" . $types;
+					continue;
 				}
-
-				// A statement without a result set (INSERT, UPDATE, DELETE, DDL) - mirror mysqli_query()
-				$result = true;
 			}
 
-			// Capture the stmt-level counters before the statement closes - the connection-level
-			// ones do not reliably cover prepared statements
-			$this->lastStmtAffectedRows = $stmt->affected_rows;
-			$this->lastStmtInsertId = $stmt->insert_id;
+			$this->sentValues = $values;
+			$this->handleQueryFailure($sql, $errorNum, $errorMsg, $params);
+
+			return false;
 
 		}
-		catch (mysqli_sql_exception $e) {
-			$this->handleQueryFailure($sql, $e->getCode(), $e->getMessage(), $params);
-		}
-		finally {
-			if ($stmt instanceof mysqli_stmt) {
-				$stmt->close();
-			}
+
+		// The stmt-level counters - the connection-level ones do not reliably cover prepared statements
+		$this->lastStmtAffectedRows = $stmt->affected_rows;
+		$this->lastStmtInsertId = $stmt->insert_id;
+
+		$this->sentQuery = $sql;
+		$this->sentValues = $values;
+
+		$this->preparedStatements[$keptAs] = $stmt;
+
+		if (count($this->preparedStatements) > $this->preparedStatementsLimit) {
+			$this->closePreparedStatement(array_shift($this->preparedStatements));
 		}
 
 		return $result;
+
+	}
+
+	/**
+	 * @param mysqli_stmt|\Rovexo\CbxCore\Framework\Database\Shared\PdoPrepared|false|NULL $stmt
+	 */
+	protected function closePreparedStatement($stmt) {
+
+		if (is_object($stmt)) {
+			try {
+				$stmt->close();
+			}
+			catch (Throwable $e) {
+				// Closed or lost already
+			}
+		}
 
 	}
 
@@ -737,18 +1268,24 @@ class KenedoDatabase {
 		if ($this->lastStmtAffectedRows !== NULL) {
 			return $this->lastStmtAffectedRows;
 		}
-		return mysqli_affected_rows($this->link);
+		return $this->getLink()->affected_rows;
 	}
 
 	public function getReturnedRows() {
-		return mysqli_num_rows($this->result);
+
+		if (!is_object($this->result)) {
+			throw new Exception('The last query has no rows to count.');
+		}
+
+		return $this->result->num_rows;
+
 	}
 
 	protected function addQueryListItem($startTime) {
 		// The list is read by exactly one consumer, the configurator page's makeSelection response,
 		// so on the command line nothing ever reads it - while a migration issues tens of thousands of
 		// statements, each of which would take a debug_backtrace() and keep its SQL text in memory here.
-		if (PHP_SAPI === 'cli') {
+		if (Cbx::get(Runtime::class)->isConsole()) {
 			return;
 		}
 		if (defined('CONFIGBOX_ENABLE_PERFORMANCE_TRACKING') && CONFIGBOX_ENABLE_PERFORMANCE_TRACKING) {
@@ -777,10 +1314,10 @@ class KenedoDatabase {
 		$res = $this->query();
 
 		$ret = null;
-		if ($row = mysqli_fetch_row( $res )) {
+		if ($row = $res->fetch_row()) {
 			$ret = $row[0];
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $ret;
@@ -798,9 +1335,9 @@ class KenedoDatabase {
 			return null;
 		}
 
-		$count = mysqli_num_rows($res);
+		$count = $res->num_rows;
 
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $count;
@@ -822,7 +1359,7 @@ class KenedoDatabase {
 		$array = array();
 
 		if (!empty($indexField)) {
-			while ($row = mysqli_fetch_assoc($res)) {
+			while ($row = $res->fetch_assoc()) {
 				if ($valueField !== null) {
 					$array[$row[$indexField]] = $row[$valueField];
 				} else {
@@ -831,7 +1368,7 @@ class KenedoDatabase {
 			}
 		}
 		else {
-			while ($row = mysqli_fetch_row($res)) {
+			while ($row = $res->fetch_row()) {
 				if (!empty($valueField)) {
 					$array[] = $row[$valueField];
 				} else {
@@ -840,7 +1377,7 @@ class KenedoDatabase {
 			}
 		}
 
-		mysqli_free_result($res);
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $array;
@@ -856,10 +1393,10 @@ class KenedoDatabase {
 		$res = $this->query();
 		$ret = null;
 
-		if ($array = mysqli_fetch_assoc( $res )) {
+		if ($array = $res->fetch_assoc()) {
 			$ret = $array;
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $ret;
@@ -876,22 +1413,23 @@ class KenedoDatabase {
 		$res = $this->query();
 		$array = array();
 
-		while ($row = mysqli_fetch_assoc( $res )) {
+		while ($row = $res->fetch_assoc()) {
 			if ($indexField) {
 				$array[$row[$indexField]] = $row;
 			} else {
 				$array[] = $row;
 			}
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $array;
 	}
 
 	/**
-	 * @param class-string $class
-	 * @return object
+	 * @template T of object
+	 * @param class-string<T> $class
+	 * @return T|null
 	 */
 	public function loadObject($class = 'KenedoObject') {
 
@@ -900,10 +1438,10 @@ class KenedoDatabase {
 		$res = $this->query();
 		$ret = null;
 
-		if ($object = mysqli_fetch_object( $res, $class )) {
+		if ($object = $res->fetch_object($class)) {
 			$ret = $object;
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $ret;
@@ -911,8 +1449,9 @@ class KenedoDatabase {
 
 	/**
 	 * @param string $indexField The column for writing the list's array keys. No key field gets you a numeric array.
-	 * @param class-string $class Defaults to KenedoObject
-	 * @return object[]
+	 * @template T of object
+	 * @param class-string<T> $class Defaults to KenedoObject
+	 * @return T[]
 	 */
 	public function loadObjectList($indexField = '', $class = 'KenedoObject') {
 
@@ -921,14 +1460,14 @@ class KenedoDatabase {
 		$res = $this->query();
 		$array = array();
 
-		while ($row = mysqli_fetch_object( $res , $class)) {
+		while ($row = $res->fetch_object($class)) {
 			if ($indexField) {
 				$array[$row->$indexField] = $row;
 			} else {
 				$array[] = $row;
 			}
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $array;
@@ -946,10 +1485,10 @@ class KenedoDatabase {
 		}
 		$ret = null;
 
-		if ($row = mysqli_fetch_row( $res )) {
+		if ($row = $res->fetch_row()) {
 			$ret = $row;
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $ret;
@@ -969,14 +1508,14 @@ class KenedoDatabase {
 
 		$array = array();
 
-		while ($row = mysqli_fetch_row( $res )) {
+		while ($row = $res->fetch_row()) {
 			if ($indexField !== null) {
 				$array[$row[$indexField]] = $row;
 			} else {
 				$array[] = $row;
 			}
 		}
-		mysqli_free_result( $res );
+		$res->free();
 
 		$this->addQueryListItem($start);
 		return $array;
@@ -1168,7 +1707,7 @@ class KenedoDatabase {
 		if ($this->lastStmtInsertId !== NULL) {
 			return $this->lastStmtInsertId;
 		}
-		return mysqli_insert_id( $this->link );
+		return $this->getLink()->insert_id;
 	}
 
 	/**
@@ -1184,13 +1723,23 @@ class KenedoDatabase {
   		AND `TABLE_SCHEMA` = :schemaName";
 		// Bound values skip query()'s #__ replacement (it only sees the SQL string), so resolve
 		// the prefix in the table name here
-		$this->setPreparedQuery($query, array(
-			'tableName'=>str_replace('#__', $this->prefix, $table),
-			'schemaName'=>$this->database,
-		));
-		$info = $this->loadAssocList('COLUMN_NAME');
+		// At most twice: a table that is not there under its name may have been renamed since the names were asked for.
+		// The server gives no error here, see getQueryAfterRename()
+		for ($attempt = 1; ; $attempt++) {
 
-		return $info;
+			$this->setPreparedQuery($query, array(
+				'tableName'=>str_replace('#__', $this->prefix, $this->translateTableNames ? $this->getTableNames()->inUse((string) $table, (string) $this->prefix) : $table),
+				'schemaName'=>$this->database,
+			));
+			$info = $this->loadAssocList('COLUMN_NAME');
+
+			if ($info || $attempt == 2 || !$this->translateTableNames || !$this->getTableNames()->hasChanged()) {
+				return $info;
+			}
+
+			$this->forgetPreparedStatements();
+
+		}
 
 	}
 
@@ -1315,20 +1864,76 @@ class KenedoDatabase {
 	}
 
 	/**
+	 * @return bool Whether the host has a transaction open on this connection. Never on one of CBX's own
+	 */
+	public function isInHostTransaction() {
+		return false;
+	}
+
+	/**
+	 * Sends what begins a level of a transaction.
+	 *
+	 * @param string $savePointId '' for the outermost level, which is the transaction
+	 * @return void
+	 */
+	protected function openLevel($savePointId) {
+		$this->setQuery(($savePointId === '') ? 'START TRANSACTION' : 'SAVEPOINT '.$savePointId);
+		$this->query();
+	}
+
+	/**
+	 * Sends what ends a level of a transaction and keeps its changes.
+	 *
+	 * @param string $savePointId '' for the outermost level
+	 * @return void
+	 */
+	protected function keepLevel($savePointId) {
+		$this->setQuery(($savePointId === '') ? 'COMMIT' : 'RELEASE SAVEPOINT '.$savePointId);
+		$this->query();
+	}
+
+	/**
+	 * Sends what takes back the changes of a level.
+	 *
+	 * @param string $savePointId '' for the outermost level
+	 * @param bool $isLost Whether the server has rolled back the whole transaction already ($transactionLost)
+	 * @return void
+	 */
+	protected function takeBackLevel($savePointId, $isLost) {
+
+		if ($savePointId === '') {
+			$this->setQuery('ROLLBACK');
+			$this->query();
+			return;
+		}
+
+		if ($isLost) {
+			// The savepoint went with the transaction: nothing to send, the level just closes
+			return;
+		}
+
+		try {
+			$this->setQuery('ROLLBACK TO SAVEPOINT ' . $savePointId);
+			$this->query();
+		}
+		catch (Throwable $e) {
+			// 1305: there is no such savepoint. After a deadlock MySQL has rolled back the WHOLE transaction,
+			// so there is nothing left to undo - and throwing here would hide the deadlock from the caller.
+			if ((int) $e->getCode() !== 1305) {
+				throw $e;
+			}
+		}
+
+	}
+
+	/**
 	 * Starts a transaction (or creates a SAVEPOINT if a transaction runs already)
 	 */
 	public function startTransaction() {
 
-		if (count($this->savepointIds) == 0) {
-			$this->setQuery('START TRANSACTION');
-			$this->query();
-			$savePointId = '';
-		}
-		else {
-			$savePointId = $this->getNewSavepointId();
-			$this->setQuery('SAVEPOINT '.$savePointId);
-			$this->query();
-		}
+		$savePointId = (count($this->savepointIds) == 0) ? '' : $this->getNewSavepointId();
+
+		$this->openLevel($savePointId);
 
 		$this->savepointIds[] = $savePointId;
 
@@ -1353,14 +1958,7 @@ class KenedoDatabase {
 		// "no transaction was started" and replace the real reason with that.
 		$isOutermost = (count($this->savepointIds) == 1);
 
-		if ($isOutermost) {
-			$this->setQuery('COMMIT');
-			$this->query();
-		}
-		else {
-			$this->setQuery('RELEASE SAVEPOINT ' . end($this->savepointIds));
-			$this->query();
-		}
+		$this->keepLevel(end($this->savepointIds));
 
 		array_pop($this->savepointIds);
 		array_pop($this->afterCommitMarks);
@@ -1376,6 +1974,24 @@ class KenedoDatabase {
 				$this->runAfterCommitItem($item);
 			}
 
+			$this->tellCacheAgainAfterTransaction();
+
+		}
+
+	}
+
+	/**
+	 * After the outermost commit or rollback: when the cache was told of changes while the transaction was
+	 * open (a record stored inside it), it is told again. Until the commit other requests read the tables
+	 * as they were, and an entry built from that would have passed for current from then on; after a
+	 * rollback, entries this request built meanwhile hold what is gone. Nothing happens otherwise.
+	 *
+	 * @return void
+	 */
+	protected function tellCacheAgainAfterTransaction() {
+
+		if (self::$tableUse !== NULL && self::$tableUse->mustBeToldAgain()) {
+			ConfigboxCacheHelper::purgeCacheAfterChanges();
 		}
 
 	}
@@ -1397,29 +2013,15 @@ class KenedoDatabase {
 		// rather than MySQL's savepoint list: one push per startTransaction(), one pop per commit or
 		// rollback. A level that has rolled back is finished either way, and its caller is about to
 		// roll back its own.
+		$isLost = $this->transactionLost;
+
 		if (count($this->savepointIds) == 1) {
 			// The level that started the transaction ends a lost one too ($transactionLost): from here on
 			// statements are sent again. The ROLLBACK itself undoes nothing then, and harms nothing.
 			$this->transactionLost = false;
-			$this->setQuery('ROLLBACK');
-			$this->query();
 		}
-		elseif ($this->transactionLost) {
-			// The savepoint went with the transaction: nothing to send, the level just closes
-		}
-		else {
-			try {
-				$this->setQuery('ROLLBACK TO SAVEPOINT ' . end($this->savepointIds));
-				$this->query();
-			}
-			catch (Throwable $e) {
-				// 1305: there is no such savepoint. After a deadlock MySQL has rolled back the WHOLE transaction,
-				// so there is nothing left to undo - and throwing here would hide the deadlock from the caller.
-				if ((int) $e->getCode() !== 1305) {
-					throw $e;
-				}
-			}
-		}
+
+		$this->takeBackLevel(end($this->savepointIds), $isLost);
 
 		array_pop($this->savepointIds);
 
@@ -1430,6 +2032,10 @@ class KenedoDatabase {
 
 		if ($mark !== NULL) {
 			$this->afterCommit = array_slice($this->afterCommit, 0, $mark);
+		}
+
+		if (count($this->savepointIds) == 0) {
+			$this->tellCacheAgainAfterTransaction();
 		}
 
 	}

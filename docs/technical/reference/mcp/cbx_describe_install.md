@@ -7,7 +7,7 @@ What this ConfigBox install IS: version, host platform, active languages, pendin
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:read` |
+| Needs | `system:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 
@@ -22,7 +22,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | Field | Type | Always present | Description |
 |---|---|---|---|
 | `version` | string | yes | The CBX version. |
-| `platform` | string | yes | The host: joomla, wordpress or magento2. |
+| `platform` | string | yes | The host: joomla, wordpress, magento2, laravel or symfony. |
 | `languages` | object | no | The active languages and the one this request resolved to. |
 | `migrations` | object | no | The migration state: versions, what is pending, whether updates are frozen and why. |
 | `charset` | object | no | Whether every table is utf8mb4_unicode_ci, and which are not. |

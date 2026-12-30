@@ -46,7 +46,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @see views/configuratorpage/tmpl/default.php
  * @see assets/css/configurator.css (Layout)
- * @see external/kenedo/properties/pagelayout.php (the admin field)
+ * @see src/Framework/Properties/Types/PagelayoutProperty.php (the admin field)
  */
 class ConfigboxPageLayout {
 

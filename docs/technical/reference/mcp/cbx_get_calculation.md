@@ -7,7 +7,7 @@ Read one calculation - its parent row and its body (formula terms, matrix axes a
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:read` |
+| Needs | `catalog:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

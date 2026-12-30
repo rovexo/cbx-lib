@@ -1,0 +1,102 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/write/carrier-account.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Fields accepted when creating or changing one carrier-account record. `required` applies to creation; an update may send any subset.",
+    "properties": {
+        "id": {
+            "default": 0,
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_active": {
+            "default": 1,
+            "description": "Active — Whether the checkout and quotes ask this account for prices.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "is_test": {
+            "default": 0,
+            "description": "Test mode — Whether the carrier's test system is asked. Its prices are not real.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "markup_fixed": {
+            "default": 0,
+            "description": "Markup per order — Added once per order after the percentage, net, in the store's base currency.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "markup_percent": {
+            "default": 0,
+            "description": "Markup in percent — Added to the carrier's price; negative for a discount.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "module_key": {
+            "description": "Carrier module — Which module asks for prices: `usps`, `canadapost`, `easypost`, `sendcloud`, or one the store added. The module's own settings are posted as `carriersetting_<module>_<field>`.",
+            "enum": [
+                "canadapost",
+                "easypost",
+                "sendcloud",
+                "usps"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ordering": {
+            "description": "Ordering — The place of the account among the others.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "services": {
+            "description": "Services offered — The carrier's service codes offered to buyers, one per line. Empty for all.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "taxclass_id": {
+            "description": "Tax class — Tax class applied to the carrier's prices. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "join",
+            "x-configbox-references": {
+                "entity": "tax-class",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/tax-class.json"
+            }
+        },
+        "title": {
+            "description": "Title — How the account is named in the back office. Buyers do not see it.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "patternProperties": [],
+    "required": [
+        "module_key",
+        "title"
+    ],
+    "title": "carrier-account (write)",
+    "type": "object",
+    "x-configbox": {
+        "entity": "carrier-account",
+        "kind": "write",
+        "notWritable": {
+            "settings": "partsourcesettings"
+        },
+        "writtenBySiblingKeys": [],
+        "readSchema": "https://www.cbx-configurator.com/schemas/cbx/read/carrier-account.json",
+        "readOnly": [
+            "id"
+        ]
+    }
+}

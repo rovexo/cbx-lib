@@ -4,8 +4,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * Quotes the store sent that wait for the customer's answer (this week) - worth a call before they run out.
  *
- * For whoever may open the quotes and the orders (ConfigboxCommerce2Dashboard::mayShow()), narrowed for a regional
- * sales manager. Quotes waiting for the store's prices are approvals (kind approvals), not here.
+ * For whoever works on quotes (quotes:manage), narrowed for a regional sales manager. Quotes waiting for the store's prices are approvals (kind approvals), not here.
  */
 class ConfigboxDashboardQueueKindQuotes extends ConfigboxDashboardQueueKind {
 
@@ -15,7 +14,7 @@ class ConfigboxDashboardQueueKindQuotes extends ConfigboxDashboardQueueKind {
 
 	public function getItems() {
 
-		if (!ConfigboxCommerce2Dashboard::mayShow()) {
+		if (!ConfigboxCommerce2Settings::isEnabled() || !\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class)->may('quotes:manage')) {
 			return array();
 		}
 

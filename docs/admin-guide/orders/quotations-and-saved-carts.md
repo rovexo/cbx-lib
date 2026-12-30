@@ -6,7 +6,7 @@ description: The two non-purchase flows — Request Quote and Save Cart — wher
 
 # Handle quotations and saved carts
 
-> **Audience:** store admins, back-office staff · **Scope:** the quotation and saved-cart flows; quotes and orders in Commerce; pricing quotes by hand · **Last reviewed:** 2026-12-17
+> **Audience:** store admins, back-office staff · **Scope:** the quotation and saved-cart flows; quotes and orders in Commerce; pricing quotes by hand · **Last reviewed:** 2026-12-27
 
 **What this does** — Not every configured cart is a purchase. CBX gives customers two
 non-buying exits from the cart — **Request Quote** and **Save Cart** — and both land in the same
@@ -164,22 +164,22 @@ setting **Pricing of new quotes** (Settings, section **Quotes and prices**, grou
 
 ### Who prices, and who is told
 
-- **The permission "Price quotes"** decides who may price. On Joomla it is under **System › Global
-  Configuration › ConfigBox › Permissions**. Install and upgrade give it to the website group
-  **Quote pricing** (under Registered), to **Store staff** and to **Regional sales managers**.
-  Super Users always hold it. Put the people who price on the website into **Quote pricing**.
-- **Regional sales managers** price only their own sales partners' quotes, and only while
-  **Settings › Sales partners › Regional sales managers may › Release the prices of quotes** is on.
-  They never see quotes of direct customers.
-- **Settings › Quotes › Who prices requested quotes** decides who gets the e-mail:
+- **The right Price quotes** decides who may price. Give it to a role on **Permissions > Roles**; the
+  ready-made roles **Quote desk**, **Store manager**, **Regional sales managers** and **Store approvers**
+  have it. Full administrators always may. See [Decide who may do what](../settings/decide-who-may-do-what.md).
+- **Regional sales managers** price only their own sales partners' quotes. They never see quotes of
+  direct customers.
+- **Permissions > Who handles what**, row **Quotes waiting for prices**, decides who gets the e-mail.
+  Press **Change** and name the people; somebody named may price, also without the right. Only somebody
+  with **Price quotes** can choose them.
 
-  | Choice | Who is told |
+  | **Ask the regional manager first** | Who is told |
   |---|---|
-  | **The sales partner's regional sales manager - else the people chosen below** | The manager of the partner that raised the quote. Without a partner, without a manager, or when the manager may not price quotes: the people chosen below |
-  | **The people chosen below** | Always the people under **People who price quotes** |
+  | On | The manager of the sales partner that raised the quote. Without a partner, without a manager, or when the manager may not price quotes: the people named |
+  | Off | Always the people named |
 
-- **People who price quotes** offers only accounts that hold **Price quotes**.
-- **Website group for quote pricing** (same section) is the group that holds the permission.
+- People named there are put into the website group for approvers (**Settings**, section **Website
+  groups**), which shows them the menu item.
 
 Each person told gets **one e-mail per quote**, in their own language and time zone: the quote
 number, the customer, the sales partner and its code, the regional sales manager, the lines and
@@ -190,7 +190,8 @@ the customer amends a returned quote, the e-mail goes out again.
 ### The Quotes page on your website
 
 A page for the people who price, so they need no back office. **Dashboard › Store setup › Create
-the missing menu items** adds it as **Quotes**, with the access level **Quote pricing**; by hand it
+the missing menu items** adds it as **Quotes**, with the access level **Approvers** (**Quote pricing**
+where your website has that group); by hand it
 is a menu item of the type **ConfigBox › Quotes (pricing)**.
 
 - **The list** shows all quotes - automatic and manual pricing - with **Quote**, **Status**,

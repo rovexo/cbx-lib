@@ -52,7 +52,7 @@ class ConfigboxPaymentService {
 		$row->created = $now;
 		$row->updated = $now;
 		$row->meta = json_encode(array('returnNonce' => bin2hex(random_bytes(16))));
-		$db->insertObject('#__configbox_payments', $row, 'id');
+		$db->insertObject('#__cbx_classic_payments', $row, 'id');
 
 		$ctx->paymentId = (int) $row->id;
 
@@ -78,7 +78,7 @@ class ConfigboxPaymentService {
 		else {
 			if ($step->providerRef !== '') {
 				$field = ($step->kind == 'instructions') ? 'transfer_reference' : 'provider_ref';
-				$db->setPreparedQuery("UPDATE `#__configbox_payments` SET `".$field."` = :ref, `updated` = :now WHERE `id` = :id",
+				$db->setPreparedQuery("UPDATE `#__cbx_classic_payments` SET `".$field."` = :ref, `updated` = :now WHERE `id` = :id",
 					array('ref' => $step->providerRef, 'now' => $now, 'id' => $row->id));
 				$db->query();
 			}
@@ -98,7 +98,7 @@ class ConfigboxPaymentService {
 				// token inside is the PSP's own short-lived, one-time page token - not a credential.
 				$meta['bridge'] = array('action' => $step->url, 'fields' => $step->fields);
 			}
-			$db->setPreparedQuery("UPDATE `#__configbox_payments` SET `meta` = :meta WHERE `id` = :id",
+			$db->setPreparedQuery("UPDATE `#__cbx_classic_payments` SET `meta` = :meta WHERE `id` = :id",
 				array('meta' => json_encode($meta), 'id' => $row->id));
 			$db->query();
 
@@ -132,7 +132,7 @@ class ConfigboxPaymentService {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery(
-			"SELECT `id`, `provider`, `state` FROM `#__configbox_payments`
+			"SELECT `id`, `provider`, `state` FROM `#__cbx_classic_payments`
 			 WHERE `state` = :pending AND `updated` <= :cutoff ORDER BY `id` LIMIT ".(int) $limit,
 			array('pending' => ConfigboxPaymentState::PENDING,
 				'cutoff' => KenedoTimeHelper::nowUtc('Y-m-d H:i:s', time() - ((int) $minutes * 60))));
@@ -224,7 +224,7 @@ class ConfigboxPaymentService {
 
 		if ($outcome->providerRef !== '' && $outcome->providerRef !== $payment->provider_ref) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_payments` SET `provider_ref` = :ref WHERE `id` = :id",
+			$db->setPreparedQuery("UPDATE `#__cbx_classic_payments` SET `provider_ref` = :ref WHERE `id` = :id",
 				array('ref' => $outcome->providerRef, 'id' => $paymentId));
 			$db->query();
 		}
@@ -259,12 +259,12 @@ class ConfigboxPaymentService {
 
 		if ($toState === ConfigboxPaymentState::SETTLED) {
 			$db->setPreparedQuery(
-				"UPDATE `#__configbox_payments` SET `state` = :state, `updated` = :now, `settled_at` = :now2 WHERE `id` = :id",
+				"UPDATE `#__cbx_classic_payments` SET `state` = :state, `updated` = :now, `settled_at` = :now2 WHERE `id` = :id",
 				array('state' => $toState, 'now' => $now, 'now2' => $now, 'id' => $paymentId));
 		}
 		else {
 			$db->setPreparedQuery(
-				"UPDATE `#__configbox_payments` SET `state` = :state, `updated` = :now WHERE `id` = :id",
+				"UPDATE `#__cbx_classic_payments` SET `state` = :state, `updated` = :now WHERE `id` = :id",
 				array('state' => $toState, 'now' => $now, 'id' => $paymentId));
 		}
 		$db->query();
@@ -283,7 +283,7 @@ class ConfigboxPaymentService {
 	/** @return object @throws Exception */
 	public static function getPayment($paymentId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_payments` WHERE `id` = :id", array('id' => (int) $paymentId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_classic_payments` WHERE `id` = :id", array('id' => (int) $paymentId));
 		$payment = $db->loadObject();
 		if (!$payment) {
 			throw new Exception('Payment "'.(int) $paymentId.'" not found.');

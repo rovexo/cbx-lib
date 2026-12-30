@@ -46,7 +46,8 @@ class ConfigboxDocumentDiscount {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT `tax_rate`, `line_total_net`, `tax_amount` FROM `".$t['line']."` WHERE `".$t['fk']."` = :docId", array('docId' => $docId));
+		// Every column: the kind of a line is one (line_kind, since 3.8.810 - an update script before it may call this)
+		$db->setPreparedQuery("SELECT * FROM `".$t['line']."` WHERE `".$t['fk']."` = :docId", array('docId' => $docId));
 		$lines = $db->loadObjectList();
 
 		$netByRate = array();
@@ -55,11 +56,15 @@ class ConfigboxDocumentDiscount {
 		$sumTax = 0.0;
 
 		foreach ((array) $lines as $line) {
+			$sumNet += (float) $line->line_total_net;
+			$sumTax += (float) $line->tax_amount;
+			// A discount is on the goods: the delivery (Rovexo\CbxCore\Sales\Delivery) is in the totals, not in the shares
+			if (self::isDeliveryLine($line)) {
+				continue;
+			}
 			$key = ConfigboxDiscountSplit::rateKey(((float) $line->tax_amount != 0.0) ? $line->tax_rate : 0);
 			$netByRate[$key] = (isset($netByRate[$key]) ? $netByRate[$key] : 0.0) + (float) $line->line_total_net;
 			$taxByRate[$key] = (isset($taxByRate[$key]) ? $taxByRate[$key] : 0.0) + (float) $line->tax_amount;
-			$sumNet += (float) $line->line_total_net;
-			$sumTax += (float) $line->tax_amount;
 		}
 
 		$shares = self::shares($discount, $netByRate, $taxByRate);
@@ -185,11 +190,24 @@ class ConfigboxDocumentDiscount {
 		if ($pct != 0.0) {
 			$t = self::tables($docType);
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COALESCE(SUM(`line_total_net`), 0) FROM `".$t['line']."` WHERE `".$t['fk']."` = :id", array('id' => (int) $doc->id));
-			$own = round((float) $db->loadResult() * $pct / 100, ConfigboxDiscountSplit::MINOR_UNIT_DECIMALS);
+			// Of the goods: a document's delivery line is not discounted
+			$db->setPreparedQuery("SELECT * FROM `".$t['line']."` WHERE `".$t['fk']."` = :id", array('id' => (int) $doc->id));
+			$goods = 0.0;
+			foreach ((array) $db->loadObjectList() as $line) {
+				$goods += self::isDeliveryLine($line) ? 0.0 : (float) $line->line_total_net;
+			}
+			$own = round($goods * $pct / 100, ConfigboxDiscountSplit::MINOR_UNIT_DECIMALS);
 		}
 
 		return round($cart + $own, ConfigboxDiscountSplit::MINOR_UNIT_DECIMALS);
+	}
+
+	/**
+	 * @param object $line A row of #__cbx_quote_line or #__cbx_order_line
+	 * @return bool Whether it is the document's delivery (line_kind 'delivery'), which no discount applies to
+	 */
+	protected static function isDeliveryLine($line) {
+		return isset($line->line_kind) && $line->line_kind === 'delivery';
 	}
 
 	/**

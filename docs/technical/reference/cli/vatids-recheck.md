@@ -7,7 +7,7 @@ Check the VAT IDs of quotes and orders again whose VIES check got no answer.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:vatids:recheck [--limit=<limit>]
+php cli/joomla.php configbox:vatids:recheck [--limit=<count>]
 ```
 
 | | |

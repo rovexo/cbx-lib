@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The vendor relay keeps the hub's id for every recommendation it delivered.
  *

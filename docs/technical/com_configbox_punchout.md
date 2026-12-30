@@ -13,7 +13,7 @@ pricing.
 Since 3.8.43 (PunchOut), 3.8.145 (purchase orders, documents back, edit / inspect, secure OCI, the
 supplier network, the back-office screen). Code: `helpers/punchout.php` (`ConfigboxPunchoutHelper`),
 `helpers/punchoutorder.php` (`ConfigboxPunchoutOrderHelper`), `helpers/punchoutdocuments.php`
-(`ConfigboxPunchoutDocuments`), `controllers/punchout.php`, `controllers/punchoutadmin.php`. Tables:
+(`ConfigboxPunchoutDocuments`), `src/Api/Controllers/PunchOutController.php`, `src/Api/Controllers/PunchOutAdminController.php`. Tables:
 `#__cbx_punchout_account`, `#__cbx_punchout_session`, `#__cbx_punchout_line`,
 `#__cbx_punchout_order_request`, `#__cbx_punchout_document`.
 

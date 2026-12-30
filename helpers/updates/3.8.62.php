@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The agent journal and the feedback AI agents give before they add to the cart or ask for a quote.
  *

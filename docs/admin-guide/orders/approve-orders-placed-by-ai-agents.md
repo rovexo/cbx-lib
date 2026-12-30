@@ -7,7 +7,7 @@ description: Have every order an AI assistant places wait until you approved it 
 # Approve orders placed by AI agents
 
 > **Audience:** store owners and back-office staff · **Scope:** the setting "Orders placed by AI
-> agents are" and the list "Agent orders waiting for approval" · **Last reviewed:** 2026-12-13
+> agents are" and the list "Agent orders waiting for approval" · **Last reviewed:** 2026-12-27
 
 **What this does** — A customer's AI assistant can place orders in the customer's name. By default
 such an order is an order right away, like one the customer places. If you would rather look at
@@ -31,8 +31,9 @@ limit first waits for the customer. Only when they approved it does it come to y
 
 ## Approve or decline a waiting order
 
-When an order waits, the people under **Settings › Approvals › Who decides**
-(row **Orders placed by AI agents**, or **Every kind**) get an e-mail, and so does the customer.
+When an order waits, the people named under **Permissions > Who handles what**
+(row **Orders placed by AI agents**, or **Every kind that names nobody**) get an e-mail, and so does the
+customer. Somebody with the right **Approve AI agent orders** can decide it too.
 They can decide it here or on your website's **Approvals** page - whoever decides first decides.
 See [Decide approvals](../commerce/decide-approvals.md).
 

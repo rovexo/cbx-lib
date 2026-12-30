@@ -29,7 +29,7 @@ Prefer this mechanism whenever the change is "data shape" rather than "behavior"
 doesn't copy the core model (so it never drifts out of sync), and it survives updates cleanly. For genuine
 **behavior** changes note that you **cannot** shadow a core model by dropping a same-named file in
 `data/customization/models/` — that loader is **core-first** (it loads the customization file only for
-*new* model names). Changing a core model's methods means a `system_overrides/` class replacement; see the
+*new* model names). Changing a core model's methods means a class under `CbxCustom` that extends it; see the
 controllers-and-models guide.
 
 ---
@@ -37,7 +37,7 @@ controllers-and-models guide.
 ## 2. The contract (file name, function name, return value)
 
 The merge is implemented in `KenedoModel::getCustomPropertyDefinitions()`
-(`external/kenedo/classes/KenedoModel.php`). For a model class `ConfigboxModelProducts`:
+(`src/Framework/Mvc/Model.php`). For a model class `ConfigboxModelProducts`:
 
 ```php
 $ownBase  = strtolower( substr(get_class($this), strpos(get_class($this), 'Model') + 5) ); // "products"
@@ -56,8 +56,8 @@ So the contract has **three exact parts**:
 | **Return** | an array of property definitions, **keyed by each def's `name`** | `return $propDefs;` |
 
 > **Finding the model name:** it's the class after `ConfigboxModel` — model classes carry **no Admin
-> prefix** (`ConfigboxModelProducts` in `models/products.php`, `ConfigboxModelQuestions` in
-> `models/questions.php`) → file `products.php`, function `customPropertyDefinitionsProducts`. Get the
+> prefix** (`ConfigboxModelProducts` in `src/Catalog/Models/ProductsModel.php`, `ConfigboxModelQuestions` in
+> `src/Catalog/Models/QuestionsModel.php`) → file `products.php`, function `customPropertyDefinitionsProducts`. Get the
 > casing of the function wrong and the framework silently skips your file (`function_exists()` check) —
 > no error, your field just doesn't appear. This is the #1 mistake; double-check it.
 
@@ -80,7 +80,7 @@ Two behaviours of the current loader worth knowing:
 
 ## 3. How the merge works (add vs. override by `name`)
 
-`getProperties()` merges your defs into the model's own (`KenedoModel.php`):
+`getProperties()` merges your defs into the model's own (`src/Framework/Mvc/Model.php`):
 
 ```php
 $propDefs       = $this->getPropertyDefinitions();        // core defs, keyed by name
@@ -206,15 +206,11 @@ core model, controller, view or query was touched.
 > **Use `KText::_()` for labels** so the text is translatable through the i18n system (and overridable via
 > `language_overrides/`). Real stock injections do exactly this.
 
-> **Storing through a model: translations must be RE-SUPPLIED on every save.** A `translatable`
-> property reads its per-language values from `<field>_<tag_key>` keys on the data object
-> (`KenedoLanguageHelper::getTranslationKey('title', 'en-GB')` → `title_en_GB`), and a save whose
-> data object is MISSING a language's key **deletes that language's string** — it does not keep
-> the stored value. This bites import/seed scripts the moment they update a record from a
-> `SELECT *` row (the row carries no translation keys, so the update silently blanks every
-> title). Always attach every active language's text on every save, whether creating or
-> updating. The demo seeders (`tools/setup-demo-*.php` in the cbx-joomla site repo) show the
-> pattern.
+> **Storing through a model: a translation you do not mention is kept.** A `translatable` property reads its texts from
+> the `<field>_<tag_key>` keys of the data object (`KenedoLanguageHelper::getTranslationKey('title', 'en-GB')` →
+> `title_en_GB`). A key that is missing or `NULL` leaves the stored text alone; an empty text (`''`) deletes it. A required
+> field needs the text of the store's default language on every save, also when it does not change. Until 4.2 a missing key
+> deleted the text, and every active language was required.
 
 ### 4.3 Your field becomes an API field — `apiTitle`, `apiDescription`, regeneration
 
@@ -300,6 +296,13 @@ function customPropertyDefinitionsAddress() {
   the printed fields under `store_fields` in an order's and a quote's addresses, and payment providers get them with the
   address. A field that is not printed is in none of these answers; it stays in the frozen address in the database. Your own
   code that hands a snapshot to anybody but the staff takes it from `ConfigboxAddressStoreFields::getPublicSnapshot()`.
+- **Filled in by the browser.** `'autocomplete' => 'address-level3'` names what the field holds, with a word of the HTML
+  standard's list (`address-level3`, `address-line3`, `tel-extension`, `bday`, ...). The checkout puts `shipping` or
+  `billing` before it, so the browser fills each address from the right entry. `'off'` asks the browser to leave the field
+  alone. Without the setting the field has no `autocomplete` attribute and the browser guesses from the label. The stock
+  fields carry theirs in the same setting (`ConfigboxModelAddress`); change one with clone-then-change (§5). Your own
+  template asks with `ConfigboxAddressStoreFields::getAutocomplete($name, $group)`, `$group` being `'shipping'`,
+  `'billing'` or `''`.
 - **The HTML** is the part `commerce2customer/address_store_fields.php`, one for all three forms; `$isCheckout` says which
   markup it needs. Logic: `ConfigboxAddressStoreFields`.
 - An **optional** address (the partner area, unless the customer fields ask for the street) asks for the required fields
@@ -379,7 +382,10 @@ data/customization/
    = override (clone-then-change, §5).
 4. **Pick the type** — a built-in type, or your own from the custom-properties guide. Use `KText::_()` for
    labels.
-5. **Use `positionForm`/`positionList`** to place the field (everything is re-sorted by `positionForm`).
+5. **Use `positionForm`/`positionList`** to place the field (everything is re-sorted by `positionForm`). A position inside
+   a `groupstart`...`groupend` pair of the component puts the field into that group. **A group of your own goes to positions
+   from 5000000 up** (since 4.2): the component never uses them, in any form. Below that, a later version may open a
+   group around yours, and a closed one hides it.
 6. **Write `apiTitle`/`apiDescription`** on every stored property (§4.3) and regenerate the artifacts:
    `php cli/joomla.php configbox:generate-types`, commit `generated/` together with the change.
 7. **Verify manually** — load the admin form, save, reload the record, check the listing column/sort, and
@@ -410,7 +416,7 @@ data/customization/
   arrays, core's with the store's merged in, in form order). `getPropertyDefinitions()` is core's part alone: right for
   cloning (§5), wrong for anything that lists, checks or exports fields.
 - **Each translatable field needs a unique type.** A `translatable` field's `langType` is the only thing that
-  keeps its texts apart from every other field's in `#__configbox_strings`, across all models: two fields with one
+  keeps its texts apart from every other field's in `#__cbx_strings` (old name `#__configbox_strings`), across all models: two fields with one
   type overwrite each other's texts wherever their record ids meet. Taken by the stock models (4.0): 1, 3–6, 11,
   13–15, 17–20, 24–26, 29–33, 35–40, 42–47, 50–55, 60–61, 80–89, 93–94, 100–101, 105, 120–121, 130–131, 140–142, 150,
   160–172, 900–901, 9001–9002. **Give your own fields a number from 20000 up** — CBX never takes one there — and run
@@ -438,5 +444,5 @@ data/customization/
 - `technical/com_configbox_kenedo_mvc.md` — how property definitions drive form/list/SQL/storage.
 - `technical/com_configbox_migrations.md` — delivering the column/table the new field maps
   (customization track).
-- `external/kenedo/classes/KenedoModel.php` — `getCustomPropertyDefinitions()` (`:802`),
-  the merge in `getProperties()` (`:830`).
+- `src/Framework/Mvc/Model.php` — `getCustomPropertyDefinitions()`,
+  the merge in `getProperties()`; `src/Framework/Mvc/StorePropertyDefinitions.php` reads your file.

@@ -10,15 +10,15 @@ references are point-in-time (component **3.8.55**, categories 3.8.70+); verify 
 
 | Piece | Where | Does |
 |---|---|---|
-| The table | `#__configbox_agent_log`, migration `helpers/updates/3.8.55.php` | One row per recorded call. Replaces `#__configbox_api_token_activity` (3.8.20), whose rows the migration carries over before dropping it. |
+| The table | `#__cbx_agent_log` (old name `#__configbox_agent_log`), migration `helpers/updates/3.8.55.php` | One row per recorded call. Replaces `#__configbox_api_token_activity` (3.8.20), whose rows the migration carries over before dropping it. |
 | The helper | `helpers/agentlog.php` — `ConfigboxAgentLogHelper` | The tool map, recording, the sentences, reading with filters, pruning, rendering the list. |
 | The recording point | `ConfigboxMcpHelper::callTool()` in `helpers/mcp.php` | The one place every MCP tool call passes (HTTP and stdio, storefront and back office). Calls `beforeCall()` and, after the tool ran or threw, `recordCall()`. |
-| Back office screen | `controllers/agentactivity.php`, `views/agentactivity/` | The list with its filters; task `entries` answers the list again as JSON. |
-| The customer's list | `controllers/accountagentactivity.php`, `views/accountagentactivity/` | The same list narrowed to the signed-in customer. A block: `ConfigboxViewAccountagentactivity::getPanelHtml()`. |
+| Back office screen | `src/Agents/Controllers/AgentActivityController.php`, `views/agentactivity/` | The list with its filters; task `entries` answers the list again as JSON. |
+| The customer's list | `src/Agents/Controllers/AccountAgentActivityController.php`, `views/accountagentactivity/` | The same list narrowed to the signed-in customer. A block: `ConfigboxViewAccountagentactivity::getPanelHtml()`. |
 | Shared list markup | `views/agentactivity/tmpl/entries.php` | The entries grouped by day, for both audiences. |
 | The menus of checkboxes | `ConfigboxAgentLogHelper::renderShowMenu()`, `renderAgentsMenu()`, `renderNotableSwitch()`; the dropdown markup is `views/agentactivity/tmpl/checkmenu.php` (included by `renderCheckMenu()`) | "Show" (the categories), "Agents" (the connections) and "Notable only", for both audiences. A Bootstrap 5 dropdown from the component's own AMD copy - deliberately without `data-bs-toggle`, so a Bootstrap the host page brings does not toggle it a second time. |
-| Look and behaviour | `assets/css/agent-activity.css`, `assets/javascript/agentActivity.js` (`configbox/agentActivity`) | One stylesheet and one AMD module for both screens. |
-| Settings | `models/config.php` — `agent_log_level`, `agent_activity_retention_days`, `agent_log_detail_retention_days` (table `#__configbox_config_storefront_mcp`) | What is recorded, and for how long. |
+| Look and behaviour | `assets/css/agent-activity.css`, `assets/javascript/agentActivity.js` (`configbox/agentActivity`) | One stylesheet and one script module for both screens. |
+| Settings | `src/Store/Models/ConfigModel.php` — `agent_log_level`, `agent_activity_retention_days`, `agent_log_detail_retention_days` (table `#__cbx_config_storefront_mcp` (old name `#__configbox_config_storefront_mcp`)) | What is recorded, and for how long. |
 | Pruning | `ConfigboxAgentLogHelper::prune()`, called by `ConfigboxModelCleanup` and by `configbox:agentlog:prune` (`ConfigboxCliHelper::pruneAgentLog()`) | Removes what is past its retention. |
 
 ## Levels - what is recorded
@@ -163,7 +163,7 @@ into the query and is the only way the storefront reads. `cleanFilters()` accept
 
 ## What led to a quote or an order
 
-`#__configbox_agent_log_link` (migration `3.8.96`) ties entries to the quote or order they led to:
+`#__cbx_agent_log_link` (old name `#__configbox_agent_log_link`) (migration `3.8.96`) ties entries to the quote or order they led to:
 `log_id` (FK to the log, `ON DELETE CASCADE` - pruning takes the links along), `target_type`
 (`quote` | `order`), `target_id`, `target_label` (the number). One entry can lead to several.
 

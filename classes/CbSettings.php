@@ -1,4 +1,9 @@
 <?php
+
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostCommerce;
+use Rovexo\CbxCore\Framework\Platform\HostPrices;
+
 class CbSettings {
 
 	/**
@@ -14,7 +19,7 @@ class CbSettings {
 	 * Every setting as a key/value pair.
 	 *
 	 * This used to be one declared property per setting key (~110 of them). That was not worth
-	 * maintaining — and on PHP 8.2+ it actively broke: the `#__configbox_config` row's columns vary
+	 * maintaining — and on PHP 8.2+ it actively broke: the `#__cbx_config` row's columns vary
 	 * by version (and the CB4 rename leaves old column names such as `label_element_custom_1` behind
 	 * in un-migrated rows), so a column with no matching declared property triggered a
 	 * "Creation of dynamic property CbSettings::$…" deprecation — thrown under Magento's strict dev
@@ -62,12 +67,12 @@ class CbSettings {
 	}
 
 	/**
-	 * Merges in the settings that live in their OWN tables rather than in `#__configbox_config`.
+	 * Merges in the settings that live in their OWN tables rather than in `#__cbx_config`.
 	 *
 	 * WHY THIS EXISTS. A growing number of features keep their settings in a side table through
-	 * Kenedo's `storeExternally` property option - `#__configbox_config_ai` for the chat advisor,
-	 * `#__configbox_config_storefront_mcp` for the agentic storefront. The constructor above reads
-	 * one flat `SELECT * FROM #__configbox_config`, a table with none of those columns, so
+	 * Kenedo's `storeExternally` property option - `#__cbx_config_ai` for the chat advisor,
+	 * `#__cbx_config_storefront_mcp` for the agentic storefront. The constructor above reads
+	 * one flat `SELECT * FROM #__cbx_config`, a table with none of those columns, so
 	 * `CbSettings::get('ai_…')` returned NULL for every one of them and silently ignored everything
 	 * an operator had saved. That is a bug factory: each new external group is another set of
 	 * settings that look readable here and are not.
@@ -137,8 +142,18 @@ class CbSettings {
 				return;
 			}
 
-			if ($this->externalTablesMissing($plan['tables'])) {
-				return;
+			// The code is newer than the database while updates are pending or running: only what is there is read
+			$sideTables = Cbx::get(\Rovexo\CbxCore\Store\Settings\SettingsInSideTables::class);
+
+			if ($sideTables->isDatabaseBehind()) {
+				$readable = $sideTables->getReadable($plan['places']);
+
+				// The model's own query cannot leave a column out
+				if (!count($readable) || ($plan['query'] === null && count($readable) < count($plan['names']))) {
+					return;
+				}
+
+				$plan['names'] = array_intersect_key($plan['names'], array_flip($readable));
 			}
 
 			if ($plan['query'] === null) {
@@ -147,7 +162,7 @@ class CbSettings {
 			}
 			else {
 				$db = KenedoPlatform::getDb();
-				$db->setQuery($plan['query']);
+				$db->setQuery($this->getExternalQuery($plan, array_keys($plan['names'])));
 				$record = $db->loadObject();
 			}
 
@@ -196,7 +211,8 @@ class CbSettings {
 	 * cache; a release that adds a setting brings its script), so a changed definition is never read with
 	 * a stale plan.
 	 *
-	 * @return array names (key => 'int'|'float'|'' cast), tables (side tables, #__ prefixed), query (SQL or NULL)
+	 * @return array names (key => 'int'|'float'|'' cast), places (key => table with #__ and column), selects and
+	 *               joins (per key), query (SQL with {selects} and {joins}, or NULL)
 	 * @throws Exception
 	 */
 	protected function getExternalReadPlan() {
@@ -205,16 +221,14 @@ class CbSettings {
 
 		$plan = ConfigboxCacheHelper::getFromCache($cacheKey);
 
-		if (is_array($plan) && isset($plan['names'], $plan['tables']) && array_key_exists('query', $plan)) {
+		if (is_array($plan) && isset($plan['names'], $plan['places'], $plan['selects'], $plan['joins']) && array_key_exists('query', $plan)) {
 			return $plan;
 		}
 
 		$model = KenedoModel::getModel('ConfigboxModelConfig');
 		$properties = $model->getProperties();
 
-		$plan = array('names' => array(), 'tables' => array(), 'query' => null);
-		$selects = array();
-		$joins = array();
+		$plan = array('names' => array(), 'places' => array(), 'selects' => array(), 'joins' => array(), 'query' => null);
 		$plainColumns = true;
 
 		// The definitions that say storeExternally - a store's own settings fields included.
@@ -224,12 +238,10 @@ class CbSettings {
 				continue;
 			}
 
-			if (!empty($definition['foreignTableName'])) {
-				$plan['tables'][$definition['foreignTableName']] = $definition['foreignTableName'];
-			}
-
 			$cast = '';
 			$property = isset($properties[$name]) ? $properties[$name] : null;
+			$table = !empty($definition['foreignTableName']) ? (string) $definition['foreignTableName'] : '';
+			$plan['places'][$name] = array('table' => $table, 'column' => $property ? (string) $property->getTableColumnName() : (string) $name);
 
 			if (!$property || $property->usesValueCallbacks() || $property->getStorageKind() !== 'column' || self::augmentsRecord($property)) {
 				$plainColumns = false;
@@ -243,21 +255,19 @@ class CbSettings {
 				elseif (preg_match('/^(decimal|float|double)/i', $dataType)) {
 					$cast = 'float';
 				}
-				$selects = array_merge($selects, $property->getSelectsForGetRecord());
-				$joins = array_merge($joins, $property->getJoinsForGetRecord());
+				$plan['selects'][$name] = $property->getSelectsForGetRecord();
+				$plan['joins'][$name] = $property->getJoinsForGetRecord();
 			}
 
 			$plan['names'][$name] = $cast;
 		}
 
-		$plan['tables'] = array_values($plan['tables']);
-
-		if ($plainColumns && count($selects)) {
+		if ($plainColumns && count($plan['selects'])) {
 			$db = KenedoPlatform::getDb();
 			$alias = $model->getModelName();
-			$plan['query'] = "SELECT ".implode(", ", $selects)
+			$plan['query'] = "SELECT {selects}"
 				." FROM ".$db->getQuoted($model->getTableName())." AS ".$alias
-				." ".implode(" ", $joins)
+				." {joins}"
 				." WHERE ".$db->getQuoted($alias).".".$db->getQuoted($model->getTableKey())." = 1";
 		}
 
@@ -276,7 +286,7 @@ class CbSettings {
 	 */
 	protected static function augmentsRecord($property) {
 		$method = new ReflectionMethod($property, 'appendDataForGetRecord');
-		return $method->getDeclaringClass()->getName() !== 'KenedoProperty';
+		return \Rovexo\CbxCore\Framework\Compat\NewNames::of($method->getDeclaringClass()->getName()) !== \Rovexo\CbxCore\Framework\Properties\Property::class;
 	}
 
 	/**
@@ -288,7 +298,7 @@ class CbSettings {
 	protected function getExternalPlanFingerprint() {
 
 		$files = array(
-			KenedoPlatform::p()->getComponentDir('com_configbox').'/models/config.php',
+			KenedoPlatform::p()->getComponentDir('com_configbox').'/src/Store/Models/ConfigModel.php',
 			KenedoPlatform::p()->getComponentDir('com_configbox').'/helpers/updates',
 			KenedoPlatform::p()->getDirCustomization().'/model_property_customization',
 			KenedoPlatform::p()->getDirCustomization().'/model_property_customization/config.php',
@@ -305,40 +315,24 @@ class CbSettings {
 	}
 
 	/**
-	 * Whether a side table the settings record joins is not there yet - asked only while an update
-	 * script runs, so a normal request pays no query for it.
+	 * The query of a plan for some of its settings: their selects, and the joins of their tables only.
 	 *
-	 * WHY. Update scripts run in order on a fresh install (and on an upgrade across several versions),
-	 * and some of them reach for code that reads settings: 3.8.18 builds the storefront's public user
-	 * with ConfigboxUserHelper::initUserRecord(), which reads CbSettings. The settings record LEFT JOINs
-	 * every side table, and `#__configbox_config_storefront_mcp` only comes with a later script - so the
-	 * query failed, and the failure was logged (configbox_db_errors.log where the connection reports
-	 * errors as return values, as on WordPress; the warning in loadExternalSettings() where mysqli
-	 * throws, as on Joomla) on every fresh install, for a state that is expected and harmless. The
-	 * catch in loadExternalSettings() could not prevent that: the database layer logs before it throws.
-	 * Skipping the read gives exactly what the failed query gave - the main row's settings, the external
-	 * keys unset - without the alarm.
-	 *
-	 * Outside an update script this answers false without asking: a missing table there is a real
-	 * fault (code ahead of schema), and it should keep showing up in the log.
-	 *
-	 * @param string[] $tableNames With the #__ prefix
-	 * @return bool
+	 * @param array $plan See getExternalReadPlan()
+	 * @param string[] $names
+	 * @return string
 	 */
-	protected function externalTablesMissing($tableNames) {
+	protected function getExternalQuery($plan, $names) {
 
-		if (!class_exists('ConfigboxUpdateHelper') || ConfigboxUpdateHelper::getScriptInProgress() === null) {
-			return false;
+		$selects = array();
+		$joins = array();
+
+		foreach ($names as $name) {
+			$selects = array_merge($selects, $plan['selects'][$name]);
+			// Keyed by the table's alias: each table is joined once
+			$joins = array_merge($joins, $plan['joins'][$name]);
 		}
 
-		foreach ($tableNames as $tableName) {
-			if (ConfigboxUpdateHelper::tableExists($tableName) == false) {
-				KLog::log('Settings stored in '.$tableName.' are not read yet: the table comes with a later update script (running: '.ConfigboxUpdateHelper::getScriptInProgress().').', 'debug');
-				return true;
-			}
-		}
-
-		return false;
+		return str_replace(array('{selects}', '{joins}'), array(implode(', ', $selects), implode(' ', $joins)), $plan['query']);
 
 	}
 
@@ -346,25 +340,27 @@ class CbSettings {
 
 		if (empty(self::$override)) {
 			$db = KenedoPlatform::getDb();
-			$query = "SELECT * FROM `#__configbox_config` WHERE `id` = 1";
+
+			// A request that puts the files of an update in place began with the release before 4.2: its database class
+			// is in memory and does not know the tables' new names. For the rest of that request the defaults do.
+			if ($db instanceof KenedoDatabase && !method_exists($db, 'hasTableAsWritten')) {
+				return;
+			}
+
+			$query = "SELECT * FROM `#__cbx_config` WHERE `id` = 1";
 			$db->setQuery($query);
 			$settings = $db->loadObject();
 
 			if (!$settings) {
-				KLog::log('There is no config row in configbox_config table', 'warning');
+				KLog::log('There is no config row in cbx_config table', 'warning');
 				return;
 			}
 
-			if (KenedoPlatform::getName() == 'magento2') {
-                $objectManager = \Magento\Framework\App\ObjectManager::getInstance();
-                $scopeConfig = $objectManager->get('Magento\Framework\App\Config\ScopeConfigInterface');
-                $isTaxInclusive = $scopeConfig->getValue('tax/calculation/price_includes_tax', \Magento\Store\Model\ScopeInterface::SCOPE_STORE);
-                $settings->enter_net = $isTaxInclusive ? false : true;
-            } else {
-				$settings->enter_net = true;
-			}
+			$hasHostPrices = Cbx::container()->has(HostPrices::class);
+			$settings->enter_net = $hasHostPrices ? Cbx::get(HostPrices::class)->arePricesEnteredNet() : true;
 
-            if (KenedoPlatform::getName() == 'magento2') {
+			// The unit is the one of the host's own checkout there
+			if (Cbx::get(HostCommerce::class)->hostOwnsCheckout()) {
 				$settings->weightunits = '';
 			}
 

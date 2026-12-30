@@ -1,9 +1,9 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The permission "Edit ConfigBox settings" (capability `settings`): nobody loses it on upgrade.
  *
- * Until now everybody who could open ConfigBox's back office could change its settings. From this
- * version on the Settings screen and the lists kept in it need a permission of their own
+ * The Settings screen and the lists kept in it need a permission of their own
  * (ConfigboxBackOfficePermissions::SETTINGS). This script gives that permission, once, to everybody
  * who can manage ConfigBox at the moment it runs - so an upgrade changes nothing for anybody - and
  * leaves the regional sales managers out (they are denied it explicitly). From then on the site's
@@ -12,14 +12,14 @@
  * What "gives" means is the platform's business (InterfaceKenedoPlatform::
  * grantBackOfficeCapabilityToManagers()): on Joomla, a rule on the component's permissions for each
  * user group that has "Access Administration Interface" for ConfigBox; on WordPress, Magento and
- * standalone nothing yet - the capability is not mapped there and everybody has it.
+ * standalone this script does nothing.
  *
  * No schema change. Idempotent: the platform does nothing once the permission has been decided for
  * anybody. A platform that fails here must not block the updates that follow - the fallback for a
  * permission nobody ever decided is "as before" (see the Joomla platform's canBackOfficeUser()).
  *
  * @see ConfigboxBackOfficePermissions
- * @see docs/technical/com_configbox_backoffice_permissions.md
+ * @see docs/technical/com_configbox_permissions.md
  */
 
 defined('CB_VALID_ENTRY') or die();

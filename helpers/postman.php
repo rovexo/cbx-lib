@@ -206,8 +206,8 @@ class ConfigboxPostmanHelper {
 		return $document['info']['description']
 			."\n\n---\n\n### Before your first request\n\n"
 			."1. Open **Variables** and set `cbxToken` to an API key - made in the admin under **Automation > "
-			."API Keys**, or with `".ConfigboxCliHelper::getCliInvocation('configbox:token:mint')
-			." \"postman\" --scope=catalog:write --scope=orders:read`.\n"
+			."API Keys**, or with `".ConfigboxCliHelper::getCliInvocation('cbx:key:create')
+			." \"postman\" --permission=catalog:manage --permission=orders:view`.\n"
 			."2. Check `baseUrl` points at your store's root, e.g. `https://example.com` - no language "
 			."segment needed, on a multilingual site too.\n\n"
 			."Bearer auth is set on the collection, so every `/v1` request inherits it. The "
@@ -246,7 +246,7 @@ class ConfigboxPostmanHelper {
 				'description' => ($audience === self::AUDIENCE_ACCOUNT)
 					? 'An API key made in your account on the store, under AI agents. It is shown once: paste it here.'
 					: 'An API key - made under Automation > API Keys in the admin, or with '
-						.'configbox:token:mint. It is shown once: paste it here.',
+						.'cbx:key:create. It is shown once: paste it here.',
 			),
 		);
 	}

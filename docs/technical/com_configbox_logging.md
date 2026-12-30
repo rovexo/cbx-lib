@@ -1,7 +1,7 @@
 # Logging: KLog's files and the PHP error handler
 
 > **Audience:** component developers, support · **Scope:** where ConfigBox writes what, and what it
-> does with PHP errors that are not its own · **Last reviewed:** 2026-12-21
+> does with PHP errors that are not its own · **Last reviewed:** 2026-12-26
 
 **TL;DR** — `KLog::log($message, $channel)` appends a line to one file per channel in
 `<log path>/configbox/`. While ConfigBox is loaded, `KLog::handleError()` is PHP's error handler:
@@ -30,10 +30,16 @@ site's own error log and display settings work as they would without ConfigBox.
 | `db_error` | `configbox_db_errors.log` | A failed query, with caller and backtrace (see §4) |
 | `php_error` | `configbox_php_messages.log` | PHP notices/warnings raised in ConfigBox files |
 | `php_platform_errors` | `configbox_php_platform_errors.log` | PHP notices/warnings raised outside ConfigBox (a copy - see §3) |
-| `deprecated` | `configbox_deprecated.log` | Deprecations raised in ConfigBox's own code (not vendored libraries) |
+| `deprecated` | `configbox_deprecated.log` | Deprecations raised in ConfigBox's own code (not vendored libraries), and what a store still writes the old way (§5) |
 | `upgrade_errors` | `configbox_upgrade_errors.log` | Every update script's start and end, and a failure's details |
 | `payment`, `payment_tracking`, `permissions`, `authorization`, `external_apis`, `inconsistencies`, `cleanup`, `calculation_code_error` | `configbox_<channel>.log` | Their subsystem |
 | anything else | `<channel>.log` | A custom channel |
+
+## 2.1 A host with a log of its own
+
+A host may bring a class for `HostLog`: it gets each line and says whether the file is written as well. See
+[Platform interfaces](../customization/com_configbox_platform_interfaces.md#events-log-and-cache-of-the-host). Joomla, WordPress and
+Magento have none, and the files are written as described here.
 
 ## 2a. Rotation and retention (since 2026-12-21)
 
@@ -52,14 +58,15 @@ Log lines can hold e-mail and IP addresses, so the files do not grow and stay fo
   being asked (the settings' own query failing, say), or any failure in it, gets the defaults
   (`KLog::DEFAULT_MAX_SIZE_MB`, `KLog::DEFAULT_RETENTION_DAYS`). `KLog::getLimits()` returns what applies.
 
-What is not logged any more: an unknown controller or view in a request used to write the visitor's IP
-address, country and the whole request (`$_REQUEST`) to `configbox_warnings.log`; it now writes the name only.
+An unknown controller or view in a request is written to `configbox_warnings.log` with its name only, without
+the visitor's IP address, country or the request itself.
 
 ## 2b. The visitor's address (trusted proxies)
 
 `ConfigboxLocationHelper::getClientIpV4Address()` (IPv4 or IPv6 despite the name; the session row, geolocation
-and some payment connectors read it) takes **`REMOTE_ADDR`** - never `Client-IP`, `X-Forwarded-IP` or
-`X-Forwarded-For` on their own, which any caller can send. It used to take them first. Same rule as
+and some payment connectors read it; the service behind it is `Rovexo\CbxCore\Framework\Http\ClientAddress`, the
+proxies are `Framework\Http\TrustedProxies`) takes **`REMOTE_ADDR`** - never `Client-IP`, `X-Forwarded-IP` or
+`X-Forwarded-For` on their own, which any caller can send. Same rule as
 `ConfigboxRateLimitHelper::getClientAddress()`.
 
 Behind a load balancer or CDN, list its addresses or CIDR ranges in **Settings → Data protection → Trusted
@@ -134,3 +141,90 @@ How a failed query reaches the log differs by connection: KenedoDatabase writes 
 query returns false (as on WordPress); where mysqli is in exception mode (as on Joomla - PHP 8.1+'s
 default), a plain `setQuery()`/`query()` failure is thrown as a `mysqli_sql_exception` before that
 and shows up wherever the caller catches it. Prepared queries log `db_error` on every platform.
+
+## 5. Old-style use: what a store still writes the old way (since 2026-12-26)
+
+A store's customization may go on with the table names from before the rename and with the class names
+and class files from before the namespaces: all of it keeps working. `Rovexo\CbxCore\Framework\Compat\OldStyleUse`
+writes one line per place to `configbox_deprecated.log`, so that a store can find what it has left to
+turn. The lines begin `Old style:` (`grep 'Old style:' configbox_deprecated.log`). The store's side of it:
+[Find what is still old-style: the log](../customization/cbx_upgrade_to_services.md#old-style-log).
+
+| Kind | When it is noted | Who tells the service |
+|---|---|---|
+| `table name` | A statement in which an old table name was translated to the new one, on a database that has the new names | `KenedoDatabase::nameTablesAsTheDatabaseDoes()`, for a statement that came back changed |
+| `class name` | A file of the customization folder is the first in the process to ask for a class by its old name (an alias of `compat/map.php`) | `Framework\Autoloader::load()`, through the listener that `external/kenedo/helpers/init.php` sets with `Autoloader::tellOldNames()` |
+| `class file` | `controllers/<short name>.php`, `models/<short name>.php` or `views/<short name>/view.html.php` is loaded from the customization folder | `KenedoModel::getModel()`, `KenedoView::getView()`, `KenedoController::getController()` and `controllerExists()`, `KenedoAutoload::loadClass()` |
+| `model name` | A model is asked for with the prefix Admin (`ConfigboxModelAdminquestions`), by whatever code except the update scripts and the engine | `KenedoModel::getModel()` |
+| `file name` | `model_property_customization/admin<name>.php`, or the name of a model that was renamed or merged, is read | `KenedoModel::getCustomPropertyDefinitions()` |
+
+One line of each kind, as KLog writes it (time, channel, the line's id, who logged, the text). A class file
+at the old place of a class of the component (`controllers/cart.php`) is told the class to write instead
+(`Now: the class CbxCustom\Sales\Controllers\CartController in src/ of the customization folder, which
+extends Rovexo\CbxCore\Sales\Controllers\CartController`, section `r-mvc-override`):
+
+```
+2026-12-26 14:03:11	deprecated	k3v9x0a2bq	Rovexo\CbxCore\Framework\Compat\OldStyleUse->writeLine (Line 350)	Old style: table name #__configbox_products in a statement, at /var/www/html/components/com_configbox/data/customization/observers/prices.php, line 15. Now: #__cbx_products. It keeps working. Guide: docs/customization/cbx_upgrade_to_services.md#r-sql
+2026-12-26 14:03:11	deprecated	p0c4m7t1zs	Rovexo\CbxCore\Framework\Compat\OldStyleUse->writeLine (Line 350)	Old style: class name ConfigboxModelProduct, at /var/www/html/components/com_configbox/data/customization/observers/prices.php, line 10. Now: Rovexo\CbxCore\Catalog\Models\ProductModel. It keeps working. Guide: docs/customization/cbx_upgrade_to_services.md#look-up-an-old-name
+2026-12-26 14:03:11	deprecated	h8d2w5r6ny	Rovexo\CbxCore\Framework\Compat\OldStyleUse->writeLine (Line 350)	Old style: controller class ConfigboxControllerStock from a class file of the old kind, at /var/www/html/components/com_configbox/data/customization/controllers/stock.php, line 6. Now: a class under CbxCustom\ in src/<Area>/Controllers/ of the customization folder. It keeps working. Guide: docs/customization/cbx_upgrade_to_services.md#r-mvc-new
+```
+
+**Where a statement comes from** is read from the call (`debug_backtrace()` without arguments, 10 steps, 40
+when those do not settle it). The file that sent the statement decides: a file of the customization folder
+or of the host (a plugin, a site template, a script) is the place. A file of the component sends an old name
+only when it was handed one (a table name as an argument): then the nearest file of the customization folder
+further out in the call is the place, and the component's file when there is none.
+
+**What is not noted:**
+
+- Statements while update scripts run (`UpdateProgress::getScript()` names one): the scripts were written
+  with the old names and keep them. The database class asks, not the service: the service is made from the
+  host's paths and the kernel alone, so a class file can be noted in a process that has no database.
+- The code that keeps old names on purpose, as `build/table-names-sweep-rules.php` lists it: the encoded
+  engine (known by its classes, wherever its files are), `helpers/updates/`, the code that renames the tables
+  (`OldStyleUse::KEPT_ON_PURPOSE`, `ENGINE_CLASSES`). A unit test holds the two lists together.
+- A database that still has the old names (before update `3.8.800`): nothing is old style there yet.
+- A class name whose class is loaded already. The name is an alias then, PHP answers it without asking the
+  autoloader, and nothing can see the use. So the log has a class name only where a store's file was the
+  first of the request to ask, in its own code (`new ConfigboxModelProduct()`, `extends ConfigboxViewQuestion`,
+  `class_exists('…')`): the framework's names (`KenedoModel`, `KText`) are loaded before a store's code runs
+  and almost never show.
+- A class name handed to a factory (`KenedoModel::getModel('ConfigboxModelProduct')`): the component asks
+  for the class there, and the component's own code hands such names in many places.
+- The old static classes (`ConfigboxTaxTreatment::normalizeVatId()`): they are classes of their own, not
+  aliases. The customization check lists every use of them (`name.old`, a note).
+
+**Once a day per place.** A place is the kind, what was used, the file and the line. What was written today
+is kept in `cbx_old_style_use_seen.txt` beside the log files: the day (UTC) and under it one 16-character hash per
+place. On another day the file starts anew. Delete it to have every place written again today. Two requests
+that see a new place in the same moment can both write it. It is a file and not a cache entry, because a
+statement is noted while it is on its way and the cache asks the database for its keys, and because the
+cache is emptied by every save in the back office.
+
+**Nothing is written in the middle of a statement.** A use is kept for the request, and the lines are
+written at its end (`Kernel::atEndOfRequest()`, the piece `old-style use log`). KLog may read a setting
+before its first line, and a statement inside another one is what the database class from before the
+interfaces cannot take. `Cbx::get(OldStyleUse::class)->getSeen()` gives what the request saw so far, written
+or not: kind, what, what to write now, file, line, the guide's section, and whether a line was written.
+
+**Never in the way.** A failure to read the call, to remember or to write is swallowed, and so is a service
+that cannot be made (a store's class in its place that fails): each place that tells it catches. When the file of
+the day cannot be written, no line is written either: a line with every request would be worse than none.
+On a host that names no log folder nothing is queued.
+
+**What it costs**, measured on the unit level (10,000 translations, PHP 8.5 without opcache):
+
+| Statement | Before | With the log |
+|---|---|---|
+| Names no table of the component | 0.34 µs | 0.35 µs |
+| New names only | 0.39 µs | 0.40 µs |
+| An old name | 0.87 µs | 3.1 µs |
+
+A statement without an old name gets one comparison of what came back with what went in: 0.01 to 0.02 µs,
+measured in one process against the method as it was. A statement with an old name pays for the look at
+the call and a second reading of the statement, each time it is sent (2.3 µs). A class asked by its old name for the first time costs 0.45 µs more
+(a look at four steps of the call), once per name and process; a loaded class file costs 0.13 µs.
+
+**A store replaces the service** with `CbxCustom\Framework\Compat\OldStyleUse`: other folders that count
+as the store's (`getStoreFolders()`), another text (`getLine()`), another place for the lines
+(`writeLine()`), other code that is left out (the constants `KEPT_ON_PURPOSE` and `ENGINE_CLASSES`).

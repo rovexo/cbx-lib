@@ -32,7 +32,7 @@ flowchart LR
     E["Pricing / rules engine<br/>(ionCube-encoded)"]
     C["Commerce: cart, checkout,<br/>orders, quotations"]
   end
-  J["Joomla 3.0 – 6.x<br/>(component)"] --- CORE
+  J["Joomla 4.0 – 6.x<br/>(component)"] --- CORE
   W["WordPress ≥ 5.0<br/>(plugin)"] --- CORE
   M["Magento 2<br/>(composer module)"] --- CORE
   S["Standalone PHP"] --- CORE
@@ -47,11 +47,20 @@ product. Details: the [platform guides](../platform/joomla/com_configbox_joomla_
 
 | | Joomla | WordPress | Magento 2 |
 |---|---|---|---|
-| Host version | Joomla 3.0 – 6.99 | WordPress 5.0 – 7.x | Magento 2.4.4+, PHP 8.1 – 8.5 (module via `composer require rovexo/cbx-magento:^4.0`) |
+| Host version | Joomla 4.0 – 6.x (4.4 or later recommended) | WordPress 6.5 – 7.x | Magento 2.4.4+, PHP 8.1 – 8.5 (module via `composer require rovexo/cbx-magento:^4.0`) |
 | PHP | 8.1 – 8.5 | 8.1 – 8.5 | per your Magento version |
 | PHP extensions | `gd`, `json`, `mbstring`, `mysqli`, … (installer-enforced) | `gd`, `mbstring`, `mysqli`, `xml`, `zip`, `openssl`, … (activation-checked) | standard Magento stack |
 | Database | MySQL (InnoDB, real foreign keys, `utf8mb4`) | same | same |
 | ionCube Loader (free) | 15.5+ on PHP 8.5, 15+ on 8.4, 14+ on 8.3, 13+ below | same | same |
+
+**Laravel** (new in 4.2): Laravel 13, PHP 8.3 or later, MySQL 8 or MariaDB 10.6, or later, the same ionCube Loader; installed with Composer
+from the download (`rovexo/cbx-laravel`), together with `spatie/laravel-permission` for the staff's roles.
+→ [Laravel platform guide](../platform/laravel/com_configbox_laravel_platform_guide.md)
+
+**Symfony** (new in 4.2): Symfony 7.4 or 8, PHP 8.2 or later as PHP-FPM or Apache's module, MySQL 5.7 or MariaDB 10.6, or later,
+the same ionCube Loader; installed with Composer from the download (`rovexo/cbx-symfony`). The bundle brings the accounts and
+roles of customers and staff itself and needs no other package for them.
+→ [Symfony platform guide](../platform/symfony/com_configbox_symfony_platform_guide.md)
 
 ### About the ionCube Loader — smaller than it sounds
 
@@ -100,7 +109,7 @@ On a dev install (Joomla shown; WordPress mirrors it with `wp configbox`):
 
 ```bash
 # 1. Mint a read token
-php cli/joomla.php configbox:token:mint --name=eval --scopes=read
+php cli/joomla.php cbx:key:create eval --preset=reading
 
 # 2. First request
 curl -H "Authorization: Bearer <token>" https://your-site.example/cbx-api/v1/products

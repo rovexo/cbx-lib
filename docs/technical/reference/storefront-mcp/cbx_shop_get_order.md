@@ -7,7 +7,7 @@ One order in full: its lines with what was configured on each, who it is for, th
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | Commerce is on and the store lets assistants use the cart; orders are CBX's own, or the shop system lets agents order |
 | What it does | Reads only; stays inside this store. |

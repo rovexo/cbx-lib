@@ -1,15 +1,20 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Database\TableNames;
+use Rovexo\CbxCore\Framework\Http\Responses;
+use Rovexo\CbxCore\Framework\Kernel;
+
 /**
  * ConfigboxPrivacy - a customer's rights under the GDPR, as the back office and the customer carry them out:
  * a copy of their data (Art. 15 and 20) and the erasure of it on request (Art. 17).
  *
  * NOTHING HERE RUNS BY ITSELF. The store's rule is that customer data stays as it is until a deletion request comes
  * in; anonymise() is a deliberate action of a person in the back office (or of the website's own privacy tool, the
- * Joomla com_privacy plugin), and it always writes a record of itself (#__configbox_privacy_requests).
+ * Joomla com_privacy plugin), and it always writes a record of itself (#__cbx_privacy_requests).
  *
- * THE SUBJECT. A person can be on file several times: a ConfigBox customer record (#__configbox_users, one or more,
+ * THE SUBJECT. A person can be on file several times: a ConfigBox customer record (#__cbx_users, one or more,
  * all with the same website account), and a Commerce party (#__cbx_party) with its addresses, quotes and orders. A
  * subject is all of them together (getSubjectForCustomer() / getSubjectForParty()); both entry points find the same
  * person through the website account they share.
@@ -57,7 +62,7 @@ class ConfigboxPrivacy {
 	public static function getSubjectForCustomer($cbUserId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `platform_user_id` FROM `#__configbox_users` WHERE `id` = ".(int) $cbUserId);
+		$db->setQuery("SELECT `id`, `platform_user_id` FROM `#__cbx_users` WHERE `id` = ".(int) $cbUserId);
 		$row = $db->loadAssoc();
 
 		if (!$row) {
@@ -121,7 +126,7 @@ class ConfigboxPrivacy {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `billing_email` = :email", array('email' => $email));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_users` WHERE `billing_email` = :email", array('email' => $email));
 		$cbUserIds = array_map('intval', (array) $db->loadResultList());
 
 		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_party` WHERE `email` = :email AND `kind` = 'person'", array('email' => $email));
@@ -145,7 +150,7 @@ class ConfigboxPrivacy {
 		$db = KenedoPlatform::getDb();
 
 		if ($platformUserId > 0) {
-			$db->setQuery("SELECT `id` FROM `#__configbox_users` WHERE `platform_user_id` = ".(int) $platformUserId);
+			$db->setQuery("SELECT `id` FROM `#__cbx_users` WHERE `platform_user_id` = ".(int) $platformUserId);
 			$cbUserIds = array_merge($cbUserIds, array_map('intval', (array) $db->loadResultList()));
 
 			$db->setQuery("SELECT `id` FROM `#__cbx_party` WHERE `platform_user_id` = ".(int) $platformUserId);
@@ -178,7 +183,7 @@ class ConfigboxPrivacy {
 		$db = KenedoPlatform::getDb();
 
 		foreach ($subject['cbUserIds'] as $id) {
-			$db->setQuery("SELECT CONCAT_WS(' ', `billing_first_name`, `billing_last_name`), `billing_email` FROM `#__configbox_users` WHERE `id` = ".(int) $id);
+			$db->setQuery("SELECT CONCAT_WS(' ', `billing_first_name`, `billing_last_name`), `billing_email` FROM `#__cbx_users` WHERE `id` = ".(int) $id);
 			$row = $db->loadRow();
 			if ($row && trim($row[0].$row[1]) !== '') {
 				return trim(trim($row[0]).' '.($row[1] ? '<'.$row[1].'>' : ''));
@@ -440,7 +445,7 @@ class ConfigboxPrivacy {
 		);
 
 		$db = KenedoPlatform::getDb();
-		$db->insertObject('#__configbox_privacy_requests', $row, 'id');
+		$db->insertObject('#__cbx_privacy_requests', $row, 'id');
 
 		return (int) $row->id;
 	}
@@ -450,7 +455,7 @@ class ConfigboxPrivacy {
 
 	/**
 	 * When the customer may download their own data again: their last download in the customer area
-	 * (#__configbox_privacy_requests, kind export, channel customer) plus the interval. null while they may.
+	 * (#__cbx_privacy_requests, kind export, channel customer) plus the interval. null while they may.
 	 *
 	 * @param int $cbUserId
 	 * @return array|null array('last' => UTC datetime, 'next' => UTC datetime), null when a download is allowed now
@@ -462,7 +467,7 @@ class ConfigboxPrivacy {
 			return null;
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT MAX(`done_at`) FROM `#__configbox_privacy_requests` WHERE `kind` = :kind AND `channel` = 'customer' AND `cb_user_id` = :id",
+		$db->setPreparedQuery("SELECT MAX(`done_at`) FROM `#__cbx_privacy_requests` WHERE `kind` = :kind AND `channel` = 'customer' AND `cb_user_id` = :id",
 			array('kind' => self::KIND_EXPORT, 'id' => (int) $cbUserId));
 		$last = (string) $db->loadResult();
 		if ($last === '') {
@@ -504,7 +509,7 @@ class ConfigboxPrivacy {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_privacy_requests` WHERE ".implode(' OR ', $conditions)." ORDER BY `id` DESC");
+		$db->setQuery("SELECT * FROM `#__cbx_privacy_requests` WHERE ".implode(' OR ', $conditions)." ORDER BY `id` DESC");
 
 		return (array) $db->loadObjectList();
 	}
@@ -596,7 +601,8 @@ class ConfigboxPrivacy {
 	}
 
 	/**
-	 * Sends a built ZIP to the browser and removes it.
+	 * Sends a built ZIP to the browser and removes it. The task ends here (Kernel::endTask()): the call does not
+	 * come back.
 	 *
 	 * @param string $path
 	 */
@@ -604,24 +610,17 @@ class ConfigboxPrivacy {
 
 		$fileName = 'personal-data-'.gmdate('Y-m-d').'.zip';
 
-		while (ob_get_level() > 0) {
-			ob_end_clean();
-		}
+		$response = Cbx::get(Responses::class)->file($path, $fileName, 'application/zip')
+			->setHeader('Content-Length', (string) filesize($path))
+			->setHeader('Cache-Control', 'private, no-store')
+			->setHeader('X-Content-Type-Options', 'nosniff')
+			->setTemporary(true);
 
-		header('Content-Type: application/zip');
-		header('Content-Disposition: attachment; filename="'.$fileName.'"');
-		header('Content-Length: '.filesize($path));
-		header('Cache-Control: private, no-store');
-		header('X-Content-Type-Options: nosniff');
-
-		readfile($path);
-		@unlink($path);
-
-		exit;
+		Cbx::get(Kernel::class)->endTask($response);
 	}
 
 	// =================================================================================================================
-	// Area: customer record (#__configbox_users)
+	// Area: customer record (#__cbx_users)
 	// =================================================================================================================
 
 	/**
@@ -661,7 +660,7 @@ class ConfigboxPrivacy {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$columns = ConfigboxUpdateHelper::getColumnNames('#__configbox_users');
+		$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_users');
 		$model = KenedoModel::getModel('ConfigboxModelCustomers');
 
 		// Text columns the form knows (the store's own fields included) plus the fixed set of the record.
@@ -707,7 +706,7 @@ class ConfigboxPrivacy {
 				$sets[] = "`platform_user_id` = 0";
 			}
 
-			$db->setQuery("UPDATE `#__configbox_users` SET ".implode(', ', $sets)." WHERE `id` = ".(int) $id);
+			$db->setQuery("UPDATE `#__cbx_users` SET ".implode(', ', $sets)." WHERE `id` = ".(int) $id);
 			$db->query();
 			$changed++;
 
@@ -746,7 +745,8 @@ class ConfigboxPrivacy {
 
 		foreach ($subject['partyIds'] as $id) {
 			$db->setPreparedQuery("UPDATE `#__cbx_party` SET `display_name` = :name, `first_name` = NULL, `last_name` = NULL, `email` = :email, `phone` = NULL,
-				`tax_id` = NULL, `tax_id_type` = NULL, `custom_fields` = NULL, `platform_user_id` = NULL, `is_anonymous` = '1', `updated_at` = UTC_TIMESTAMP()
+				`tax_id` = NULL, `tax_id_type` = NULL, `buyer_company_name` = NULL, `buyer_reference` = NULL, `custom_fields` = NULL, `platform_user_id` = NULL,
+				`is_anonymous` = '1', `updated_at` = UTC_TIMESTAMP()
 				WHERE `id` = :id AND `kind` = 'person'", array('name' => self::ANONYMOUS_NAME, 'email' => self::getAnonymousEmail($id), 'id' => (int) $id));
 			$db->query();
 			$changed += (int) $db->getAffectedRows();
@@ -826,7 +826,7 @@ class ConfigboxPrivacy {
 
 		foreach ($quotes as &$quote) {
 			// What the store wrote for itself about the customer stays out of the customer's copy (Art. 15 (4)).
-			unset($quote['internal_note'], $quote['internal_note_updated_by_user_id'], $quote['internal_note_updated_at']);
+			unset($quote['internal_note'], $quote['internal_note_updated_by_user_id'], $quote['internal_note_in_back_office'], $quote['internal_note_updated_at']);
 			$db->setQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = ".(int) $quote['id']);
 			$quote['lines'] = (array) self::loadAssocListSafely($db);
 		}
@@ -835,7 +835,7 @@ class ConfigboxPrivacy {
 	}
 
 	/**
-	 * The address snapshots, the customer's reference, the messages and notes. A quote that became an order keeps
+	 * The address snapshots, the customer's reference and note, the messages and the store's note. A quote that became an order keeps
 	 * its numbers and lines; the order has its own copy of the addresses.
 	 */
 	public static function anonymiseQuotes($subject, $options) {
@@ -849,7 +849,7 @@ class ConfigboxPrivacy {
 		$db = KenedoPlatform::getDb();
 		$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_quote');
 		$sets = array();
-		foreach (array('billing_address_snapshot', 'shipping_address_snapshot', 'customer_reference', 'store_message', 'internal_note') as $name) {
+		foreach (array('billing_address_snapshot', 'shipping_address_snapshot', 'customer_reference', 'buyer_note', 'store_message', 'internal_note') as $name) {
 			if (isset($columns[$name])) {
 				$sets[] = "`".$name."` = NULL";
 			}
@@ -901,9 +901,13 @@ class ConfigboxPrivacy {
 		$rows = (array) $db->loadAssocList();
 
 		foreach ($rows as &$row) {
-			unset($row['internal_note'], $row['internal_note_updated_by_user_id'], $row['internal_note_updated_at']);
+			unset($row['internal_note'], $row['internal_note_updated_by_user_id'], $row['internal_note_in_back_office'], $row['internal_note_updated_at']);
 			$db->setQuery("SELECT * FROM `#__cbx_order_line` WHERE `order_id` = ".(int) $row['id']);
 			$row['lines'] = (array) self::loadAssocListSafely($db);
+			if (ConfigboxUpdateHelper::tableExists('#__cbx_shipments')) {
+				$db->setQuery("SELECT `carrier`, `tracking_number`, `status`, `created_at` FROM `#__cbx_shipments` WHERE `order_id` = ".(int) $row['id']);
+				$row['shipments'] = (array) self::loadAssocListSafely($db);
+			}
 		}
 
 		return array('rows' => $rows);
@@ -911,7 +915,7 @@ class ConfigboxPrivacy {
 
 	/**
 	 * Orders are business records: within the retention period (order_retention_years) they stay as they are. Older
-	 * ones lose the address snapshots and the customer's reference; numbers, amounts and taxes stay.
+	 * ones lose the address snapshots, the customer's reference and note; numbers, amounts and taxes stay.
 	 */
 	public static function anonymiseOrders($subject, $options) {
 
@@ -934,13 +938,16 @@ class ConfigboxPrivacy {
 			$db = KenedoPlatform::getDb();
 			$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_order');
 			$sets = array();
-			foreach (array('billing_address_snapshot', 'shipping_address_snapshot', 'customer_reference', 'internal_note') as $name) {
+			foreach (array('billing_address_snapshot', 'shipping_address_snapshot', 'customer_reference', 'buyer_note', 'internal_note') as $name) {
 				if (isset($columns[$name])) {
 					$sets[] = "`".$name."` = NULL";
 				}
 			}
 			$db->setQuery("UPDATE `#__cbx_order` SET ".implode(', ', $sets)." WHERE `id` IN (".implode(',', $old).")");
 			$db->query();
+			if (ConfigboxUpdateHelper::tableExists('#__cbx_packages')) {
+				\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Shipping\Dispatch\LabelKeeping::class)->forget($old);
+			}
 		}
 
 		return array(
@@ -951,7 +958,7 @@ class ConfigboxPrivacy {
 	}
 
 	// =================================================================================================================
-	// Area: orders of the classic checkout (#__cbcheckout_order_records / _users)
+	// Area: orders of the classic checkout (#__cbx_classic_order_records / _users)
 	// =================================================================================================================
 
 	/**
@@ -960,12 +967,12 @@ class ConfigboxPrivacy {
 	 */
 	protected static function getClassicOrderRows($subject) {
 
-		if (!$subject['cbUserIds'] || ConfigboxUpdateHelper::tableExists('#__cbcheckout_order_records') == false) {
+		if (!$subject['cbUserIds'] || ConfigboxUpdateHelper::tableExists('#__cbx_classic_order_records') == false) {
 			return array();
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `created_on`, `status` FROM `#__cbcheckout_order_records` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `created_on`, `status` FROM `#__cbx_classic_order_records` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
 
 		return (array) $db->loadAssocList();
 	}
@@ -977,12 +984,12 @@ class ConfigboxPrivacy {
 		$db = KenedoPlatform::getDb();
 
 		foreach ($orders as $order) {
-			$db->setQuery("SELECT * FROM `#__cbcheckout_order_users` WHERE `order_id` = ".(int) $order['id']);
+			$db->setQuery("SELECT * FROM `#__cbx_classic_order_users` WHERE `order_id` = ".(int) $order['id']);
 			$customer = $db->loadAssoc();
 			if ($customer) {
 				unset($customer['password']);
 			}
-			$db->setQuery("SELECT `id`, `created_on`, `paid`, `paid_on`, `status`, `comment` FROM `#__cbcheckout_order_records` WHERE `id` = ".(int) $order['id']);
+			$db->setQuery("SELECT `id`, `created_on`, `paid`, `paid_on`, `status`, `comment` FROM `#__cbx_classic_order_records` WHERE `id` = ".(int) $order['id']);
 			$row = (array) $db->loadAssoc();
 			$row['customer'] = $customer;
 			$rows[] = $row;
@@ -1007,7 +1014,7 @@ class ConfigboxPrivacy {
 		$placedStatuses = self::getClassicPlacedStatuses();
 
 		$db = KenedoPlatform::getDb();
-		$columns = ConfigboxUpdateHelper::getColumnNames('#__cbcheckout_order_users');
+		$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_classic_order_users');
 		$changed = 0;
 		$kept = 0;
 
@@ -1029,10 +1036,10 @@ class ConfigboxPrivacy {
 				}
 			}
 			if ($sets) {
-				$db->setQuery("UPDATE `#__cbcheckout_order_users` SET ".implode(', ', $sets)." WHERE `order_id` = ".(int) $order['id']);
+				$db->setQuery("UPDATE `#__cbx_classic_order_users` SET ".implode(', ', $sets)." WHERE `order_id` = ".(int) $order['id']);
 				$db->query();
 			}
-			$db->setQuery("UPDATE `#__cbcheckout_order_records` SET `comment` = NULL, `ga_client_id` = '' WHERE `id` = ".(int) $order['id']);
+			$db->setQuery("UPDATE `#__cbx_classic_order_records` SET `comment` = NULL, `ga_client_id` = '' WHERE `id` = ".(int) $order['id']);
 			$db->query();
 			$changed++;
 		}
@@ -1066,7 +1073,7 @@ class ConfigboxPrivacy {
 	}
 
 	// =================================================================================================================
-	// Area: carts (#__configbox_carts)
+	// Area: carts (#__cbx_carts)
 	// =================================================================================================================
 
 	/**
@@ -1080,7 +1087,7 @@ class ConfigboxPrivacy {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_carts` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
+		$db->setQuery("SELECT * FROM `#__cbx_carts` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
 
 		return (array) $db->loadAssocList();
 	}
@@ -1091,7 +1098,7 @@ class ConfigboxPrivacy {
 		$db = KenedoPlatform::getDb();
 
 		foreach ($carts as &$cart) {
-			$db->setQuery("SELECT * FROM `#__configbox_cart_positions` WHERE `cart_id` = ".(int) $cart['id']);
+			$db->setQuery("SELECT * FROM `#__cbx_cart_positions` WHERE `cart_id` = ".(int) $cart['id']);
 			$cart['positions'] = (array) self::loadAssocListSafely($db);
 		}
 
@@ -1113,8 +1120,8 @@ class ConfigboxPrivacy {
 
 		$db = KenedoPlatform::getDb();
 		$inOrders = array();
-		if (ConfigboxUpdateHelper::tableFieldExists('#__cbcheckout_order_records', 'cart_id')) {
-			$db->setQuery("SELECT DISTINCT `cart_id` FROM `#__cbcheckout_order_records` WHERE `cart_id` IN (".implode(',', array_map('intval', array_column($carts, 'id'))).")");
+		if (ConfigboxUpdateHelper::tableFieldExists('#__cbx_classic_order_records', 'cart_id')) {
+			$db->setQuery("SELECT DISTINCT `cart_id` FROM `#__cbx_classic_order_records` WHERE `cart_id` IN (".implode(',', array_map('intval', array_column($carts, 'id'))).")");
 			$inOrders = array_map('intval', (array) $db->loadResultList());
 		}
 
@@ -1126,7 +1133,7 @@ class ConfigboxPrivacy {
 				$kept++;
 				continue;
 			}
-			$db->setQuery("DELETE FROM `#__configbox_carts` WHERE `id` = ".(int) $cart['id']);
+			$db->setQuery("DELETE FROM `#__cbx_carts` WHERE `id` = ".(int) $cart['id']);
 			$db->query();
 			$changed++;
 		}
@@ -1149,9 +1156,9 @@ class ConfigboxPrivacy {
 		$texts = array();
 
 		if ($subject['cbUserIds']) {
-			$db->setQuery("SELECT c.`selection` FROM `#__configbox_cart_position_configurations` AS c
-				JOIN `#__configbox_cart_positions` AS p ON p.`id` = c.`cart_position_id`
-				JOIN `#__configbox_carts` AS k ON k.`id` = p.`cart_id`
+			$db->setQuery("SELECT c.`selection` FROM `#__cbx_cart_position_configurations` AS c
+				JOIN `#__cbx_cart_positions` AS p ON p.`id` = c.`cart_position_id`
+				JOIN `#__cbx_carts` AS k ON k.`id` = p.`cart_id`
 				WHERE k.`user_id` IN (".implode(',', $subject['cbUserIds']).") AND c.`selection` LIKE '%file%'");
 			$texts = array_merge($texts, (array) self::loadResultListSafely($db));
 		}
@@ -1187,8 +1194,8 @@ class ConfigboxPrivacy {
 		}
 
 		$classicIds = array_map('intval', array_column(self::getClassicOrderRows($subject), 'id'));
-		if ($classicIds && ConfigboxUpdateHelper::tableExists('#__cbcheckout_order_configurations')) {
-			$db->setQuery("SELECT c.`value` FROM `#__cbcheckout_order_configurations` AS c JOIN `#__cbcheckout_order_positions` AS p ON p.`id` = c.`position_id`
+		if ($classicIds && ConfigboxUpdateHelper::tableExists('#__cbx_classic_order_configurations')) {
+			$db->setQuery("SELECT c.`value` FROM `#__cbx_classic_order_configurations` AS c JOIN `#__cbx_classic_order_positions` AS p ON p.`id` = c.`position_id`
 				WHERE p.`order_id` IN (".implode(',', $classicIds).") AND c.`value` LIKE '%file%'");
 			$texts = array_merge($texts, (array) self::loadResultListSafely($db));
 		}
@@ -1259,12 +1266,12 @@ class ConfigboxPrivacy {
 	 */
 	protected static function getConversationIds($subject) {
 
-		if (!$subject['cbUserIds'] || ConfigboxUpdateHelper::tableExists('#__configbox_chat_conversations') == false) {
+		if (!$subject['cbUserIds'] || ConfigboxUpdateHelper::tableExists('#__cbx_chat_conversations') == false) {
 			return array();
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_chat_conversations` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
+		$db->setQuery("SELECT `id` FROM `#__cbx_chat_conversations` WHERE `user_id` IN (".implode(',', $subject['cbUserIds']).") ORDER BY `id`");
 
 		return array_map('intval', (array) $db->loadResultList());
 	}
@@ -1278,12 +1285,12 @@ class ConfigboxPrivacy {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `reference`, `product_id`, `page_url`, `created_at`, `updated_at` FROM `#__configbox_chat_conversations` WHERE `id` IN (".implode(',', $ids).") ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `reference`, `product_id`, `page_url`, `created_at`, `updated_at` FROM `#__cbx_chat_conversations` WHERE `id` IN (".implode(',', $ids).") ORDER BY `id`");
 		$rows = (array) $db->loadAssocList();
 		$documents = ConfigboxChatOutcomeHelper::getDocuments($ids);
 
 		foreach ($rows as &$row) {
-			$db->setQuery("SELECT * FROM `#__configbox_chat_turns` WHERE `conversation_id` = ".(int) $row['id']." ORDER BY `id`");
+			$db->setQuery("SELECT * FROM `#__cbx_chat_turns` WHERE `conversation_id` = ".(int) $row['id']." ORDER BY `id`");
 			$turns = (array) self::loadAssocListSafely($db);
 			$row['messages'] = array();
 			foreach ($turns as $turn) {
@@ -1314,24 +1321,24 @@ class ConfigboxPrivacy {
 		$list = implode(',', $ids);
 		$db = KenedoPlatform::getDb();
 
-		if (ConfigboxUpdateHelper::tableExists('#__configbox_chat_recommendation_evidence')) {
-			$db->setQuery("UPDATE `#__configbox_chat_recommendation_evidence` SET `quote` = '', `redacted_at` = UTC_TIMESTAMP() WHERE `conversation_id` IN (".$list.")");
+		if (ConfigboxUpdateHelper::tableExists('#__cbx_chat_recommendation_evidence')) {
+			$db->setQuery("UPDATE `#__cbx_chat_recommendation_evidence` SET `quote` = '', `redacted_at` = UTC_TIMESTAMP() WHERE `conversation_id` IN (".$list.")");
 			$db->query();
 		}
 
-		if (ConfigboxUpdateHelper::tableExists('#__configbox_chat_events') && ConfigboxUpdateHelper::tableFieldExists('#__configbox_chat_events', 'conversation_id')) {
-			$db->setQuery("DELETE FROM `#__configbox_chat_events` WHERE `conversation_id` IN (".$list.")");
+		if (ConfigboxUpdateHelper::tableExists('#__cbx_chat_events') && ConfigboxUpdateHelper::tableFieldExists('#__cbx_chat_events', 'conversation_id')) {
+			$db->setQuery("DELETE FROM `#__cbx_chat_events` WHERE `conversation_id` IN (".$list.")");
 			$db->query();
 		}
 
-		$db->setQuery("DELETE FROM `#__configbox_chat_conversations` WHERE `id` IN (".$list.")");
+		$db->setQuery("DELETE FROM `#__cbx_chat_conversations` WHERE `id` IN (".$list.")");
 		$db->query();
 
 		return array('changed' => count($ids));
 	}
 
 	// =================================================================================================================
-	// Area: AI agent activity (#__configbox_agent_log)
+	// Area: AI agent activity (#__cbx_agent_log)
 	// =================================================================================================================
 
 	/**
@@ -1355,12 +1362,12 @@ class ConfigboxPrivacy {
 
 		$condition = self::getAgentLogCondition($subject);
 
-		if ($condition === '' || ConfigboxUpdateHelper::tableExists('#__configbox_agent_log') == false) {
+		if ($condition === '' || ConfigboxUpdateHelper::tableExists('#__cbx_agent_log') == false) {
 			return array('rows' => array());
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `occurred`, `connection_name`, `surface`, `tool`, `kind`, `outcome`, `summary`, `subject_type`, `subject_id`, `amount`, `currency` FROM `#__configbox_agent_log` WHERE ".$condition." ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `occurred`, `connection_name`, `surface`, `tool`, `kind`, `outcome`, `summary`, `subject_type`, `subject_id`, `amount`, `currency` FROM `#__cbx_agent_log` WHERE ".$condition." ORDER BY `id`");
 
 		return array('rows' => (array) $db->loadAssocList());
 	}
@@ -1372,12 +1379,12 @@ class ConfigboxPrivacy {
 
 		$condition = self::getAgentLogCondition($subject);
 
-		if ($condition === '' || ConfigboxUpdateHelper::tableExists('#__configbox_agent_log') == false) {
+		if ($condition === '' || ConfigboxUpdateHelper::tableExists('#__cbx_agent_log') == false) {
 			return array('changed' => 0);
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("UPDATE `#__configbox_agent_log` SET `cb_user_id` = NULL, `party_id` = NULL, `user_name` = NULL, `summary` = '', `reason` = NULL,
+		$db->setQuery("UPDATE `#__cbx_agent_log` SET `cb_user_id` = NULL, `party_id` = NULL, `user_name` = NULL, `summary` = '', `reason` = NULL,
 			`subject_label` = NULL, `detail` = NULL, `agent_identity` = NULL WHERE ".$condition);
 		$db->query();
 
@@ -1395,13 +1402,17 @@ class ConfigboxPrivacy {
 	 */
 	protected static function getAccessTables() {
 		return array(
-			'#__configbox_signin_factors'         => array('platform_user_id', 'platformUserId'),
-			'#__configbox_signin_factor_use'      => array('platform_user_id', 'platformUserId'),
-			'#__configbox_signin_security'        => array('user_id', 'cbUserIds'),
+			'#__cbx_signin_factors'         => array('platform_user_id', 'platformUserId'),
+			'#__cbx_signin_factor_use'      => array('platform_user_id', 'platformUserId'),
+			'#__cbx_signin_security'        => array('user_id', 'cbUserIds'),
 			'#__cbx_password_setup'               => array('user_id', 'cbUserIds'),
 			'#__cbx_invitation'                   => array('cb_user_id', 'cbUserIds'),
-			'#__configbox_oauth_auth_codes'       => array('cb_user_id', 'cbUserIds'),
-			'#__configbox_oauth_refresh_tokens'   => array('cb_user_id', 'cbUserIds'),
+			'#__cbx_staff_invitation'             => array('account_id', 'platformUserId'),
+			'#__cbx_signin_help'                  => array('account_id', 'platformUserId'),
+			'#__cbx_password_change'              => array('account_id', 'platformUserId'),
+			'#__cbx_api_tokens'                   => array('cb_user_id', 'cbUserIds'),
+			'#__cbx_oauth_auth_codes'       => array('cb_user_id', 'cbUserIds'),
+			'#__cbx_oauth_refresh_tokens'   => array('cb_user_id', 'cbUserIds'),
 			'#__cbx_agent_connection'             => array('cb_user_id', 'cbUserIds'),
 			'#__cbx_agent_handoff'                => array('cb_user_id', 'cbUserIds'),
 		);
@@ -1434,12 +1445,13 @@ class ConfigboxPrivacy {
 			$count = (int) $db->loadResult();
 			if ($count) {
 				// Secrets are never part of the copy - only that they exist.
-				$rows[] = array('kind' => str_replace('#__', '', $table), 'count' => $count);
+				// The kind is the table's name as the reports always had it: the old name of a renamed table
+				$rows[] = array('kind' => Cbx::get(TableNames::class)->toOld(str_replace('#__', '', $table)), 'count' => $count);
 			}
 		}
 
 		foreach ($subject['cbUserIds'] as $id) {
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_session` WHERE `data` LIKE '".$db->getEscaped(self::getSessionPattern($id))."'");
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_session` WHERE `data` LIKE '".$db->getEscaped(self::getSessionPattern($id))."'");
 			$count = (int) $db->loadResult();
 			if ($count) {
 				$rows[] = array('kind' => 'configbox_session', 'count' => $count);
@@ -1450,7 +1462,7 @@ class ConfigboxPrivacy {
 	}
 
 	/**
-	 * Removes second-step factors, password set-up links, invitations, AI agent connections and tokens, and every
+	 * Removes second-step factors, password set-up links, invitations, API keys, AI agent connections and tokens, and every
 	 * open session of the customer (they are signed out). The website account itself is the host's: it is not
 	 * removed here.
 	 */
@@ -1475,7 +1487,7 @@ class ConfigboxPrivacy {
 		}
 
 		foreach ($subject['cbUserIds'] as $id) {
-			$db->setQuery("DELETE FROM `#__configbox_session` WHERE `data` LIKE '".$db->getEscaped(self::getSessionPattern($id))."'");
+			$db->setQuery("DELETE FROM `#__cbx_session` WHERE `data` LIKE '".$db->getEscaped(self::getSessionPattern($id))."'");
 			$db->query();
 			$changed += (int) $db->getAffectedRows();
 		}

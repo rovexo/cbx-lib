@@ -7,7 +7,7 @@ Fill a dev or demo store with the sample data every platform shares.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:sampledata:seed [--layer=<layer>] [--section=<section>] [--dry-run] [--reset] [--report] [--force]
+php cli/joomla.php configbox:sampledata:seed [--layer=<layer>] [--section=<sections>] [--dry-run] [--reset] [--report] [--force]
 ```
 
 | | |
@@ -28,22 +28,22 @@ php cli/joomla.php configbox:sampledata:seed [--layer=<layer>] [--section=<secti
 
 ## Details
 
-The `configbox:sampledata:seed` command makes this site hold the sample data every CBX dev and demo site shares - the same on Joomla, WordPress and Magento. The data is declared in the component (sampledata/definition.php); the reference is docs/testing/sample-data.md.
+The `configbox:sampledata:seed` command makes this site hold the sample data every CBX dev and demo site shares - the same on every platform. The data is declared in the component (sampledata/definition.php); the reference is docs/testing/sample-data.md.
 
 The sample data is in development checkouts only: release packages (4.0.1 and later) leave the sampledata folder out, and on such an install the command says so and exits with 1.
 
 Two layers:
 
 ```
-demo    a catalogue that shows every feature, customer groups, eight sales partners with
-        territories, regional sales managers, companies with people and roles, two years of
-        quotes and orders, one document for every state, invitations, agent activity
+demo    a catalogue that shows every feature, customer groups, eight sales partners with territories,
+        regional sales managers, companies with people and roles, two years of quotes and orders, one
+        document for every state, invitations, agent activity
 suite   the marked fixtures the E2E suites rely on (everything named "E2E...")
 ```
 
 It can be run as often as you like: every record is found again by its name, number or e-mail address, and a second run changes nothing. Dates are relative to the day it runs.
 
-It makes no host users and sets no passwords. The shared accounts (docs/testing/accounts.md) must exist on the host first; the seeder ties them to their companies and reports any it does not find. The languages come first: en-GB and de-DE must be installed on the host (a site with en-US gets the English texts under that tag), and the seeder switches them on in ConfigBox.
+It makes no host users and sets no passwords. The shared accounts (docs/testing/accounts.md) must exist on the host first; the seeder ties them to their companies and reports any it does not find. The languages come first: en-GB and de-DE must be installed on the host (a site with en-US gets the English texts under that tag), and the seeder switches them on in CBX.
 
 It refuses on a site that is not marked as a dev or demo site. Mark one by setting `CB_SAMPLE_DATA=1` in the environment of the command, or pass `--force`.
 
@@ -57,7 +57,7 @@ php cli/joomla.php configbox:sampledata:seed --section=history --reset          
 
 `--reset` removes only what the seeder made of the things that pile up or go stale: the generated history, the fixed documents, people, requests, invitations and activity entries. It never removes a product, a customer group, a company or a manager.
 
-Pass the global `--live-site=https://www.example.com` (or set a real `$live_site` in configuration.php): the licence check and the documents the seeder renders need the store's address, and without it no documents are made - silently.
+Where the website system does not tell a command the store's address, pass it with the global `--live-site=https://www.example.com` (on Joomla a real `$live_site` in configuration.php does as well), on WordPress with `--url`. The licence check and the documents the seeder renders need the store's address, and without it no documents are made - silently.
 
 ## Exit codes
 

@@ -19,25 +19,14 @@
 3. **The page decoration is PHP code, not HTML.** Header, footer, fold lines and page numbers are drawn
    on every page by the view's `header_footer` template through a dompdf page callback.
 
-### Why (December 2026)
+### Why
 
-Until then the order record (`views/position`) printed a text answer as HTML, and dompdf ran with PHP
-enabled because the decoration was a `<script type="text/php">` block in the PDF's HTML. Verified on
-the old build with a canary file in the web container's `/tmp`:
-
-| Who | What they did | What happened |
-|---|---|---|
-| a guest | typed `<script type="text/php">…</script>` into a text box, put the line in the cart, clicked *Request quotation* (the PDF download) | the PHP ran on the server |
-| a guest | the same block as the *comment* of a quotation request, on a store with a quotation notification (status 11 attaches the quotation PDF) | the PHP ran on the server while the mail was made - nobody had to open anything |
-| a back-office user | opened the order, or its manufacturing slip | the guest's `<b>`, `<img onerror=…>` and script were live in the admin's page; the slip ran the PHP again |
-| the customer, the shop | the cart page, the order mails | the markup was live |
-| an assistant over the storefront MCP server | set such an answer on a line of the store's classic cart (`cbx_shop_set_selection`, `cbx_shop_add_to_cart`) | the same as the guest, once someone requested the quotation or the slip of it (read from the code, not tested; no MCP tool makes a classic quotation or order itself) |
-
-The Commerce 2 documents (`views/commerce2quote`, `commerce2order`, `commerce2quotepdf`) escaped
-already: an answer set over MCP into a Commerce 2 quote never reached a live sink.
-
-The old decoration also wrote the store's details (admin data) into the PHP source dompdf evaluated;
-a quote character in the shop name broke the footer, and anything more ran as code.
+What a visitor types into a text box, or an assistant sets over MCP, is printed in many places: the
+cart page, the order in the back office, the mails, the quotation, the manufacturing slip and the
+Commerce 2 documents. Some of them are made without anybody looking first, such as the quotation PDF
+a notification mail attaches. So each of them prints the value as text, and dompdf runs nothing it
+finds in the HTML. The store's own details in the footer are drawn as text too, whatever characters
+they contain.
 
 ---
 
@@ -137,8 +126,9 @@ Commerce 2 documents with a delivery address, a delivery block below it. A block
 (light grey, dark rule on the left, 9 pt, line height 1.55, a small upper-case `.block-label`); the
 details block adds `.data-block` (lighter grey, lighter rule). The key column of a details table is
 `width: 1%` with `nowrap` - it takes the width of its longest key, so long values (an e-mail) keep the
-room. Names: `ConfigboxCountryHelper::getAddressNameLines($person, $company)` gives the person and the
-company once each, never the company twice. The CSS is the shared `pdfdocument/tmpl/styles.php`
+room. Names: `ConfigboxCountryHelper::getAddressNameLines($person, $company)` (the service
+`Store\Places\AddressLines`, `getNameLines()`) gives the person and the company once each, never the company
+twice. The CSS is the shared `pdfdocument/tmpl/styles.php`
 (`.parties`, `.party-block`, `.data-block`, `.block-label`, `.meta`; the legacy templates carry these
 classes beside their own); the Commerce 2 details column is `commerce2quotepdf/tmpl/meta.php`.
 
@@ -148,7 +138,7 @@ A product with a code generator (Product → Configuration code) gives every ord
 `CT-OAK-ABS-BLK-900` (`ConfigboxConfigurationCodes`, helpers/configurationcodes.php; guide:
 [Configuration codes](../customization/com_configbox_configuration_codes.md)). It is frozen with the line: Commerce 2 in
 `#__cbx_quote_line` / `#__cbx_order_line.configuration_code`, the legacy checkout in
-`#__cbcheckout_order_positions.configuration_code` (since 3.8.70; older orders have none). The setting
+`#__cbx_classic_order_positions.configuration_code` (old name `#__cbcheckout_order_positions`) (since 3.8.70; older orders have none). The setting
 **Show the configuration code to customers** (`show_configuration_code`, Settings → Quote and order pages, off by
 default) prints it as "Configuration code: …" under the line's title in the cart, on the quote and order pages, on every
 PDF and in the order overview and position blocks of the order mails (`record` and `position` views).
@@ -181,10 +171,11 @@ does it, around `getHtml()`, `getPdf()`, `getOrderHtml()` and `getOrderPdf()`, s
 
 1. It reads the document's `customer_party_id` (`#__cbx_quote` or `#__cbx_order`).
 2. It takes the language of that party's shop account (`ConfigboxCommerce2CustomerMail::getLanguageOfParty()`:
-   the first `language_tag` of the party's `#__configbox_users` rows that is not empty).
+   the first `language_tag` of the party's `#__cbx_users` (old name `#__configbox_users`) rows that is not empty).
 3. It switches with `KText::setLanguage()` only when that language is one of the store's active languages
    (`KenedoLanguageHelper::getActiveLanguageTags()`) and differs from the current one, and it forgets the
-   store records (`ConfigboxStoreHelper::forgetStoreRecords()`) on the way in and out, as
+   store records (`ConfigboxStoreHelper::forgetStoreRecords()`, the service `Store\StoreRecords::forget()`) on the
+   way in and out, as
    `ConfigboxInvoiceDocument::inOrderLanguage()` does for the invoice.
 
 A customer without an account language - a partner's customer, who has no login, or an older account -
@@ -194,7 +185,7 @@ gets them in that language.
 
 ### The invoice
 
-The invoice of a classic-checkout order (`#__cbcheckout_order_records`) is a Commerce document: one
+The invoice of a classic-checkout order (`#__cbx_classic_order_records` (old name `#__cbcheckout_order_records`)) is a Commerce document: one
 class makes it, `ConfigboxInvoiceDocument` (`helpers/invoicedocument.php`), and the
 `commerce2quotepdf` view renders it with its `invoice` template - so it has the quote's and the order
 confirmation's letterhead (`head.php`), line table and totals (`lines.php`) and footer
@@ -211,13 +202,13 @@ $invoice = ConfigboxInvoiceDocument::render($orderId, $invoiceNumber, $invoiceDa
 | `render($orderId, $number, $date)` | HTML and PDF, in the order's language (`inOrderLanguage()`); nothing stored |
 | `getView($orderId, $number, $date)` | the prepared `ConfigboxViewCommerce2Quotepdf` (layout `invoice`), in the current language |
 | `asDocument($orderRecord, $number, $date)` | the order record in the quote projection's shape, plus `invoice` (number, date, deliveryDate, orderId, orderDate, customerNumber, paymentMethod, paidOn, paymentKind, paymentDays, dueDate, taxExempt, taxNote, customerVatId, sellerVatId) and `b2b`; the tax treatment is the order's recorded one (`ConfigboxTaxTreatment::forOrder()`) |
-| `inOrderLanguage($orderId, $fn)` | runs `$fn` in the language of the order's customer (`#__cbcheckout_order_users.language_tag`), forgetting the order and store records before and after - also used for the invoice e-mail |
+| `inOrderLanguage($orderId, $fn)` | runs `$fn` in the language of the order's customer (`#__cbx_classic_order_users.language_tag` (old name `#__cbcheckout_order_users`)), forgetting the order and store records before and after - also used for the invoice e-mail |
 
 Callers: `ConfigboxModelInvoice::writeInvoice()` (the stored file; `generateInvoice()` numbers it, takes
 the release time as the invoice date, stores the row with that `released_on` and mails it when
 `send_invoice` is on) and `testautomation::legacyDocumentHtml(document=invoice)` (the same path, nothing
 stored). Storage and download are unchanged: `<customer data>/private/invoices/<number>_<unique>.pdf`,
-the row in `#__cbcheckout_order_invoices`, `controller=invoice&order_id=…` sends it as
+the row in `#__cbx_classic_order_invoices` (old name `#__cbcheckout_order_invoices`), `controller=invoice&order_id=…` sends it as
 `Invoice_<number>.pdf`.
 
 **The lines.** Each position at its regular price before discounts (title, SKU, configuration code when
@@ -277,8 +268,8 @@ there; the 1.x `.php` ones are simply no longer read). To upgrade: unpack the re
 change `DOMPDF_DIR`, remove the old folder and render every document type.
 
 The 1.x → 3.x API the component uses did not change (`Options` setters, `loadHtml`, `render`,
-`output`/`stream`, `getCanvas()->page_script()`, the canvas drawing calls). What changed in effect:
-remote access is off now (see the rules above).
+`output`/`stream`, `getCanvas()->page_script()`, the canvas drawing calls).
+Remote access is off (see the rules above).
 
 ### The page decoration
 
@@ -346,11 +337,11 @@ subject (`ObserverNotifications::processNotificationPlaceholders()`).
 
 ## 4. Tests
 
-`tests/specs/api/text-answer-injection.spec.ts` (TXTINJ-01..03): a text answer carrying a dompdf PHP
+`tests/specs/api/text-answer-injection.spec.ts` (TXTINJ-01..03): a text answer carrying a script
 block, a `<b>` and an `<img onerror>` - set through the runtime API, through a quotation request
 comment, and by an assistant over MCP - shows escaped on the cart page, the configurator page, the
-admin's order view, the quotation mail and the Commerce 2 quote document, is printed as text in the
-quotation PDF and the slip, and creates no canary file. `tests/specs/backend/order-pdfs.spec.ts` and
+admin's order view, the quotation mail and the Commerce 2 quote document, and is printed as text in the
+quotation PDF and the slip. `tests/specs/backend/order-pdfs.spec.ts` and
 `tests/specs/api/materials-orders.spec.ts` render the slips, an invoice and the production sheet.
 `tests/specs/backend/invoice-pdf.spec.ts` (INV-PDF-01..07) pins the invoice: A4, tax per rate with its net,
 B2B and B2C, the exemption note, issue and due date, the page break before the totals and the payment

@@ -61,7 +61,6 @@ class ConfigboxDocsReferenceHelper {
 		KText::setLanguage('en-GB');
 
 		$previousGrant = ConfigboxMcpHelper::getGrantedScopes();
-		$previousReadOnly = ConfigboxMcpHelper::isReadOnly();
 
 		// A few tool descriptions follow a store setting (whether the store asks agents for feedback).
 		// The pages describe the default store, whatever this one is set to.
@@ -70,27 +69,24 @@ class ConfigboxDocsReferenceHelper {
 		$previousSettings = $settingsData->getValue($settings);
 
 		// Likewise Commerce: with it on, every quote, order and sales-partner tool exists.
-		ConfigboxCommerce2Settings::get('mode');
-		$commerceCache = new ReflectionProperty('ConfigboxCommerce2Settings', 'cache');
-		$previousCommerce = $commerceCache->getValue();
+		$commerce = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commerce\CommerceSettings::class);
 
 		try {
 			$settingsData->setValue($settings, array_merge($previousSettings, self::getDocumentedSettings()));
-			$commerceCache->setValue(null, array_merge((array) $previousCommerce, self::getDocumentedCommerceSettings()));
-			ConfigboxMcpHelper::setReadOnly(false);
 			ConfigboxMcpHelper::setGrantedScopes(ConfigboxMcpHelper::getFullGrant());
 
-			$pages = array('README.md' => self::buildIndex($cliCommands));
-			$pages += self::buildBackOfficeMcpPages();
-			$pages += self::buildStorefrontMcpPages();
-			$pages += self::buildWebhookPages();
-			$pages += self::buildCliPages($cliCommands);
+			$pages = $commerce->pretend(self::getDocumentedCommerceSettings(), static function () use ($cliCommands) {
+				$pages = array('README.md' => self::buildIndex($cliCommands));
+				$pages += self::buildBackOfficeMcpPages();
+				$pages += self::buildStorefrontMcpPages();
+				$pages += self::buildWebhookPages();
+				$pages += self::buildCliPages($cliCommands);
+				return $pages;
+			});
 		}
 		finally {
-			$commerceCache->setValue(null, $previousCommerce);
 			$settingsData->setValue($settings, $previousSettings);
 			ConfigboxMcpHelper::setGrantedScopes($previousGrant);
-			ConfigboxMcpHelper::setReadOnly($previousReadOnly);
 			KText::setLanguage($previousLanguage);
 		}
 
@@ -141,18 +137,12 @@ class ConfigboxDocsReferenceHelper {
 	 */
 	protected static function getStorefrontToolsNeeding($key) {
 
-		$commerceCache = new ReflectionProperty('ConfigboxCommerce2Settings', 'cache');
-		$current = $commerceCache->getValue();
-
 		$all = array_keys(ConfigboxStorefrontMcpHelper::getTools());
 
-		try {
-			$commerceCache->setValue(null, array_merge((array) $current, array($key => '0')));
-			$without = array_keys(ConfigboxStorefrontMcpHelper::getTools());
-		}
-		finally {
-			$commerceCache->setValue(null, $current);
-		}
+		$commerce = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commerce\CommerceSettings::class);
+		$without = $commerce->pretend(array($key => '0'), static function () {
+			return array_keys(ConfigboxStorefrontMcpHelper::getTools());
+		});
 
 		return array_values(array_diff($all, $without));
 	}
@@ -169,7 +159,7 @@ class ConfigboxDocsReferenceHelper {
 	/**
 	 * Writes the pages and removes generated pages that are no longer generated.
 	 *
-	 * @param array[] $cliCommands
+	 * @param \Rovexo\CbxCore\Framework\Console\Description[] $cliCommands
 	 * @param string|null $directory Somewhere else than getDirectory()
 	 * @return array{written: string[], removed: string[], unchanged: int}
 	 * @throws Exception When a file cannot be written
@@ -208,7 +198,7 @@ class ConfigboxDocsReferenceHelper {
 	/**
 	 * Compares the committed pages with a fresh build, writing nothing.
 	 *
-	 * @param array[] $cliCommands
+	 * @param \Rovexo\CbxCore\Framework\Console\Description[] $cliCommands
 	 * @return array[] One {reason, path} per page that is missing, stale or no longer generated
 	 */
 	public static function check(array $cliCommands) {
@@ -271,7 +261,7 @@ class ConfigboxDocsReferenceHelper {
 	// =============================================================================================
 
 	/**
-	 * @param array[] $cliCommands
+	 * @param \Rovexo\CbxCore\Framework\Console\Description[] $cliCommands
 	 * @return string
 	 */
 	protected static function buildIndex(array $cliCommands) {
@@ -293,15 +283,15 @@ class ConfigboxDocsReferenceHelper {
 		$md .= "| [MCP server - back office](mcp/README.md) | The tools an AI assistant uses to build the catalogue and run the store, over stdio (`configbox:mcp`) or `POST /cbx-api/mcp` with an API key | ".$backOffice." tools |\n";
 		$md .= "| [MCP server - storefront](storefront-mcp/README.md) | The tools a customer's own AI agent shops with, acting as that customer | ".$storefront." tools |\n";
 		$md .= "| [Webhooks](webhooks/README.md) | The events the store sends to an address of your choice, signed | ".$events." events |\n";
-		$md .= "| [CLI commands](cli/README.md) | The `configbox:*` console commands for deploys, cron and support | ".count($cliCommands)." commands |\n\n";
+		$md .= "| [CLI commands](cli/README.md) | The console commands for deploys, cron and support | ".count($cliCommands)." commands |\n\n";
 		$md .= "What is **not** here: the REST API (its reference is the OpenAPI document `configbox:api:export` writes, "
 			."see [the HTTP API](../com_configbox_http_api.md)), and anything a site adds through its customization layer "
 			."(custom storefront tools, declared custom commands, custom entities) - those differ per store.\n\n";
 		$md .= "## The concepts behind them\n\n";
-		$md .= "- [API keys and scopes](../com_configbox_api_tokens_and_scopes.md) - what a scope such as `catalog:write` opens.\n";
+		$md .= "- [API keys and scopes](../com_configbox_api_tokens_and_scopes.md) - what a scope such as `catalog:manage` opens.\n";
 		$md .= "- [The MCP server](../com_configbox_mcp_server.md) and [the storefront MCP](../com_configbox_storefront_mcp.md) - how to connect, transports, sessions.\n";
 		$md .= "- [Webhooks](../com_configbox_webhooks.md) and [customers' own webhooks](../com_configbox_customer_webhooks.md) - setting them up, the delivery log.\n";
-		$md .= "- [The CLI suite](../com_configbox_cli_commands.md) - the commands in their context, recipes, the WordPress and Magento wrappers.\n";
+		$md .= "- [The CLI suite](../com_configbox_cli_commands.md) - the commands in their context, recipes, the other platforms' form.\n";
 
 		return $md;
 	}
@@ -735,6 +725,7 @@ class ConfigboxDocsReferenceHelper {
 			'Conversation insights' => array('cbx_get_insights', 'cbx_list_conversations', 'cbx_get_conversation', 'cbx_fold_in_conversations'),
 			'Recommendations workflow' => array('cbx_describe_recommendations', 'cbx_list_recommendations', 'cbx_get_recommendation', 'cbx_change_recommendation', 'cbx_find_people', 'cbx_outreach_email'),
 			'Store setup' => array('cbx_get_store_health', 'cbx_fix_store_issue', 'cbx_change_setup_step', 'cbx_get_customer_fields', 'cbx_set_customer_fields', 'cbx_list_customer_webhooks', 'cbx_change_customer_webhook', 'cbx_run_part_source'),
+			'Translating the catalogue' => array('cbx_translation_status', 'cbx_translation_setup', 'cbx_translation_next', 'cbx_translation_submit', 'cbx_translation_review', 'cbx_translation_switch'),
 			'Agent activity and payments' => array('cbx_list_agent_activity', 'cbx_list_payments', 'cbx_change_payment'),
 			'Running the store' => array('cbx_describe_install', 'cbx_clear_cache', 'cbx_apply_migrations', 'cbx_unblock_migrations', 'cbx_convert_charset', 'cbx_purge_orphaned_strings', 'cbx_set_system_var', 'cbx_set_order_status', 'cbx_poll_payments', 'cbx_analyze_conversations'),
 		);
@@ -793,8 +784,8 @@ class ConfigboxDocsReferenceHelper {
 
 		$md .= "## Entities the record tools work on\n\n";
 		$md .= "`cbx_list_entities`, `cbx_get_entity` and `cbx_describe_entity` read every entity below; `cbx_create_entity`, "
-			."`cbx_update_entity` and `cbx_delete_entity` write the writable ones. The area decides the scope: reading needs "
-			."`<area>:read`, writing `<area>:write`. A store's customization can add entities of its own; they are not listed here.\n\n";
+			."`cbx_update_entity` and `cbx_delete_entity` write the writable ones. The area decides the permission: reading needs "
+			."`<area>:view`, writing `<area>:manage`. A store's customization can add entities of its own; they are not listed here.\n\n";
 		$md .= "| Entity | What it is | Area | Writable |\n|---|---|---|---|\n";
 		foreach (self::getStockEntities() as $entity => $info) {
 			$model = ConfigboxMcpHelper::getModelForEntity($entity);
@@ -844,15 +835,18 @@ class ConfigboxDocsReferenceHelper {
 	protected static function describeScope($scope) {
 
 		if ($scope === null) {
-			return 'no scope declared';
+			return 'no permission declared';
 		}
 
 		$describe = function ($one) {
 			if ($one === ConfigboxMcpHelper::ANY_READ) {
-				return 'a read scope of the entity\'s area';
+				return 'the entity\'s area at `view`';
 			}
 			if ($one === ConfigboxMcpHelper::ANY_WRITE) {
-				return 'a write scope of the entity\'s area';
+				return 'the entity\'s area at `manage`';
+			}
+			if ($one === ConfigboxMcpHelper::ANY_CHANGE) {
+				return 'what the change itself needs: the record\'s area at `manage`, or a right of its own such as `quotes:price`';
 			}
 			return '`'.$one.'`';
 		};
@@ -948,9 +942,9 @@ class ConfigboxDocsReferenceHelper {
 
 		$md .= "## Who may call what\n\n";
 		$md .= "Two things decide whether a tool is offered:\n\n";
-		$md .= "1. **The scope** of the connection: `storefront:read` (browse) or `storefront:write` (configure, the cart, "
+		$md .= "1. **The scope** of the connection: `shop:view` (browse) or `shop:manage` (configure, the cart, "
 			."quotes and orders). A connection without a customer - the store's public catalogue, when the store allows it - "
-			."has `storefront:read` only.\n";
+			."has `shop:view` only.\n";
 		$md .= "2. **What the customer lets this agent do** - the permission level the customer picks when connecting it "
 			."(and can change in the customer area). Each level includes the ones listed before it:\n\n";
 		$md .= "| Level | What the agent may do |\n|---|---|\n";
@@ -1039,7 +1033,7 @@ class ConfigboxDocsReferenceHelper {
 	 * @return bool Whether a connection without a customer may call it
 	 */
 	protected static function isPublicTool(array $tool) {
-		return ($tool['scope'] === ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ));
+		return ($tool['scope'] === ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW));
 	}
 
 	/**
@@ -1186,7 +1180,7 @@ class ConfigboxDocsReferenceHelper {
 		$md = "# Webhooks\n\n";
 		$md .= "When something happens in the store - a quote is priced, an order is paid, a company is approved - CBX sends a "
 			."signed `POST` to the addresses that subscribed to that event. **".$count." events.** The store's own webhooks are set up "
-			."under Webhooks in the back office or through the REST API (`webhooks:write`); customers and sales partners can set up "
+			."under Webhooks in the back office or through the REST API (`connections:manage`); customers and sales partners can set up "
 			."their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), "
 			."[customers' own webhooks](../../com_configbox_customer_webhooks.md), and for store admins "
 			."[Connect webhooks](../../../admin-guide/settings/connect-webhooks.md).\n\n";
@@ -1290,7 +1284,7 @@ class ConfigboxDocsReferenceHelper {
 
 		$md .= "## Customers' and sales partners' own webhooks\n\n";
 		$md .= "A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API "
-			."(`/v1/my/webhooks`, scope `account:write`), up to ".ConfigboxCustomerWebhooks::DEFAULT_MAX." by default (the store can allow "
+			."(`/v1/my/webhooks`, scope `account:manage`), up to ".ConfigboxCustomerWebhooks::DEFAULT_MAX." by default (the store can allow "
 			."up to ".ConfigboxCustomerWebhooks::MAX_MAX."). They choose from **".count($customerEvents)." events** about their own quotes "
 			."and orders (the last column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:\n\n";
 		$md .= "- The address must be `https` on the public internet; it is checked on every attempt and the certificate is always verified.\n";
@@ -1580,7 +1574,7 @@ CODE;
 		$resource = ConfigboxApiResources::getResource($type);
 
 		if ($resource) {
-			return '`GET /cbx-api/v1/commerce/'.$resource['path'].'/{resourceId}` (scope `'.$resource['area'].':read`) - '
+			return '`GET /cbx-api/v1/commerce/'.$resource['path'].'/{resourceId}` (scope `'.$resource['area'].':view`) - '
 				.'[commerce API](../../com_configbox_commerce_api.md#the-resources)';
 		}
 
@@ -1904,6 +1898,8 @@ CODE;
 	 */
 	protected static function buildCliPages(array $commands) {
 
+		$commands = array_map(array(__CLASS__, 'describeCommand'), array_values($commands));
+
 		$pages = array();
 
 		usort($commands, function ($a, $b) {
@@ -1915,15 +1911,16 @@ CODE;
 		}
 
 		$md = "# CLI commands\n\n";
-		$md .= "The `configbox:*` console commands: **".count($commands)." commands** for deploys, cron, support and development. "
-			."These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the "
-			."same work underneath; how each is called is below, and which commands each host offers is in "
-			."[the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):\n\n";
+		$md .= "The console commands of CBX: **".count($commands)." commands** for deploys, cron, support and development. "
+			."Every platform runs the same commands; how each calls them is below, and how a host gets them is in "
+			."[the CLI suite, section 5](../../com_configbox_cli_commands.md#5-the-other-hosts):\n\n";
 		$md .= "| Platform | How to call `configbox:cache:clear` |\n|---|---|\n";
 		$md .= "| Joomla | `php cli/joomla.php configbox:cache:clear` (from the site root) |\n";
 		$md .= "| Magento | `bin/magento configbox:cache:clear` |\n";
-		$md .= "| WordPress | `wp configbox cache-clear` (WP-CLI: the name after `configbox:`, colons as dashes) |\n\n";
-		$md .= "The pages show the Joomla form. The commands in context, recipes and the wrappers: [the CLI suite](../../com_configbox_cli_commands.md).\n\n";
+		$md .= "| WordPress | `wp configbox cache-clear` (WP-CLI: the name after `configbox:`, colons as dashes) |\n";
+		$md .= "| Laravel | `php artisan configbox:cache:clear` |\n";
+		$md .= "| Symfony | `php bin/console configbox:cache:clear` |\n\n";
+		$md .= "The pages show the Joomla form. The commands in context, recipes and how they are built: [the CLI suite](../../com_configbox_cli_commands.md).\n\n";
 
 		$md .= "## The commands\n\n| Command | What it does | Needs `--live-site` |\n|---|---|---|\n";
 		foreach ($commands as $command) {
@@ -1934,7 +1931,7 @@ CODE;
 		$md .= "## Options every command takes\n\n| Option | What it does |\n|---|---|\n";
 		$md .= "| `--live-site=<url>` | The store's address, e.g. `https://www.example.com`. A console has no web address of its own, so a "
 			.'command that prints or sends links, builds documents or identifies the store needs it (or a real `$live_site` in '
-			."`configuration.php`); the table above says which. Joomla only - WordPress and Magento know their address. |\n";
+			."`configuration.php`); the table above says which. A slash at its end makes no difference, a port is kept as typed. Laravel and Symfony take the address from the application's settings and this option for another one; WordPress and Magento know theirs (WP-CLI: `--url`). |\n";
 		$md .= "| `-h`, `--help` | The command's help: what the pages here show. |\n";
 		$md .= "| `-q`, `--quiet` | No output. |\n";
 		$md .= "| `-v`, `-vv`, `-vvv`, `--verbose` | More output. |\n";
@@ -1968,18 +1965,62 @@ CODE;
 	}
 
 	/**
-	 * The add-ons a command needs, from the one table the console wrappers enforce
-	 * (ConfigboxCliHelper::COMMAND_ADDONS).
+	 * A command as the pages take it, called as Joomla's console calls it.
 	 *
-	 * @param string $name configbox:token:mint
-	 * @return string[]
+	 * @param \Rovexo\CbxCore\Framework\Console\Description $command
+	 * @return array{name: string, description: string, help: string, arguments: array[], options: array[]}
 	 */
-	protected static function getCliAddons($name) {
-		return isset(ConfigboxCliHelper::COMMAND_ADDONS[$name]) ? ConfigboxCliHelper::COMMAND_ADDONS[$name] : array();
+	protected static function describeCommand(\Rovexo\CbxCore\Framework\Console\Description $command) {
+
+		$line = new \Rovexo\CbxCore\Framework\Console\CommandLine('php cli/joomla.php');
+		$arguments = array();
+		$options = array();
+
+		foreach ($command->getArguments() as $argument) {
+			$arguments[] = array(
+				'name' => $argument->name,
+				'required' => $argument->isRequired,
+				'array' => $argument->isList,
+				'description' => $argument->text,
+				'default' => $argument->default,
+			);
+		}
+
+		foreach ($command->getOptions() as $option) {
+			$options[] = array(
+				'name' => $option->name,
+				'shortcut' => $option->shortcut,
+				'placeholder' => $option->getPlaceholder(),
+				'value' => ($option->kind === \Rovexo\CbxCore\Framework\Console\Option::FLAG) ? 'none' : 'required',
+				'array' => ($option->kind === \Rovexo\CbxCore\Framework\Console\Option::LIST),
+				'description' => $option->text,
+				'default' => $option->default,
+			);
+		}
+
+		return array(
+			'name' => $command->getName(),
+			'description' => $command->getSummary(),
+			'help' => $line->writeHelp($command),
+			'arguments' => $arguments,
+			'options' => $options,
+		);
 	}
 
 	/**
-	 * @param string $name configbox:token:mint
+	 * The add-on a command needs, as its description says.
+	 *
+	 * @param string $name cbx:key:create
+	 * @return string[]
+	 */
+	protected static function getCliAddons($name) {
+		$commands = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Console\CommandList::class)->getOwnDescriptions();
+		$addon = isset($commands[$name]) ? $commands[$name]->getAddon() : '';
+		return ($addon !== '') ? array($addon) : array();
+	}
+
+	/**
+	 * @param string $name cbx:key:create
 	 * @return string "AI agents, procurement and API (`ai`)", or "none - part of every installation"
 	 */
 	protected static function cliAddonCell($name) {
@@ -2009,11 +2050,11 @@ CODE;
 	}
 
 	/**
-	 * @param string $name configbox:token:mint
+	 * @param string $name cbx:key:create
 	 * @return string token-mint
 	 */
 	protected static function cliSlug($name) {
-		$name = preg_replace('/^configbox:/', '', $name);
+		$name = preg_replace('/^(configbox|cbx):/', '', $name);
 		return str_replace(':', '-', $name);
 	}
 
@@ -2040,9 +2081,6 @@ CODE;
 
 		$md .= "## Synopsis\n\n```\n".self::cliSynopsis($command)."\n```\n\n";
 		$md .= "| | |\n|---|---|\n";
-		if (!empty($command['aliases'])) {
-			$md .= '| Also called | `'.implode('`, `', $command['aliases'])."` |\n";
-		}
 		$md .= '| Needs `--live-site` | '.(self::needsLiveSite($command) ? 'yes - see below' : 'no')." |\n";
 		$md .= '| Add-on | '.self::cliAddonCell($name)." |\n\n";
 
@@ -2089,10 +2127,10 @@ CODE;
 		foreach ($command['options'] as $option) {
 			$text = '--'.$option['name'];
 			if ($option['value'] === 'required') {
-				$text .= '=<'.$option['name'].'>';
+				$text .= '=<'.$option['placeholder'].'>';
 			}
 			elseif ($option['value'] === 'optional') {
-				$text .= '[=<'.$option['name'].'>]';
+				$text .= '[=<'.$option['placeholder'].'>]';
 			}
 			$parts[] = '['.$text.']';
 		}
@@ -2131,12 +2169,7 @@ CODE;
 	 */
 	protected static function renderCliHelp(array $command) {
 
-		$help = str_replace(
-			array('%command.full_name%', '%command.name%'),
-			array('cli/joomla.php '.$command['name'], $command['name']),
-			(string) $command['help']
-		);
-
+		$help = (string) $command['help'];
 		$help = str_replace("\r\n", "\n", $help);
 
 		if (trim($help) === '') {

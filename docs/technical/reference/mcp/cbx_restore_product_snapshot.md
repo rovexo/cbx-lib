@@ -7,7 +7,7 @@ Put a product back as an automatic safety copy left it. THIS IS AN EXACT-MODE IM
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:write` |
+| Needs | `catalog:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}` |
 

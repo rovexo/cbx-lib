@@ -500,7 +500,7 @@ class ConfigboxApiRepresentation {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `billing_email` FROM `#__configbox_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
+		$db->setQuery("SELECT `billing_email` FROM `#__cbx_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
 		$email = (string) $db->loadResult();
 
 		return ($email !== '') ? $email : null;
@@ -729,7 +729,7 @@ class ConfigboxApiRepresentation {
 			'discountPercent'     => isset($order->discount_pct) ? self::decimal($order->discount_pct) : null,
 			'taxes'               => self::taxes('order', (int) $order->id),
 			'taxPlace'            => self::taxPlace($order),
-			'partner'             => self::partnerFigures($order, $currency),
+			'partner'             => self::partnerFigures($order, $currency, true),
 			'payment'             => array(
 				'providerKey'   => ($order->payment_provider_key !== null && $order->payment_provider_key !== '') ? (string) $order->payment_provider_key : null,
 				'transactionId' => ($order->payment_transaction_id !== null && $order->payment_transaction_id !== '') ? (string) $order->payment_transaction_id : null,
@@ -948,17 +948,21 @@ class ConfigboxApiRepresentation {
 	 *
 	 * @param object $doc
 	 * @param string $currency
+	 * @param bool   $isOrder An order can have deductions after refunds
 	 * @return array|null
 	 */
-	protected static function partnerFigures($doc, $currency) {
+	protected static function partnerFigures($doc, $currency, $isOrder = false) {
 
 		if (empty($doc->sales_partner_id)) {
 			return null;
 		}
 
+		$deductions = $isOrder ? \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\DeductionList::class)->getOfOrder((int) $doc->id) : array();
+
 		return array(
 			'commission'       => self::money($doc->commission_total, null, $currency),
 			'overage'          => self::money($doc->overage_total, null, $currency),
+			'deducted'         => self::money(array_sum(array_column($deductions, 'total')), null, $currency),
 			'partnerTotalNet'  => self::decimal($doc->partner_total_net),
 			'partnerTotalTax'  => isset($doc->partner_total_tax) ? self::decimal($doc->partner_total_tax) : null,
 			'partnerTotalGross' => isset($doc->partner_total_gross) ? self::decimal($doc->partner_total_gross) : null,
@@ -1182,7 +1186,7 @@ class ConfigboxApiRepresentation {
 
 		$cbUserId = 0;
 		if (!empty($party->platform_user_id)) {
-			$db->setQuery("SELECT `id` FROM `#__configbox_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
+			$db->setQuery("SELECT `id` FROM `#__cbx_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
 			$cbUserId = (int) $db->loadResult();
 		}
 
@@ -1328,7 +1332,7 @@ class ConfigboxApiRepresentation {
 	// =============================================================================================
 
 	/**
-	 * An order of the classic checkout (#__cbcheckout_order_records).
+	 * An order of the classic checkout (#__cbx_classic_order_records).
 	 *
 	 * @param int $id
 	 * @return array|null
@@ -1338,14 +1342,14 @@ class ConfigboxApiRepresentation {
 		$orderId = (int) $id;
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id`, `user_id`, `store_id`, `created_on`, `paid`, `paid_on`, `status`, `comment` FROM `#__cbcheckout_order_records` WHERE `id` = ".$orderId);
+		$db->setQuery("SELECT `id`, `user_id`, `store_id`, `created_on`, `paid`, `paid_on`, `status`, `comment` FROM `#__cbx_classic_order_records` WHERE `id` = ".$orderId);
 		$order = $db->loadAssoc();
 
 		if (!$order) {
 			return null;
 		}
 
-		$db->setQuery("SELECT `id`, `product_id`, `product_sku`, `quantity`, `price_net`, `weight` FROM `#__cbcheckout_order_positions` WHERE `order_id` = ".$orderId." ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `product_id`, `product_sku`, `quantity`, `price_net`, `weight` FROM `#__cbx_classic_order_positions` WHERE `order_id` = ".$orderId." ORDER BY `id`");
 		$positions = array();
 		$totalNet = 0.0;
 
@@ -1365,10 +1369,10 @@ class ConfigboxApiRepresentation {
 			);
 		}
 
-		$db->setQuery("SELECT * FROM `#__cbcheckout_order_users` WHERE `order_id` = ".$orderId." LIMIT 1");
+		$db->setQuery("SELECT * FROM `#__cbx_classic_order_users` WHERE `order_id` = ".$orderId." LIMIT 1");
 		$address = $db->loadAssoc() ?: array();
 
-		$db->setQuery("SELECT `code` FROM `#__cbcheckout_order_currencies` WHERE `order_id` = ".$orderId." AND `base` = 1 LIMIT 1");
+		$db->setQuery("SELECT `code` FROM `#__cbx_classic_order_currencies` WHERE `order_id` = ".$orderId." AND `base` = 1 LIMIT 1");
 		$currency = (string) $db->loadResult();
 
 		return array(
@@ -1407,7 +1411,7 @@ class ConfigboxApiRepresentation {
 		$countryCode = null;
 		if (!empty($address[$prefix.'_country_id'])) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `country_2_code` FROM `#__configbox_countries` WHERE `id` = ".(int) $address[$prefix.'_country_id']);
+			$db->setQuery("SELECT `country_2_code` FROM `#__cbx_countries` WHERE `id` = ".(int) $address[$prefix.'_country_id']);
 			$countryCode = self::stringOrNull($db->loadResult());
 		}
 

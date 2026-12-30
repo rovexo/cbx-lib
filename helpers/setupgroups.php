@@ -1,6 +1,11 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Access\ReadyRoles;
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostGroups;
+use Rovexo\CbxCore\Framework\Platform\StaffRights;
+
 /**
  * ConfigboxSetupGroups — the host's user groups for the store's kinds of account (Joomla user groups;
  * WordPress roles and Magento customer groups once their platforms implement it). Part of the
@@ -14,10 +19,10 @@ defined('CB_VALID_ENTRY') or die();
  *   partners   "Sales partners" - the people of approved sales partners. Same reason; under
  *              Registered as well.
  *   managers   "Regional sales managers" - back-office users who look after their own sales partners
- *              only. May log in to the administrator and open ConfigBox, carry "Regional sales manager
- *              only", never "Edit ConfigBox settings". Found by that permission on any group.
- *   staff      "Store staff" - people who work in ConfigBox without changing its settings: may log in
- *              to the administrator and open ConfigBox, nothing else of the site.
+ *              only. May log in to the administrator and open ConfigBox, and carry "Regional sales manager
+ *              only". Found by that permission on any group.
+ *   staff      "Store staff" - of a store that set up its groups before 4.2. What staff may do is in the
+ *              roles of the screen Permissions (ReadyRoles).
  *
  * Not proposed: a group for a sales partner's ADMINISTRATORS. Who administers a partner is a role
  * inside that company (ConfigboxCommerce2Mandate), it differs per company and changes there; a host
@@ -53,17 +58,14 @@ defined('CB_VALID_ENTRY') or die();
  *                    orders and nothing of the store's.
  *   store_approvers  "Store approvers" - people who decide the STORE's approvals (account requests,
  *                    held agent orders, prices ...) without working in the back office. Under
- *                    "Approvers", and it carries the approvals permission (configbox.approvals).
- *
- * Store staff and regional sales managers get the approvals permission too (the managers narrowed to
- * their own sales partners).
+ *                    "Approvers", and made with the permissions to decide (ReadyRoles).
  *
  * ACCESS LEVELS (Joomla; ensureAccessLevels()): "Sales partners", "Direct customers" and "Approvers",
  * each with its group and the Super Users - "Approvers" also with the store staff and the regional
  * sales managers - so a menu item can be shown to them only. The Approvals menu item uses "Approvers".
  *
  * ON INSTALL AND UPGRADE (ensureAll(), migration 3.8.162) every group and level is made where it is
- * missing - not only the ones the store's switches want - and the approvals permission is seeded. A
+ * missing - not only the ones the store's switches want. A
  * group whose parent is not there (a site that deleted Registered) is left out and remembered
  * (setup_groups_missing_parent); the setup checklist says so and what to do.
  */
@@ -73,6 +75,15 @@ class ConfigboxSetupGroups {
 
 	/** The roles that get an access level of their own. */
 	const LEVEL_ROLES = array('partners', 'customers', 'approvers', 'pricers');
+
+	/**
+	 * Kinds of a store that set its groups up before 4.2. They are found and used where they are; no new ones are
+	 * made: "Quote pricing" joined the store's approvers, and staff get the roles of the screen Permissions.
+	 */
+	const EARLIER_ROLES = array('pricers', 'staff');
+
+	/** Kinds whose group is given permissions when it is made: kind => ready-made role (ReadyRoles) */
+	const READY_ROLES = array('store_approvers' => ReadyRoles::WEBSITE_APPROVER, 'managers' => ReadyRoles::REGIONAL_MANAGER);
 
 	const VAR_PREFIX = 'setup_platform_group_';
 
@@ -102,7 +113,7 @@ class ConfigboxSetupGroups {
 
 	/**
 	 * @return string[] The kinds the store needs a group for now: direct customers while they are on,
-	 *                  sales partners and their managers while partners are on, staff always.
+	 *                  sales partners and their managers while partners are on, the approvers with Commerce.
 	 */
 	public static function getWantedRoles() {
 
@@ -124,6 +135,7 @@ class ConfigboxSetupGroups {
 		}
 
 		$roles[] = 'staff';
+		$roles = array_values(array_diff($roles, self::getEarlierRoles()));
 
 		return $roles;
 	}
@@ -311,13 +323,12 @@ class ConfigboxSetupGroups {
 
 	/**
 	 * What install and upgrade do (migration 3.8.162): every group of the store's setup where it is
-	 * missing, whatever the switches say today, their access levels, and the approvals permission for
-	 * the groups that decide. Running it again changes nothing.
+	 * missing, whatever the switches say today, and their access levels. Running it again changes nothing.
 	 *
-	 * @return array created, assigned, failed (titles), missingParent (titles), levels (titles made or completed), granted (groups given the approvals permission)
+	 * @return array created, assigned, failed (titles), missingParent (titles), levels (titles made or completed)
 	 */
 	public static function ensureAll() {
-		return self::ensureRoles(self::ROLES);
+		return self::ensureRoles(array_values(array_diff(self::ROLES, self::getEarlierRoles())));
 	}
 
 	/**
@@ -347,7 +358,7 @@ class ConfigboxSetupGroups {
 
 			if (!$groupId) {
 
-				if (in_array($role, self::$pretendParentMissing, true) || (method_exists($platform, 'findSetupGroupParent') && !$platform->findSetupGroupParent($role))) {
+				if (self::isParentMissing($role)) {
 					$missingParent[] = $role;
 					$result['missingParent'][] = self::getTitle($role);
 					KLog::log('Setup: the group "'.self::getTitle($role).'" was not made - the group it belongs under (Registered) is not there.', 'warning');
@@ -359,6 +370,7 @@ class ConfigboxSetupGroups {
 
 				if ($groupId) {
 					$result['created'][] = $title;
+					self::giveRights($role, $groupId);
 				}
 				else {
 					$result['failed'][] = $title;
@@ -378,18 +390,12 @@ class ConfigboxSetupGroups {
 			}
 		}
 
-		// The groups that decide the store's approvals hold the permission (once - a rule the site
-		// saved itself is left alone).
-		if (method_exists($platform, 'seedCapability')) {
-			$deciding = array_filter(array(self::getGroupId('store_approvers'), self::getGroupId('staff'), self::getGroupId('managers')));
-			$result['granted'] = (array) $platform->seedCapability(ConfigboxApprovals::CAPABILITY, array_values($deciding));
+		// A host whose roles CBX does not keep the rights of: its groups get the two capabilities to decide
+		if (Cbx::get(StaffRights::class)->hasRoles() == false && method_exists($platform, 'seedCapability')) {
+			foreach (array(ConfigboxApprovals::CAPABILITY => 'store_approvers', ConfigboxQuotePricing::CAPABILITY => 'pricers') as $capability => $group) {
+				$result['granted'] = array_merge($result['granted'], (array) $platform->seedCapability($capability, array_values(array_filter(array(self::getGroupId($group), self::getGroupId('staff'), self::getGroupId('managers'))))));
+			}
 			ConfigboxApprovals::flushCache();
-		}
-
-		// Pricing quotes by hand (3.8.190): the same, for the permission "Price quotes".
-		if (method_exists($platform, 'seedCapability')) {
-			$pricing = array_filter(array(self::getGroupId('pricers'), self::getGroupId('staff'), self::getGroupId('managers')));
-			$result['grantedPricing'] = (array) $platform->seedCapability(ConfigboxQuotePricing::CAPABILITY, array_values($pricing));
 			ConfigboxQuotePricing::flushCache();
 		}
 
@@ -402,6 +408,47 @@ class ConfigboxSetupGroups {
 		$result['levels'] = self::ensureAccessLevels();
 
 		return $result;
+	}
+
+	/**
+	 * @param string $role
+	 * @return bool Whether a new group of the kind belongs under another one that is not there. Never on a host whose
+	 *              groups have no parents (WordPress's roles)
+	 */
+	protected static function isParentMissing($role) {
+
+		if (in_array($role, self::$pretendParentMissing, true)) {
+			return true;
+		}
+
+		$container = Cbx::container();
+
+		if (!$container->has(HostGroups::class)) {
+			return false;
+		}
+
+		$groups = $container->get(HostGroups::class);
+
+		return $groups->hasSetupGroupParents() && !$groups->findSetupGroupParent($role);
+	}
+
+	/**
+	 * @return string[] The kinds no new group is made for: none on a host without the roles of the screen Permissions
+	 */
+	protected static function getEarlierRoles() {
+		return Cbx::get(StaffRights::class)->hasRoles() ? self::EARLIER_ROLES : array();
+	}
+
+	/**
+	 * The permissions a group is made with. A group that was there keeps those it has: they are the store's.
+	 *
+	 * @param string     $role
+	 * @param int|string $groupId
+	 */
+	protected static function giveRights($role, $groupId) {
+		if (isset(self::READY_ROLES[$role]) && Cbx::get(StaffRights::class)->hasRoles()) {
+			Cbx::get(ReadyRoles::class)->giveRights(self::READY_ROLES[$role], $groupId);
+		}
 	}
 
 	/**
@@ -468,7 +515,8 @@ class ConfigboxSetupGroups {
 		$levelId = (int) ConfigboxSystemVars::getVar(self::LEVEL_VAR_PREFIX.$role);
 
 		if (!$levelId || !method_exists($platform, 'getPlatformAccessLevelTitle') || $platform->getPlatformAccessLevelTitle($levelId) === '') {
-			return 0;
+			// A store without a level for quote pricing shows those pages to the approvers
+			return ($role === 'pricers') ? self::getLevelId('approvers') : 0;
 		}
 
 		return $levelId;
@@ -479,7 +527,7 @@ class ConfigboxSetupGroups {
 	 */
 	public static function getMissingLevels() {
 
-		if (!method_exists(KenedoPlatform::p(), 'ensurePlatformAccessLevel')) {
+		if (!\Rovexo\CbxCore\Cbx::container()->has(\Rovexo\CbxCore\Framework\Platform\HostGroups::class) || !\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\HostGroups::class)->hasAccessLevels()) {
 			return array();
 		}
 
@@ -536,8 +584,7 @@ class ConfigboxSetupGroups {
 			$roles = ($role !== '') ? array($role) : array();
 
 			// An approver or administrator of a customer's company sees the Approvals page.
-			$membership = $partyId ? ConfigboxCommerce2Mandate::getMembership($partyId) : null;
-			if ($membership && in_array($membership->role, array(ConfigboxCommerce2Mandate::ROLE_APPROVER, ConfigboxCommerce2Mandate::ROLE_ADMIN), true)) {
+			if (self::isCompanyApprover($platformUserId)) {
 				$roles[] = 'approvers';
 			}
 
@@ -555,6 +602,16 @@ class ConfigboxSetupGroups {
 		}
 	}
 
+
+	/**
+	 * @param int|string $platformUserId
+	 * @return bool Whether the account is an approver or administrator of a customer's company
+	 */
+	public static function isCompanyApprover($platformUserId) {
+		$partyId = (int) ConfigboxCommerce2Party::getPartyIdByPlatformUserId($platformUserId);
+		$membership = $partyId ? ConfigboxCommerce2Mandate::getMembership($partyId) : null;
+		return $membership && in_array($membership->role, array(ConfigboxCommerce2Mandate::ROLE_APPROVER, ConfigboxCommerce2Mandate::ROLE_ADMIN), true);
+	}
 
 	// ================================================================================================
 	// Memberships the store gave by itself (#__cbx_website_group_auto, 3.8.225)

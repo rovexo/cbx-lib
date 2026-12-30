@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelEuVatRates::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Pricing\Models\EuVatRatesModel::getPropertyDefinitions()
  * Table:      #__cbx_eu_vat_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelEuVatRates, not here.
+ * Rovexo\CbxCore\Pricing\Models\EuVatRatesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_eu_vat_rate record, as returned by
- * ConfigboxModelEuVatRates::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Pricing\Models\EuVatRatesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

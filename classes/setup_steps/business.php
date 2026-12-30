@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostCommerce;
+
 /**
  * Your business: the store's name, website, country and e-mail address - the Store information record's own
  * fields, shown and stored through its model (ConfigboxModelShopData), so a store's own properties of that record
@@ -208,7 +211,7 @@ class ConfigboxSetupStepBusiness extends ConfigboxSetupStep {
 		$has = strlen(preg_replace('/\D/', '', $rest));
 		$countryCode = ($prefix === 'EL') ? 'GR' : $prefix;
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `country_name` FROM `#__configbox_countries` WHERE `country_2_code` = :code LIMIT 1", array('code' => $countryCode));
+		$db->setPreparedQuery("SELECT `country_name` FROM `#__cbx_countries` WHERE `country_2_code` = :code LIMIT 1", array('code' => $countryCode));
 		$storeName = (string) $db->loadResult();
 		$country = ConfigboxCountryHelper::getLocalizedName($countryCode, ($storeName !== '') ? $storeName : $countryCode);
 		if ($has === $digits) {
@@ -221,7 +224,7 @@ class ConfigboxSetupStepBusiness extends ConfigboxSetupStep {
 	 * On Magento the store's name, address and e-mail are Magento's own settings (the first-run wizard skipped them too).
 	 */
 	public function isAvailable() {
-		return (KenedoPlatform::getName() !== 'magento2');
+		return !Cbx::get(HostCommerce::class)->hostOwnsCheckout();
 	}
 
 	public function isDoneFromData() {

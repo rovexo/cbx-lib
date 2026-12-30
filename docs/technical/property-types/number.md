@@ -61,14 +61,14 @@ the gate; do not rely on the floor to tell you something went wrong.
 
 ## Notes
 
-- What is typed is read in either notation (`KenedoPropertyNumber::readLocalizedNumber()`, the same
+- What is typed is read in either notation (`Framework\Properties\Numbers\NumberNotation::read()`, the same
   reading as the calculation matrix's): a text that reads only one way is read that way whatever the
   language (`1.234,50` and `12,5` comma notation, `1,234.50` and `12.5` point notation); one that
   reads both ways (`1,960`, `1.960`) takes the admin's decimal mark (`DECIMAL_MARK`). Thousands
   separators, spaces, apostrophes, currency symbols and units are dropped, and the column always
   holds the plain number. Values that come from the entity API / MCP (and the stored record a
   partial update is seeded with) are read as plain numbers with a point
-  (`KenedoPropertyNumber::$readPlainNumbers`), so a stored `1.500` stays one and a half.
+  (`NumberNotation::readPlainly()`), so a stored `1.500` stays one and a half.
   Until 2026-12 a German `1.234,50` was stored as 1.234 (the comma became a point and both points stayed).
 - Empty becomes `0` unless `'nullable' => true`. On a nullable field an unset number stays NULL,
   which is what you want when "no value" and "zero" mean different things — a price ceiling, say.

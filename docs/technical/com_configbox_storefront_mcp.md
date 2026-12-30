@@ -63,7 +63,7 @@ that also names the scope to ask for:
 ```http
 WWW-Authenticate: Bearer realm="ConfigBox API",
   resource_metadata="https://<store>/.well-known/oauth-protected-resource/cbx-api/mcp",
-  scope="storefront:read"
+  scope="shop:view"
 ```
 
 (A request that sent a token the server does not accept gets the same with `error="invalid_token"`.)
@@ -103,11 +103,11 @@ For a service you run yourself, mint a token on the CLI and skip the flow:
 
 ```bash
 # An agent acting for one specific customer: the full configurator and that customer's cart.
-php cli/joomla.php configbox:token:mint "Concierge bot" \
-    --scope=storefront:write --for-customer=1234
+php cli/joomla.php cbx:key:create "Concierge bot" \
+    --permission=shop:manage --for-customer=1234
 
 # An anonymous browsing tier: products and structure at public-group pricing, read-only.
-php cli/joomla.php configbox:token:mint "Catalog bot" --scope=storefront:read
+php cli/joomla.php cbx:key:create "Catalog bot" --permission=shop:view
 ```
 
 Either way the token goes in `Authorization: Bearer …`.
@@ -121,10 +121,10 @@ customer.**
 
 | Token | Acts as | Sees |
 |---|---|---|
-| `storefront:read`, no customer | the shared **public user** (the store's default group) | products and structure, at public-group pricing. Read-only. |
-| `storefront:read --for-customer=N` | customer N | the same, at N's group pricing. |
-| `storefront:write --for-customer=N` | customer N | the full configurator and N's cart; on a Commerce 2 store also N's quotes, orders, addresses and - for a sales partner - its customers. May **request** quotes. |
-| `storefront:order --for-customer=N` | customer N | everything `storefront:write` does, plus the three **binding** tools: `cbx_shop_accept_quote`, `cbx_shop_place_order` and `cbx_shop_decide_approval`. |
+| `shop:view`, no customer | the shared **public user** (the store's default group) | products and structure, at public-group pricing. Read-only. |
+| `shop:view --for-customer=N` | customer N | the same, at N's group pricing. |
+| `shop:manage --for-customer=N` | customer N | the full configurator and N's cart; on a Commerce 2 store also N's quotes, orders, addresses and - for a sales partner - its customers. May **request** quotes. |
+| `shop:order --for-customer=N` | customer N | everything `shop:manage` does, plus the three **binding** tools: `cbx_shop_accept_quote`, `cbx_shop_place_order` and `cbx_shop_decide_approval`. |
 
 **Buying (Commerce 2 stores).** A filled cart becomes a quote with `cbx_shop_request_quote` and an
 order with `cbx_shop_accept_quote` / `cbx_shop_place_order`; `cbx_shop_get_account` says how quotes
@@ -150,7 +150,7 @@ to get right and no second code path to keep in step: get the identity right and
 falls out. A customer in a no-pricing group gets the same tools with the price keys **absent** — not
 zeroed, absent, so there is nothing to leak.
 
-`storefront:write` **requires** a bound customer and mint refuses it without one. The anonymous tier
+`shop:manage` **requires** a bound customer and mint refuses it without one. The anonymous tier
 is read-only precisely because all anonymous callers share one user, and therefore one cart: letting
 them write would let them see each other's work.
 
@@ -167,8 +167,8 @@ classic confused-deputy hole.
 
 - A storefront token sees only `cbx_shop_*`. The generic `cbx_get_entity` is never offered to it,
   because `ANY_READ`/`ANY_WRITE` are not satisfied by a storefront scope.
-- The `store:read` floor — a back-office convenience — is **withheld** from a storefront grant, on the
-  MCP surface *and* the REST one. A storefront token gets `403` on `/cbx-api/v1/tax-class/1`.
+- The basic lists every key of the store reads are closed to a customer's key, on the
+  MCP surface *and* the REST one. Such a key gets `403` on `/cbx-api/v1/tax-class/1`.
 - A back-office token holds no storefront scope, so it never sees the shopping tools.
 
 Neither set is a subset of the other. Within the storefront set, ownership is re-checked against the
@@ -371,8 +371,8 @@ went wrong.
 ### Buying — Commerce 2 stores, needs a customer-bound token
 
 Offered only while Commerce 2 is on; the four sales-partner tools only while the store works with
-sales partners. All need `storefront:write`, except the three marked **order**, which need
-`storefront:order`.
+sales partners. All need `shop:manage`, except the three marked **order**, which need
+`shop:order`.
 
 | Tool | Does |
 |---|---|
@@ -402,12 +402,12 @@ address.
 |---|---|
 | `find_dealers` (**public tier**) | The partners nearest to a place: `country` (ISO code or a name in any of the store's languages), `postal_code` and/or `city`, `limit` (default 3, at most 10). Nearest first, each with `address`, `addressText`, `phone`, `website`, `distanceKm` (straight line; null without a place), `inCountry` (sits or sells in the country searched), `canContact` and `pageUrl` - the locator page with that partner's details, map and contact form open. `origin` is where the place was found, null when it could not be (then ranked by country). Rate-limited like the page's own search (`locator_search`). |
 | `get_dealer` (**public tier**) | One partner by `dealer_id`: the same, plus `sellsIn` (sales territories), `directionsUrl` and `logoUrl`. |
-| `contact_dealer` (`storefront:write`, customer-bound) | Sends the partner a message in the customer's name - the locator's contact form: `dealer_id`, `name`, `email` (the customer's own), `message`, optional `phone`, `postal_code`. E-mailed to the partner's active employees, who answer the customer directly. Not binding. A message with something to correct comes back `sent: false` with `issues` per field (not a tool error); 5 messages an hour per customer (`locator_contact`). Permission level *Request quotes* (`ConfigboxAgentPermission`). |
+| `contact_dealer` (`shop:manage`, customer-bound) | Sends the partner a message in the customer's name - the locator's contact form: `dealer_id`, `name`, `email` (the customer's own), `message`, optional `phone`, `postal_code`. E-mailed to the partner's active employees, who answer the customer directly. Not binding. A message with something to correct comes back `sent: false` with `issues` per field (not a tool error); 5 messages an hour per customer (`locator_contact`). Permission level *Request quotes* (`ConfigboxAgentPermission`). |
 
 **Plus whatever the site declared.** A store's own tools (`onConfigboxGetCustomTools`) are merged
 into this registry by `getTools()`, which is what carries them into the scope table, the annotations,
 `tools/list` and `tools/call` with no further wiring. They obey the same rules as the tools above: a
-tool that declares `writes` needs `storefront:write` **and** a customer-bound connection, its
+tool that declares `writes` needs `shop:manage` **and** a customer-bound connection, its
 callback runs as that customer, and the call lands in the customer's activity list under the name the
 declaration gave it. The advisor-only result keys (`openUrl` and friends) are dropped here, where
 there is no page to drive — the address itself still travels, as `url`. See
@@ -476,7 +476,7 @@ and the account page answers both:
   switched off as a client - its secret gets no new token until the store sets one up again. The way
   back for an assistant is the customer connecting it again. Scoped to the owner: a request to
   revoke someone else's token is refused, not merely hidden. An operator revoking an OAuth-issued
-  token (`configbox:token:revoke`, the tokens screen) ends the connection the same way.
+  token (`cbx:key:revoke`, the tokens screen) ends the connection the same way.
 - The list shows **one row per connection**, not per access token, and marks a name that a
   self-registered application gave itself as such.
 
@@ -514,9 +514,9 @@ and the account page answers both:
 ## 9. Store settings
 
 The **Customers' AI Assistants (Agentic Storefront)** group in the store settings, stored in its own
-table `#__configbox_config_storefront_mcp` through Kenedo's `storeExternally` — the same pattern
-`#__configbox_config_ai` uses for the chat advisor, and for the same reason: a feature's settings
-belong to the feature rather than to an ever-widening `#__configbox_config` row.
+table `#__cbx_config_storefront_mcp` (old name `#__configbox_config_storefront_mcp`) through Kenedo's `storeExternally` — the same pattern
+`#__cbx_config_ai` (old name `#__configbox_config_ai`) uses for the chat advisor, and for the same reason: a feature's settings
+belong to the feature rather than to an ever-widening `#__cbx_config` (old name `#__configbox_config`) row.
 
 | Column | Default | Governs |
 |---|---|---|
@@ -530,7 +530,7 @@ belong to the feature rather than to an ever-widening `#__configbox_config` row.
 | `agent_log_detail_retention_days` | `14` | How long its finest entries (level 3) are kept; `0` = as long as the rest. |
 
 The consent-screen note is **not** a column: it is a `translatable` property (`langType` 130) in
-`#__configbox_strings`, because a customer reads it and should read it in their own language. The
+`#__cbx_strings` (old name `#__configbox_strings`), because a customer reads it and should read it in their own language. The
 house rules deliberately are not — a model reads those, applies them whatever language it then
 speaks, and N translations would be N chances for behaviour to drift.
 
@@ -547,7 +547,7 @@ away, deliberately — they do not grant it.
 
 **Reading them.** Through `CbSettings::getInstance()->get(…)` like any other setting. That works only
 because the settings load was rebuilt on `KenedoModel`: the old implementation ran one flat
-`SELECT * FROM #__configbox_config`, a table with none of these columns, so every `storeExternally`
+`SELECT * FROM #__cbx_config`, a table with none of these columns, so every `storeExternally`
 key silently returned `NULL`. `CbSettings::loadExternalSettings()` now asks the model which keys are
 external and where each lives, so nothing has to be kept in step by hand — see that method for the
 three failure modes it has to survive (re-entrancy, a schema behind the code, and a fresh install).
@@ -588,14 +588,22 @@ the read tools for a caller that sends no `Authorization` header: the shared pub
 prices, read-only, limited by `mcp_public`. It also needs `agent_enabled` and `agent_allow_anonymous`.
 A caller that does send a header is never downgraded - a bad token stays a `401`.
 
-**Discovery.** Three public documents, served by `controllers/discovery.php` and routed by the host
-(`matchAgentDiscovery()` in the system plugin):
+**Discovery.** Four public documents, served by `src/Api/Controllers/DiscoveryController.php`; every host reads their
+addresses from `src/Framework/Http/EndpointAddresses.php`. All answer 404 while the add-on `ai` or `agent_enabled` is off:
 
 | Address | What |
 |---|---|
 | `/llms.txt` | Plain-text signpost: the MCP endpoint, how to authenticate, the products with prices as a visitor sees them (net or gross, labelled). |
-| `/.well-known/mcp.json` | The MCP server card: endpoint, transport, protocol revisions, authentication. |
-| `/cbx-api/mcp/server-card` | The same card at the location the server-card extension (SEP-2127) reserves. |
+| `/.well-known/ai-catalog.json` | The catalogue for assistants (Agentic Resource Discovery 1.0, `application/ai-catalog+json`): one entry, the storefront's MCP server, with 2 to 5 sample questions, leading to the card below. From 4.2. |
+| `/cbx-api/mcp/server-card` | The MCP server card in the format of the server-card extension (SEP-2127, experimental; `application/mcp-server-card+json`): name, version, description, `remotes`. No tools, nothing about signing in. Before 4.2 this address gave the card of the next row. |
+| `/.well-known/mcp.json` | CBX's own, older card: endpoint, transport, protocol revisions, authentication, the tools. Unchanged. |
+
+The first two are built by `src/Agents/Discovery/` as a visitor who is not signed in sees the store, carry an `ETag` and
+answer 304. Each storefront page with a part of CBX links to the catalogue in its head (`<link rel="ai-catalog">`). The back
+office's MCP server is in neither. In a folder (`example.com/shop`) both name the full addresses, but a program looks for the
+catalogue at the root of the domain, so only the link leads there; and the sign-in documents (`helpers/oauth.php`) and
+`mcp.json` leave the folder out, so an assistant cannot sign in to such a store. How a store changes the documents:
+[what assistants can find out about your store](../customization/cbx_assistant_discovery.md).
 
 The product page's schema.org JSON-LD (store setting *structured data*) gains `url`, `gtin`, `mpn`,
 `brand` and an `Offer` - the offer only for a visitor who may see the price.
@@ -623,7 +631,7 @@ The **configuration code** is the product's code pattern filled in (`configurati
 question internal names and answer SKUs). It is frozen onto quote and order lines
 (`configuration_code`), printed on the documents and returned as `configurationCode`.
 
-**Limits and approvals** (`helpers/commerce2mandate.php`; Commerce 2). Three things can cap what is
+**Limits and approvals** (the services under `src/Customer/Mandates/`, `src/Customer/BuyingCompanies/` and `src/Sales/Approvals/Company/` (old names: `ConfigboxCommerce2Mandate` in `helpers/commerce2mandate.php`); Commerce 2). Three things can cap what is
 ordered, and the lowest wins: the connection's own ceiling (see the tokens doc §12), the person's
 per-order limit in their company, and their monthly limit there. A company (`/…controller=commerce2company`
 in the storefront) has members with the roles *buyer*, *approver* and *administrator*. An order above
@@ -653,23 +661,24 @@ that owns cart or checkout the matching tools are not offered.
 |---|---|
 | The tools | `helpers/storefrontmcp.php` (`ConfigboxStorefrontMcpHelper`) |
 | The buying tools (quotes, orders, addresses, sales partners) | `helpers/storefrontcommerce.php` (`ConfigboxStorefrontCommerceHelper`) |
-| Identity binding, the storefront area, the isolation rule | `helpers/apitokens.php` |
+| Identity binding, the storefront area, the isolation rule | `src/Api/Tokens/` (`TokenRows`, `TokenScopes`); `helpers/apitokens.php` forwards |
 | MCP wiring — scopes, annotations, definitions, dispatch | `helpers/mcp.php` |
-| Transport handover, audience validation, the 401 and 403 challenges, the per-connection request limit | `controllers/apiv1.php` (`handleMcp()`, `answerMcp()`, `refuse()`) |
+| Transport handover, audience validation, the 401 and 403 challenges, the per-connection request limit | `src/Api/Controllers/ApiV1Controller.php` (`handleMcp()`, `answerMcp()`, `refuse()`) |
 | Ending a connection, cleaning up registered clients, client names | `helpers/oauth.php` (`endConnection()`, `prune()`, `sanitiseClientName()`) |
 | Projections — structure, configuration, availability, cart | `helpers/configuratorapi.php` |
-| The OAuth authorization server | `helpers/oauth.php`, `controllers/oauth.php` |
+| The OAuth authorization server | `helpers/oauth.php`, `src/Api/Controllers/OAuthController.php` |
 | Discovery routing (`.well-known` → oauth controller) | the host's system plugin (`matchOauthDiscovery()`) |
 | The customer's connections and revocation | `helpers/apiactivity.php` |
 | The agent activity log (recording, the customer's list) | `helpers/agentlog.php`, `views/accountagentactivity/` — see [Agent activity log](com_configbox_agent_activity_log.md) |
-| The settings group | `models/config.php` (the `agent_*` propdefs) |
-| Catalogue search and projection, JSON-LD, `llms.txt`, the server card | `helpers/storefrontcatalog.php`, `controllers/discovery.php` |
+| The settings group | `src/Store/Models/ConfigModel.php` (the `agent_*` propdefs) |
+| Catalogue search and projection, JSON-LD, `llms.txt`, the older server card | `helpers/storefrontcatalog.php`, `src/Api/Controllers/DiscoveryController.php` |
+| The catalogue for assistants, the server card, the link in the page | `src/Agents/Discovery/` |
 | Batch selections, codes, comparison, reorder | `helpers/storefrontspec.php` |
-| Roles, limits, approvals | `helpers/commerce2mandate.php`, `controllers/commerce2company.php` |
+| Roles, limits, approvals | `src/Customer/BuyingCompanies/`, `src/Customer/Mandates/`, `src/Sales/Approvals/Company/`, `src/Customer/Controllers/Commerce2CompanyController.php` |
 | The dealer tools (also the advisor's) | `helpers/dealertools.php` (`ConfigboxDealerTools`), on `helpers/partnerlocator.php` |
 | Rate limits | `helpers/ratelimit.php` |
-| PunchOut (OCI / cXML) | `helpers/punchout.php`, `controllers/punchout.php` - see `com_configbox_punchout.md` |
-| Their storage | `helpers/updates/3.8.22.php` (`#__configbox_config_storefront_mcp`) |
+| PunchOut (OCI / cXML) | `helpers/punchout.php`, `src/Api/Controllers/PunchOutController.php` - see `com_configbox_punchout.md` |
+| Their storage | `helpers/updates/3.8.22.php` (`#__cbx_config_storefront_mcp`) |
 | Reading them | `classes/CbSettings.php` (`loadExternalSettings()`) |
 
 ## 11. See also

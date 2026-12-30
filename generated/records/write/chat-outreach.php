@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatOutreaches::getPropertyDefinitions()
- * Table:      #__configbox_chat_outreach
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_outreach
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatOutreaches, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_chat_outreach record - the storage-data object
- * ConfigboxModelChatOutreaches::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_chat_outreach record - the storage-data object
+ * Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordChatOutreach.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

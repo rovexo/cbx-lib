@@ -403,7 +403,7 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT * FROM `#__configbox_chat_conversations`
+			SELECT * FROM `#__cbx_chat_conversations`
 			WHERE `id` = ? AND `user_id` = ? AND `persona` = 'author' AND `updated_at` >= ?",
 			array((int) $connection->conversation_id, (int) $connection->user_id, gmdate('Y-m-d H:i:s', time() - self::NEW_CONVERSATION_SECONDS)));
 		$conversation = $db->loadObject();
@@ -425,9 +425,9 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT t.`id` FROM `#__configbox_chat_turns` AS t
+			SELECT t.`id` FROM `#__cbx_chat_turns` AS t
 			WHERE t.`conversation_id` = ? AND t.`surface` = 'app'
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_chat_events` AS e WHERE e.`turn_id` = t.`id` AND e.`event_type` = 'undo')
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_chat_events` AS e WHERE e.`turn_id` = t.`id` AND e.`event_type` = 'undo')
 			ORDER BY t.`id` DESC LIMIT 1", array((int) $conversation->id));
 		$turnId = (int) $db->loadResult();
 
@@ -448,9 +448,9 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 			'duration_ms'     => 0,
 			'created_at'      => KenedoTimeHelper::nowUtc(),
 		);
-		$db->insertObject('#__configbox_chat_turns', $turn, 'id');
+		$db->insertObject('#__cbx_chat_turns', $turn, 'id');
 
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `turn_count` = `turn_count` + 1 WHERE `id` = ?", array((int) $conversation->id));
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `turn_count` = `turn_count` + 1 WHERE `id` = ?", array((int) $conversation->id));
 		$db->query();
 
 		return (int) $turn->id;
@@ -462,9 +462,9 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 	 */
 	protected static function touch($conversation, $turnId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `updated_at` = ? WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $conversation->id));
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `updated_at` = ? WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $conversation->id));
 		$db->query();
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_turns` SET `duration_ms` = TIMESTAMPDIFF(SECOND, `created_at`, ?) * 1000 WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $turnId));
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_turns` SET `duration_ms` = TIMESTAMPDIFF(SECOND, `created_at`, ?) * 1000 WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $turnId));
 		$db->query();
 	}
 
@@ -474,7 +474,7 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 	 */
 	protected static function getNextEventOrdering($turnId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), -1) + 1 FROM `#__configbox_chat_events` WHERE `turn_id` = ?", array((int) $turnId));
+		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), -1) + 1 FROM `#__cbx_chat_events` WHERE `turn_id` = ?", array((int) $turnId));
 		return (int) $db->loadResult();
 	}
 
@@ -491,7 +491,7 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT `event_type`, `payload` FROM `#__configbox_chat_events`
+			SELECT `event_type`, `payload` FROM `#__cbx_chat_events`
 			WHERE `turn_id` = ? AND `outcome` = 'ok' AND `event_type` IN ('snapshot', 'record_written')", array((int) $turnId));
 
 		foreach ((array) $db->loadObjectList() as $event) {
@@ -520,14 +520,14 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT c.`reference`, c.`model`, c.`updated_at`, a.`id` AS `connection_id`
-			FROM `#__cbx_assistant_app` AS a INNER JOIN `#__configbox_chat_conversations` AS c ON c.`id` = a.`conversation_id`
+			FROM `#__cbx_assistant_app` AS a INNER JOIN `#__cbx_chat_conversations` AS c ON c.`id` = a.`conversation_id`
 			WHERE a.`user_id` = ? AND a.`ended_at` IS NULL
 			ORDER BY c.`updated_at` DESC LIMIT 1", array((int) $userId));
 		$latest = $db->loadObject();
 
 		$from = "
-			FROM `#__configbox_chat_events` AS e
-			INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id` AND t.`surface` = 'app'
+			FROM `#__cbx_chat_events` AS e
+			INNER JOIN `#__cbx_chat_turns` AS t ON t.`id` = e.`turn_id` AND t.`surface` = 'app'
 			INNER JOIN `#__cbx_assistant_app` AS a ON a.`conversation_id` = e.`conversation_id` AND a.`user_id` = :user AND a.`ended_at` IS NULL";
 
 		$events = array();
@@ -546,9 +546,11 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 
 			$lastEventId = (int) $sinceId;
 
-			foreach ((array) $db->loadObjectList() as $row) {
-				$events[] = array('isLive' => (bool) $row->is_live, 'at' => self::getTimestamp($row)) + self::describeEvent($row);
-				$lastEventId = (int) $row->id;
+			$rows = (array) $db->loadObjectList();
+
+			foreach (self::describeEvents($rows) as $i => $step) {
+				$events[] = array('isLive' => (bool) $rows[$i]->is_live, 'at' => self::getTimestamp($rows[$i])) + $step;
+				$lastEventId = (int) $rows[$i]->id;
 			}
 		}
 
@@ -572,15 +574,17 @@ class ConfigboxAssistantAppTools extends ConfigboxAdminAssistantHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT e.*
-			FROM `#__configbox_chat_events` AS e
-			INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id` AND t.`surface` = 'app'
+			FROM `#__cbx_chat_events` AS e
+			INNER JOIN `#__cbx_chat_turns` AS t ON t.`id` = e.`turn_id` AND t.`surface` = 'app'
 			INNER JOIN `#__cbx_assistant_app` AS a ON a.`conversation_id` = e.`conversation_id` AND a.`user_id` = ? AND a.`ended_at` IS NULL
 			ORDER BY e.`id` DESC LIMIT ".self::LATEST_STEPS, array((int) $userId));
 
 		$steps = array();
 
-		foreach (array_reverse((array) $db->loadObjectList()) as $row) {
-			$steps[] = array('at' => self::getTimestamp($row)) + self::describeEvent($row);
+		$rows = array_reverse((array) $db->loadObjectList());
+
+		foreach (self::describeEvents($rows) as $i => $step) {
+			$steps[] = array('at' => self::getTimestamp($rows[$i])) + $step;
 		}
 
 		return $steps;

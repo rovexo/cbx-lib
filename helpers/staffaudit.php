@@ -5,7 +5,7 @@ defined('CB_VALID_ENTRY') or die();
  * ConfigboxStaffAudit - who in the back office looked at, changed, downloaded or anonymised a customer's data.
  *
  * GDPR Art. 5(2) and 32 ask a store to be able to show who had access to personal data. This is the lightweight
- * record of it: one row in #__configbox_staff_audit per back-office action on a customer record (or an order or a
+ * record of it: one row in #__cbx_staff_audit per back-office action on a customer record (or an order or a
  * quote, which carry the same data). The row names the person in the team and the record by its id only - the log
  * holds no customer data itself, so it can be kept after a customer was anonymised.
  *
@@ -154,6 +154,9 @@ class ConfigboxStaffAudit {
 			'order'      => KText::_('STAFF_AUDIT_SUBJECT_ORDER', 'Order (classic checkout)'),
 			'salesorder' => KText::_('STAFF_AUDIT_SUBJECT_SALESORDER', 'Order'),
 			'quote'      => KText::_('STAFF_AUDIT_SUBJECT_QUOTE', 'Quote'),
+			// Written by the Permissions screen (Access\Staff\RoleChanges)
+			'role'       => KText::_('STAFF_AUDIT_SUBJECT_ROLE', 'Role'),
+			'staff'      => KText::_('STAFF_AUDIT_SUBJECT_STAFF', 'Roles of a person'),
 		);
 		foreach (self::getControllers() as $type) {
 			if (!isset($labels[$type])) {
@@ -243,7 +246,7 @@ class ConfigboxStaffAudit {
 			unset($entry['skip']);
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("INSERT INTO `#__configbox_staff_audit` (`created_at`, `staff_user_id`, `staff_name`, `action`, `subject_type`, `subject_id`, `surface`, `note`)
+			$db->setPreparedQuery("INSERT INTO `#__cbx_staff_audit` (`created_at`, `staff_user_id`, `staff_name`, `action`, `subject_type`, `subject_id`, `surface`, `note`)
 				VALUES (:created_at, :staff_user_id, :staff_name, :action, :subject_type, :subject_id, :surface, :note)", $entry);
 			$db->query();
 
@@ -263,12 +266,12 @@ class ConfigboxStaffAudit {
 
 		$days = (int) CbSettings::getInstance()->get('staff_audit_retention_days', 0);
 
-		if ($days <= 0 || ConfigboxUpdateHelper::tableExists('#__configbox_staff_audit') == false) {
+		if ($days <= 0 || ConfigboxUpdateHelper::tableExists('#__cbx_staff_audit') == false) {
 			return 0;
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("DELETE FROM `#__configbox_staff_audit` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
+		$db->setQuery("DELETE FROM `#__cbx_staff_audit` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
 		$db->query();
 
 		return (int) $db->getAffectedRows();

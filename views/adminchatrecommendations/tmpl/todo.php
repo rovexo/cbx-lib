@@ -11,7 +11,7 @@ defined('CB_VALID_ENTRY') or die();
 	<?php echo $this->scheduleStatusHtml;?>
 <?php } ?>
 
-<?php if ($this->isJournalUser && $this->pendingCount > 0) { ?>
+<?php if ($this->mayFoldIn && $this->pendingCount > 0) { ?>
 	<?php $this->renderView('foldin');?>
 <?php } ?>
 

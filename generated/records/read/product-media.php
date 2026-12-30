@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductMedia::getPropertyDefinitions()
- * Table:      #__configbox_product_media
+ * Source:     Rovexo\CbxCore\Catalog\Models\ProductMediaModel::getPropertyDefinitions()
+ * Table:      #__cbx_product_media
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductMedia, not here.
+ * Rovexo\CbxCore\Catalog\Models\ProductMediaModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_product_media record, as returned by
- * ConfigboxModelProductMedia::getRecord() and ::getRecords().
+ * Shape of one #__cbx_product_media record, as returned by
+ * Rovexo\CbxCore\Catalog\Models\ProductMediaModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -28,7 +28,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @property ?string $alt                      Alternative text — What the item shows, for screen readers, search engines and agents. Falls back to the title, then the product title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $alt_de_DE                derived; de-DE text of `alt`
- * @property string  $alt_en_US                derived; en-US text of `alt`
+ * @property string  $alt_en_GB                derived; en-GB text of `alt`
  * @property string  $embed_url                Embed address — An https address shown in a sandboxed frame (for example https://player.vimeo.com/video/76979871). Loaded only when the visitor presses play. [varchar(255) NOT NULL; applies when media_type in [embed]]
  * @property string  $file                     File — File name of the uploaded picture or video in the public data store (product_media/). Upload it through the admin form; `file_href` is its URL. [varchar(255) NOT NULL; applies when media_type in [image, video]]
  * @property string  $file_href                derived; URL of `file`, '' when unset
@@ -44,7 +44,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $published                Published — Whether the item is shown in the storefront slideshow and handed to agents. [varchar(1) NOT NULL; logical: boolean]
  * @property ?string $title                    Title — Caption shown below the slide. Optional. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_de_DE              derived; de-DE text of `title`
- * @property string  $title_en_US              derived; en-US text of `title`
+ * @property string  $title_en_GB              derived; en-GB text of `title`
  * @property string  $youtube_id               YouTube video id — The 11-character YouTube video id. Any YouTube address sent here (watch, share, shorts, embed) is reduced to the id on save. [varchar(255) NOT NULL; applies when media_type in [youtube]]
  */
 class ConfigboxRecordProductMedia extends stdClass {}

@@ -63,7 +63,7 @@ what your receiver answered.
 | | An AI agent's order waits for us | `quote.store_approval_requested` | The shop looks at orders from AI agents first. |
 | | We approved or declined an AI agent's order | `quote.store_approval_decided` | Approved, it becomes an order - or, where you pay first, it waits for you in the checkout. |
 | Orders | An order was placed | `order.created` | From the checkout, or from an accepted or approved quote. Paid online: once the payment is in. |
-| | An order was confirmed, shipped, completed or cancelled | `order.status_changed` | The status before and after are with it. |
+| | An order was confirmed, shipped, completed or cancelled | `order.status_changed` | The status before and after are with it. Also when only some of the parcels have left (*partly shipped*). |
 | | An order was paid | `order.paid` | The payment arrived, or the shop marked it paid. |
 
 You hear about the documents you see in your account: your own, and - in a company - your
@@ -128,7 +128,7 @@ Your software can manage its webhooks itself, with an [API key](use-api-keys.md)
 `GET`/`POST /cbx-api/v1/my/webhooks`, `GET`/`PATCH`/`DELETE /cbx-api/v1/my/webhooks/{id}` and
 `POST /cbx-api/v1/my/webhooks/{id}/test`. Listing needs a key that may read your account; making,
 changing and deleting needs the preset **Configure products and request quotes**, **Order - within
-the limits** or **Keep my customers in sync** (permission `account:write`). The answer to `POST`
+the limits** or **Keep my customers in sync** (permission `account:manage`). The answer to `POST`
 carries the signing secret - once. A webhook made with a key never hears more than that key could
 read: a sales partner's webhook includes the customers' documents only when the key may read them.
 

@@ -77,14 +77,14 @@ PHP** — the same environment a web request gets — and `--read-only` is the s
 it withholds every write tool. There is a per-host invocation for Joomla, WordPress and Magento 2.
 
 ```bash
-claude mcp add configbox -- ddev exec php docroot/cli/joomla.php configbox:mcp --read-only
+claude mcp add configbox -- ddev exec env CBX_KEY=YOUR-KEY php docroot/cli/joomla.php configbox:mcp --read-only
 ```
 
 **Over HTTP**, at `POST /cbx-api/mcp`, authenticated with the same
 [scoped bearer tokens](http-api.md) the REST surface uses — so an assistant that is not on the machine
 can be given exactly the areas it needs and nothing else.
 
-The two differ only in how trust arrives: shell access for stdio, a token's scopes over HTTP. Both call
+Both take a key and do what it may: from the environment variable `CBX_KEY` on the server, with every request over HTTP. Both call
 the same handler over the same tool registry, so they cannot drift apart.
 
 - [Running it, per host and per transport](../../technical/com_configbox_mcp_server.md#1-running-it)

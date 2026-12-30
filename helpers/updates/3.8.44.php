@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Sales partners: regional sales managers, territories, and a contact person with two names.
  *

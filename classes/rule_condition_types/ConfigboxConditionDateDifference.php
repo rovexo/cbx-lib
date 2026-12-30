@@ -296,7 +296,7 @@ class ConfigboxConditionDateDifference extends ConfigboxCondition {
 	protected function getStoredQuestionType($questionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `question_type` FROM `#__configbox_questions` WHERE `id` = :id", array('id' => (int) $questionId));
+		$db->setPreparedQuery("SELECT `question_type` FROM `#__cbx_questions` WHERE `id` = :id", array('id' => (int) $questionId));
 		$type = $db->loadResult();
 
 		return ($type === null || $type === false) ? null : (string) $type;

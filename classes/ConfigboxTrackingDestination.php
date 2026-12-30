@@ -18,7 +18,7 @@ abstract class ConfigboxTrackingDestination {
 	abstract public function isConfigured();
 
 	/**
-	 * @param object $row    A row of #__configbox_tracking_events, with consent to statistics and a client id
+	 * @param object $row    A row of #__cbx_tracking_events, with consent to statistics and a client id
 	 * @param array  $params The event's parameters
 	 * @return string '' when it was taken, else what went wrong - never a secret, the message is shown in the back office
 	 */

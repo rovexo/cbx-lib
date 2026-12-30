@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCurrencies::getPropertyDefinitions()
- * Table:      #__configbox_currencies
+ * Source:     Rovexo\CbxCore\Pricing\Models\CurrenciesModel::getPropertyDefinitions()
+ * Table:      #__cbx_currencies
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCurrencies, not here.
+ * Rovexo\CbxCore\Pricing\Models\CurrenciesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_currencies record - the storage-data object
- * ConfigboxModelCurrencies::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_currencies record - the storage-data object
+ * Rovexo\CbxCore\Pricing\Models\CurrenciesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCurrency.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -29,6 +29,6 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string  $published     Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
  * @property string       $symbol        Symbol — Symbol used when formatting amounts, e.g. `€`.
  * @property string|null  $title_de_DE   de-DE text of `title`; NULL when the request did not carry it
- * @property string|null  $title_en_US   en-US text of `title`; NULL when the request did not carry it
+ * @property string|null  $title_en_GB   en-GB text of `title`; NULL when the request did not carry it
  */
 class ConfigboxWriteCurrency extends stdClass {}

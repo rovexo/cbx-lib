@@ -22,18 +22,18 @@ of ConfigBox's own.
 
 | Piece | Where |
 |---|---|
-| Platform methods (the seam) | `external/kenedo/interfaces/KenedoPlatform.php`, section "Account security"; Joomla: `platforms/joomla/general.php`; WordPress, Magento 2, standalone: delegate to ConfigBox's own factor store |
+| Platform methods (the seam) | `external/kenedo/interfaces/KenedoPlatform.php`, section "Account security"; Joomla: `administrator/components/com_configbox/src/Host/Accounts/JoomlaAccountSecurity.php`; WordPress, Magento 2, standalone: delegate to ConfigBox's own factor store |
 | ConfigBox's own factor store | `helpers/signinfactorstore.php` (`ConfigboxSignInFactorStore`), `helpers/totp.php` (`ConfigboxTotp`), `helpers/webauthn.php` (`ConfigboxWebAuthn`), encryption `payments/core/ConfigboxSecretStore.php` |
 | Policy, prompt, pending sign-in, reset, log | `helpers/accountsecurity.php` - `ConfigboxAccountSecurity`, `ConfigboxAccountSecurityMail` |
-| Sign-in with the second step | `helpers/login.php` - `ConfigboxLoginHelper::attemptSignIn()`, `completePendingSignIn()`, `completeSignIn()`, `getAfterSignInUrl()`; tasks in `controllers/user.php` |
+| Sign-in with the second step | `helpers/login.php` - `ConfigboxLoginHelper::attemptSignIn()`, `completePendingSignIn()`, `completeSignIn()`, `getAfterSignInUrl()`; tasks in `src/Customer/Controllers/UserController.php` |
 | The sign-in card's second step and passkey button | `views/user/tmpl/loginform.php`, `assets/javascript/loginForm.js`, `assets/javascript/passkeys.js` (`configbox/passkeys`), `assets/css/login.css` |
-| The section "Account security" | `controllers/accountsecurity.php`, `views/accountsecurity/` (`content.php` is shared by the page and both areas' tab), `assets/javascript/accountSecurity.js`, `assets/css/accountsecurity.css` |
-| Agent sign-in (OAuth) | `controllers/oauth.php` - `login()`, `secondStep()`, `renderSecondStep()`, the check in `renderConsent()` |
+| The section "Account security" | `src/Customer/Controllers/AccountSecurityController.php`, `views/accountsecurity/` (`content.php` is shared by the page and both areas' tab), `assets/javascript/accountSecurity.js`, `assets/css/accountsecurity.css` |
+| Agent sign-in (OAuth) | `src/Api/Controllers/OAuthController.php` - `login()`, `secondStep()`, `renderSecondStep()`, the check in `renderConsent()` |
 | Back office | customer record card (`views/admincustomer`, task `admincustomers.resetSignInSecurity`); company record summary (`views/company/tmpl/summary.php`, task `companies.resetPersonSignIn`, `assets/javascript/companyRecord.js`) |
-| Settings | Settings > **Sign-in security** (`models/config.php`, group `signin_security_start`, positions 860-865, section *Customers and sales partners*; `signin_second_step_partner` hides while sales partners are off), kept in the Commerce key/value store (`ConfigboxCommerce2SettingsFields`) |
-| Tables (migrations `3.8.146`, `3.8.147`) | `#__configbox_signin_security`, `#__configbox_signin_security_resets`, `#__configbox_signin_factor_use`; the own store's `#__configbox_signin_factors` |
+| Settings | Settings > **Sign-in security** (`src/Store/Models/ConfigModel.php`, group `signin_security_start`, positions 860-865, section *Customers and sales partners*; `signin_second_step_partner` hides while sales partners are off), kept in the Commerce key/value store (`ConfigboxCommerce2SettingsFields`) |
+| Tables (migrations `3.8.146`, `3.8.147`) | `#__cbx_signin_security` (old name `#__configbox_signin_security`), `#__cbx_signin_security_resets` (old name `#__configbox_signin_security_resets`), `#__cbx_signin_factor_use` (old name `#__configbox_signin_factor_use`); the own store's `#__cbx_signin_factors` (old name `#__configbox_signin_factors`) |
 | Rate limits | `helpers/ratelimit.php`: `signin` (per address), `signin_second_step` (per account) |
-| Lock after wrong passwords | `helpers/signinlockout.php` (`ConfigboxSignInLockout`), table `#__configbox_signin_lockouts` (migration `3.8.551`), settings in Settings > **Customer sign-in**, customer record card `views/admincustomer/tmpl/signinlock.php` (task `admincustomers.unlockSignIn`) |
+| Lock after wrong passwords | `helpers/signinlockout.php` (`ConfigboxSignInLockout`), table `#__cbx_signin_lockouts` (old name `#__configbox_signin_lockouts`) (migration `3.8.551`), settings in Settings > **Customer sign-in**, customer record card `views/admincustomer/tmpl/signinlock.php` (task `admincustomers.unlockSignIn`) |
 | Tests | `tests/specs/frontend/account-security.spec.ts` (ACCSEC-01..08, Joomla), `tests/specs/api/account-security-own-store.spec.ts` (OWNSTORE-01..05, the own store), testautomation task `accountSecurity` |
 
 ## What a platform implements
@@ -100,14 +100,16 @@ A factor is described as an array - never with a secret:
   confirming the step, so Joomla's captive page asks for it. An account with no factor ConfigBox can check
   (only `elsewhere` in `secondStep.methods`) gets no code field: the second panel opens on **Continue to
   confirm** (`.cb-login-second-continue`, lead `LOGIN_SECOND_STEP_LEAD_ELSEWHERE`), which does the same.
-- Back-office sign-in is untouched: Joomla's administrator login applies Joomla's own MFA rules.
+- Joomla's administrator login applies Joomla's own MFA rules. It lets somebody through who has only a passkey, or nothing;
+  `SignInRequirement` says what such a person owes when the store requires a second step for staff.
 
 ### WordPress, Magento 2, standalone: ConfigBox's own factor store
 
 WordPress core has no factor store, Magento's `Magento_TwoFactorAuth` protects admin users only, and
 standalone has no users of its own. On these three platforms every account security method is a
 one-line delegation to **`ConfigboxSignInFactorStore`** (`helpers/signinfactorstore.php`), built with
-the platform object (`getSignInFactorStore()` at the end of each `general.php`). Support answers
+the platform object. A host that keeps no factors extends
+`Rovexo\CbxCore\Framework\Platform\Standalone\StoredAccountSecurity`, which has these delegations. Support answers
 `true` when PHP has sodium (both) and OpenSSL (passkeys) - **and, on WordPress and Magento, only once
 the platform's own sign-in is guarded** (`KenedoPlatformWordpress::$signInGuardInstalled`,
 `KenedoPlatformMagento2::$signInGuardInstalled`, set by the wiring below). Until then the feature stays
@@ -117,11 +119,12 @@ login with the password alone. On Magento the store serves storefront **customer
 
 `needsSecondSignInStep()` is true for an **authenticator app** only - as on Joomla: a passkey signs in
 on its own (passwordless) but does not make the password ask for more, so a customer with only a
-passkey keeps the password as a way in on a new device (backup codes come only with an app).
+passkey keeps the password as a way in on a new device. Where the store's setting is *Required*, `SignInRequirement` asks a
+passkey owner for the passkey or a backup code after the password. Backup codes come with an app and with a passkey.
 
 | Piece | What it does |
 |---|---|
-| `#__configbox_signin_factors` (migration `3.8.147`) | one row per factor: `platform_user_id`, `kind` (`authenticator` \| `backup_codes` \| `passkey`), `title`, `secret`, `credential_id` / `credential_hash` (passkeys, the hash unique), `sign_count`, `last_step`, `created_at`, `last_used_at`. Factor ids are `own:<row id>`. Empty on Joomla. |
+| `#__cbx_signin_factors` (migration `3.8.147`) | one row per factor: `platform_user_id`, `kind` (`authenticator` \| `backup_codes` \| `passkey`), `title`, `secret`, `credential_id` / `credential_hash` (passkeys, the hash unique), `sign_count`, `last_step`, `created_at`, `last_used_at`. Factor ids are `own:<row id>`. Empty on Joomla. |
 | `ConfigboxTotp` (`helpers/totp.php`) | RFC 6238: HMAC-SHA1, 6 digits, 30 s, one step either side. `verify()` returns the step it matched and refuses steps at or before `last_step`, so **a code counts once** (stored with a conditional UPDATE - two requests with the same code cannot both win). Secrets are 160 bits, base32. |
 | Authenticator secret | encrypted at rest with `ConfigboxSecretStore` (sodium secretbox, `enc:v1:`), key derived from the platform's secret - WordPress `AUTH_KEY`, Magento's `crypt/key` from `env.php`, standalone a generated system var. The pending secret of a set-up waits in ConfigBox's session (KSession), encrypted the same way. |
 | Backup codes | ten 8-digit codes, stored as **HMAC-SHA256 with a key derived from the same secret** (`ConfigboxSecretStore::deriveKey()`), so a database dump alone cannot be brute-forced. A used code's hash is blanked (conditional UPDATE). Made with the first app, replaced as a set by `createBackupCodes()`, removed with the last app. |
@@ -187,11 +190,11 @@ CBX WordPress plugin:
    `woocommerce_account_menu_items` if the shop runs it, else the theme's menu) to
    `ConfigboxAccountSecurity::getPageUrl()`. Sales partners and company customers also have the tab
    in their area.
-4. **Sign-ins without a password** (a plugin's magic link, social login, "log in as" tools) bypass the
+4. **Sign-ins without a password** (a plugin's magic link, social login, "log in as" tools) do not run the
    `authenticate` filter. ConfigBox's own password-less sign-ins already go through
    `ConfigboxUserHelper::loginUser()`, which refuses protected accounts; third-party ones are the
    site's choice.
-5. **OAuth consent** (agents): nothing to wire - `controllers/oauth.php` asks for the second step on
+5. **OAuth consent** (agents): nothing to wire - `src/Api/Controllers/OAuthController.php` asks for the second step on
    its own card and refuses consent while a required set-up is missing. A visitor who is already
    signed in to WordPress reached that state through a guarded sign-in (1).
 6. **Back office:** the customer record's "Sign-in security" card and its reset work as on Joomla
@@ -233,21 +236,19 @@ Wired since 2026-12-13 (cbx-magento). What the CBX Magento module adds:
      integration uses a ConfigBox API key. Magento's token service replaces the sentence with its own
      "The account sign-in was incorrect ..." (401) - it reveals nothing about the account.
 2. **Persistent cart / "Remember me"** (`Magento_Persistent`) restores a customer without a password,
-   but only as a guest-with-cart until they sign in. No change needed. A customer session restored
-   from Magento's session cookie passed the guard when it was made.
+   but only as a guest-with-cart until they sign in, and that sign-in asks the guard. Nothing to wire.
 3. **Account pages:** "Account security" in `customer_account_navigation` (the module's
    `view/frontend/layout/customer_account.xml`, block `Block\Account\SecurityLink`). It links to
    `ConfigboxAccountSecurity::getPageUrl()` and hides itself while `isAvailable()` is false.
 4. **Admin users** are not affected: Magento's `Magento_TwoFactorAuth` stays in charge of them, and
    ConfigBox's back office there reads its own admin session (`getBackOfficeUserId()`).
 5. **OAuth consent:** as on WordPress, nothing to wire.
-6. **Sign-ins without a password** (Magento's "Login as Customer", social login modules) bypass the
-   guard. "Login as Customer" is a staff action and stays so; third-party ones are the site's choice.
+6. **Sign-ins without a password** (Magento's "Login as Customer", social login modules) are not
+   the guard's matter: "Login as Customer" is a staff action, third-party ones are the site's choice.
 7. **Passwords ConfigBox sets** (Account security's "Change password", the sign-in page's "Forgot your
    password", an invitation's password): `KenedoPlatformMagento2::changeUserPassword()` goes through
    Magento's own reset (a one-off token, then `AccountManagement::resetPassword()`). That applies Magento's
-   password rules and ends the customer's other sessions. Until 2026-12-13 it was a stub that answered true
-   and changed nothing.
+   password rules and ends the customer's other sessions.
 8. **Encryption key:** the authenticator secrets are encrypted with a key derived from Magento's
    `crypt/key`. "Change encryption key" in Magento's admin therefore invalidates authenticator apps and
    backup codes; passkeys survive. The store's staff reset is the way back for a customer.
@@ -263,10 +264,9 @@ Tests: cbx-magento `tests/e2e/specs/account-security.frontend.spec.ts` (ACCSEC-M
 
 ### Standalone
 
-Delegates to the store like the other two. Standalone's own `authenticate()` / `login()` are
-placeholders (no user store), so the feature is only as real as they are; the platform serves as the
-test harness of the store (testautomation `accountSecurity`, `op=ownStore`, builds a
-`KenedoPlatformStandalone` on any host).
+The standalone host has no accounts, so it has no account security either. The class
+`KenedoPlatformStandalone` stays as the test harness of the store: it delegates to it like the other two
+(testautomation `accountSecurity`, `op=ownStore`, builds one on any host).
 
 ## Flows
 
@@ -301,8 +301,8 @@ policy is `optional` (and nothing was reset); `recommended` - "Protect your acco
 (remembered: `prompt_dismissed_at`); `required` - no way around it. After a staff reset the prompt
 comes back once even under `optional`. The sign-in goes to Account security with `prompt=1` and the
 original destination in `return`; when the customer finished, a card says so with **Continue**.
-Required mode is also enforced at the areas' entry (`controllers/commerce2customer.php`,
-`controllers/commerce2partner.php`): every tab but `security` redirects there.
+Required mode is also enforced at the areas' entry (`src/Customer/Controllers/Commerce2CustomerController.php`,
+`src/Customer/Controllers/Commerce2PartnerController.php`): every tab but `security` redirects there.
 
 ### Agent sign-in (OAuth consent)
 
@@ -315,12 +315,12 @@ session that is already signed in reached that state through one of the sign-ins
 ### Password-less sign-ins elsewhere
 
 `ConfigboxUserHelper::loginUser()` signs a customer in without a password (checkout registration,
-quotation request, save-cart with "create an account", an accepted invitation). It now refuses an
+quotation request, save-cart with "create an account", an accepted invitation). It refuses an
 account that needs a second step (logged in `custom_account_security`) - the customer signs in
 themselves. Punchout passes `$skipSecondStepCheck` (the buyer's system proved itself with the
 punchout credentials). New registrations (`user/registerUser`, the partner and company applications) sign
-in an account that was made in that request and has no factors. `checkout` now goes through
-`loginUser()` instead of the platform login by address.
+in an account that was made in that request and has no factors. `checkout` goes through
+`loginUser()` too.
 
 ## The section "Account security"
 
@@ -382,17 +382,37 @@ counts the wrong passwords **per account** on top of it:
   A lock is also written to the `configbox` log as a warning.
 - **The card** is the template part `signinlock` of the customer record
   (`views/admincustomer/tmpl/signinlock.php`), overridable like every part; its texts are `SIGNIN_LOCK_ADMIN_*`.
-- **Table** `#__configbox_signin_lockouts`: `subject`, `platform_user_id`, `failures`,
+- **Table** `#__cbx_signin_lockouts`: `subject`, `platform_user_id`, `failures`,
   `first_failure_at`, `last_failure_at`, `locked_at`, `locked_until` (UTC). Rows without a lock whose
   last wrong password is two days old are pruned on the way.
 
-Pinned by the journey G12 (`tests/journeys/specs/g12-an-attack-through-the-back-office.spec.ts`, the
-sign-in test).
+## What is owed after the password
+
+`SignInRequirement` answers for the back office and for ConfigBox's sign-in page: nothing (`NOTHING`, also when the host asks for the
+second step itself), `USE_PASSKEY` (they have one, so the password alone does not do), `SET_UP` (required, and they have nothing
+yet) or `USE_LINK` (their sign-in was reset). A passkey owner's password works on its own unless the store **requires** the second
+step. Backup codes are offered with the first authenticator app or passkey, and count for both.
+
+## Somebody lost their passkey or app
+
+1. Backup codes, if they kept them.
+2. **Ask for help** on the sign-in page (`Help\HelpRequestStore`): it tells the people who may reset. It resets nothing.
+3. A colleague resets (`Help\SignInResets::reset()`): on the person's page under Permissions, on the customer record or on the
+   company. They must confirm that they spoke to the person. `Help\ResetRights`: nobody resets themselves, a full administrator is
+   reset by another one, staff by whoever may change their account in the host, customers by people with `customers:manage`. Never
+   a key or an assistant.
+4. For the only full administrator: a command on the server, with the server key (`resetOnServer()`). It prints the link.
+
+A reset removes every factor. The person gets a link that works once, for 24 hours, together with their password. Until they
+used it, the password alone lets nobody in (`Help\OpenResets`). When the device was **stolen**, asking for help and resetting also
+sign the person out everywhere, and their keys and connected apps rest until the sign-in is set up again
+(`OpenResets::isPaused()`).
+Events: `onCbxSignInHelpAsked`, `onCbxBeforeSignInReset`, `onCbxSignInReset`.
 
 ## Staff reset
 
 `ConfigboxAccountSecurity::resetFactors($cbUserId, $reason)`: a reason is required; the factor names
-are noted; `removeAllSignInFactors()`; a row in `#__configbox_signin_security_resets` (customer, who -
+are noted; `removeAllSignInFactors()`; a row in `#__cbx_signin_security_resets` (customer, who -
 back-office user id and name -, when, why, what was removed); the use log of the account is cleared;
 `setup_requested_at` is set (the prompt comes back); the second-step rate limits of the account are
 reset; `KLog` category `custom_account_security`; the customer gets an e-mail

@@ -84,7 +84,7 @@ links here.
 - Deliveries are signed exactly like your own webhooks (`X-CBX-Signature`, HMAC-SHA256 with the
   webhook's secret), retried on the same schedule and pruned after 30 days.
 - Customers can manage webhooks with their API keys too (`/cbx-api/v1/my/webhooks`); making and
-  deleting needs the permission `account:write`, which the presets **Configure products and request
+  deleting needs the permission `account:manage`, which the presets **Configure products and request
   quotes**, **Order - within the limits** and **Keep my customers in sync** carry.
 - For developers: [Customers' own webhooks](../../technical/com_configbox_customer_webhooks.md), and the
   [webhook reference](../../technical/reference/webhooks/README.md) with every event and its payload.

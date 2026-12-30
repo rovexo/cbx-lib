@@ -288,7 +288,7 @@ class ConfigboxPartnerLocator {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `name` FROM `#__configbox_states` WHERE `id` = :id", array('id' => (int) $row->state_id));
+		$db->setPreparedQuery("SELECT `name` FROM `#__cbx_states` WHERE `id` = :id", array('id' => (int) $row->state_id));
 
 		return (string) $db->loadResult();
 	}

@@ -7,7 +7,7 @@ Apply a whole specification to a configuration in one call. Every answer is repo
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |

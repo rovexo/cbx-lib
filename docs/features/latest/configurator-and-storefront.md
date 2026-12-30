@@ -98,18 +98,15 @@ anything the visitor could not do themselves, and there is no admin surface behi
 ## The configurator can be for signed-in customers only
 
 A B2B store, a dealer portal, a brand that quotes only to account holders: they want the
-configurator behind a login, and until now that meant hiding a button and hoping. One setting —
-*Configurator for signed-in customers only* — now closes every way in at once: the product page
-shows a sign-in note where the configurator would be, the injected fragment and every
-configurator task refuse a guest with a proper 403, and so does the add-to-cart. Staff in the admin
-area and a token bound to a customer are never affected.
+configurator behind a login. One setting — *Configurator for signed-in customers only* — covers
+every way in at once: the product page shows a sign-in note where the configurator would be, the
+injected fragment and every configurator task answer a guest with a 403, and so does the
+add-to-cart. Staff in the admin area and a token bound to a customer are never affected.
 
-What made it possible is that ConfigBox now **knows who the host's signed-in customer is on every
-host**, not just Joomla. ConfigBox keeps its own customer records; the link to the host's user used
-to be filled by Joomla's user plugin alone, so on Magento a signed-in customer configured as an
-anonymous guest. The session is now bound to the customer on every storefront request — created
-on first sight, name and e-mail copied, a guest's carts carried into the account, and detached
-again after a logout.
+It works because ConfigBox **knows who the host's signed-in customer is on every host**. ConfigBox
+keeps its own customer records, and the session is bound to the customer on every storefront
+request — created on first sight, name and e-mail copied, a guest's carts carried into the account,
+and detached again after a logout.
 
 - [Customer identity — the binding and the gate](../../technical/com_configbox_customer_identity.md)
 
@@ -139,9 +136,9 @@ that buy for themselves get a **company account** page for their members, roles 
 - The partner area, the customer area and the account page say **who is signed in**, with **Log
   out**, which lands on the shop's home page. Address forms there use the shop's own country, state,
   county and city lists. → [Admin Guide: companies that buy for themselves](../../admin-guide/commerce/companies-that-buy-for-themselves.md#the-customer-area)
-- Text a customer types is shown as text on the store's own pages, in its mails and in its PDFs,
-  and the PDF renderer no longer runs PHP or JavaScript found in a document; the page header and
-  footer are drawn by code instead. → [PDF documents](../../technical/com_configbox_pdf_documents.md)
+- Text a customer types is shown as text on the store's own pages, in its mails and in its PDFs.
+  The PDF renderer runs no PHP or JavaScript found in a document; the page header and footer are
+  drawn by code. → [PDF documents](../../technical/com_configbox_pdf_documents.md)
 
 ## The client state became a store
 
@@ -232,8 +229,8 @@ the admin. Every CBX view now marks itself `view-init-done` (and fires `cbViewIn
 point its handlers actually exist — not when the markup appeared. The old marker was called
 `view-processed`, a name that invited exactly the wrong reading, and was renamed on 2026-08-16.
 
-- [View attributes and the readiness markers](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906)
-- [The AMD loader and how views initialize](../../customization/com_configbox_assets_and_amd.md)
+- [View attributes and the readiness markers](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes)
+- [Script modules and how views initialize](../../customization/com_configbox_assets_and_amd.md)
 
 ## Images in any rich-text field
 

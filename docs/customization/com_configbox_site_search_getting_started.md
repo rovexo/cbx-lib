@@ -91,7 +91,7 @@ return array(
 			$productId = (int) ($args[0] ?? 0);
 			$languageTag = $args[1] ?? KText::getLanguageTag();
 
-			$document = ConfigboxSearchIndexHelper::getDocument($productId, $languageTag);
+			$document = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Catalog\Search\SearchDocuments::class)->get($productId, $languageTag);
 
 			if ($document === null) {
 				echo "Product $productId is not indexed in $languageTag (unpublished, gone, or no title in that language).\n";
@@ -185,7 +185,7 @@ php cli/joomla.php configbox:cache:clear
 The assistants' built-in scorer keeps every product's document between requests and only rebuilds it
 when the catalog changes through ConfigBox or the cache is purged. An index run doesn't touch it. A
 store that changes data its own search fields read, without saving through a ConfigBox model, calls
-`ConfigboxCatalogSearchBuiltinProvider::invalidate()` instead (see the
+`Cbx::get(SearchTexts::class)->invalidate()` instead (see the
 [customizing article, § 6](com_configbox_site_search_customizing.md#6-after-you-change-it)).
 
 Every full index run also removes the entries of products and languages that are gone.

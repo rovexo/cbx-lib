@@ -184,7 +184,7 @@ weight × zone). You define:
 - **Column input** and **Row input**, each either a **Question** (the customer's selection/value is
   the key) or another **Calculation** (its result is the key). (Set "…parameter type" = Question or
   Calculation, then pick the question/calc for rows and columns.)
-- **The grid** — the cell values, which you can type in or **import from an `.xls`/`.xlsx`
+- **The grid** — the cell values, which you can type in or **import from an `.xlsx`, `.xls` or `.csv`
   spreadsheet** (handy for large tables).
 - **Lookup Value** (matching mode): **Exact Value**, **Next higher value**, or **Next lower value** —
   how an input that doesn't exactly hit a row/column header is matched (e.g. round up to the next size

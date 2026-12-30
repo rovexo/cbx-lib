@@ -1,0 +1,32 @@
+<?php
+
+namespace Rovexo\CbxCore\Sales\Views\Admin;
+
+use Rovexo\CbxCore\Framework\Compat\LegacyName;
+use Rovexo\CbxCore\Framework\Mvc\Model as KenedoModel;
+use Rovexo\CbxCore\Framework\Mvc\View as KenedoView;
+use Rovexo\CbxCore\Framework\Texts\Text as KText;
+use Rovexo\CbxCore\Sales\Models\DealStagesModel as ConfigboxModelDealstages;
+use Rovexo\CbxCore\Sales\Views\Admin\DealStageView as ConfigboxViewAdmindealstage;
+
+#[LegacyName('ConfigboxViewAdmindealstage')]
+class DealStageView extends KenedoView {
+
+	/** The short name: in addresses, permissions, template folders. It does not change with the name of the class. */
+	public const SLUG = 'admindealstage';
+
+	public $component = 'com_configbox';
+	public $controllerName = 'admindealstages';
+
+	/**
+	 * @return ConfigboxModelDealstages
+	 */
+	function getDefaultModel() {
+		return KenedoModel::getModel('ConfigboxModelDealstages');
+	}
+
+	function getPageTitle() {
+		return KText::_('DEAL_STAGE_TITLE', 'Deal stage');
+	}
+
+}

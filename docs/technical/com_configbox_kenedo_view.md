@@ -8,12 +8,23 @@ hooks) they build on.
 
 This complements `com_configbox_kenedo_mvc.md` (the whole-MVC overview, esp. §2 controllers and §3–§4
 the property-driven model). Where that doc summarizes the view in one section, this one is the full
-picture. All paths are relative to `docroot/components/com_configbox/`; the framework lives under
-`external/kenedo/`. Line references track current master — when one has drifted, search for the method
-name.
+picture. All paths are relative to `docroot/components/com_configbox/`; the framework's
+classes are in `src/Framework/`, its platforms, database class and shared templates in `external/kenedo/`.
 
-The base class is `external/kenedo/classes/KenedoView.php` (955 lines). Line references below are to it
+The base class is `src/Framework/Mvc/View.php`. The methods named below are in it
 unless another file is named.
+
+> **Where the classes are.** The framework's classes are under `src/Framework/` (`KenedoModel` is
+> `Rovexo\CbxCore\Framework\Mvc\Model`), and the component's controllers, models and view classes under
+> `src/<Area>/Controllers/`, `Models/` and `Views/` (back office: `Admin/` below; `ConfigboxModelCountries` is
+> `Rovexo\CbxCore\Store\Models\CountriesModel`). **Every old class name is an alias of the same class and
+> stays**: this page uses the old names. The old class files in `external/kenedo/{classes,helpers,properties}/`,
+> `controllers/`, `models/` and `views/<name>/view.html.php` are gone (a class is loaded by its name; a
+> `require` of an old path fails: `cbx_services_breaking_changes.md#bc-core-file-paths`); templates and XML files
+> are where they were (`views/<name>/tmpl/`, `external/kenedo/tmpl/`). A
+> customization's own classes stay in its `controllers/`, `models/`, `views/` folders, or are namespaced
+> classes under its `src/`. Lists: `compat/map.php` (`aliases`), `compat/mvc-map.php`; how to ask them:
+> `docs/customization/cbx_upgrade_to_services.md#look-up-an-old-name`.
 
 ---
 
@@ -54,23 +65,26 @@ and extension guidance (§9).
 
 ### 1.1 Resolution — `getView()`
 
-`KenedoView::getView($className, $path = NULL)` (`:181`) is the view factory. (It declares a
-`static $instances` registry (`:69`) and its docblock says "singleton", but that field is **vestigial** —
-`getView()` ends in `return new $className(...)` (`:224`) and never reads or writes `$instances`, so every
+`KenedoView::getView($className, $path = NULL)` is the view factory. (It declares a
+`static $instances` registry and its docblock says "singleton", but that field is **vestigial** —
+`getView()` ends in `return new $className(...)` and never reads or writes `$instances`, so every
 call yields a **fresh instance**. Treat views as per-call objects.) Given a class name it:
 
-1. Derives the **component** and **view name** from the class name (`:192-195`):
-   `getComponentNameFromClass()` (`:259`) → text before `View` (`ConfigboxViewAdmincountry` →
-   `com_configbox`); `getViewNameFromClass()` (`:263`) → text after `View`, lowercased (`admincountry`).
-2. Looks for the view file **core-first**: `views/<viewname>/view.html.php`, then the customization dir
-   `data/customization/views/<viewname>/view.html.php` (`:198-207`). (For *view classes* the loader is
-   core-first / new-only — a customization view file only loads a class core doesn't define; to change
-   an existing core view class use `system_overrides/`. See `com_configbox_kenedo_mvc.md` §7.)
-3. `require_once`s the file and returns `new $className($className, $path)`.
+1. Derives the **component** and **view name** from the class name:
+   `getComponentNameFromClass()` → text before `View` (`ConfigboxViewAdmincountry` →
+   `com_configbox`); `getViewNameFromClass()` → text after `View`, lowercased (`admincountry`).
+2. Asks `ClassLocator` (`src/Framework/Mvc/ClassLocator.php`) for the class. A view of the component is a
+   class in `src/<Area>/Views/`; a store's class at the same path under `CbxCustom\` (in
+   `data/customization/src/`), which extends the component's, is made in its place. A view of the store's own
+   is a class in that same folder, or the older file `data/customization/views/<viewname>/view.html.php`.
+   A file there with the short name of one of the component's views is not loaded. See
+   `com_configbox_kenedo_mvc.md` §7.
+3. Returns a new object of that class. It is told its old name and the path
+   `views/<viewname>/view.html.php`, because its templates are in the folder of that path.
 
-The constructor (`:228`) stashes `component`, `view`, `className`, `viewPath`, defines the base-template
+The constructor stashes `component`, `view`, `className`, `viewPath`, defines the base-template
 path constants, and computes `returnUrl` from the `return` request param (base64-url-decoded) or the
-HTTP referer (`:247-255`).
+HTTP referer.
 
 > A view name is **derived from the class name, not stored** — `ConfigboxViewFooBar` is always view
 > `foobar`, folder `views/foobar/`. Keep the class name, folder name and (for CRUD) the controller
@@ -79,24 +93,24 @@ HTTP referer (`:247-255`).
 ### 1.2 Rendering — `display()` → `renderView()`
 
 ```
-getHtml()            // ob_start(); display(); return ob_get_clean();   (:271)
- └─ display()        // prepareTemplateVars(); renderView();            (:277)
-     ├─ prepareTemplateVars()   // splits on $this->listing (§2)        (:282)
-     └─ renderView($tmpl=NULL)  // picks a template, includes it        (:459)
+getHtml()            // ob_start(); display(); return ob_get_clean();
+ └─ display()        // prepareTemplateVars(); renderView();
+     ├─ prepareTemplateVars()   // splits on $this->listing (§2)
+     └─ renderView($tmpl=NULL)  // picks a template, includes it
 ```
 
-- **`getHtml()`** (`:271`) is the "render me into a string" entry point — used when embedding a view in
+- **`getHtml()`** is the "render me into a string" entry point — used when embedding a view in
   another view (§3.3).
-- **`display()`** (`:277`) is the "render me to the output buffer" entry point — used by the controller.
-- **`renderView($template)`** (`:459`) is where a template file is chosen and `include()`d with `$this`
+- **`display()`** is the "render me to the output buffer" entry point — used by the controller.
+- **`renderView($template)`** is where a template file is chosen and `include()`d with `$this`
   bound to the view. It first calls `addAssets()` (if the document type is `html`), resolves the template
-  name (`layout` request param, else `default`, sanitized against path traversal, `:470-481`), then walks
+  name (`layout` request param, else `default`, sanitized against path traversal), then walks
   the **3-slot template precedence chain** (§8.1) and echoes the first that exists — falling back to
   `default` when a request-supplied layout has no template for this view (§8.1).
-- **`getViewOutput($template)`** (`:430`) is `renderView()` captured to a string — used to render a
+- **`getViewOutput($template)`** is `renderView()` captured to a string — used to render a
   *sub-template* of the same view (e.g. a `footer` or `navigation` partial) inline.
 
-`prepareTemplateVars()` (`:282`) adds the base CSS classes then branches on the `$this->listing` flag
+`prepareTemplateVars()` adds the base CSS classes then branches on the `$this->listing` flag
 (set by the controller, §7) into `prepareTemplateVarsList()` or `prepareTemplateVarsForm()`. A
 multi-purpose view that overrides `display()` (§3) may skip this split entirely.
 
@@ -109,15 +123,15 @@ singular = form** naming convention (worked example: Countries):
 
 | File | Class | Role |
 |---|---|---|
-| `controllers/admincountries.php` | `ConfigboxControllerAdmincountries` | the controller (list + form factories) |
-| `models/countries.php` | `ConfigboxModelCountries` | the data + property definitions |
-| `views/admincountries/view.html.php` | `ConfigboxViewAdmincountries` | the **list** view (plural) |
-| `views/admincountry/view.html.php` | `ConfigboxViewAdmincountry` | the **form** view (singular) |
+| `src/Store/Controllers/Admin/CountriesController.php` | `ConfigboxControllerAdmincountries` | the controller (list + form factories) |
+| `src/Store/Models/CountriesModel.php` | `ConfigboxModelCountries` | the data + property definitions |
+| `src/Store/Views/Admin/CountriesView.php` | `ConfigboxViewAdmincountries` | the **list** view (plural) |
+| `src/Store/Views/Admin/CountryView.php` | `ConfigboxViewAdmincountry` | the **form** view (singular) |
 
 ### 2.1 The view classes are tiny
 
 A CRUD view declares four things and inherits everything else. The **list** view
-(`views/admincountries/view.html.php`):
+(`src/Store/Views/Admin/CountriesView.php`):
 
 ```php
 class ConfigboxViewAdmincountries extends KenedoView {
@@ -128,7 +142,7 @@ class ConfigboxViewAdmincountries extends KenedoView {
 }
 ```
 
-The **form** view (`views/admincountry/view.html.php`) is identical except it points at the *singular*
+The **form** view (`src/Store/Views/Admin/CountryView.php`) is identical except it points at the *singular*
 title and (usually) the same model:
 
 ```php
@@ -143,14 +157,13 @@ class ConfigboxViewAdmincountry extends KenedoView {
 There is **no per-field code** here. Whether this renders a grid or a form is decided by the
 `$this->listing` flag, which the controller sets (`display()` ⇒ `true`, `edit()` ⇒ `false`, §7).
 
-### 2.2 What the base class does for a list (`prepareTemplateVarsList`, `:295`)
+### 2.2 What the base class does for a list (`prepareTemplateVarsList`)
 
 When `listing = true`, the base class:
 - asks the model for `getPropertiesForListing()` → `$this->properties` (only props flagged into the list,
   ordered by `positionList`);
 - reads **filters, pagination and ordering** from persisted UI state
-  (`getFiltersFromUpdatedState()`/`getPaginationFromUpdatedState()`/`getOrderingFromUpdatedState()`,
-  `:550/:575/:600`);
+  (`getFiltersFromUpdatedState()`/`getPaginationFromUpdatedState()`/`getOrderingFromUpdatedState()`);
 - decides which page to show. A **changed page size** or a **changed set of filters** (the view's
   preset `$filters` included) sends the list back to page 1; both are judged against what the list
   showed before the request, where "nothing remembered yet" counts as the defaults and never as a
@@ -161,8 +174,8 @@ When `listing = true`, the base class:
   `getPaginationFromUpdatedState()` and should pass the result through `getPaginationWithinTotal()`
   (as `admincustomers` and `adminorders` do);
 - calls `$model->getRecords($filters, $pagination, $ordering)` → `$this->records`, builds the filter
-  input HTML (`getFilterInputs()`, `:623`), pagination HTML, and the `listingData` map of hidden
-  form fields the list's AJAX uses (`:339-371`);
+  input HTML (`getFilterInputs()`), pagination HTML, and the `listingData` map of hidden
+  form fields the list's AJAX uses;
 - `$this->pageTasks = $model->getListingTasks()` (the Add/Remove/Copy toolbar, §7.3).
 
 The shared template **`external/kenedo/tmpl/default-list.php`** → `default-table.php` then loops
@@ -203,13 +216,13 @@ $taskButtonsHtml = KenedoViewHelper::addFilterToggle($taskButtonsHtml, $hasActiv
 The two childentries settings are described in
 [property-types/childentries.md](property-types/childentries.md).
 
-### 2.3 What the base class does for a form (`prepareTemplateVarsForm`, `:375`)
+### 2.3 What the base class does for a form (`prepareTemplateVarsForm`)
 
 When `listing = false`:
 - loads the record: `$model->getRecord($id)` for an existing id, else `$model->initData()` for a blank
-  one honoring defaults/prefills (`:380-385`);
+  one honoring defaults/prefills;
 - `$this->properties = $model->getProperties()` (all form props, ordered by `positionForm`);
-- computes `pageTitle` (appends the record's `title`/`name` if present, `:392-398`),
+- computes `pageTitle` (appends the record's `title`/`name` if present),
   `recordUsage` (reverse-references, for delete-safety), and `pageTasks = $model->getDetailsTasks()`
   (the Save/Save-and-Close/Cancel toolbar).
 
@@ -233,7 +246,7 @@ the form widget, list column, request parsing, validation and storage all follow
 ### 2.4 Extending a CRUD form without abandoning the property loop
 
 You usually don't override `display()` on a CRUD view. Instead you **extend a hook** and call `parent::`.
-`ConfigboxViewAdminproduct` (`views/adminproduct/view.html.php`) is the canonical example — it stays a
+`ConfigboxViewAdminproduct` (`src/Catalog/Views/Admin/ProductView.php`) is the canonical example — it stays a
 property-driven form but adds extra content (custom JS is added the same way, §5):
 
 ```php
@@ -245,7 +258,7 @@ function prepareTemplateVarsForm() {
 }
 ```
 
-`contentAfterTitle` (`:80`, allows HTML) is rendered by the base form template right under the page
+`contentAfterTitle` (allows HTML) is rendered by the base form template right under the page
 title — a clean seam for adding notices without a template override.
 
 ---
@@ -258,7 +271,7 @@ strip, a visualization — you write a view that **returns `NULL` from `getDefau
 
 ### 3.1 Anatomy (worked example: `blockpricing`)
 
-`ConfigboxViewBlockpricing` (`views/blockpricing/view.html.php`) renders the price-overview block:
+`ConfigboxViewBlockpricing` (`src/Configurator/Views/BlockPricingView.php`) renders the price-overview block:
 
 ```php
 class ConfigboxViewBlockpricing extends KenedoView {
@@ -302,7 +315,7 @@ Note the pieces a multi-purpose view still uses from the base class:
 
 - Override **`prepareTemplateVars()`** (and keep `renderView()`) when you want the standard "prepare data
   → include the `default` template" flow but with your own data assembly. The configurator page does this
-  (`views/configuratorpage/view.html.php:326`).
+  (`src/Configurator/Views/ConfiguratorPageView.php`).
 - Override **`display()`** entirely when you want full control over the output structure (e.g. rendering
   the same template twice with different data, as `blockpricing` does for regular vs recurring pricing).
 
@@ -314,7 +327,7 @@ The idiom is **`getView` → curryable setters → `getHtml()`**:
 ```php
 $selectionsHtml = KenedoView::getView('ConfigboxViewBlockpricing')
     ->setPageId($this->pageId)
-    ->getHtml();                                       // views/configuratorpage/view.html.php:547
+    ->getHtml();                                       // src/Configurator/Views/ConfiguratorPageView.php
 ```
 
 The configurator page embeds the pricing block, the navigation block, and the visualization block exactly
@@ -329,8 +342,8 @@ this way. This is the primary reason setters are curryable (§4.2).
 A view's public properties **are its template's API** — the templates read `$this->x`. The convention is
 to declare each one explicitly (not rely on dynamic assignment), with a `@var` docblock and, where
 useful, a `@see` pointing at the data's source. `blockpricing` and `configuratorpage` are the models to
-copy: ~30 declared `public $…;` fields each, every one documented (`views/blockpricing/view.html.php:9-157`,
-`views/configuratorpage/view.html.php:9-230`).
+copy: ~30 declared `public $…;` fields each, every one documented (`src/Configurator/Views/BlockPricingView.php`,
+`src/Configurator/Views/ConfiguratorPageView.php`).
 
 Why bother, given PHP would let you assign undeclared properties?
 - The declarations **document the template contract** — a template author (or an integrator writing an
@@ -339,7 +352,7 @@ Why bother, given PHP would let you assign undeclared properties?
   at the top of each template).
 - It's the difference between a view that's safe to hand to another developer and one that isn't.
 
-The base class also offers `assign($key, $value)` / `assignRef($key, $value)` (`:516-522`) as
+The base class also offers `assign($key, $value)` / `assignRef($key, $value)` as
 Joomla-style dynamic setters, but the declared-property style above is the convention for anything new.
 
 ### 4.2 Curryable (fluent) setters — `return $this`
@@ -359,10 +372,10 @@ function setPageId($pageId) {
 ```
 
 This is what makes the embedding idiom read well (§3.3):
-`KenedoView::getView('ConfigboxViewSdvisualization')->setProductId($id)->setPositionId($pos)->getHtml()`
-(`views/configuratorpage/view.html.php:527-528`, definitions at `sdvisualization/view.html.php:133-149`).
+`KenedoView::getView('ConfigboxViewGeneratedvisualization')->setPositionId($this->cartPositionId)->getHtml()`
+(`src/Configurator/Views/ConfiguratorPageView.php`, the setter in `GeneratedVisualizationView.php` beside it).
 The convention across the block/embeddable views (`blockpricing`, `blocknavigation`, `blockvisualization`,
-`configuratorpage`, `sdvisualization`, `checkout`, `customerform`, `position`) is: **one field per setter,
+`configuratorpage`, `generatedvisualization`, `checkout`, `customerform`, `position`) is: **one field per setter,
 `return $this`**.
 
 The `@return` docblock is **not uniform** in the existing code — you'll find all three of
@@ -384,7 +397,7 @@ A view declares its assets; the framework guarantees they load correctly **both*
 **and** when the view is injected later by XHR. This is the part most worth understanding before you
 extend `KenedoView`.
 
-### 5.1 The wrapper carries the manifest — `getViewAttributes()` (`:906`)
+### 5.1 The wrapper carries the manifest — `getViewAttributes()`
 
 Every view template starts with `<div <?php echo $this->getViewAttributes();?>>`. That method emits:
 
@@ -398,7 +411,7 @@ Every view template starts with `<div <?php echo $this->getViewAttributes();?>>`
      data-init-calls-each='["module::method", …]'>
 ```
 
-The client AMD loader (`assets/main.js`) walks `.cb-content:not(.view-init-started)` on first paint and
+The client-side loader (`assets/main.js`) walks `.cb-content:not(.view-init-started)` on first paint and
 on every `cbViewInjected` event, marks the node `view-init-started`, injects the `data-stylesheets`
 (de-duped), runs the `…-once` calls once per page and the `…-each` calls on every appearance, then marks
 the node `view-init-done`. Full mechanics: `customization/com_configbox_assets_and_amd.md` §4.
@@ -411,19 +424,19 @@ the node `view-init-done`. Full mechanics: `customization/com_configbox_assets_a
 > 2026-08-16, a name that invited exactly the wrong reading.
 
 > `data-stylesheets` is now **always emitted** but only **populated** for `output_mode=view_only` (XHR)
-> renders — it is the literal `'[]'` otherwise (`:931-937`). On a full page load the stylesheets go into
+> renders — it is the literal `'[]'` otherwise. On a full page load the stylesheets go into
 > the document `<head>` instead (via `includeStylesheets()`), and listing them again in the attribute
 > would fight the CSS combiner. So: head on full load, attribute on injection — same URL list, two
 > delivery paths.
 >
-> Two newer attributes ride the same wrapper (`:913-929`): **`data-text-search`** — the localized
+> Two newer attributes ride the same wrapper: **`data-text-search`** — the localized
 > placeholder for the search field the Tom Select enhancers put atop long dropdowns; it lives here
 > because this is the one wrapper every view emits, and a string shown to visitors has to come from
 > `KText`, not JS. And **`data-bs-theme`** — the resolved admin light/dark scheme, stamped on admin
 > views on non-Joomla platforms only (Joomla's Atum template already sets it on `<html>`; `auto` is
 > left unstamped so the `prefers-color-scheme` fallback in `admin-theme.css` follows the OS).
 
-### 5.2 Stylesheets — `getStyleSheetUrls()` (`:740`)
+### 5.2 Stylesheets — `getStyleSheetUrls()`
 
 Override this to add view-scoped CSS. The convention is **`parent::` then append**:
 
@@ -435,19 +448,19 @@ function getStyleSheetUrls() {
 }
 ```
 
-(Real example: `views/configuratorpage/view.html.php:232-237`.) The base `getStyleSheetUrls()` already
+(Real example: `src/Configurator/Views/ConfiguratorPageView.php`.) The base `getStyleSheetUrls()` already
 adds the namespaced Bootstrap + FontAwesome, `general.css`, the admin theme/UI sheets for `admin*` views,
 the host-adaptation stylesheets, and — **last, so
-it always wins** — the customization `custom.css` if it exists (`:767-769`).
+it always wins** — the customization `custom.css` if it exists.
 
-You don't call these URLs directly. `getOptimizedStylesheetUrls()` (`:667`) post-processes the whole list:
+You don't call these URLs directly. `getOptimizedStylesheetUrls()` post-processes the whole list:
 merges in the **properties'** stylesheets (§5.4), de-dupes, moves `custom.css` to the end, swaps
 `foo.css` → `foo.min.css` when `use_minified_css` is on **and the min file is fresh**, and appends a
-`?version=` cache-buster for first-party URLs (`:695-730`).
+`?version=` cache-buster for first-party URLs.
 
-### 5.3 JS — `getJsInitCallsOnce()` / `getJsInitCallsEach()` (`:782` / `:799`)
+### 5.3 JS — `getJsInitCallsOnce()` / `getJsInitCallsEach()`
 
-A view names AMD modules (and optionally a method) to run. Format is **`"moduleId::method"`**, or just
+A view names script modules (and optionally a method of what they export) to run. Format is **`"moduleId::method"`**, or just
 `"moduleId"` to load a module without calling anything. Same **`parent::` then append** convention:
 
 ```php
@@ -463,10 +476,10 @@ function getJsInitCallsEach() {                        // every time the view is
 }
 ```
 
-(Real example: `views/admincalculation/view.html.php:23-36`; the configurator page uses
-`configbox/configurator::initConfiguratorPage` / `…Each`, `views/configuratorpage/view.html.php:239-254`.)
+(Real example: `src/Configurator/Views/Admin/CalculationView.php`; the configurator page uses
+`configbox/configurator::initConfiguratorPage` / `…Each`, `src/Configurator/Views/ConfiguratorPageView.php`.)
 The method receives the view (a jQuery collection) as its argument. The base class already wires
-`configbox/admin::initBackendOnce/Each` for `admin*` views (`:786-805`).
+`configbox/admin::initBackendOnce/Each` for `admin*` views.
 
 **Once vs Each is the load-bearing distinction:**
 - `…Once` — page-global setup that must not repeat (bind one document-delegated handler, init a singleton).
@@ -477,19 +490,19 @@ The method receives the view (a jQuery collection) as its argument. The base cla
 ### 5.4 Properties contribute assets too
 
 For a CRUD form, individual **properties** can declare their own CSS/JS (a colorpicker property ships its
-picker's assets). `getViewAttributes()` merges the properties' calls via `getPropertyInitCalls()` (`:822`)
-and `getOptimizedStylesheetUrls()` merges their CSS via `getPropertyStyleSheetUrls()` (`:855`) — both work
+picker's assets). `getViewAttributes()` merges the properties' calls via `getPropertyInitCalls()`
+and `getOptimizedStylesheetUrls()` merges their CSS via `getPropertyStyleSheetUrls()` — both work
 because `$this->properties` is populated (list *or* form) before the wrapper renders. So a property added
 to a model automatically brings its assets into any view that renders it, with no view change. See
 `KenedoProperty::getStyleSheetUrls()/getJsInitCallsOnce()/getJsInitCallsEach()`
-(`external/kenedo/classes/KenedoProperty.php:931/954/976`) and
+(`src/Framework/Properties/Property.php`) and
 `customization/com_configbox_custom_properties.md` §8.
 
 ---
 
 ## 6. Convention 5 — CSS selector isolation (`.view-<viewname>`)
 
-`getViewCssClasses()` (`:878`) always puts **`view-<viewname>`** on the wrapper `<div>` (alongside
+`getViewCssClasses()` always puts **`view-<viewname>`** on the wrapper `<div>` (alongside
 `cb-content` and `kenedo-view`). The matching stylesheet convention is: **start every selector with
 `.view-<viewname>`** so a view's CSS can only ever affect that view.
 
@@ -506,14 +519,14 @@ This is followed **consistently and pervasively** across the codebase — e.g. ~
 `.view-adminruleeditor`, ~108 under `.view-customerform`, ~64 under `.view-configuratorpage`,
 ~64 under `.view-checkout`. When you write CSS for a new view, scope every rule the same way. For a
 sub-component that appears inside a view (a "block"), add an extra class in `getViewCssClasses()` (as
-`blockpricing` adds `configbox-block block-pricing`, `:166-171`) and scope under that.
+`blockpricing` adds `configbox-block block-pricing`) and scope under that.
 
 Two well-understood exceptions to the strict per-view prefix:
 - A **shared stylesheet** that styles several sibling views scopes each block under its own
   `.view-<name>` (e.g. `configurator.css` carries `.view-configuratorpage`, `.view-blockpricing`,
   `.view-blockvisualization`, `.view-sdvisualization`).
 - A rule that intentionally applies to **any** Kenedo view scopes under the shared **`.cb-content`**
-  class (also added by `getViewCssClasses()`, `:881`) instead of a per-view class — e.g.
+  class (also added by `getViewCssClasses()`) instead of a per-view class — e.g.
   `configurator.css` has `.cb-content .question, .cb-content .answer { … }`. That is still isolated to
   CBX content, just at the component level rather than the view level. Use `.cb-content` only when
   the rule *should* be view-agnostic; otherwise default to `.view-<name>`.
@@ -534,7 +547,7 @@ in depth), and `com_configbox_kenedo_mvc.md` §2–§3.
 ### 7.1 Controller → View
 
 A controller extends `KenedoController` and implements the view factories. The **plural controller owns
-both views** (`controllers/admincountries.php`):
+both views** (`src/Store/Controllers/Admin/CountriesController.php`):
 
 ```php
 protected function getDefaultModel()    { return KenedoModel::getModel('ConfigboxModelCountries'); }
@@ -544,12 +557,12 @@ protected function getDefaultViewForm() { return KenedoView::getView('ConfigboxV
 ```
 
 The base tasks pick the view and set the `listing` flag that the view branches on:
-- **`display()`** (`KenedoController.php:312`): `$view = getDefaultView(); $view->listing = true;` then
+- **`display()`** (`src/Framework/Mvc/Controller.php`): `$view = getDefaultView(); $view->listing = true;` then
   `wrapViewAndDisplay($view)`.
-- **`edit()`** (`:336`): `$view = getDefaultViewForm(); $view->listing = false;` then
+- **`edit()`**: `$view = getDefaultViewForm(); $view->listing = false;` then
   `wrapViewAndDisplay($view)`.
 
-**`wrapViewAndDisplay($view)`** (`:1265`) chooses the chrome by output mode:
+**`wrapViewAndDisplay($view)`** chooses the chrome by output mode:
 - `view_only` (AJAX) or `in_html_doc` (embed) → `$view->display()` bare.
 - an `admin*` view (and not `admin` itself) → wrap it in `ConfigboxViewAdmin` (the admin shell: menu +
   frame) by setting `$wrapper->contentHtml = $view->getHtml()`. **This is a view embedding a view via
@@ -562,16 +575,16 @@ named template).
 ### 7.2 Model → View (data)
 
 The view pulls everything from `getDefaultModel()`:
-- `getProperties()` / `getPropertiesForListing()` (`KenedoModel.php:1243/1414`) → `$this->properties` (the
+- `getProperties()` / `getPropertiesForListing()` (`src/Framework/Mvc/Model.php`) → `$this->properties` (the
   form/list field set).
-- `getRecord($id)` / `initData()` (`:1616/:1476`) → `$this->record` (form).
-- `getRecords($filters, $pagination, $ordering)` (`:1694`) → `$this->records` (list).
-- `getRecordUsage($id)` (`:2157`) → reverse-reference report (delete-safety on the form).
-- `getFilterNames()` (`:1877`) → the list's available filters.
+- `getRecord($id)` / `initData()` → `$this->record` (form).
+- `getRecords($filters, $pagination, $ordering)` → `$this->records` (list).
+- `getRecordUsage($id)` → reverse-reference report (delete-safety on the form).
+- `getFilterNames()` → the list's available filters.
 
 ### 7.3 Model → View (toolbar)
 
-`getListingTasks()` (`:1434`) and `getDetailsTasks()` (`:1449`) return the button definitions the templates
+`getListingTasks()` and `getDetailsTasks()` return the button definitions the templates
 render into the toolbar (`Add/Remove/Copy` for lists; `Save and Close/Save/Cancel/Help` for forms). Each
 entry is `['title'=>…, 'task'=>…, 'primary'=>bool]`; the task string is the controller method the button
 triggers. Override these on a model to change a screen's toolbar.
@@ -582,31 +595,31 @@ triggers. Override these on a model to change a screen's toolbar.
 
 ### 8.1 The 3-slot precedence chain
 
-`renderView()` (`:459`) tries these paths in order and includes the first that exists (`:493-520`):
+`renderView()` tries these paths in order and includes the first that exists:
 
 1. **Joomla template override** — `KenedoPlatform::p()->getTemplateOverridePath($component, $viewName,
    $template)` (the host theme's `html/com_configbox/<view>/<tmpl>.php`).
 2. **Customization template** — `data/customization/templates/<viewname>/<tmpl>.php`.
 3. **Core template** — the view's own `views/<viewname>/tmpl/<tmpl>.php`.
 
-`<tmpl>` is the `layout` request param, else `default`, sanitized against `/`, `\`, `.` (`:470-481`). So an
+`<tmpl>` is the `layout` request param, else `default`, sanitized against `/`, `\`, `.`. So an
 integrator overrides a screen's markup by dropping a file in slot 2 without touching core, and the view
 class stays the same. (The **question** view adds two extra slots for its per-type templates — see
 `com_configbox_configurator_questions.md` §3.)
 
-**A layout from the request falls back to the view's default** (`:493-497`). A layout named in the URL is
+**A layout from the request falls back to the view's default**. A layout named in the URL is
 meant for the page's *main* view — but every view rendered during the same request sees the same request
 variable, and would look for a template named after someone else's layout. That template does not exist
 for it, and the whole page used to die with "View template not found": `/account.html?layout=login` took
-the site down wherever the currency-selector module was published (the comment block at `:487-492` tells
+the site down wherever the currency-selector module was published (the comment in `renderView()` tells
 the story). So when the template name came from the request and is not found, the chain is walked again
 for `default`. A template name **passed by a caller** gets no such mercy — it must exist, so a typo in
 your own `renderView('footer')` still fails loudly.
 
 > **Template ≠ view class.** Templates are **customization-first** (your file in slot 1/2 shadows the
 > core template). View *classes* are **core-first** (a customization `views/<name>/view.html.php` only
-> loads if core has no such class). To change an *existing* view class's PHP behavior, use
-> `system_overrides/`, not a same-named file under `views/`. This asymmetry trips people up — see
+> loads if core has no such class). To change an *existing* view class's PHP behavior, extend it
+> with a class under `CbxCustom`, not with a same-named file under `views/`. This asymmetry trips people up — see
 > `customization/com_configbox_overriding_views_and_templates.md`.
 
 ### 8.2 What a template gets
@@ -637,7 +650,7 @@ in `external/kenedo/` and shared across all platforms, so treat changes as frame
   `getStyleSheetUrls()`, `getJsInitCallsOnce/Each()`, `prepareTemplateVarsList/Form()`, `renderView()`.
   Prefer adding a new overridable method or a new hook over inlining behavior into `display()`.
 - The asset manifest is the most likely thing to extend. If you add a new `data-*` channel, remember that
-  `data-stylesheets` is only *populated* on `view_only` renders (`'[]'` otherwise, `:931-937`) — anything
+  `data-stylesheets` is only *populated* on `view_only` renders (`'[]'` otherwise) — anything
   that must also work on a full page load needs a head-side delivery path too. Mirror that split.
 - `getView()` returns a **fresh instance every call** (the `static $instances` "singleton" is vestigial,
   §1.1). So two `getView('ConfigboxViewX')` calls are independent objects — fine for embedding the same
@@ -667,16 +680,16 @@ in `external/kenedo/` and shared across all platforms, so treat changes as frame
   property-driven model (§3–§4), the customization/override precedence rules (§7), and framework caveats
   (§8). Read alongside this doc.
 - `technical/com_configbox_configurator_questions.md` — a large real-world case study of views + assets:
-  the configurator page view, per-type question views, and the AMD view-asset engine end to end.
+  the configurator page view, per-type question views, and the view-asset engine end to end.
 - `customization/com_configbox_overriding_views_and_templates.md` — the integrator's how-to for template
   overrides and new views (the template-vs-view-class precedence asymmetry).
-- `customization/com_configbox_assets_and_amd.md` — the client side of §5: the AMD loader, the
+- `customization/com_configbox_assets_and_amd.md` — the client side of §5: script modules, the
   `data-init-calls-*` / `data-stylesheets` consumption, and `custom.css`/`custom.js` entry points.
 - `customization/com_configbox_custom_properties.md` §8 — how a property contributes its own CSS/JS into
   the view's asset manifest (§5.4).
-- Key source: `external/kenedo/classes/KenedoView.php`, `external/kenedo/tmpl/{default-form,
-  default-list,default-table}.php`, `external/kenedo/classes/KenedoController.php`
-  (`display`/`edit`/`wrapViewAndDisplay` `:312/:336/:1265`), `external/kenedo/classes/KenedoModel.php`
+- Key source: `src/Framework/Mvc/View.php`, `external/kenedo/tmpl/{default-form,
+  default-list,default-table}.php`, `src/Framework/Mvc/Controller.php`
+  (`display`/`edit`/`wrapViewAndDisplay`), `src/Framework/Mvc/Model.php`
   (`getProperties`/`getRecords`/`getListingTasks`/`getDetailsTasks`), and views
   `admincountry`/`admincountries` (minimal CRUD), `blockpricing` (multi-purpose + curryable setter),
   `adminproduct` (CRUD + custom assets), `configuratorpage` (rich multi-purpose).

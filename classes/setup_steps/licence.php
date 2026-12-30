@@ -98,12 +98,12 @@ class ConfigboxSetupStepLicence extends ConfigboxSetupStep {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_config` LIMIT 1");
+		$db->setQuery("SELECT `id` FROM `#__cbx_config` LIMIT 1");
 		if (!$db->loadResult()) {
-			$db->setQuery("INSERT INTO `#__configbox_config` (`id`) VALUES (1)");
+			$db->setQuery("INSERT INTO `#__cbx_config` (`id`) VALUES (1)");
 			$db->query();
 		}
-		$db->setPreparedQuery("UPDATE `#__configbox_config` SET `product_key` = :key WHERE `id` = 1", array('key' => $key));
+		$db->setPreparedQuery("UPDATE `#__cbx_config` SET `product_key` = :key WHERE `id` = 1", array('key' => $key));
 		$db->query();
 
 		ConfigboxLicense::flushCache();
@@ -135,7 +135,7 @@ class ConfigboxSetupStepLicence extends ConfigboxSetupStep {
 	 */
 	protected static function getKey() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `product_key` FROM `#__configbox_config` LIMIT 1");
+		$db->setQuery("SELECT `product_key` FROM `#__cbx_config` LIMIT 1");
 		return trim((string) $db->loadResult());
 	}
 

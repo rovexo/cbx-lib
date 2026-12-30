@@ -114,7 +114,8 @@ folder ([Overriding views and templates](com_configbox_overriding_views_and_temp
 | Part | What it is | Reads |
 |---|---|---|
 | `default.php` | the whole screen: notices, `greeting`, the layout with `queue` and `figures`, *All figures*, `status` | everything below |
-| `greeting.php` | the headline and the line under it; draws `ask` when the assistant is set up | `$this->queueCount`, `$this->queueTodayCount`, `$this->summaryLine`, `$this->assistantReady` |
+| `greeting.php` | the headline and the line under it; draws `logo` beside the headline, and `ask` when the assistant is set up | `$this->queueCount`, `$this->queueTodayCount`, `$this->summaryLine`, `$this->assistantReady` |
+| `logo.php` | the CBX logo at the right of the band. Your own picture here, or an empty file for none | |
 | `ask.php` | the box *Ask about your store* and the questions offered under it | `$this->assistantSuggestions` |
 | `queue.php` | the card *Waiting for you*: tabs, the groups, the empty state | `$this->queueGroups`, `$this->queueTabs` |
 | `queue_item.php` | one row; draws its `detailPart` | `$this->queueItem` |
@@ -140,7 +141,7 @@ them in `custom.css`. The main hooks:
 
 | Class | What |
 |---|---|
-| `.cb-dash-hero`, `.cb-dash-hero-title`, `.cb-dash-ask` | the headline and the box |
+| `.cb-dash-hero`, `.cb-dash-hero-head`, `.cb-dash-hero-title`, `.cb-dash-hero-logo`, `.cb-dash-ask` | the band, its first line with the headline and the logo, and the box |
 | `.cb-dash-layout`, `.cb-dash-main`, `.cb-dash-side` | the two columns (one below 1100 px) |
 | `.cb-dash-queue`, `.cb-dash-queue-group[data-urgency]`, `.cb-dash-queue-item--critical/--warning/--info` | the list, a group, a row by tone |
 | `.cb-dash-queue-tab[aria-pressed]` | a filter tab |
@@ -149,7 +150,7 @@ them in `custom.css`. The main hooks:
 
 ## 6. JavaScript
 
-The dashboard's behaviour is the AMD module `configbox/dashboard`. It listens on `document` (so it works for
+The dashboard's behaviour is the module `configbox/dashboard`. It listens on `document` (so it works for
 rows a store adds later as well):
 
 | Hook | What happens |

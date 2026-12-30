@@ -25,7 +25,7 @@ Read this section and you can predict what any surface does.
 
 | Surface | Where | What it adds, and nothing more |
 |---|---|---|
-| REST / HTTP | `controllers/apiv1.php` | bearer auth, status codes, RFC 9457 bodies |
+| REST / HTTP | `src/Api/Controllers/ApiV1Controller.php` | bearer auth, status codes, RFC 9457 bodies |
 | MCP / stdio | `helpers/mcp.php` | which entities are *writable*, `--read-only`, prose errors |
 | Admin UI | `KenedoController::store()` / `delete()` | `core.manage`, reads the form post, renders |
 | CLI | `configbox:run-task` → the same controller | argument parsing, exit codes |
@@ -57,10 +57,9 @@ There are two `afterStore` hooks and it is worth knowing which is which:
 
 ### Why authorization is not in the shared layer
 
-Because the stdio MCP server deliberately has none — its trust boundary is *shell access to the
-site*, the same as every `configbox:*` command. A check inside the shared class would break that
-caller while adding nothing to the others, each of which authenticates before it ever gets there:
-the REST controller by bearer token, the admin controller by `core.manage`. **Authorization belongs
+Because every caller has authorized before it gets there: the REST controller with the bearer key, the MCP
+server with its key, a command with `CBX_KEY` or the server key, the admin controller with `core.manage` and the
+screen's permission. **Authorization belongs
 to the surface.**
 
 ### Nothing in the shared core is MCP-shaped
@@ -249,7 +248,7 @@ may change with a language string edit.
 | `201` | — | create |
 | `401` | `AUTHENTICATION_REQUIRED` | no token sent at all — carries `WWW-Authenticate` |
 | `401` | `AUTHENTICATION_FAILED` | a token that does not verify: mistyped, unknown, revoked or expired — one code for all of them, deliberately (§5) |
-| `403` | `INSUFFICIENT_SCOPE` | valid token, wrong scope — the message names the exact scope needed, e.g. `This token does not carry the "orders:read" scope.` Retrying with the same credentials will never help |
+| `403` | `INSUFFICIENT_SCOPE` | valid token, wrong scope — the message names the exact scope needed, e.g. `This token does not carry the "orders:view" scope.` Retrying with the same credentials will never help |
 | `404` | `NOT_FOUND` | no such entity, record or endpoint |
 | `405` | `METHOD_NOT_ALLOWED` | wrong method — carries `Allow` |
 | `422` | `VALIDATION_FAILED` | the data was refused; `validationIssues` names the fields |
@@ -288,9 +287,10 @@ all of them. A **collection** read is projected down to the listing columns, so 
 **refused with 422**, naming the field and the key to use instead — it was accepted once, and letting
 it pass silently is how the shape kept coming back.
 
-**A create must supply every active language** for a required translatable field. That is the model's
-own validation, not an API rule: sending only `en_GB` on a two-language store fails with "Field Title
-cannot be empty". A **PATCH** has no such requirement — unsent languages keep their stored text.
+**A create must supply the store's default language** for a required translatable field; the other languages are
+optional, and the shop shows the default language's text in them. That is the model's own validation, not an API rule:
+without it the create fails with "Field Title cannot be empty (English)". A **PATCH** has no such requirement — unsent
+languages keep their stored text. A language sent as `null` or `""` is cleared.
 
 **Unknown fields are refused, not ignored.** A silently dropped field is the worst available outcome:
 the caller is told `200`, believes it set something, and the store disagrees.
@@ -320,25 +320,25 @@ rejected.
 freshly created record at a different value on a host where they do not apply — a product's
 `page_nav_block_on_missing_selections` declares `2` ("use the global setting") but starts at `0` on Magento, where
 the product form does not offer it. Only the *starting* value differs; the column, its DB-level default and
-every existing row are identical everywhere. Such a field carries `x-configbox-platform-defaults`
-beside its `default`. **It only matters if you omit the field** — send a value and that value is
+every existing row are identical everywhere. Such a field carries `x-configbox-default-elsewhere`
+beside its `default` (`x-configbox-platform-defaults`, by host, where a store's own field names hosts). **It only matters if you omit the field** — send a value and that value is
 what you get, on every host.
 
-**How to tell.** Every platform-dependent field carries `x-configbox-platforms` in the generated
-schemas — **read and write both** — listing the hosts it applies to, and says the same thing in its
-`description` so a reader who ignores extension keys is still told. `cbx_describe_entity` returns
-both.
+**How to tell.** Every platform-dependent field carries `x-configbox-only-where` in the generated
+schemas — **read and write both** — naming what the host has to be, and says the same thing in its
+`description` so a reader who ignores extension keys is still told. A store's own field that lists hosts by name
+carries `x-configbox-platforms` instead. `cbx_describe_entity` returns them.
 
 ```json
 "baseprice": {
   "type": "number",
-  "description": "Base price — … Platform-dependent: this field only applies on joomla, wordpress, standalone. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
-  "x-configbox-platforms": ["joomla", "wordpress", "standalone"]
+  "description": "Base price — … Host-dependent: this field only applies where CBX shows the products (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+  "x-configbox-only-where": "cbx-shows-products"
 },
 "page_nav_block_on_missing_selections": {
   "default": "2",
-  "x-configbox-platforms": ["joomla", "wordpress", "standalone"],
-  "x-configbox-platform-defaults": {"magento2": 0}
+  "x-configbox-only-where": "cbx-shows-products",
+  "x-configbox-default-elsewhere": 0
 }
 ```
 
@@ -365,8 +365,8 @@ with them.
 Authorization: Bearer cbx_7_YvH_W6rwY11RumAsUWlq8Hd7tCpuEt1ARPIsFlXZyBs
 ```
 
-Mint, list and revoke with `configbox:token:*` (see §1.10 of `com_configbox_cli_commands.md`) or
-through the **API Keys** admin screen (`controller=adminapitokens`, since 2026-08) — same helper
+Make, list and revoke with `cbx:key:*` (see §1.10 of `com_configbox_cli_commands.md`) or
+through the **Keys** screen (`controller=adminapitokens`, since 2026-08) — same helper
 underneath, same show-once semantics; the screen's store task returns the cleartext in its JSON
 payload so a headless admin client can mint too.
 
@@ -380,18 +380,12 @@ guess, so there is no dictionary and no offline attack a salt would frustrate �
 would run on *every API request*. Comparison is `hash_equals()`, so the check does not leak how much
 of a guess was right.
 
-**A scope is `<area>:<level>`.** The back-office areas — `catalog`, `store`, `customers`, `orders`,
-`conversations`, `code`, `system`, `access`, `materials` (`ConfigboxApiTokenHelper::getAreas()`, which
-also lists the party areas `storefront`, `account`, `partner`) — each entity belongs to exactly one
-(`ConfigboxApiTokenHelper::getEntityAreas()`, or a customization model's own `getApiArea()`
-override), and each request needs the entity's area at the request's level: `GET` needs `<area>:read`,
-`POST`/`PATCH`/`DELETE` need `<area>:write`. Within an area `write` implies `read` — a token minted
-`catalog:write` can also `GET` the catalog — but nothing carries across areas: an `orders:write` token
-cannot touch `product`, and a `catalog:write` token cannot touch `sales-order`. Every token also reads
-`store` regardless of its grant (settings, currencies, tax classes, geography — the vocabulary every
-other area is expressed in), which is safe only because credential-bearing fields are `apiSensitive`
-and never returned (§2 above, "Sensitive fields never come back"). Grant the
-narrowest area:level that works; `configbox:token:mint --preset` bundles the common combinations.
+**A permission is `<area>:<level>`**, the words of the staff's roles. Each record belongs to one area (`EntityAreas`, or a
+customization model's own `getApiArea()`), and each request needs that area: `GET` asks for `view`, `POST`, `PATCH` and `DELETE` for
+`manage`. Manage covers view, and nothing carries across areas: a key with `orders:manage` cannot touch `product`. A few basic lists
+(currencies, tax classes, countries …) are read by every key of the store. A record that names no area is closed to
+every key. Fields with credentials never come back (§2 above). Give a key the fewest permissions that work;
+`cbx:key:create --preset` has the common combinations. The whole list: `com_configbox_api_tokens_and_scopes.md`.
 
 Every authentication failure answers **the same body**, whether the token was malformed, unknown,
 wrong, revoked or expired. Distinguishing them tells a prober which half of a guess was right.
@@ -406,11 +400,11 @@ silently refuse every token.
 - **There is no rate limiting.** Stated explicitly rather than left to be discovered: nothing at
   this layer throttles a caller. If a store needs one, it belongs in front — the web server or a
   proxy — not in the component.
-- **Tokens can expire.** `mint()` takes an optional expiry (`configbox:token:mint --expires`), and
+- **Tokens can expire.** `mint()` takes an optional expiry (`cbx:key:create --expires`), and
   `hasExpired()` is checked on every verification — an expired token fails like a revoked one, with
   the same body.
 - **Last use is tracked.** Every authenticated request stamps the token row (`touch()`), so
-  `configbox:token:list` can show which tokens are alive and which have been dead weight for months.
+  `cbx:key:list` can show which tokens are alive and which have been dead weight for months.
 - **No CORS headers are set.** A browser-based cross-origin client cannot call this API — the
   preflight fails and the response carries no `Access-Control-Allow-*`. That is the stance, not a
   gap: the audience is server-side callers, and a bearer token has no business living in a
@@ -465,7 +459,7 @@ without internet access. "Authorize" takes an API key for "Try it out"; the key 
 ## 7. Worked example
 
 ```bash
-TOKEN=$(php cli/joomla.php configbox:token:mint "importer" --preset=author | tail -1)
+TOKEN=$(php cli/joomla.php cbx:key:create "importer" --preset=author | tail -1)
 B=https://example.com/en/cbx-api/v1
 
 curl -sH "Authorization: Bearer $TOKEN" "$B/"                    # what exists
@@ -543,7 +537,7 @@ product offers; `cbx_describe_calculations` over MCP does. A whole number reads 
 a decimal as a string.
 
 **Code** — `{"body": {"code": {"code": " A * 2 ", "questions": {"a": 12}}}}`. PHP the engine evaluates
-as one expression, so it needs **`code:write`** on top of `catalog:write` (403 `INSUFFICIENT_SCOPE`
+as one expression, so it needs **`code:manage`** on top of `catalog:manage` (403 `INSUFFICIENT_SCOPE`
 otherwise, before anything is stored).
 
 **Changing the type** with a body in the same request replaces the old body; changing it without one
@@ -551,14 +545,14 @@ leaves the calculation without a body (`body: null`) until one is sent.
 
 `calculation-matrix` and `calculation-code` stay readable as rows but are **read-only** since
 3.8.160: the matrix row's create and update answered 500 (the cell store read a form field the API
-never sends), and a PATCH of a code row wrote PHP with `catalog:write` alone.
+never sends), and a PATCH of a code row wrote PHP with `catalog:manage` alone.
 
 ---
 
 ## 7a. Companies and sales partners
 
 Five entities carry the company side of Commerce. All are in the `customers` area
-(`customers:read` / `customers:write`); their schemas are served like every entity's and committed
+(`customers:view` / `customers:manage`); their schemas are served like every entity's and committed
 under `generated/schemas/{read,write}/`.
 
 | Entity | What it is | Required on create | Notes |
@@ -584,8 +578,8 @@ raised them.
 **Commerce documents are read-only here (3.8.78).** `quote`, `quote-line`, `quote-line-config`,
 `quote-tax-rate`, `sales-order`, `order-line`, `order-line-config`, `order-tax-rate` and `payment`
 answer list and read only; a write answers `422` naming the resource that does it
-(`/cbx-api/v1/commerce/quotes`, `/orders`, `/payments`). A row-level write bypassed the quote
-service - totals, commission, events. The canonical, documented shape of every Commerce record
+(`/cbx-api/v1/commerce/quotes`, `/orders`, `/payments`). They go through the quote
+service, which works out totals, commission and events. The canonical, documented shape of every Commerce record
 (the one webhooks carry) is the commerce resource: [com_configbox_commerce_api.md](com_configbox_commerce_api.md).
 
 ## 8. Coverage, honestly

@@ -81,9 +81,16 @@ shortcode or a catalog product does the same job.
 | **Configurator Page** | A configurator step on its own page |
 | **Shopping Cart** | The cart |
 | **Customer Account Page** | The customer's account — orders, quotations, addresses |
+| **Customer area** | The customer's area of Commerce — quotes, orders, the company's people and addresses |
+| **Company account request** | The form with which a company asks for an account |
+| **Sales partner area** / **Sales partner account request** | The area of your sales partners, and the form with which a partner asks for an account |
+| **Dealer locator** | The map and list of your sales partners |
+| **Approvals** | The requests that wait for an approval |
+| **Quotes (pricing)** | The quotes that wait for a price, for the people who price them |
 | **Customer Login Form Page** / **Customer Register Form** / **Edit Customer Account Page** | The individual account screens, when you want them separately reachable |
 | **Order Listing for Shop Managers** | An order list on the front end, for your shop managers |
 | **Terms and Conditions Page** / **Refund Policy Page** | The legal pages the checkout links to |
+| **Privacy Notice Page** / **Delivery Information Page** / **Imprint Page** / **Model Withdrawal Form Page** | The other legal pages of your shop |
 | **Custom** | An anchor for a custom page built for you by a developer |
 
 **Most stores need surprisingly few.** A **Product List** item, a **Shopping Cart** item and a
@@ -94,12 +101,16 @@ when you want something to live somewhere else in your site structure.
 
 There is no *Checkout* menu item type — customers reach the checkout from the cart.
 
+The setup assistant can make the menu items for you, in its **Menu items** step.
+
 ## Clean URLs
 
 Joomla decides how your addresses look, under **System → Global Configuration → Site → SEO**.
-With Joomla's **Search Engine Friendly URLs** turned on, a configurator page reads like
-`/en/demo-products/car/motor.html`; with it off, everything still works but you get long
-`index.php?option=…` addresses instead.
+Turn on both **Search Engine Friendly URLs** and **Use URL Rewriting**. A configurator page then reads like
+`/en/demo-products/car/motor.html`. Without the first you get long `index.php?option=…` addresses. Without
+the second the pages still open, but the addresses under `/cbx-api/` do not reach CBX: purchasing systems,
+the AI assistant, the API and AI agents need them. See
+[Switch on URL rewriting](../switch-on-url-rewriting.md#joomla).
 
 Those readable path segments come from the **SEF Segment** field on each product and page — see
 [Add a product](../../products/add-a-product.md). It is per language, and it must be unique: if you
@@ -113,10 +124,12 @@ configure them, but it helps to recognise them:
 | Extension | Where | What it does |
 |---|---|---|
 | **System - ConfigBox** | **System → Plugins** | Lets CBX run on your site — leave it enabled. Also holds the switch for the menu in Joomla's sidebar |
-| **User - CBX** | **System → Plugins** | Keeps Joomla accounts and CBX customers in step |
-| **Authentication - CBX** | **System → Plugins** | Lets customers sign in during checkout |
-| **CBX - Console commands** | **System → Plugins** | Command-line tools for your developer or host |
-| **CBX Currencies** | **Content → Site Modules** | An optional currency switcher you can publish in a template position |
+| **User - ConfigBox** | **System → Plugins** | Keeps Joomla accounts and CBX customers in step |
+| **Authentication - ConfigBox** | **System → Plugins** | Lets customers sign in during checkout |
+| **ConfigBox - Console commands** | **System → Plugins** | Command-line tools for your developer or host |
+| **Smart Search - ConfigBox** | **System → Plugins** | Puts your catalogue into Joomla's Smart Search |
+| **Privacy - ConfigBox** | **System → Plugins** | Adds CBX's data to Joomla's privacy export and removal requests |
+| **ConfigBox Currencies** | **Content → Site Modules** | An optional currency switcher you can publish in a template position |
 
 ## Good to know
 
@@ -128,8 +141,9 @@ configure them, but it helps to recognise them:
   cart as a guest and then logs in keeps that cart.
 - **Multilingual sites:** CBX translates its own texts (product names, questions, answers,
   SEF segments) in its edit screens — the flag icons next to translatable fields — while Joomla
-  handles the menus and pages around them. Give each language its own set of CBX menu items,
-  as the demo store does.
+  handles the menus and pages around them. Joomla's **System - Language Filter** plugin has to be
+  enabled, each language needs its own menu with a Home item and its own set of CBX menu items,
+  and the languages have to be ticked in CBX under **Settings › Languages › Active Languages**.
 - **Your template wraps CBX.** The configurator, cart and checkout render inside your normal
   template, so they inherit its fonts, colours and content width. A cramped configurator is nearly
   always the template's width, not a CBX setting.
@@ -147,7 +161,7 @@ configure them, but it helps to recognise them:
 - **A storefront page shows "not found" or lands on the wrong page?** The menu item for that view
   is missing or unpublished. Check **Menus** for a published item of the matching type.
 - **URLs look like `index.php?option=com_configbox&…`?** Joomla's Search Engine Friendly URLs are
-  off — turn them on in **Global Configuration → Site → SEO**.
+  off — turn them on in **Global Configuration → Site → SEO**, together with **Use URL Rewriting**.
 - **CBX refuses to save a product because the SEF segment is taken?** Another product
   already uses that segment in that language. Open the product's **Others** section and enter a
   different one.

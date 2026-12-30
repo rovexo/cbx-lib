@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatTurns::getPropertyDefinitions()
- * Table:      #__configbox_chat_turns
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatTurnsModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_turns
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatTurns, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatTurnsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_chat_turns record - the storage-data object
- * ConfigboxModelChatTurns::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_chat_turns record - the storage-data object
+ * Rovexo\CbxCore\Assistant\Models\ChatTurnsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordChatTurn.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

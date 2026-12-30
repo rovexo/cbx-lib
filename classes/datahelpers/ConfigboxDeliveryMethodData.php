@@ -11,6 +11,8 @@ class ConfigboxDeliveryMethodData {
 	public $ordering = '10';
 	public $taxRate = '20.000';
 
+	/** @var float|int|string As stored; the loaded method has basePriceNet in its place */
+	public $price = 5.0000;
 	public $basePriceNet = 5.0000;
 	public $basePriceTax = 1.0000;
 	public $basePriceGross = 6.0000;

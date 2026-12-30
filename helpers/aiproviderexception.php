@@ -26,6 +26,9 @@ class ConfigboxAiProviderException extends Exception {
 	/** Too many requests (HTTP 429). */
 	const KIND_RATE_LIMITED = 'rate_limited';
 
+	/** The provider has a fault or is overloaded (HTTP 500 and above). */
+	const KIND_BUSY = 'busy';
+
 	/** Anything else: an error answer, an answer that is no JSON, a model this version does not know. */
 	const KIND_OTHER = 'other';
 

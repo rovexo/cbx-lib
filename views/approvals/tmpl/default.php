@@ -9,6 +9,8 @@ defined('CB_VALID_ENTRY') or die();
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
+	<?php if ($this->staffBar) { $this->staffBar->renderView('bar'); } ?>
+
 	<header class="cb-approvals-head">
 		<h1><?php echo KText::_('APPROVALS_PAGE_TITLE', 'Approvals');?></h1>
 		<p class="cb-approvals-lede"><?php echo KText::_('APPROVALS_LEDE', 'What waits for your decision. The person who asked is told by e-mail.');?></p>

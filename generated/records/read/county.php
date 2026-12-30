@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCounties::getPropertyDefinitions()
- * Table:      #__configbox_counties
+ * Source:     Rovexo\CbxCore\Store\Models\CountiesModel::getPropertyDefinitions()
+ * Table:      #__cbx_counties
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCounties, not here.
+ * Rovexo\CbxCore\Store\Models\CountiesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_counties record, as returned by
- * ConfigboxModelCounties::getRecord() and ::getRecords().
+ * Shape of one #__cbx_counties record, as returned by
+ * Rovexo\CbxCore\Store\Models\CountiesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

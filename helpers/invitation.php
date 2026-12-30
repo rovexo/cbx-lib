@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * ConfigboxInvitationHelper — the store invites a person to an account.
  *
@@ -119,7 +122,7 @@ class ConfigboxInvitationHelper {
 	/**
 	 * @return string[] array(token, its hash). 256 random bits, as 64 hex characters.
 	 */
-	protected static function newToken() {
+	public static function newToken() {
 		$token = bin2hex(random_bytes(32));
 		return array($token, self::hashToken($token));
 	}
@@ -558,7 +561,7 @@ class ConfigboxInvitationHelper {
 	}
 
 	/**
-	 * The shop account (configbox_users id) of somebody who can sign in with an address - a full
+	 * The shop account (cbx_users id) of somebody who can sign in with an address - a full
 	 * account, not a guest. A host account that has no shop account yet gets one, linked.
 	 *
 	 * @param string $email
@@ -567,7 +570,7 @@ class ConfigboxInvitationHelper {
 	public static function findAccount($email) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `billing_email` = :email AND `is_temporary` = 0 AND `platform_user_id` IS NOT NULL AND `platform_user_id` != 0 ORDER BY `id` LIMIT 1",
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_users` WHERE `billing_email` = :email AND `is_temporary` = 0 AND `platform_user_id` IS NOT NULL AND `platform_user_id` != 0 ORDER BY `id` LIMIT 1",
 			array('email' => (string) $email));
 		$cbUserId = (int) $db->loadResult();
 
@@ -600,9 +603,9 @@ class ConfigboxInvitationHelper {
 	 * @param string $lastName
 	 * @param string $email
 	 * @param string $languageTag '' to leave the language alone
-	 * @return int configbox_users id; 0 when none could be made
+	 * @return int cbx_users id; 0 when none could be made
 	 */
-	protected static function linkShopAccount($platformUserId, $firstName, $lastName, $email, $languageTag = '') {
+	public static function linkShopAccount($platformUserId, $firstName, $lastName, $email, $languageTag = '') {
 
 		$platform = KenedoPlatform::p();
 		$cbUserId = (int) ConfigboxUserHelper::getUserIdByPlatformUserId($platformUserId);
@@ -629,7 +632,7 @@ class ConfigboxInvitationHelper {
 
 		if ($languageTag !== '') {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `language_tag` = :tag WHERE `id` = :id", array('tag' => $languageTag, 'id' => $cbUserId));
+			$db->setPreparedQuery("UPDATE `#__cbx_users` SET `language_tag` = :tag WHERE `id` = :id", array('tag' => $languageTag, 'id' => $cbUserId));
 			$db->query();
 		}
 
@@ -707,7 +710,7 @@ class ConfigboxInvitationHelper {
 	 * account counts as an account too: -1.
 	 *
 	 * @param string $email
-	 * @return int configbox_users id, -1 for a host account only, 0 for nobody
+	 * @return int cbx_users id, -1 for a host account only, 0 for nobody
 	 */
 	public static function findAccountWithoutLinking($email) {
 
@@ -718,7 +721,7 @@ class ConfigboxInvitationHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `billing_email` = :email AND `is_temporary` = 0 AND `platform_user_id` IS NOT NULL AND `platform_user_id` != 0 ORDER BY `id` LIMIT 1",
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_users` WHERE `billing_email` = :email AND `is_temporary` = 0 AND `platform_user_id` IS NOT NULL AND `platform_user_id` != 0 ORDER BY `id` LIMIT 1",
 			array('email' => $email));
 		$cbUserId = (int) $db->loadResult();
 
@@ -840,8 +843,8 @@ class ConfigboxInvitationHelper {
 
 		$platform = KenedoPlatform::p();
 
-		if (method_exists($platform, 'hostSetsPasswords')) {
-			return (bool) $platform->hostSetsPasswords();
+		if (method_exists($platform, 'hostSetsPasswords') && $platform->hostSetsPasswords()) {
+			return true;
 		}
 
 		return ConfigboxCommerce2Settings::get('invitation_password_by_host', '0') === '1';
@@ -1045,7 +1048,7 @@ class ConfigboxInvitationHelper {
 
 				if (!empty($set['ok'])) {
 					// The shop account keeps a copy of the host's hash, as everywhere else.
-					$db->setPreparedQuery("UPDATE `#__configbox_users` SET `password` = :hash WHERE `id` = :id",
+					$db->setPreparedQuery("UPDATE `#__cbx_users` SET `password` = :hash WHERE `id` = :id",
 						array('hash' => ConfigboxPasswordSetup::hostSetsPassword() ? '' : (string) $platform->getUserPasswordEncoded($platformUserId), 'id' => $cbUserId));
 					$db->query();
 					ConfigboxUserHelper::resetUserCache($cbUserId);
@@ -1172,7 +1175,7 @@ class ConfigboxInvitationHelper {
 			return (strpos($url, '/') === 0) ? $origin.$url : $root.'/'.$url;
 		};
 
-		$onStorefront = (!$platform->isAdminArea() && PHP_SAPI !== 'cli');
+		$onStorefront = (!$platform->isAdminArea() && !Cbx::get(Runtime::class)->isConsole());
 
 		if ($onStorefront && ($languageTag === '' || $languageTag === KText::getLanguageTag())) {
 			return $absolute((string) KLink::getShareableRoute($link));
@@ -1212,7 +1215,7 @@ class ConfigboxInvitationHelper {
 	 * @param callable $callback
 	 * @return mixed What the callback returned
 	 */
-	protected static function inLanguage($languageTag, $callback) {
+	public static function inLanguage($languageTag, $callback) {
 
 		$current = (string) KText::getLanguageTag();
 		$languageTag = (string) $languageTag;
@@ -1347,7 +1350,7 @@ class ConfigboxInvitationHelper {
 	 * @param string $text
 	 * @return string
 	 */
-	protected static function mailParagraph($text) {
+	public static function mailParagraph($text) {
 		return '<p style="margin:0 0 16px 0;font-size:14px;line-height:1.5;">'.hsc($text).'</p>';
 	}
 
@@ -1358,7 +1361,7 @@ class ConfigboxInvitationHelper {
 	 * @param string $label
 	 * @return string
 	 */
-	protected static function mailButton($url, $label) {
+	public static function mailButton($url, $label) {
 		return ConfigboxMailHelper::button($url, $label);
 	}
 
@@ -1369,11 +1372,13 @@ class ConfigboxInvitationHelper {
 	 * @param string $to
 	 * @param string $subject
 	 * @param string $html The content, without the frame
+	 * @param string $type For onConfigboxCommerceBeforeMail
+	 * @param string $kind The same
 	 * @return bool
 	 */
-	protected static function send($to, $subject, $html) {
+	public static function send($to, $subject, $html, $type = 'invitation', $kind = '') {
 
-		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => 'invitation', 'kind' => '', 'to' => array($to), 'subject' => $subject, 'html' => ConfigboxMailHelper::frame($html)));
+		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => (string) $type, 'kind' => (string) $kind, 'to' => array($to), 'subject' => $subject, 'html' => ConfigboxMailHelper::frame($html)));
 
 		// The body holds the link with the token: kept for this request's test seam only, never logged.
 		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;

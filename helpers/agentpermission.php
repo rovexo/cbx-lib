@@ -23,7 +23,7 @@ defined('CB_VALID_ENTRY') or die();
  * read | quotes | orders); a system access has no level of its own for configure.
  *
  * WHY THE OWN DOCUMENTS START AT CONFIGURE. Every tool that reads the customer's own data needs a
- * connection bound to them (storefront:write); storefront:read is what the anonymous tier holds, and
+ * connection bound to them (shop:manage); shop:view is what the anonymous tier holds, and
  * giving it the account would give it to every public connection - and to the system accesses that
  * may only "See products and prices". So Look only is what any visitor with the customer's prices could
  * see, and nothing more.
@@ -40,7 +40,7 @@ defined('CB_VALID_ENTRY') or die();
  * THE CEILING. A level can never be above what the store and the account allow (getMaximum()):
  * without Commerce quotes no quotes or orders, where the agent may not use the cart nothing beyond
  * configure, and an account whose company does not place orders (ConfigboxOauthHelper::
- * getPermittedScopes() mints no storefront:order) nothing beyond quotes. Who may use an agent at all is
+ * getPermittedScopes() mints no shop:order) nothing beyond quotes. Who may use an agent at all is
  * ConfigboxAgentAccess's cascade, which comes first.
  */
 class ConfigboxAgentPermission {
@@ -181,9 +181,9 @@ class ConfigboxAgentPermission {
 
 		if (!empty($tools[$name]['custom'])) {
 			$byScope = array(
-				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ)  => self::READ,
-				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE) => self::CONFIGURE,
-				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER) => self::ORDERS,
+				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW)  => self::READ,
+				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE) => self::CONFIGURE,
+				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER) => self::ORDERS,
 			);
 			$scope = (string) $tools[$name]['scope'];
 			return isset($byScope[$scope]) ? $byScope[$scope] : null;
@@ -200,14 +200,14 @@ class ConfigboxAgentPermission {
 	 */
 	public static function getScopesFor($level) {
 
-		$scopes = array(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ));
+		$scopes = array(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW));
 
 		if (self::getRank($level) >= self::getRank(self::CONFIGURE)) {
-			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 		}
 
 		if (self::getRank($level) >= self::getRank(self::ORDERS)) {
-			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER);
+			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER);
 		}
 
 		return $scopes;
@@ -222,7 +222,7 @@ class ConfigboxAgentPermission {
 	 */
 	public static function narrowScopes(array $tokenScopes, $level) {
 
-		// A token keeps the highest of its storefront scopes only (storefront:order includes write and
+		// A token keeps the highest of its storefront scopes only (shop:order includes write and
 		// read), so each scope of the level is asked of the grant, not looked up in it.
 		$out = array();
 
@@ -265,7 +265,7 @@ class ConfigboxAgentPermission {
 		}
 
 		if ($max === self::ORDERS) {
-			$orderScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER);
+			$orderScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER);
 			if (!in_array($orderScope, ConfigboxOauthHelper::getPermittedScopes((int) $cbUserId), true)) {
 				$why[self::ORDERS] = KText::_('AGENT_LEVEL_WHY_NO_ORDERS', 'Your company prepares quotes in this shop and does not place orders, so an agent cannot order either.');
 				$max = self::QUOTES;
@@ -336,7 +336,7 @@ class ConfigboxAgentPermission {
 	public static function save($tokenId, $cbUserId, $level) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `name`, `client_id`, `cb_user_id` FROM `#__configbox_api_tokens` WHERE `id` = ? AND `cb_user_id` = ?", array((int) $tokenId, (int) $cbUserId));
+		$db->setPreparedQuery("SELECT `id`, `name`, `client_id`, `cb_user_id` FROM `#__cbx_api_tokens` WHERE `id` = ? AND `cb_user_id` = ?", array((int) $tokenId, (int) $cbUserId));
 		$token = $db->loadObject();
 
 		if (!$token || (int) $cbUserId <= 0) {

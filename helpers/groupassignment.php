@@ -10,7 +10,7 @@ defined('CB_VALID_ENTRY') or die();
  *                            through the cascade as they always do (ConfigboxCommerce2Company::
  *                            getCustomerGroupIdForPlatformUser()), their own records stay as they are.
  *                            A person (a party of the All customers list) gets it on their customer
- *                            record (#__configbox_users.group_id).
+ *                            record (#__cbx_users.group_id).
  *   Add to website group     The host's user groups (Joomla user groups, WordPress roles) - through the
  *   Remove from website group  KenedoPlatform layer. For a company: every person of it who has an
  *                            account; for a person: their account.
@@ -55,7 +55,7 @@ class ConfigboxGroupAssignment {
 	public static function getCustomerGroupChoices() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `title` FROM `#__configbox_groups` ORDER BY `title`");
+		$db->setQuery("SELECT `id`, `title` FROM `#__cbx_groups` ORDER BY `title`");
 
 		$choices = array();
 
@@ -303,7 +303,7 @@ class ConfigboxGroupAssignment {
 	}
 
 	/**
-	 * The customer group of website accounts, by account id: their customer records (#__configbox_users),
+	 * The customer group of website accounts, by account id: their customer records (#__cbx_users),
 	 * the same column and rules as setAccountGroups(). An account the shop has no customer record for yet
 	 * is skipped - it gets the default group when it first signs in or orders.
 	 *
@@ -328,7 +328,7 @@ class ConfigboxGroupAssignment {
 
 			$name = (string) $contact['name'];
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `platform_user_id` = :user AND `is_temporary` = 0", array('user' => (int) $platformUserId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_users` WHERE `platform_user_id` = :user AND `is_temporary` = 0", array('user' => (int) $platformUserId));
 			$cbUserIds = array_map('intval', (array) $db->loadResultList());
 
 			if (!$cbUserIds) {
@@ -367,7 +367,7 @@ class ConfigboxGroupAssignment {
 	protected static function setCustomerRecordGroup($cbUserId, $groupId, $groupTitle, $whose) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `group_id`, `is_temporary` FROM `#__configbox_users` WHERE `id` = :id", array('id' => (int) $cbUserId));
+		$db->setPreparedQuery("SELECT `group_id`, `is_temporary` FROM `#__cbx_users` WHERE `id` = :id", array('id' => (int) $cbUserId));
 		$row = $db->loadObject();
 
 		if (!$row || (int) $row->is_temporary === 1 || (int) $row->group_id === (int) $groupId) {
@@ -376,7 +376,7 @@ class ConfigboxGroupAssignment {
 
 		$mayUseBefore = ConfigboxAgentAccess::mayUseAgents($cbUserId);
 
-		$db->setPreparedQuery("UPDATE `#__configbox_users` SET `group_id` = :group WHERE `id` = :id", array('group' => (int) $groupId, 'id' => (int) $cbUserId));
+		$db->setPreparedQuery("UPDATE `#__cbx_users` SET `group_id` = :group WHERE `id` = :id", array('group' => (int) $groupId, 'id' => (int) $cbUserId));
 		$db->query();
 
 		// The customer model's store() notes a changed AI agent use; a group can change it.
@@ -612,7 +612,7 @@ class ConfigboxGroupAssignment {
 	 * selected. The website groups only for somebody who may manage the website's users, on a host
 	 * that has groups.
 	 *
-	 * @return array[]
+	 * @return list<array<string, mixed>>
 	 */
 	public static function getListingTasks() {
 

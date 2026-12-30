@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.790 - links to a configuration (ConfigboxConfigurationLinks, docs/customization/com_configbox_configuration_links.md).

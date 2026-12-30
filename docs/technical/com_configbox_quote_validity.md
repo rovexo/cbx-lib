@@ -1,8 +1,8 @@
 # Quote validity - quoted prices hold until the date, then a copy
 
 > **Audience:** developers · **Since:** 3.8.230 · **Last reviewed:** 2026-12-13
-> **Code:** `helpers/commerce2quote.php` (`Commerce2QuoteService`), `helpers/lineprices.php`
-> (`setStorePrices()`), `models/cleanup.php` · **Specs:** `tests/specs/api/quote-validity.spec.ts` (QV-01..09),
+> **Code:** `helpers/commerce2quote.php` (`Commerce2QuoteService`), `src/Pricing/LinePrices/StoreLinePrices.php`
+> (`set()`; `ConfigboxLinePrices::setStorePrices()` forwards to it), `src/Store/Models/CleanupModel.php` · **Specs:** `tests/specs/api/quote-validity.spec.ts` (QV-01..09),
 > `tests/specs/api/quote-line-prices.spec.ts` (LP-10)
 
 The rule: "Quotes have an expiry date and the quoted prices are honored until then. If
@@ -34,7 +34,7 @@ and the customer, and the one the store states on its documents.
 
 - `accept()` → `Commerce2ConvertService::convert()` copies the frozen quote rows verbatim; nothing is
   re-priced (that was so already - QV-03 pins it with a catalogue price change between release and accept).
-- **Prices the buyer has hold** - `ConfigboxLinePrices::QUOTED_STATUSES` (`draft`: automatic pricing, `sent`:
+- **Prices the buyer has hold** - `LinePricePermissions::QUOTED_STATUSES` (also `ConfigboxLinePrices::QUOTED_STATUSES`; `draft`: automatic pricing, `sent`:
   after the release). `setStorePrices()` refuses a change that would raise a line's store price
   (`effectiveUnitNet()`; also "back to the list price" from below it) or lower `discount_pct`
   (`getQuotedPricesHoldText()`, 422 over REST). Lowering and raising the discount stay possible. While the

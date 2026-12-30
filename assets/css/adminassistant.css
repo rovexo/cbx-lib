@@ -293,7 +293,9 @@
 }
 
 /* A panel the admin left open is back at once on the next page, the page beside it too; only a click slides it
-   (adminassistant.js) */
+   (adminassistant.js). Until the panel is ready (data-cb-assistant-ready, set once this stylesheet applies) nothing slides
+   either: a stylesheet that arrives after the markup would otherwise slide the closed window out across the page. */
+.cb-assistant:not([data-cb-assistant-ready]) .cb-assistant-window,
 .cb-assistant-restoring .cb-assistant-window,
 body.cb-assistant-restoring {
 	transition:none;

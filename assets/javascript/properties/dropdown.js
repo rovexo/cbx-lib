@@ -11,37 +11,34 @@
  *
  * @module configbox/properties/dropdown
  */
-define(['cbj', 'configbox/tomselect'], function(cbj, tomselect) {
+import cbj from 'cbj';
+import tomselect from 'configbox/tomselect';
 
-	"use strict";
+/**
+ * @exports configbox/properties/dropdown
+ */
+let dropdown = {
 
 	/**
-	 * @exports configbox/properties/dropdown
+	 * Runs each time a view containing a dropdown property is shown. Boots Tom Select on the property selects.
+	 * Idempotent: Tom Select stores its instance on element.tomselect, so already-enhanced selects are skipped
+	 * (matters because 'each' calls can re-run on XHR re-injection).
+	 * @param {jQuery} view
 	 */
-	let dropdown = {
+	initEach: function(view) {
 
-		/**
-		 * Runs each time a view containing a dropdown property is shown. Boots Tom Select on the property selects.
-		 * Idempotent: Tom Select stores its instance on element.tomselect, so already-enhanced selects are skipped
-		 * (matters because 'each' calls can re-run on XHR re-injection).
-		 * @param {jQuery} view
-		 */
-		initEach: function(view) {
+		cbj(view).find('.property-type-dropdown select').each(function() {
 
-			cbj(view).find('.property-type-dropdown select').each(function() {
+			if (this.tomselect) {
+				return;
+			}
 
-				if (this.tomselect) {
-					return;
-				}
+			tomselect.enhance(this);
 
-				tomselect.enhance(this);
+		});
 
-			});
+	}
 
-		}
+};
 
-	};
-
-	return dropdown;
-
-});
+export default dropdown;

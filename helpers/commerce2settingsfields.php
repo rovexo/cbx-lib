@@ -40,6 +40,9 @@ class ConfigboxCommerce2SettingsFields {
 			case 'customers_enabled':
 				return ConfigboxCommerce2CustomerArea::isEnabled() ? '1' : '0';
 
+			case 'customer_area_shop_orders':
+				return (ConfigboxCommerce2Settings::get('customer_area_shop_orders', '1') !== '0') ? '1' : '0';
+
 			case 'partner_commission_percent':
 				$rates = Commerce2CommissionService::getStoreRates();
 				return $rates['commissionPercent'];
@@ -47,6 +50,9 @@ class ConfigboxCommerce2SettingsFields {
 			case 'partner_overage_percent':
 				$rates = Commerce2CommissionService::getStoreRates();
 				return $rates['overagePercent'];
+
+			case 'partner_refund_deduction':
+				return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\RefundDeductions::class)->isOn() ? '1' : '0';
 
 			case 'partner_customer_disclosure':
 				return ConfigboxCommerce2Partner::getStoreCustomerDisclosure();
@@ -196,6 +202,20 @@ class ConfigboxCommerce2SettingsFields {
 		return ($value === null) ? null : (string) $value;
 	}
 
+	/**
+	 * Who decides something is chosen only by somebody who has that right (Access\Staff\NamingRights).
+	 *
+	 * @param mixed          $value
+	 * @param KenedoProperty $property
+	 * @param string         $permission
+	 * @throws KenedoValidationException
+	 */
+	protected static function assertMayName($value, $property, $permission) {
+		if ((string) $value !== (string) self::load($property)) {
+			\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\Staff\NamingRights::class)->assertMayName(array($permission));
+		}
+	}
+
 	public static function store($value, $property, $data = null) {
 
 		$key = $property->propertyName;
@@ -246,6 +266,7 @@ class ConfigboxCommerce2SettingsFields {
 				if (!array_key_exists((string) $value, ConfigboxQuotePricing::getModeChoices())) {
 					return;
 				}
+				self::assertMayName($value, $property, 'quotes:price');
 				break;
 
 			case 'partner_customer_disclosure':
@@ -280,6 +301,7 @@ class ConfigboxCommerce2SettingsFields {
 			case 'partner_welcome_auto':
 			case 'partner_line_prices':
 			case 'partner_colleague_approval':
+			case 'partner_refund_deduction':
 				$value = ((string) $value === '1') ? '1' : '0';
 				break;
 
@@ -331,6 +353,7 @@ class ConfigboxCommerce2SettingsFields {
 				if (!array_key_exists((string) $value, ConfigboxAgentAccess::getApprovers())) {
 					return;
 				}
+				self::assertMayName($value, $property, 'customers:approve');
 				break;
 
 			case 'agent_order_approval':
@@ -341,6 +364,7 @@ class ConfigboxCommerce2SettingsFields {
 
 			case 'agent_host_orders':
 			case 'punchout_host_orders':
+			case 'customer_area_shop_orders':
 			case 'customer_webhooks':
 				$value = ((string) $value === '1') ? '1' : '0';
 				break;
@@ -535,7 +559,7 @@ class ConfigboxCommerce2SettingsFields {
 		// Only accounts decide and are told (3.8.285): an address of nobody is refused, not dropped.
 		$unknown = array();
 		foreach (ConfigboxCommerce2PartnerMail::parseAddresses($value) as $email) {
-			if (!ConfigboxApprovalRecipients::findAccountIdByEmail($email)) {
+			if (!ConfigboxBackOfficeAccounts::findAccountIdByEmail($email)) {
 				$unknown[] = $email;
 			}
 		}
@@ -596,7 +620,7 @@ class ConfigboxCommerce2SettingsFields {
 	 */
 	public static function isDormantCustomerSetting($key) {
 
-		if (!in_array($key, array('company_accounts_mode', 'company_request_notify_emails'), true)) {
+		if (!in_array($key, array('company_accounts_mode', 'company_request_notify_emails', 'customer_area_shop_orders'), true)) {
 			return false;
 		}
 

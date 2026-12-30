@@ -4,6 +4,16 @@
     "additionalProperties": false,
     "description": "Shape of one shipping-method record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
     "patternProperties": {
+        "^buyer_note_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `buyer_note`. Present for every ACTIVE language; the plain `buyer_note` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "buyer_note"
+        },
+        "^pickup_note_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `pickup_note`. Present for every ACTIVE language; the plain `pickup_note` key holds whichever language the read asked for.",
+            "x-configbox-derived-from": "pickup_note"
+        },
         "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
             "description": "One language of `title`. Present for every ACTIVE language; the plain `title` key holds whichever language the read asked for.",
@@ -11,6 +21,18 @@
         }
     },
     "properties": {
+        "buyer_note": {
+            "description": "Note for the buyer — One short line shown under the method's name in the Commerce checkout, per language.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-langtype": 48,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
+        },
         "deliverytime": {
             "description": "Delivery time — Lead time shown to customers, as free text. Display only.",
             "type": [
@@ -37,6 +59,14 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "is_pickup": {
+            "default": "0",
+            "description": "Pick-up — Whether the buyer collects the order instead of having it delivered. A pick-up is never preselected in the checkout and is taxed for the store's country.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "maxweight": {
             "description": "Maximum weight — Heaviest configuration this option is offered for.",
             "type": "number",
@@ -57,6 +87,42 @@
             "x-configbox-datatype": "int NOT NULL",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "ordering"
+        },
+        "pickup_address": {
+            "description": "Pick-up address — Where the buyer collects the order, in one line: name of the place, street, postal code, city, country.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "is_pickup": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(500) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "pickup_note": {
+            "description": "Opening note — When and how the order can be collected at the pick-up address, per language.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "is_pickup": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 49,
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "translatable",
+            "x-configbox-storage": "derived",
+            "x-configbox-translatable": true
         },
         "price": {
             "description": "Price — Charge for this option, before tax.",
@@ -183,12 +249,16 @@
         }
     },
     "required": [
+        "buyer_note",
         "deliverytime",
         "external_id",
         "id",
+        "is_pickup",
         "maxweight",
         "minweight",
         "ordering",
+        "pickup_address",
+        "pickup_note",
         "price",
         "published",
         "shipper_id",

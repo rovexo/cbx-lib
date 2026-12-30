@@ -113,7 +113,11 @@ opened and changed again — or into a quote.
   the customer sees. → [Edit from the storefront](../admin-guide/products/edit-from-the-storefront.md)
 - **Copy, retire, move and delete whole products** with everything that belongs to them.
   → [Catalog operations](latest/catalog-operations.md)
-- **Weights for shipping**, computed like prices. → [Weight and shipping weight](../admin-guide/pricing/weight-and-shipping-weight.md)
+- **Weights and sizes for shipping**: an answer can change the weight and, since 4.2, the length, width and height, by a
+  number or a calculation, so that a carrier can price the parcels.
+  → [Weight and shipping weight](../admin-guide/pricing/weight-and-shipping-weight.md) · [Shipping](latest/shipping.md)
+- **Names and descriptions in more languages, translated by AI** and checked on the configurator's own pages
+  *(add-on: AI agents, procurement and API)*. → [AI translations](latest/translations.md)
 
 ## Requirements and limits
 

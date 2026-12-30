@@ -39,6 +39,8 @@ availability and position.
      with a flat monthly amount and the other way round.
    - **Weight** — what this answer adds to the cart weight (relevant for weight-based shipping), or
      a **Weight Calculation** that works it out.
+   - **Size for shipping** — what this answer changes about the product's size, for carriers that price a parcel by its
+     size: [Show the prices of your carriers](../commerce/show-carriers-prices.md#enter-weight-and-size).
    - **Default** — preselect this answer when the customer arrives.
    - **Picker Image** — the image used in clickable-image questions; a **Visualization Image**
      (plus stacking order) is the overlay layer for the product's 2D composite preview. A 3D model, or an image a

@@ -7,14 +7,14 @@ defined('CB_VALID_ENTRY') or die();
  * bound with --for-customer).
  *
  *   GET   my                          who the key acts as, what it may do, links           (any bound party-side token)
- *   GET   my/quotes[/{id}]            the person's and their company's quotes              account:read
- *   GET   my/orders[/{id}]            the same for orders                                  account:read
- *   GET   my/company                  their company                                        account:read
- *   GET   my/customers[/{id}]         a sales partner's customers                          partner:read
- *   POST  my/customers                add one                                              partner:write
- *   PATCH my/customers/{id}           change one                                           partner:write
+ *   GET   my/quotes[/{id}]            the person's and their company's quotes              account:view
+ *   GET   my/orders[/{id}]            the same for orders                                  account:view
+ *   GET   my/company                  their company                                        account:view
+ *   GET   my/customers[/{id}]         a sales partner's customers                          partner:view
+ *   POST  my/customers                add one                                              partner:manage
+ *   PATCH my/customers/{id}           change one                                           partner:manage
  *
- * With partner:read, my/quotes and my/orders also list the documents of the partner's customers.
+ * With partner:view, my/quotes and my/orders also list the documents of the partner's customers.
  *
  * Every read goes through ConfigboxApiRepresentation::filter() with the person as a PARTY viewer, the
  * same filter the storefront agents read through: another customer's document is not filtered down,
@@ -24,6 +24,16 @@ class ConfigboxApiMyHelper {
 
 	const DEFAULT_LIMIT = 50;
 	const MAX_LIMIT = 200;
+
+	/**
+	 * Whether a key reads the person's company as well: the company itself, and the quotes and orders of colleagues.
+	 *
+	 * @param object $token
+	 * @return bool
+	 */
+	public static function seesCompany($token) {
+		return ConfigboxApiTokenHelper::hasScope($token, self::scope(ConfigboxApiTokenHelper::AREA_COMPANY, ConfigboxApiTokenHelper::LEVEL_VIEW));
+	}
 
 	/**
 	 * GET my.
@@ -37,7 +47,7 @@ class ConfigboxApiMyHelper {
 
 		$cbUserId = ConfigboxApiTokenHelper::getBoundUserId($token);
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email`, `billing_company_name` FROM `#__configbox_users` WHERE `id` = :id", array('id' => $cbUserId));
+		$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email`, `billing_company_name` FROM `#__cbx_users` WHERE `id` = :id", array('id' => $cbUserId));
 		$user = $db->loadObject();
 
 		$company = $partyId ? ConfigboxCommerce2Company::getCompanyForParty($partyId) : null;
@@ -46,13 +56,15 @@ class ConfigboxApiMyHelper {
 		$scopes = ConfigboxApiTokenHelper::getScopes($token);
 
 		$links = array('self' => $baseUrl.'/my');
-		if (ConfigboxApiTokenHelper::hasScope($token, self::scope(ConfigboxApiTokenHelper::AREA_ACCOUNT, ConfigboxApiTokenHelper::LEVEL_READ))) {
+		if (ConfigboxApiTokenHelper::hasScope($token, self::scope(ConfigboxApiTokenHelper::AREA_ACCOUNT, ConfigboxApiTokenHelper::LEVEL_VIEW))) {
 			$links['quotes'] = $baseUrl.'/my/quotes';
 			$links['orders'] = $baseUrl.'/my/orders';
-			$links['company'] = $baseUrl.'/my/company';
 			$links['webhooks'] = $baseUrl.'/my/webhooks';
 		}
-		if ($partner && ConfigboxApiTokenHelper::hasScope($token, self::scope(ConfigboxApiTokenHelper::AREA_PARTNER, ConfigboxApiTokenHelper::LEVEL_READ))) {
+		if (self::seesCompany($token)) {
+			$links['company'] = $baseUrl.'/my/company';
+		}
+		if ($partner && ConfigboxApiTokenHelper::hasScope($token, self::scope(ConfigboxApiTokenHelper::AREA_PARTNER, ConfigboxApiTokenHelper::LEVEL_VIEW))) {
 			$links['customers'] = $baseUrl.'/my/customers';
 		}
 
@@ -103,13 +115,13 @@ class ConfigboxApiMyHelper {
 	 * @param int    $offset
 	 * @return array{ids: int[], total: int, limit: int, offset: int}
 	 */
-	public static function listDocumentIds($type, $partyId, $withPartner, $limit, $offset) {
+	public static function listDocumentIds($type, $partyId, $withPartner, $limit, $offset, $withCompany = true) {
 
 		$table = ($type === 'quote') ? '#__cbx_quote' : '#__cbx_order';
 		$limit = max(1, min(self::MAX_LIMIT, (int) $limit ?: self::DEFAULT_LIMIT));
 		$offset = max(0, (int) $offset);
 
-		$where = self::documentCondition($partyId, $withPartner, ($type === 'quote') ? 'quote' : 'order');
+		$where = self::documentCondition($partyId, $withPartner, ($type === 'quote') ? 'quote' : 'order', $withCompany);
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT COUNT(*) FROM `".$table."` WHERE ".$where);
@@ -130,25 +142,26 @@ class ConfigboxApiMyHelper {
 	 * @param bool   $withPartner
 	 * @return bool
 	 */
-	public static function mayReadDocument($type, $id, $partyId, $withPartner) {
+	public static function mayReadDocument($type, $id, $partyId, $withPartner, $withCompany = true) {
 		$table = ($type === 'quote') ? '#__cbx_quote' : '#__cbx_order';
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `".$table."` WHERE `id` = ".(int) $id." AND ".self::documentCondition($partyId, $withPartner, ($type === 'quote') ? 'quote' : 'order'));
+		$db->setQuery("SELECT COUNT(*) FROM `".$table."` WHERE `id` = ".(int) $id." AND ".self::documentCondition($partyId, $withPartner, ($type === 'quote') ? 'quote' : 'order', $withCompany));
 		return ((int) $db->loadResult()) > 0;
 	}
 
 	/**
 	 * The SQL condition for "documents of this person". Without the partner scope it is the person,
-	 * their organizations and their colleagues - what the customer area lists. With it, the full
+	 * and with the company their organizations and colleagues - what the customer area lists. With it, the full
 	 * visibility of the person (Commerce2QuoteService::visibilityCondition()), which adds the
 	 * customers a sales partner keeps and the partner's documents.
 	 *
 	 * @param int    $partyId
 	 * @param bool   $withPartner
 	 * @param string $document quote | order
+	 * @param bool   $withCompany The documents of the person's organization and colleagues as well
 	 * @return string
 	 */
-	protected static function documentCondition($partyId, $withPartner, $document = '') {
+	protected static function documentCondition($partyId, $withPartner, $document = '', $withCompany = true) {
 
 		$partyId = (int) $partyId;
 
@@ -160,7 +173,7 @@ class ConfigboxApiMyHelper {
 			return Commerce2QuoteService::visibilityCondition($partyId, '', $document);
 		}
 
-		$acting = array_values(array_unique(array_map('intval', array_merge(
+		$acting = !$withCompany ? array($partyId) : array_values(array_unique(array_map('intval', array_merge(
 			ConfigboxCommerce2Party::getActingPartyIds($partyId),
 			ConfigboxCommerce2Mandate::getColleagueIds($partyId)
 		))));

@@ -12,7 +12,7 @@ defined('CB_VALID_ENTRY') or die();
 class ConfigboxHostOrderMirror {
 
 	/** How far an order is. A mirror only moves forward; cancelled is reached from pending and confirmed. */
-	const RANKS = array('pending' => 0, 'confirmed' => 1, 'shipped' => 2, 'completed' => 3);
+	const RANKS = array('pending' => 0, 'confirmed' => 1, 'partly_shipped' => 2, 'shipped' => 3, 'completed' => 4);
 
 	/**
 	 * @param string $hostOrderRef

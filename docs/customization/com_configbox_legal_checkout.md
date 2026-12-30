@@ -21,7 +21,7 @@ for acceptance.
 | Kept versions of the texts | table `cbx_legal_text_version`: store, text key (`terms`, `privacy`, `withdrawal`, `withdrawalform`, `deliveryinfo`, `withdrawalafter`, `accessibility`, `imprint`), language, number, content, SHA-256 of the content, time, who (`created_by` / `created_by_name`), source (`admin` a save of Store information, `checkout` a text that changed without a save, `migration` the texts there were when versions came in). Rows are never changed or deleted. |
 | Privacy policy page | Settings › Data protection: `privacy_policy_source` (`site` the site's own privacy page, `store` ConfigBox's privacy text, `url` an address of my own - `privacy_policy_url`) |
 | Withdrawals | table `cbx_order_withdrawal`: one row per order - with `channel` (`online`, or `email`/`post`/`phone`/`other` for one the store recorded by hand, `recorded_by_name`), `goods_received_at` / `goods_received_by_name` ("Mark goods as received back"). The refund is `ConfigboxOrderRefund`'s ([Invoices and refunds](com_configbox_invoices_and_refunds.md)). |
-| Newsletter consent | table `configbox_consent_log`: every change of the newsletter flag, with time, source and the wording shown |
+| Newsletter consent | table `cbx_consent_log` (old name `configbox_consent_log`): every change of the newsletter flag, with time, source and the wording shown |
 
 The privacy tools (export and anonymise) know the acceptances as the area `legal`. The kept versions hold the
 store's texts, no personal data: anonymising a customer leaves them alone, and the orders keep their links to them.

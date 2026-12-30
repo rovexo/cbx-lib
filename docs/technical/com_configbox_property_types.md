@@ -346,7 +346,7 @@ Each links to its own article.
 ### Text with a life of its own
 | Type | Stores | Column |
 |---|---|---|
-| [`translatable`](property-types/translatable.md) | one text per active language | *derived* — `#__configbox_strings` |
+| [`translatable`](property-types/translatable.md) | one text per active language | *derived* — `#__cbx_strings` (old name `#__configbox_strings`) |
 | [`rule`](property-types/rule.md) | a visibility/pricing rule | `text` |
 
 ### Prices
@@ -426,4 +426,4 @@ table it maps to is added by a versioned script under `helpers/updates/`, idempo
   properties to read, write, copy and delete
 - [`com_configbox_type_generation.md`](com_configbox_type_generation.md) ·
   [`com_configbox_mcp_server.md`](com_configbox_mcp_server.md) — what these definitions generate
-- Key source: `external/kenedo/classes/KenedoProperty.php`, `external/kenedo/properties/`
+- Key source: `src/Framework/Properties/Property.php`, `src/Framework/Properties/Types/`

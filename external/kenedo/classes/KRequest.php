@@ -1,32 +1,44 @@
 <?php
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\Request;
+
+/**
+ * The request, for code from before the namespaces: static calls that read and write THE CURRENT REQUEST,
+ * the object the container holds (Rovexo\CbxCore\Framework\Http\Request, Cbx::get(Request::class)).
+ *
+ * Unless a host handed in its own, that object is PHP's own request - the superglobals, read and written
+ * in place (GlobalsRequest). So what is written to $_GET, $_POST or $_REQUEST directly is seen here at
+ * once, and what setVar() writes is in the superglobals, as it always was.
+ *
+ * Every method gives what it gave before the request became an object; the leniency about what callers
+ * pass (a default of any type, NULL for a key) is kept here, the object is typed. New code takes the
+ * Request in its constructor instead.
+ */
 class KRequest {
 
 	static protected $purifierConfig = NULL;
 
 	static function getString($key, $default = NULL, $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'string');
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'string');
 	}
 
 	static function getArray($key, $default = array(), $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'array');
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'array');
 	}
 
 	static function getFile($key, $default = array()) {
-		$array = !empty($_FILES[$key]['tmp_name']) ? $_FILES[$key] : $default;
-		return $array;
+		$file = Cbx::get(Request::class)->getFile($key ?? '');
+		return $file ? $file : $default;
 	}
 
 	static function getKeyword($key, $default = NULL, $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'string');
+		$value = Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'string');
 		$value = str_replace(' ', '', (string)$value);
 		return $value;
 	}
 
 	static function getHtml($key, $default = NULL, $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'html');
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'html');
 	}
 
 	/**
@@ -36,18 +48,15 @@ class KRequest {
 	 * @return int
 	 */
 	static function getInt($key, $default = NULL, $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'int');
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'int');
 	}
 
 	static function getFloat($key, $default = NULL, $from = 'METHOD') {
-		$value = self::getValue($key, $default, $from, 'float');
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', 'float');
 	}
 
 	static function getVar($key, $default = NULL, $from = 'METHOD', $sanitationType = 'raw') {
-		$value = self::getValue($key, $default, $from, $sanitationType);
-		return $value;
+		return Cbx::get(Request::class)->getVar($key ?? '', $default, $from ?? 'METHOD', $sanitationType);
 	}
 
 	/**
@@ -61,22 +70,7 @@ class KRequest {
 	 * @param string $from GET/POST, METHOD for the request's own
 	 */
 	static function setVar($key, $value, $from = 'METHOD') {
-
-		if (KenedoPlatform::getName() == 'wordpress') {
-			$value = self::addSlashes($value);
-		}
-
-		if ($from == 'METHOD') {
-			$from = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : '';
-		}
-		if ($from == 'POST') {
-			$_POST[$key] = $value;
-		}
-		if ($from == 'GET') {
-			$_GET[$key] = $value;
-		}
-		$_REQUEST[$key] = $value;
-
+		Cbx::get(Request::class)->set($key ?? '', $value, (string) $from);
 	}
 
 	/**
@@ -90,17 +84,14 @@ class KRequest {
 	 */
 	static function getServer($key, $default = '') {
 
-		if (!isset($_SERVER[$key])) {
-			return $default;
+		$request = Cbx::get(Request::class);
+
+		if (is_string($default)) {
+			return $request->getServer($key ?? '', $default);
 		}
 
-		$value = $_SERVER[$key];
-
-		if (KenedoPlatform::getName() == 'wordpress') {
-			$value = self::stripSlashes($value);
-		}
-
-		return (string) $value;
+		// A default that is no text comes back as it was passed
+		return $request->hasServer($key ?? '') ? $request->getServer($key ?? '') : $default;
 
 	}
 
@@ -112,7 +103,7 @@ class KRequest {
 	 * @see KRequest::getServer()
 	 */
 	static function getHeader($name) {
-		return trim(self::getServer('HTTP_'.strtoupper(str_replace('-', '_', $name))));
+		return Cbx::get(Request::class)->getHeader($name ?? '');
 	}
 
 	/**
@@ -122,8 +113,9 @@ class KRequest {
 	 * and the caller cannot know which keys were touched. Snapshot-and-restore is the honest primitive
 	 * — it puts the request back exactly as it was, whatever happened in between.
 	 *
-	 * ONLY the three superglobals setVar() can write are covered ($_GET, $_POST, $_REQUEST). $_COOKIE
-	 * and $_FILES are readable through KRequest but never written by it, so they are left alone.
+	 * ONLY the three parts setVar() can write are covered (the query, the posted values and the two
+	 * together: $_GET, $_POST, $_REQUEST). The cookies and the files are readable through KRequest but
+	 * never written by it, so they are left alone.
 	 *
 	 * In a normal web request there is nothing to restore — one request, one process, then PHP throws
 	 * the superglobals away. This exists for the callers that run SEVERAL tasks in ONE process, where
@@ -131,19 +123,13 @@ class KRequest {
 	 * means ConfigboxCliHelper::runTask(); see the note there.
 	 *
 	 * PHP arrays are copied on assignment, so what comes back is a genuine snapshot, not a reference
-	 * that mutates along with the live superglobal.
+	 * that mutates along with the live request.
 	 *
 	 * @return array Opaque state for restoreSnapshot(). Do not read it — the shape may change.
 	 * @see KRequest::restoreSnapshot()
 	 */
 	static function getSnapshot() {
-
-		return array(
-			'GET'     => $_GET,
-			'POST'    => $_POST,
-			'REQUEST' => $_REQUEST,
-		);
-
+		return Cbx::get(Request::class)->getSnapshot();
 	}
 
 	/**
@@ -167,66 +153,7 @@ class KRequest {
 			}
 		}
 
-		$_GET     = $snapshot['GET'];
-		$_POST    = $snapshot['POST'];
-		$_REQUEST = $snapshot['REQUEST'];
-
-		return true;
-
-	}
-
-	static protected function getValue($key, $default, $from, $sanitationType) {
-
-		$from = self::getFrom($from);
-
-		$value = isset($from[$key]) ? $from[$key] : NULL;
-
-		if ($value === NULL) {
-			return $default;
-		}
-
-		if (ini_get('magic_quotes_gpc')) {
-			$value = self::stripSlashes($value);
-		}
-
-		switch ($sanitationType) {
-			case 'int':
-				$sanitized = (int)$value;
-				break;
-
-			case 'float':
-				$sanitized = (float)$value;
-				break;
-
-			case 'string':
-				$sanitized = htmlspecialchars($value, ENT_NOQUOTES);
-				$sanitized = str_replace('&amp;', '&', $sanitized);
-				$sanitized = str_replace('&lt;', '<', $sanitized);
-				$sanitized = str_replace('&gt;', '>', $sanitized);
-				break;
-
-			case 'html':
-				$sanitized = self::filterHtml($value);
-				break;
-
-			case 'raw':
-				$sanitized = $value;
-				break;
-
-			case 'array':
-				if (!is_array($value)) {
-					$value = array($value);
-				}
-				$sanitized = $value;
-				break;
-
-			default:
-				KLog::log('Unknown sanitationType "'.$sanitationType.'" selected. Returning nothing.', 'error');
-				$sanitized = '';
-
-		}
-
-		return $sanitized;
+		return Cbx::get(Request::class)->restoreSnapshot($snapshot);
 
 	}
 
@@ -235,58 +162,18 @@ class KRequest {
 	 * @return array
 	 */
 	static public function getAll($from = 'METHOD') {
-		return self::getFrom($from);
+		return Cbx::get(Request::class)->getAll((string) $from);
 	}
 
 	/**
-	 * A copy of a request array, without WordPress's slashes. A copy on purpose: this used to work on a
-	 * reference and so wrote the stripped values back, and every further read of the request took away
-	 * another layer of backslashes - the value's own.
+	 * Cleans HTML somebody sent: scripts and everything that is not allowed go. It is what the request's
+	 * HTML filter asks unless a host or a store named another one (Rovexo\CbxCore\Framework\Http\HtmlFilter),
+	 * and so what getHtml() gives.
 	 *
-	 * @param string $from
-	 * @return array
+	 * @param string $value
+	 * @return string
 	 */
-	static protected function getFrom($from) {
-		$from = strtoupper( $from );
-		if ($from == 'METHOD') {
-			$from = 'REQUEST';
-		}
-
-		switch ($from) {
-
-			case 'POST':
-				$return = $_POST;
-				break;
-
-			case 'GET':
-				$return = $_GET;
-				break;
-
-			case 'COOKIE':
-				$return = $_COOKIE;
-				break;
-
-			case 'REQUEST':
-				$return = $_REQUEST;
-				break;
-
-			case 'FILES':
-				// WordPress adds no slashes to $_FILES
-				return $_FILES;
-
-			default:
-				$return = $_REQUEST;
-				break;
-		}
-
-		if (KenedoPlatform::getName() == 'wordpress') {
-			$return = self::stripSlashes($return);
-		}
-
-		return $return;
-	}
-
-	static protected function filterHtml($value) {
+	static public function filterHtml($value) {
 
 		// Skip loading HTMLPurifier and filtering if there isn't anything
 		if (trim($value) == '') {
@@ -361,37 +248,6 @@ class KRequest {
 
 		return $value;
 
-	}
-
-	/**
-	 * WordPress adds slashes to the request superglobals (wp_magic_quotes()); this takes them off.
-	 * Strings only: stripslashes() makes '' of NULL (and a string of a number), and a NULL in the
-	 * request is meaningful - ConfigboxEntityApiHelper seeds an update with the stored record, whose
-	 * empty joins are NULL. Turned into '', a nullable INT column refused the row under the strict
-	 * connection ("Incorrect integer value: '' for column 'calcmodel_id_min_val'"), so every API or
-	 * MCP update of a question or materials row failed on WordPress only.
-	 *
-	 * @param mixed $value
-	 * @return mixed
-	 */
-	protected static function stripSlashes($value) {
-		if (is_array($value)) {
-			return array_map(array('KRequest', 'stripSlashes'), $value);
-		}
-		return is_string($value) ? stripslashes($value) : $value;
-	}
-
-	/**
-	 * The counterpart of stripSlashes(), strings only for the same reason.
-	 *
-	 * @param mixed $value
-	 * @return mixed
-	 */
-	protected static function addSlashes($value) {
-		if (is_array($value)) {
-			return array_map(array('KRequest', 'addSlashes'), $value);
-		}
-		return is_string($value) ? addslashes($value) : $value;
 	}
 
 }

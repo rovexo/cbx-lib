@@ -249,7 +249,7 @@ on each view so `prefers-color-scheme` still works.
 
 - [What operators see](../../migration-to-cb4/whats-new-for-operators.md)
 - [Host-adaptation stylesheets — how CBX blends into three different admin chromes](../../technical/com_configbox_host_stylesheets.md)
-- [The `data-bs-theme` stamp, and where it is and is not emitted](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906)
+- [The `data-bs-theme` stamp, and where it is and is not emitted](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes)
 
 ## The help is on the screen, and it is yours to change
 
@@ -263,7 +263,7 @@ section, or shadow a shipped article entirely, all from the upgrade-safe customi
 
 ## One way to save, and refusals that say why
 
-Every base admin task — store, delete, copy, publish, reorder — now authorizes, delegates to the model,
+Every base admin task — store, delete, copy, publish, reorder — authorizes, delegates to the model,
 purges the cache and answers with **one typed JSON envelope**. The `ajax*` variants that existed only to
 force the JSON branch are deprecated aliases; no task renders a list any more. The practical effect is
 that a refusal carries its reason: deleting a record something else still points at returns
@@ -277,8 +277,8 @@ silent failure or a generic error.
 
 ### API keys
 
-Minting, listing and revoking the API keys (bearer tokens) that authenticate the HTTP API is an admin
-screen under **Automation → API Keys**, with per-key scopes and expiry — you do not need shell access to give an integration a key, and you do not
+Making, listing and revoking the keys that authenticate the HTTP API is an admin
+screen under **Automation > Keys**, with permissions and an end date per key — you do not need shell access to give an integration a key, and you do not
 need to hand out a superuser account either.
 
 - [Admin Guide: manage API keys](../../admin-guide/settings/manage-api-tokens.md) ·
@@ -352,7 +352,7 @@ Products referenced by past orders should be retired rather than deleted, and th
 
 - [Set up the store](../../admin-guide/getting-started/run-the-setup-wizard.md) — one **setup
   assistant** in six phases: **Your store**,
-  **Legal and tax**, **Selling**, **Customers and partners**, **AI** and **Go live**. It opens by itself
+  **Legal and tax**, **Selling**, **People**, **AI** and **Go live**. It opens by itself
   the first time CBX is opened, starting with an optional AI helper that explains each step and drafts
   a first version of the legal texts. *What will you use?* — an online shop, quotes for business
   customers, sales partners, company accounts, the AI assistant, customers' AI agents, purchasing

@@ -7,7 +7,7 @@ Turn a PunchOut account off for good: the purchasing system can no longer sign i
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:write` |
+| Needs | `connections:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}` |
 

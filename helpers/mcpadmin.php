@@ -1,6 +1,11 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Access\AccessCheck;
+use Rovexo\CbxCore\Api\Keys\ActingPerson;
+use Rovexo\CbxCore\Api\Keys\StaffKeys;
+use Rovexo\CbxCore\Cbx;
+
 /**
  * The MCP surface's ADMIN half: running the store, describing the install, and reporting what this
  * store has been customized with.
@@ -39,7 +44,7 @@ class ConfigboxMcpAdminHelper {
 	 * cannot exist without a tool. ConfigboxMcpHelper::getToolScopes() and getToolAnnotations() both
 	 * read this catalogue rather than repeating it.
 	 *
-	 * `scope` is the operation's own: system:write for install surgery, orders:write for an order's
+	 * `scope` is the operation's own: system:manage for install surgery, orders:manage for an order's
 	 * status, and ANY_WRITE for clear_cache, which belongs to whoever just wrote something.
 	 *
 	 * `destructive` is advisory and travels into the tool description, so a client can warn a user
@@ -53,16 +58,17 @@ class ConfigboxMcpAdminHelper {
 	 */
 	public static function getOperations() {
 
-		$system        = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$orders        = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ORDERS, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$conversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$accessRead    = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ACCESS, ConfigboxApiTokenHelper::LEVEL_READ);
-		$accessWrite   = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ACCESS, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$system        = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$orders        = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ORDERS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$payments      = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_PAYMENTS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$conversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$accessRead    = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONNECTIONS, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$accessWrite   = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONNECTIONS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		return array(
 
 			// ACCESS: who and what may connect. The same functions as the back office (PunchOut and
-			// purchase orders; API keys) and the CLI (configbox:punchout:account, configbox:token:*).
+			// purchase orders; API keys) and the CLI (configbox:punchout:account, cbx:key:*).
 			// A secret is in the answer of the call that makes it and never again; the agent activity
 			// log withholds it (ConfigboxAgentLogHelper::isWithheldKey()).
 			'list_punchout_accounts' => array(
@@ -78,7 +84,7 @@ class ConfigboxMcpAdminHelper {
 			),
 
 			'create_punchout_account' => array(
-				'summary'     => 'Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer\'s prices. The answer carries the secret ONCE - show it to the person to pass on to the customer and do not repeat it later; it cannot be read again (cbx_new_punchout_secret makes a new one). It also carries what to enter in the purchasing system: the address and the sign-in fields. Find the customer id with cbx_list_entities on the "customer" entity. Needs customers:write besides access:write - the account shops as that customer.',
+				'summary'     => 'Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer\'s prices. The answer carries the secret ONCE - show it to the person to pass on to the customer and do not repeat it later; it cannot be read again (cbx_new_punchout_secret makes a new one). It also carries what to enter in the purchasing system: the address and the sign-in fields. Find the customer id with cbx_list_entities on the "customer" entity. Needs customers:manage besides connections:manage - the account shops as that customer.',
 				'parameters'  => array(
 					'customer_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'The customer the account shops as (a customer record id).'),
 					'protocol'    => array('type' => 'string', 'enum' => array('oci', 'cxml'), 'description' => 'What the purchasing system speaks: oci (SAP SRM, S/4HANA) or cxml (SAP Ariba, Coupa, Oracle, Jaggaer).'),
@@ -103,7 +109,7 @@ class ConfigboxMcpAdminHelper {
 			),
 
 			'new_punchout_secret' => array(
-				'summary'     => 'Give a PunchOut account a new secret. The answer carries it ONCE - show it to the person and do not repeat it later. The old secret keeps working for `overlap_hours` (0 to 168), so the purchasing system can be switched over without a gap; 0 when the old one got into the wrong hands. Refused for an account of a system access (the customer changes that one in their account). Needs customers:write besides access:write.',
+				'summary'     => 'Give a PunchOut account a new secret. The answer carries it ONCE - show it to the person and do not repeat it later. The old secret keeps working for `overlap_hours` (0 to 168), so the purchasing system can be switched over without a gap; 0 when the old one got into the wrong hands. Refused for an account of a system access (the customer changes that one in their account). Needs customers:manage besides connections:manage.',
 				'parameters'  => array(
 					'account_id'    => array('type' => 'integer', 'minimum' => 1, 'description' => 'The account\'s id from cbx_list_punchout_accounts.'),
 					'overlap_hours' => array('type' => 'integer', 'minimum' => 0, 'maximum' => 168, 'description' => 'How long the old secret keeps working, in hours: 0 (it stops now), or 1 to 168. Default 0.'),
@@ -127,14 +133,15 @@ class ConfigboxMcpAdminHelper {
 			),
 
 			'create_api_key' => array(
-				'summary'     => 'Make an API key for the REST API and MCP over HTTP. The answer carries the key ONCE - show it to the person and do not repeat it later. A key can hold only scopes this connection holds itself (no key wider than its maker); `code:write` is never in a preset. A key that acts as one customer (`customer_id`) holds only the storefront, account and partner scopes and needs customers:write on this connection. cbx_describe_install does not list scopes - the back office\'s API keys screen and `configbox:token:scopes` do; the areas are catalog, store, customers, orders, conversations, materials, system, access, code (read/write) and storefront (read/write/order).',
+				'summary'     => 'Make a key of the store for the REST API and MCP over HTTP. The answer carries the key ONCE - show it to the person and do not repeat it later. A key can hold only permissions this connection holds itself (no key wider than its maker). The decision rights (quotes:price, customers:approve, orders:approve), customers:privacy and code:manage are in no preset: ask for one only when the person named it. The person to ask about the key is whoever this connection works for, or `contact`. A key that acts as one customer (`customer_id`) holds only shop, account, company and partner permissions and needs customers:manage on this connection. Personal keys are made by their owner in the back office, under Keys. The areas are '.implode(', ', array_keys(ConfigboxApiTokenHelper::getAreas())).', each with view and manage where they exist.',
 				'parameters'  => array(
 					'name'        => array('type' => 'string', 'description' => 'What the key is for, e.g. "ERP importer". Shown in the list.'),
-					'scopes'      => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Scopes as `<area>:<level>`, e.g. ["catalog:read", "orders:write"].'),
+					'contact'     => array('type' => 'string', 'description' => 'User name of the person to ask about the key, when it is somebody else than whoever this connection works for.'),
+					'scopes'      => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Permissions as `<area>:<level>`, e.g. ["catalog:view", "orders:manage"].'),
 					'preset'      => array('type' => 'string', 'enum' => array_keys(ConfigboxApiTokenHelper::getPresets()), 'description' => 'A preset to start from; `scopes` are added to it.'),
 					'expires'     => array('type' => 'string', 'description' => 'When it stops working, e.g. "2027-06-30" or "+90 days". Default: never.'),
-					'customer_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'Make a key that acts as this customer (storefront scopes only).'),
-					'order_limit' => array('type' => 'number', 'minimum' => 0, 'description' => 'With customer_id and storefront:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person.'),
+					'customer_id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'Make a key that acts as this customer (shop, account, company and partner permissions only).'),
+					'order_limit' => array('type' => 'number', 'minimum' => 0, 'description' => 'With customer_id and shop:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person.'),
 				),
 				'required'    => array('name'),
 				'scope'       => $accessWrite,
@@ -209,7 +216,7 @@ class ConfigboxMcpAdminHelper {
 			),
 
 			'purge_orphaned_strings' => array(
-				'summary'     => 'Delete the translations whose record no longer exists (rows of configbox_strings left behind by records deleted outside the API). Housekeeping that changes nothing visible; cbx_describe_install reports how many there are first. Reports how many went per type.',
+				'summary'     => 'Delete the translations whose record no longer exists (rows of cbx_strings left behind by records deleted outside the API). Housekeeping that changes nothing visible; cbx_describe_install reports how many there are first. Reports how many went per type.',
 				'parameters'  => array(),
 				'required'    => array(),
 				'scope'       => $system,
@@ -241,9 +248,7 @@ class ConfigboxMcpAdminHelper {
 				'idempotent'  => true,
 			),
 
-			// ORDERS, not system: this moves money-state on real payments and can flip an order to
-			// paid. It is a recovery path, so the caller that owns orders is the one who should be
-			// able to run it - the same reasoning that puts set_order_status on this scope.
+			// PAYMENTS: this moves money-state on real payments and can flip an order to paid.
 			'poll_payments' => array(
 				'summary'     => 'Ask every pollable payment provider about the payments still pending here - the recovery path for a customer who never came back from the provider, or a webhook that never arrived. Outcomes are amount-verified and recorded on the payment\'s timeline like any other channel; a provider that cannot be polled is skipped, and its webhook or the admin ledger stays its path. Reports one row per payment it moved. Safe to repeat: a payment that is no longer pending is not polled again.',
 				'parameters'  => array(
@@ -251,7 +256,7 @@ class ConfigboxMcpAdminHelper {
 					'limit'   => array('type' => 'integer', 'minimum' => 1, 'description' => 'Safety cap on how many to poll in one run. Default 50.'),
 				),
 				'required'    => array(),
-				'scope'       => $orders,
+				'scope'       => $payments,
 				// Not destructive in the "loses data" sense - it only ever ASKS the provider and
 				// records what it is told - but it can settle an order, which is a real-world event.
 				'destructive' => false,
@@ -332,7 +337,7 @@ class ConfigboxMcpAdminHelper {
 		// Belt and braces: executeTool() already gated the tool by this same scope. Kept because this
 		// method is public and a future caller may not be the tool dispatcher.
 		if (!ConfigboxMcpHelper::hasGrant($operation['scope'])) {
-			throw new Exception('Operation "' . $name . '" needs the "' . $operation['scope'] . '" scope.');
+			throw new Exception('Operation "' . $name . '" needs the permission "' . $operation['scope'] . '".');
 		}
 
 		foreach ($operation['required'] as $required) {
@@ -401,19 +406,23 @@ class ConfigboxMcpAdminHelper {
 				return self::analyzeConversations($params);
 
 			case 'list_punchout_accounts':
+				self::assertMayManageAccess(ConfigboxApiTokenHelper::LEVEL_VIEW);
 				$accounts = ConfigboxPunchoutHelper::listAccounts(!empty($params['only_on']));
 				return array('count' => count($accounts), 'accounts' => $accounts);
 
 			case 'create_punchout_account':
+				self::assertMayManageAccess();
 				self::assertMayActAsCustomer('A PunchOut account');
 				return self::createPunchoutAccount($params);
 
 			case 'revoke_punchout_account':
+				self::assertMayManageAccess();
 				return self::refuseAsMessage(function () use ($params) {
 					return ConfigboxPunchoutHelper::endAccount((int) $params['account_id']);
 				});
 
 			case 'new_punchout_secret':
+				self::assertMayManageAccess();
 				self::assertMayActAsCustomer('A PunchOut secret');
 				return self::refuseAsMessage(function () use ($params) {
 					$hours = isset($params['overlap_hours']) ? max(0, min(168, (int) $params['overlap_hours'])) : 0;
@@ -424,7 +433,7 @@ class ConfigboxMcpAdminHelper {
 				});
 
 			case 'list_api_keys':
-				self::assertMayManageKeys();
+				self::assertMayManageKeys(ConfigboxApiTokenHelper::LEVEL_VIEW);
 				return self::listApiKeys(isset($params['status']) ? (string) $params['status'] : 'active');
 
 			case 'create_api_key':
@@ -469,22 +478,33 @@ class ConfigboxMcpAdminHelper {
 	 *
 	 * @throws Exception
 	 */
-	protected static function assertMayManageKeys() {
-		if (ConfigboxMcpBackOfficeHelper::forCurrentUser() && !ConfigboxBackOfficePermissions::canEditSettings()) {
-			throw new Exception('API keys are for those who may change the settings, and you may not - so I cannot work on them for you either.');
+	protected static function assertMayManageKeys($level = ConfigboxApiTokenHelper::LEVEL_MANAGE) {
+		if (ConfigboxMcpBackOfficeHelper::forCurrentUser() && !Cbx::get(AccessCheck::class)->may(ConfigboxApiTokenHelper::scope('connections', $level))) {
+			throw new Exception('Keys need the permission Connections, and you do not have it - so I cannot work on them for you either.');
+		}
+	}
+
+	/**
+	 * The PunchOut accounts, by the same rule: their screen is for those who may change the settings.
+	 *
+	 * @throws Exception
+	 */
+	protected static function assertMayManageAccess($level = ConfigboxApiTokenHelper::LEVEL_MANAGE) {
+		if (ConfigboxMcpBackOfficeHelper::forCurrentUser() && !Cbx::get(AccessCheck::class)->may(ConfigboxApiTokenHelper::scope('connections', $level))) {
+			throw new Exception('PunchOut accounts need the permission Connections, and you do not have it - so I cannot work on them for you either.');
 		}
 	}
 
 	/**
 	 * A credential that shops as a customer - a PunchOut account or its new secret, a customer-bound
-	 * key - is customer business on top of access: without this an `access:write` connection could make
+	 * key - is customer business on top of access: without this an `connections:manage` connection could make
 	 * itself a way into any customer's prices and purchase orders. The same rule createApiKey() applies.
 	 *
 	 * @param string $what For the refusal: "A PunchOut account"
 	 * @throws Exception
 	 */
 	protected static function assertMayActAsCustomer($what) {
-		$customersWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$customersWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 		if (!ConfigboxMcpHelper::hasGrant($customersWrite)) {
 			throw new Exception($what.' shops as a customer, so making one needs '.$customersWrite.' on this connection as well, and it lacks it.');
 		}
@@ -528,11 +548,11 @@ class ConfigboxMcpAdminHelper {
 	protected static function listApiKeys($status) {
 
 		$db = KenedoPlatform::getDb();
-		$hasMaker = ConfigboxUpdateHelper::tableFieldExists('#__configbox_api_tokens', 'created_via');
+		$hasMaker = ConfigboxUpdateHelper::tableFieldExists('#__cbx_api_tokens', 'created_via');
 		// The keys, as the overview lists them: not the hourly sign-ins of OAuth connections, but the
 		// key of a system access (ConfigboxModelApiTokens listWhere).
 		$db->setQuery("SELECT t.`id`, t.`name`, t.`scopes`, t.`cb_user_id`, t.`created`, t.`expires`, t.`last_used`, t.`revoked`".($hasMaker ? ", t.`created_via`" : "").", m.`id` AS `access_id`
-			FROM `#__configbox_api_tokens` AS t
+			FROM `#__cbx_api_tokens` AS t
 			LEFT JOIN `#__cbx_machine_access` AS m ON m.`api_key_token_id` = t.`id`
 			WHERE t.`client_id` = '' OR t.`client_id` IS NULL OR m.`id` IS NOT NULL
 			ORDER BY t.`id` DESC");
@@ -564,14 +584,14 @@ class ConfigboxMcpAdminHelper {
 
 	/**
 	 * An API key - ConfigboxApiTokenHelper::mint(), what the back office's API keys screen and
-	 * `configbox:token:mint` run.
+	 * `cbx:key:create` run.
 	 *
 	 * NO KEY WIDER THAN ITS MAKER. A connection that may make keys could otherwise make itself any key:
-	 * the back-office assistant (which never holds code:write) a code:write key, an `access:write`
+	 * the back-office assistant (which never holds code:manage) a code:manage key, an `connections:manage`
 	 * integration an `everything` key. So every scope asked for must be one this connection holds itself
 	 * (ConfigboxMcpHelper::hasGrant(), with write covering read). A key that acts as one customer holds
 	 * storefront/account/partner scopes, which a back-office grant never carries by the isolation rule;
-	 * acting as a customer is customer business, so it needs customers:write here.
+	 * acting as a customer is customer business, so it needs customers:manage here.
 	 *
 	 * @param array $params name, [scopes], [preset], [expires], [customer_id], [order_limit]
 	 * @return array id, name, scopes, expires, customerId, token (shown once)
@@ -591,11 +611,11 @@ class ConfigboxMcpAdminHelper {
 		}
 
 		if (!$scopes) {
-			throw new Exception('Name the scopes the key may hold (`scopes`, e.g. ["catalog:read"]) or a `preset`.');
+			throw new Exception('Name the scopes the key may hold (`scopes`, e.g. ["catalog:view"]) or a `preset`.');
 		}
 
 		$customerId = isset($params['customer_id']) ? (int) $params['customer_id'] : 0;
-		$customersWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$customersWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 		$wider = array();
 
 		foreach (array_unique($scopes) as $scope) {
@@ -611,23 +631,34 @@ class ConfigboxMcpAdminHelper {
 		}
 
 		if ($wider) {
-			throw new Exception('A key can hold only what this connection holds itself, and it lacks: '.implode(', ', $wider).'. Make the key in the back office (API keys) or on the command line instead, or ask for fewer scopes.');
+			throw new Exception('A key can hold only what this connection holds itself, and it lacks: '.implode(', ', $wider).'. Make the key in the back office (Keys) or on the command line instead, or ask for fewer permissions.');
 		}
 
 		try {
-			$minted = ConfigboxApiTokenHelper::mint(
-				(string) $params['name'],
-				$scopes,
-				isset($params['expires']) && $params['expires'] !== '' ? (string) $params['expires'] : null,
-				$customerId,
-				isset($params['order_limit']) ? $params['order_limit'] : null
-			);
+			if ($customerId <= 0) {
+				$minted = Cbx::get(StaffKeys::class)->makeForStore(
+					(string) $params['name'],
+					array_values($scopes),
+					self::getKeyContact(isset($params['contact']) ? trim((string) $params['contact']) : ''),
+					isset($params['expires']) && $params['expires'] !== '' ? (string) $params['expires'] : null,
+					ConfigboxApiTokenHelper::CREATED_VIA_AGENT,
+					ConfigboxMcpBackOfficeHelper::getActingUserId()
+				);
+			}
+			else {
+				$minted = ConfigboxApiTokenHelper::mint(
+					(string) $params['name'],
+					$scopes,
+					isset($params['expires']) && $params['expires'] !== '' ? (string) $params['expires'] : null,
+					$customerId,
+					isset($params['order_limit']) ? $params['order_limit'] : null
+				);
+				ConfigboxApiTokenHelper::recordMaker($minted['id'], ConfigboxApiTokenHelper::CREATED_VIA_AGENT);
+			}
 		}
 		catch (KenedoValidationException $e) {
 			throw new Exception($e->getMessage());
 		}
-
-		ConfigboxApiTokenHelper::recordMaker($minted['id'], ConfigboxApiTokenHelper::CREATED_VIA_AGENT);
 
 		return array(
 			'id'         => (int) $minted['id'],
@@ -637,8 +668,26 @@ class ConfigboxMcpAdminHelper {
 			'customerId' => $customerId ? $customerId : null,
 			'token'      => $minted['token'],
 			'shownOnce'  => true,
-			'next'       => 'Show the key to the person once; it cannot be read again. It is sent as "Authorization: Bearer <key>". It is listed under API keys in the back office, made by "AI agent".',
+			'next'       => 'Show the key to the person once; it cannot be read again. It is sent as "Authorization: Bearer <key>". It is listed under Keys in the back office, made by "AI agent".',
 		);
+	}
+
+	/**
+	 * @param string $username '' for whoever this connection works for
+	 * @return int The account of the person to ask about a new key
+	 * @throws Exception
+	 */
+	protected static function getKeyContact($username) {
+
+		if ($username !== '') {
+			return Cbx::get(\Rovexo\CbxCore\Access\Staff\StaffFinder::class)->getId($username);
+		}
+
+		$id = Cbx::get(ActingPerson::class)->getAccountId();
+		if ($id === 0) {
+			throw new Exception('Say who is to be asked about this key: `contact`, the user name of a member of staff.');
+		}
+		return $id;
 	}
 
 	/**
@@ -675,6 +724,8 @@ class ConfigboxMcpAdminHelper {
 		if (!$order) {
 			throw new Exception('There is no order with id '.$orderId.' in the older checkout. A Commerce order (entity "sales-order") is not one of these: its status changes with cbx_change_commerce_record, type "order".');
 		}
+
+		Cbx::get(\Rovexo\CbxCore\Sales\Orders\ClassicStatusRules::class)->assertMaySet((int) $order->status, (int) $status);
 
 		try {
 			$model->setStatus($status, $orderId);
@@ -810,6 +861,7 @@ class ConfigboxMcpAdminHelper {
 		return array(
 
 			'version'  => ConfigboxVersionHelper::getConfigBoxVersion(),
+			// The host's name, for whoever reads it
 			'platform' => KenedoPlatform::getName(),
 
 			'languages' => array(

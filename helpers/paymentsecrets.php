@@ -7,13 +7,13 @@ defined('CB_VALID_ENTRY') or die();
  * PCI DSS 3.5/3.6 in spirit: as few copies of a secret as possible, each encrypted, read where it is
  * used and nowhere else.
  *
- * - **Where the secrets live.** In the payment method record only (`#__configbox_payment_methods.params`),
+ * - **Where the secrets live.** In the payment method record only (`#__cbx_payment_methods.params`),
  *   encrypted with ConfigboxSecretStore. Which settings are secret is declared by the connector
  *   (`<connector>_get_secret_setting_keys()` in its administration.php) or, for a payment provider, by its
  *   config fields of type `secret`. That declaration is the single source of truth for the form, the
  *   writer, the order freeze, the log redaction and migration 3.8.200.
  * - **What an order keeps.** An order freezes the methods it was offered
- *   (`#__cbcheckout_order_payment_methods`) - the fees, the mode, the ids - but never their secrets
+ *   (`#__cbx_classic_order_payment_methods`) - the fees, the mode, the ids - but never their secrets
  *   (stripForOrder()). Behaviour that has to stay as it was at order time (test or live mode, the
  *   merchant id) still comes from the frozen copy.
  * - **Where a connector gets them.** At payment time - the payment page (bridge.php), the capture call,
@@ -188,8 +188,8 @@ class ConfigboxPaymentSecrets {
 	}
 
 	/**
-	 * The blob with its declared secrets encrypted (plaintext from before 3.8.200 / before the first
-	 * save through the form). Everything else stays as it is.
+	 * The blob with its declared secrets encrypted, where they are not yet. Everything else stays as
+	 * it is.
 	 *
 	 * @param string   $blob
 	 * @param string[] $secretKeys
@@ -277,7 +277,7 @@ class ConfigboxPaymentSecrets {
 
 		if (!array_key_exists($methodId, self::$liveMethods)) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id`, `connector_name`, `provider`, `params` FROM `#__configbox_payment_methods` WHERE `id` = :id",
+			$db->setPreparedQuery("SELECT `id`, `connector_name`, `provider`, `params` FROM `#__cbx_payment_methods` WHERE `id` = :id",
 				array('id' => $methodId));
 			self::$liveMethods[$methodId] = $db->loadObject() ?: null;
 		}
@@ -404,9 +404,9 @@ class ConfigboxPaymentSecrets {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
 			SELECT o.`id`, o.`created_on`, o.`payment_id`, f.`connector_name`, m.`connector_name` AS `live_connector`
-			FROM `#__cbcheckout_order_records` AS o
-			JOIN `#__cbcheckout_order_payment_methods` AS f ON f.`order_id` = o.`id` AND f.`id` = o.`payment_id`
-			LEFT JOIN `#__configbox_payment_methods` AS m ON m.`id` = o.`payment_id`
+			FROM `#__cbx_classic_order_records` AS o
+			JOIN `#__cbx_classic_order_payment_methods` AS f ON f.`order_id` = o.`id` AND f.`id` = o.`payment_id`
+			LEFT JOIN `#__cbx_payment_methods` AS m ON m.`id` = o.`payment_id`
 			WHERE o.`status` IN (".implode(',', array_map('intval', self::UNPAID_STATUSES)).")
 			AND f.`connector_name` NOT IN ('', '0')
 			AND (m.`id` IS NULL OR m.`connector_name` != f.`connector_name`)
@@ -421,14 +421,14 @@ class ConfigboxPaymentSecrets {
 	// ============================================================================================
 
 	/**
-	 * Encrypts the declared secrets stored in plain text in the payment method records.
+	 * Encrypts the declared secrets in the payment method records, where they are not yet.
 	 *
 	 * @return int methods changed
 	 */
 	public static function encryptStoredMethodSecrets() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `connector_name`, `provider`, `params` FROM `#__configbox_payment_methods` WHERE `params` IS NOT NULL AND `params` != ''");
+		$db->setQuery("SELECT `id`, `connector_name`, `provider`, `params` FROM `#__cbx_payment_methods` WHERE `params` IS NOT NULL AND `params` != ''");
 		$methods = (array) $db->loadObjectList();
 
 		$changed = 0;
@@ -444,7 +444,7 @@ class ConfigboxPaymentSecrets {
 			$blob = self::encryptBlobSecrets((string) $method->params, $secretKeys);
 
 			if ($blob !== (string) $method->params) {
-				$db->setPreparedQuery("UPDATE `#__configbox_payment_methods` SET `params` = :params WHERE `id` = :id",
+				$db->setPreparedQuery("UPDATE `#__cbx_payment_methods` SET `params` = :params WHERE `id` = :id",
 					array('params' => $blob, 'id' => (int) $method->id));
 				$db->query();
 				$changed++;
@@ -469,7 +469,7 @@ class ConfigboxPaymentSecrets {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT DISTINCT `connector_name`, CAST(`params` AS BINARY) AS `params` FROM `#__cbcheckout_order_payment_methods` WHERE `params` IS NOT NULL AND `params` != ''");
+		$db->setQuery("SELECT DISTINCT `connector_name`, CAST(`params` AS BINARY) AS `params` FROM `#__cbx_classic_order_payment_methods` WHERE `params` IS NOT NULL AND `params` != ''");
 		$blobs = (array) $db->loadObjectList();
 
 		$rows = 0;
@@ -499,7 +499,7 @@ class ConfigboxPaymentSecrets {
 					continue;
 				}
 
-				$db->setPreparedQuery("UPDATE `#__cbcheckout_order_payment_methods` SET `params` = :stripped
+				$db->setPreparedQuery("UPDATE `#__cbx_classic_order_payment_methods` SET `params` = :stripped
 					WHERE `connector_name` = :connector AND CAST(`params` AS BINARY) = CAST(:params AS BINARY)",
 					array('stripped' => $stripped, 'connector' => $connectorName, 'params' => (string) $blob->params));
 				$db->query();

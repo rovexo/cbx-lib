@@ -356,7 +356,7 @@ class Commerce2QuoteService {
 
 				$positionId = (int) $positionModel->createPosition($cartId, (int) $line->product_id, null, $selections);
 
-				$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `finished` = 1, `quantity` = :quantity WHERE `id` = :id", array('quantity' => max(1, (int) $line->quantity), 'id' => $positionId));
+				$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `finished` = 1, `quantity` = :quantity WHERE `id` = :id", array('quantity' => max(1, (int) $line->quantity), 'id' => $positionId));
 				$db->query();
 
 				$entry['cartPositionId'] = $positionId;
@@ -370,7 +370,7 @@ class Commerce2QuoteService {
 		}
 
 		if ($amend) {
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_amends_quote_id` = :quote WHERE `id` = :cart", array('quote' => (int) $quote->id, 'cart' => $cartId));
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_amends_quote_id` = :quote WHERE `id` = :cart", array('quote' => (int) $quote->id, 'cart' => $cartId));
 			$db->query();
 		}
 
@@ -387,12 +387,12 @@ class Commerce2QuoteService {
 	 */
 	public static function getQuoteAmendedByCart($cartId) {
 
-		if (!$cartId || ConfigboxUpdateHelper::tableFieldExists('#__configbox_carts', 'cbx_amends_quote_id') == false) {
+		if (!$cartId || ConfigboxUpdateHelper::tableFieldExists('#__cbx_carts', 'cbx_amends_quote_id') == false) {
 			return 0;
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `cbx_amends_quote_id` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => (int) $cartId));
+		$db->setPreparedQuery("SELECT `cbx_amends_quote_id` FROM `#__cbx_carts` WHERE `id` = :id", array('id' => (int) $cartId));
 
 		return (int) $db->loadResult();
 	}
@@ -416,7 +416,7 @@ class Commerce2QuoteService {
 
 		if (!$quote || $quote->status !== self::DECLINE_RETURN) {
 			// The cart's mark is stale (the quote moved on): the cart becomes an ordinary request.
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_amends_quote_id` = NULL WHERE `id` = :id", array('id' => (int) $spec->cartId));
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_amends_quote_id` = NULL WHERE `id` = :id", array('id' => (int) $spec->cartId));
 			$db->query();
 			return self::createFromCart($spec);
 		}
@@ -445,8 +445,8 @@ class Commerce2QuoteService {
 			Commerce2FreezeService::claimCart((int) $spec->cartId);
 
 			// What it was, before it changes.
-			$db->setPreparedQuery("INSERT INTO `#__cbx_quote_revision` (`quote_id`, `revision`, `lines_snapshot`, `total_net`, `currency`, `status`, `store_message`, `declined_at`, `declined_by_user_id`, `requested_at`, `created_at`)
-				VALUES (:quote, :revision, :lines, :total, :currency, :status, :message, :declinedAt, :declinedBy, :requestedAt, :now)", array(
+			$db->setPreparedQuery("INSERT INTO `#__cbx_quote_revision` (`quote_id`, `revision`, `lines_snapshot`, `total_net`, `currency`, `status`, `store_message`, `declined_at`, `declined_by_user_id`, `declined_in_back_office`, `requested_at`, `created_at`)
+				VALUES (:quote, :revision, :lines, :total, :currency, :status, :message, :declinedAt, :declinedBy, :declinedInBackOffice, :requestedAt, :now)", array(
 				'quote'       => (int) $quote->id,
 				'revision'    => $revision,
 				'lines'       => json_encode(self::projectLines('#__cbx_quote_line', 'quote_id', '#__cbx_quote_line_config', (int) $quote->id, true), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -456,6 +456,7 @@ class Commerce2QuoteService {
 				'message'     => $quote->store_message,
 				'declinedAt'  => $quote->declined_at,
 				'declinedBy'  => $quote->declined_by_user_id,
+				'declinedInBackOffice' => $quote->declined_in_back_office,
 				'requestedAt' => $quote->requested_at ? $quote->requested_at : $quote->created_at,
 				'now'         => $now,
 			));
@@ -485,13 +486,13 @@ class Commerce2QuoteService {
 
 			// updateObject() skips NULLs - the store's answer is cleared by hand.
 			$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `status` = 'requested', `revision` = :revision, `requested_at` = :now, `valid_until` = NULL,
-				`store_message` = NULL, `declined_at` = NULL, `declined_by_user_id` = NULL".$note." WHERE `id` = :id", $params);
+				`store_message` = NULL, `declined_at` = NULL, `declined_by_user_id` = NULL, `declined_in_back_office` = NULL".$note." WHERE `id` = :id", $params);
 			$db->query();
 			ConfigboxCommerceTouch::quote((int) $quote->id);
 
 			// The cart became this quote.
 			Commerce2FreezeService::nameCartDocument((int) $spec->cartId, 'quote', (int) $quote->id);
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_amends_quote_id` = NULL WHERE `id` = :cart", array('cart' => (int) $spec->cartId));
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_amends_quote_id` = NULL WHERE `id` = :cart", array('cart' => (int) $spec->cartId));
 			$db->query();
 
 			$db->commitTransaction();
@@ -535,7 +536,7 @@ class Commerce2QuoteService {
 				'status'       => (string) $row->status,
 				'storeMessage' => ($row->store_message !== null) ? (string) $row->store_message : null,
 				'declinedAt'   => $row->declined_at,
-				'declinedBy'   => ConfigboxQuotePricing::getUserName($row->declined_by_user_id),
+				'declinedBy'   => ConfigboxQuotePricing::getDeclinerName($row),
 				'requestedAt'  => $row->requested_at,
 			);
 		}
@@ -1336,7 +1337,23 @@ class Commerce2QuoteService {
 				'quantity'   => (int) $line->quantity,
 				'selections' => $selections,
 				'updatedAt'  => $line->updated_at,
+				// 'product', or 'delivery' for the document's delivery method (Rovexo\CbxCore\Sales\Delivery) - then
+				// with 'delivery': the method as the document froze it
+				'kind'       => (isset($line->line_kind) && $line->line_kind === 'delivery') ? 'delivery' : 'product',
 			);
+
+			if ($row['kind'] === 'delivery') {
+				$row['delivery'] = array(
+					'method'        => isset($product['methodTitle']) ? (string) $product['methodTitle'] : '',
+					'methodId'      => !empty($product['methodId']) ? (int) $product['methodId'] : null,
+					'carrier'       => isset($product['carrier']) ? (string) $product['carrier'] : '',
+					'deliveryDays'  => isset($product['deliveryDays']) ? (int) $product['deliveryDays'] : null,
+					'isPickup'      => !empty($product['isPickup']),
+					'pickupAddress' => isset($product['pickupAddress']) ? (string) $product['pickupAddress'] : '',
+					'pickupNote'    => isset($product['pickupNote']) ? (string) $product['pickupNote'] : '',
+					'note'          => isset($product['note']) ? (string) $product['note'] : '',
+				);
+			}
 
 			if ($showPrices) {
 				$row['unitPriceNet'] = self::decimal(self::effectiveUnitNet($line));
@@ -1537,7 +1554,7 @@ class Commerce2QuoteService {
 
 		// Somebody with a login often has no e-mail on the party itself: the account holds it.
 		if (($party->email === null || $party->email === '') && !empty($party->platform_user_id)) {
-			$db->setQuery("SELECT `billing_email` FROM `#__configbox_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
+			$db->setQuery("SELECT `billing_email` FROM `#__cbx_users` WHERE `platform_user_id` = ".(int) $party->platform_user_id." AND `is_temporary` = 0 ORDER BY `id` LIMIT 1");
 			$accountEmail = (string) $db->loadResult();
 			$party->email = ($accountEmail !== '') ? $accountEmail : null;
 		}
@@ -1699,17 +1716,9 @@ class Commerce2QuoteService {
 			$update->status = 'sent';
 			$update->valid_until = $validUntil;
 			$update->released_at = $now;
-			// Where the back office has users of its own (Magento's admin), a release there is the admin user's: the
-			// platform's account is nobody in that request. Not for an API token or the command line (no back-office user),
-			// nor for somebody acting for another (ConfigboxApprovals::actAs()).
-			$inBackOffice = 0;
-			if (!$releasedByUserId && ConfigboxBackOfficeAccounts::areSeparate() && !ConfigboxApprovals::isActingForSomebody() && !(int) KenedoPlatform::p()->getUserId()) {
-				$backOfficeUserId = (int) KenedoPlatform::p()->getBackOfficeUserId();
-				if ($backOfficeUserId) {
-					$releasedByUserId = $backOfficeUserId;
-					$inBackOffice = 1;
-				}
-			}
+			$backOfficeUserId = self::getAnsweringBackOfficeUserId($releasedByUserId);
+			$inBackOffice = $backOfficeUserId ? 1 : 0;
+			$releasedByUserId = $backOfficeUserId ?: $releasedByUserId;
 			$update->released_by_user_id = $releasedByUserId ? (int) $releasedByUserId : null;
 			$update->released_in_back_office = $inBackOffice;
 			$update->total_net = round($totalNet, 4);
@@ -1752,6 +1761,19 @@ class Commerce2QuoteService {
 	}
 
 	/**
+	 * Where the back office has users of its own (Magento's admin), an answer given there is the admin user's: the
+	 * platform's account is nobody in that request. Not for an API token or the command line (no back-office user),
+	 * nor for somebody acting for another (ConfigboxApprovals::actAs()).
+	 *
+	 * @param int $byUserId The host user who answers, 0 for none
+	 * @return int The back-office user whose answer it is; 0 when it is the host user's or nobody's
+	 */
+	protected static function getAnsweringBackOfficeUserId($byUserId) {
+
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Approvals\AnsweringBackOfficeUser::class)->getId((int) $byUserId);
+	}
+
+	/**
 	 * Answer a quote request without prices: declined for good (DECLINE_FINAL), or sent back for
 	 * changes (DECLINE_RETURN) - the buyer may then amend it and ask again. The message is for the
 	 * buyer: it is on their quote page and in the e-mail they get.
@@ -1791,12 +1813,15 @@ class Commerce2QuoteService {
 		}
 
 		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+		$backOfficeUserId = self::getAnsweringBackOfficeUserId($byUserId);
+		$byUserId = $backOfficeUserId ?: $byUserId;
 
-		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `status` = :status, `store_message` = :message, `declined_at` = :now, `declined_by_user_id` = :by WHERE `id` = :id AND `status` = 'requested'", array(
+		$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `status` = :status, `store_message` = :message, `declined_at` = :now, `declined_by_user_id` = :by, `declined_in_back_office` = :inBackOffice WHERE `id` = :id AND `status` = 'requested'", array(
 			'status'  => $outcome,
 			'message' => $message,
 			'now'     => $now,
 			'by'      => $byUserId ? (int) $byUserId : null,
+			'inBackOffice' => $backOfficeUserId ? 1 : 0,
 			'id'      => $quoteId,
 		));
 		$db->query();

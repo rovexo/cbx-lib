@@ -7,7 +7,7 @@ Pause a customer's webhook (the store's pause: its owner cannot switch it on aga
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `customers:write` |
+| Needs | `customers:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":false}` |
 

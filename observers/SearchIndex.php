@@ -1,11 +1,15 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Catalog\Search\AffectedProducts;
+use Rovexo\CbxCore\Catalog\Search\IndexUpdates;
+use Rovexo\CbxCore\Cbx;
+
 /**
  * Keeps the host's site search in step with the catalog.
  *
  * Translates record changes into "re-read these products" and leaves the rest to
- * ConfigboxSearchIndexHelper::requestUpdate(), which de-duplicates them and hands them to the host
+ * Catalog\Search\IndexUpdates, which de-duplicates them and hands them to the host
  * once, at the end of the request. Platform-neutral: on a host without a search adapter the request
  * finds no listener and costs nothing.
  */
@@ -58,12 +62,14 @@ class ObserverSearchIndex {
 	 */
 	protected function update($modelName, array $ids) {
 
-		if (!in_array($modelName, ConfigboxSearchIndexHelper::getIndexedModelNames(), true)) {
+		$affected = Cbx::get(AffectedProducts::class);
+
+		if (!in_array($modelName, $affected->getModelNames(), true)) {
 			return;
 		}
 
 		try {
-			ConfigboxSearchIndexHelper::requestUpdate(ConfigboxSearchIndexHelper::getAffectedProductIds($modelName, $ids));
+			Cbx::get(IndexUpdates::class)->request($affected->getIds((string) $modelName, array_map('intval', $ids)));
 		}
 		catch (Throwable $e) {
 			// Never the save's problem: the record is stored, the index is merely behind until the next

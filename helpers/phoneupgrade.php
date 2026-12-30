@@ -110,7 +110,8 @@ class ConfigboxPhoneUpgradeHelper {
 					}
 				} while (count($rows) === static::BATCH);
 
-				$report[str_replace('#__', '', $table).'.'.$column] = $counts;
+				// The report names a table as it always did: by the old name of a renamed table
+				$report[\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\TableNames::class)->toOld(str_replace('#__', '', $table)).'.'.$column] = $counts;
 			}
 		}
 
@@ -128,7 +129,7 @@ class ConfigboxPhoneUpgradeHelper {
 	/** @return array[] table => columns (phone column => SQL for its own country, the row is `t`), person (SQL), finder (person id => ISO code), key (column of TABLE that names the record) */
 	protected static function getSources() {
 
-		$countryById = "(SELECT c.`country_2_code` FROM `#__configbox_countries` AS c WHERE c.`id` = t.`%s`)";
+		$countryById = "(SELECT c.`country_2_code` FROM `#__cbx_countries` AS c WHERE c.`id` = t.`%s`)";
 		$store = "'".KenedoPlatform::getDb()->getEscaped(ConfigboxPhoneHelper::getStoreCountryCode())."'";
 		$party = array('ConfigboxPhoneHelper', 'getPartyCountryCode');
 
@@ -136,11 +137,11 @@ class ConfigboxPhoneUpgradeHelper {
 			'#__cbx_address' => array('columns' => array('phone' => "t.`country_code`"), 'person' => "t.`party_id`", 'finder' => $party, 'key' => 'address_id'),
 			'#__cbx_party' => array('columns' => array('phone' => "''"), 'person' => "t.`id`", 'finder' => $party, 'key' => 'party_id'),
 			'#__cbx_company' => array('columns' => array('company_phone' => "t.`country_code`"), 'person' => "t.`party_id`", 'finder' => $party, 'key' => 'company_id'),
-			'#__configbox_users' => array('columns' => array('billing_phone' => sprintf($countryById, 'billing_country_id'), 'shipping_phone' => sprintf($countryById, 'shipping_country_id')),
+			'#__cbx_users' => array('columns' => array('billing_phone' => sprintf($countryById, 'billing_country_id'), 'shipping_phone' => sprintf($countryById, 'shipping_country_id')),
 				'person' => "t.`id`", 'finder' => array('ConfigboxPhoneHelper', 'getUserCountryCode'), 'key' => 'user_id'),
 			'#__cbx_regional_sales_manager' => array('columns' => array('phone' => $store), 'person' => "0", 'finder' => null, 'key' => 'manager_id'),
 			// The store's own three numbers: no personal data, and all on one form
-			'#__configbox_shopdata' => array('columns' => array('shopphonesales' => sprintf($countryById, 'country_id'), 'shopphonesupport' => sprintf($countryById, 'country_id'), 'shopfax' => sprintf($countryById, 'country_id')),
+			'#__cbx_shopdata' => array('columns' => array('shopphonesales' => sprintf($countryById, 'country_id'), 'shopphonesupport' => sprintf($countryById, 'country_id'), 'shopfax' => sprintf($countryById, 'country_id')),
 				'person' => "0", 'finder' => null, 'key' => null),
 		);
 	}

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Update 3.6.1 — Commerce 2 pluggable payments (Phase 1 schema).
  *

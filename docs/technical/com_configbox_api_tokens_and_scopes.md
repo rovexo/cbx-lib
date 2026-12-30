@@ -1,16 +1,13 @@
-# com_configbox — API tokens and scopes
+# com_configbox — Keys and what they may do
 
-> **Audience:** developers integrating with CBX, and the admins who hand them tokens ·
-> **Scope:** the one credential every API caller presents, and the vocabulary that says what it
-> may do · **Since:** 3.8.17 (the `<area>:<level>` vocabulary; tokens themselves since 3.7.2)
+> **Audience:** developers integrating with CBX, and the admins who hand them keys · **Scope:** the one credential every caller
+> presents, and what it may do · **Since:** 4.2.0 (the permissions; keys themselves since 3.7.2)
 
-**TL;DR** — A caller of the REST API (`/cbx-api/v1/…`) or of MCP over HTTP (`/cbx-api/mcp`)
-presents a **bearer token**. A token carries **scopes**, each `<area>:<level>` — `catalog:write`,
-`orders:read`. Twelve areas say *what* the token may touch (seven core ones in §3, the rest after it); two levels say *how*. Write covers read
-within an area; nothing carries across areas; every token can read store configuration; and
-permission to run PHP (`code:write`) is never part of any bundle. Tokens are minted in the admin
-(**ConfigBox → Automation → API Keys**) or on the CLI (`configbox:token:mint`), shown once, and revoked
-permanently. `configbox:token:scopes` prints this whole vocabulary from the running code.
+**TL;DR** — A caller of the REST API (`/cbx-api/v1/…`) or of MCP over HTTP (`/cbx-api/mcp`) presents a **key** as a bearer token; a
+command runs with one too. A key holds **permissions**, the same words as the roles of the staff: `catalog:manage`,
+`orders:view` ([permissions](com_configbox_permissions.md)). Manage covers view within an area, and nothing carries across areas.
+Keys are made in the back office (**Automation → Keys**) or with `cbx:key:create`, shown once and revoked for good. The code calls a
+key a token and its permissions scopes.
 
 ---
 
@@ -32,175 +29,125 @@ Authorization: Bearer cbx_12_XNySf3kCGeGmN4TUkU6gzkDEzgEUWzmQwtm9fww
 
 - **Shown once.** Only the hash is kept, so nothing can display it again — not the admin screen,
   not the CLI, not a support engineer with database access. Lost it? Revoke and mint another.
-- **Expires** optionally, at the start of a UTC day. Prefer an expiry for anything run by an
+- **Expires** optionally, at the start of a UTC day; the date must be in the future. Prefer an expiry for anything run by an
   outside party: a token that ends by itself does not rely on anyone remembering to revoke it.
+- **Ends with the customer** it acts for, when it is bound to one: while the account is blocked or suspended, and once
+  it is deleted, the token is refused like an unknown one (`BoundCustomers`). It works again when the account does.
 - **Revoked** permanently. The row stays, so the record of what existed survives; the caller is
   shut out on its next request.
 - **Last used** is recorded (best-effort) so the "nobody uses this any more" conversation has data.
 
-A token is for **software**. Staff log in to the admin with their own account; a token never opens
-an admin screen.
+A key is for **software**. It never opens a screen of the back office.
 
-## 2. Where tokens are minted
+**Four kinds:**
 
-**In the admin** — **ConfigBox → Automation → API Keys → Add**. Name it after its holder, tick the scopes in
-the grid (or use a button under **Presets:**), optionally set an expiry, save. The screen shows the new
-token *once* in a warning panel; copy it there. The admin-guide article
-`docs/admin-guide/settings/manage-api-tokens.md` walks a store admin through it in plain language,
-and the same screen's help drawer shows it in place.
+| Kind | Works for | May do |
+|---|---|---|
+| Personal key | a member of staff | what its owner may do at that moment, narrowed by what is written in the key; a year at most |
+| Store key | the store | what is written in it; it names a contact person |
+| Server key | the console of this server | everything, or what is written in it. The API and MCP refuse it |
+| Customer key | a customer or a person of a sales partner | their own data (§13) |
 
-**On the CLI** — from the site root, under the site's own PHP:
+## 2. Where keys are made
+
+**In the back office** — **Automation → Keys**, with a tab per kind. The article
+[Manage keys](../admin-guide/settings/manage-api-tokens.md) walks through it.
+
+**On the command line:**
 
 ```bash
-php cli/joomla.php configbox:token:mint "catalog assistant" --preset=author
-php cli/joomla.php configbox:token:mint "fulfilment bot" --scope=orders:write --scope=customers:read
-php cli/joomla.php configbox:token:mint "pricing dev" --preset=author --scope=code:write --expires="+90 days"
-
-php cli/joomla.php configbox:token:scopes      # the vocabulary, from the code
-php cli/joomla.php configbox:token:list        # what exists, with last use
-php cli/joomla.php configbox:token:revoke 12
+php cli/joomla.php cbx:key:create "catalog assistant" --preset=author
+php cli/joomla.php cbx:key:create "fulfilment bot" -p orders:manage -p customers:view --contact=anna
+php cli/joomla.php cbx:key:permissions      # the permissions and presets, from the code
+php cli/joomla.php cbx:key:list
+php cli/joomla.php cbx:key:revoke 12
 ```
 
-The token is the last line of `mint`'s output, unstyled, so `… | tail -1` captures exactly it.
-Both routes call the same `ConfigboxApiTokenHelper::mint()`; there is no third way to make one.
+The key is the last line of the output, so `… | tail -1` takes exactly it. Both ways call
+`ConfigboxApiTokenHelper::mint()`, and neither makes a key that may do more than whoever makes it.
 
-## 3. The seven areas
+## 3. The areas
 
-A scope is `<area>:<level>`. The area is what a token touches; the level is how.
+| Area | Records |
+|---|---|
+| `catalog` | `product`, `page`, `question`, `answer`, `product-list`, `product-list-assignment`, `calculation`, `calculation-code`, `calculation-matrix`, `product-detail-pane`, `product-media`, `example` |
+| `materials` | parts, part sources, kits, materials lists (`com_configbox_materials_lists.md`) |
+| `quotes` | `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate` |
+| `orders` | `sales-order`, `order-line`, `order-line-config`, `order-tax-rate` |
+| `payments` | `payment`, `tax-exemption` |
+| `customers` | `customer`, `address`, `review`, `party`, `party-relationship`, `company`, `sales-partner-product`, `sales-partner-territory`, `product-group-rate`, `regional-sales-manager` |
+| `conversations` | `chat-conversation`, `chat-turn`, `chat-event`, `chat-outreach`, `chat-recommendation` with its evidence and notes |
+| `settings` | `settings`, `store`, `eu-vat-rate`, `shipper`, `carrier-account`, `shipping-method`, `payment-method`, `payment-provider`, `notification`, and changing the basic lists |
+| `connections` | `webhook` (read with manage: its address can be a secret), `webhook-delivery` (what was sent is empty without manage) |
+| `system` | updates, repairs, system variables, orphaned texts |
+| `code` | `connector`; writing a PHP calculation or a package that carries one |
 
-| Area | Holds | Entities | Grantable |
-|---|---|---|---|
-| `catalog` | What the shop sells: products, pages, questions, answers, lists and assignments, detail panes, media gallery items, examples, rules, formula and matrix calculations. | `product`, `page`, `question`, `answer`, `product-list`, `product-list-assignment`, `calculation`, `calculation-code`, `calculation-matrix`, `product-detail-pane`, `product-media`, `example`, plus any customization model that does not say otherwise | read, write |
-| `store` | How the shop charges and delivers: settings, store identity, currencies, tax classes, shippers and shipping methods, payment methods and providers, connectors, notifications, salutations, geography, customer groups. | `settings`, `store`, `currency`, `tax-class`, `shipper`, `shipping-method`, `payment-method`, `payment-provider`, `connector`, `notification`, `salutation`, `country`, `state`, `county`, `city`, `zone`, `webhook`, `webhook-delivery`, `customer-group` | write only — **every token reads it** (§4, rule 3) |
-| `customers` | People and the companies they belong to: customer records, addresses, reviews, parties and their relationships, companies (sales partners and companies that buy for themselves), a sales partner's products and territories, a product's rates per customer group, regional sales managers. | `customer`, `address`, `review`, `party`, `party-relationship`, `company`, `sales-partner-product`, `product-group-rate`, `sales-partner-territory`, `regional-sales-manager` | read, write |
-| `orders` | Money that moved: sales orders, quotes, their lines and tax rates, payments. Frozen checkout snapshots — readable, and changed only through operations. | `sales-order`, `order-line`, `order-line-config`, `order-tax-rate`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `payment`, `deal-stage` | read, write |
-| `conversations` | What visitors said to the advisor: conversations, turns, events, recommendations, outreaches. | `chat-conversation`, `chat-turn`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note` | read, write |
-| `code` | PHP the pricing engine evaluates: *code* calculations, and transfer packages that carry them. | — (a permission, not a record set) | write only — reading a code calculation is `catalog:read` |
-| `system` | The install itself: migrations, charset, system variables, orphaned strings. | — (operations, not records) | read, write |
+**The basic lists** — `currency`, `tax-class`, `salutation`, `country`, `state`, `county`, `city`, `zone`, `customer-group`, `deal-stage` —
+are read by every key of the store: the words prices and addresses are written in.
 
-Twelve scopes are grantable: `catalog:read`, `catalog:write`, `store:write`, `customers:read`,
-`customers:write`, `orders:read`, `orders:write`, `conversations:read`, `conversations:write`,
-`code:write`, `system:read`, `system:write`.
+**Separate permissions**, in no area and in no preset: `customers:approve`, `orders:approve`, `quotes:price`,
+`customers:privacy`.
 
-More areas were added after these seven (`ConfigboxApiTokenHelper::getAreas()` lists all twelve):
+**A customer's key** holds other areas: `shop` (`view`, `manage`, `order`), `account` (`view`, `manage`), `company` (`view`) and
+`partner` (`view`, `manage`). They act as one person and need a key bound to that person. A key holds these **or** permissions of the
+store, never both. `shop:order` commits the customer to a purchase.
 
-- **`materials`** (`materials:read`, `materials:write`) - parts, part sources, kits, the materials
-  lists of products and the frozen materials of orders. See `com_configbox_materials_lists.md`.
-- **`access`** (`access:read`, `access:write`) - API keys and PunchOut accounts: who and what may
-  connect to the store. Like `code:write`, never part of a preset - a key that may mint keys is
-  spelled out by hand.
-- **`storefront`** (`storefront:read`, `storefront:write`, `storefront:order`) - a token that shops
-  *as one customer*: it drives the configurator, the cart and quotes with that customer's prices.
-  `order` is a third level that exists only here: it commits the customer to a purchase (accepting
-  a quote, placing an order) and covers write and read. A token holds storefront scopes **or**
-  back-office ones, never both. See `com_configbox_storefront_mcp.md`.
-- **`account`** (`account:read`, `account:write`) and **`partner`** (`partner:read`, `partner:write`) - since
-  3.8.160, the person's own account behind `/cbx-api/v1/my`: their quotes, orders and company
-  (`account`), and a sales partner person's customers (`partner`). `account:write` (3.8.260) adds
-  the person's own webhooks (`/my/webhooks`, `com_configbox_customer_webhooks.md`). Like `storefront` they act as
-  one person (`getPartyAreas()`) and need a bound token. See §13.
+The employees of a company are not an API record: they are managed in the company's form.
 
-The employees of a company are deliberately not an API entity: they are managed in the company's
-form in the back office.
+**Commerce resources** (`/cbx-api/v1/commerce/...`, [com_configbox_commerce_api.md](com_configbox_commerce_api.md)) use the same
+areas. Reading needs `view`; a PATCH, a create, a delete and every action need `manage`, or the separate permission where the
+action decides a request or sets a price. The records of quotes, orders and payments are list and read only: they change
+through their resource, never by their rows.
 
-**Commerce resources** (`/cbx-api/v1/commerce/...`, [com_configbox_commerce_api.md](com_configbox_commerce_api.md))
-use the same areas: `quote`, `order`, `payment` and `checkout-order` are `orders`; `company`,
-`member`, `party`, `address`, `account-request`, `agent-request`, `agent-connection`,
-`invitation`, `territory`, the rates, `regional-manager` and `punchout-account` are `customers`;
-the Commerce settings are `store` (so every token reads them). Reading needs `<area>:read`; a PATCH,
-a create, a delete and every action (release prices, decide a request, suspend a company) need
-`<area>:write`. Since 3.8.78 the `orders` entities (`quote`, `sales-order`, their lines and tax
-rates, `payment`) are list/read only - `orders:write` changes a quote or an order through its
-resource, never its rows.
+## 4. The rules
 
-**Why areas and not verbs.** The first vocabulary was `read` / `write` / `admin`. It split by what a
-token *does*, and the boundaries that matter run by what it *touches*: a catalog browser must not
-dump customer addresses, an order-fulfilment token must not run migrations, and authoring a product
-must not include writing PHP the engine evaluates. Every one of those is a subject boundary a verb
-vocabulary cannot express. The pattern is Shopify's (`read_products` / `write_products`) and Stripe's
-restricted keys (a matrix of resources × none/read/write) — the closest prior art for a shop.
+They live in `ScopeGrants` (`ConfigboxApiTokenHelper::grantIncludes()`), which REST, MCP and the console all ask.
 
-## 4. The four rules
-
-These are the entire model. They live in one function, `ConfigboxApiTokenHelper::grantIncludes()`,
-which the REST controller and the MCP server both consult — so HTTP tokens and stdio runs cannot
-disagree about what a grant means.
-
-```mermaid
-flowchart LR
-  REST["REST\nGET /cbx-api/v1/customer/7"] -- "customers:read ?" --> G
-  MCPH["MCP over HTTP\ncbx_get_entity customer"] -- "customers:read ?" --> G
-  STDIO["MCP over stdio\n--preset=fulfilment"] -- "customers:read ?" --> G
-  G["grantIncludes(granted, scope)\n1 write ⊇ read within the area\n2 nothing across areas\n3 store:read is the floor"]
-  G -- "yes" --> OK["the model runs"]
-  G -- "no" --> NO["403 INSUFFICIENT_SCOPE\nor a tool error naming the scope"]
-```
-
-1. **Within an area, write implies read.** `catalog:write` can describe, list and get the catalog. A
-   token is stored as the highest level per area: minting `catalog:read,catalog:write` stores
-   `catalog:write`.
-2. **Across areas, nothing implies anything.** Seven independent switches. `read,admin`-style
-   ladders are gone: `orders:write` says nothing about the catalog, and `customers:write` nothing
-   about orders.
-3. **`store:read` is the floor.** Every token has it, ungranted and unrevokable — it is not a scope
-   `mint` accepts. Currencies, tax classes, shipping methods and countries are the vocabulary every
-   other area is expressed in; a token that could not read them could not make sense of a price, a
-   product or an address. The floor is safe **only because credential-bearing fields are
-   `apiSensitive`** and never returned by any read — a payment method's provider parameters, a
-   payment provider's settings, the licence key, the AI and MaxMind keys. A model that adds a
-   secret to a store-area entity must mark it, or the floor hands it to every token.
-4. **`code:write` is never enough on its own.** Writing a *code* calculation needs `catalog:write`
-   **and** `code:write`; importing a transfer package that carries code calculations needs both too.
-   `cbx_check_product_package` reports `carriesCode` and the scopes still needed before anything is
-   written. No preset includes `code:write` — it is always spelled out by hand.
+1. **Manage includes view** in the same area. A key is stored with the highest level per area.
+2. **Nothing across areas.** `orders:manage` says nothing about customers.
+3. **Fields with credentials are never returned**, whatever a key holds: they are `apiSensitive`. A model that adds a secret must
+   mark it.
+4. **`code:manage` is not enough on its own.** Writing a PHP calculation or importing a package that carries one also needs
+   `catalog:manage`. `cbx_check_product_package` says so before anything is written.
+5. **A personal key is asked again at every request:** its owner's rights now, and what is written in the key.
 
 ## 5. Presets
 
-A preset is a name `mint` expands to a scope list **and then forgets**. The token row stores the
-explicit scopes, so a preset can be renamed or retired without touching a token, and there is never
-a second vocabulary to keep in sync.
+A preset is expanded when the key is made and then forgotten. A preset that changes later changes no key.
 
-| Preset | Scopes | For |
+| Preset | Permissions | For |
 |---|---|---|
-| `author` | `catalog:write` | Building and maintaining the catalog. |
-| `fulfilment` | `orders:write`, `customers:read` | Working orders, and seeing who they belong to. |
-| `insights` | `catalog:read`, `conversations:read` | Learning from the advisor: what visitors ask, against what the catalog offers. |
-| `improve` | `catalog:write`, `store:write`, `conversations:write` | Working through the recommendations in one go. |
-| `production` | `materials:write`, `orders:read` | Feeding the parts catalogue from the ERP and reading the materials of orders. |
-| `operator` | `store:write`, `system:write` | Keeping the install healthy: migrations, charset, shipping and tax configuration. |
-| `everything` | every area but code, at write | A supervised session. Still cannot write PHP. |
+| `author` | `catalog:manage` | Building and maintaining the catalogue |
+| `fulfilment` | `orders:manage`, `customers:view` | Working orders |
+| `erp` | `quotes:view`, `orders:manage`, `payments:manage`, `customers:manage` | Exchange with the ERP |
+| `website` | `catalog:view` | Products and prices for a website |
+| `reading` | `view` on every area except connections, system and code | Reports |
+| `production` | `materials:manage`, `orders:view` | The parts catalogue from the ERP, the materials of orders |
+| `insights` | `catalog:view`, `conversations:view` | What visitors ask, against what the catalogue offers |
+| `improve` | `catalog:manage`, `conversations:manage`, `settings:manage` | Working through the recommendations |
+| `translate` | `catalog:manage`, `settings:manage` | Translating the store |
+| `operator` | `settings:manage`, `system:manage` | Updates, repairs, configuration |
+| `everything` | `manage` on every area except connections and code | A supervised session |
 
-`--preset` combines with `--scope`: `--preset=author --scope=code:write` is the whole ceremony for a
-token that may author PHP calculations, and it is exactly enough.
+`--preset` combines with `--permission`: `--preset=author -p code:manage` may write PHP calculations.
 
-## 6. What each token actually gets
+## 6. The same key on both surfaces
 
-The same token means the same thing on both surfaces. Over REST, an entity endpoint needs the
-entity's area at the request's level (`GET` → `<area>:read`, `POST`/`PATCH`/`DELETE` →
-`<area>:write`); over MCP, the generic entity tools are opened by *any* scope at their level and then
-gated per entity, and every entity enum a token is handed lists only what that token may touch.
+Over REST a request needs the area of the record: `GET` asks for `view`, `POST`, `PATCH` and `DELETE` for `manage`. Over MCP each tool
+names what it needs, and the tools for records are checked per record: a key sees only the tools and records it may use. The tools
+with their permissions: `reference/mcp/README.md`.
 
-| Token | Over REST | Over MCP |
-|---|---|---|
-| `catalog:write` (`author`) | Full CRUD on the catalog entities; `GET` on store entities; 403 on customers, orders, conversations | The catalog and back-office tools; the write enums list the writable catalog entities (`mcp-http-transport.spec.ts` pins them); refused reading a customer (`customers:read`) and writing a code body (`code:write`) |
-| `orders:write` + `customers:read` (`fulfilment`) | `GET` on orders, customers, store; 403 on products | 19 tools — describe/list/get, `cbx_set_order_status`, `cbx_poll_payments`, `cbx_list_payments` / `cbx_change_payment` (the Payments screen's manual actions), `cbx_clear_cache`, the back-office map, docs and Commerce tools, customer fields and customers' webhooks (pinned in `mcp-http-transport.spec.ts`); the generic writers are withheld because no order entity is writable |
-| `catalog:read` + `conversations:read` (`insights`) | `GET` on catalog, conversations, store | The read tools with both areas in their enum; no writers |
-| `store:write` + `system:write` (`operator`) | CRUD on store entities; 403 on the catalog | `cbx_apply_migrations`, `cbx_convert_charset`, …; refused `cbx_get_entity product` |
-| `everything` + `code:write` | Everything | Every back-office tool except the `access` ones (keys and PunchOut accounts need `access:*`) — the list is `reference/mcp/README.md` |
-| only the floor (e.g. `conversations:read`) | `GET /tax-class` 200; `GET /payment-method/1` 200 **without** `params` | Store entities readable; no credentials in any of them |
-
-**The discovery index is filtered too:** `GET /cbx-api/v1/` lists only the entities the presenting
-token may read. Any valid token may call the index; `openapi.json`, the schemas and the Swagger UI
-page `/docs` are public (no token) — they describe structure, not data.
+`GET /cbx-api/v1/` lists only the records the key may read. `openapi.json`, the schemas and `/docs` are public: they describe
+structure, not data.
 
 ## 7. Refusals
 
 | Situation | REST | MCP |
 |---|---|---|
 | No token / bad token | `401` with `WWW-Authenticate: Bearer`, one message for missing, malformed, revoked and expired | `401` at the HTTP layer, before any JSON-RPC conversation |
-| Token lacks the scope | `403 INSUFFICIENT_SCOPE` naming the exact scope: `This token does not carry the "orders:read" scope.` | A tool error the model can act on: `Reading "customer" needs the "customers:read" scope, and this connection carries only: catalog:write.` |
+| Token lacks the scope | `403 INSUFFICIENT_SCOPE`, naming the permission the key does not hold | A tool error the model can act on: `Reading "customer" needs the "customers:view" scope, and this connection carries only: catalog:manage.` |
 | A tool the token is not offered, called by name | — | Refused just the same — listing is a hint, the gate is next to the work |
-| Code body without `code:write` | — | `Writing a code calculation is running PHP on this server, and needs the "code:write" scope on top of catalog:write. …` |
+| Code body without `code:manage` | — | `Writing a code calculation is running PHP on this server, and needs the "code:manage" scope on top of catalog:manage. …` |
 
 403 rather than 401 when the token is valid but too narrow, because retrying with the same
 credentials can never help — that distinction is what a client's retry logic reads.
@@ -213,45 +160,32 @@ id and name over HTTP, `stdio` on the CLI), and the granted scopes — **never t
 can carry a customer's address. `Last used` on the token row is the coarse version of the same
 record.
 
-## 9. The legacy names, and migration 3.8.17
+## 9. The update to 4.2
 
-`read`, `write` and `admin` are accepted by `mint` for **one release**, expanded with a printed
-notice, and never stored:
-
-| Legacy | Expands to | Why this mapping |
-|---|---|---|
-| `read` | `catalog:read`, `customers:read`, `orders:read`, `conversations:read`, `system:read` | It was "everything readable". Narrow it afterwards. |
-| `write` | `catalog:write`, `code:write` | A `write` token could author PHP calculations; keeping that is what makes the migration lossless. **Revoke `code:write` from tokens that do not need it — most.** |
-| `admin` | `store:write`, `customers:write`, `orders:write`, `system:write` | The grab-bag, unpacked into its four jobs. |
-
-Migration `3.8.17` widens the `scopes` column to `VARCHAR(512)` and rewrites every stored token
-through the same normalisation, idempotently. It logs a **warning** naming each token that came out
-holding `code:write`, because that is the one line an admin should act on. A `write` token that had
-no `read` widens slightly — `catalog:write` now reads the catalog, by rule 1.
+The update ends every key of the store and of customers made before it; the list says so. Access of systems (OAuth clients) keeps working, with
+its permissions under the new names. The names `read`, `write`, `admin` and the areas `store`, `access` and `storefront` are not accepted
+any more.
 
 ## 10. For customization authors
 
-A model that opts into the API with `getEntityName()` belongs to an area. The central map
-(`ConfigboxApiTokenHelper::getEntityAreas()`) covers every stock entity and falls back to `catalog`
-for one it does not know — right for the customization models that exist today (product content
-such as summary-panel images), and wrong for a custom model holding customer data, which would then
-be readable by any catalog token. Override `getApiArea()` on the model and return one of
-`ConfigboxApiTokenHelper::AREA_*`. See `customization/com_configbox_overriding_controllers_and_models.md`.
+A model that opts into the API with `getEntityName()` names its area with `getApiArea()`. **A record that names none is closed**: no
+key opens it, and the answer (`403`) says why. An area of the store's own works here too. See
+`../customization/com_configbox_permissions.md` and
+`../customization/com_configbox_overriding_controllers_and_models.md`.
 
 ## 11. Where the pieces live
 
 | What | Where |
 |---|---|
-| The vocabulary — areas, scopes, floor, presets, entity map, `grantIncludes()` | `helpers/apitokens.php` (`ConfigboxApiTokenHelper`) |
-| Mint / verify / revoke, the token format | same file |
-| REST enforcement per entity | `controllers/apiv1.php` (`authenticateForEntity()`) |
+| The vocabulary — areas, scopes, floor, presets, entity map, `grantIncludes()` | `src/Api/Tokens/` (`TokenScopes`, `ScopeGrants`, `ScopePresets`, `EntityAreas`); `helpers/apitokens.php` (`ConfigboxApiTokenHelper`) forwards |
+| Make / check / revoke a key | `src/Api/Tokens/` (`NewTokens`, `TokenRevocation`, `TokenSecrets`) |
+| Personal, store and server keys, the console's gate | `src/Api/Keys/` |
+| REST enforcement per entity | `src/Api/Controllers/ApiV1Controller.php` (`authenticateForEntity()`) |
 | MCP enforcement per tool and per entity, tool annotations | `helpers/mcp.php` (`getToolScopes()`, `getToolAnnotations()`, `getModelForEntity()`) |
-| The admin screen | `models/apitokens.php`, property type `apitokenscopes` (the grid) |
-| The CLI | `configbox:token:mint`, `token:list`, `token:revoke`, `token:scopes` — `com_configbox_cli_commands.md` |
-| The migration | `helpers/updates/3.8.17.php` |
+| The screens | `src/Api/Views/Admin/ApiTokensView.php` and its siblings, one per tab |
+| The CLI | `cbx:key:create`, `key:list`, `key:revoke`, `key:permissions`, `key:server` — `com_configbox_cli_commands.md` §1.10 |
 | Customer and partner keys, `/v1/my` | `helpers/customerapikeys.php` (`ConfigboxCustomerApiKeys`), `helpers/apimy.php` (`ConfigboxApiMyHelper`) - §13 |
-| The pinning tests | `tests/e2e-shared/specs/api/mcp-http-transport.spec.ts` (shared by all platforms); cbx-joomla's `entity-api.spec.ts`, `cli/cli-commands.spec.ts` |
-| Customer keys (§13) | `tests/specs/api/customer-api-keys.spec.ts` (API-KEY-01..06), `tests/specs/frontend/customer-api-keys-area.spec.ts` (FE-APIKEY-01..02) |
+| Tests | `tests/php/unit/Api/` |
 
 ## 12. Beyond the scope: order ceilings, machine clients, rate limits
 
@@ -260,23 +194,27 @@ connection and a machine client can each carry `order_limit_net` - what they may
 themselves, net per order. It is set at mint time (`--order-limit`), on the consent screen (the
 customer types it next to *Allow*; it rides through code, access and refresh token), or on the
 machine client. Above it nothing is refused: the order is parked as a quote and a person decides.
-The rules live in `helpers/commerce2mandate.php`; `com_configbox_storefront_mcp.md` §9a has the
+`ConfigboxApiTokenHelper::mint()` takes 0 (and nothing) as "no ceiling"; an amount above 0 that rounds to
+0.00 (0.004, say) is refused - stored, it would be a ceiling of nothing. A token of the OAuth flow
+(`mintForOauth()`) is checked like every other customer's token: only scopes that act as one person
+(`shop:*`, `account:*`, `partner:*`), and the customer has to exist.
+The rules live in the services under `src/Customer/Mandates/`, `src/Customer/BuyingCompanies/` and `src/Sales/Approvals/Company/` (old names: `ConfigboxCommerce2Mandate` in `helpers/commerce2mandate.php`); `com_configbox_storefront_mcp.md` §9a has the
 whole picture, including company roles and limits.
 
 **Machine clients** (`configbox:client:create`) are OAuth clients with a secret, bound to one
 customer, using the `client_credentials` grant at `/cbx-api/oauth/token` (secret by POST or HTTP
-Basic). Their ids start `cbxm_`. Storefront scopes only. The customer sees one on their account
+Basic). Their ids start `cbxm_`. Permissions of `shop` only. The customer sees one on their account
 page like any other connection, and **Turn off** there switches the client off: its tokens stop and
 its secret gets no new one (`invalid_client`), exactly as `configbox:client:create --revoke=<client id>` does.
 
 **Revoking ends a connection, not a token.** A token the OAuth flow issued belongs to a connection -
 one client acting for one customer (`ConfigboxApiTokenHelper::getConnectionKey()`). Revoking such a
-token, by the customer (*Turn off*) or by an operator (`configbox:token:revoke`, the API Keys screen),
+token, by the customer (*Turn off*) or by an operator (`cbx:key:revoke`, the Keys screen),
 revokes every access token and refresh token of that connection and any authorization code not yet
 exchanged; for a machine client it switches the client off. A hand-minted token has no client and is
 revoked by itself, as before.
 
-**Rate limits** (`helpers/ratelimit.php`, table `#__configbox_rate_limits`) count requests per fixed
+**Rate limits** (`helpers/ratelimit.php`, table `#__cbx_rate_limits` (old name `#__configbox_rate_limits`)) count requests per fixed
 window and answer `429` with `Retry-After`. Each is a system variable `rate_limit_<name>` holding
 `<hits>/<seconds>`; `0` switches one off, anything unreadable means the default.
 
@@ -291,7 +229,7 @@ window and answer `429` with `Retry-After`. Each is a system variable `rate_limi
 | `customer_key` | key - every request with a customer or partner key (§13) | 120 / 60 s |
 
 The same table also counts what is not the API: `invitation` (an invitation's landing page, 30 / 600 s),
-`signin` (300 / 600 s) and `signin_second_step` (10 / 900 s, per account), and the dealer locator's
+`signin` (300 / 600 s), `staff_signin` (20 / 900 s, per user name) and `signin_second_step` (10 / 900 s, per account), and the dealer locator's
 `locator_search` (60 / 300 s) and `locator_contact` (5 / 3600 s), and `review` (product reviews written on the
 storefront, 5 / 3600 s). `ConfigboxRateLimitHelper::DEFAULTS` is the list.
 
@@ -311,24 +249,24 @@ with `kind = 'customer'`, bound to one person (`cb_user_id`), made by `Configbox
 
 | Who | Uses the key for | Preset | Scopes |
 |---|---|---|---|
-| Customer's ERP | Keeps prices and its own quote / order status up to date | `read` - See products and prices | `storefront:read`, `account:read` |
-| Company admin's sync script | Reads the company and its people | `read` | `storefront:read`, `account:read` (people and limits stay a form - see "Not covered") |
-| Buyer's purchasing tool | Configures products, requests quotes, registers its webhooks | `quotes` - Configure products and request quotes | `storefront:write`, `account:write` |
-| Buyer's agent with authority | Orders within the order limits | `orders` - Order - within the limits | `storefront:order`, `account:write` |
-| Sales partner's report / CRM | Catalog with partner prices, its customers and their quotes / orders | `partner_read` | `storefront:read`, `account:read`, `partner:read` |
-| Sales partner's CRM or shop | The above, pushes its end customers, registers its webhooks | `partner_sync` | `storefront:read`, `account:write`, `partner:write` |
+| Customer's ERP | Keeps prices and its own quote / order status up to date | `read` - See products and prices | `shop:view`, `account:view` |
+| Company admin's sync script | Reads the company and its people | `read` | `shop:view`, `account:view` (people and limits stay a form - see "Not covered") |
+| Buyer's purchasing tool | Configures products, requests quotes, registers its webhooks | `quotes` - Configure products and request quotes | `shop:manage`, `account:manage` |
+| Buyer's agent with authority | Orders within the order limits | `orders` - Order - within the limits | `shop:order`, `account:manage` |
+| Sales partner's report / CRM | Catalog with partner prices, its customers and their quotes / orders | `partner_read` | `shop:view`, `account:view`, `partner:view` |
+| Sales partner's CRM or shop | The above, pushes its end customers, registers its webhooks | `partner_sync` | `shop:view`, `account:manage`, `partner:manage` |
 | Anything else | The scopes one by one | `custom` | any of the party-side scopes |
 | Agency building a partner's website configurator | The headless runtime | none | the runtime API is session-based and public; no key |
 
 The first four presets carry the names of the agent levels (`helpers/agentpermission.php`: See
 products and prices < Configure products and fill the cart < Configure products and request quotes
-< Order - within the limits); `configure` (`storefront:write`, `account:read`) is the second.
+< Order - within the limits); `configure` (`shop:manage`, `account:view`) is the second.
 `configure` and `quotes` hold the same scopes today; the preset is stored in `level` so the MCP
 tool narrowing by agent level can tell them apart.
 
 ### Preset to scope matrix
 
-| Preset | `storefront:read` | `storefront:write` | `storefront:order` | `account:read` | `account:write` | `partner:read` | `partner:write` |
+| Preset | `shop:view` | `shop:manage` | `shop:order` | `account:view` | `account:manage` | `partner:view` | `partner:manage` |
 |---|---|---|---|---|---|---|---|
 | `read` | x | | | x | | | |
 | `configure` | (x) | x | | x | | | |
@@ -337,8 +275,8 @@ tool narrowing by agent level can tell them apart.
 | `partner_read` | x | | | x | | x | |
 | `partner_sync` | x | | | (x) | x | (x) | x |
 
-`account:write` came into `quotes`, `orders` and `partner_sync` with 3.8.260 (keys made before keep
-`account:read`; a new key carries it): the presets that change something may register webhooks.
+`account:manage` came into `quotes`, `orders` and `partner_sync` with 3.8.260 (keys made before keep
+`account:view`; a new key carries it): the presets that change something may register webhooks.
 
 (x) = covered by a higher level of the same area. The partner presets are offered only to a
 person of an approved sales partner; "Order" only when Commerce takes orders.
@@ -351,14 +289,15 @@ person of an approved sales partner; "Order" only when Commerce takes orders.
    endpoint. Default deny: a new route is closed to customer keys until it opts in.
 2. **Address list** - `403 ADDRESS_NOT_ALLOWED` when `allowed_ips` is set and `REMOTE_ADDR` is not
    in it (IPv4 / IPv6 addresses and CIDR ranges, at most 20).
-3. **The holder** - the account still exists and is not a temporary one (`403 KEY_HOLDER_GONE`);
+3. **The holder** - is not a temporary customer (`403 KEY_HOLDER_GONE`; an account that is gone or blocked is
+   refused with `401` in step 1, see "Ends with the customer" above);
    `ConfigboxAgentAccess::mayUseAgents()` still allows it - store switch, account block, company
    denial (`403 API_ACCESS_NOT_ENABLED`); a key a company admin made for a colleague stops when the
    maker is no longer that company's admin (`403 KEY_ISSUER_NOT_ADMIN`).
 4. **Rate limit** `customer_key`, per key, 120 / 60 s, with `RateLimit-Limit` / `RateLimit-Remaining`.
 5. **Scopes** - each `/my` route needs its scope (`INSUFFICIENT_SCOPE` otherwise).
 6. **Rows** - `/my/quotes` and `/my/orders` read through `ConfigboxApiRepresentation` with the
-   party viewer: the person's own and their colleagues' documents, and for `partner:read` the
+   party viewer: the person's own and their colleagues' documents, and for `partner:view` the
    partner's customers' (`Commerce2QuoteService::visibilityCondition`). Anything else is `404` -
    never `403`, so a key does not learn that a number exists. `/my/customers/{id}` is `404` unless
    `ConfigboxCommerce2Party::agentOwnsCustomer()`.
@@ -371,13 +310,13 @@ The MCP endpoint needs no extra rule: a customer key holds only party-side scope
 | Route | Scope | |
 |---|---|---|
 | `GET /v1/my` | any | The person, company (with role), sales partner, the key (preset, scopes, expiry) and links |
-| `GET /v1/my/quotes`, `/my/quotes/{id}` | `account:read` | Own and colleagues' quotes; with `partner:read` also the partner's customers' |
-| `GET /v1/my/orders`, `/my/orders/{id}` | `account:read` | The same for orders |
-| `GET /v1/my/company` | `account:read` | The person's company record |
-| `GET /v1/my/customers`, `/my/customers/{id}` | `partner:read` | A sales partner's customers |
-| `POST /v1/my/customers`, `PATCH /v1/my/customers/{id}` | `partner:write` | Add / change a customer of the partner |
-| `GET /v1/my/webhooks`, `/my/webhooks/{id}` | `account:read` | The person's own webhooks (one: with its last 20 deliveries) |
-| `POST /v1/my/webhooks`, `PATCH`/`DELETE /my/webhooks/{id}`, `POST /my/webhooks/{id}/test` | `account:write` | Register (the secret once), change / pause, delete, test - see `com_configbox_customer_webhooks.md` |
+| `GET /v1/my/quotes`, `/my/quotes/{id}` | `account:view` | Own and colleagues' quotes; with `partner:view` also the partner's customers' |
+| `GET /v1/my/orders`, `/my/orders/{id}` | `account:view` | The same for orders |
+| `GET /v1/my/company` | `account:view` | The person's company record |
+| `GET /v1/my/customers`, `/my/customers/{id}` | `partner:view` | A sales partner's customers |
+| `POST /v1/my/customers`, `PATCH /v1/my/customers/{id}` | `partner:manage` | Add / change a customer of the partner |
+| `GET /v1/my/webhooks`, `/my/webhooks/{id}` | `account:view` | The person's own webhooks (one: with its last 20 deliveries) |
+| `POST /v1/my/webhooks`, `PATCH`/`DELETE /my/webhooks/{id}`, `POST /my/webhooks/{id}/test` | `account:manage` | Register (the secret once), change / pause, delete, test - see `com_configbox_customer_webhooks.md` |
 
 Lists take `limit` (1-200, default 50) and `offset`.
 
@@ -390,7 +329,7 @@ connection. An edit never changes `kind` or `cb_user_id` (the model keeps the st
 refuses a mixed grant: a bound key holds only party-side scopes, an unbound key none.
 
 The columns that are not columns of the table are **facets** (`KenedoPropertyApitokenfacet`,
-`external/kenedo/properties/apitokenfacet.php`): an SQL expression selected with the record and
+`src/Framework/Properties/Types/ApitokenfacetProperty.php`): an SQL expression selected with the record and
 filtered in the same query (a `loadValue` callback gets no WHERE), over four joins the model
 declares once (`ConfigboxModelApiTokens::getFacetJoins()`):
 
@@ -411,8 +350,7 @@ own party the owner is.
 written by `ConfigboxApiTokenHelper::recordMaker()` right after each path that makes a KEY (back
 office, CLI, customer area, a system access's API key) - not for the hourly OAuth access tokens,
 which are not in the overview. The migration fills `customer` and `system` for older keys, which is
-knowable. Back-office and
-CLI keys made before it stay `''` and show a dash with "Not recorded for keys made before 14 Dec
+knowable. Keys made before it stay `''` and show a dash with "Not recorded for keys made before 14 Dec
 2026". `revoke()` takes `$by` (`store`, `owner`, `company_admin`), `$byUserId` (platform
 id for the store, cb user id otherwise) and the store's `$reason`, and writes `revoked_at`,
 `revoked_by`, `revoked_by_user_id`, `revoke_reason` once (a second revoke keeps the first's facts).
@@ -422,8 +360,7 @@ area shows "Revoked by the store" and the reason.
 The back-office ids are `ConfigboxBackOfficeAccounts::getCurrentUserId()` and are named with
 `ConfigboxBackOfficeAccounts::getFullName()`: `created_via` `backoffice` and `revoked_by` `store` already
 say that the id is a back-office user's, so no other column is needed. On **Magento** that is an admin
-user, apart from the customers (until 4.1 the storefront's customer - nobody in the admin - was recorded,
-and the list named nobody; those keys keep no name).
+user, apart from the customers (keys made or revoked before 4.1 name nobody there).
 
 **Revoke from the list.** Row button and the toolbar task `revokeKeys`, both through
 `configbox/adminApiTokens`: `revokePreview` (the active keys among the ids, by name and owner, and
@@ -436,7 +373,7 @@ a revoked customer key - none existed to reuse.
 
 ### Not covered yet
 
-- Company admin **write** (people, order limits) over the API - would come under `account:write`, which so far opens only the person's own webhooks.
+- Company admin **write** (people, order limits) over the API - would come under `account:manage`, which so far opens only the person's own webhooks.
 - A partner creating **quotes for a customer** over REST - possible today through the storefront
   MCP tools with a `quotes` key acting for the partner person, not through `/my`.
 - `/my/addresses`, commission figures.

@@ -9,26 +9,26 @@ where it may send**.
 | | |
 |---|---|
 | Helper | `helpers/customerwebhooks.php` - `ConfigboxCustomerWebhooks` (+ `ConfigboxCustomerWebhookMail`) |
-| Delivery | `helpers/webhooks.php` - `ConfigboxWebhookHelper::dispatch()` / `send()` / `noteOnSubscription()` branch on `isOwned()` |
-| Storefront | `views/agentaccess/tmpl/webhooks.php`, tasks `createWebhook`, `testWebhook`, `pauseWebhook`, `resumeWebhook`, `deleteWebhook` of `controllers/agentaccess.php` |
+| Delivery | `src/Api/Webhooks/` - `WebhookDispatcher`, `WebhookEnvelopes`, `WebhookRequests` and `WebhookAttempts` branch on `isOwned()` (`ConfigboxWebhookHelper::dispatch()` forwards to them) |
+| Storefront | `views/agentaccess/tmpl/webhooks.php`, tasks `createWebhook`, `testWebhook`, `pauseWebhook`, `resumeWebhook`, `deleteWebhook` of `src/Agents/Controllers/AgentAccessController.php` |
 | API | `ConfigboxControllerApiv1::handleMyWebhooks()`; OpenAPI in `ConfigboxOpenApiHelper::buildAccountPaths()` |
-| Back office | Automation › Customer webhooks - `controllers/admincustomerwebhooks.php`, `views/admincustomerwebhooks`, `assets/javascript/admincustomerwebhooks.js` |
+| Back office | Automation › Customer webhooks - `src/Api/Controllers/Admin/CustomerWebhooksController.php`, `views/admincustomerwebhooks`, `assets/javascript/admincustomerwebhooks.js` |
 | Settings | `customer_webhooks` (default 1), `customer_webhooks_max` (default 5, 1-50) in the Commerce key/value store, group *Customers' AI Assistants* |
 | Migration | `3.8.260` |
 | Specs | `tests/specs/frontend/customer-webhooks.spec.ts` (FE-CWH-01…06), `tests/specs/api/customer-webhooks-api.spec.ts` (API-CWH-01/02) |
 
 ## Storage
 
-A customer webhook is a row of `#__configbox_webhooks` with `owner_cb_user_id` set (3.8.260):
+A customer webhook is a row of `#__cbx_webhooks` (old name `#__configbox_webhooks`) with `owner_cb_user_id` set (3.8.260):
 
 | Column | |
 |---|---|
-| `owner_cb_user_id` | The person it belongs to and acts as (`#__configbox_users.id`, FK, on delete cascade). NULL = a store webhook. |
-| `with_partner` | 1 = it also sees the sales partner's customers' documents. Frozen when made: the page sets it for a sales partner person; the API only when the key has `partner:read` (a webhook never hears more than the key that made it could GET). |
+| `owner_cb_user_id` | The person it belongs to and acts as (`#__cbx_users.id` (old name `#__configbox_users`), FK, on delete cascade). NULL = a store webhook. |
+| `with_partner` | 1 = it also sees the sales partner's customers' documents. Frozen when made: the page sets it for a sales partner person; the API only when the key has `partner:view` (a webhook never hears more than the key that made it could GET). |
 | `paused_by` | `auto` (10 failed attempts in a row), `owner`, `store`. A `store` pause can only be lifted by the store. |
 
 Fixed for every customer row: `delivery_mode = queued`, `verify_ssl = 1`, `payload_format = cbx`,
-`include_materials = 0`, no extra headers. The deliveries live in `#__configbox_webhook_deliveries`
+`include_materials = 0`, no extra headers. The deliveries live in `#__cbx_webhook_deliveries` (old name `#__configbox_webhook_deliveries`)
 like any other (FK cascade - deleting the webhook deletes its log).
 
 **The store's model never sees them.** `ConfigboxModelWebhooks::getAccessWheres()` adds
@@ -52,7 +52,7 @@ catalogue is `ConfigboxCustomerWebhooks::getEvents()`:
 | `quote.deal_stage_changed` | A deal moved to another stage - **sales partners only**; listed only once the store's table knows the key (job F's deal stages); `isKnown()` keeps it out until then |
 | `quote.approval_requested` / `quote.approval_decided` | A colleague's approval (company limits) |
 | `quote.store_approval_requested` / `quote.store_approval_decided` | An AI agent's order waits for / was decided by the store |
-| `order.created`, `order.status_changed`, `order.paid` | Order placed; confirmed/shipped/completed/cancelled; paid |
+| `order.created`, `order.status_changed`, `order.paid` | Order placed; confirmed/partly shipped/shipped/completed/cancelled; paid |
 
 **Left out on purpose** (store-only): `payment.status_changed` (a payment attempt's provider data;
 the order's `order.paid` is what a customer acts on), companies and members (the account's own
@@ -169,14 +169,14 @@ customer webhooks are off; the licence gate of `/docs` applies.
 
 | Route | Scope | |
 |---|---|---|
-| `GET /v1/my/webhooks` | `account:read` | `{type, items, events, max}` - `events` = what this person may subscribe to |
-| `POST /v1/my/webhooks` | `account:write` | `{url, events[], name?}` → 201 with `secret` (once). 422 for http / private / unknown event; 403 `WEBHOOKS_NOT_ALLOWED` when the store or account does not allow it |
-| `GET /v1/my/webhooks/{id}` | `account:read` | One, with `deliveries` (newest 20) |
-| `PATCH /v1/my/webhooks/{id}` | `account:write` | `events`, `name`, `status` (`active`/`paused`); 409 `PAUSED_BY_STORE`. The URL cannot change - make a new webhook |
-| `DELETE /v1/my/webhooks/{id}` | `account:write` | With its log |
-| `POST /v1/my/webhooks/{id}/test` | `account:write` | `{delivered, delivery}` |
+| `GET /v1/my/webhooks` | `account:view` | `{type, items, events, max}` - `events` = what this person may subscribe to |
+| `POST /v1/my/webhooks` | `account:manage` | `{url, events[], name?}` → 201 with `secret` (once). 422 for http / private / unknown event; 403 `WEBHOOKS_NOT_ALLOWED` when the store or account does not allow it |
+| `GET /v1/my/webhooks/{id}` | `account:view` | One, with `deliveries` (newest 20) |
+| `PATCH /v1/my/webhooks/{id}` | `account:manage` | `events`, `name`, `status` (`active`/`paused`); 409 `PAUSED_BY_STORE`. The URL cannot change - make a new webhook |
+| `DELETE /v1/my/webhooks/{id}` | `account:manage` | With its log |
+| `POST /v1/my/webhooks/{id}/test` | `account:manage` | `{delivered, delivery}` |
 
-Someone else's id is 404. `GET /v1/my` lists `links.webhooks` for a key with `account:read`. `account:write` is new in 3.8.260 and carried by the presets `quotes`,
+Someone else's id is 404. `GET /v1/my` lists `links.webhooks` for a key with `account:view`. `account:manage` is new in 3.8.260 and carried by the presets `quotes`,
 `orders` and `partner_sync` (`com_configbox_api_tokens_and_scopes.md` §13).
 
 No MCP tools: the storefront MCP server has no account-management tools to follow (keys and

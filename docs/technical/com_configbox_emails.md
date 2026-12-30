@@ -16,13 +16,13 @@
 | Invitations (new and existing accounts) | `ConfigboxInvitationHelper` | HTML with a button |
 | Company account requests: to the store, received, approved / declined | `ConfigboxCommerce2CustomerMail` | text |
 | Sales partner applications: to the store, received, declined, welcome | `ConfigboxCommerce2PartnerMail` | text (the welcome text is the store's own, per language) |
-| AI agent use and agent orders: to the store, to the person, the decisions | `ConfigboxAgentAccessMail` (agentaccess.php, sends through the partner mail) | text |
+| AI agent use and agent orders: to the store, to the person, the decisions | `ConfigboxAgentAccessMail` (agentaccessmail.php, sends through the partner mail) | text |
 | Order approval inside a company: approval needed, approved / declined | `ConfigboxCommerce2Mandate` | text |
 | Manual pricing: a quote waits for prices (to the pricers), a quote request returned or declined (to the buyer) - 3.8.190 | `ConfigboxQuotePricing` (`composeRequestMail()`, `composeDeclineMail()`) | HTML with a button |
 
 Apart from those two mails of manual pricing and the order mails of section 6, the Commerce 2 quote and order flows
 (`commerce2quote`, payments) send no mail of their own; they announce events by webhook. Out of this frame on purpose: the AI advisor's outreach mails
-(`chatoutreach.php`, plain text to the store) and the review notifications (`models/reviews.php`).
+(`chatoutreach.php`, plain text to the store) and the review notifications (`src/Store/Models/ReviewsModel.php`).
 
 All of the table go out as HTML in the store's frame.
 
@@ -73,7 +73,7 @@ notifications run it once more for a mail sent without the frame (`doNotWrap`).
 - Left alone: anything with a scheme (`http:`, `https:`, `mailto:`, `tel:`, `data:`, `cid:`), `#anchors`,
   `{placeholders}`, and every other bit of the text.
 - The base: `KenedoPlatform::getUrlBase()` without `/administrator`. When that is no full address -
-  a mail sent from the command line or a scheduled task - or a host under the reserved `.invalid`
+  a mail sent from the command line of a site nobody has opened yet - or a host under the reserved `.invalid`
   domain (Joomla's console uses `joomla.invalid`), the store's **Website** is used, and addresses
   the platform already wrote with the placeholder host are moved onto it.
 
@@ -172,7 +172,7 @@ readable.
 
 ## 7. Commerce quote e-mails
 
-`ConfigboxQuotePricing` writes the mails about a quote request with the view `ConfigboxViewCommerce2Quotemail`. Templates
+`QuotePricingMails` (`src/Pricing/QuotePricing/`; `ConfigboxQuotePricing::compose...Mail()` forwards to it) writes the mails about a quote request with the view `ConfigboxViewCommerce2Quotemail`. Templates
 (override in `templates/commerce2quotemail/`): `requested.php` (to the people who price quotes), `released.php` (the
 prices are set) and `declined.php` (declined, or sent back for changes: `$this->kind` is `declined` or `returned`), with
 the parts `facts.php` and `lines.php`. On `$this`: `quote` (the row), `subject`, `intro`, `facts` (label => text), `lines`

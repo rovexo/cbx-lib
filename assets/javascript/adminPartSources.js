@@ -5,64 +5,62 @@
  * registered with kenedo as form tasks, so the buttons are ordinary `.trigger-kenedo-form-task`
  * buttons and the response lands in the form's message area like a save's does.
  */
-define(['cbj', 'configbox/server', 'kenedo'], function(cbj, server, kenedo) {
+import cbj from 'cbj';
+import server from 'configbox/server';
+import kenedo from 'kenedo';
 
-	"use strict";
+/**
+ * @exports configbox/adminPartSources
+ */
+const module = {
+
+	initFormEach: function() {
+		module.registerFormTasks();
+	},
 
 	/**
-	 * @exports configbox/adminPartSources
+	 * Registers the three tasks. Assigning to a map, so registering per view is harmless.
 	 */
-	const module = {
+	registerFormTasks: function() {
 
-		initFormEach: function() {
-			module.registerFormTasks();
-		},
+		const tasks = {
+			testConnection: { task: 'testConnection', mode: '' },
+			syncFull: { task: 'sync', mode: 'full' },
+			syncIncremental: { task: 'sync', mode: 'incremental' },
+		};
 
-		/**
-		 * Registers the three tasks. Assigning to a map, so registering per view is harmless.
-		 */
-		registerFormTasks: function() {
+		cbj.each(tasks, function(name, spec) {
 
-			const tasks = {
-				testConnection: { task: 'testConnection', mode: '' },
-				syncFull: { task: 'sync', mode: 'full' },
-				syncIncremental: { task: 'sync', mode: 'incremental' },
-			};
+			kenedo.registerFormTaskHandler(name, async function(form, btn) {
 
-			cbj.each(tasks, function(name, spec) {
+				const id = parseInt(form.find('#id').val(), 10) || 0;
 
-				kenedo.registerFormTaskHandler(name, async function(form, btn) {
+				// The buttons render only on a saved source, but a record saved with "Apply" in
+				// this very form has an id now and the buttons will not know until reload.
+				if (!id) {
+					kenedo.showResponseMessages(form, ['Save the source first.'], []);
+					btn.removeClass('disabled');
+					return;
+				}
 
-					const id = parseInt(form.find('#id').val(), 10) || 0;
+				btn.addClass('cb-busy');
+				kenedo.showResponseMessages(form, [], []);
 
-					// The buttons render only on a saved source, but a record saved with "Apply" in
-					// this very form has an id now and the buttons will not know until reload.
-					if (!id) {
-						kenedo.showResponseMessages(form, ['Save the source first.'], []);
-						btn.removeClass('disabled');
-						return;
-					}
-
-					btn.addClass('cb-busy');
-					kenedo.showResponseMessages(form, [], []);
-
-					try {
-						const response = await server.request('adminpartsources', spec.task, { id: id, mode: spec.mode });
-						kenedo.showResponseMessages(form, response.errors, response.messages);
-					}
-					finally {
-						btn.removeClass('cb-busy');
-						btn.removeClass('disabled');
-					}
-
-				});
+				try {
+					const response = await server.request('adminpartsources', spec.task, { id: id, mode: spec.mode });
+					kenedo.showResponseMessages(form, response.errors, response.messages);
+				}
+				finally {
+					btn.removeClass('cb-busy');
+					btn.removeClass('disabled');
+				}
 
 			});
 
-		},
+		});
 
-	};
+	},
 
-	return module;
+};
 
-});
+export default module;

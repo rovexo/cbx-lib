@@ -250,10 +250,10 @@ The page has one control.
 
 What the templates have to show, where it comes from, and its shape. Each page's templates read from
 `$this`, the view object, and each view class declares its properties with a doc comment, so these
-files are the list of what a template can use: `views/quotepricing/view.html.php`
-(`ConfigboxViewQuotepricing`), `views/approvals/view.html.php` (`ConfigboxViewApprovals`),
-`views/partnerlocator/view.html.php` (`ConfigboxViewPartnerlocator`) and
-`views/commerce2unavailable/view.html.php` (`ConfigboxViewCommerce2Unavailable`).
+files are the list of what a template can use: `src/Sales/Views/QuotePricingView.php`
+(`ConfigboxViewQuotepricing`), `src/Sales/Views/ApprovalsView.php` (`ConfigboxViewApprovals`),
+`src/Customer/Views/PartnerLocatorView.php` (`ConfigboxViewPartnerlocator`) and
+`src/Sales/Views/Commerce2UnavailableView.php` (`ConfigboxViewCommerce2Unavailable`).
 
 ### Data: pricing quotes
 
@@ -261,6 +261,7 @@ files are the list of what a template can use: `views/quotepricing/view.html.php
 |---|---|---|---|
 | `rows`, `total`, `page`, `waiting` | The list: the quotes of this page (25), how many match, the page, how many wait for prices | `ConfigboxQuotePricing::find()` | `rows`: objects with `id`, `quote_number`, `status`, `pricing_mode`, `requested_at`, `released_at`, `released_by`, `valid_until`, `total_net`, `currency`, `customer_name`, `partner_name`, `partner_code`, `manager_name`, `country_code`, …; the rest integers |
 | `filters`, `activeFilters`, `choices` | What the list is narrowed to, how many filters are set, the dropdowns' choices | `ConfigboxQuotePricing::cleanFilters()`, `getFilterChoices()` | `filters`: name => value; `choices`: `managers`, `partners`, `releasedBy`, `countries`, each id => name |
+| `addedFilters` | The filters a store added to the quote lists (classes in `src/Sales/Quotes/Filters/` of the customization folder, see [a filter of your own](../com_configbox_back_office_documents.md#5-a-filter-of-your-own-in-the-quote-lists)). `default.php` writes their inputs after its own, the checkboxes with its checkboxes | `QuoteListFilters::getAddedFilters()` | key => `QuoteListFilter` object, in the order of their positions: `getLabel()`, `getInput()`, `getChoices()`, `getDefault()`; the value is `filters[key]` |
 | `detail` | One quote (`layout=quote`): everything the pricing page shows, the internal note included | `ConfigboxQuotePricing::getDetail()` | Array: `quote` (the `#__cbx_quote` row, the `quote` record's fields), `projection` (the quote as `Commerce2QuoteService::projectQuote()` gives it, prices always in), `customer` (the `#__cbx_party` row), `partner` (the `#__cbx_company` row with `manager_*`), `lines` (arrays: `title`, `code`, `quantity`, `unitNet`, `calculatedUnitNet`, `totalNet`, `taxRate`, `selections`, …), `revisions`, `releasedBy`, `internalNote`, … |
 | `earnings` | What a sales partner earns on it | `Commerce2CommissionService::getEarnings()` | Array of decimal strings, or `null` |
 | `allowed`, `mayPrice`, `priceBlocker`, `maySetPrices`, `setPricesBlocker` | Whether the person may use the page, release prices and set the store's own prices | `ConfigboxQuotePricing::mayPrice()`, `ConfigboxApprovals::getBlocker()`, `ConfigboxLinePrices::getStaffBlocker()` | Booleans; the blockers are sentences, `''` when nothing blocks |

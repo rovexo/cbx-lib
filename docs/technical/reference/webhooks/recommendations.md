@@ -111,11 +111,12 @@ A recommendation was handed to somebody, or its assignment was cleared.
 
 - The back office: **Recommendations**, assign one.
 - The MCP tool `cbx_change_recommendation` with `change` `assign` (or `create` with an assignee).
+- The REST API or the MCP entity tools changing `assigned_to_id` of a recommendation.
 
 **When it does not fire**
 
 - Assigning it to the person who has it already, or only changing its deadline.
-- Changing `assigned_to_id` through the REST API or the MCP entity tools.
+- Creating a recommendation with an assignee through the REST API or the MCP entity tools: only `recommendation.created` is sent.
 
 **What it is good for.** Put the work the AI assistant's conversations turned up into a ticket system (Jira, Linear, a Trello board), a team chat or a task list, and keep it in step there. Notify the new assignee in the tool they work in.
 

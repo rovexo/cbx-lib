@@ -40,7 +40,7 @@ if (!count($this->apiConnections)) {
 						<td class="connection-can">
 							<?php
 							// The scope string is the machine's vocabulary; say it the way the consent screen did.
-							echo hsc(strpos((string) $connection->scopes, 'storefront:write') !== false
+							echo hsc(strpos((string) $connection->scopes, 'shop:manage') !== false
 								? KText::_('Browse, configure and use your cart')
 								: KText::_('Browse products and see your prices'));
 							?>

@@ -2,7 +2,7 @@
 
 # Webhook payload: `checkout-order`
 
-What `resource` holds in the events about a checkout order (classic) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a checkout order (classic) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An order of the classic checkout (the one in use while Commerce is off): status, customer addresses, positions and net total.
 

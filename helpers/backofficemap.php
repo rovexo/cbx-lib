@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\OnlyWhere;
+use Rovexo\CbxCore\Store\BackOffice\ManagerScope\ScopeScreens;
+
 /**
  * The back office as an AI assistant needs to know it: which screens exist, what each is for, which
  * guide article explains it, which records it edits, how its forms are grouped - and the link that
@@ -76,6 +80,7 @@ class ConfigboxBackOfficeMap {
 		'dashboard'           => 'admindashboard',
 		'part'                => 'adminparts',
 		'part-source'         => 'adminpartsources',
+		'carrier-account'     => 'admincarrieraccounts',
 		'materials-kit'       => 'adminbomkits',
 		'materials-group'     => 'adminbomgroups',
 		'materials-row'       => 'adminbomitems',
@@ -296,19 +301,17 @@ class ConfigboxBackOfficeMap {
 		$focus = isset($args['focus']) ? trim((string) $args['focus']) : '';
 
 		$link = $screen['link'];
-		$label = $screen['title'];
 
 		if ($id > 0) {
 			if (in_array($screen['controller'], self::PRODUCT_SCOPED_SCREENS, true)) {
 				$link .= '&product_id='.$id;
-				$label .= ' - '.KText::sprintf('for product %s', $id);
 			}
 			elseif ($screen['controller'] !== '') {
 				$link .= '&task=edit&id='.$id;
-				$title = self::getRecordTitle($screen, $id);
-				$label = ($title !== '') ? $title : $label.' #'.$id;
 			}
 		}
+
+		$label = self::getLinkLabel($screen, $id, self::opensRecord($screen, $id) ? self::getRecordTitle($screen, $id) : '');
 
 		if ($screen['controller'] === 'adminhelp' && !empty($args['article'])) {
 			$article = preg_replace('#^guide/#', '', (string) $args['article']);
@@ -401,7 +404,7 @@ class ConfigboxBackOfficeMap {
 
 		$groups = array();
 		$current = null;
-		$platform = KenedoPlatform::getName();
+		$onlyWhere = Cbx::get(OnlyWhere::class);
 		// A group the platform does not have is left out with everything in it (the form hides it
 		// the same way: KenedoProperty::isVisible()).
 		$skipping = false;
@@ -409,7 +412,7 @@ class ConfigboxBackOfficeMap {
 		foreach ($definitions as $name => $definition) {
 
 			$type = isset($definition['type']) ? $definition['type'] : '';
-			$onThisPlatform = empty($definition['platforms']) || in_array($platform, (array) $definition['platforms'], true);
+			$onThisPlatform = empty($definition['platforms']) || $onlyWhere->fits($definition['platforms']);
 
 			if ($type === 'groupstart' && !$onThisPlatform) {
 				if ($current !== null) {
@@ -618,7 +621,8 @@ class ConfigboxBackOfficeMap {
 				continue;
 			}
 
-			$base = strtolower(preg_replace('/^ConfigboxModel/', '', $info['model']));
+			// A namespaced model says its short name itself; an old name loses its prefix, as it always did
+			$base = (strpos($info['model'], '\\') !== false) ? \Rovexo\CbxCore\Framework\Mvc\ClassNames::slugOf($info['model'], 'Model') : strtolower(preg_replace('/^ConfigboxModel/', '', $info['model']));
 
 			foreach (array('admin'.$base, $base, 'admin'.$base.'s', $base.'s') as $candidate) {
 				if (self::controllerExists($candidate)) {
@@ -634,10 +638,44 @@ class ConfigboxBackOfficeMap {
 	}
 
 	/**
-	 * @param array $screen
+	 * What a link to a screen is called: the record's title where it opens one, the screen's name
+	 * otherwise. Also what the steps of an assistant are re-worded with when they are read
+	 * (ConfigboxAdminAssistantHelper::describeEvents()), in the reader's language.
+	 *
+	 * @param array  $screen As findScreen() returns it
+	 * @param int    $id
+	 * @param string $title  The record's title, where opensRecord(); '' for none
+	 * @return string
+	 */
+	public static function getLinkLabel(array $screen, $id, $title) {
+
+		$id = (int) $id;
+
+		if ($id > 0 && in_array($screen['controller'], self::PRODUCT_SCOPED_SCREENS, true)) {
+			return $screen['title'].' - '.KText::sprintf('for product %s', $id);
+		}
+
+		if (self::opensRecord($screen, $id)) {
+			return ($title !== '') ? $title : $screen['title'].' #'.$id;
+		}
+
+		return $screen['title'];
+	}
+
+	/**
+	 * @param array $screen As findScreen() returns it
+	 * @param int   $id
+	 * @return bool Whether a link to it opens a record's form, which the link is then named after
+	 */
+	public static function opensRecord(array $screen, $id) {
+		return (int) $id > 0 && $screen['controller'] !== '' && !in_array($screen['controller'], self::PRODUCT_SCOPED_SCREENS, true);
+	}
+
+	/**
+	 * @param array $screen As findScreen() returns it
 	 * @return KenedoModel|null The model the screen's record form edits
 	 */
-	protected static function getModelForScreen(array $screen) {
+	public static function getModelForScreen(array $screen) {
 
 		if ($screen['controller'] === '' || in_array($screen['controller'], self::PRODUCT_SCOPED_SCREENS, true)) {
 			return null;
@@ -700,7 +738,7 @@ class ConfigboxBackOfficeMap {
 	 * @return bool
 	 */
 	protected static function controllerExists($controller) {
-		return preg_match('/^[a-z0-9_]+$/', $controller) && is_file(KenedoPlatform::p()->getComponentDir('com_configbox').'/controllers/'.$controller.'.php');
+		return preg_match('/^[a-z0-9_]+$/', $controller) && Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->hasCoreClass('controller', $controller);
 	}
 
 	/**
@@ -717,7 +755,8 @@ class ConfigboxBackOfficeMap {
 			return false;
 		}
 
-		if (ConfigboxCommerce2ManagerScope::isRestricted() && !isset(ConfigboxCommerce2ManagerScope::SCREENS[$controller])) {
+		// The screens a regional sales manager has are the service's to say: a store's own class adds its own
+		if (ConfigboxCommerce2ManagerScope::isRestricted() && Cbx::get(ScopeScreens::class)->get($controller) === null) {
 			return false;
 		}
 

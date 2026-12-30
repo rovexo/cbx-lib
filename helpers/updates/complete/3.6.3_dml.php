@@ -45,6 +45,7 @@ $query = "
 	`default_customer_group_id` = 1,
 	`license_manager_satellites` = 'licenses.configbox.at',
 	`page_nav_show_tabs` = '1',
+	`weightunits` = 'kg',
 	`language_tag` = '".$db->getEscaped($defaultLangTag)."'
 ";
 $db->setQuery($query);

@@ -63,7 +63,7 @@ A line's selections are filtered to the ones shown in summaries (`show_in_overvi
 
 `ConfigboxSelectionList::resolveLineConfigs($configsByLine)` reads a document's frozen config rows as the
 reader reads them, in one query per kind for the whole document: the question's and the answer's title
-in the current language (`configbox_strings` types 4 and 5, falling back to the store's main language),
+in the current language (`cbx_strings` (old name `configbox_strings`) types 4 and 5, falling back to the store's main language),
 the question's page (live: the snapshot has none). What was deleted since keeps its frozen text - the
 document was agreed with it. `groupByPage()` orders the groups by the pages' `ordering`; questions without
 a page form a last group without a title. `linePricesShown($line, $pricesShown)` is the price gate (the

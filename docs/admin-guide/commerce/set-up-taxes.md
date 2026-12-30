@@ -6,7 +6,7 @@ description: Tax classes, place-based rate overrides, who pays VAT under the EU 
 
 # Set up taxes
 
-> **Audience:** store admins · **Scope:** tax classes and the Countries section of Settings · **Last reviewed:** 2026-12-21
+> **Audience:** store admins · **Scope:** tax classes and the Countries section of Settings · **Last reviewed:** 2026-12-30
 
 > **Best effort, not legal or tax advice.** We researched these rules carefully and keep them up to date as well as we
 > can. Still, laws differ from country to country, they change, and only you know your business. Nothing in CBX is
@@ -296,6 +296,11 @@ cannot enter them.
 - **The EC Sales List:** your VAT-free deliveries to businesses in other EU countries, summed per customer VAT ID,
   per month or quarter, also as CSV.
 - **The threshold:** how far your sales to consumers in other EU countries are from EUR 10,000.
+
+A quarter or month begins and ends at midnight in your store's time zone
+([Set the time zones](../settings/set-the-time-zones.md)). The reports are counted from the orders each time you open them, so
+keep the CSV of what you filed. After the update to CBX 4.2, and after changing the store's time zone, compare the orders
+of the first and last hours of the period you filed last with your return, once.
 
 The report reads what each order recorded when it was placed - check a sample against your bookkeeping before you
 file the first return.

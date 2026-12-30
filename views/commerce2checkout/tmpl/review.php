@@ -12,10 +12,12 @@ defined('CB_VALID_ENTRY') or die();
  * $this->payLabelPattern with %s for the total, $this->figures->gross); busy it says $this->placingLabel or
  * $this->payingLabel; the hidden order_button ([data-cb-order-button]) sends its words, kept in the acceptance record. Under the rows the lines ordered (part 'reviewline' each: quantity, delivery time, made to the
  * customer's specification, the configuration folded). Above the button: part 'madetospec' (no right of withdrawal for products made to the customer's
- * specification) and part 'legal' (the links to the store's texts and the box to accept them).
+ * specification) and part 'legal' (the links to the store's texts and the box to accept them). Between them and the
+ * button an empty line for screen readers and eyes ([data-cbx-order-note]): configbox/commerce2checkout fills it when a
+ * press came before the total was known and the total or the delivery method is another one now.
  */
 $this->sectionKey = 'review';
-$this->sectionNumber = 4;
+$this->sectionNumber = 4 + $this->deliverySections;
 $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_REVIEW');
 ?>
 <section class="cb-card cb-section commerce2-section" data-section="review" aria-labelledby="commerce2-section-title-review">
@@ -32,6 +34,7 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_REVIEW');
 					<th scope="row"><?php echo KText::_('COMMERCE2_CHECKOUT_REVIEW_BILL_TO');?></th>
 					<td data-review="billing" data-review-none="<?php echo hsc($this->reviewAddressNoneBilling);?>"><?php echo hsc($this->reviewAddressNoneBilling);?></td>
 				</tr>
+<?php $this->renderView('reviewdelivery'); ?>
 				<tr class="commerce2-review-row">
 					<th scope="row"><?php echo KText::_('COMMERCE2_CHECKOUT_REVIEW_PAYMENT');?></th>
 					<td data-review="payment" data-review-none="<?php echo hsc($this->reviewPaymentNone);?>"><?php echo hsc($this->reviewPaymentNone);?></td>
@@ -63,6 +66,9 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_REVIEW');
 		$this->renderView('madetospec');
 		$this->renderView('legal');
 		?>
+
+		<?php // Says why a press of the button ordered nothing yet: the total changed meanwhile, or it could not be worked out ?>
+		<div class="commerce2-order-note" role="status" data-cbx-order-note></div>
 
 		<div class="commerce2-place-order-row">
 		<?php // The words on the button as the customer clicked it, for the acceptance record (ConfigboxLegalAcceptance::record()) ?>

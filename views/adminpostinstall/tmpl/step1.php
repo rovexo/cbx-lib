@@ -15,6 +15,6 @@ defined('CB_VALID_ENTRY') or die();
 		<div id="help-licenseKey" class="help-block"><?php echo KText::_('POST_INSTALL_LICENSE_KEY_HELP');?></div>
 	</div>
 
-	<a class="btn btn-primary float-end trigger-store-license-key" data-next-step="<?php echo ($this->platformName == 'wordpress') ? '3':'2';?>"><?php echo KText::_('Next');?></a>
+	<a class="btn btn-primary float-end trigger-store-license-key" data-next-step="<?php echo $this->stepAfterLicence;?>"><?php echo KText::_('Next');?></a>
 
 </div>

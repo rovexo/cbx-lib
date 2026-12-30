@@ -7,7 +7,7 @@ Set up a machine client that buys for one customer (OAuth client_credentials).
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:client:create [--for-customer=<for-customer>] [--scope=<scope>] [--order-limit=<order-limit>] [--revoke=<revoke>] [--] [<name>]
+php cli/joomla.php configbox:client:create [--for-customer=<cb-user-id>] [--scope=<scopes>] [--order-limit=<net>] [--revoke=<client-id>] [--] [<name>]
 ```
 
 | | |
@@ -25,8 +25,8 @@ php cli/joomla.php configbox:client:create [--for-customer=<for-customer>] [--sc
 
 | Option | Value | Description | Default |
 |---|---|---|---|
-| `--for-customer` | required | The ConfigBox customer id the client buys for. |  |
-| `--scope`, `-s` | required, repeatable | A storefront scope: storefront:read, storefront:write (carts and quotes), storefront:order (binding purchases). Repeat for several. Default: storefront:write. |  |
+| `--for-customer` | required | The CBX customer id the client buys for. |  |
+| `--scope`, `-s` | required, repeatable | What it may do: shop:view, shop:manage (carts and quotes), shop:order (binding purchases). Repeat for several. Default: shop:manage. |  |
 | `--order-limit` | required | What it may order by itself, net per order, in the base currency. A larger order is parked until a person approves it. Default: no limit of its own. |  |
 | `--revoke` | required | Turn a machine client off instead of creating one: pass its client id. |  |
 
@@ -35,7 +35,7 @@ php cli/joomla.php configbox:client:create [--for-customer=<for-customer>] [--sc
 The `configbox:client:create` command sets up a machine client for one customer.
 
 ```
-php cli/joomla.php configbox:client:create "ACME purchasing" --for-customer=42 --scope=storefront:order --order-limit=5000
+php cli/joomla.php configbox:client:create "ACME purchasing" --for-customer=42 --scope=shop:order --order-limit=5000
 ```
 
 `THE SECRET IS SHOWN ONCE.` Only its hash is kept. The client then asks for access tokens itself:

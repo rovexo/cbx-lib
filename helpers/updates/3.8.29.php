@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -57,12 +58,25 @@ foreach ($modelDirs as $modelDir) {
 
 }
 
+// The component's models are classes under src/ since 4.1.0 (compat/mvc-map.php names them) and have no file in
+// models/ any more: each of them is a candidate, as each model file was.
+foreach (\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->getMovedClasses() as $movedRow) {
+	if ($movedRow[0] === 'model') {
+		$candidateClasses['ConfigboxModel'.ucfirst($movedRow[1])] = true;
+	}
+}
+
 foreach (array_keys($candidateClasses) as $modelClass) {
 
 	// A broken model must not abort the migration
 	try {
 		$model = KenedoModel::getModel($modelClass);
-		$properties = $model ? $model->getProperties() : array();
+		// Two of the component's models are plain classes without properties (ConfigboxModelOption,
+		// ConfigboxModelQuotation): the file prefilter above left them out when they were files in models/.
+		if (!($model instanceof KenedoModel)) {
+			continue;
+		}
+		$properties = $model->getProperties();
 	}
 	catch (Throwable $e) {
 		KLog::log('3.8.29: could not load model "'.$modelClass.'" for rule column discovery - skipping ('.$e->getMessage().')', 'upgrade_errors');

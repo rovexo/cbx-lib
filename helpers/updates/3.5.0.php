@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 // Create the MaxMind GeoIP database folder. File ops run suppressed with the outcome checked:

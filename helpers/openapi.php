@@ -96,7 +96,7 @@ class ConfigboxOpenApiHelper {
 				'description' => 'How the store behaves rather than what it sells: money, tax, delivery, payment and '
 					.'the notifications it sends. Changing anything here affects every product at once, which is why '
 					.'the MCP server keeps this group read-only.',
-				'entities' => array('currency', 'tax-class', 'shipper', 'shipping-method', 'payment-method',
+				'entities' => array('currency', 'tax-class', 'shipper', 'shipping-method', 'carrier-account', 'payment-method',
 					'payment-provider', 'connector', 'notification', 'review', 'example', 'settings', 'store',
 					'customer-group', 'eu-vat-rate'),
 			),
@@ -156,7 +156,7 @@ class ConfigboxOpenApiHelper {
 	/**
 	 * The whole thing.
 	 *
-	 * @return array
+	 * @return array{servers: array<int, array{variables?: array{baseUrl?: array{default?: string}}}>, paths: array<string, array>, tags: array}
 	 */
 	public static function buildDocument() {
 
@@ -220,8 +220,8 @@ class ConfigboxOpenApiHelper {
 			."`{\"title\": {\"en_GB\": \"…\"}}`. Writes also accept the flat `title_en_GB`.\n"
 			."- **`PATCH` is partial**: fields you do not send keep their stored value. A field sent empty IS "
 			."cleared. `PUT` is not offered, because this API cannot replace a record wholesale.\n"
-			."- **A create must supply every active language** for a required translatable field. A `PATCH` "
-			."need not.\n"
+			."- **A create must supply the store's default language** for a required translatable field; the other "
+			."languages are optional. A `PATCH` need not.\n"
 			."- **The base URL is the plain site root** (`https://example.com`), on a multilingual site "
 			."too and with every method: the store answers `/cbx-api/…` without redirecting to a language. "
 			."Add a language segment (`https://example.com/de`) only when you want the answer in that "
@@ -352,10 +352,10 @@ class ConfigboxOpenApiHelper {
 					'type' => 'http',
 					'scheme' => 'bearer',
 					'description' => "An API key, sent as `Authorization: Bearer <key>`. Make one in the admin under "
-						."**Automation > API Keys**, or with `".ConfigboxCliHelper::getCliInvocation('configbox:token:mint')
-						." \"my client\" --scope=catalog:write --scope=orders:read`.\n\nShown once and never again - keep it "
-						."where you keep passwords. A key holds scopes of the form `area:level` (`catalog:read`, "
-						."`orders:write`, …): write covers read within an area, nothing carries across areas, and every "
+						."**Automation > API Keys**, or with `".ConfigboxCliHelper::getCliInvocation('cbx:key:create')
+						." \"my client\" --permission=catalog:manage --permission=orders:view`.\n\nShown once and never again - keep it "
+						."where you keep passwords. A key holds scopes of the form `area:level` (`catalog:view`, "
+						."`orders:manage`, …): manage covers view within an area, nothing carries across areas, and every "
 						."key reads the store configuration. A call outside the key's scopes answers `403`.\n\n"
 						."The configurator and cart endpoints do NOT use this - they are session-based.",
 				),
@@ -1036,7 +1036,7 @@ class ConfigboxOpenApiHelper {
 				'summary' => 'Resolve a product\'s materials for a selection map',
 				'description' => 'What the product\'s materials list gives for these selections - the lines with '
 					.'their quantities, cuts, attributes and reasons, the rows that did not apply and why, the '
-					.'problems, the purchasing view and the totals. Nothing is stored. Needs `materials:read`.',
+					.'problems, the purchasing view and the totals. Nothing is stored. Needs `materials:view`.',
 				'operationId' => 'resolveMaterials',
 				'parameters' => $selectionParams,
 				'responses' => array('200' => self::jsonResponse('The resolution.', self::envelope($resolution))) + self::failureResponses(true),
@@ -1044,7 +1044,7 @@ class ConfigboxOpenApiHelper {
 			'/v1/materials/position/{cartPositionId}' => array('get' => array(
 				'tags' => array($tag),
 				'summary' => 'Resolve the materials of a live cart position',
-				'description' => 'The same resolution for a cart position\'s current selections and quantity. Needs `materials:read`.',
+				'description' => 'The same resolution for a cart position\'s current selections and quantity. Needs `materials:view`.',
 				'operationId' => 'resolveMaterialsForPosition',
 				'parameters' => array(array('name' => 'cartPositionId', 'in' => 'path', 'required' => true, 'schema' => array('type' => 'integer'),
 					'description' => 'The cart position\'s id - one configured product in a cart.')),
@@ -1055,7 +1055,7 @@ class ConfigboxOpenApiHelper {
 				'summary' => 'An order\'s frozen materials',
 				'description' => 'The materials frozen when the order was placed, per position, with the purchasing '
 					.'view, the cut list, the problems and the totals - corrections included, removed lines flagged. '
-					.'Needs `materials:read`.',
+					.'Needs `materials:view`.',
 				'operationId' => 'getOrderMaterials',
 				'parameters' => array($orderId),
 				'responses' => array('200' => self::jsonResponse('The frozen materials.', self::envelope($frozen))) + self::failureResponses(),
@@ -1066,7 +1066,7 @@ class ConfigboxOpenApiHelper {
 				'description' => 'One JSON document for the ERP: the order and its customer, every position with its '
 					.'configuration code and lines, the purchasing view, the totals - and an `idempotencyKey` that '
 					.'changes only when the lines do, so an ERP that keys on it never books the same order twice. '
-					.'What a REST source\'s push sends and a webhook with materials attaches. Needs `materials:read`.',
+					.'What a REST source\'s push sends and a webhook with materials attaches. Needs `materials:view`.',
 				'operationId' => 'getOrderMaterialsDocument',
 				'parameters' => array($orderId),
 				'responses' => array('200' => self::jsonResponse('The document.', self::envelope($document))) + self::failureResponses(true),
@@ -1075,7 +1075,7 @@ class ConfigboxOpenApiHelper {
 				'tags' => array($tag),
 				'summary' => 'Hand an order\'s materials to the ERP',
 				'description' => 'Pushes the hand-over document to one part source, or to every source that can take '
-					.'orders. Every attempt is recorded on the order, failed ones too. Needs `materials:write`.',
+					.'orders. Every attempt is recorded on the order, failed ones too. Needs `materials:manage`.',
 				'operationId' => 'pushOrderMaterials',
 				'parameters' => array($orderId),
 				'requestBody' => array('required' => false, 'content' => array('application/json' => array('schema' => array(
@@ -1094,7 +1094,7 @@ class ConfigboxOpenApiHelper {
 					.'Parts are matched by part number - created, updated, or adopted when a provisional part carries '
 					.'the number. `complete: true` on the last batch marks every part of the source the batches did '
 					.'not deliver obsolete; parts are never deleted. The whole batch is refused when an entry lacks '
-					.'partNumber or title. Needs `materials:write`.',
+					.'partNumber or title. Needs `materials:manage`.',
 				'operationId' => 'pushParts',
 				'requestBody' => array('required' => true, 'content' => array('application/json' => array('schema' => array(
 					'type' => 'object', 'required' => array('source', 'parts'), 'properties' => array(
@@ -1324,7 +1324,7 @@ class ConfigboxOpenApiHelper {
 			$paths['/v1/my/'.$names[0]] = array('get' => array(
 				'tags' => array($tag),
 				'summary' => 'List my '.$names[0],
-				'description' => 'The person\'s and their colleagues\' '.$names[0].', newest first; with `partner:read` also those of the sales partner\'s customers. Needs `account:read`.'.$keyNote,
+				'description' => 'The person\'s and their colleagues\' '.$names[0].', newest first; with `partner:view` also those of the sales partner\'s customers. Needs `account:view`.'.$keyNote,
 				'operationId' => 'listMy'.$names[1].'s',
 				'parameters' => $paging,
 				'responses' => array('200' => self::jsonResponse('A page.', self::envelope(array('type' => 'object', 'properties' => array(
@@ -1335,7 +1335,7 @@ class ConfigboxOpenApiHelper {
 			$paths['/v1/my/'.$names[0].'/{id}'] = array('get' => array(
 				'tags' => array($tag),
 				'summary' => 'Read one of my '.$names[0],
-				'description' => 'One '.$type.', if the person may see it - otherwise 404, never 403. Needs `account:read`.'.$keyNote,
+				'description' => 'One '.$type.', if the person may see it - otherwise 404, never 403. Needs `account:view`.'.$keyNote,
 				'operationId' => 'getMy'.$names[1],
 				'parameters' => array($idParam),
 				'responses' => array('200' => self::jsonResponse('The '.$type.'.', self::envelope($ref))) + self::failureResponses(),
@@ -1345,7 +1345,7 @@ class ConfigboxOpenApiHelper {
 		$paths['/v1/my/company'] = array('get' => array(
 			'tags' => array($tag),
 			'summary' => 'Read my company',
-			'description' => 'The company the person belongs to; 404 when they belong to none. Needs `account:read`.'.$keyNote,
+			'description' => 'The company the person belongs to; 404 when they belong to none. Needs `account:view`.'.$keyNote,
 			'operationId' => 'getMyCompany',
 			'responses' => array('200' => self::jsonResponse('The company.', self::envelope(array('$ref' => '#/components/schemas/'.self::getResourceSchemaName('company'))))) + self::failureResponses(),
 		));
@@ -1361,7 +1361,7 @@ class ConfigboxOpenApiHelper {
 			'get' => array(
 				'tags' => array($tag),
 				'summary' => 'List my customers',
-				'description' => 'A sales partner\'s customers. Needs `partner:read`; 404 for a person who is not with a sales partner.'.$keyNote,
+				'description' => 'A sales partner\'s customers. Needs `partner:view`; 404 for a person who is not with a sales partner.'.$keyNote,
 				'operationId' => 'listMyCustomers',
 				'responses' => array('200' => self::jsonResponse('The customers.', self::envelope(array('type' => 'object', 'properties' => array(
 					'type' => array('type' => 'string', 'description' => 'The resource type: party.'),
@@ -1371,7 +1371,7 @@ class ConfigboxOpenApiHelper {
 			'post' => array(
 				'tags' => array($tag),
 				'summary' => 'Add a customer',
-				'description' => 'Adds a customer to the sales partner. Needs `partner:write`.'.$keyNote,
+				'description' => 'Adds a customer to the sales partner. Needs `partner:manage`.'.$keyNote,
 				'operationId' => 'createMyCustomer',
 				'requestBody' => $customerBody,
 				'responses' => array('201' => self::jsonResponse('The new customer.', self::envelope($party))) + self::failureResponses(true),
@@ -1382,7 +1382,7 @@ class ConfigboxOpenApiHelper {
 			'get' => array(
 				'tags' => array($tag),
 				'summary' => 'Read one of my customers',
-				'description' => 'One of the sales partner\'s customers; 404 for anyone else\'s. Needs `partner:read`.'.$keyNote,
+				'description' => 'One of the sales partner\'s customers; 404 for anyone else\'s. Needs `partner:view`.'.$keyNote,
 				'operationId' => 'getMyCustomer',
 				'parameters' => array($idParam),
 				'responses' => array('200' => self::jsonResponse('The customer.', self::envelope($party))) + self::failureResponses(),
@@ -1390,7 +1390,7 @@ class ConfigboxOpenApiHelper {
 			'patch' => array(
 				'tags' => array($tag),
 				'summary' => 'Change one of my customers',
-				'description' => 'Changes the fields sent; 404 for a customer of someone else. Needs `partner:write`.'.$keyNote,
+				'description' => 'Changes the fields sent; 404 for a customer of someone else. Needs `partner:manage`.'.$keyNote,
 				'operationId' => 'updateMyCustomer',
 				'parameters' => array($idParam),
 				'requestBody' => $customerBody,
@@ -1423,7 +1423,7 @@ class ConfigboxOpenApiHelper {
 				'at' => array('type' => 'string', 'format' => 'date-time', 'description' => 'When (UTC).'),
 				'status' => $s('ok or failed.'),
 			))),
-			'includesPartnerCustomers' => array('type' => 'boolean', 'description' => 'Whether it also hears about the documents of the sales partner\'s customers (made by a sales partner person with partner:read).'),
+			'includesPartnerCustomers' => array('type' => 'boolean', 'description' => 'Whether it also hears about the documents of the sales partner\'s customers (made by a sales partner person with partner:view).'),
 			'createdAt' => array('type' => array('string', 'null'), 'format' => 'date-time', 'description' => 'When it was made (UTC).'),
 			'deliveries' => array('type' => 'array', 'items' => $delivery, 'description' => 'One webhook only: its newest 20 deliveries.'),
 		));
@@ -1433,7 +1433,7 @@ class ConfigboxOpenApiHelper {
 			'get' => array(
 				'tags' => array($tag),
 				'summary' => 'List my webhooks',
-				'description' => 'The person\'s own webhooks, with the events they may choose from (`events`) and how many they may have (`max`). Needs `account:read`.'.$keyNote,
+				'description' => 'The person\'s own webhooks, with the events they may choose from (`events`) and how many they may have (`max`). Needs `account:view`.'.$keyNote,
 				'operationId' => 'listMyWebhooks',
 				'responses' => array('200' => self::jsonResponse('The webhooks.', self::envelope(array('type' => 'object', 'properties' => array(
 					'type' => array('type' => 'string', 'description' => 'The resource type: webhook.'),
@@ -1445,7 +1445,7 @@ class ConfigboxOpenApiHelper {
 			'post' => array(
 				'tags' => array($tag),
 				'summary' => 'Set up a webhook',
-				'description' => 'Registers a webhook; the answer carries its signing `secret` - the only time it is shown. Needs `account:write`. A private, loopback or non-https address is refused (422).'.$webhookNote.$keyNote,
+				'description' => 'Registers a webhook; the answer carries its signing `secret` - the only time it is shown. Needs `account:manage`. A private, loopback or non-https address is refused (422).'.$webhookNote.$keyNote,
 				'operationId' => 'createMyWebhook',
 				'requestBody' => array('required' => true, 'content' => array('application/json' => array('schema' => array(
 					'type' => 'object', 'required' => array('url', 'events'), 'additionalProperties' => false,
@@ -1465,7 +1465,7 @@ class ConfigboxOpenApiHelper {
 			'get' => array(
 				'tags' => array($tag),
 				'summary' => 'Read one of my webhooks',
-				'description' => 'One webhook with its newest 20 deliveries; 404 for anyone else\'s. Needs `account:read`.'.$keyNote,
+				'description' => 'One webhook with its newest 20 deliveries; 404 for anyone else\'s. Needs `account:view`.'.$keyNote,
 				'operationId' => 'getMyWebhook',
 				'parameters' => array($idParam),
 				'responses' => array('200' => self::jsonResponse('The webhook.', self::envelope($webhook))) + self::failureResponses(),
@@ -1473,7 +1473,7 @@ class ConfigboxOpenApiHelper {
 			'patch' => array(
 				'tags' => array($tag),
 				'summary' => 'Change, pause or resume one of my webhooks',
-				'description' => 'Changes `events`, `name` or `status` (active / paused). The address cannot change - make a new webhook. 409 PAUSED_BY_STORE when the store paused it. Needs `account:write`.'.$keyNote,
+				'description' => 'Changes `events`, `name` or `status` (active / paused). The address cannot change - make a new webhook. 409 PAUSED_BY_STORE when the store paused it. Needs `account:manage`.'.$keyNote,
 				'operationId' => 'updateMyWebhook',
 				'parameters' => array($idParam),
 				'requestBody' => array('required' => true, 'content' => array('application/json' => array('schema' => array(
@@ -1489,7 +1489,7 @@ class ConfigboxOpenApiHelper {
 			'delete' => array(
 				'tags' => array($tag),
 				'summary' => 'Delete one of my webhooks',
-				'description' => 'Deletes it with its delivery log. Needs `account:write`.'.$keyNote,
+				'description' => 'Deletes it with its delivery log. Needs `account:manage`.'.$keyNote,
 				'operationId' => 'deleteMyWebhook',
 				'parameters' => array($idParam),
 				'responses' => array('200' => self::jsonResponse('Deleted.', self::envelope(array('type' => 'object', 'properties' => array(
@@ -1501,7 +1501,7 @@ class ConfigboxOpenApiHelper {
 		$paths['/v1/my/webhooks/{id}/test'] = array('post' => array(
 			'tags' => array($tag),
 			'summary' => 'Send the test event to one of my webhooks',
-			'description' => 'Sends `webhook.test` now, signed like every delivery, and says whether the receiver took it (any 2xx). Needs `account:write`.'.$keyNote,
+			'description' => 'Sends `webhook.test` now, signed like every delivery, and says whether the receiver took it (any 2xx). Needs `account:manage`.'.$keyNote,
 			'operationId' => 'testMyWebhook',
 			'parameters' => array($idParam),
 			'responses' => array('200' => self::jsonResponse('What happened.', self::envelope(array('type' => 'object', 'properties' => array(
@@ -1534,7 +1534,7 @@ class ConfigboxOpenApiHelper {
 							'description' => array('type' => 'string', 'description' => 'What it is.'),
 							'collectionUrl' => array('type' => 'string', 'format' => 'uri', 'description' => 'Its list URL.'),
 							'schema' => array('type' => 'string', 'format' => 'uri', 'description' => 'The JSON Schema of one resource.'),
-							'area' => array('type' => 'string', 'description' => 'The scope area guarding it: `<area>:read` to read, `<area>:write` to change.'),
+							'area' => array('type' => 'string', 'description' => 'The scope area guarding it: `<area>:view` to read, `<area>:manage` to change.'),
 							'filters' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'The `filter[...]` names its list accepts.'),
 							'writes' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'The writes it supports: create, update, delete.'),
 							'actions' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'The actions under `/{id}/<action>`.'),
@@ -1548,8 +1548,8 @@ class ConfigboxOpenApiHelper {
 			$ref = array('$ref' => '#/components/schemas/'.self::getResourceSchemaName($type));
 			$name = str_replace(' ', '', ucwords(str_replace('-', ' ', $type)));
 			$label = strtolower($resource['label']);
-			$scopeRead = '`'.$resource['area'].':read`';
-			$scopeWrite = '`'.$resource['area'].':write`';
+			$scopeRead = '`'.$resource['area'].':view`';
+			$scopeWrite = '`'.$resource['area'].':manage`';
 			$base = '/v1/commerce/'.$resource['path'];
 
 			$parameters = array(
@@ -1665,7 +1665,7 @@ class ConfigboxOpenApiHelper {
 				$paths[$base.'/{id}/'.$action] = array('post' => array(
 					'tags' => array($tag),
 					'summary' => ucfirst($action).' ('.$label.')',
-					'description' => $declared['description'].' Needs '.$scopeWrite.'.',
+					'description' => $declared['description'].' Needs `'.implode('` and `', ConfigboxApiResources::getPermissionsFor($type, $action)).'`.',
 					'operationId' => 'commerce'.$name.str_replace(' ', '', ucwords(str_replace('-', ' ', $action))),
 					'parameters' => array($idParam),
 					'requestBody' => $bodyFor($declared['arguments']),
@@ -1763,7 +1763,7 @@ class ConfigboxOpenApiHelper {
 
 	/**
 	 * This store's own renderers, for other programs. Served by ConfigboxControllerApiv1::handleVisualizations()
-	 * under `catalog:read`.
+	 * under `catalog:view`.
 	 *
 	 * @return array<string, array>
 	 */
@@ -1772,7 +1772,7 @@ class ConfigboxOpenApiHelper {
 			'/v1/visualizations' => array('get' => array(
 				'tags' => array('Visualizations'),
 				'summary' => 'List the renderers of this store',
-				'description' => 'The renderers in the store\'s customization folder (`visualization_renderers/`) that take requests from outside. Needs `catalog:read`.',
+				'description' => 'The renderers in the store\'s customization folder (`visualization_renderers/`) that take requests from outside. Needs `catalog:view`.',
 				'operationId' => 'listVisualizationRenderers',
 				'responses' => array(
 					'200' => self::jsonResponse('The renderers.', self::envelope(array(
@@ -1796,7 +1796,7 @@ class ConfigboxOpenApiHelper {
 				'description' => 'Runs one of the store\'s renderers on the selections in the body and answers with what it makes. Nothing is kept. '
 					.'The request and the answer have the shapes CBX uses with an image endpoint, so another CBX store can name this address as its endpoint, with the API key as its authorization. '
 					.'The renderer\'s settings are those of the product where it uses this renderer, else those in Settings.'
-					."\n\nThe answer follows `Accept`: `image/*` gives the bare picture, `model/gltf-binary` the bare GLB file, everything else JSON with both in base64, without the `data` envelope. Needs `catalog:read`.",
+					."\n\nThe answer follows `Accept`: `image/*` gives the bare picture, `model/gltf-binary` the bare GLB file, everything else JSON with both in base64, without the `data` envelope. Needs `catalog:view`.",
 				'operationId' => 'makeVisualization',
 				'parameters' => array(array('name' => 'renderer', 'in' => 'path', 'required' => true,
 					'description' => 'The renderer\'s key.', 'schema' => array('type' => 'string'))),
@@ -2243,8 +2243,8 @@ class ConfigboxOpenApiHelper {
 			'post' => array(
 				'tags' => array($tag),
 				'summary' => 'Create '.self::getEntityPhrase($entity),
-				'description' => 'Creates one record. A required translatable field must carry EVERY active '
-					.'language. Unknown field names are refused rather than ignored.',
+				'description' => 'Creates one record. A required translatable field must carry the store\'s DEFAULT '
+					.'language; the others are optional. Unknown field names are refused rather than ignored.',
 				'operationId' => 'create'.self::getSchemaName($entity, ''),
 				'requestBody' => array(
 					'required' => true,

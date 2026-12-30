@@ -126,9 +126,9 @@
 	padding-bottom:12px;
 }
 
-/* The chip being dragged is jQuery UI's helper clone, positioned inside the picker column; without
+/* The chip being dragged is a copy that sits in the picker column (configbox/dragdrop); without
  * a z-index of its own it would slide UNDER the sticky canvas it is being dragged onto. */
-#calc-editor .ui-draggable-dragging {
+#calc-editor .cb-dragging {
 	z-index:1060;
 }
 

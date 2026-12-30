@@ -8,8 +8,8 @@ account, the store approves it like any other account request, and the access is
 customer's company with its own limits.
 
 Since 3.8.145. Code: `helpers/machineaccess.php` (`ConfigboxMachineAccess`,
-`ConfigboxMachineAccessMail`), `controllers/machineaccess.php` (customer tasks),
-`controllers/machineaccesses.php` + `views/machineaccesses` (back office),
+`ConfigboxMachineAccessMail`), `src/Agents/Controllers/MachineAccessController.php` (customer tasks),
+`src/Agents/Controllers/MachineAccessesController.php` + `views/machineaccesses` (back office),
 `views/agentaccess/tmpl/systems.php` (the customer's part of the AI agents page),
 `views/companies/tmpl/machinerequest.php` (the Account requests card). Table: `#__cbx_machine_access`
 (migration `3.8.145`).
@@ -23,7 +23,7 @@ One row of `#__cbx_machine_access` is both the request and the access:
 | `kind` | `company` (a buying company's administrator asked), `partner` (a sales partner's person asked), `personal` (a customer without a company) |
 | `company_party_id`, `owner_cb_user_id`, `owner_party_id` | whose it is, who asked |
 | `name`, `software`, `purpose`, `contact_name`, `contact_email`, `volume` | the request |
-| `powers` | `read` (storefront:read), `quotes` (+ storefront:write), `orders` (+ storefront:order, where the company may order) |
+| `powers` | `read` (shop:view), `quotes` (+ shop:manage), `orders` (+ shop:order, where the company may order) |
 | `order_limit_net`, `order_limit_month_net` | only with `orders`; NULL = no limit |
 | `ip_allowlist` | addresses / CIDR ranges, one per line; NULL = any |
 | `punchout_protocol` | NULL, `cxml` or `oci` (not with `read`) |
@@ -36,9 +36,8 @@ approved sales partner; a customer without a company for themselves. Never a ser
 never an account the company denied AI agents (`ConfigboxAgentAccess::isDeniedByCompany()`), never a
 blocked account.
 
-**Whether it needs approval** follows the AI agent setting (`ConfigboxAgentAccess::getModeForUser()`
-if it exists - it does not, so `getMode()`, the store's setting for personal accounts, decides for every
-kind): `everyone` sets it up at once (the secret is
+**Whether it needs approval** follows the AI agent setting (`ConfigboxMachineAccess::getMode()`, which asks
+`ConfigboxAgentAccess::resolve()`, so the levels of customer group, company and person count): `everyone` sets it up at once (the secret is
 shown once on the page), `on_request` files it for Account requests, `none` / switched off offers
 nothing. Who decides: staff, and regional sales managers where the store lets them decide requests
 (`ConfigboxAgentAccess::mayDecideRequest()`, `TASK_SWITCHES` `requests`) - called through a
@@ -65,7 +64,8 @@ account with the scopes of `powers`, and with PunchOut a `#__cbx_punchout_accoun
 approvers decide exactly as for a human buyer (`company_limit`, `company_month_limit`). A partner's or
 personal system carries them on the client (per order) and on its `#__cbx_agent_connection` row (per
 month), the AI agent mechanism (`connection_limit`, `connection_month_limit`). Because a system cannot
-sign in to approve, `ConfigboxCommerce2Mandate::getDecisionBlocker()` and `notifyApprovers()` ask
+sign in to approve, `Sales\Approvals\Company\DecisionRights::getBlocker()` (old name
+`ConfigboxCommerce2Mandate::getDecisionBlocker()`) and `ApprovalMails::tellApprovers()` ask
 `ConfigboxMachineAccess::getDeciderPartyIds()`: for a partner's system the partner's other (non-system)
 people decide and are mailed.
 
@@ -280,6 +280,6 @@ to a live instance of each system.
   the buyer's view, overlap / sign-in method / the system on the company tab).
 - PunchOut and purchase orders: `com_configbox_punchout.md` §9.
 
-Seams in `controllers/testautomation.php`: `getMachineAccessContext`, `requestMachineAccess`,
+Seams in `src/Store/Controllers/TestAutomationController.php`: `getMachineAccessContext`, `requestMachineAccess`,
 `decideMachineAccess`, `machineAccessSecret` (`which`, `overlap`), `machineAccessSignIn`,
 `machineAccessSettings`, `revokeMachineAccess`, `getMachineAccess`, `jwksPublish` / `jwksServe`.

@@ -11,6 +11,17 @@
  * .view-adminmainmenu rules (joomla-admin-atum-native.css), which style the menu as a column.
  * ================================================================================================= */
 
+/* Joomla 4's Atum has the sidebar's colours, but no custom properties for them. :where() counts nothing, so that
+ * Atum's own values win wherever it has them. */
+:where(:root) {
+	--sidebar-item-color:#fff;
+	--sidebar-item-color-hvr:var(--template-text-light, #fff);
+	--sidebar-item-bg-hvr:var(--template-bg-dark-65, rgba(255, 255, 255, .1));
+	--main-nav-mm-active-bg:var(--template-bg-dark-70, rgba(255, 255, 255, .15));
+	--main-nav-ul-bg:var(--template-bg-dark-75, rgba(255, 255, 255, .08));
+	--main-nav-divider-bg:var(--template-bg-dark-60, rgba(255, 255, 255, .25));
+}
+
 /* The menu column is empty now: the content takes the full width. */
 .cb-menu-in-host-sidebar>.row>.cb-admin-menu-col {
 	display:none;

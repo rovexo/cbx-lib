@@ -7,7 +7,7 @@ Run every pending ConfigBox database migration, core and customization - what an
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:write` |
+| Needs | `system:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 
@@ -32,6 +32,7 @@ The answer is a JSON object. It arrives as `structuredContent` and, for clients 
 | `result.applied_core` | array | no | The core scripts that ran. |
 | `result.applied_customization` | array | no | The customization scripts that ran. |
 | `result.fresh_install` | any | no | Whether this was a fresh install. |
+| `result.notes` | array | no | What the scripts left to read, each with a level (note or warning) and a text: the views the table rename made again, a view it could not make again, a trigger that names a renamed table. |
 
 ## Errors
 
@@ -83,7 +84,10 @@ Answer:
                 "applied_customization": [
                     null
                 ],
-                "fresh_install": null
+                "fresh_install": null,
+                "notes": [
+                    null
+                ]
             }
         },
         "isError": false

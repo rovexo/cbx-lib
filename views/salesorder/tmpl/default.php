@@ -15,6 +15,7 @@ if ($this->order) { ?>
 			$this->renderView('head');
 			$this->renderView('facts');
 			$this->renderView('buyertype');
+			$this->renderView('delivery');
 			$this->renderView('payment');
 			$this->renderView('notes');
 			$this->renderView('legal');
@@ -30,6 +31,11 @@ if ($this->order) { ?>
 // folded under "Edit the order" (part editform).
 if (!$this->isProvisional) {
 	$this->renderView('editform');
+}
+
+// Where the parcels are, and adding one (Rovexo\CbxCore\Sales\Shipping\Shipments)
+if ($this->showShipments) {
+	$this->renderView('shipments');
 }
 
 // The invoice (ConfigboxCommerceInvoice) and the refunds with their credit notes (ConfigboxOrderRefund) - forms of

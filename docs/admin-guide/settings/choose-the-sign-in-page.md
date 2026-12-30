@@ -14,9 +14,15 @@ description: The setting "Sign-in page" - ConfigBox's own sign-in page or the we
 area, the quote and order pages, the account page) and the account control in the top bar follow
 it - and they all bring the customer back to the page they came from.
 
+On **Laravel** and **Symfony**, customers always sign in on ConfigBox's page, whatever the setting says: CBX knows no other
+sign-in page of the application. Staff sign in on a page of their own
+([CBX on Laravel](../getting-started/platform/cbx-on-laravel.md),
+[CBX on Symfony](../getting-started/platform/cbx-on-symfony.md)).
+
 On **WordPress**, the back office always signs in on WordPress's own form: a visitor who opens
 `/wp-admin/` or `wp-login.php` gets it in either setting. Administrators and other staff then land
-in wp-admin; a customer who signs in there lands in the shop.
+in wp-admin; a customer who signs in there lands in the shop. The **Register** link of WordPress's
+own form always leads to ConfigBox's way to a customer account, whatever the setting says.
 
 Open **Settings**, unfold **Customer sign-in** and pick the **Sign-in page**. Press **Save**.
 

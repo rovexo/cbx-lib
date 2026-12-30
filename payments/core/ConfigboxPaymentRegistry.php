@@ -8,7 +8,7 @@ defined('CB_VALID_ENTRY') or die();
  * ConfigboxPaymentProvider<Ucfirstkey>; the customization dir's payments/providers/ mirror wins on
  * key collision, so a client install can override a shipped provider without forking it.
  *
- * Settings live on the PAYMENT METHOD row (`#__configbox_payment_methods`.params, ini style, as the
+ * Settings live on the PAYMENT METHOD row (`#__cbx_payment_methods`.params, ini style, as the
  * commercial method config always has) — a provider key alone has no settings of its own, which is
  * what lets one shop run e.g. two Stripe methods with different accounts.
  */
@@ -84,7 +84,7 @@ class ConfigboxPaymentRegistry {
 	public static function getSettingsForProvider($key) {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery(
-			"SELECT `params` FROM `#__configbox_payment_methods` WHERE `provider` = :key AND `published` = '1' ORDER BY `ordering` LIMIT 1",
+			"SELECT `params` FROM `#__cbx_payment_methods` WHERE `provider` = :key AND `published` = '1' ORDER BY `ordering` LIMIT 1",
 			array('key' => $key));
 		$params = (string) $db->loadResult();
 		// Through the one reader: secrets decrypt here and only here (docs §15b).

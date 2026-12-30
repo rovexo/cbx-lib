@@ -7,7 +7,7 @@ Everything needed to write a conditional rule for one product: the rule vocabula
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:read` |
+| Needs | `catalog:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

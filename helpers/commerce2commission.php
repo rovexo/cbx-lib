@@ -14,7 +14,7 @@ defined('CB_VALID_ENTRY') or die();
  *   1. this partner for this product   cbx_sales_partner_product
  *   2. the product, for the partner's  cbx_product_group_rate - the group is the partner company's
  *      customer group                  (cbx_company.customer_group_id), not its customer's
- *   3. the product                     configbox_products.partner_commission_percent / partner_overage_percent
+ *   3. the product                     cbx_products.partner_commission_percent / partner_overage_percent
  *   4. the partner                     cbx_company.commission_percent / overage_percent - while
  *                                      override_commission / override_overage is on
  *   5. the store                       settings partner_commission_percent / partner_overage_percent
@@ -25,6 +25,9 @@ defined('CB_VALID_ENTRY') or die();
  * and never looked up again for it - a rate changed later applies to later documents. The AMOUNTS
  * follow the line: they are recalculated when the store releases other prices and when the partner
  * sets what it charges.
+ *
+ * REFUNDS. Where the store says so (setting partner_refund_deduction), a refund books a deduction with the day of the
+ * refund (Sales\Commission\RefundDeductions); the order's own commission stays as it was earned.
  *
  * Money stays where it is: nothing here pays anybody. The figures are what the store and the partner
  * settle by.
@@ -110,7 +113,7 @@ class Commerce2CommissionService {
 
 			$db = KenedoPlatform::getDb();
 
-			$db->setQuery("SELECT `partner_commission_percent` AS `commission`, `partner_overage_percent` AS `overage` FROM `#__configbox_products` WHERE `id` = ".$productId);
+			$db->setQuery("SELECT `partner_commission_percent` AS `commission`, `partner_overage_percent` AS `overage` FROM `#__cbx_products` WHERE `id` = ".$productId);
 			$product = $db->loadAssoc();
 			$levels['product'] = $product ? $product : array('commission' => null, 'overage' => null);
 
@@ -188,7 +191,10 @@ class Commerce2CommissionService {
 
 			if ($line->commission_pct === null || $line->overage_pct === null) {
 				// First time: freeze the percentages onto the line.
-				$rates = self::resolveRates($partner, (int) $line->product_id);
+				// The delivery line (Rovexo\CbxCore\Sales\Delivery) earns nothing: commissions are on the goods
+				$rates = (isset($line->line_kind) && $line->line_kind === 'delivery')
+					? array('commissionPercent' => 0, 'overagePercent' => 0)
+					: self::resolveRates($partner, (int) $line->product_id);
 				$line->commission_pct = $rates['commissionPercent'];
 				$line->overage_pct = $rates['overagePercent'];
 				$update->commission_pct = $line->commission_pct;
@@ -512,7 +518,7 @@ class Commerce2CommissionService {
 	 * @param int    $docId
 	 * @return array|null null for a document no partner raised. Otherwise decimal strings:
 	 *   commissionPercent (effective), commission, overage, total, customerTotalNet (null when the
-	 *   partner set no price), currency, and `lines`: line id => commissionPercent, commission,
+	 *   partner set no price), currency, `deductions` (after refunds, of an order: DeductionList) and `lines`: line id => commissionPercent, commission,
 	 *   overagePercent, overage, customerUnitPriceNet.
 	 */
 	public static function getEarnings($type, $docId) {
@@ -538,6 +544,9 @@ class Commerce2CommissionService {
 			'total'             => Commerce2QuoteService::decimal((float) $doc->commission_total + (float) $doc->overage_total),
 			'customerTotalNet'  => ($doc->partner_total_net !== null) ? Commerce2QuoteService::decimal($doc->partner_total_net) : null,
 			'currency'          => (string) $doc->currency,
+			// What refunds of the order took back (Sales\Commission\RefundDeductions): total is what was earned, less them it
+			// is what the partner keeps
+			'deductions'        => ($type === 'order') ? \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\DeductionList::class)->getOfOrder((int) $docId) : array(),
 			'lines'             => array(),
 		);
 
@@ -555,29 +564,36 @@ class Commerce2CommissionService {
 	}
 
 	/**
-	 * What a partner has earned so far, for its overview.
+	 * What a partner has earned so far, for its overview - in the store's base currency, whatever currencies its orders are
+	 * in. Cancelled orders count nothing.
 	 *
 	 * @param int $partnerId
 	 * @param int $ownOfPartyId Only the orders this employee raised or bought (an employee who sees only
 	 *                          their own documents, ConfigboxCommerce2PartnerTeam); 0 = the company's.
-	 * @return array orders (count), orderNet, commission, overage, total - decimal strings; open quotes
-	 *               are not earnings and are not in here.
+	 * @return array orders (count), orderNet, commission, overage, deducted (taken back after refunds,
+	 *               Sales\Commission\RefundDeductions), total (commission and overage less that) - decimal strings;
+	 *               open quotes are not earnings and are not in here.
 	 */
 	public static function getPartnerTotals($partnerId, $ownOfPartyId = 0) {
 
-		$own = $ownOfPartyId ? ' AND '.ConfigboxCommerce2PartnerTeam::ownDocumentsCondition((int) $ownOfPartyId) : '';
+		$own = $ownOfPartyId ? ConfigboxCommerce2PartnerTeam::ownDocumentsCondition((int) $ownOfPartyId, '`o`.') : '';
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) AS `orders`, COALESCE(SUM(`total_net`), 0) AS `net`, COALESCE(SUM(`commission_total`), 0) AS `commission`, COALESCE(SUM(`overage_total`), 0) AS `overage`
-			FROM `#__cbx_order` WHERE `sales_partner_id` = ".(int) $partnerId." AND `status` != 'cancelled' AND ".ConfigboxCommerce2Provisional::sqlVisible().$own);
+		$db->setQuery("SELECT COUNT(*) AS `orders`, COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`o`.`total_net`', '`o`.')."), 0) AS `net`,
+				COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`o`.`commission_total`', '`o`.')."), 0) AS `commission`,
+				COALESCE(SUM(".ConfigboxDocumentCurrency::sqlToBase('`o`.`overage_total`', '`o`.')."), 0) AS `overage`
+			FROM `#__cbx_order` AS `o` WHERE `o`.`sales_partner_id` = ".(int) $partnerId." AND `o`.`status` != 'cancelled' AND ".ConfigboxCommerce2Provisional::sqlVisible('`o`.').($own ? ' AND '.$own : ''));
 		$row = $db->loadObject();
+
+		$deducted = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\DeductionList::class)->getTotalOfPartner((int) $partnerId, $own);
 
 		return array(
 			'orders'     => $row ? (int) $row->orders : 0,
 			'orderNet'   => Commerce2QuoteService::decimal($row ? $row->net : 0),
 			'commission' => Commerce2QuoteService::decimal($row ? $row->commission : 0),
 			'overage'    => Commerce2QuoteService::decimal($row ? $row->overage : 0),
-			'total'      => Commerce2QuoteService::decimal($row ? ((float) $row->commission + (float) $row->overage) : 0),
+			'deducted'   => Commerce2QuoteService::decimal($deducted),
+			'total'      => Commerce2QuoteService::decimal($row ? ((float) $row->commission + (float) $row->overage - $deducted) : 0),
 		);
 	}
 

@@ -5,74 +5,72 @@
  * the buttons are ordinary `.trigger-kenedo-form-task` buttons and the answer lands in the form's
  * message area like a save's does.
  */
-define(['cbj', 'configbox/server', 'kenedo'], function(cbj, server, kenedo) {
+import cbj from 'cbj';
+import server from 'configbox/server';
+import kenedo from 'kenedo';
 
-	"use strict";
+/**
+ * @exports configbox/adminWebhooks
+ */
+const module = {
 
-	/**
-	 * @exports configbox/adminWebhooks
-	 */
-	const module = {
+	initFormEach: function() {
+		module.registerFormTasks();
+	},
 
-		initFormEach: function() {
-			module.registerFormTasks();
-		},
+	registerFormTasks: function() {
 
-		registerFormTasks: function() {
+		const tasks = {
+			sendTest: { controller: 'adminwebhooks', task: 'sendTest' },
+			retryDelivery: { controller: 'adminwebhookdeliveries', task: 'retryDelivery' },
+		};
 
-			const tasks = {
-				sendTest: { controller: 'adminwebhooks', task: 'sendTest' },
-				retryDelivery: { controller: 'adminwebhookdeliveries', task: 'retryDelivery' },
-			};
+		cbj.each(tasks, function(name, spec) {
 
-			cbj.each(tasks, function(name, spec) {
+			kenedo.registerFormTaskHandler(name, async function(form, btn) {
 
-				kenedo.registerFormTaskHandler(name, async function(form, btn) {
+				const id = parseInt(form.find('#id').val(), 10) || 0;
 
-					const id = parseInt(form.find('#id').val(), 10) || 0;
+				if (!id) {
+					kenedo.showResponseMessages(form, ['Save first.'], []);
+					btn.removeClass('disabled');
+					return;
+				}
 
-					if (!id) {
-						kenedo.showResponseMessages(form, ['Save first.'], []);
-						btn.removeClass('disabled');
-						return;
-					}
+				btn.addClass('cb-busy');
+				kenedo.showResponseMessages(form, [], []);
 
-					btn.addClass('cb-busy');
-					kenedo.showResponseMessages(form, [], []);
-
-					try {
-						const response = await server.request(spec.controller, spec.task, { id: id });
-						kenedo.showResponseMessages(form, response.errors, response.messages);
-						module.refreshDeliveries(form);
-					}
-					finally {
-						btn.removeClass('cb-busy');
-						btn.removeClass('disabled');
-					}
-
-				});
+				try {
+					const response = await server.request(spec.controller, spec.task, { id: id });
+					kenedo.showResponseMessages(form, response.errors, response.messages);
+					module.refreshDeliveries(form);
+				}
+				finally {
+					btn.removeClass('cb-busy');
+					btn.removeClass('disabled');
+				}
 
 			});
 
-		},
+		});
 
-		/**
-		 * The deliveries list under the webhook form shows the new attempt without a page reload.
-		 *
-		 * @param {jQuery} form
-		 */
-		refreshDeliveries: function(form) {
+	},
 
-			const list = form.find('.property-name-deliveries .intra-list .cb-list').first();
+	/**
+	 * The deliveries list under the webhook form shows the new attempt without a page reload.
+	 *
+	 * @param {jQuery} form
+	 */
+	refreshDeliveries: function(form) {
 
-			if (list.length && list.closest('.kenedo-view.cb-content').closest('.intra-list').length) {
-				kenedo.refreshList(list);
-			}
+		const list = form.find('.property-name-deliveries .intra-list .cb-list').first();
 
-		},
+		if (list.length && list.closest('.kenedo-view.cb-content').closest('.intra-list').length) {
+			kenedo.refreshList(list);
+		}
 
-	};
+	},
 
-	return module;
+};
 
-});
+export default module;

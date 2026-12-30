@@ -25,14 +25,10 @@
             "x-configbox-property-type": "id"
         },
         "label": {
-            "description": "URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 18,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
@@ -67,7 +63,7 @@
             "x-configbox-property-type": "published"
         },
         "title": {
-            "description": "Title — The page heading, and its label in the configurator's step navigation. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Title — The page heading, and its label in the configurator's step navigation. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create the store's DEFAULT language must be present, the others are optional; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 3,
             "x-configbox-property-type": "translatable",

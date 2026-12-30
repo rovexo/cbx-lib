@@ -1,4 +1,8 @@
 <?php
+
+use Rovexo\CbxCore\Catalog\Transfer\PackageClassNames;
+use Rovexo\CbxCore\Cbx;
+
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -64,7 +68,7 @@ class ConfigboxProductTransferImportHelper {
 	 *
 	 * @see isSkippableReference()
 	 */
-	const SKIPPABLE_REFERENCE_MODELS = array('ConfigboxModelCustomerGroups');
+	const SKIPPABLE_REFERENCE_MODELS = array(\Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::class);
 
 	/**
 	 * Whether a reference to a record of this model that the site does not have only drops what needs it.
@@ -73,7 +77,16 @@ class ConfigboxProductTransferImportHelper {
 	 * @return bool
 	 */
 	public static function isSkippableReference($modelClass) {
-		return in_array(strtolower((string) $modelClass), array_map('strtolower', static::SKIPPABLE_REFERENCE_MODELS), true);
+
+		// Either form of a name means the model: a store's list may still say ConfigboxModelCustomerGroups
+		foreach (static::SKIPPABLE_REFERENCE_MODELS as $skippable) {
+			if (\Rovexo\CbxCore\Framework\Compat\NewNames::same((string) $modelClass, $skippable)) {
+				return true;
+			}
+		}
+
+		return false;
+
 	}
 
 	/** @var array The options of the import that is running. @see importProduct */
@@ -111,8 +124,15 @@ class ConfigboxProductTransferImportHelper {
 			$package['tree']['record']['published'] = '0';
 		}
 
+		// One form of every class name, whoever wrote it: a package of an older format, a map that was kept in
+		// the database (an import job, a working copy of the builder), a caller that still says ConfigboxModelX
+		$package = Cbx::get(PackageClassNames::class)->inNewNames($package);
+		$resolvedReferences = \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys($resolvedReferences);
+		$reassignIds = \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys($reassignIds);
+
 		$optionsBefore = self::$options;
 		self::$options = $options + array('targetIds' => array(), 'uniqueSegments' => false);
+		self::$options['targetIds'] = \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys((array) self::$options['targetIds']);
 
 		// The materials references are checked once, when everything is there
 		ConfigboxBomHelper::pauseReferences(true);
@@ -138,7 +158,7 @@ class ConfigboxProductTransferImportHelper {
 			// product package is the products model as THIS install resolves it; below the root, every
 			// node is admitted by the relation this install's models declare for its position.
 			$productId = self::importNode($package['tree'], $mode, $filesBaseDir, $resolvedReferences, NULL, $created, $reassignIds,
-				array('model' => get_class(KenedoModel::getModel('ConfigboxModelProducts')), 'foreignKey' => NULL));
+				array('model' => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore(KenedoModel::getModel('ConfigboxModelProducts')), 'foreignKey' => NULL));
 
 			ConfigboxProductTransferHelper::trace('Product import: pass one done - '.self::describeCreated($created).'.');
 
@@ -239,13 +259,13 @@ class ConfigboxProductTransferImportHelper {
 		$productModel = KenedoModel::getModel('ConfigboxModelProducts');
 		$properties = $productModel->getProperties();
 
-		if (!isset($properties['taxclass_id']) || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_products', 'taxclass_id')) {
+		if (!isset($properties['taxclass_id']) || !ConfigboxUpdateHelper::tableFieldExists('#__cbx_products', 'taxclass_id')) {
 			return array('state' => 'n/a', 'note' => '', 'taxClassId' => 0);
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT p.`taxclass_id` FROM `#__configbox_products` AS p
-			JOIN `#__configbox_tax_classes` AS t ON t.`id` = p.`taxclass_id` WHERE p.`id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT p.`taxclass_id` FROM `#__cbx_products` AS p
+			JOIN `#__cbx_tax_classes` AS t ON t.`id` = p.`taxclass_id` WHERE p.`id` = :id", array('id' => (int) $productId));
 		$current = (int) $db->loadResult();
 
 		if ($current > 0) {
@@ -264,7 +284,7 @@ class ConfigboxProductTransferImportHelper {
 				'note' => KText::_('PRODUCT_IMPORT_NO_TAX_CLASS', 'No tax class: this site has none, so the product is sold without VAT (0 %). Create a tax class under Tax classes and assign it to the product.'));
 		}
 
-		$db->setPreparedQuery("UPDATE `#__configbox_products` SET `taxclass_id` = :class WHERE `id` = :id", array('class' => $taxClassId, 'id' => (int) $productId));
+		$db->setPreparedQuery("UPDATE `#__cbx_products` SET `taxclass_id` = :class WHERE `id` = :id", array('class' => $taxClassId, 'id' => (int) $productId));
 		$db->query();
 
 		$title = '';
@@ -323,7 +343,8 @@ class ConfigboxProductTransferImportHelper {
 	 */
 	protected static function importNode(array $node, $mode, $filesBaseDir, array $resolvedReferences, $parentId, array &$created, array $reassignIds, array $relation) {
 
-		$modelName = $node['modelName'];
+		// The key of $created and what the relation is compared with: the class under the namespace
+		$modelName = \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore((string) $node['modelName']);
 
 		// WHAT AN IMPORT MAY CREATE IS DECIDED BY THE MODEL PROPERTIES, NOT BY A LIST OF MODEL NAMES.
 		// Every node arrives here through a relation THIS install's models declare - the products model
@@ -335,9 +356,10 @@ class ConfigboxProductTransferImportHelper {
 		// declarations ARE the test - which a hardcoded list of stock models got wrong: it refused
 		// records the property-driven export had legitimately put in the package.
 		//
-		// Compared lowercase: PHP class names are case-insensitive, and the package's spelling comes
-		// from whatever case the source install's declaration used.
-		if (strtolower($modelName) !== strtolower($relation['model'])) {
+		// Compared as classes, not as texts: PHP class names are case-insensitive, the package's spelling comes
+		// from whatever the source install wrote, and a relation of a store's own property type may still name
+		// its model the way it was named before the namespaces.
+		if (!\Rovexo\CbxCore\Framework\Compat\NewNames::same((string) $modelName, (string) $relation['model'])) {
 			throw KenedoSystemException::logged('The package asks to create a "'.$modelName.'" record where this '
 				.'install\'s models allow only "'.$relation['model'].'" records - refusing to create it.');
 		}
@@ -392,12 +414,12 @@ class ConfigboxProductTransferImportHelper {
 		// Calculation keys are left EMPTY here and filled in by pass two.
 		//
 		// The package's value is the calculation's ID ON THE SOURCE, and these columns are real foreign
-		// keys into #__configbox_calculations. Nothing has created the calculations yet - questions are
+		// keys into #__cbx_calculations. Nothing has created the calculations yet - questions are
 		// created before importCalculations() runs - so writing the source's ID now is writing a key to
 		// a row that does not exist, and MySQL refuses it:
 		//
 		//   Cannot add or update a child row: a foreign key constraint fails
-		//   (`configbox_questions`, CONSTRAINT `..._ibfk_3` FOREIGN KEY (`calcmodel_id_max_val`))
+		//   (`cbx_questions`, CONSTRAINT `..._ibfk_3` FOREIGN KEY (`calcmodel_id_max_val`))
 		//
 		// This hid behind the round-trip test for as long as source and target were the SAME site,
 		// where the source's IDs happen to exist. It is not specific to exact mode: a 'new' import into
@@ -447,7 +469,7 @@ class ConfigboxProductTransferImportHelper {
 
 		if ($childModelName) {
 			$childRelation = array(
-				'model'      => get_class(KenedoModel::getModel($childModelName)),
+				'model'      => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore(KenedoModel::getModel($childModelName)),
 				'foreignKey' => $model->getChildModelForeignKey(),
 			);
 		}
@@ -570,7 +592,7 @@ class ConfigboxProductTransferImportHelper {
 	 */
 	protected static function isReassigned(KenedoModel $model, $sourceId, array $reassignIds) {
 
-		foreach (array(get_class($model), $model->getModelName()) as $name) {
+		foreach (array(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model), $model->getModelName()) as $name) {
 			if (in_array((int)$sourceId, array_map('intval', $reassignIds[$name] ?? array()), true)) {
 				return true;
 			}
@@ -614,7 +636,7 @@ class ConfigboxProductTransferImportHelper {
 		// new id too, because importNode passes it down.
 		$reassigned = self::isReassigned($model, $sourceId, $reassignIds);
 
-		$targetId = ($mode === self::MODE_NEW || $reassigned) ? NULL : self::getTargetId(get_class($model), $sourceId);
+		$targetId = ($mode === self::MODE_NEW || $reassigned) ? NULL : self::getTargetId(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model), $sourceId);
 
 		$data->{$tableKey} = $targetId;
 
@@ -647,7 +669,7 @@ class ConfigboxProductTransferImportHelper {
 		$newId = (int)$data->{$tableKey};
 
 		if (!$newId) {
-			throw KenedoSystemException::logged('Storing a '.get_class($model).' record from the package produced no ID.');
+			throw KenedoSystemException::logged('Storing a '.\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model).' record from the package produced no ID.');
 		}
 
 		return $newId;
@@ -720,7 +742,7 @@ class ConfigboxProductTransferImportHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery(
-			"SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = :langType AND `language_tag` = :tag AND `text` = :segment AND `key` <> :ownId",
+			"SELECT COUNT(*) FROM `#__cbx_strings` WHERE `type` = :langType AND `language_tag` = :tag AND `text` = :segment AND `key` <> :ownId",
 			array('langType' => (int)$langType, 'tag' => $languageTag, 'segment' => $segment, 'ownId' => (int)$ownId)
 		);
 
@@ -898,21 +920,21 @@ class ConfigboxProductTransferImportHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$productId = $created['ConfigboxModelProducts'][$package['productId']] ?? NULL;
+		$productId = $created[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class][$package['productId']] ?? NULL;
 
 		$model = KenedoModel::getModel('ConfigboxModelCalculations');
 		$targetIds = array();
 
 		foreach ($package['calculations'] as $calculation) {
 			$id = (int) $calculation['record']['id'];
-			$targetIds[$id] = ($mode === self::MODE_NEW || self::isReassigned($model, $id, $reassignIds)) ? NULL : self::getTargetId(get_class($model), $id);
+			$targetIds[$id] = ($mode === self::MODE_NEW || self::isReassigned($model, $id, $reassignIds)) ? NULL : self::getTargetId(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model), $id);
 		}
 
 		// EXACT MODE CLEARS THE DEFINITIONS OF ALL OF THEM BEFORE WRITING ANY, because they refer to each
 		// other - a price table multiplied by a quantity-discount matrix, a matrix whose axis is a
 		// calculation - through real foreign keys.
 		//
-		// The rows of #__configbox_calculations themselves STAY and are written over, with the product they
+		// The rows of #__cbx_calculations themselves STAY and are written over, with the product they
 		// belong to left as it is. A question of another
 		// product may use the same calculation, and that key is ON DELETE SET NULL: deleting the row and
 		// putting it back took the other product's price away without a word.
@@ -933,16 +955,16 @@ class ConfigboxProductTransferImportHelper {
 
 			$row->id = $targetIds[$sourceId];
 
-			if ($row->id !== NULL && self::rowExists('#__configbox_calculations', 'id', $row->id)) {
-				self::updateColumns('#__configbox_calculations', 'id', $row->id, array('name' => $row->name, 'type' => $row->type));
+			if ($row->id !== NULL && self::rowExists('#__cbx_calculations', 'id', $row->id)) {
+				self::updateColumns('#__cbx_calculations', 'id', $row->id, array('name' => $row->name, 'type' => $row->type));
 			}
 			else {
-				$db->insertObject('#__configbox_calculations', $row, 'id');
+				$db->insertObject('#__cbx_calculations', $row, 'id');
 			}
 
 			$newId = (int)$row->id;
 
-			$created['ConfigboxModelCalculations'][$sourceId] = $newId;
+			$created[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class][$sourceId] = $newId;
 			KenedoModel::recordCopyId('calculations', $sourceId, $newId);
 
 			self::insertCalculationPayload($calculation, $newId);
@@ -960,7 +982,7 @@ class ConfigboxProductTransferImportHelper {
 	 * inserting a key to a row that does not exist here, and the database refuses it:
 	 *
 	 *   Cannot add or update a child row: a foreign key constraint fails
-	 *   (`configbox_calculation_matrices`, CONSTRAINT `..._ibfk_9` FOREIGN KEY (`row_question_id`))
+	 *   (`cbx_calculation_matrices`, CONSTRAINT `..._ibfk_9` FOREIGN KEY (`row_question_id`))
 	 *
 	 * Same blind spot as the record-level calculation keys: on ONE site the source's IDs happen to
 	 * exist, so a round trip never sees it. This one was found by importing into a second install.
@@ -980,7 +1002,7 @@ class ConfigboxProductTransferImportHelper {
 		if (!empty($payload['formula'])) {
 			$row = (object)$payload['formula'];
 			$row->id = $newId;
-			$db->insertObject('#__configbox_calculation_formulas', $row, 'id');
+			$db->insertObject('#__cbx_calculation_formulas', $row, 'id');
 		}
 
 		if (!empty($payload['code'])) {
@@ -992,7 +1014,7 @@ class ConfigboxProductTransferImportHelper {
 				$row->{$key} = NULL;
 			}
 
-			$db->insertObject('#__configbox_calculation_codes', $row, 'id');
+			$db->insertObject('#__cbx_calculation_codes', $row, 'id');
 
 		}
 
@@ -1008,14 +1030,14 @@ class ConfigboxProductTransferImportHelper {
 				$row->{$key} = NULL;
 			}
 
-			$db->insertObject('#__configbox_calculation_matrices', $row, 'id');
+			$db->insertObject('#__cbx_calculation_matrices', $row, 'id');
 
 		}
 
 		foreach ($payload['matrixData'] ?? array() as $dataRow) {
 			$row = (object)$dataRow;
 			$row->id = $newId;
-			$db->insertObject('#__configbox_calculation_matrices_data', $row, 'id');
+			$db->insertObject('#__cbx_calculation_matrices_data', $row, 'id');
 		}
 
 	}
@@ -1035,7 +1057,7 @@ class ConfigboxProductTransferImportHelper {
 		$db = KenedoPlatform::getDb();
 
 		foreach (array('calculation_formulas', 'calculation_codes', 'calculation_matrices_data', 'calculation_matrices') as $table) {
-			$db->setPreparedQuery("DELETE FROM `#__configbox_".$table."` WHERE `id` IN (:ids)", array('ids' => array_values(array_map('intval', $calculationIds))));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_".$table."` WHERE `id` IN (:ids)", array('ids' => array_values(array_map('intval', $calculationIds))));
 			$db->query();
 		}
 
@@ -1064,7 +1086,7 @@ class ConfigboxProductTransferImportHelper {
 
 		foreach ($package['calculations'] as $calculation) {
 
-			$newId = $created['ConfigboxModelCalculations'][$calculation['record']['id']] ?? NULL;
+			$newId = $created[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class][$calculation['record']['id']] ?? NULL;
 
 			if ($newId === NULL) {
 				continue;
@@ -1247,7 +1269,7 @@ class ConfigboxProductTransferImportHelper {
 		if (!empty($payload['formula'])) {
 			$rewritten = self::remapJsonReferences($payload['formula']['calc'] ?? NULL, $copyIds);
 			if ($rewritten !== NULL) {
-				self::updateColumns('#__configbox_calculation_formulas', 'id', $newId, array('calc' => $rewritten));
+				self::updateColumns('#__cbx_calculation_formulas', 'id', $newId, array('calc' => $rewritten));
 			}
 		}
 
@@ -1263,7 +1285,7 @@ class ConfigboxProductTransferImportHelper {
 
 			$updates['code'] = self::remapCalculationCodeString($payload['code']['code'] ?? '', $copyIds);
 
-			self::updateColumns('#__configbox_calculation_codes', 'id', $newId, $updates);
+			self::updateColumns('#__cbx_calculation_codes', 'id', $newId, $updates);
 
 		}
 
@@ -1284,7 +1306,7 @@ class ConfigboxProductTransferImportHelper {
 			}
 
 			if ($updates) {
-				self::updateColumns('#__configbox_calculation_matrices', 'id', $newId, $updates);
+				self::updateColumns('#__cbx_calculation_matrices', 'id', $newId, $updates);
 			}
 
 			self::remapMatrixCoordinates(
@@ -1339,7 +1361,7 @@ class ConfigboxProductTransferImportHelper {
 		// already holds y = 1 with the same x. Which rows collide depends on the ID arithmetic, so it
 		// is intermittent rather than reliably absent. Clearing the set and writing it back removes
 		// the ordering problem instead of trying to sequence around it.
-		$db->setPreparedQuery("DELETE FROM `#__configbox_calculation_matrices_data` WHERE `id` = :id", array('id' => (int)$newId));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_calculation_matrices_data` WHERE `id` = :id", array('id' => (int)$newId));
 		$db->query();
 
 		foreach ($payload['matrixData'] ?? array() as $dataRow) {
@@ -1355,7 +1377,7 @@ class ConfigboxProductTransferImportHelper {
 				$row->x = KenedoModel::getCopiedId($copyIds, 'answers', (int)$dataRow['x']);
 			}
 
-			$db->insertObject('#__configbox_calculation_matrices_data', $row, 'id');
+			$db->insertObject('#__cbx_calculation_matrices_data', $row, 'id');
 
 		}
 
@@ -1376,7 +1398,7 @@ class ConfigboxProductTransferImportHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery(
-			"SELECT COUNT(*) FROM `#__configbox_answers` WHERE `question_id` = :questionId",
+			"SELECT COUNT(*) FROM `#__cbx_answers` WHERE `question_id` = :questionId",
 			array('questionId' => (int)$questionId)
 		);
 
@@ -1443,7 +1465,7 @@ class ConfigboxProductTransferImportHelper {
 			return NULL;
 		}
 
-		$groupMap = $resolvedReferences['ConfigboxModelCustomerGroups'] ?? array();
+		$groupMap = $resolvedReferences[\Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::class] ?? array();
 
 		foreach ($overrides as &$override) {
 
@@ -1611,35 +1633,37 @@ class ConfigboxProductTransferImportHelper {
 
 		self::pruneChildEntries($package['tree'], $created, $pruned['others']);
 
+		// $created is keyed by the classes under the namespace. Asked through the names service, so that a name
+		// from before means the same records: an empty list here would prune everything of the product.
 		$keep = function($modelClass) use ($created) {
-			return array_values($created[$modelClass] ?? array());
+			return array_values($created[\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($modelClass)] ?? array());
 		};
 
 		// Answers first - they hang off questions.
 		$pruned['answers'] = self::deleteRecordsNotIn(
-			"SELECT a.`id` FROM `#__configbox_answers` a
-				JOIN `#__configbox_questions` q ON a.`question_id` = q.`id`
-				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+			"SELECT a.`id` FROM `#__cbx_answers` a
+				JOIN `#__cbx_questions` q ON a.`question_id` = q.`id`
+				JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keep('ConfigboxModelAnswers'),
-			'#__configbox_answers'
+			$keep(\Rovexo\CbxCore\Catalog\Models\AnswersModel::class),
+			'#__cbx_answers'
 		);
 
 		$pruned['questions'] = self::deleteRecordsNotIn(
-			"SELECT q.`id` FROM `#__configbox_questions` q
-				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+			"SELECT q.`id` FROM `#__cbx_questions` q
+				JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keep('ConfigboxModelQuestions'),
-			'#__configbox_questions'
+			$keep(\Rovexo\CbxCore\Catalog\Models\QuestionsModel::class),
+			'#__cbx_questions'
 		);
 
 		$pruned['pages'] = self::deleteRecordsNotIn(
-			"SELECT pg.`id` FROM `#__configbox_pages` pg WHERE pg.`product_id` = :productId",
+			"SELECT pg.`id` FROM `#__cbx_pages` pg WHERE pg.`product_id` = :productId",
 			array('productId' => $productId),
-			$keep('ConfigboxModelPages'),
-			'#__configbox_pages'
+			$keep(\Rovexo\CbxCore\Catalog\Models\PagesModel::class),
+			'#__cbx_pages'
 		);
 
 		return $pruned;
@@ -1715,13 +1739,13 @@ class ConfigboxProductTransferImportHelper {
 			$relation = isset($properties[$propertyName]) ? $properties[$propertyName]->getTransferChildRelation() : NULL;
 
 			// Answers are counted and removed with the questions and pages, @see pruneRecordsNotInPackage
-			if ($relation === NULL || get_class(KenedoModel::getModel($relation['model'])) === get_class(KenedoModel::getModel('ConfigboxModelAnswers'))) {
+			if ($relation === NULL || \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore(KenedoModel::getModel($relation['model'])) === \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore(KenedoModel::getModel('ConfigboxModelAnswers'))) {
 				continue;
 			}
 
 			$childModel = KenedoModel::getModel($relation['model']);
 			$childModel->forgetRecords();
-			$keepIds = array_values($created[get_class($childModel)] ?? array());
+			$keepIds = array_values($created[\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($childModel)] ?? array());
 			$childIds = array();
 
 			foreach ($childModel->getRecords(array($childModel->getCollectionFilterName($relation['foreignKey']) => $ownId)) as $record) {

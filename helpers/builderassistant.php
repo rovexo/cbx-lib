@@ -24,13 +24,13 @@ class ConfigboxBuilderAssistant {
 
 	/** Entity => how to find its question, page and product. */
 	const PARENTS = array(
-		'answer'              => array('#__configbox_answers', 'question_id', 'question'),
-		'question'            => array('#__configbox_questions', 'page_id', 'page'),
-		'page'                => array('#__configbox_pages', 'product_id', 'product'),
-		'calculation'         => array('#__configbox_calculations', 'product_id', 'product'),
-		'example'             => array('#__configbox_examples', 'product_id', 'product'),
-		'product-detail-pane' => array('#__configbox_product_detail_panes', 'product_id', 'product'),
-		'product-media'       => array('#__configbox_product_media', 'product_id', 'product'),
+		'answer'              => array('#__cbx_answers', 'question_id', 'question'),
+		'question'            => array('#__cbx_questions', 'page_id', 'page'),
+		'page'                => array('#__cbx_pages', 'product_id', 'product'),
+		'calculation'         => array('#__cbx_calculations', 'product_id', 'product'),
+		'example'             => array('#__cbx_examples', 'product_id', 'product'),
+		'product-detail-pane' => array('#__cbx_product_detail_panes', 'product_id', 'product'),
+		'product-media'       => array('#__cbx_product_media', 'product_id', 'product'),
 	);
 
 	/** Entity or screen name => entity, for show_screen */
@@ -362,7 +362,7 @@ class ConfigboxBuilderAssistant {
 		}
 
 		if ($entity === 'product-list-assignment') {
-			$db->setPreparedQuery("SELECT `list_id`, `product_id` FROM `#__configbox_xref_list_product` WHERE `id` = ?", array($id));
+			$db->setPreparedQuery("SELECT `list_id`, `product_id` FROM `#__cbx_xref_list_product` WHERE `id` = ?", array($id));
 			$row = $db->loadObject();
 			if (!$row) {
 				return null;
@@ -472,7 +472,7 @@ class ConfigboxBuilderAssistant {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_lists` WHERE `published` = '1' ORDER BY `id` LIMIT 1");
+		$db->setQuery("SELECT `id` FROM `#__cbx_lists` WHERE `published` = '1' ORDER BY `id` LIMIT 1");
 		$listId = (int) $db->loadResult();
 
 		return $listId ? KLink::getRoute('index.php?option=com_configbox&view=productlist&list_id='.$listId, false) : KenedoPlatform::p()->getUrlBase().'/';
@@ -558,6 +558,9 @@ class ConfigboxBuilderAssistant {
 				'label' => ($why !== '') ? $why : self::getTitle(self::PLACES[$screen], $id),
 				'why'   => $why,
 				'said'  => 'The administrator\'s shop page now shows it.',
+				// What the step's text is made again from, in the language of whoever reads it
+				// (ConfigboxAdminAssistantHelper::describeEvents()). The app's own words stay its own.
+				'about' => ($why === '') ? array('kind' => 'record', 'entity' => self::PLACES[$screen], 'id' => $id) : null,
 			);
 		}
 
@@ -575,6 +578,7 @@ class ConfigboxBuilderAssistant {
 			'isBackOffice' => true,
 			'label'        => $link['label'],
 			'why'          => $why,
+			'about'        => array('kind' => 'screen', 'screen' => $link['screen'], 'id' => $id),
 			'said'         => 'That is a screen of the back office. The administrator got a link to it in the steps; their page has not moved. open_back_office takes them there.',
 		);
 	}
@@ -615,7 +619,8 @@ class ConfigboxBuilderAssistant {
 				return array('error' => $e->getMessage());
 			}
 
-			return array('type' => 'showScreen', 'url' => ConfigboxApprovals::getBackOfficeUrl($link['link']), 'tree' => null, 'leaves' => true, 'label' => $link['label'], 'why' => $why, 'said' => 'The administrator is on the way to the back office.');
+			return array('type' => 'showScreen', 'url' => ConfigboxApprovals::getBackOfficeUrl($link['link']), 'tree' => null, 'leaves' => true, 'label' => $link['label'], 'why' => $why, 'said' => 'The administrator is on the way to the back office.',
+				'about' => array('kind' => 'screen', 'screen' => $link['screen'], 'id' => isset($input['id']) ? (int) $input['id'] : 0));
 		}
 
 		$productId = isset($input['product_id']) ? (int) $input['product_id'] : 0;
@@ -639,6 +644,7 @@ class ConfigboxBuilderAssistant {
 			'tree'   => null,
 			'leaves' => true,
 			'label'  => ($productId && $note === '') ? $label.' · '.self::getTitle('product', $productId) : $label,
+			'about'  => array('kind' => 'builder', 'id' => ($note === '') ? $productId : 0),
 			'why'    => $why,
 			'said'   => ($note === '') ? 'The administrator is on the way to the builder on the storefront.' : 'The administrator is on the way to the builder on the storefront, to its start. '.$note,
 			'note'   => $note,
@@ -742,9 +748,9 @@ class ConfigboxBuilderAssistant {
 		$db = KenedoPlatform::getDb();
 		$language = KText::getLanguageTag();
 
-		$db->setQuery("SELECT `id`, `published` FROM `#__configbox_lists` ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `published` FROM `#__cbx_lists` ORDER BY `id`");
 		$lists = (array) $db->loadObjectList();
-		$db->setQuery("SELECT `id`, `published` FROM `#__configbox_products` ORDER BY `published` DESC, `id` DESC");
+		$db->setQuery("SELECT `id`, `published` FROM `#__cbx_products` ORDER BY `published` DESC, `id` DESC");
 		$products = (array) $db->loadObjectList();
 
 		$lines[] = '';
@@ -840,7 +846,7 @@ class ConfigboxBuilderAssistant {
 
 		$types = array('product' => 1, 'page' => 3, 'question' => 4, 'answer' => 5, 'product-list' => 20);
 
-		return isset($types[$entity]) ? (string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', $types[$entity], (int) $id) : '';
+		return isset($types[$entity]) ? (string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', $types[$entity], (int) $id) : '';
 	}
 
 	/**

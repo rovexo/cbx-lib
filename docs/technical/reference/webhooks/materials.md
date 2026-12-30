@@ -115,7 +115,7 @@ A classic checkout order's materials were handed to an ERP part source, successf
 | | |
 |---|---|
 | Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `push.id`, `push.status`, `push.erpDocumentId`, `push.message`, `push.sourceId`, `push.sourceTitle`, `push.trigger`, `push.idempotencyKey` |
 | Customers may subscribe | no - store webhooks only |

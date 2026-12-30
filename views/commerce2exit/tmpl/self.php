@@ -5,8 +5,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * The buyer's own cart: a card to check out ($this->mayOrder) and a card to request a quote ($this->mayQuote). A
  * visitor's request holds their details ($this->isGuest, $this->guestDetailsHtml) in place of the saved addresses. The
- * request asks "I'm buying as" first (part 'buyertype'), under the checkout's error summary (commerce2checkout part
- * 'errorsummary', filled by configbox/buyertype when the choice is missing); "A quote is non-binding" stands under its
+ * request asks "I'm buying as" first (part 'buyertype'); what is missing when the request is sent is said at its field,
+ * and the first such field is brought into view (configbox/fielderrors); "A quote is non-binding" stands under its
  * button.
  */
 
@@ -53,8 +53,6 @@ $hasCardTitles = ($this->mayOrder && $this->mayQuote);
 			<?php if (!$this->mayOrder && $this->showPricesOnRequestNote) { ?>
 				<p class="cb-notice commerce2-exit-prices-on-request cb-prices-on-request"><?php echo hsc(KText::_('PRICES_ON_REQUEST_NOTE', 'Prices on request – you receive them with your quote.'));?></p>
 			<?php } ?>
-			<?php // What is missing when the request is sent ("Please check 1 thing"), the checkout's box: it takes the focus ?>
-			<?php $this->renderPartOf('commerce2checkout', 'errorsummary'); ?>
 			<?php // "I'm buying as" before the addresses, as in the checkout (part 'buyertype') ?>
 			<?php $this->renderView('buyertype'); ?>
 			<?php // A visitor gives their details; the addresses are for somebody who has some saved ?>

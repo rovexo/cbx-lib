@@ -7,7 +7,7 @@ The agent activity log, as the Agent activity screen lists it: what AI assistant
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:read` |
+| Needs | `connections:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

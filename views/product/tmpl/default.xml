@@ -8,7 +8,7 @@
 	</state>
 	<fields name="request">
 	
-		<fieldset name="request" addfieldpath="/components/com_configbox/external/kenedo/platforms/joomla/elements">
+		<fieldset name="request" addfieldprefix="Joomla\Component\Configbox\Administrator\Field">
 			<field name="prod_id" type="product" default="0" label="Product" required="true" />
 		</fieldset>
 		

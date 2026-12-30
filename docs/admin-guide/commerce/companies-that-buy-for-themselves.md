@@ -6,7 +6,7 @@ description: Company accounts for business customers - open to everyone or on re
 
 # Companies that buy for themselves
 
-> **Audience:** store admins · **Scope:** direct-customer companies in Commerce › Companies, requests for a company account, and the Customer area your customers use · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** direct-customer companies in Commerce › Companies, requests for a company account, and the Customer area your customers use · **Last reviewed:** 2026-12-27
 
 **What this does** — A business customer is rarely one person. A company account puts the
 colleagues of one company together: they see each other's quotes and orders, the company's
@@ -71,8 +71,9 @@ customers**, must be **Yes** - switched off, no company accounts are offered at 
 |---|---|
 | **Company accounts for direct customers** | **Open to everyone**: a customer sets the company account up and uses it at once. **On request**: the customer fills in an application and the company account exists once you approve it |
 
-Who is told about a new request is set in **Settings › Approvals › Who decides**, row **Company accounts**. Leave that row empty and the people under **Every kind** are
-told - see [Decide approvals](decide-approvals.md).
+Who is told about a new request is set in **Permissions > Who handles what**, row **Company account
+requests**. Name nobody there and the people of **Every kind that names nobody** are told - see
+[Decide approvals](decide-approvals.md).
 
 Switching to **On request** changes nothing for company accounts that exist already. Until a
 request is approved the customer orders as a private customer, exactly as before.
@@ -135,6 +136,9 @@ to, do it in the back office:
    agents**, **Per order, net** and **Per month, net**; leave a limit empty for no limit.
 3. Press **Save**. The list updates in place. A refusal - an amount that is not above zero, or
    demoting the company's last administrator - is marked under its field and the dialog stays open.
+
+**Per month** counts the net value of what the person ordered since the first of the month, without cancelled orders. In a
+Magento shop that includes the orders from Magento's own checkout. A refund does not give the amount back.
 
 The rule is the same one the company's administrator meets on the storefront, and the change is
 logged with your user. The employees of a **sales partner** have no roles or limits, so their list
@@ -210,8 +214,8 @@ decide. Their company stays as it is until you do.
 You decide it exactly like a sales partner's request (see
 [When a partner asks to change its company details](work-with-sales-partners.md#when-a-partner-asks-to-change-its-company-details)):
 
-- You are told by e-mail (**Settings › Approvals › Who decides**, row **Company
-  details changes** or **Every kind**), on the dashboard, in **Account requests** under **Company
+- You are told by e-mail (**Permissions > Who handles what**, row **Company
+  details changes** or **Every kind that names nobody**), on the dashboard, in **Account requests** under **Company
   details changes**, and by the **Change requested** badge and filter in **Commerce › Companies**.
 - Open the company: the panel above the form lists what was asked, the form is **filled in with what
   was asked** - adjust it if need be and **Save** to apply it. Or write a **Message to the customer

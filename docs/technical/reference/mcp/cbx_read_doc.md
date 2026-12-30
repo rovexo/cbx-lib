@@ -7,7 +7,7 @@ Read one document of the installation's documentation in full, as Markdown. Long
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a read scope of the entity's area |
+| Needs | the entity's area at `view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

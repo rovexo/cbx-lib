@@ -307,7 +307,7 @@ class ConfigboxPhoneHelper {
 	public static function getStoreCountryCode() {
 		if (static::$storeCountry === null) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT c.`country_2_code` FROM `#__configbox_shopdata` AS s INNER JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id` ORDER BY s.`id` LIMIT 1");
+			$db->setQuery("SELECT c.`country_2_code` FROM `#__cbx_shopdata` AS s INNER JOIN `#__cbx_countries` AS c ON c.`id` = s.`country_id` ORDER BY s.`id` LIMIT 1");
 			static::$storeCountry = strtoupper((string) $db->loadResult());
 		}
 		return static::$storeCountry;
@@ -353,8 +353,8 @@ class ConfigboxPhoneHelper {
 			"SELECT a.`country_code` FROM `#__cbx_address` AS a INNER JOIN `#__cbx_party` AS p ON p.`id` = a.`party_id` WHERE a.`party_id` = ".$id." AND a.`country_code` <> ''
 				ORDER BY (a.`id` <=> p.`default_billing_address_id`) DESC, (a.`id` <=> p.`default_shipping_address_id`) DESC, a.`id` DESC LIMIT 1",
 			"SELECT `country_code` FROM `#__cbx_company` WHERE `party_id` = ".$id." AND `country_code` <> '' LIMIT 1",
-			"SELECT c.`country_2_code` FROM `#__cbx_party` AS p INNER JOIN `#__configbox_users` AS u ON u.`platform_user_id` = p.`platform_user_id`
-				INNER JOIN `#__configbox_countries` AS c ON c.`id` = COALESCE(NULLIF(u.`billing_country_id`, 0), u.`shipping_country_id`) WHERE p.`id` = ".$id." AND p.`platform_user_id` > 0 ORDER BY u.`id` DESC LIMIT 1",
+			"SELECT c.`country_2_code` FROM `#__cbx_party` AS p INNER JOIN `#__cbx_users` AS u ON u.`platform_user_id` = p.`platform_user_id`
+				INNER JOIN `#__cbx_countries` AS c ON c.`id` = COALESCE(NULLIF(u.`billing_country_id`, 0), u.`shipping_country_id`) WHERE p.`id` = ".$id." AND p.`platform_user_id` > 0 ORDER BY u.`id` DESC LIMIT 1",
 		));
 
 		if ($country !== '') {
@@ -380,7 +380,7 @@ class ConfigboxPhoneHelper {
 	}
 
 	/**
-	 * The same for a customer account (#__configbox_users): its other address, the person's records in the
+	 * The same for a customer account (#__cbx_users): its other address, the person's records in the
 	 * address book (getPartyCountryCode()), the latest order of the classic checkout.
 	 *
 	 * @param int $userId
@@ -392,18 +392,18 @@ class ConfigboxPhoneHelper {
 		$db = KenedoPlatform::getDb();
 
 		$country = static::getFirstCountry(array(
-			"SELECT c.`country_2_code` FROM `#__configbox_users` AS u INNER JOIN `#__configbox_countries` AS c ON c.`id` = COALESCE(NULLIF(u.`billing_country_id`, 0), u.`shipping_country_id`) WHERE u.`id` = ".$id,
+			"SELECT c.`country_2_code` FROM `#__cbx_users` AS u INNER JOIN `#__cbx_countries` AS c ON c.`id` = COALESCE(NULLIF(u.`billing_country_id`, 0), u.`shipping_country_id`) WHERE u.`id` = ".$id,
 		));
 
 		if ($country === '') {
-			$db->setQuery("SELECT p.`id` FROM `#__configbox_users` AS u INNER JOIN `#__cbx_party` AS p ON p.`platform_user_id` = u.`platform_user_id` WHERE u.`id` = ".$id." AND u.`platform_user_id` > 0 LIMIT 1");
+			$db->setQuery("SELECT p.`id` FROM `#__cbx_users` AS u INNER JOIN `#__cbx_party` AS p ON p.`platform_user_id` = u.`platform_user_id` WHERE u.`id` = ".$id." AND u.`platform_user_id` > 0 LIMIT 1");
 			$partyId = (int) $db->loadResult();
 			$country = $partyId ? static::getPartyCountryCode($partyId) : '';
 		}
 
 		return ($country !== '') ? $country : static::getFirstCountry(array(
-			"SELECT c.`country_2_code` FROM `#__cbcheckout_order_records` AS r INNER JOIN `#__cbcheckout_order_users` AS o ON o.`order_id` = r.`id`
-				INNER JOIN `#__configbox_countries` AS c ON c.`id` = COALESCE(NULLIF(o.`billing_country_id`, 0), o.`shipping_country_id`) WHERE r.`user_id` = ".$id." ORDER BY r.`id` DESC LIMIT 1",
+			"SELECT c.`country_2_code` FROM `#__cbx_classic_order_records` AS r INNER JOIN `#__cbx_classic_order_users` AS o ON o.`order_id` = r.`id`
+				INNER JOIN `#__cbx_countries` AS c ON c.`id` = COALESCE(NULLIF(o.`billing_country_id`, 0), o.`shipping_country_id`) WHERE r.`user_id` = ".$id." ORDER BY r.`id` DESC LIMIT 1",
 		));
 	}
 
@@ -423,7 +423,7 @@ class ConfigboxPhoneHelper {
 	/** @return string[] country id => ISO code */
 	public static function getCountryIds() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `country_2_code` FROM `#__configbox_countries` WHERE `published` = '1'");
+		$db->setQuery("SELECT `id`, `country_2_code` FROM `#__cbx_countries` WHERE `published` = '1'");
 		$ids = array();
 		foreach ((array) $db->loadObjectList() as $row) {
 			$ids[(int) $row->id] = $row->country_2_code;

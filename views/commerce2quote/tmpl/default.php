@@ -88,7 +88,9 @@ $quoteId = (int) $this->quote->id;
 				<?php if ($this->urlOrder !== '') { ?>
 					<a class="cb-btn cb-btn-primary button-commerce2-quote-order" href="<?php echo hsc($this->urlOrder);?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_SHOW_ORDER', 'Show the order');?></a>
 				<?php } ?>
-				<a class="cb-btn cb-btn-outline button-commerce2-quote-pdf commerce2-quote-pdf-top" href="<?php echo hsc($this->urlPdf);?>" target="_blank" rel="noopener"><?php echo ($this->urlCustomerPdf !== '') ? KText::_('COMMERCE2_PARTNER_PDF_FOR_ME', 'PDF for me') : KText::_('COMMERCE2_STORE_QUOTE_PDF', 'Download as PDF');?></a>
+				<?php if ($this->urlPdf !== '') { ?>
+					<a class="cb-btn cb-btn-outline button-commerce2-quote-pdf commerce2-quote-pdf-top" href="<?php echo hsc($this->urlPdf);?>" target="_blank" rel="noopener"><?php echo ($this->urlCustomerPdf !== '') ? KText::_('COMMERCE2_PARTNER_PDF_FOR_ME', 'PDF for me') : KText::_('COMMERCE2_STORE_QUOTE_PDF', 'Download as PDF');?></a>
+				<?php } ?>
 				<?php if ($this->urlCustomerPdf !== '') { ?>
 					<a class="cb-btn cb-btn-outline button-commerce2-customer-pdf commerce2-quote-pdf-top" href="<?php echo hsc($this->urlCustomerPdf);?>" target="_blank" rel="noopener"><?php echo KText::_('COMMERCE2_PARTNER_PDF_FOR_CUSTOMER', 'PDF for customer');?></a>
 				<?php } ?>

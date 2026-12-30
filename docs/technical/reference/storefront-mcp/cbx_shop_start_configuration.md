@@ -7,7 +7,7 @@ Begin configuring a product for this customer. Returns a cart_position_id that e
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}` |

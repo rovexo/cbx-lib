@@ -7,7 +7,7 @@ Lift the freeze a failed database update leaves, so updates can run again.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:migrate:unblock [--skip-version=<skip-version>] [--track=<track>] [--dry-run]
+php cli/joomla.php configbox:migrate:unblock [--skip-version=<version>] [--track=<track>] [--dry-run]
 ```
 
 | | |

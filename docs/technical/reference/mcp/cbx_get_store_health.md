@@ -7,7 +7,7 @@ Everything the back-office dashboard warns about, each with a stable key and its
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:read` |
+| Needs | `system:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

@@ -1,4 +1,3 @@
-/* global define: false */
 /**
  * @module configbox/colorScheme
  *
@@ -6,22 +5,16 @@
  * The server puts the scheme's class on every storefront view (helpers/storefrontscheme.php); a dialog sits
  * at the end of <body>, outside the view, in a .cb-content wrapper of its own.
  */
-define([], function() {
+const CLASSES = ['cb-scheme-light', 'cb-scheme-dark', 'cb-scheme-auto'];
 
-	"use strict";
+export default {
 
-	const CLASSES = ['cb-scheme-light', 'cb-scheme-dark', 'cb-scheme-auto'];
+	/**
+	 * @param {Element} host the dialog's .cb-content wrapper
+	 */
+	applyTo: function(host) {
+		const view = document.querySelector(CLASSES.map((name) => '.cb-content.' + name).join(','));
+		host.classList.add(...CLASSES.filter((name) => view?.classList.contains(name)));
+	}
 
-	return {
-
-		/**
-		 * @param {Element} host the dialog's .cb-content wrapper
-		 */
-		applyTo: function(host) {
-			const view = document.querySelector(CLASSES.map((name) => '.cb-content.' + name).join(','));
-			host.classList.add(...CLASSES.filter((name) => view?.classList.contains(name)));
-		}
-
-	};
-
-});
+};

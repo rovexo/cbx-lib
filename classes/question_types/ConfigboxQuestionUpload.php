@@ -13,14 +13,10 @@ defined('CB_VALID_ENTRY') or die();
  * copy, `size` and `type` what the server measured on disk. A rule can only ask whether a file is
  * there: the `selected` field is a choice between "a file" and "not answered".
  *
- * WHERE THE FILE IS, IS NEVER THE CLIENT'S BUSINESS. Records stored before December 2026 also carried the
- * absolute server `path` and the data-folder `url`, and both went out in every answer and came back
- * in as given: a client could store a record naming any file on the server, and the hooks below
- * then copied that file into the public upload folder (copy a cart line) or deleted it (clear the
- * upload, remove the line). Now the server finds the file from the stored name alone, inside the
- * upload folder only (resolveStoredFile), on input and in every hook, and a record leaves the server
- * only in its public form (toPublicSelection). Older records still work: their stored name is read
- * from the end of the old path, and the old path itself is ignored.
+ * WHERE THE FILE IS, IS NEVER THE CLIENT'S BUSINESS. The server finds the file from the stored name
+ * alone, inside the upload folder only (resolveStoredFile), on input and in every hook, and a record
+ * leaves the server only in its public form (toPublicSelection). An older record names its file with a
+ * `path` or a `url` instead: the stored name is read from the end of it, and the rest is ignored.
  *
  * @see ConfigboxQuestion::getRuleFields()
  * @see docroot/components/com_configbox/docs/technical/com_configbox_upload_questions.md
@@ -32,11 +28,11 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 	/** Kept records whose answers can name an uploaded file: table => column. They keep the file. */
 	const DOCUMENT_SOURCES = array(
-		'#__cbcheckout_order_configurations' => 'value',
+		'#__cbx_classic_order_configurations' => 'value',
 		'#__cbx_quote_line_config'           => 'value',
 		'#__cbx_order_line_config'           => 'value',
-		'#__configbox_bom_reference_configs' => 'selections',
-		'#__configbox_configuration_links'   => 'selections',
+		'#__cbx_bom_reference_configs' => 'selections',
+		'#__cbx_configuration_links'   => 'selections',
 	);
 
 	/**
@@ -65,8 +61,8 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 	/**
 	 * The shape of a name the server gives a stored file: position id, question id, a random part
-	 * (32 hex characters since December 2026, a number up to 1000 before) and the extension of the
-	 * customer's file. Nothing else in the upload folder can be named by a selection.
+	 * (32 hex characters; an older file's may be shorter) and the extension of the customer's file.
+	 * Nothing else in the upload folder can be named by a selection.
 	 */
 	const STORED_NAME_PATTERN = '/^([0-9]+)-([0-9]+)-([A-Za-z0-9]{1,64})(\.[A-Za-z0-9]{1,10})?$/';
 
@@ -327,9 +323,8 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 	/**
 	 * The copy gets a file of its own. The file is copied under a name of the target position and
-	 * the copy's record names it. Before this hook the stored record went over unchanged, so the two
-	 * lines shared one file and clearing the upload on either deleted it under the other - and under
-	 * any order frozen from it.
+	 * the copy's record names it. Two lines never share a file, so clearing the upload on one leaves
+	 * the other's in place - and that of any order frozen from it.
 	 *
 	 * A record whose file is missing (or that names no stored file at all) is copied in its public
 	 * form: the copy is in the same state as the source, and nothing of an old record's path travels.
@@ -410,7 +405,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	}
 
 	/**
-	 * Files stored before December 2026 have a number up to 1000 in place of the long random part.
+	 * Whether a stored name carries the random part in its full length. An older file's may be shorter.
 	 *
 	 * @param string $storedName
 	 * @return bool
@@ -503,7 +498,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 		$needle = '%'.addcslashes($filename, '%_\\').'%';
 
 		$db->setPreparedQuery(
-			"SELECT COUNT(*) FROM `#__configbox_cart_position_configurations` WHERE `cart_position_id` <> ? AND `selection` LIKE ?",
+			"SELECT COUNT(*) FROM `#__cbx_cart_position_configurations` WHERE `cart_position_id` <> ? AND `selection` LIKE ?",
 			array((int) $cartPositionId, $needle)
 		);
 
@@ -532,8 +527,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	/**
 	 * The name a stored file gets: position, question and a random part, with the extension of the
 	 * customer's file. The random part is long because the folder is served by the web server: a
-	 * stored name is as good as the file's address, so it must not be guessable (it was a number up
-	 * to 1000 before December 2026).
+	 * stored name is as good as the file's address, so it must not be guessable.
 	 *
 	 * @param int $cartPositionId
 	 * @param string $originalName The name the customer's file had
@@ -617,7 +611,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	}
 
 	/**
-	 * The stored name a record gives for its file: `file`, or - in a record from before December 2026 - the
+	 * The stored name a record gives for its file: `file`, or - in an older record - the
 	 * last segment of its `path` or `url`. Only a name in the shape the server generates counts.
 	 *
 	 * @param string|array|null $record The stored selection (JSON) or its decoded array
@@ -888,7 +882,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 	/**
 	 * The names of every upload file some stored selection names, as keys.
 	 *
-	 * Two spellings are read: the `file` key of a record (since December 2026) and the end of an older
+	 * Two spellings are read: the `file` key of a record and the end of an older
 	 * record's path or url ("file_uploads/<name>"). Either may be JSON-escaped once or twice when the
 	 * record sits inside a session blob.
 	 *
@@ -900,7 +894,7 @@ class ConfigboxQuestionUpload extends ConfigboxQuestion {
 
 		// Every place a selection lives: positions in carts, frozen quotes and orders, configurations
 		// being worked on. The LIKE keeps the blobs the regexes have to read to the ones that can name a file.
-		$sources = array('#__configbox_cart_position_configurations' => 'selection') + self::getDocumentSources() + array('#__configbox_session' => 'data');
+		$sources = array('#__cbx_cart_position_configurations' => 'selection') + self::getDocumentSources() + array('#__cbx_session' => 'data');
 
 		$patterns = array(
 			// "file_uploads" then the slash - plain, or JSON-escaped once or twice - then the name

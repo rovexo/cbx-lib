@@ -95,4 +95,4 @@ changes this count too).
 
 The assistant gets these figures with the reach "store settings" as well, without the rest of the store's health
 (`ConfigboxMcpStoreSetupHelper::getStoreHealthScope()`), and with "catalog" only where the store lets it read the store's
-health. An administrator who may not edit the settings does not get them through the reach. API keys need `system:read`.
+health. An administrator who may not edit the settings does not get them through the reach. API keys need `system:view`.

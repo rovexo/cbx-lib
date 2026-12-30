@@ -30,7 +30,7 @@ $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_SHIPPING');
 		<?php } else { ?>
 			<div class="commerce2-field">
 				<label class="cb-label" for="contact_email"><?php echo KText::_('COMMERCE2_CHECKOUT_CONTACT_EMAIL');?></label>
-				<input class="cb-field" type="email" id="contact_email" name="contact_email" autocomplete="email" value="<?php echo hsc($this->contactEmail);?>" data-required="1" data-validate="email" aria-required="true" aria-describedby="contact_email_hint contact_email_error"
+				<input class="cb-field" type="email" id="contact_email" name="contact_email" autocomplete="shipping email" inputmode="email" autocapitalize="off" spellcheck="false" value="<?php echo hsc($this->contactEmail);?>" data-required="1" data-validate="email" aria-required="true" aria-describedby="contact_email_hint contact_email_error"
 					data-message-missing="<?php echo hsc(KText::_('COMMERCE2_FIELD_EMAIL_MISSING', 'Enter your e-mail address.'));?>"
 					data-message-invalid="<?php echo hsc(KText::_('COMMERCE2_FIELD_EMAIL_INVALID', 'Enter a valid e-mail address, like name@example.com.'));?>" />
 				<p class="cb-hint" id="contact_email_hint"><?php echo KText::_('COMMERCE2_CHECKOUT_CONTACT_EMAIL_HINT', 'The order e-mails go to this address, and your account keeps it.');?></p>

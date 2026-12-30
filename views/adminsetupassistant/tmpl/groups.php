@@ -17,7 +17,7 @@ $missing = count($this->missingGroups);
 	<div class="card-body">
 		<h3 class="cb-sa-card-title" id="cb-sa-groups-title"><?php echo KText::_('SETUP_GROUPS_TITLE', 'Website groups');?></h3>
 		<p class="cb-sa-card-text">
-			<?php echo KText::_('SETUP_GROUPS_TEXT', 'Customers, sales partners, approvers and the people who price quotes each get a group of your website.');?>
+			<?php echo KText::_('SETUP_GROUPS_TEXT', 'Customers, sales partners and approvers each get a group of your website. The people who price quotes are among the approvers.');?>
 			<?php if ($missing) { ?>
 				<?php echo hsc(sprintf(($missing === 1) ? KText::_('SETUP_GROUPS_MISSING_ONE', '1 is missing.') : KText::_('SETUP_GROUPS_MISSING_MANY', '%d are missing.'), $missing));?>
 			<?php } ?>

@@ -7,7 +7,7 @@ Search the documentation that ships with THIS installation - the admin guide (ho
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a read scope of the entity's area |
+| Needs | the entity's area at `view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

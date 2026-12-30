@@ -60,7 +60,7 @@ class ConfigboxDealerTools {
 
 		// The store's own (English) names, for a visitor writing in another language than the page's.
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `country_2_code` FROM `#__configbox_countries` WHERE LOWER(`country_name`) = :name OR UPPER(`country_3_code`) = :code3 LIMIT 1", array(
+		$db->setPreparedQuery("SELECT `country_2_code` FROM `#__cbx_countries` WHERE LOWER(`country_name`) = :name OR UPPER(`country_3_code`) = :code3 LIMIT 1", array(
 			'name' => $wanted,
 			'code3' => strtoupper($country),
 		));
@@ -300,8 +300,8 @@ class ConfigboxDealerTools {
 	 */
 	public static function getMcpTools() {
 
-		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ);
-		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		$address = array(
 			'type' => 'object',

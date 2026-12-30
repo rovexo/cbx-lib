@@ -1,11 +1,34 @@
 # Quote line prices in three layers, and the quote discount
 
-> **Since:** 3.8.205 · **Code:** `helpers/lineprices.php` (`ConfigboxLinePrices`), `helpers/commerce2commission.php`,
+> **Since:** 3.8.205 · **Code:** `src/Pricing/LinePrices/` (the services below; `ConfigboxLinePrices` in
+> `helpers/lineprices.php` forwards to them), `helpers/commerce2commission.php`,
 > `helpers/documentdiscount.php`, `helpers/commerce2quote.php` (`release()`), `classes/ConfigboxApiRepresentation.php`
 > · **Specs:** `tests/specs/api/quote-line-prices.spec.ts` (LP-01..16), `tests/specs/api/quote-validity.spec.ts`
 > · **Changed in 3.8.230 (job AS):** own prices below list warned, partners floored at the list price, quoted
 > prices hold (lower only), the store's discount passed through to the partner's customer - see
 > [Quote validity](com_configbox_quote_validity.md)
+
+## The classes
+
+Since CBX 4.2 the code is six services in `src/Pricing/LinePrices/` (namespace
+`Rovexo\CbxCore\Pricing\LinePrices`). `ConfigboxLinePrices` keeps every method and constant it had and
+forwards to them, so the old names in this guide and in a store's own code keep working
+(`docs/internal/modernization/old-and-new-names.md` has each one). New code asks for the service:
+`Cbx::get(StoreLinePrices::class)->set(...)`.
+
+| Service | What it does | `ConfigboxLinePrices` methods it answers |
+|---|---|---|
+| `LinePricePermissions` | Who may set which price: the two settings, the rule of a sales partner, why somebody may not price a quote | `staffMaySetPrices()`, `storeLetsPartnersChangePrices()`, `normalise()`, `getChoices()`, `getRuleLabels()`, `resolvePartnerRule()`, `partnerMayChangePrices()`, `flushCache()` (`forget()`), `getPartnerRefusal()`, `getStaffBlocker()`, `getQuotedPricesHoldText()` |
+| `StoreLinePrices` | The store's own price of a line: checks what was entered, sets it, gives the quote's figures afterwards | `setStorePrices()` (`set()`), `applyStorePrice()` (`apply()`), `getPriceProblem()`, `fieldName()`, `figures()` (`getFigures()`) |
+| `LinePriceTotals` | What follows on the quote or order once prices changed: list totals, totals, the partner's earnings | `afterPricesChanged()` (`refresh()`), `refreshListTotals()` |
+| `LinePriceLayers` | The list, approver and partner price of a line, and who reads a document | `viewerOf()`, `lineLayer()` (`getLayer()`), `customerLayer()` (`getCustomerLayer()`), `projectLayers()` (`project()`), `taxOf()` |
+| `BelowListPrices` | The lines the store priced below their list price, and the warning | `getBelowListLines()` (`getLines()`), `describeBelowList()` (`describe()`), `getBelowListWarning()` (`getWarning()`) |
+| `PartnerCustomerPrices` | A sales partner's document as its customer sees it | `customerCopy()` (`getCopy()`), `customerPricedRows()` (`getRows()`), `atCustomerPrices()` (`project()`) |
+
+A store changes one of them with a class of its own that extends it
+([Service classes](../customization/com_configbox_service_classes.md)); the old names then use the store's
+class as well. After the store's prices were saved the event `onConfigboxCommerceQuotePricesSaved` fires
+with the quote's id, the ids of the lines that changed and the account that saved them.
 
 ## What it is
 
@@ -14,8 +37,12 @@ A quote line can carry three prices:
 | Layer | What it is | Unit | Line net / tax / gross | Who and when |
 |---|---|---|---|---|
 | **list** | What the product's pricing calculated when the line was frozen. Never overwritten. | `unit_price_net` | `list_line_net`, `list_tax_amount`, `list_line_gross` | - |
-| **approver** | The store's own price, set by a pricer, an approver or a back-office user. | `price_override_net` | `approver_line_net`, `approver_tax_amount`, `approver_line_gross` | `approver_price_by_user_id`, `approver_price_at` |
+| **approver** | The store's own price, set by a pricer, an approver or a back-office user. | `price_override_net` | `approver_line_net`, `approver_tax_amount`, `approver_line_gross` | `approver_price_by_user_id`, `approver_price_in_back_office`, `approver_price_at` |
 | **partner** | What a sales partner charges its customer. | `partner_unit_price_net` (as entered) | `partner_line_net`, `partner_tax_amount`, `partner_line_gross` | `partner_price_by_party_id`, `partner_price_at` |
+
+`approver_price_in_back_office` (3.8.963) is 1 when the id is a user of a back office with users of its own (Magento's
+admin). `PricerNames::getLinePricerName($line)` looks the name up where the id belongs; a template never looks up the
+id itself.
 
 **What the store charges** - the price of a direct customer, the *buy price* of a sales partner - is the
 approver price where one is set, else the list price. It stays where it always was: `line_total_net`,
@@ -49,19 +76,18 @@ from its net.
    below the store's price); `Commerce2QuoteDocument::atCustomerPrices` computed the customer copy on the fly
    (`max(partner, store)`, tax at the line's rate, no discount).
 5. **Order / invoice / PDF / API / webhooks / MCP** read `line_total_net` and `effectiveUnitNet()`. The REST
-   representation already carried `priceOverridden`, `overrideReason` and `partner` - the first two **also for
-   buyers** (an internal fact leaked).
+   representation already carried `priceOverridden`, `overrideReason` and `partner`.
 6. **Overage / commission.** Overage = `max(0, partner - effectiveUnitNet) x qty x overage_pct`; commission =
    `line_total_net x commission_pct` (the store's price, before the document discount). Kept as they were -
    with the approver price in `effectiveUnitNet()` the overage already counts from the approver price.
 7. **`cbx_quote.discount_pct`** was stored and applied nowhere.
-8. **Gaps:** an end customer of a partner who could open the quote (it is visible to `customer_party_id`)
-   was shown the store's price to the partner; staff could not change prices of a quote that was not
-   `requested`; no tax/gross/who/when per layer.
+8. **Gaps:** staff could not change prices of a quote that was not `requested`; no tax/gross/who/when
+   per layer.
 
 ## Who may set which
 
-**The store's own price** (`ConfigboxLinePrices::getStaffBlocker()` / `setStorePrices()`):
+**The store's own price** (`LinePricePermissions::getStaffBlocker()` / `StoreLinePrices::set()`; before 4.2
+`ConfigboxLinePrices::getStaffBlocker()` / `setStorePrices()`):
 - the store setting `quote_own_line_prices` (Settings › Quotes, default on);
 - an open quote: `requested`, `draft` or `sent`, not converted; on `draft` / `sent` (the buyer has the
   prices, `QUOTED_STATUSES`) only lower prices or a higher discount - the quoted prices hold until the quote
@@ -74,9 +100,9 @@ from its net.
 - The service re-checks the setting and the state, so REST (`POST /commerce/quotes/{id}/line-prices`), the CLI
   and the pages cannot skip them.
 
-**The partner's price** (`ConfigboxLinePrices::resolvePartnerRule()`): the store setting
+**The partner's price** (`LinePricePermissions::resolvePartnerRule()`): the store setting
 `partner_line_prices` (Settings › Sales partners, default on), then the partner company's customer group
-(`#__configbox_groups.partner_line_prices`), then the partner company (`#__cbx_company.partner_line_prices`);
+(`#__cbx_groups.partner_line_prices` (old name `#__configbox_groups`)), then the partner company (`#__cbx_company.partner_line_prices`);
 `inherit` / `allow` / `deny`, the most specific level that is not `inherit` decides - the same pattern as
 AI agent use. The group read is the partner COMPANY's group, as for the commission. Refused in
 `Commerce2CommissionService::setCustomerPrices()` with `ConfigboxLinePricesDeniedException` (a
@@ -135,8 +161,8 @@ setting and state as the line prices. The order copies `cart_discount` and `disc
 
 The rule: starting with the cart, discounts apply everywhere; the configurator shows none yet.
 
-**The partner's customer copy passes the discount on** (the customer sees the discount). `ConfigboxLinePrices::customerCopy()`
-- the one place for the pages (`customerPricedRows()`), the projections (`atCustomerPrices()`: storefront MCP,
+**The partner's customer copy passes the discount on** (the customer sees the discount). `PartnerCustomerPrices::getCopy()`
+(`ConfigboxLinePrices::customerCopy()`) - the one place for the pages (`customerPricedRows()`), the projections (`atCustomerPrices()`: storefront MCP,
 the buyer PDF, the order PDF, `projectQuoteForParty()`) and REST / `/v1/my` (`atPartnerCustomerPrices()`):
 the customer's lines (partner price, else the store's), discount = the customer-group part (`cart_discount`,
 frozen as an amount) as the **same share** of the customer's lines that it was of the lines at list prices
@@ -159,7 +185,7 @@ the percentage applies from their next change of prices on.
 
 ## Who sees which
 
-`ConfigboxLinePrices::viewerOf($doc, $partyId)`:
+`LinePriceLayers::viewerOf($doc, $partyId)` (`ConfigboxLinePrices::viewerOf()`):
 
 | Reader | Sees | Where it is decided |
 |---|---|---|
@@ -192,7 +218,7 @@ approver prices**; a release without changes made none); the partner layer at `m
 | Pricing page (storefront Quotes) | list price column, unit price field + "Back to the list price", discount %, *Save prices* (act `prices`) and *Release prices* - xhrforms, busy button, the view re-rendered with the server's totals per rate |
 | Back-office quote | the same table and fields, *Save prices* (task `setLinePrices`) or the release |
 | REST | `POST /commerce/quotes/{id}/line-prices` {unitPrices, discountPercent, reason}; `lines[].prices`, `listTotal`, `partner.partnerTotalTax/Gross`, order `discountPercent` |
-| Webhooks | `quote.updated` with the changed fields (`ConfigboxWebhookEvents::diff`) when prices or the discount change. Subscriptions are the store's own (`#__configbox_webhooks` has no owner), so payloads carry the layers like a store token. |
+| Webhooks | `quote.updated` with the changed fields (`ConfigboxWebhookEvents::diff`) when prices or the discount change. Subscriptions are the store's own (`#__cbx_webhooks` (old name `#__configbox_webhooks`) has no owner), so payloads carry the layers like a store token. |
 | Orders for the partner's customer | the MCP order (`getOrder`), the storefront order page and the order confirmation PDF switch to the partner's prices like the quote; that PDF is then addressed to the customer, not to the partner. |
 | The invoice of a partner order | Commerce 2 has no invoice document of its own - `ConfigboxInvoiceDocument` renders classic-checkout orders only, which have no layers. The store's document for a Commerce 2 order is its order confirmation: the store sells to the sales partner, so its own copy is addressed to the sales partner (its company, with the customer under "For customer") and carries the store's price - the partner's buy price - and the store's discount to it (LP-14). What the partner invoices its customer is the partner's business. |
 

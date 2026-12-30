@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCustomers::getPropertyDefinitions()
- * Table:      #__configbox_users
+ * Source:     Rovexo\CbxCore\Customer\Models\CustomersModel::getPropertyDefinitions()
+ * Table:      #__cbx_users
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCustomers, not here.
+ * Rovexo\CbxCore\Customer\Models\CustomersModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_users record - the storage-data object
- * ConfigboxModelCustomers::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_users record - the storage-data object
+ * Rovexo\CbxCore\Customer\Models\CustomersModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCustomer.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

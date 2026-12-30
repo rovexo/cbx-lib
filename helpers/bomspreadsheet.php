@@ -622,7 +622,7 @@ class ConfigboxBomSpreadsheetHelper {
 
 	protected static function questionInternalName($questionId) {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `internal_name` FROM `#__configbox_questions` WHERE `id` = ".intval($questionId));
+		$db->setQuery("SELECT `internal_name` FROM `#__cbx_questions` WHERE `id` = ".intval($questionId));
 		return (string) $db->loadResult();
 	}
 
@@ -634,7 +634,7 @@ class ConfigboxBomSpreadsheetHelper {
 		$names = array();
 		$titles = KenedoPropertyBomchoices::getAnswerNamesOfQuestion($questionId);
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `internal_name` FROM `#__configbox_answers` WHERE `question_id` = ".intval($questionId)." ORDER BY `ordering` ASC, `id` ASC");
+		$db->setQuery("SELECT `id`, `internal_name` FROM `#__cbx_answers` WHERE `question_id` = ".intval($questionId)." ORDER BY `ordering` ASC, `id` ASC");
 		foreach ($db->loadAssocList() ?: array() as $answer) {
 			$names[(int) $answer['id']] = ((string) $answer['internal_name'] !== '') ? (string) $answer['internal_name'] : (string) ($titles[(int) $answer['id']] ?? $answer['id']);
 		}
@@ -653,13 +653,13 @@ class ConfigboxBomSpreadsheetHelper {
 
 	protected static function groupIdByTitle($productId, $title) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_bom_groups` WHERE `product_id` = :product AND `title` = :title", array('product' => (int) $productId, 'title' => $title));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_bom_groups` WHERE `product_id` = :product AND `title` = :title", array('product' => (int) $productId, 'title' => $title));
 		return (int) $db->loadResult();
 	}
 
 	protected static function kitIdByName($name) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_bom_kits` WHERE `name` = :name", array('name' => $name));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_bom_kits` WHERE `name` = :name", array('name' => $name));
 		return (int) $db->loadResult();
 	}
 

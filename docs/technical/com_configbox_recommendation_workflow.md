@@ -3,7 +3,7 @@
 > **Audience:** developers · **Since:** 3.8.290 · **Last reviewed:** 2026-12-22
 
 The conversation analysis (`ConfigboxChatReconcilerHelper`) keeps a backlog of recommendations
-(`#__configbox_chat_recommendations`, see [the chat advisor](com_configbox_chat_advisor.md) §9).
+(`#__cbx_chat_recommendations` (old name `#__configbox_chat_recommendations`), see [the chat advisor](com_configbox_chat_advisor.md) §9).
 Since 3.8.290 that backlog is **work for people**: each group's people are user accounts, one
 optional supervisor hands items out with a deadline, every item has a status, an assignee, a notes
 thread and a history, and the software vendor's items can be reviewed and redacted before they are
@@ -12,7 +12,7 @@ sent. The rules live in one class, `ConfigboxRecommendationWorkflow`
 
 ## The model
 
-### Columns added to `#__configbox_chat_recommendations` (3.8.290)
+### Columns added to `#__cbx_chat_recommendations` (3.8.290)
 
 | Column | Meaning |
 |---|---|
@@ -27,11 +27,11 @@ sent. The rules live in one class, `ConfigboxRecommendationWorkflow`
 Existing columns used: `status`, `status_note` (the reason of the last change; required to
 dismiss), `status_changed_at`, `status_source` (`admin`, `agent`, `api`, `reconciler`),
 `assigned_to_id` / `assigned_to_name` (since 3.8.12), and the notes table
-`#__configbox_chat_recommendation_notes` (since 3.8.12) as the thread. On
-`#__configbox_chat_recommendation_evidence`, `redacted_at` marks a quote changed or removed for the
+`#__cbx_chat_recommendation_notes` (old name `#__configbox_chat_recommendation_notes`) (since 3.8.12) as the thread. On
+`#__cbx_chat_recommendation_evidence` (old name `#__configbox_chat_recommendation_evidence`), `redacted_at` marks a quote changed or removed for the
 vendor.
 
-### `#__configbox_chat_recommendation_history`
+### `#__cbx_chat_recommendation_history`
 
 One row per change: `event` (`created`, `status`, `assigned`, `deadline`, `vendor_sent`,
 `vendor_dismissed`, `edited`, `emailed`), `from_value`, `to_value`, `note`, `user_id`, `user_name`
@@ -83,7 +83,7 @@ the customer who happens to have the same number. Approvers and quote pricers ar
 they may work on the website, so theirs are customer ids.
 
 The same goes for every record of what the team did in the back office: the staff activity
-(`ConfigboxStaffAudit::record()`), who handled a privacy request (`#__configbox_privacy_requests.done_by_*`; a customer's
+(`ConfigboxStaffAudit::record()`), who handled a privacy request (`#__cbx_privacy_requests.done_by_*` (old name `#__configbox_privacy_requests`); a customer's
 own download stays the customer's), who reset sign-in security, who saved a legal text version, recorded a withdrawal by
 hand or the goods received back, issued an invoice, marked a refund or a payment, uploaded a credit note, invited
 somebody, edited or pushed materials. They take `ConfigboxBackOfficeAccounts::getCurrentUserId()` and store the name from
@@ -108,7 +108,7 @@ no supervisor / decide later) and one account per group.
 | creates | supervisor, admins | admins, the people of a group (for their groups) |
 
 "Admins" (`isAdmin()`): the command line, a Super User, and holders of the permission
-`recommendations`, never a regional sales manager by the permission (only by being named).
+`conversations:manage`, never a regional sales manager by the permission (only by being named).
 `getAllowedStatuses()` gives the buttons: an assignee in supervised mode cannot complete or dismiss,
 only hand in for review. A completed or dismissed item can only be reopened. The software vendor's
 items are not worked on in the store: no in progress, ready for review or hand-over for them - while
@@ -117,20 +117,14 @@ dismissed.
 
 ### The permission
 
-`configbox.recommendations` ("See all recommendations", the admin wrapper's `access.xml`), asked
-through `KenedoPlatform::canBackOfficeUser('recommendations')`. An undecided action passes everybody
-who can manage ConfigBox, so 3.8.290 **decides** it (`decidePermission()`): on Joomla an empty rule
-`"configbox.recommendations": {}` in the component's asset, on WordPress the capability on the
-administrator role. Before, only Super Users saw the recommendations, and that stays the default.
-**Magento:** the ACL resource `Rovexo_Cbx::recommendations` ("See all recommendations",
-`etc/acl.xml`). Magento has no "undecided": no role has it until the store grants it, and a role with
-all resources passes.
+The recommendations belong to the area `conversations`: `conversations:view` reads them all, `conversations:manage` also
+works on them. Without it a person sees what they are named for: supervisors, assignees and the people of a group.
+Being named opens the tasks of the workflow only (`NamedPeople::RECOMMENDATION_TASKS`: status, notes, hand-over, sending);
+saving, copying and deleting records and reading the conversations stay with the area. The menu entry and every task ask
+the same gate. See [permissions](com_configbox_permissions.md).
 
-`ConfigboxBackOfficePermissions` has the capability `RECOMMENDATIONS`; its `can()` asks
-`maySeeList()`, and `CONTROLLERS` maps `adminchatrecommendations` to it, so the menu entry and every
-task follow it. A regional sales manager reaches the screen through
-`ConfigboxCommerce2ManagerScope::SCREENS['adminchatrecommendations']` (the controller checks each
-item), gets a menu entry when named, and the panel on their home page.
+A regional sales manager reaches the screen when named (the controller checks each item), gets a menu entry then, and
+the panel on their home page.
 
 ## The screen
 
@@ -196,6 +190,9 @@ recommendation exists - independent of the AI assistant. Until 2026-12 it ran on
 `ConfigboxChatAdvisorHelper::analyzeIdleConversations()`, so a store without the assistant sent no
 reminders; the analysis still calls it at its end, which is harmless: an item is reminded of at most
 once a day (`last_reminded_at` before today's start) and the list goes out once a day.
+`last_reminded_at` is stamped only for what a mail went out about - the assignee's, or the supervisor's
+(which names all of them). An item whose assignee has no address or is blocked, or whose mail the mailer
+refused, is not stamped where no supervisor heard of it either: the next run tries again.
 `markVendorReviewDue()` runs in both places too (and when the list opens): new vendor items become
 `pending` while the relay is off.
 
@@ -210,7 +207,7 @@ bumped), then:
   `ConfigboxChatVendorRelayHelper`**: `chatvendorrelay.php` is not changed, and the subclass reaches
   its protected parts, so the send is the relay's own - the same envelope and install identity
   (`adoptIdentity()`, `getInstallEnvelopePart()`), the quotes switch (`ai_vendor_relay_verbatim`),
-  `sendBatch()` with its per-row result and the relay log (`#__configbox_chat_recommendation_relays`,
+  `sendBatch()` with its per-row result and the relay log (`#__cbx_chat_recommendation_relays` (old name `#__configbox_chat_recommendation_relays`),
   hub id). Pressing Send is the consent for that one item; the switch is not asked, the URL is
   (`checkUrl()`). On success the item is `completed` with `vendor_review = sent` (`updated_at` left
   alone so the change is not "due" again) and the hub's answer is shown.
@@ -234,7 +231,9 @@ entity.
 
 Webhook events (`ConfigboxWebhookEvents`, resource `chat-recommendation`, group Recommendations):
 `recommendation.created` (by a person, back office or API), `recommendation.assigned` (changes
-`assigned_to_id`), `recommendation.status_changed` (changes `status`; `context.by` names the actor).
+`assigned_to_id` - in the back office, with `cbx_change_recommendation` and, since 4.2, through the REST
+API and the MCP entity tools: `afterApiStore()` emits it once per changed assignee),
+`recommendation.status_changed` (changes `status`; `context.by` names the actor).
 The analysis' own new items fire no event.
 
 ## Migration 3.8.290

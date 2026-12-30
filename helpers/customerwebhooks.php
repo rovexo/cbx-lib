@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * "AI agents" tab of their area, or over /cbx-api/v1/my/webhooks - so their own software hears about
  * their quotes and orders without asking every few minutes.
  *
- * WHAT ONE IS. A row of #__configbox_webhooks like the store's own (migration 3.8.260), with
+ * WHAT ONE IS. A row of #__cbx_webhooks like the store's own (migration 3.8.260), with
  * `owner_cb_user_id` set: the person it belongs to and acts as. It shares everything else with the
  * store's webhooks - the deliveries table, the signature (X-CBX-Signature, HMAC-SHA256), the retry
  * schedule, the delivery pass (ConfigboxWebhookHelper::deliverDue) - so a receiver written for one
@@ -225,8 +225,8 @@ class ConfigboxCustomerWebhooks {
 			$db = KenedoPlatform::getDb();
 			$limit = KenedoTimeHelper::getNormalizedTime('-'.static::getHoldDays().' days', 'datetime');
 			$db->setPreparedQuery(
-				"UPDATE `#__configbox_webhook_deliveries` AS `delivery`
-				INNER JOIN `#__configbox_webhooks` AS `webhook` ON `webhook`.`id` = `delivery`.`webhook_id`
+				"UPDATE `#__cbx_webhook_deliveries` AS `delivery`
+				INNER JOIN `#__cbx_webhooks` AS `webhook` ON `webhook`.`id` = `delivery`.`webhook_id`
 				SET `delivery`.`status` = :expired, `delivery`.`next_attempt_at` = NULL
 				WHERE `webhook`.`owner_cb_user_id` IS NOT NULL AND `delivery`.`status` IN (:pending, :failed) AND `delivery`.`created_at` < :limit",
 				array('expired' => ConfigboxWebhookHelper::STATUS_EXPIRED, 'pending' => ConfigboxWebhookHelper::STATUS_PENDING, 'failed' => ConfigboxWebhookHelper::STATUS_FAILED, 'limit' => $limit)
@@ -311,7 +311,7 @@ class ConfigboxCustomerWebhooks {
 	 * @param string[] $events      Keys of getEvents()
 	 * @param bool     $withPartner Whether it sees what the person sees as a sales partner (their
 	 *                              customers' documents) - the page: whether they are one; the API:
-	 *                              whether the key has partner:read
+	 *                              whether the key has partner:view
 	 * @param string   $title       A name; default: the host
 	 * @return array{id: int, secret: string}
 	 * @throws KenedoValidationException naming the field(s)
@@ -376,7 +376,7 @@ class ConfigboxCustomerWebhooks {
 		$row->owner_cb_user_id = $cbUserId;
 		$row->with_partner = $withPartner ? 1 : 0;
 
-		KenedoPlatform::getDb()->insertObject('#__configbox_webhooks', $row, 'id');
+		KenedoPlatform::getDb()->insertObject('#__cbx_webhooks', $row, 'id');
 
 		return array('id' => (int) $row->id, 'secret' => $secret);
 	}
@@ -462,8 +462,8 @@ class ConfigboxCustomerWebhooks {
 				w.`last_delivery_at`, w.`last_delivery_status`, w.`created_at`, w.`owner_cb_user_id`, w.`with_partner`,
 				TRIM(CONCAT(COALESCE(u.`billing_first_name`, ''), ' ', COALESCE(u.`billing_last_name`, ''))) AS `owner_name`,
 				u.`billing_email` AS `owner_email`, u.`billing_company_name` AS `owner_company`
-			FROM `#__configbox_webhooks` AS w
-			LEFT JOIN `#__configbox_users` AS u ON u.`id` = w.`owner_cb_user_id`
+			FROM `#__cbx_webhooks` AS w
+			LEFT JOIN `#__cbx_users` AS u ON u.`id` = w.`owner_cb_user_id`
 			WHERE ".$where."
 			ORDER BY w.`id` DESC
 			LIMIT ".max(1, (int) $limit),
@@ -520,7 +520,7 @@ class ConfigboxCustomerWebhooks {
 
 		if ($set) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_webhooks` SET ".implode(', ', $set)." WHERE `id` = :id", $params);
+			$db->setPreparedQuery("UPDATE `#__cbx_webhooks` SET ".implode(', ', $set)." WHERE `id` = :id", $params);
 			$db->query();
 		}
 
@@ -582,10 +582,10 @@ class ConfigboxCustomerWebhooks {
 			// log right at once).
 			self::expireHeld();
 			// Back on: the run of failures starts again, and the deliveries that waited go, oldest first.
-			$db->setPreparedQuery("UPDATE `#__configbox_webhooks` SET `is_active` = 1, `paused_at` = NULL, `paused_by` = NULL, `consecutive_failures` = 0 WHERE `id` = :id", array('id' => (int) $id));
+			$db->setPreparedQuery("UPDATE `#__cbx_webhooks` SET `is_active` = 1, `paused_at` = NULL, `paused_by` = NULL, `consecutive_failures` = 0 WHERE `id` = :id", array('id' => (int) $id));
 		}
 		else {
-			$db->setPreparedQuery("UPDATE `#__configbox_webhooks` SET `is_active` = 0, `paused_at` = :now, `paused_by` = :by WHERE `id` = :id", array('id' => (int) $id, 'by' => (string) $by, 'now' => KenedoTimeHelper::getNormalizedTime('now', 'datetime')));
+			$db->setPreparedQuery("UPDATE `#__cbx_webhooks` SET `is_active` = 0, `paused_at` = :now, `paused_by` = :by WHERE `id` = :id", array('id' => (int) $id, 'by' => (string) $by, 'now' => KenedoTimeHelper::getNormalizedTime('now', 'datetime')));
 		}
 
 		$db->query();
@@ -608,7 +608,7 @@ class ConfigboxCustomerWebhooks {
 
 		$db = KenedoPlatform::getDb();
 		// The deliveries go with it (FK, on delete cascade).
-		$db->setPreparedQuery("DELETE FROM `#__configbox_webhooks` WHERE `id` = :id AND `owner_cb_user_id` IS NOT NULL", array('id' => (int) $row->id));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_webhooks` WHERE `id` = :id AND `owner_cb_user_id` IS NOT NULL", array('id' => (int) $row->id));
 		$db->query();
 
 		return true;
@@ -660,7 +660,7 @@ class ConfigboxCustomerWebhooks {
 	 * The event data as this subscription's owner may see it, or null when they get nothing of it.
 	 * Rebuilt from the resource type and id - the store's data is never passed on.
 	 *
-	 * @param object $subscription A #__configbox_webhooks row with an owner
+	 * @param object $subscription A #__cbx_webhooks row with an owner
 	 * @param string $event
 	 * @param array  $data         What the store's dispatch carries (resourceType, resourceId, changes, context, occurredAt)
 	 * @return array|null
@@ -761,7 +761,7 @@ class ConfigboxCustomerWebhooks {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_webhooks` SET `paused_by` = :by WHERE `id` = :id", array('by' => self::PAUSED_AUTO, 'id' => (int) $subscription->id));
+			$db->setPreparedQuery("UPDATE `#__cbx_webhooks` SET `paused_by` = :by WHERE `id` = :id", array('by' => self::PAUSED_AUTO, 'id' => (int) $subscription->id));
 			$db->query();
 			ConfigboxCustomerWebhookMail::tellPaused($subscription);
 		}
@@ -835,13 +835,13 @@ class ConfigboxCustomerWebhookMail extends ConfigboxCommerce2PartnerMail {
 	const MAIL_TYPE = 'customer_webhook';
 
 	/**
-	 * @param object $subscription A #__configbox_webhooks row with an owner
+	 * @param object $subscription A #__cbx_webhooks row with an owner
 	 * @return bool
 	 */
 	public static function tellPaused($subscription) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email` FROM `#__configbox_users` WHERE `id` = :id", array('id' => (int) $subscription->owner_cb_user_id));
+		$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email` FROM `#__cbx_users` WHERE `id` = :id", array('id' => (int) $subscription->owner_cb_user_id));
 		$user = $db->loadObject();
 
 		if (!$user || trim((string) $user->billing_email) === '') {

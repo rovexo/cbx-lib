@@ -179,7 +179,7 @@ class Commerce2ProviderPaypal extends Commerce2DelegatedProviderBase {
 
 	/** @return string The address for PayPal's webhook: the site's, also when the back office asks */
 	public static function getWebhookUrl() {
-		return str_replace('controller=paymentgateway&', 'controller=commerce2payment&', ConfigboxPaymentUrls::canonicalWebhookUrl('paypal'));
+		return ConfigboxPaymentUrls::canonicalWebhookUrl('paypal', 'commerce2payment');
 	}
 
 	public function startPayment(Commerce2PaymentContext $ctx) {

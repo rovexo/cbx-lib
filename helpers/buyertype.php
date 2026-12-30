@@ -163,7 +163,7 @@ class ConfigboxBuyerType {
 			return false;
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_punchout_account` AS a JOIN `#__configbox_users` AS u ON u.`id` = a.`cb_user_id` WHERE u.`platform_user_id` = :uid",
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_punchout_account` AS a JOIN `#__cbx_users` AS u ON u.`id` = a.`cb_user_id` WHERE u.`platform_user_id` = :uid",
 			array('uid' => (int) $platformUserId));
 		return ((int) $db->loadResult() > 0);
 	}
@@ -185,7 +185,7 @@ class ConfigboxBuyerType {
 	 * What is kept on the customer.
 	 *
 	 * @param int $partyId
-	 * @return object {type ('' not chosen yet), companyName, vatId, source, changedAt}
+	 * @return stdClass {type ('' not chosen yet), companyName, vatId, source, changedAt}
 	 */
 	public static function getStored($partyId) {
 

@@ -23,7 +23,7 @@ themes — the **active host theme**. All paths in this doc are relative to
 ## 1. How the loading works
 
 ```
-KenedoView::getStyleSheetUrls()                          external/kenedo/classes/KenedoView.php
+KenedoView::getStyleSheetUrls()                          src/Framework/Mvc/View.php
   └─ KenedoPlatform::p()->getHostStyleSheetUrls()        per-platform, InterfaceKenedoPlatform
        └─ KenedoPlatform::buildHostStyleSheetUrls([...]) external/kenedo/classes/KenedoPlatform.php
 ```
@@ -55,7 +55,7 @@ assets/css/hosts/<platform>-<area>[-<theme>].css
 | `joomla-admin-isis.css` | Joomla backend when the active admin template is Isis (the J3 default) |
 | `wordpress-admin.css` | wp-admin (single theme — WP's admin colour schemes only re-tint accents, so no theme variant is probed) |
 | `wordpress-site.css` | WordPress frontend requests rendering a CBX view (block-theme bleed fixes) |
-| `magento-admin.css` | **Legacy — nothing can load it.** The base name says Magento 1, but no M1 platform exists (`external/kenedo/platforms/` holds `joomla`, `magento2`, `standalone`, `wordpress`) and the Magento 2 platform passes only `magento2-admin`/`magento2-site` (`platforms/magento2/general.php:499-508`), so no code path ever resolves this file. Kept on disk as inherited history; delete-candidate. |
+| `magento-admin.css` | **Legacy — nothing can load it.** The base name says Magento 1, but no M1 platform exists (`external/kenedo/platforms/` holds `joomla`, `magento2`, `standalone`, `wordpress`) and the Magento 2 platform passes only `magento2-admin`/`magento2-site` (`platforms/magento2/general.php`), so no code path ever resolves this file. Kept on disk as inherited history; delete-candidate. |
 | `magento2-admin.css` | Magento 2 backend (the `Magento/backend` theme is fixed) |
 | `magento2-site.css` | Magento 2 storefront requests rendering a CBX view. Carries the same `--cbx-rem: 16px` declaration as the admin file. It is stated in **px, not rem**, precisely because the site theme is interchangeable and Magento themes disagree on the root font-size: Blank/Luma descendants set `html { font-size: 62.5% }` (1rem = 10px) while **Hyvä** leaves it at 16px. An absolute value is correct under either, where a relative `1.6rem` is correct only under the first and lands at 25.6px on the second. Everything else in this file must still hold for any theme. |
 
@@ -122,8 +122,8 @@ Rules for skins:
 - The current screen's main-menu item carries `.cb-menu-item--current` (its groups
   `.cb-menu-item--has-current`), set by `admin.js` from the URL on load and after every view swap;
   skins style it, the classic look ignores it.
-- Outside the skin files, the Joomla admin entry point
-  (`administrator/components/com_configbox/configbox.php`, in the Joomla project) sets the Atum header
+- Outside the skin files, the Joomla host's dispatcher
+  (`administrator/components/com_configbox/src/Host/Component/ComponentDispatcher.php`, in the Joomla project) sets the Atum header
   title, which is what lets the Atum skin drop ConfigBox's logo row.
 
 ## 3. What belongs in a host stylesheet (and what does not)

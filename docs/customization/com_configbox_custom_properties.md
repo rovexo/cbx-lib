@@ -41,7 +41,7 @@ One type (`string`, `boolean`, or your own `colorpicker`) is reused by many defi
 models. When you write a custom property you are writing the **type**: a PHP class plus, usually, a
 form template. You are *not* writing it for one field — you are extending the framework's vocabulary.
 
-The base class `KenedoProperty` (`external/kenedo/classes/KenedoProperty.php`) already implements every
+The base class `KenedoProperty` (`src/Framework/Properties/Property.php`) already implements every
 hook with a sensible default. **A custom property overrides only the hooks whose default behavior it
 needs to change.** The simplest useful property is a class with a single overridden method plus a
 template.
@@ -51,14 +51,14 @@ template.
 ## 2. How a type name resolves to your code
 
 This is the contract you must satisfy for CBX to find your property. It is enforced in
-`KenedoModel::getPropertyObject()` (`external/kenedo/classes/KenedoModel.php:874`) for the class and
-`KenedoProperty::getAdminTemplateFile()` (`KenedoProperty.php:848`) for the template.
+`KenedoModel::getPropertyObject()` (`src/Framework/Mvc/Model.php`) for the class and
+`KenedoProperty::getAdminTemplateFile()` (`src/Framework/Properties/Property.php`) for the template.
 
 Given a definition with `'type' => 'colorpicker'`:
 
 | Concern | Looked up as | Search order (first match wins) |
 |---|---|---|
-| **Class file** | `colorpicker.php` (`strtolower(type).'.php'`) | `data/customization/properties/` → `external/kenedo/properties/` |
+| **Class file** | `colorpicker.php` (`strtolower(type).'.php'`) | `data/customization/properties/`; the component's types are classes in `src/Framework/Properties/Types/` |
 | **Class name** | `KenedoPropertyColorpicker` (`'KenedoProperty'.ucfirst(strtolower(type))`) | must be defined in that file |
 | **Form template** | `colorpicker.php` (`strtolower(type).'.php'`) | `data/customization/properties/tmpl/` → `external/kenedo/properties/tmpl/` |
 
@@ -97,7 +97,7 @@ Three things follow from this, and they trip people up:
    Whichever you choose, decide it when you create the type. A custom property with no template is
    not a half-finished feature — it is a broken admin screen.
 
-The resolved class name and template path are **memoized per request** (`memoPropertyClassNames`), so the
+The resolved class name and template path are **memoized per request** (`Framework\Mvc\PropertyClasses`), so the
 file-existence checks cost nothing after the first use.
 
 ---
@@ -109,7 +109,7 @@ property in the model. Override the ones you need; leave the rest to the base cl
 
 ### 3.1 Construction & identity
 
-`__construct($propertyDefinition, KenedoModel $model)` (`:69`) runs once per property per model load. The
+`__construct($propertyDefinition, KenedoModel $model)` runs once per property per model load. The
 base constructor:
 
 - stores `$this->propertyName` (= the definition's `name`) and the whole `$this->propertyDefinition`,
@@ -121,17 +121,18 @@ base constructor:
 - parses the space-separated `options` string into the `optionTags` map (see §5).
 
 You rarely override the constructor. If you do, **call `parent::__construct()` first**. Read configuration
-from the definition via `$this->getPropertyDefinition('key', $default)` (a `final` accessor, `:590`) — do
+from the definition via `$this->getPropertyDefinition('key', $default)` (a `final` accessor) — do
 not re-read `$this->propertyDefinition` directly.
 
 ### 3.2 Read phase — building the SELECT
 
 When the model loads a record (`getRecord`) or a list (`getRecords`) it asks each property for its SQL:
 
-- **`getSelectsForGetRecord($prefix, $override)`** (`:882`) → array of `table.col AS \`alias\`` strings.
+- **`getSelectsForGetRecord($prefix, $override)`** → array of `table.col AS \`alias\`` strings.
   Default selects the property's own base-table column under its select alias. Override to select nothing
-  (display-only fields — see `note.php`), to select multiple columns, or to select a computed expression.
-- **`getJoinsForGetRecord()`** (`:897`) → array of `LEFT JOIN …` strings, keyed by table alias (the key
+  (display-only fields — see `NoteProperty.php` in
+  `src/Framework/Properties/Types/`), to select multiple columns, or to select a computed expression.
+- **`getJoinsForGetRecord()`** → array of `LEFT JOIN …` strings, keyed by table alias (the key
   de-dupes joins). Default adds the join for an externally-stored column (§6); returns empty otherwise.
 - **`getGroupingColumnsForGetRecord()`**, **`appendDataForGetRecord(&$data)`**,
   **`appendDataForPostCaching(&$data)`** — optional post-query massaging of the loaded row.
@@ -142,8 +143,8 @@ The selected value lands on the record object under the property's select alias,
 ### 3.3 Render phase — the form widget
 
 `KenedoView` loops the model's properties and, for each, calls `setData($record)` then
-`getPropertyFormOutput($record)` (`:519`). That method emits the standard wrapper and delegates the inner
-widget to **`getBodyAdmin()`** (`:716`), which `require`s the resolved **template file** with `$this`
+`getPropertyFormOutput($record)`. That method emits the standard wrapper and delegates the inner
+widget to **`getBodyAdmin()`**, which `require`s the resolved **template file** with `$this`
 bound to the property. So the normal way to render a widget is **the template**, not PHP in the class:
 
 ```php
@@ -161,11 +162,11 @@ Hooks that shape this:
   override this; you write the template instead. Override only if you want to build HTML without a
   template file or to add logic around the include. **With neither a template nor an override it
   throws**, taking the whole form down — see §2.3.
-- **`getLabelAdmin()`** (`:546`) — the label cell. Default uses the definition's `label` (wrapped in a
+- **`getLabelAdmin()`** — the label cell. Default uses the definition's `label` (wrapped in a
   tooltip when `tooltip` is set).
-- **`doesShowAdminLabel()`** (`:843`) — return `false` (or set `hideAdminLabel` in the definition) to
+- **`doesShowAdminLabel()`** — return `false` (or set `hideAdminLabel` in the definition) to
   suppress the label row (the price-override properties do this).
-- **`usesWrapper()`** (`:839`) — return `false` to skip the standard wrapper entirely and emit only the
+- **`usesWrapper()`** — return `false` to skip the standard wrapper entirely and emit only the
   body (used by layout properties like `groupstart`/`groupend`).
 - **`renderCssClasses()` / `getCssId()`** — wrapper attributes. Add classes by pushing to
   `$this->cssClasses` in your constructor if you need extra hooks for CSS/JS.
@@ -179,11 +180,11 @@ Hooks that shape this:
 
 On save, the model runs three sub-phases over every property:
 
-1. **`getDataFromRequest(&$data)`** (`:242`) — pull this property's value out of `KRequest` and write it
+1. **`getDataFromRequest(&$data)`** — pull this property's value out of `KRequest` and write it
    onto `$data->{$this->propertyName}`, **sanitizing** it. The base implementation reads a string
    (honoring the `ALLOW_RAW` / `ALLOW_HTML` option tags; otherwise `KRequest::getString`). If the request
    key is absent it sets the value to `NULL`. Override to parse composite widgets, decode JSON, normalize
-   numbers, etc. (`string.php` normalizes the localized decimal mark here.)
+   numbers, etc. (`StringProperty.php` normalizes the localized decimal mark here.)
 
    **Inputs that post nothing when empty** (checkboxes with none ticked, a multiple select with nothing chosen) need
    a hidden **marker** in the template, and the property names it in **`getRequestMarkerName()`** (default `null`).
@@ -200,11 +201,11 @@ On save, the model runs three sub-phases over every property:
    property type of your own whose input posts another notation than the database holds overrides it. The setup
    assistant's steps seed their requests the same way (`ConfigboxSetupAssistant::storeFields()`).
 
-2. **`prepareForStorage(&$data)`** (`:271`) — last-chance massaging *before* validation (default no-op).
-   Return `true`. Use for coercions that should happen regardless of validation (`string.php` forces
+2. **`prepareForStorage(&$data)`** — last-chance massaging *before* validation (default no-op).
+   Return `true`. Use for coercions that should happen regardless of validation (`StringProperty.php` forces
    empty prices to `0` here).
 
-3. **`check($data)`** (`:282`) — validate. Return `true` if OK, else **throw**
+3. **`check($data)`** — validate. Return `true` if OK, else **throw**
    `KenedoValidationException::forProperty($this, $msg)`. `forProperty()` attaches your property's
    name and label, which is what lets the form put the message on the field rather than printing a
    sentence the operator then has to match to an input. The base implementation enforces `required`
@@ -216,18 +217,18 @@ On save, the model runs three sub-phases over every property:
    "reported failed validation but gives no error message". Throw.
 
    To report more than one problem with the same value, build one exception and `absorb()` the rest
-   into it — see `image.php`, which reports size, MIME type and dimensions together rather than
+   into it — see `ImageProperty.php`, which reports size, MIME type and dimensions together rather than
    making the operator fix and re-upload three times.
 
    @see [../migration-to-cb4/exceptions-and-validation.md](../migration-to-cb4/exceptions-and-validation.md)
 
 Then storage runs:
 
-4. **`getDataKeysForBaseTable($data)`** (`:305`) — which keys of `$data` belong in the model's **base
+4. **`getDataKeysForBaseTable($data)`** — which keys of `$data` belong in the model's **base
    table**. Default: just `propertyName` (or none, if `storeExternally`). Return `array()` for
    non-persistent fields (notes) or extra keys for multi-column fields.
 
-5. **`store(&$data)`** (`:322`) — persist anything that does **not** go in the base table, then `unset`
+5. **`store(&$data)`** — persist anything that does **not** go in the base table, then `unset`
    it from `$data` so the model's own base-table write skips it. The base implementation handles the
    `storeExternally` case (§6). Whatever you leave on `$data` *and* name in `getDataKeysForBaseTable()`
    the model writes to the base table for you.
@@ -236,7 +237,7 @@ Then storage runs:
 
 When the property appears in a listing (`positionList` set):
 
-- **`getCellContentInListingTable($record)`** (`:611`) — the `<td>` content, HTML. Default calls
+- **`getCellContentInListingTable($record)`** — the `<td>` content, HTML. Default calls
   `getOutputValueFromRecordData()` and, if `makeEditLink` is set, wraps it in the row's edit link - it
   prints the value as it is, so it suits only a value that is already HTML.
   The types whose value is text call the protected **`getTextCellContent($record)`** instead, which
@@ -245,28 +246,26 @@ When the property appears in a listing (`positionList` set):
   built on it; a value with a `badges` entry stays a badge, which escapes its label itself), `radio`,
   `datetime`, `calculation`, `multiselect`, `checkboxes`, `codelist` and `apitokenscopes`. A text-valued type of your
   own should do the same, and so should a subclass of these whose `getOutputValueFromRecordData()`
-  returns HTML override the cell again. Since December 2026 - before, a customer's address line with
-  `<script>` in it ran in the back office's lists (story G12), and so did a title an employee with
-  fewer rights typed, for whichever superuser opened the list.
-- **`getOutputValueFromRecordData($record)`** (`:630`) — a human-readable rendering of the stored value
+  returns HTML override the cell again.
+- **`getOutputValueFromRecordData($record)`** — a human-readable rendering of the stored value
   (e.g. `boolean` returns "Yes"/"No", `string` formats prices). **This is the most common listing
   override.** For the types listed above return plain text (the cell escapes it); elsewhere return
   escaped HTML. A **`listValue`** callback draws the cell itself (`string`, `join`, `datetime`,
   `dropdown` and `number` honour it): it returns HTML and escapes every value in it (`hsc()`).
-- **`getHeaderCellContentInListingTable($ordering)`** (`:671`) — header cell (label + sort controls).
-- **Filtering/search:** `getWheres($filters)` (`:926`), `getFilterInput()` (`:1152`),
-  `getPossibleFilterValues()` (`:1188`). The base `getWheres()` handles equality/`IN`; `string.php` adds
-  `LIKE`. `boolean.php` shows how `getPossibleFilterValues()` powers a dropdown filter. A list folds
+- **`getHeaderCellContentInListingTable($ordering)`** — header cell (label + sort controls).
+- **Filtering/search:** `getWheres($filters)`, `getFilterInput()`,
+  `getPossibleFilterValues()`. The base `getWheres()` handles equality/`IN`; `StringProperty.php` adds
+  `LIKE`. `BooleanProperty.php` shows how `getPossibleFilterValues()` powers a dropdown filter. A list folds
   its filters behind a **Filters** button; a list template of your own gets the same with
   `KenedoViewHelper::addFilterToggle()` and `isFilterValueInUse()` - see
   `technical/com_configbox_kenedo_view.md` §2.2.
 
 ### 3.6 Copy & delete
 
-- **`copy($data, $newId, $oldId)`** (`:379`) — deep-clone side data when a record is duplicated. Default
+- **`copy($data, $newId, $oldId)`** — deep-clone side data when a record is duplicated. Default
   copies an externally-stored row to the new owner id. Override if your property owns child rows/files
   that must be cloned. (See `technical/com_configbox_mvc_tasks.md` for the two-pass copy mechanism.)
-- **`canDelete($recordId)` / `delete($id, $tableName)`** (`:474`, `:486`) — guard and clean up side data
+- **`canDelete($recordId)` / `delete($id, $tableName)`** — guard and clean up side data
   on delete.
 
 ---
@@ -473,8 +472,9 @@ the base `getDataFromRequest()` — only use them for trusted admin-only fields)
 | key | meaning |
 |---|---|
 | `apiTitle` / `apiDescription` | The field's wording for somebody reading a **schema** instead of the admin form — they become `title`/`description` in the generated JSON schemas, the PHP record stubs and the TypeScript types. Both fall back to `label`/`tooltip`, so a field whose admin wording already reads correctly to a developer needs neither; give every *stored* property the pair on new work. Writing guidance: `../technical/com_configbox_property_definition_settings.md` §9. |
-| `platforms` | array of platform names the property APPLIES on (`joomla`, `wordpress`, `magento2`, `standalone`); absent = all. The property still exists everywhere — stored, readable, writable, one schema for every host. What this changes is presentation: elsewhere it is hidden in the form (`isVisible()` false, same as `invisible`) and can never be required (`isRequired()` false, so `platforms` overrides `required`). Emitted as `x-configbox-platforms` and stated in the field's description. |
-| `platformDefaults` | map of platform name → the value a NEW record starts with there, e.g. `array('magento2' => 0)`, overriding `default` on that host only. The column, its DB-level default and every existing row stay identical everywhere. Use it with `platforms` when a field is hidden on a host AND has to start at a different value there. Emitted as `x-configbox-platform-defaults`. |
+| `platforms` | where the property APPLIES; absent = everywhere. Either what the website system has to be, one of the constants of `Rovexo\CbxCore\Framework\Platform\OnlyWhere` (`OnlyWhere::CBX_SHOWS_PRODUCTS`, as the core's own fields say it), or an array with the names of the systems you mean (`joomla`, `wordpress`, `magento2`, `standalone`). The property still exists everywhere — stored, readable, writable, one schema for every host. What this changes is presentation: elsewhere it is hidden in the form (`isVisible()` false, same as `invisible`) and can never be required (`isRequired()` false, so `platforms` overrides `required`). Emitted as `x-configbox-only-where` (a constant) or `x-configbox-platforms` (names), and stated in the field's description. |
+| `defaultElsewhere` | the value a NEW record starts with where `platforms` does not fit, e.g. `0` for a switch that is off there. |
+| `platformDefaults` | the same by name: map of platform name → the value a NEW record starts with there, e.g. `array('magento2' => 0)`, overriding `default` on that host only. The column, its DB-level default and every existing row stay identical everywhere. Use it with `platforms` when a field is hidden on a host AND has to start at a different value there. Emitted as `x-configbox-platform-defaults`. |
 | `deprecated` | `true` marks the field deprecated in the schema (native keyword) and the record stub. |
 
 ### Several choices of a fixed set - the `checkboxes` type
@@ -485,8 +485,7 @@ from `choiceNotes` (key => text), and stores the ticked keys comma-separated in 
 comma-separated string with its keys. A store changes the drawing with its own `properties/tmpl/checkboxes.php`
 (the form posts `<name>[]` and a marker `<name>_submitted` - keep it in your template, `getRequestMarkerName()` - so an
 empty set is stored), and the choices by copying the
-definition in `model_property_customization/` as below. First used by Settings › AI Backend Assistant › **What the
-assistant may also read** (`ai_admin_read_also`).
+definition in `model_property_customization/` as below.
 
 ### Retired choices and hidden fields - showing them again
 
@@ -539,9 +538,9 @@ $propDefs['spec_sheet'] = array(
 );
 ```
 
-With this, `getJoinsForGetRecord()` adds a `LEFT JOIN` on the side table (`:897`), `getSelectsForGetRecord()`
+With this, `getJoinsForGetRecord()` adds a `LEFT JOIN` on the side table, `getSelectsForGetRecord()`
 selects from it, and the base `store()` does an upsert of `$data->{propertyName}` into the side table
-keyed by the base record's id, with proper `NULL` handling (`:322`). `getDataKeysForBaseTable()` returns
+keyed by the base record's id, with proper `NULL` handling. `getDataKeysForBaseTable()` returns
 `array()` so the value is *not* also written to the base table. Override `copy()`/`delete()` if the side
 data needs special cloning/cleanup beyond the single-row default.
 
@@ -556,12 +555,93 @@ at the [`childentries`](../technical/property-types/childentries.md) type instea
 > an update; and the base `delete()` **does** remove your side-table row when the record goes, so you
 > do not need an `afterDelete()` for that.
 
+### A value of another shape: `KeptElsewhere`
+
+A field whose value is more than one column (several rows, a file, a setting of the store) is no column of the model at
+all. Its type writes and reads the value itself, and the trait `Framework\Properties\Storing\KeptElsewhere` answers
+everything else: nothing for the base table, nothing in the queries, no filter, and the value of now for a record out
+of the cache. The order e-mails, the approval recipients and the sales territories are built this way.
+
+```php
+class KenedoPropertyOpeninghours extends KenedoProperty {
+
+    use \Rovexo\CbxCore\Framework\Properties\Storing\KeptElsewhere;
+
+    public function store(&$data) {
+        $hours = $data->{$this->propertyName} ?? null;
+        unset($data->{$this->propertyName});
+
+        // Null: not part of this request, the hours stay
+        if ($hours !== null) {
+            \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\Database::class)->run(
+                'REPLACE INTO `#__acme_showrooms` (`id`, `hours`) VALUES (:id, :name)',
+                ['id' => $data->id, 'name' => trim($hours)]
+            );
+        }
+
+        return true;
+    }
+
+    public function appendDataForGetRecord(&$data) {
+        $data->{$this->propertyName} = (string) \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\Database::class)->getValue(
+            'SELECT `hours` FROM `#__acme_showrooms` WHERE `id` = :id',
+            ['id' => $data->id]
+        );
+    }
+}
+```
+
+Write in `store()`: it runs within the transaction of the model's `store()`. To remove the value with its record,
+override `delete()`; to copy it, `copy()`.
+
+Two more services for fields like these: `Storing\KeyLists` for several keys in one column (`split()`, and
+`fromRequest()`, which tells "nothing ticked" from "not sent"; the list's filter is `Listing\FilterConditions::writeHasKey()`),
+and `Storing\PlainArrays` for a list that may arrive as objects.
+
+### A field that holds nothing: `HoldsNoValue`
+
+An explanation, a button, a list of something: part of the form, never on a record. The trait
+`Framework\Properties\Storing\HoldsNoValue` reads nothing from the request, refuses nothing and stays out of the queries
+(storage kind `layout`). The class is then as short as this, and the rest is its template `properties/tmpl/openinghint.php`:
+
+```php
+class KenedoPropertyOpeninghint extends KenedoProperty {
+
+    use \Rovexo\CbxCore\Framework\Properties\Storing\HoldsNoValue;
+}
+```
+
+### A field that stores the id of what was picked: `KeepsRecordId`
+
+An integer column where "nothing picked" is NULL, as a foreign key needs it: the trait
+`Framework\Properties\Storing\KeepsRecordId` (used by the country, state and currency fields). Return `true` from
+`getDefaultNullable()` when the column takes NULL.
+
+### Reading your own settings: `Definitions\Settings`
+
+`Settings::of($this)->getText('unit')`, `->getTexts('columns')` and `->getChoices()` read a setting of the definition as the kind
+of value you need; what is missing or of another kind counts as not set.
+
+### Numbers people type: `Numbers\NumberNotation`
+
+A German types `1.234,50`, an American `1,234.50`. `Cbx::get(NumberNotation::class)->read($entered)` reads both, in the
+reader's language where a text could be either; `write($number, 2, true)` shows one. The database, the API and your own code
+have plain numbers with a point. Where such numbers go through a model's `getDataFromRequest()` or `prepareForStorage()`,
+say so, or a German `5.000` becomes five thousand:
+
+```php
+Cbx::get(NumberNotation::class)->readPlainly(function () use ($model, $record): void {
+    $model->prepareForStorage($record);
+    $model->store($record);
+});
+```
+
 ---
 
 ## 7. Conditional applicability — `applies()` and `appliesWhen`
 
 A property can be shown/validated only when other fields have certain values. Add `appliesWhen` to the
-definition and the base `applies()` (`:180`) evaluates it:
+definition and the base `applies()` evaluates it:
 
 ```php
 'appliesWhen' => array(
@@ -598,11 +678,11 @@ Properties can declare their own assets, loaded **only for views that actually c
 **de-duplicated** across multiple uses. This works on both full page loads and XHR view injections (admin
 forms are frequently injected via XHR, not full reloads). The mechanism: the property returns asset
 references; `KenedoView` collects them from all its properties, merges them with the view's own, and emits
-them so the AMD loader (`assets/main.js`) wires them up.
+them so the script loader (`assets/main.js`) wires them up.
 
 ### 8.1 Optional CSS — `getStyleSheetUrls()`
 
-Return an array of **full stylesheet URLs** (`KenedoProperty::getStyleSheetUrls()`, `:760`):
+Return an array of **full stylesheet URLs** (`KenedoProperty::getStyleSheetUrls()`):
 
 ```php
 function getStyleSheetUrls() {
@@ -620,17 +700,17 @@ wrapper class — `.property-type-colorpicker …` — so it cannot leak into ot
 
 ### 8.2 JavaScript — `getJsInitCallsOnce()` / `getJsInitCallsEach()`
 
-Return arrays of `"moduleId::method"` AMD strings:
+Return arrays of `"module name::method"` strings:
 
-- **`getJsInitCallsOnce()`** (`:783`) — runs the **first** time a containing view is shown per page load.
+- **`getJsInitCallsOnce()`** — runs the **first** time a containing view is shown per page load.
   Use for document-delegated handlers (`cbj(document).on(...)`) and one-off setup that must not repeat on
   re-injection. De-duped globally.
-- **`getJsInitCallsEach()`** (`:805`) — runs **every** time a containing view is shown, including each XHR
+- **`getJsInitCallsEach()`** — runs **every** time a containing view is shown, including each XHR
   injection. The named method receives the injected view (a jQuery collection) as its only argument.
 
 ```php
 function getJsInitCallsEach() {
-    return array('cbcustom/properties/colorpicker::initEach');
+    return array('configbox/custom/properties/colorpicker::initEach');
 }
 ```
 
@@ -638,24 +718,23 @@ function getJsInitCallsEach() {
 re-injected. Scope your work to the view and guard already-initialized nodes with a marker class:
 
 ```js
-// data/customization/assets/javascript/properties/colorpicker.js (AMD module 'cbcustom/properties/colorpicker')
-define([], function () {
-    return {
-        initEach: function (view) {
-            view.find('.property-type-colorpicker:not(.cb-prop-initialized)')
-                .addClass('cb-prop-initialized')
-                .each(function () {
-                    // wire up this instance once
-                });
-        }
-    };
-});
+// data/customization/assets/javascript/properties/colorpicker.js (module 'configbox/custom/properties/colorpicker')
+export default {
+    initEach: function (view) {
+        view.find('.property-type-colorpicker:not(.cb-prop-initialized)')
+            .addClass('cb-prop-initialized')
+            .each(function () {
+                // wire up this instance once
+            });
+    }
+};
 ```
 
-The `moduleId` is free-form — point it at any AMD module id your customization registers (e.g. via
-`appConfig.customPaths`). Stock property modules live under `kenedo/properties/*` and
-`configbox/properties/*` for reference. There is no build step/bundler: CBX serves AMD modules
-directly (RequireJS), so a plain `define(...)` file is enough.
+A script in `data/customization/assets/javascript/` has the name `configbox/custom/` plus its path there,
+without `.js`. It imports others by name (`import cbj from 'cbj';`) and ends with `export default`. A script in
+the AMD format (`define([...], function () { return {…}; })`) works the same way under the same kind of name.
+Stock property modules live under `kenedo/properties/*` and `configbox/properties/*` for reference. There is no
+build step/bundler. Guide: `com_configbox_assets_and_amd.md`.
 
 ---
 
@@ -673,7 +752,7 @@ data/customization/
       colorpicker.php                     ← the form widget template
   assets/
     css/properties/colorpicker.css        ← optional CSS (getStyleSheetUrls)
-    javascript/properties/colorpicker.js  ← optional AMD module (getJsInitCalls*)
+    javascript/properties/colorpicker.js  ← optional script module (getJsInitCalls*)
   updates/
     <version>.php                         ← migration: ALTER TABLE … ADD COLUMN color VARCHAR(7) …
   model_property_customization/
@@ -754,7 +833,7 @@ reads as what it is.
   side data.
 - `technical/com_configbox_migrations.md` — delivering the DB column your property maps (core and
   customization tracks).
-- `external/kenedo/classes/KenedoProperty.php` — the base class; every overridable hook with its default.
-- `external/kenedo/properties/` + `…/properties/tmpl/` — ~30 worked examples (`string`, `boolean`, `note`,
+- `src/Framework/Properties/Property.php` — the base class; every overridable hook with its default.
+- `src/Framework/Properties/Types/` + `external/kenedo/properties/tmpl/` — ~30 worked examples (`string`, `boolean`, `note`,
   `join`, `file`, `groupPrice`, `rule`, …) to copy patterns from; each is documented in
   `technical/property-types/`.

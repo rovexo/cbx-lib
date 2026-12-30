@@ -7,7 +7,7 @@ Send the conversion events that are waiting to Google Analytics or your server c
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:tracking:send [--limit=<limit>]
+php cli/joomla.php configbox:tracking:send [--limit=<count>]
 ```
 
 | | |

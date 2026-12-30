@@ -7,7 +7,7 @@ How the recommendations workflow is set up and what waits for the caller: the st
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:read` |
+| Needs | `conversations:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

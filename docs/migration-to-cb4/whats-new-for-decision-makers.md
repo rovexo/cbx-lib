@@ -77,7 +77,9 @@ starting from (CBX 2), the more of a re-platforming it is rather than a simple u
    Settle this before technical evaluation.
 2. **Inventory your customizations.** How much custom code / template overrides / integrations do you have?
    This is the single biggest driver of effort and cost.
-3. **Check hosting** meets Joomla 5 + the ionCube loader requirement.
+3. **Check hosting** meets Joomla's own requirements (CBX needs Joomla 4.0 or later, 4.4 or later is recommended) and
+   has the ionCube Loader. A shop on Joomla 3 updates Joomla first:
+   [the order of the two updates](pre-upgrade-checklist.md#joomla-3).
 4. **Rehearse on a staging copy** — run the upgrade, run the migration, click through the admin, place test
    orders, and check every customization against the playbooks in this area.
 5. **Retrain staff** on the answer-editing change and dark mode (the [operator brief](operators-what-changed.md)).

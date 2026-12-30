@@ -827,6 +827,7 @@
             "required": [
                 "commission",
                 "overage",
+                "deducted",
                 "partnerTotalNet",
                 "partnerTotalTax",
                 "partnerTotalGross"
@@ -846,6 +847,17 @@
                 },
                 "overage": {
                     "description": "Its share of what it charges its customer above the store's price (net).",
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/Money"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "deducted": {
+                    "description": "What refunds of the order took back from the commission and the overage share (net, positive), where the store deducts it (setting `partner_refund_deduction`); zero otherwise and for a quote.",
                     "oneOf": [
                         {
                             "$ref": "#/$defs/Money"

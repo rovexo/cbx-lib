@@ -132,7 +132,7 @@
             "x-configbox-property-type": "datetime"
         },
         "payload": {
-            "description": "Payload — The JSON envelope as it was sent.",
+            "description": "Payload — The JSON envelope as it was sent. Empty without `connections:manage`.",
             "type": [
                 "string",
                 "null"

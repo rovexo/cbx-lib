@@ -7,7 +7,7 @@ Revoke an API key: it stops working on the next request, for good. The key of a 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:write` |
+| Needs | `connections:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}` |
 

@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Configurator': eve
 
 # Default texts: Configurator
 
-192 of the texts CBX ships, for the screen [Configurator](../configurator.md).
+215 of the texts CBX ships, for the screen [Configurator](../configurator.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -48,20 +48,42 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CALENDAR_CURRENT_TEXT` | `Today` | `Aujourd'hui` (French (Canada)) |
 | `CALENDAR_DONE_TEXT` | `Done` | `Concluído` (Portuguese (Brazil)) |
 | `CALENDAR_EARLIEST_DATE` | `Earliest date: %s` | `Cea mai apropiată dată: %s` (Romanian) |
-| `CALENDAR_LATEST_DATE` | `Latest date: %s` | `Date la plus tardive : %s` (French (Canada)) |
+| `CALENDAR_LATEST_DATE` | `Latest date: %s` | `Ultima data possibile: %s` (Italian) |
 | `CALENDAR_NEXT_TEXT` | `Next` | `Következő` (Hungarian) |
 | `CALENDAR_PREV_TEXT` | `Prev` | `Předchozí` (Czech) |
 | `CALENDAR_WEEK_HEADER` | `Wk` | `Tydz.` (Polish) |
 | `CHOICE_OTHER` | `Other` | `Andere` (German) |
 | `CHOICE_OTHER_LABEL` | `Your own value` | `Vaše vlastní hodnota` (Czech) |
+| `COLORPICKER_AREA` | `Saturation and brightness` | `Verzadiging en helderheid` (Dutch) |
 | `COLORPICKER_EYEDROPPER` | `Pick a colour from the screen` | `Preleva un colore dallo schermo` (Italian) |
 | `COLORPICKER_HEX_ERROR` | `Enter a colour like #0E5A5E.` | `Introduceți o culoare de forma #0E5A5E.` (Romanian) |
+| `COLORPICKER_HUE` | `Hue` | `Farvetone` (Danish) |
 | `COMMERCE2_PARTNER_ACCOUNT_SIGN_IN` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `COMMERCE2_PARTNER_ADD_TO_QUOTE` | `Add to a quote` | `Zu einem Angebot hinzufügen` (German) |
+| `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
 | `COMMERCE2_PDF_CONFIGURATION_CODE` | `Configuration code` | `Codice di configurazione` (Italian) |
+| `CONFIGURATION_LINK_COPIED` | `Link copied` | `A link a vágólapra került` (Hungarian) |
+| `CONFIGURATION_LINK_COPY` | `Copy link` | `Скопировать ссылку` (Russian) |
+| `CONFIGURATION_LINK_CREATING` | `Creating link…` | `Bağlantı oluşturuluyor…` (Turkish) |
+| `CONFIGURATION_LINK_EXPIRED` | `Its selections are no longer stored. You can configure the product anew here.` | `Diese Konfiguration ist nicht mehr gespeichert. Sie können das Produkt hier neu konfigurieren.` (German) |
+| `CONFIGURATION_LINK_EXPIRED_TITLE` | `This link has expired` | `Platnost tohoto odkazu vypršela` (Czech) |
+| `CONFIGURATION_LINK_FAILED` | `The link could not be made. Please try again.` | `Der Link konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.` (German) |
+| `CONFIGURATION_LINK_FILE_GONE` | `Please upload it again if you need it:` | `Bitte laden Sie sie erneut hoch, wenn Sie sie brauchen:` (German) |
+| `CONFIGURATION_LINK_FILE_GONE_TITLE` | `The uploaded file is no longer available` | `Den opplastede filen er ikke lenger tilgjengelig` (Norwegian) |
+| `CONFIGURATION_LINK_LEFT_OUT` | `We left them out. Please check your configuration.` | `Bunları dışarıda bıraktık. Lütfen yapılandırmanızı kontrol edin.` (Turkish) |
+| `CONFIGURATION_LINK_LEFT_OUT_NAMED` | `We left them out. Please check these questions:` | `Ezeket kihagytuk. Kérjük, ellenőrizze a következő kérdéseket:` (Hungarian) |
+| `CONFIGURATION_LINK_LEFT_OUT_TITLE` | `Some selections of this link are no longer possible` | `Jotkin tämän linkin valinnat eivät ole enää mahdollisia` (Finnish) |
+| `CONFIGURATION_LINK_NOT_COPIED` | `The link could not be copied. Please try again.` | `Der Link konnte nicht kopiert werden. Bitte versuchen Sie es noch einmal.` (German) |
+| `CONFIGURATION_LINK_NOTICE_CLOSE` | `Close this note` | `Stäng det här meddelandet` (Swedish) |
+| `CONFIGURATION_LINK_SHARE_HINT` | `Anyone who has the link sees your selections.` | `Все, у кого есть ссылка, видят выбранные Вами параметры.` (Russian) |
+| `CONFIGURATION_LINK_SHARE_TITLE` | `Share this configuration` | `Distribuiți această configurație` (Romanian) |
+| `CONFIGURATION_LINK_SHORT` | `Create short link` | `Создать короткую ссылку` (Russian) |
+| `CONFIGURATION_LINK_SHORT_OUTDATED` | `Your short link opens the earlier selections. Create a new one for these.` | `Ihr Kurzlink öffnet die frühere Konfiguration. Erstellen Sie für die aktuelle einen neuen.` (German) |
+| `CONFIGURATION_LINK_UNKNOWN` | `Please check that you have the whole link.` | `Lütfen bağlantının tamamına sahip olduğunuzu kontrol edin.` (Turkish) |
+| `CONFIGURATION_LINK_UNKNOWN_TITLE` | `This link does not work` | `Dieser Link funktioniert nicht` (German) |
 | `CONFIGURATOR_ANSWER_NOT_SAVED` | `This answer is not saved yet, and the price does not include it. We try again with your next step.` | `Diese Antwort ist noch nicht gespeichert und im Preis nicht enthalten. Wir versuchen es bei Ihrem nächsten Schritt erneut.` (German) |
 | `CONFIGURATOR_ANSWER_RELOAD_NEEDED` | `We could not save one of your answers. Please reload the page and check your selections.` | `Eine Ihrer Antworten konnte nicht gespeichert werden. Bitte laden Sie die Seite neu und prüfen Sie Ihre Auswahl.` (German) |
-| `CONFIGURATOR_SELECTIONS_TITLE` | `Your configuration` | `La tua configurazione` (Italian) |
+| `CONFIGURATOR_SELECTIONS_TITLE` | `Your configuration` | `La Sua configurazione` (Italian) |
 | `CONFIGURATOR_STEP_ANNOUNCEMENT` | `Step %s of %s: %s` | `Passaggio %s di %s: %s` (Italian) |
 | `CONFIGURATOR_STEP_X_OF_Y` | `Step %s of %s` | `Passaggio %s di %s` (Italian) |
 | `CONFIGURATOR_STEPS_LABEL` | `Steps of the configuration` | `Passaggi della configurazione` (Italian) |
@@ -85,6 +107,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PRICEBAR_UPDATING` | `Updating price…` | `Aggiornamento del prezzo…` (Italian) |
 | `PRICEBAR_VIEW_SELECTIONS` | `View selections` | `Választás megtekintése` (Hungarian) |
 | `PRICES_ON_REQUEST_NOTE` | `Prices on request – you receive them with your quote.` | `Цены по запросу — Вы получите их вместе с коммерческим предложением.` (Russian) |
+| `PRICES_ON_REQUEST_ORDER_REFUSED` | `Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.` | `Ihre Preise erhalten Sie mit einem Angebot, deshalb kann dieser Warenkorb nicht direkt bestellt werden. Fordern Sie ein Angebot an – sobald der Shop die Preise freigegeben hat, können Sie es annehmen.` (German) |
 | `QUANTITY_FEWER` | `One fewer` | `Eggyel kevesebb` (Hungarian) |
 | `QUANTITY_MORE` | `One more` | `O jeden więcej` (Polish) |
 | `QUANTITY_QUESTION_HINT` | `Sets the number of items in the cart` | `Meghatározza a darabszámot a kosárban` (Hungarian) |

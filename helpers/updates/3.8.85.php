@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Company change requests, and who of a buying company may set up AI agents.
  *

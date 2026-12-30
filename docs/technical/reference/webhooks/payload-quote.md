@@ -2,7 +2,7 @@
 
 # Webhook payload: `quote`
 
-What `resource` holds in the events about a quote - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a quote - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A Commerce quote: who raised it for whom, its lines with what was configured on each, the frozen tax rates, its totals, where it stands (pricing, approval, store approval) and the order it became.
 
@@ -210,6 +210,11 @@ Unlike the GET, a webhook never carries `internalNote`, `internalNoteUpdatedAt`,
 | `partner.overage.gross` | string or null | yes | Gross amount (net plus tax), or null where it is not known. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.overage.tax` | string or null | yes | gross minus net, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.overage.currency` | string | yes | ISO 4217 code. |
+| `partner.deducted` | Money or null | yes | What refunds of the order took back from the commission and the overage share (net, positive), where the store deducts it (setting `partner_refund_deduction`); zero otherwise and for a quote. |
+| `partner.deducted.net` | string or null | yes | Net amount. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.gross` | string or null | yes | Gross amount (net plus tax), or null where it is not known. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.tax` | string or null | yes | gross minus net, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.currency` | string | yes | ISO 4217 code. |
 | `partner.partnerTotalNet` | string or null | yes | Net total at the prices the partner charges its own customer, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.partnerTotalTax` | string or null | yes | The tax on that total, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.partnerTotalGross` | string or null | yes | That total with tax, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |

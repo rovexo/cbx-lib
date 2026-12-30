@@ -221,6 +221,26 @@
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
+        "delivery_key": {
+            "description": "Delivery method key — How the order goes to its customer, as the checkout decided it: `method-<id>` for one of the store's shipping methods, the key of an option from a store's own source, `custom` for a delivery staff wrote in their own words on the quote, or `later` for an order taken without a method, whose delivery cost the store tells the buyer before it ships (setting `checkout_delivery_none`). Null for an order without a delivery. Written with the order's delivery line (`lineKind` `delivery`), which holds the amounts; read-only in practice.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
+        "delivery_title": {
+            "description": "Delivery method title — The title of the delivery method as the buyer saw it when the order was placed, in the order's language. It stays when the method is renamed or deleted later. Null for an order without a delivery line.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(255) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "discount_pct": {
             "description": "Discount — The quote's own discount in percent, copied from the quote the order was made from; total_discount already includes it.",
             "type": [
@@ -437,6 +457,7 @@
                 "cancelled",
                 "completed",
                 "confirmed",
+                "partly_shipped",
                 "pending",
                 "shipped"
             ],
@@ -595,6 +616,8 @@
         "customer_party_id",
         "customer_reference",
         "customer_undisclosed",
+        "delivery_key",
+        "delivery_title",
         "discount_pct",
         "handed_over_at",
         "handed_over_from_party_id",

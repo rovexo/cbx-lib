@@ -9,6 +9,11 @@ description: "Change how CBX checks VAT IDs: add a provider of your own beside V
 > [Tax treatment](../technical/com_configbox_tax_treatment.md#2-vies),
 > [Set up taxes](../admin-guide/commerce/set-up-taxes.md#who-pays-vat)
 
+Since CBX 4.2 `ConfigboxVatIdValidation` forwards to service classes (`Pricing\Tax\VatIdChecks`,
+`VatIdProviders`, `DocumentVatIdChecks` and others): every call below works as before, and a store can
+replace one of the services ([Service classes](com_configbox_service_classes.md)). Providers are written
+and found as before.
+
 CBX asks the EU's VIES service whether a customer's VAT ID is valid before a delivery to another EU
 country goes out VAT-free. Everything about that check can be changed from the customization folder
 (`data/customization/` on Joomla) - no core file is edited.

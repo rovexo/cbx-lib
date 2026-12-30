@@ -2,7 +2,7 @@
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewAdminmainmenu */
 
-// The items come from ConfigboxAdminMenuHelper (helpers/adminmenu.php) - add or change them there, or
+// The items come from the services in src/Store/BackOffice/Menu - add or change them there, or
 // in a site's onConfigboxGetAdminMenu observer, never here: a host's own menu (Joomla's sidebar,
 // WordPress, Magento) is built from the same data and would not see an item that exists only here.
 $renderItem = function($item) use (&$renderItem) {
@@ -42,7 +42,7 @@ $renderItem = function($item) use (&$renderItem) {
 	<?php } ?>
 
 	<?php // Deprecated: a site's templates/adminmainmenu/extra_menu_items.php (the core file is empty).
-	      // Use onConfigboxGetAdminMenu - see helpers/adminmenu.php. ?>
+	      // Use onConfigboxGetAdminMenu - see docs/customization/com_configbox_admin_menu.md. ?>
 	<?php $this->renderView('extra_menu_items');?>
 
 </div>

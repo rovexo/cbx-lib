@@ -1,15 +1,14 @@
-define(['cbj', 'configbox/server'], function($, server) {
+import $ from 'cbj';
+import server from 'configbox/server';
 
-	return {
+export default {
 
-		initViewOnce: function() {
-			console.log('View examples1 runs its initOnce method');
-		},
+	initViewOnce: function() {
+		console.log('View examples1 runs its initOnce method');
+	},
 
-		initViewEach: function() {
-			console.log('View examples1 runs its initEach method');
-		}
+	initViewEach: function() {
+		console.log('View examples1 runs its initEach method');
+	}
 
-	};
-
-});
+};

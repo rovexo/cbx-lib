@@ -57,8 +57,8 @@ class ConfigboxChatReconcilerHelper {
 			// counts as due again; the evidence dedup keeps that from double-attaching.
 			$db->setPreparedQuery("
 			SELECT c.*, s.`text` AS product_title
-			FROM `#__configbox_chat_conversations` AS c
-			LEFT JOIN `#__configbox_strings` AS s
+			FROM `#__cbx_chat_conversations` AS c
+			LEFT JOIN `#__cbx_strings` AS s
 				ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = :languageTag
 			WHERE c.`lessons_learned` IS NOT NULL
 				AND c.`persona` <> :authorPersona
@@ -121,8 +121,8 @@ class ConfigboxChatReconcilerHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT c.*, s.`text` AS product_title
-			FROM `#__configbox_chat_conversations` AS c
-			LEFT JOIN `#__configbox_strings` AS s
+			FROM `#__cbx_chat_conversations` AS c
+			LEFT JOIN `#__cbx_strings` AS s
 				ON s.`type` = 1 AND s.`key` = c.`product_id` AND s.`language_tag` = :languageTag
 			WHERE c.`id` = :id AND c.`lessons_learned` IS NOT NULL", array(
 				'languageTag' => KText::getLanguageTag(),
@@ -224,7 +224,7 @@ class ConfigboxChatReconcilerHelper {
 		$applied = self::applyMutations($decoded['mutations'], $validRefs);
 
 		// Only now, with every mutation applied: the batch is folded in.
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `reconciled_at` = NOW() WHERE `id` IN (?)",
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `reconciled_at` = NOW() WHERE `id` IN (?)",
 			array(array_values($validRefs)));
 		$db->query();
 
@@ -264,7 +264,7 @@ class ConfigboxChatReconcilerHelper {
 						break;
 					}
 
-					$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendations` WHERE `id` = :id", array('id' => $recId));
+					$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendations` WHERE `id` = :id", array('id' => $recId));
 					$rec = $db->loadObject();
 
 					if (!$rec) {
@@ -330,7 +330,7 @@ class ConfigboxChatReconcilerHelper {
 					$rec->created_at = KenedoTimeHelper::nowUtc();
 					$rec->updated_at = KenedoTimeHelper::nowUtc();
 
-					$db->insertObject('#__configbox_chat_recommendations', $rec, 'id');
+					$db->insertObject('#__cbx_chat_recommendations', $rec, 'id');
 
 					foreach ($evidence as $entry) {
 						self::attachEvidence((int) $rec->id, (string) $entry['ref'], $validRefs[$entry['ref']], $entry);
@@ -354,7 +354,7 @@ class ConfigboxChatReconcilerHelper {
 						break;
 					}
 
-					$db->setPreparedQuery("SELECT `effect`, `effort` FROM `#__configbox_chat_recommendations` WHERE `id` = :id", array('id' => $recId));
+					$db->setPreparedQuery("SELECT `effect`, `effort` FROM `#__cbx_chat_recommendations` WHERE `id` = :id", array('id' => $recId));
 					$current = $db->loadObject();
 
 					if (!$current) {
@@ -365,7 +365,7 @@ class ConfigboxChatReconcilerHelper {
 					$newEffort = ($effort !== null) ? $effort : (int) $current->effort;
 
 					$db->setPreparedQuery("
-					UPDATE `#__configbox_chat_recommendations` SET
+					UPDATE `#__cbx_chat_recommendations` SET
 						`effect` = :effect, `effort` = :effort, `ratio` = :ratio, `updated_at` = NOW()
 					WHERE `id` = :id", array(
 						'effect' => $newEffect,
@@ -401,7 +401,7 @@ class ConfigboxChatReconcilerHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_chat_recommendation_evidence`
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_chat_recommendation_evidence`
 			WHERE `recommendation_id` = :recId AND `conversation_ref` = :ref", array('recId' => $recId, 'ref' => $ref));
 
 		if ((int) $db->loadResult() > 0) {
@@ -420,15 +420,15 @@ class ConfigboxChatReconcilerHelper {
 		$evidence->source = ConfigboxAgentJournalHelper::SOURCE_HUMAN;
 
 		if ($conversationId) {
-			$db->setPreparedQuery("SELECT `persona` FROM `#__configbox_chat_conversations` WHERE `id` = ?", array((int) $conversationId));
+			$db->setPreparedQuery("SELECT `persona` FROM `#__cbx_chat_conversations` WHERE `id` = ?", array((int) $conversationId));
 			$evidence->source = ConfigboxAgentJournalHelper::getSourceOfPersona((string) $db->loadResult());
 		}
 
-		$db->insertObject('#__configbox_chat_recommendation_evidence', $evidence, 'id');
+		$db->insertObject('#__cbx_chat_recommendation_evidence', $evidence, 'id');
 
 		$db->setPreparedQuery("
-		UPDATE `#__configbox_chat_recommendations` SET
-			`occurrences` = (SELECT COUNT(DISTINCT `conversation_ref`) FROM `#__configbox_chat_recommendation_evidence` WHERE `recommendation_id` = :recId1),
+		UPDATE `#__cbx_chat_recommendations` SET
+			`occurrences` = (SELECT COUNT(DISTINCT `conversation_ref`) FROM `#__cbx_chat_recommendation_evidence` WHERE `recommendation_id` = :recId1),
 			`last_evidenced_at` = NOW(),
 			`updated_at` = NOW()
 		WHERE `id` = :recId2", array('recId1' => $recId, 'recId2' => $recId));
@@ -492,7 +492,7 @@ class ConfigboxChatReconcilerHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setQuery("SELECT `id`, `stakeholder`, `status`, `root_cause`, `title`
-			FROM `#__configbox_chat_recommendations` ORDER BY `stakeholder`, `id`");
+			FROM `#__cbx_chat_recommendations` ORDER BY `stakeholder`, `id`");
 		$backlog = (array) $db->loadObjectList();
 
 		$lines = array('CURRENT BACKLOG ('.count($backlog).' recommendations):');
@@ -518,7 +518,7 @@ class ConfigboxChatReconcilerHelper {
 		// confirmations - the demand and defect signals.
 		$db->setPreparedQuery("
 		SELECT `conversation_id`, `event_type`, `category`, `detail`, `outcome`
-		FROM `#__configbox_chat_events`
+		FROM `#__cbx_chat_events`
 		WHERE `conversation_id` IN (?)
 			AND (`event_type` IN ('unfulfilled', 'wish', 'error', 'dropped_confirmation', 'agent_feedback', 'agent_report', 'agent_failure', 'agent_repeat', 'agent_finding')
 				OR (`event_type` = 'set_selection' AND `accepted` = '0'))

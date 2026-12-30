@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelQuoteTaxRate::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel::getPropertyDefinitions()
  * Table:      #__cbx_quote_tax_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelQuoteTaxRate, not here.
+ * Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_quote_tax_rate record, as returned by
- * ConfigboxModelQuoteTaxRate::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

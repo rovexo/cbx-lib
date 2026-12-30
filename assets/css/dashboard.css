@@ -1471,6 +1471,20 @@
 	margin-bottom:20px;
 }
 
+.view-admindashboard .cb-dash-hero-head {
+	display:flex;
+	align-items:flex-start;
+	justify-content:space-between;
+	gap:24px;
+}
+
+.view-admindashboard .cb-dash-hero-logo {
+	flex:none;
+	width:auto;
+	height:22px;
+	margin-top:5px;
+}
+
 .view-admindashboard .cb-dash-hero-title {
 	margin:0;
 	font-size:26px;
@@ -2118,4 +2132,14 @@
 
 .view-admindashboard .cb-dash-fold .cb-dash-news-target {
 	max-width:860px;
+}
+
+/* What the update to the new permissions changed (part permissionsnotice) */
+.view-admindashboard .cb-dash-permissions {
+	margin-bottom: calc(1.25 * var(--cbx-rem, 1rem));
+}
+
+.view-admindashboard .cb-dash-permissions-points {
+	margin: 0 0 calc(1 * var(--cbx-rem, 1rem));
+	padding-left: calc(1.25 * var(--cbx-rem, 1rem));
 }

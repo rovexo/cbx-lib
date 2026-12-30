@@ -1,0 +1,85 @@
+/* The Permissions screens (views/adminpermissions). The rows of rights and the page with a side column are those of
+   keys.css. */
+.cb-permissions { color: var(--cb-text); }
+.cb-permissions h2 { font-size: 1.125rem; font-weight: 600; color: var(--cb-text-strong); margin: 0 0 .5rem; }
+.cb-content .cb-permissions-title { font-size: 1.375rem; font-weight: 600; color: var(--cb-text-strong); margin: 0 0 1rem; }
+.cb-permissions a:not(.btn) { text-decoration: none; }
+.cb-permissions-back { margin: 0 0 .5rem; }
+.cb-permissions-top { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; }
+.cb-permissions-intro { max-width: 46rem; margin: 0 0 1rem; }
+.cb-permissions-top .cb-permissions-intro { flex: 1 1 20rem; margin: 0; }
+.cb-permissions-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cb-permissions-give { flex: 0 1 22rem; min-width: min(100%, 16rem); }
+.cb-permissions-tabs { margin-bottom: 1.25rem; }
+.cb-content .cb-permissions-tabs .nav-tabs .nav-link { border: 0; border-bottom: 3px solid transparent; color: var(--cb-text); background: none; }
+.cb-content .cb-permissions-tabs .nav-tabs .nav-link:hover, .cb-content .cb-permissions-tabs .nav-tabs .nav-link:focus-visible { border-bottom-color: var(--cb-border-strong); }
+.cb-content .cb-permissions-tabs .nav-tabs .nav-link.active { border-bottom-color: var(--cb-primary); font-weight: 600; color: var(--cb-text-strong); background: none; }
+.cb-permissions-narrow { max-width: 46rem; }
+.cb-permissions-name { max-width: 28rem; }
+.cb-permissions fieldset { margin: 0; padding: 0; border: 0; }
+.cb-permissions legend { float: none; width: auto; margin: 0 0 .5rem; padding: 0; font-size: 1rem; font-weight: 600; }
+
+.cb-permissions-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+.cb-permissions-level { color: var(--cb-text-muted); }
+.cb-permissions-level[class*="is-"], .cb-permissions-pill { display: inline-block; padding: .125rem .625rem; border: 1px solid var(--cb-border); border-radius: 1rem; font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--cb-text-strong); background: var(--cb-surface-2, var(--cb-surface)); }
+.cb-permissions-level.is-manage { color: var(--cb-primary-contrast, #fff); background: var(--cb-primary); border-color: var(--cb-primary); }
+.cb-permissions-level.is-view, .cb-permissions-level.is-named { color: var(--cb-link); background: transparent; border-color: currentcolor; }
+.cb-permissions-level.is-right { color: var(--cb-success-text); background: var(--cb-success-bg); border-color: currentcolor; }
+.cb-permissions-level.is-denied, .cb-permissions-pill.is-warning { color: var(--cb-warning-text); background: var(--cb-warning-bg); border-color: var(--cb-warning-border, currentcolor); }
+.cb-permissions-pill { margin: .125rem .25rem .125rem 0; }
+
+.cb-permissions-scroll { margin-bottom: 1.75rem; }
+.cb-permissions-grid th[scope="row"] { min-width: 14rem; position: sticky; left: 0; z-index: 1; }
+.cb-content .cb-permissions-grid.table > :not(caption) > tr > *, .cb-content .cb-permissions-list.table > :not(caption) > tr > * { padding: .625rem .5rem; border-bottom: 1px solid var(--cb-border); vertical-align: top; }
+.cb-content .cb-permissions-grid.table > tbody > tr:last-child > *, .cb-content .cb-permissions-list.table > tbody > tr:last-child > * { border-bottom: 0; }
+.cb-content .cb-permissions-grid.table > :not(caption) > tr > :first-child, .cb-content .cb-permissions-list.table > :not(caption) > tr > :first-child { padding-left: 0; }
+.cb-permissions-grid thead th:not(:first-child), .cb-permissions-grid td { width: 5.75rem; min-width: 5.75rem; white-space: normal; }
+.cb-content .cb-permissions-grid.table thead th a { color: var(--cb-link); }
+.cb-permissions-grid thead th:first-child { position: sticky; left: 0; z-index: 1; }
+.cb-permissions-covers { display: block; font-size: .8125rem; font-weight: 400; color: var(--cb-text-muted); }
+.cb-permissions-list th[scope="row"] { font-weight: 600; }
+
+.cb-permissions-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; margin-bottom: 1rem; }
+.cb-permissions-filters > div:not(.cb-permissions-filter-buttons) { flex: 0 1 14rem; }
+
+.cb-permissions-card { margin-bottom: 1rem; padding: 1rem; border: 1px solid var(--cb-border); border-radius: .5rem; background: var(--cb-surface); }
+.cb-permissions-help { background: var(--cb-surface-2, var(--cb-surface)); }
+.cb-permissions-card p:last-child { margin-bottom: 0; }
+.cb-permissions-card h2 { font-size: 1rem; }
+.cb-permissions-people { max-height: 16rem; overflow-y: auto; }
+.cb-permissions-managers { margin-top: 1.5rem; }
+.cb-permissions-key + .cb-permissions-key { margin-top: 1rem; }
+.cb-permissions-note { color: var(--cb-text-muted); }
+
+.cb-permissions-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.cb-permissions-steps { margin: 0; padding-left: 1.25rem; }
+.cb-permissions-steps li + li { margin-top: .5rem; }
+.cb-permissions-facts { display: grid; grid-template-columns: minmax(9rem, max-content) 1fr; gap: .5rem 1.5rem; }
+.cb-permissions-facts dt { font-weight: 600; }
+.cb-permissions-facts dd { margin: 0; overflow-wrap: anywhere; }
+.cb-content .cb-permissions-filters .form-control { height: 2.375rem; padding-block: .375rem; }
+/* The back office's rule for bare radio buttons (admin.css) takes the size and the frame of Bootstrap's */
+.cb-content .cb-permissions .form-check-input[type="radio"] { float: left; width: 1em; margin: .25em 0 0 -1.5em; border: 1px solid var(--cb-border-strong); }
+@media (max-width: 40rem) {
+	.cb-permissions-grid th[scope="row"] { min-width: 8.5rem; max-width: 8.5rem; }
+	.cb-permissions-grid .cb-permissions-covers { display: none; }
+}
+.cb-permissions-pill.is-ok { color: var(--cb-success-text); background: var(--cb-success-bg); border-color: currentcolor; }
+.cb-content .cb-permissions .cb-permissions-need-list { margin: 0; padding: 0; list-style: none; }
+.cb-permissions-need-list .cb-permissions-covers { line-height: 1.4; }
+.cb-permissions-need-list li { display: grid; grid-template-columns: 1fr max-content minmax(9rem, max-content); gap: .25rem 1rem; align-items: start; padding: .75rem 0; border-top: 1px solid var(--cb-border); }
+.cb-permissions-need-action:empty { display: none; }
+@media (max-width: 40rem) { .cb-permissions-need-list li { grid-template-columns: 1fr max-content; } .cb-permissions-need-action { grid-column: 1 / -1; } }
+
+@media (min-width: 40.0625rem) { .cb-permissions-change { text-align: end; } }
+
+/* On a phone every row of these lists stands as a block, each value under the name of its column */
+@media (max-width: 40rem) {
+	.cb-permissions-stacked > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.cb-permissions-stacked, .cb-permissions-stacked > tbody, .cb-permissions-stacked > tbody > tr, .cb-permissions-stacked > tbody > tr > * { display: block; }
+	.cb-permissions-stacked > tbody > tr { padding: .75rem 0; border-bottom: 1px solid var(--cb-border); }
+	.cb-content .cb-permissions-list.cb-permissions-stacked.table > tbody > tr > * { padding: 0 0 .375rem; border: 0; }
+	.cb-permissions-stacked td[data-label]::before { content: attr(data-label); display: block; font-size: .8125rem; color: var(--cb-text-muted); }
+	.cb-permissions-stacked td:empty { display: none; }
+}
+.cb-permissions-website-url { flex: 1 1 20rem; width: auto; }

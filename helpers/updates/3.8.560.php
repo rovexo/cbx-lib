@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.560 - the back-office assistant says what it is doing right now (the live line of its panel):

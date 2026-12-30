@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * picks a model and enters the provider's key; endpoints, auth and capabilities are ours to know and to
  * keep current, never a field someone can mistype.
  *
- * A MODEL CHOICE is the value a model setting stores (ai_model, ai_analysis_model, ai_admin_model):
+ * A MODEL CHOICE is the value a model setting stores (ai_model, ai_analysis_model, ai_admin_model, ai_translation_model):
  *
  *  - an Anthropic model is its bare id, "claude-sonnet-5" - exactly what these settings held before
  *    other providers existed, so stored values, the chatadvisor.json override and entity-API clients
@@ -37,6 +37,8 @@ class ConfigboxAiModels {
 	const USE_CHAT = 'chat';
 	const USE_ANALYSIS = 'analysis';
 	const USE_ADMIN = 'admin';
+	/** Translating the catalogue: text in, text out. Every model that passed the analysis run is offered */
+	const USE_TRANSLATION = 'translation';
 
 	/** Anthropic Messages API (the provider's own or its Anthropic-compatible endpoint). */
 	const WIRE_ANTHROPIC = 'anthropic';
@@ -67,7 +69,7 @@ class ConfigboxAiModels {
 	 * chatUrl      the Chat Completions endpoint (WIRE_OPENAI)
 	 * checkUrl     a GET that needs a valid key and costs nothing (the model list)
 	 * auth         AUTH_*
-	 * keySetting   the settings field holding the key (all in #__configbox_config_ai)
+	 * keySetting   the settings field holding the key (all in #__cbx_config_ai)
 	 * cacheControl whether the endpoint takes Anthropic's cache_control markers (removed otherwise)
 	 * consoleUrl   where an admin gets an account and a key
 	 * dataRegion   REGION_EU when the provider processes the data in the EU/EEA, REGION_OUTSIDE_EEA otherwise
@@ -398,6 +400,9 @@ class ConfigboxAiModels {
 	 * @return bool
 	 */
 	public static function isVerifiedFor(array $model, $use) {
+		if ($use === self::USE_TRANSLATION) {
+			$use = self::USE_ANALYSIS;
+		}
 		if (!in_array($use, $model['uses'], true) || empty($model['verified'])) {
 			return false;
 		}

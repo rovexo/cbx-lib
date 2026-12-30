@@ -4,6 +4,13 @@
     "additionalProperties": false,
     "description": "Fields accepted when creating or changing one shipping-method record. `required` applies to creation; an update may send any subset.",
     "properties": {
+        "buyer_note": {
+            "description": "Note for the buyer — One short line shown under the method's name in the Commerce checkout, per language. Write one language per key, in the flat form `buyer_note_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-langtype": 48,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
+        },
         "deliverytime": {
             "description": "Delivery time — Lead time shown to customers, as free text. Display only.",
             "type": "integer",
@@ -23,6 +30,13 @@
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "id"
         },
+        "is_pickup": {
+            "default": 0,
+            "description": "Pick-up — Whether the buyer collects the order instead of having it delivered. A pick-up is never preselected in the checkout and is taxed for the store's country.",
+            "type": "boolean",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
         "maxweight": {
             "description": "Maximum weight — Heaviest configuration this option is offered for.",
             "type": "number",
@@ -40,6 +54,33 @@
             "type": "integer",
             "x-configbox-logical-type": "integer",
             "x-configbox-property-type": "ordering"
+        },
+        "pickup_address": {
+            "description": "Pick-up address — Where the buyer collects the order, in one line: name of the place, street, postal code, city, country.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "is_pickup": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
+        "pickup_note": {
+            "description": "Opening note — When and how the order can be collected at the pick-up address, per language. Write one language per key, in the flat form `pickup_note_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "type": "string",
+            "x-configbox-applies-when": {
+                "is_pickup": {
+                    "in": [
+                        "1"
+                    ]
+                }
+            },
+            "x-configbox-langtype": 49,
+            "x-configbox-property-type": "translatable",
+            "x-configbox-translatable": true
         },
         "price": {
             "description": "Price — Charge for this option, before tax.",
@@ -75,7 +116,7 @@
             }
         },
         "title": {
-            "description": "Name — The delivery option as customers read it at checkout. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Name — The delivery option as customers read it at checkout. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create the store's DEFAULT language must be present, the others are optional; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 45,
             "x-configbox-property-type": "translatable",
@@ -93,6 +134,16 @@
         }
     },
     "patternProperties": {
+        "^buyer_note_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `buyer_note`, in the flat form an admin form posts. Equivalent to a key inside `buyer_note`, and takes precedence over it.",
+            "x-configbox-derived-from": "buyer_note"
+        },
+        "^pickup_note_[a-z]{2}(_[A-Za-z]{2,4})?$": {
+            "type": "string",
+            "description": "One language of `pickup_note`, in the flat form an admin form posts. Equivalent to a key inside `pickup_note`, and takes precedence over it.",
+            "x-configbox-derived-from": "pickup_note"
+        },
         "^title_[a-z]{2}(_[A-Za-z]{2,4})?$": {
             "type": "string",
             "description": "One language of `title`, in the flat form an admin form posts. Equivalent to a key inside `title`, and takes precedence over it.",

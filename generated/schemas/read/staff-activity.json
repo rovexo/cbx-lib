@@ -91,7 +91,9 @@
                 "order",
                 "party",
                 "quote",
-                "salesorder"
+                "role",
+                "salesorder",
+                "staff"
             ],
             "type": "string",
             "x-configbox-datatype": "varchar(24) NOT NULL",

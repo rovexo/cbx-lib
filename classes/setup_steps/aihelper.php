@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 
 /**
  * Your AI helper: the first step, optional. The owner picks an AI provider and enters a key; the key is checked with
- * the provider and stored where Settings › AI keeps it (the provider's key field of #__configbox_config_ai, the same
+ * the provider and stored where Settings › AI keeps it (the provider's key field of #__cbx_config_ai, the same
  * key the website's assistant uses). The back-office assistant is switched on with the provider's recommended model,
  * so the "Ask the assistant" buttons of the later steps work.
  *

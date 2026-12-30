@@ -56,13 +56,10 @@ whatever was just built, the product tree opening at the right branch. At the en
 product the way a customer would and reports what does not work — questions nobody can reach,
 required questions nobody can answer, prices that come out as zero — before it says it is done.
 
-It reaches as far as the store allows. **What the assistant may change** has three settings: the
-catalog (the default), the catalog plus settings, tax, shipping and payment, or everything an
-administrator can change — customers, reviews, the status of
-orders, pending payments checked with the provider, API keys, and the installation's housekeeping.
-**What the assistant may also read** lets it read quotes, orders and payments,
-customers, or the store's health without changing them, so it can answer "how many quotes this week?"
-on the narrower settings too.
+It reaches as far as the store allows, and never further than the person who asks. For each area — catalogue, quotes, orders,
+customers, settings and the rest — the store chooses whether the assistant changes things, only reads, or leaves it
+alone. So it can answer "how many quotes this week?" without being able to change one. It never decides requests, prices
+quotes or makes keys.
 
 What keeps it safe is built in rather than asked for:
 

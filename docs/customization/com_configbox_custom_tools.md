@@ -94,9 +94,9 @@ class ObserverRentalTools {
 | `schema` | no | A JSON Schema object for the arguments. Defaults to "no arguments". `required` entries that name no property are dropped with a log line. |
 | `callback` | yes | Any callable: `callback(array $args, array $context)`. See §4. |
 | `title` | no | Human-readable label; defaults to the name. Shown to the customer in their [assistant activity log](../features/latest/agentic-storefront.md), so write it as something they would recognise ("Added a configuration to a quote"). |
-| `writes` | no | `false` (default) = a read. `true` = it changes something: on MCP it then needs `storefront:write` **and** a customer-bound connection. |
+| `writes` | no | `false` (default) = a read. `true` = it changes something: on MCP it then needs `shop:manage` **and** a customer-bound connection. |
 | `destructive`, `idempotent`, `openWorld` | no | MCP annotations — what a host asks the person about before sending the call. Default: not destructive, not idempotent, closed world. |
-| `surfaces` | no | Any of `configurator`, `cart`, `productlist`, `mcp`, `checkout`, `quoterequest`. Defaults to the first four: the checkout and the quote request have to be named, because there is no configuration in hand there and what is said is personal. |
+| `surfaces` | no | Any of `configurator`, `cart`, `productlist`, `mcp`, `checkout`, `quoterequest`, `webmcp`. Defaults to the first four: the checkout and the quote request have to be named, because there is no configuration in hand there and what is said is personal; `webmcp` has to be named too, see [below](#the-assistant-in-the-visitors-browser-webmcp). |
 | `requiresUser` | no | `true` withholds it from a guest, and over MCP from the shared public tier. |
 | `available` | no | A callable `available(array $context)` → bool, asked **per request**: your store's own rule about who may use it. See §6. |
 
@@ -174,7 +174,7 @@ one moment it matters and costs nothing on every other turn.
 
 Core enforces the things that are the same in every store:
 
-- **The MCP scope.** `writes` picks `storefront:read` or `storefront:write`. A write tool also requires
+- **The MCP scope.** `writes` picks `shop:view` or `shop:manage`. A write tool also requires
   a **customer-bound** connection — the anonymous public tier shares one user, so it is refused by
   name, not merely withheld from the listing.
 - **`requiresUser`**, for a tool that is meaningless without a person.
@@ -276,6 +276,35 @@ The full implementation is in that site's
    the gates, which makes it the cheapest end-to-end check — no transport, no model.
 5. **Then ask for it in words.** Open the panel and say the thing a person would say. A tool that
    passes every check above and is never called has a description problem, not a code problem.
+
+## The assistant in the visitor's browser (WebMCP)
+
+*Experimental, from CBX 4.2, and only while the store has it switched on:* [WebMCP on the configurator page](../technical/cbx_webmcp.md).
+
+**Add a tool.** Declare it as above and name the surface: `'surfaces' => array('webmcp')`, alone or with others. It is offered on the
+configurator page; `$context['productId']` and `$context['cartPositionId']` say for what. With `writes` the visitor is asked before each call,
+and reads your `title` there. `refreshConfiguration` updates the page and `openUrl` opens a page. Keep the description under 500
+characters, each parameter's under 150, and the answer short.
+
+**Change or remove one of CBX's tools.** Answer the event `onCbxWebMcpTools`:
+
+```php
+public function onCbxWebMcpTools(&$tools, $context) {
+	// Not for this product
+	if ($context['productId'] == 12) {
+		unset($tools['cbx_add_to_cart']);
+	}
+	$tools['cbx_get_configuration']['description'] .= ' Sizes are in millimetres.';
+}
+```
+
+`title`, `description` and `inputSchema` can be changed. The name and what a tool does to the configuration stay as they are, and a tool added
+here is ignored: it would have nothing behind it. If your code throws an exception, the page offers no tools at all.
+
+**In the page.** `document` gets `cbWebMcpToolsRegistered` (`detail.names`), `cbWebMcpToolsRemoved` and `cbWebMcpToolCalled`
+(`detail.name`, `input`, `answer`). `cbWebMcpPageRefreshed` comes when a tool changed answers and the page is drawn again:
+listen to it if you show the price or the picture outside the configurator, as Magento's product page does. The dialog is the template part `configuratorpage/dialogs_assistant`; keep the ids and classes in it. Its
+texts, and the sentences in it (`WEBMCP_CONFIRM_…`), go through [language overrides](com_configbox_language_overrides.md).
 
 ## Related docs
 

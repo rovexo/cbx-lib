@@ -43,6 +43,8 @@ class ConfigboxGuestAccount {
 
 	/** What a refused form gives back to the page (keepEntries()) */
 	const SESSION_KEPT = 'commerce2_guest_entries';
+	/** What the server found wrong at the form's fields, for the page it sends the visitor back to (keepIssues()) */
+	const SESSION_ISSUES = 'commerce2_field_issues';
 
 	/** The account was made in this visit, the next order or quote page says so (takeNotice()) */
 	const SESSION_NOTICE = 'commerce2_guest_notice';
@@ -278,7 +280,7 @@ class ConfigboxGuestAccount {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT u.`id` FROM `#__configbox_users` AS u
+		$db->setPreparedQuery("SELECT u.`id` FROM `#__cbx_users` AS u
 			JOIN `#__cbx_guest_account` AS g ON g.`user_id` = u.`id`
 			WHERE u.`id` = :id AND u.`billing_email` = :email AND g.`confirmed_at` IS NULL AND g.`created_at` > :since",
 			array('id' => $cbUserId, 'email' => (string) $email, 'since' => gmdate('Y-m-d H:i:s', time() - 60)));
@@ -322,7 +324,7 @@ class ConfigboxGuestAccount {
 
 		foreach (array('billing_phone' => 'guest_phone', 'billing_company_name' => 'guest_company') as $column => $field) {
 			if (!empty($details[$field])) {
-				$db->setPreparedQuery("UPDATE `#__configbox_users` SET `".$column."` = :value WHERE `id` = :id", array('value' => $details[$field], 'id' => $cbUserId));
+				$db->setPreparedQuery("UPDATE `#__cbx_users` SET `".$column."` = :value WHERE `id` = :id", array('value' => $details[$field], 'id' => $cbUserId));
 				$db->query();
 			}
 		}
@@ -527,13 +529,13 @@ class ConfigboxGuestAccount {
 
 		$steps = array(
 			'access keys' => function() use ($db, $cbUserId) {
-				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_api_tokens` WHERE `cb_user_id` = :user AND `revoked` = 0", array('user' => $cbUserId));
+				$db->setPreparedQuery("SELECT `id` FROM `#__cbx_api_tokens` WHERE `cb_user_id` = :user AND `revoked` = 0", array('user' => $cbUserId));
 				foreach ((array) $db->loadResultList() as $tokenId) {
 					ConfigboxApiTokenHelper::revoke((int) $tokenId);
 				}
-				$db->setPreparedQuery("UPDATE `#__configbox_oauth_refresh_tokens` SET `revoked` = 1 WHERE `cb_user_id` = :user", array('user' => $cbUserId));
+				$db->setPreparedQuery("UPDATE `#__cbx_oauth_refresh_tokens` SET `revoked` = 1 WHERE `cb_user_id` = :user", array('user' => $cbUserId));
 				$db->query();
-				$db->setPreparedQuery("UPDATE `#__configbox_oauth_auth_codes` SET `used` = 1 WHERE `cb_user_id` = :user", array('user' => $cbUserId));
+				$db->setPreparedQuery("UPDATE `#__cbx_oauth_auth_codes` SET `used` = 1 WHERE `cb_user_id` = :user", array('user' => $cbUserId));
 				$db->query();
 			},
 			'second sign-in steps' => function() use ($platform, $platformUserId) {
@@ -638,7 +640,7 @@ class ConfigboxGuestAccount {
 
 		foreach (array_keys($_POST) as $name) {
 			$value = KRequest::getVar($name, '');
-			if (is_scalar($value) && preg_match('/^(guest|ship|bill)_[a-z0-9_]+$|^(same_as_billing|shipping_address_id|billing_address_id|payment_provider_id|customer_reference|buyer_note|buyer_type|buyer_company_name|buyer_vat_id)$/', (string) $name) === 1) {
+			if (is_scalar($value) && preg_match('/^(guest|ship|bill)_[a-z0-9_]+$|^(same_as_billing|shipping_address_id|billing_address_id|payment_provider_id|customer_reference|buyer_note|buyer_type|buyer_company_name|buyer_vat_id|delivery_option|delivery_option_title)$/', (string) $name) === 1) {
 				$entries[$name] = mb_substr((string) $value, 0, 2000);
 			}
 		}
@@ -649,6 +651,36 @@ class ConfigboxGuestAccount {
 		}
 
 		KSession::set(self::SESSION_KEPT, $entries);
+	}
+
+	/**
+	 * Keeps what the server found wrong at the fields of the checkout or the quote request while it sends the visitor
+	 * back: the page says each message at its field and brings the first one into view (configbox/fielderrors
+	 * showServerIssues()), in place of a message above the form. Call it beside keepEntries().
+	 *
+	 * @param array[] $issues Each with field (the control's name in the form, '' for none) and message
+	 */
+	public static function keepIssues(array $issues) {
+
+		$kept = array();
+
+		foreach ($issues as $issue) {
+			$message = isset($issue['message']) ? trim((string) $issue['message']) : '';
+			if ($message !== '') {
+				$kept[] = array('field' => isset($issue['field']) ? (string) $issue['field'] : '', 'message' => $message);
+			}
+		}
+
+		KSession::set(self::SESSION_ISSUES, $kept);
+	}
+
+	/**
+	 * @return array[] field, message - once; empty for nothing kept
+	 */
+	public static function takeIssues() {
+		$issues = KSession::get(self::SESSION_ISSUES, array());
+		KSession::delete(self::SESSION_ISSUES);
+		return is_array($issues) ? $issues : array();
 	}
 
 	/**

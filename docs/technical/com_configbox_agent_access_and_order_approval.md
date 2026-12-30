@@ -1,6 +1,6 @@
 # Who may use an AI agent, optional limits, and the store's approval of agent orders
 
-> **Audience:** developers and integrators · **Since:** 3.8.58 · **Code:** `helpers/agentaccess.php`
+> **Audience:** developers and integrators · **Since:** 3.8.58 · **Code:** `src/Agents/` (`Access`, `Connections`, `Orders`); `helpers/agentaccess.php` keeps the old name `ConfigboxAgentAccess` and forwards
 > (`ConfigboxAgentAccess`, `ConfigboxAgentAccessMail`) · **Related:**
 > [storefront MCP](com_configbox_storefront_mcp.md), [agent activity log](com_configbox_agent_activity_log.md),
 > [regional manager scope](com_configbox_regional_manager_scope.md)
@@ -20,9 +20,9 @@ somebody set a limit.
 | Level | Where | Key | Values |
 |---|---|---|---|
 | 1 Store, per kind | Settings → Customers' AI Assistants → "AI agents for personal accounts" / "… for company accounts" / "… for sales partners" | `agent_access_personal`, `agent_access_company`, `agent_access_partners` (Commerce settings store) | `everyone` (default, "Always allowed"), `on_request`, `none` |
-| 2 Customer group | Customer group form → "AI agent use" | `#__configbox_groups.agent_access` | `inherit` (default, "As the level above"), `everyone`, `on_request`, `none` |
+| 2 Customer group | Customer group form → "AI agent use" | `#__cbx_groups.agent_access` (old name `#__configbox_groups`) | `inherit` (default, "As the level above"), `everyone`, `on_request`, `none` |
 | 3 Company / sales partner | Company form → "AI agent use" | `#__cbx_company.agent_access` | the same |
-| 4 Person | Customer form → "AI agent use" | `#__configbox_users.agent_use` | the same |
+| 4 Person | Customer form → "AI agent use" | `#__cbx_users.agent_use` (old name `#__configbox_users`) | the same |
 
 Plus `agent_request_approver` (`staff` default, `manager`) for who decides requests.
 
@@ -165,7 +165,7 @@ access uses for its powers; machine access has no `configure`.
   customer's agent - `testautomation` `getAgentToolLevels` lets a spec prove there is none.
 - **Ceiling** - `getMaximum($cbUserId)`: below `quotes` without Commerce 2 or for a customer group
   without the cart (`configure`), below `orders` when `ConfigboxOauthHelper::getPermittedScopes()`
-  has no `storefront:order` (company/partner `may_place_orders`); each with a reason
+  has no `shop:order` (company/partner `may_place_orders`); each with a reason
   (`AGENT_LEVEL_WHY_*`). A connection whose token lacks the order scope is capped at `quotes` too
   (`AGENT_LEVEL_WHY_KEY_NO_ORDERS`). The chosen level is always `lower(chosen, maximum)`, so a
   ceiling that drops later takes effect without touching the rows. No level stored = the maximum.
@@ -191,7 +191,7 @@ own Edit does; saving updates the line). A position of a cart that became a quot
 refused with the next step (`cbx_shop_revise_quote`, `cbx_shop_copy_cart_line`). Rows live in
 `#__cbx_agent_handoff` (3.8.98): only a SHA-256 of the secret is stored, the customer, the position,
 the connection and the agent's name, `expires_at` (`VALIDITY_DAYS` = 7), `opened_at`, `open_count`.
-`controllers/agenthandoff.php` (`task=open&t=…`) turns away unknown, expired, other-account, gone
+`src/Agents/Controllers/AgentHandoffController.php` (`task=open&t=…`) turns away unknown, expired, other-account, gone
 and closed links with a sentence; signed out it sends to the sign-in and comes back. Opening points
 the session at the position's cart and position, shows "Prepared by your agent <name>" on the
 configurator page (`ConfigboxAgentHandoff::getNotice()`) and records `agent_handoff_opened` in the
@@ -367,7 +367,7 @@ empty for a restricted user. Requests to use an agent are closed too while `agen
 
 `tests/specs/api/agent-access-and-order-approval.spec.ts` (`API-AGENT-01` … `10`),
 `tests/specs/frontend/agent-access-page.spec.ts`, `tests/specs/backend/agent-access-backoffice.spec.ts`.
-Seams in `controllers/testautomation.php`: `setAgentAccess`, `resetAgentAccess`, `fileAgentRequest`,
+Seams in `src/Store/Controllers/TestAutomationController.php`: `setAgentAccess`, `resetAgentAccess`, `fileAgentRequest`,
 `decideAgentRequest`, `getAgentQueues`, `decideAgentOrder`, `setAgentConnectionLimits`,
 `getStorefrontToolsForHost`, `getAgentToolLevels`. Permission levels, naming, several agents and
 hand-off links: `tests/specs/frontend/agent-permissions-and-handoff.spec.ts`. Named connections and

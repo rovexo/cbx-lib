@@ -7,7 +7,7 @@ List the CBX settings with their type, value and whether the CLI can set them.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:config:list [--language=<language>] [--editable-only]
+php cli/joomla.php configbox:config:list [--language=<tag>] [--editable-only] [--format=<format>]
 ```
 
 | | |
@@ -21,6 +21,7 @@ php cli/joomla.php configbox:config:list [--language=<language>] [--editable-onl
 |---|---|---|---|
 | `--language`, `-l` | required | Language tag for translatable values, e.g. en-GB (defaults to the current language). |  |
 | `--editable-only` | none (a switch) | Show only settings that can be set from the CLI. |  |
+| `--format` | required | How to print the list: table, csv, json, yaml, count. | `table` |
 
 ## Details
 

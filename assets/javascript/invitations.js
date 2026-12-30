@@ -18,397 +18,397 @@
  *
  * `bootstrap` is the injected module, never a global (see adminProducts.js for why).
  */
-define(['cbj', 'kenedo', 'bootstrap', 'configbox/server', 'configbox/formissues'], function(cbj, kenedo, bootstrap, server, formissues) {
+import cbj from 'cbj';
+import kenedo from 'kenedo';
+import bootstrap from 'bootstrap';
+import server from 'configbox/server';
+import formissues from 'configbox/formissues';
 
-	"use strict";
+const FILTER_DELAY = 300;
+const MODAL_CLASS = 'cb-invite-modal';
 
-	const FILTER_DELAY = 300;
-	const MODAL_CLASS = 'cb-invite-modal';
+let bound = false;
+let filterTimer = null;
+/** What the dialog does once an invitation went out - set by whoever opened it. */
+let onInvited = null;
 
-	let bound = false;
-	let filterTimer = null;
-	/** What the dialog does once an invitation went out - set by whoever opened it. */
-	let onInvited = null;
+/**
+ * @param {string} task
+ * @returns {string} the task's address, answering without the page around it
+ */
+const taskUrl = (task) => {
+	const url = server.endpointUrl('invitations', task);
+	const query = `option=com_configbox&controller=invitations&task=${encodeURIComponent(task)}&output_mode=view_only&format=raw`;
+	return `${url}${url.includes('?') ? '&' : '?'}${query}`;
+};
 
-	/**
-	 * @param {string} task
-	 * @returns {string} the task's address, answering without the page around it
-	 */
-	const taskUrl = (task) => {
-		const url = server.endpointUrl('invitations', task);
-		const query = `option=com_configbox&controller=invitations&task=${encodeURIComponent(task)}&output_mode=view_only&format=raw`;
-		return `${url}${url.includes('?') ? '&' : '?'}${query}`;
-	};
+/** @returns {HTMLElement|null} the screen, when it is the page shown */
+const getScreen = () => document.querySelector('.cb-invitations');
 
-	/** @returns {HTMLElement|null} the screen, when it is the page shown */
-	const getScreen = () => document.querySelector('.cb-invitations');
+/**
+ * @param {HTMLElement|null} button
+ * @param {boolean} busy
+ */
+const setBusy = (button, busy) => {
 
-	/**
-	 * @param {HTMLElement|null} button
-	 * @param {boolean} busy
-	 */
-	const setBusy = (button, busy) => {
+	if (!button) {
+		return;
+	}
 
-		if (!button) {
-			return;
+	button.disabled = busy;
+	button.classList.toggle('cb-busy', busy);
+	button.querySelector('.spinner-border')?.classList.toggle('d-none', !busy);
+	button.querySelector('.cb-invite-send-idle')?.classList.toggle('d-none', busy);
+	button.querySelector('.cb-invite-send-busy')?.classList.toggle('d-none', !busy);
+};
+
+/**
+ * Says on the screen what just happened.
+ *
+ * @param {boolean} success
+ * @param {string} message
+ */
+const showMessage = (success, message) => {
+
+	const box = getScreen()?.querySelector('.cb-invitations-message');
+
+	if (!box || !message) {
+		return;
+	}
+
+	box.textContent = message;
+	box.classList.remove('alert-success', 'alert-danger');
+	box.classList.add(success ? 'alert-success' : 'alert-danger');
+	box.dataset.success = success ? '1' : '0';
+	box.hidden = false;
+};
+
+/**
+ * @returns {URLSearchParams} what the list is filtered by right now
+ */
+const getFilters = () => {
+
+	const params = new URLSearchParams();
+	const form = getScreen()?.querySelector('.cb-invitations-filters');
+
+	if (form) {
+		new FormData(form).forEach((value, key) => params.append(key, String(value)));
+	}
+
+	return params;
+};
+
+/**
+ * Sends a task and returns what it answered.
+ *
+ * @param {string} task
+ * @param {FormData|URLSearchParams} data
+ * @param {string} failedText what to say when the server did not answer as expected
+ * @returns {Promise<{success: boolean, message: string, html: string}>}
+ */
+const send = async (task, data, failedText) => {
+
+	// The list in the answer is the list as it is filtered on the screen.
+	getFilters().forEach((value, key) => data.append(key, value));
+
+	let result = null;
+
+	try {
+		const response = await fetch(taskUrl(task), { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CB-Form-Token': server.config.formToken || '' } });
+		result = response.ok ? await response.json() : null;
+	}
+	catch (error) {
+		result = null;
+	}
+
+	if (!result || typeof result.success !== 'boolean') {
+		result = { success: false, message: failedText, html: '' };
+	}
+
+	const list = getScreen()?.querySelector('.cb-invitations-list');
+
+	if (list && result.html) {
+		list.innerHTML = result.html;
+	}
+
+	return result;
+};
+
+/** Reads the list again with the filters as they are. */
+const refreshList = async () => {
+
+	const list = getScreen()?.querySelector('.cb-invitations-list');
+
+	if (!list) {
+		return;
+	}
+
+	list.classList.add('cb-invitations-loading');
+
+	try {
+		const response = await fetch(`${taskUrl('listing')}&${getFilters().toString()}`, { credentials: 'same-origin' });
+		if (response.ok) {
+			list.innerHTML = await response.text();
 		}
+	}
+	catch (error) {
+		// The list stays as it was.
+	}
 
-		button.disabled = busy;
-		button.classList.toggle('cb-busy', busy);
-		button.querySelector('.spinner-border')?.classList.toggle('d-none', !busy);
-		button.querySelector('.cb-invite-send-idle')?.classList.toggle('d-none', busy);
-		button.querySelector('.cb-invite-send-busy')?.classList.toggle('d-none', !busy);
-	};
+	list.classList.remove('cb-invitations-loading');
+};
 
-	/**
-	 * Says on the screen what just happened.
-	 *
-	 * @param {boolean} success
-	 * @param {string} message
-	 */
-	const showMessage = (success, message) => {
+/**
+ * Brings the form's company and role fields in line with who is being invited: a sales partner's
+ * employee chooses among the sales partners; a direct customer among the direct customer companies
+ * or none - and only a company of that kind has roles.
+ *
+ * @param {HTMLFormElement} form
+ */
+const alignForm = (form) => {
 
-		const box = getScreen()?.querySelector('.cb-invitations-message');
+	const company = form.querySelector('select[name="company_id"]');
+	const role = form.querySelector('.cb-invite-role');
+	const kindInput = form.querySelector('[name="kind"]');
+	const kind = kindInput ? kindInput.value : '';
 
-		if (!box || !message) {
-			return;
+	if (!company) {
+		return;
+	}
+
+	let hasChoice = false;
+
+	Array.from(company.options).forEach((option) => {
+
+		const type = option.dataset.type;
+		const fits = (kind === 'sales_partner') ? (type === 'choose' || type === 'sales_partner') : (type === 'none' || type === 'direct_customer');
+
+		option.hidden = !fits;
+		option.disabled = !fits;
+
+		if (fits && type === 'sales_partner') {
+			hasChoice = true;
 		}
+	});
 
-		box.textContent = message;
-		box.classList.remove('alert-success', 'alert-danger');
-		box.classList.add(success ? 'alert-success' : 'alert-danger');
-		box.dataset.success = success ? '1' : '0';
-		box.hidden = false;
-	};
+	const selected = company.options[company.selectedIndex];
 
-	/**
-	 * @returns {URLSearchParams} what the list is filtered by right now
-	 */
-	const getFilters = () => {
+	if (!selected || selected.disabled) {
+		company.value = (kind === 'sales_partner') ? '' : '0';
+	}
 
-		const params = new URLSearchParams();
-		const form = getScreen()?.querySelector('.cb-invitations-filters');
+	form.querySelector('.cb-invite-no-partners')?.toggleAttribute('hidden', !(kind === 'sales_partner' && !hasChoice));
 
-		if (form) {
-			new FormData(form).forEach((value, key) => params.append(key, String(value)));
-		}
+	// A sales partner's employee needs the sales partner - checked with the rest before sending.
+	company.required = (kind === 'sales_partner');
 
-		return params;
-	};
+	if (role) {
+		const chosen = company.options[company.selectedIndex];
+		role.hidden = !(kind === 'direct_customer' && chosen && chosen.dataset.type === 'direct_customer');
+	}
+};
 
-	/**
-	 * Sends a task and returns what it answered.
-	 *
-	 * @param {string} task
-	 * @param {FormData|URLSearchParams} data
-	 * @param {string} failedText what to say when the server did not answer as expected
-	 * @returns {Promise<{success: boolean, message: string, html: string}>}
-	 */
-	const send = async (task, data, failedText) => {
+/**
+ * Opens the dialog.
+ *
+ * @param {{companyId?: number, onInvited?: function(Object): void}} [options]
+ *        companyId - the company the person is invited into (the form then asks neither kind nor company)
+ *        onInvited - called with the server's answer after an invitation went out
+ */
+const openInviteDialog = async (options) => {
 
-		// The list in the answer is the list as it is filtered on the screen.
-		getFilters().forEach((value, key) => data.append(key, value));
+	const settings = options || {};
+	onInvited = settings.onInvited || null;
 
-		let result = null;
+	const modal = kenedo.getReusableModal(
+		MODAL_CLASS,
+		`<div class="modal cb-modal ${MODAL_CLASS}" tabindex="-1" role="dialog"><div class="modal-dialog modal-dialog-scrollable" role="document"><div class="modal-content"></div></div></div>`
+	).get(0);
 
-		try {
-			const response = await fetch(taskUrl(task), { method: 'POST', body: data, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CB-Form-Token': server.config.formToken || '' } });
-			result = response.ok ? await response.json() : null;
-		}
-		catch (error) {
-			result = null;
-		}
+	const content = modal.querySelector('.modal-content');
+	let html = '';
 
-		if (!result || typeof result.success !== 'boolean') {
-			result = { success: false, message: failedText, html: '' };
-		}
+	try {
+		const response = await fetch(`${taskUrl('form')}&company_id=${encodeURIComponent(settings.companyId || 0)}`, { credentials: 'same-origin' });
+		html = response.ok ? await response.text() : '';
+	}
+	catch (error) {
+		html = '';
+	}
 
-		const list = getScreen()?.querySelector('.cb-invitations-list');
+	if (html === '' || !html.includes('cb-invite-form')) {
+		showMessage(false, JSON.parse(getScreen()?.dataset.texts || '{}').failed || '');
+		return;
+	}
 
-		if (list && result.html) {
-			list.innerHTML = result.html;
-		}
+	content.innerHTML = html;
 
-		return result;
-	};
+	const form = content.querySelector('.cb-invite-form');
+	alignForm(form);
+	formissues.watch(form);
 
-	/** Reads the list again with the filters as they are. */
-	const refreshList = async () => {
-
-		const list = getScreen()?.querySelector('.cb-invitations-list');
-
-		if (!list) {
-			return;
-		}
-
-		list.classList.add('cb-invitations-loading');
-
-		try {
-			const response = await fetch(`${taskUrl('listing')}&${getFilters().toString()}`, { credentials: 'same-origin' });
-			if (response.ok) {
-				list.innerHTML = await response.text();
-			}
-		}
-		catch (error) {
-			// The list stays as it was.
-		}
-
-		list.classList.remove('cb-invitations-loading');
-	};
-
-	/**
-	 * Brings the form's company and role fields in line with who is being invited: a sales partner's
-	 * employee chooses among the sales partners; a direct customer among the direct customer companies
-	 * or none - and only a company of that kind has roles.
-	 *
-	 * @param {HTMLFormElement} form
-	 */
-	const alignForm = (form) => {
-
-		const company = form.querySelector('select[name="company_id"]');
-		const role = form.querySelector('.cb-invite-role');
-		const kindInput = form.querySelector('[name="kind"]');
-		const kind = kindInput ? kindInput.value : '';
-
-		if (!company) {
-			return;
-		}
-
-		let hasChoice = false;
-
-		Array.from(company.options).forEach((option) => {
-
-			const type = option.dataset.type;
-			const fits = (kind === 'sales_partner') ? (type === 'choose' || type === 'sales_partner') : (type === 'none' || type === 'direct_customer');
-
-			option.hidden = !fits;
-			option.disabled = !fits;
-
-			if (fits && type === 'sales_partner') {
-				hasChoice = true;
-			}
+	if (!modal.dataset.focusWatches) {
+		modal.dataset.focusWatches = '1';
+		// Bootstrap 5 events are native.
+		modal.addEventListener('shown.bs.modal', () => {
+			modal.querySelector('input[name="email"]')?.focus();
 		});
+	}
 
-		const selected = company.options[company.selectedIndex];
+	(bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal, { keyboard: true, backdrop: 'static' })).show();
+};
 
-		if (!selected || selected.disabled) {
-			company.value = (kind === 'sales_partner') ? '' : '0';
-		}
+/**
+ * @param {HTMLFormElement} form the dialog's form
+ */
+const submitInvite = async (form) => {
 
-		form.querySelector('.cb-invite-no-partners')?.toggleAttribute('hidden', !(kind === 'sales_partner' && !hasChoice));
+	const button = form.querySelector('.cb-invite-send');
 
-		// A sales partner's employee needs the sales partner - checked with the rest before sending.
-		company.required = (kind === 'sales_partner');
+	if (button.disabled) {
+		return;
+	}
 
-		if (role) {
-			const chosen = company.options[company.selectedIndex];
-			role.hidden = !(kind === 'direct_customer' && chosen && chosen.dataset.type === 'direct_customer');
-		}
-	};
+	setBusy(button, true);
 
-	/**
-	 * Opens the dialog.
-	 *
-	 * @param {{companyId?: number, onInvited?: function(Object): void}} [options]
-	 *        companyId - the company the person is invited into (the form then asks neither kind nor company)
-	 *        onInvited - called with the server's answer after an invitation went out
-	 */
-	const openInviteDialog = async (options) => {
+	const result = await send('invite', new FormData(form), form.dataset.textFailed || '');
 
-		const settings = options || {};
-		onInvited = settings.onInvited || null;
+	setBusy(button, false);
 
-		const modal = kenedo.getReusableModal(
-			MODAL_CLASS,
-			`<div class="modal cb-modal ${MODAL_CLASS}" tabindex="-1" role="dialog"><div class="modal-dialog modal-dialog-scrollable" role="document"><div class="modal-content"></div></div></div>`
-		).get(0);
+	if (!result.success) {
+		formissues.show(form, result.issues || null, result.message);
+		return;
+	}
 
-		const content = modal.querySelector('.modal-content');
-		let html = '';
+	const modal = form.closest('.modal');
 
-		try {
-			const response = await fetch(`${taskUrl('form')}&company_id=${encodeURIComponent(settings.companyId || 0)}`, { credentials: 'same-origin' });
-			html = response.ok ? await response.text() : '';
-		}
-		catch (error) {
-			html = '';
-		}
+	if (modal) {
+		bootstrap.Modal.getInstance(modal)?.hide();
+	}
 
-		if (html === '' || !html.includes('cb-invite-form')) {
-			showMessage(false, JSON.parse(getScreen()?.dataset.texts || '{}').failed || '');
-			return;
-		}
+	showMessage(true, result.message);
 
-		content.innerHTML = html;
+	if (onInvited) {
+		onInvited(result);
+	}
+};
 
-		const form = content.querySelector('.cb-invite-form');
-		alignForm(form);
-		formissues.watch(form);
+/**
+ * "Send again" or "Withdraw" on a row.
+ *
+ * @param {HTMLButtonElement} button
+ */
+const runRowTask = async (button) => {
 
-		if (!modal.dataset.focusWatches) {
-			modal.dataset.focusWatches = '1';
-			// Bootstrap 5 events are native.
-			modal.addEventListener('shown.bs.modal', () => {
-				modal.querySelector('input[name="email"]')?.focus();
-			});
-		}
+	const row = button.closest('.cb-invitation-row');
+	const texts = JSON.parse(getScreen()?.dataset.texts || '{}');
+	const task = button.dataset.task;
 
-		(bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal, { keyboard: true, backdrop: 'static' })).show();
-	};
+	if (!row || button.disabled) {
+		return;
+	}
 
-	/**
-	 * @param {HTMLFormElement} form the dialog's form
-	 */
-	const submitInvite = async (form) => {
+	if (task === 'withdraw' && !window.confirm((texts.confirmWithdraw || '').replace('%s', row.dataset.email))) {
+		return;
+	}
 
-		const button = form.querySelector('.cb-invite-send');
+	row.querySelectorAll('button').forEach((other) => { other.disabled = true; });
+	setBusy(button, true);
 
-		if (button.disabled) {
-			return;
-		}
+	const data = new FormData();
+	data.append('id', row.dataset.invitationId);
 
-		setBusy(button, true);
+	const result = await send(task, data, texts.failed || '');
 
-		const result = await send('invite', new FormData(form), form.dataset.textFailed || '');
-
+	// The list was replaced when the task answered; a failed one leaves the row as it was.
+	if (!result.html) {
+		row.querySelectorAll('button').forEach((other) => { other.disabled = false; });
 		setBusy(button, false);
+	}
 
-		if (!result.success) {
-			formissues.show(form, result.issues || null, result.message);
-			return;
-		}
+	showMessage(result.success, result.message);
+};
 
-		const modal = form.closest('.modal');
+const module = {
 
-		if (modal) {
-			bootstrap.Modal.getInstance(modal)?.hide();
-		}
+	openInviteDialog: openInviteDialog,
 
-		showMessage(true, result.message);
-
-		if (onInvited) {
-			onInvited(result);
-		}
-	};
+	/** Each time the screen is on the page: for whoever drives it (the E2E suite). */
+	initEach: function() {
+		getScreen()?.classList.add('cb-invitations-ready');
+	},
 
 	/**
-	 * "Send again" or "Withdraw" on a row.
-	 *
-	 * @param {HTMLButtonElement} button
+	 * Binds everything once per page. The screen and the dialog come and go (the admin's
+	 * navigation loads them into the page), so everything is delegated from the document.
 	 */
-	const runRowTask = async (button) => {
+	initOnce: function() {
 
-		const row = button.closest('.cb-invitation-row');
-		const texts = JSON.parse(getScreen()?.dataset.texts || '{}');
-		const task = button.dataset.task;
-
-		if (!row || button.disabled) {
+		if (bound) {
 			return;
 		}
 
-		if (task === 'withdraw' && !window.confirm((texts.confirmWithdraw || '').replace('%s', row.dataset.email))) {
-			return;
-		}
+		bound = true;
 
-		row.querySelectorAll('button').forEach((other) => { other.disabled = true; });
-		setBusy(button, true);
+		document.addEventListener('click', (event) => {
 
-		const data = new FormData();
-		data.append('id', row.dataset.invitationId);
-
-		const result = await send(task, data, texts.failed || '');
-
-		// The list was replaced when the task answered; a failed one leaves the row as it was.
-		if (!result.html) {
-			row.querySelectorAll('button').forEach((other) => { other.disabled = false; });
-			setBusy(button, false);
-		}
-
-		showMessage(result.success, result.message);
-	};
-
-	const module = {
-
-		openInviteDialog: openInviteDialog,
-
-		/** Each time the screen is on the page: for whoever drives it (the E2E suite). */
-		initEach: function() {
-			getScreen()?.classList.add('cb-invitations-ready');
-		},
-
-		/**
-		 * Binds everything once per page. The screen and the dialog come and go (the admin's
-		 * navigation loads them into the page), so everything is delegated from the document.
-		 */
-		initOnce: function() {
-
-			if (bound) {
+			if (!event.target.closest) {
 				return;
 			}
 
-			bound = true;
+			if (event.target.closest('.cb-invitations .cb-invite-open')) {
+				openInviteDialog({});
+				return;
+			}
 
-			document.addEventListener('click', (event) => {
+			const rowButton = event.target.closest('.cb-invitations .cb-invitation-actions button[data-task]');
 
-				if (!event.target.closest) {
-					return;
-				}
+			if (rowButton) {
+				runRowTask(rowButton);
+			}
+		});
 
-				if (event.target.closest('.cb-invitations .cb-invite-open')) {
-					openInviteDialog({});
-					return;
-				}
+		document.addEventListener('submit', (event) => {
 
-				const rowButton = event.target.closest('.cb-invitations .cb-invitation-actions button[data-task]');
+			if (!event.target.matches) {
+				return;
+			}
 
-				if (rowButton) {
-					runRowTask(rowButton);
-				}
-			});
+			if (event.target.matches('.cb-invite-form')) {
+				event.preventDefault();
+				submitInvite(event.target);
+			}
+			else if (event.target.matches('.cb-invitations-filters')) {
+				event.preventDefault();
+				refreshList();
+			}
+		});
 
-			document.addEventListener('submit', (event) => {
+		document.addEventListener('change', (event) => {
 
-				if (!event.target.matches) {
-					return;
-				}
+			if (!event.target.closest) {
+				return;
+			}
 
-				if (event.target.matches('.cb-invite-form')) {
-					event.preventDefault();
-					submitInvite(event.target);
-				}
-				else if (event.target.matches('.cb-invitations-filters')) {
-					event.preventDefault();
-					refreshList();
-				}
-			});
+			const form = event.target.closest('.cb-invite-form');
 
-			document.addEventListener('change', (event) => {
+			if (form) {
+				alignForm(form);
+			}
+			else if (event.target.closest('.cb-invitations-filters')) {
+				refreshList();
+			}
+		});
 
-				if (!event.target.closest) {
-					return;
-				}
+		document.addEventListener('input', (event) => {
 
-				const form = event.target.closest('.cb-invite-form');
+			if (event.target.matches && event.target.matches('.cb-invitations-filters input[type="search"]')) {
+				window.clearTimeout(filterTimer);
+				filterTimer = window.setTimeout(refreshList, FILTER_DELAY);
+			}
+		});
+	},
 
-				if (form) {
-					alignForm(form);
-				}
-				else if (event.target.closest('.cb-invitations-filters')) {
-					refreshList();
-				}
-			});
+};
 
-			document.addEventListener('input', (event) => {
-
-				if (event.target.matches && event.target.matches('.cb-invitations-filters input[type="search"]')) {
-					window.clearTimeout(filterTimer);
-					filterTimer = window.setTimeout(refreshList, FILTER_DELAY);
-				}
-			});
-		},
-
-	};
-
-	return module;
-
-});
+export default module;

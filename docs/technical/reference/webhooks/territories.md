@@ -31,7 +31,7 @@ A sales partner got a territory: a country, or a region of it.
 | | |
 |---|---|
 | Record (`resource`) | [`territory`](payload-territory.md) - as `GET /cbx-api/v1/commerce/territories/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -83,7 +83,7 @@ A territory was taken from a sales partner. `resource` is `null`; `context.befor
 | | |
 |---|---|
 | Record (`resource`) | [`territory`](payload-territory.md) - `resource` is `null`, the record is gone; `context.before` holds it as it was |
-| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `before` |
 | Customers may subscribe | no - store webhooks only |

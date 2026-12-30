@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The advisor becomes two features with one configuration: the configuring assistant, and a
  * product-finding assistant on product list pages.

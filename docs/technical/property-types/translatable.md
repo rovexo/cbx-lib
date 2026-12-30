@@ -1,6 +1,6 @@
 # `translatable`
 
-A text value per active language, stored in `#__configbox_strings` — an EAV table, not a column on
+A text value per active language, stored in `#__cbx_strings` (old name `#__configbox_strings`) — an EAV table, not a column on
 the model's own table.
 
 **Storage kind:** `derived` · **Column:** none
@@ -15,7 +15,7 @@ every value, whereas an over-translated internal field just shows one input per 
 
 | Setting | Meaning |
 |---|---|
-| `langType` | **Required.** The `type` discriminator identifying this field's strings in `#__configbox_strings` |
+| `langType` | **Required.** The `type` discriminator identifying this field's strings in `#__cbx_strings` |
 | `defaultlabel` | Placeholder |
 | `options` | `ALLOW_RAW` / `ALLOW_HTML`, and `USE_TEXTAREA` / `USE_HTMLEDITOR` for the widget |
 | `editorWidth` / `editorHeight` | WYSIWYG size, as for `string`. Only with `USE_HTMLEDITOR` |
@@ -40,7 +40,11 @@ customization folder, reads its fields with `getProperties()` (a store's own fie
 fails with exit code 1 when two fields share a type; `--list` prints every type in use. Run it after
 adding a translatable field, and in a store's deploy check.
 
-The form renders one input per active language, so a two-language install shows two boxes.
+The form renders one input per active language, the store's default language first
+(`KenedoLanguageHelper::getFormLanguages()`). With more than four languages the fifth and later ones are folded
+away behind a button. Where the store has the AI add-on and a model to translate with, the button **Translate** fills the
+other languages from the default one; nothing is saved before the form is. Parts, hooks and the event:
+[catalogue translation](../../customization/com_configbox_catalogue_translation.md#the-button-translate-on-a-form).
 
 ## What a record carries
 
@@ -70,13 +74,14 @@ Keys used a hyphen (`title-en-GB`) until 2026-07-27. See the breaking-changes lo
 
 ## Storage
 
-Reads `LEFT JOIN` `#__configbox_strings` on `type = langType AND key = <record id> AND language_tag
+Reads `LEFT JOIN` `#__cbx_strings` on `type = langType AND key = <record id> AND language_tag
 = <tag>`, and `appendDataForGetRecord()` adds the per-language keys.
 
 Writes loop over the active languages and, per language:
 
-- a non-empty text → `REPLACE INTO #__configbox_strings`
-- an empty text → **`DELETE`** of that row
+- no value at all (`NULL`, or the key is not there) → the stored text stays
+- a non-empty text → `REPLACE INTO #__cbx_strings`
+- an empty text (`''`) → **`DELETE`** of that row
 
 So an emptied translation does not become an empty string, it ceases to exist. Absence and
 emptiness are the same state here, which is why there is no way to store a deliberately blank
@@ -85,13 +90,13 @@ translation distinct from an unset one.
 `delete()` removes every language's row for the record, keyed on `type` + `key`. It does **not**
 call the parent, which is harmless — a `derived` property has nothing external to clean up.
 
-`check()` on a `required` translatable demands a value in **every** active language, not just the
-current one. Adding a language to a live install therefore makes previously-valid records fail
-validation the next time they are saved.
+`check()` on a `required` translatable demands a value in the store's **default language** only (Settings, **Default
+language**; the first active language where none was chosen). A language without a text shows the default language's. A
+property type of your own that needs more overrides `getRequiredLanguages()`. Until 4.2 every active language was required.
 
 Reads are batched: `preload()` fetches many records' strings at once and `forget()` drops the cache,
-which the model calls after any write. If you write to `#__configbox_strings` with hand SQL, call
-`KenedoPropertyTranslatable::forget()` or subsequent reads in the same request serve stale text.
+which the model calls after any write. If you write to `#__cbx_strings` with hand SQL, call
+`Cbx::get(TextsOfRead::class)->forget()` (old name: `KenedoPropertyTranslatable::forget()`) or subsequent reads in the same request serve stale text.
 
 Because it is `derived`, this property contributes **no** column to the model's own table, type
 generation excludes it from anything describing that table, and `storeExternally` does not apply.

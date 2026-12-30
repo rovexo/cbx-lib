@@ -7,7 +7,7 @@ Run a CBX controller task from the CLI, as the /cbx-api/ endpoint runs it.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:run-task [--user=<user>] [--output-mode=<output-mode>] [--] <controller> [<task>] [<param>...]
+php cli/joomla.php configbox:run-task [--user=<selector>] [--output-mode=<mode>] [--] <controller> [<task>] [<param>...]
 ```
 
 | | |
@@ -55,16 +55,16 @@ php cli/joomla.php configbox:run-task configuratorpage makeselection questionId=
 ```
 
 ```
-# Run as a CBX user id, or as a mapped host (Joomla) user id
+# Run as a CBX user id, or as a user id of the website system
 php cli/joomla.php configbox:run-task cart display --user=42
 php cli/joomla.php configbox:run-task cart display --user=platform:815
 ```
 
 Because tasks that expect POST data read it from the request the same way, values you pass are visible to the task via CBX's KRequest regardless of GET/POST — there is no separate flag for method.
 
-Admin controllers (`admin*`) are reachable too: shell access is the credential, the same trust boundary the MCP server documents. `--user` is unrelated to that — it names the acting customer (whose cart and orders the task sees), never an admin identity.
+Admin controllers (`admin*`) are reachable too, with the permissions of the key in `CBX_KEY` or, without one, of the server key. `--user` is unrelated to that — it names the acting customer (whose cart and orders the task sees), never an admin identity.
 
-The console has no web address of its own. Pass the global `--live-site=https://www.example.com` (or set a real `$live_site` in configuration.php) when the task's output carries links or asset URLs - without it they point at a placeholder host.
+Joomla's console has no web address of its own. Pass the global `--live-site=https://www.example.com` (or set a real `$live_site` in configuration.php) when the task's output carries links or asset URLs - without it they point at a placeholder host.
 
 ## Exit codes
 

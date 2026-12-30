@@ -7,7 +7,7 @@ Ask for a SALES PARTNER ACCOUNT for this customer: the account of somebody who w
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
 | Offered when | Commerce is on and the store lets assistants use the cart; the store works with sales partners |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |

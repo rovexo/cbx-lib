@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 // Only do these if the 2.6.0 updates were not applied already (they remove those columns)

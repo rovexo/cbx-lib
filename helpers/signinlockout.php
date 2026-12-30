@@ -208,7 +208,7 @@ class ConfigboxSignInLockout {
 			// A failure outside the window starts the count again. MySQL assigns left to right: `failures`
 			// is set while `first_failure_at` still holds the old value.
 			$db->setPreparedQuery("
-				INSERT INTO `#__configbox_signin_lockouts` (`subject`, `platform_user_id`, `failures`, `first_failure_at`, `last_failure_at`)
+				INSERT INTO `#__cbx_signin_lockouts` (`subject`, `platform_user_id`, `failures`, `first_failure_at`, `last_failure_at`)
 				VALUES (:subject, :platformUserId, 1, :now, :now)
 				ON DUPLICATE KEY UPDATE
 					`failures` = IF(`first_failure_at` IS NULL OR `first_failure_at` < :windowStart, 1, `failures` + 1),
@@ -239,7 +239,7 @@ class ConfigboxSignInLockout {
 
 		// The count starts over with the lock: after it, the full number of tries again.
 		$db->setPreparedQuery("
-			UPDATE `#__configbox_signin_lockouts`
+			UPDATE `#__cbx_signin_lockouts`
 			SET `locked_at` = :now, `locked_until` = :lockedUntil, `failures` = 0, `first_failure_at` = NULL
 			WHERE `subject` = :subject
 		", array('now' => $now, 'lockedUntil' => $lockedUntil, 'subject' => $subject));
@@ -261,7 +261,7 @@ class ConfigboxSignInLockout {
 	 */
 	public static function clear($subject) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("DELETE FROM `#__configbox_signin_lockouts` WHERE `subject` = :subject", array('subject' => $subject));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_signin_lockouts` WHERE `subject` = :subject", array('subject' => $subject));
 		$db->query();
 	}
 
@@ -346,7 +346,7 @@ class ConfigboxSignInLockout {
 	public static function prune() {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			DELETE FROM `#__configbox_signin_lockouts`
+			DELETE FROM `#__cbx_signin_lockouts`
 			WHERE `last_failure_at` < :before AND (`locked_until` IS NULL OR `locked_until` < :now)
 		", array('before' => gmdate('Y-m-d H:i:s', time() - self::KEEP_DAYS * 86400), 'now' => gmdate('Y-m-d H:i:s')));
 		$db->query();
@@ -358,7 +358,7 @@ class ConfigboxSignInLockout {
 	 */
 	protected static function getRow($subject) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_signin_lockouts` WHERE `subject` = :subject", array('subject' => $subject));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_signin_lockouts` WHERE `subject` = :subject", array('subject' => $subject));
 		$row = $db->loadObject();
 		return $row ? $row : null;
 	}
@@ -369,7 +369,7 @@ class ConfigboxSignInLockout {
 	 */
 	protected static function getCbUserId($platformUserId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_users` WHERE `platform_user_id` = :platformUserId AND `is_temporary` = 0 ORDER BY `id` LIMIT 1", array('platformUserId' => (string) $platformUserId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_users` WHERE `platform_user_id` = :platformUserId AND `is_temporary` = 0 ORDER BY `id` LIMIT 1", array('platformUserId' => (string) $platformUserId));
 		return (int) $db->loadResult();
 	}
 

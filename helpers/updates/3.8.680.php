@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.680 - what the back-office assistant may also read (Settings › AI Backend Assistant, `ai_admin_read_also`).

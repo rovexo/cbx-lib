@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Sign-in lock per account: wrong passwords are counted per account, and an account that had too many
  * within a while is locked for a while (ConfigboxSignInLockout).

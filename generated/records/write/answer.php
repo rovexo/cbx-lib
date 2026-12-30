@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelAnswers::getPropertyDefinitions()
- * Table:      #__configbox_answers
+ * Source:     Rovexo\CbxCore\Catalog\Models\AnswersModel::getPropertyDefinitions()
+ * Table:      #__cbx_answers
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelAnswers, not here.
+ * Rovexo\CbxCore\Catalog\Models\AnswersModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_answers record - the storage-data object
- * ConfigboxModelAnswers::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_answers record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\AnswersModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordAnswer.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -33,7 +33,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string     $default                               Default answer — Whether the engine picks this answer automatically - on start when the question prefills, and whenever a rule's `behavior_on_activation` or `behavior_on_inconsistency` asks for the default. At most one answer per question should carry it.
  * @property string          $desc_display_method                   Description placement — How the answer's description is presented - inline beside it, or behind a tooltip.
  * @property string|null     $description_de_DE                     de-DE text of `description`; NULL when the request did not carry it
- * @property string|null     $description_en_US                     en-US text of `description`; NULL when the request did not carry it
+ * @property string|null     $description_en_GB                     en-GB text of `description`; NULL when the request did not carry it
  * @property bool|string     $disable_non_available                 Block when out of stock — Whether an unavailable answer is unselectable or merely marked. Off lets a customer order it anyway.
  * @property string          $display_while_disabled                Rendering while inapplicable — Whether an answer whose rule does not hold is hidden entirely (`hide`), shown greyed out (`grey_out`), or treated like its question (`like_question`). New answers default to `grey_out`. Storefront only - the API always reports it with `applies:false`.
  * @property int|string      $id                                    Identifies the record on an update; empty or absent on a create.
@@ -43,9 +43,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $option_custom_3                       Global custom field 3 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_3`.
  * @property string          $option_custom_4                       Global custom field 4 — Free-text slot on the answer itself, shared wherever it is used. Readable as `option_custom_4`.
  * @property string|null     $option_custom_5_de_DE                 de-DE text of `option_custom_5`; NULL when the request did not carry it
- * @property string|null     $option_custom_5_en_US                 en-US text of `option_custom_5`; NULL when the request did not carry it
+ * @property string|null     $option_custom_5_en_GB                 en-GB text of `option_custom_5`; NULL when the request did not carry it
  * @property string|null     $option_custom_6_de_DE                 de-DE text of `option_custom_6`; NULL when the request did not carry it
- * @property string|null     $option_custom_6_en_US                 en-US text of `option_custom_6`; NULL when the request did not carry it
+ * @property string|null     $option_custom_6_en_GB                 en-GB text of `option_custom_6`; NULL when the request did not carry it
  * @property string          $option_image                          Answer Image — Not used in the built-in templates. You can use the data for custom templates. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
  * @property string          $option_picker_image                   Picker Image — Upload an image here and it will be shown instead of the radio button/checkbox. No effect on drop-down fields. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
  * @property int|string      $ordering                              Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.
@@ -60,9 +60,16 @@ defined('CB_VALID_ENTRY') or die();
  * @property bool|string     $published                             Enable this answer? — You can disable this answer temporarily.
  * @property int|string|null $question_id                           Question — The question this answer belongs to. An answer cannot be moved between questions - create it under the target question instead.
  * @property string|array    $rules                                 Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both. Authoring form (nested array) or the stored token stream.
+ * @property float|string    $size_height                           Height — What this answer does to the height of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_height_calc` when one is set.
+ * @property int|string|null $size_height_calc                      Height calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.
+ * @property float|string    $size_length                           Length — What this answer does to the length of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_length_calc` when one is set.
+ * @property int|string|null $size_length_calc                      Length calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.
+ * @property string          $size_mode                             Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`.
+ * @property float|string    $size_width                            Width — What this answer does to the width of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_width_calc` when one is set.
+ * @property int|string|null $size_width_calc                       Width calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.
  * @property string          $sku                                   SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.
  * @property string|null     $title_de_DE                           de-DE text of `title`; NULL when the request did not carry it
- * @property string|null     $title_en_US                           en-US text of `title`; NULL when the request did not carry it
+ * @property string|null     $title_en_GB                           en-GB text of `title`; NULL when the request did not carry it
  * @property string          $visualization_image                   Visualization Image — This image will be inserted into the composite image once this answer gets selected. Please mind the stacking order value below. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
  * @property int|string      $visualization_stacking                Image layer — Z-order of this answer's image in a layered product visualisation. Higher numbers draw on top.
  * @property float|string    $was_price                             Reference price — Struck-through price shown beside the answer's price to indicate a reduction, whether that price is static or calculated. Display only - it never enters a total. Leave at 0 for no reduction.

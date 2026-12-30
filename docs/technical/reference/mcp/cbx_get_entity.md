@@ -7,7 +7,7 @@ Read one record of an entity by id, with every field this server can represent -
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a read scope of the entity's area |
+| Needs | the entity's area at `view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 
@@ -15,7 +15,7 @@ Read one record of an entity by id, with every field this server can represent -
 
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
-| `entity` | string | yes | Which entity to act on. Only the entities this connection may read are listed. | one of `address`, `answer`, `calculation`, `calculation-code`, `calculation-matrix`, `chat-conversation`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note`, `chat-turn`, `city`, `company`, `connector`, `country`, `county`, `currency`, `customer`, `customer-group`, `deal-stage`, `eu-vat-rate`, `example`, `materials-change`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `order-line`, `order-line-config`, `order-tax-rate`, `page`, `part`, `part-source`, `part-sync-run`, `party`, `party-relationship`, `payment`, `payment-method`, `payment-provider`, `product`, `product-detail-pane`, `product-group-rate`, `product-list`, `product-list-assignment`, `product-media`, `question`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `regional-sales-manager`, `review`, `sales-order`, `sales-partner-product`, `sales-partner-territory`, `salutation`, `settings`, `shipper`, `shipping-method`, `staff-activity`, `state`, `store`, `tax-class`, `tax-exemption`, `tracking-event`, `webhook`, `webhook-delivery`, `zone` |
+| `entity` | string | yes | Which entity to act on. Only the entities this connection may read are listed. | one of `address`, `answer`, `calculation`, `calculation-code`, `calculation-matrix`, `carrier-account`, `chat-conversation`, `chat-event`, `chat-outreach`, `chat-recommendation`, `chat-recommendation-evidence`, `chat-recommendation-note`, `chat-turn`, `city`, `company`, `connector`, `country`, `county`, `currency`, `customer`, `customer-group`, `deal-stage`, `eu-vat-rate`, `example`, `materials-change`, `materials-group`, `materials-kit`, `materials-kit-item`, `materials-reference`, `materials-row`, `materials-row-attribute`, `notification`, `order-line`, `order-line-config`, `order-tax-rate`, `page`, `part`, `part-source`, `part-sync-run`, `party`, `party-relationship`, `payment`, `payment-method`, `payment-provider`, `product`, `product-detail-pane`, `product-group-rate`, `product-list`, `product-list-assignment`, `product-media`, `question`, `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`, `regional-sales-manager`, `review`, `sales-order`, `sales-partner-product`, `sales-partner-territory`, `salutation`, `settings`, `shipper`, `shipping-method`, `state`, `store`, `tax-class`, `tax-exemption`, `webhook`, `webhook-delivery`, `zone` |
 | `id` | integer | yes | The record id. | at least 1 |
 | `language` | string | no | Language tag for translated values (e.g. en-GB). Defaults to the store language. |  |
 

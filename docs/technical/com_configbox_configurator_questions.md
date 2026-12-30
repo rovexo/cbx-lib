@@ -9,9 +9,8 @@ The goal is that anyone using the **customization layer** — a `custom_question
 template override, a custom question type — can see exactly where their code plugs in and what
 contract it must honour.
 
-All paths are relative to `docroot/components/com_configbox/`. Source references track **current
-master** (sampled at the last-reviewed date above); exact line numbers drift, so verify against the
-code before relying on one — the function names are the stable anchors. The two frontend files at
+All paths are relative to `docroot/components/com_configbox/`. The page names files and functions,
+not lines: search for the function name. The two frontend files at
 the centre of this are `assets/javascript/configurator.js` (the engine) and
 `assets/javascript/questions.js` (the thirteen built-in question types).
 
@@ -60,27 +59,27 @@ type emits (§3), how the JS wires itself to that markup (§4), the round-trip i
 
 ## 1. Server-side: from a page to a stack of questions
 
-The orchestrator is **`ConfigboxViewConfiguratorpage`** (`views/configuratorpage/view.html.php`),
+The orchestrator is **`ConfigboxViewConfiguratorpage`** (`src/Configurator/Views/ConfiguratorPageView.php`),
 *not* the product view. `views/product/` is a product-detail/landing page; it only links to the
-configurator (`views/product/view.html.php:108`).
+configurator (`src/Catalog/Views/ProductView.php`).
 
-`prepareTemplateVars()` builds the page (`views/configuratorpage/view.html.php:335`):
+`prepareTemplateVars()` builds the page (`src/Configurator/Views/ConfiguratorPageView.php`):
 
 1. **page → product** via the assignments helper:
-   `ConfigboxAssignmentsHelper::getProductIdForPage($this->pageId)` (`:342`).
+   `ConfigboxAssignmentsHelper::getProductIdForPage($this->pageId)`.
 2. Load the product and page models; abort if either is unpublished.
 3. **product → pages** — `$pageModel->getPages()` for tab/button nav and `pageSequence`.
-4. **page → questions** — again from the assignments helper (`:503`):
+4. **page → questions** — again from the assignments helper:
    ```php
    $questionIds = ConfigboxAssignmentsHelper::getPageQuestionIds($this->pageId);
    ```
    The list order **is** the question ordering. The helper's per-request memo uses the canonical
-   CB4 key `page_to_question` (`helpers/assignments.php:204-214`); the legacy whole-catalog
+   CB4 key `page_to_question` (`helpers/assignments.php`); the legacy whole-catalog
    `ConfigboxCacheHelper::getAssignments()` blob still exists for customizations, with the old
    `page_to_element` name kept only as a **deprecated alias** — its own comment says to move
-   custom code to the `question_*` keys (`helpers/cache.php:607-618`). New code uses the helper
+   custom code to the `question_*` keys (`helpers/cache.php`). New code uses the helper
    methods, not the blob.
-5. **The core render loop** (`:513-523`) — one view per question, keyed by type:
+5. **The core render loop** — one view per question, keyed by type:
    ```php
    foreach ($questionIds as $questionId) {
        $question = ConfigboxQuestion::getQuestion($questionId);
@@ -94,12 +93,12 @@ configurator (`views/product/view.html.php:108`).
    ```
    Each question's HTML string is captured to `$this->questionsHtml` keyed by question id.
 6. The page template emits them: `echo implode('', $this->questionsHtml);` inside
-   `<div class="configurator-page-questions">` (`views/configuratorpage/tmpl/default.php:35`).
+   `<div class="configurator-page-questions">` (`views/configuratorpage/tmpl/default.php`).
 
 ### The client bootstrap blob
 
 Alongside the questions, the page view serializes a JSON object and drops it into the DOM
-(`views/configuratorpage/view.html.php:557-571`, emitted at `tmpl/default.php:77`):
+(`src/Configurator/Views/ConfiguratorPageView.php`, emitted at `tmpl/default.php`):
 
 ```html
 <div id="configurator-data" data-json="{…}"></div>
@@ -107,20 +106,20 @@ Alongside the questions, the page view serializes a JSON object and drops it int
 
 It carries `cartPositionId`, `productId`, `pageId`, `pageSequence`, `questions`, `dateFormat`,
 `blockNavigationOnMissing`, `changeUrlsOnNav`, `missingPageSelections`, `missingProductSelections`.
-The frontend reads it via `configurator.getConfiguratorData(key)` (`configurator.js:1398`) and keeps
-it current with `setConfiguratorDataItem` (`:1424`). This is the client's picture of the
+The frontend reads it via `configurator.getConfiguratorData(key)` (`configurator.js`) and keeps
+it current with `setConfiguratorDataItem`. This is the client's picture of the
 configuration; `pricing` gets added to it after the first `makeSelection`.
 
 ### How the JS gets loaded (the view-asset engine)
 
-The page view declares its init calls (`views/configuratorpage/view.html.php:239-254`):
+The page view declares its init calls (`src/Configurator/Views/ConfiguratorPageView.php`):
 
 ```php
 function getJsInitCallsOnce() { $calls[] = 'configbox/configurator::initConfiguratorPage'; … }
 function getJsInitCallsEach() { $calls[] = 'configbox/configurator::initConfiguratorPageEach'; … }
 ```
 
-These `moduleId::method` strings feed the view-asset engine in `assets/main.js:159-302`, which
+These `moduleId::method` strings feed the view-asset engine in `assets/main.js`, which
 `cbrequire`s the module and calls `module.method(view)` — once per page for `…Once`, on every XHR
 injection for `…Each`. (This is the same engine documented in
 `customization/com_configbox_assets_and_amd.md` §4.) So `initConfiguratorPage` runs once and attaches
@@ -133,7 +132,7 @@ questions currently on the page.
 
 ### `ConfigboxQuestion` (`classes/ConfigboxQuestion.php`)
 
-`ConfigboxQuestion::getQuestion($id)` (`:99`) is a factory: it resolves a per-type subclass
+`ConfigboxQuestion::getQuestion($id)` is a factory: it resolves a per-type subclass
 `ConfigboxQuestion<Type>` from `classes/question_types/` (or the customization dir), falling back to
 the base class, and returns a **clone** of a cached instance. Constructor runs `loadData()` +
 `loadAnswers()`.
@@ -146,24 +145,24 @@ Fields the templates and engine lean on: `question_type`, `title`, `title_displa
 `answers` (`ConfigboxAnswer[]`).
 
 Key methods:
-- **`applies()`** → `ConfigboxRulesHelper::ruleIsFollowed($this->rules, 'question', $this->id)`
-  (`:651`). *This is the question's connection to the rule engine.* Empty rules ⇒ `true`. (The
+- **`applies()`** → `ConfigboxRulesHelper::ruleIsFollowed($this->rules, 'question', $this->id)`.
+  *This is the question's connection to the rule engine.* Empty rules ⇒ `true`. (The
   code literally passes `' question'` with a stray leading space — harmless, since the record-type
   string is only used to label error logging, but don't grep for an exact `'question'` match.)
-- **`getOutputValue($selection = null)`** (`:313`) — the human-readable label for a raw selection
+- **`getOutputValue($selection = null)`** — the human-readable label for a raw selection
   (see §2.3).
 - **`getSku($selection)`** — the SKU a selection stands for. Base implementation: the picked answer's
   `sku` column, or `NULL` (no selection, no matching answer, empty column). Unlike `getOutputValue()`
   the argument is required — `NULL` means "nothing selected", not "look it up". Its one core caller is
   `ConfigboxModelOrderRecord::createOrderRecord()`, which freezes `(string) $question->getSku(...)`
-  into `#__cbcheckout_order_configurations.option_sku`; a custom type overrides it to put a derived
+  into `#__cbx_classic_order_configurations.option_sku` (old name `#__cbcheckout_order_configurations`); a custom type overrides it to put a derived
   part number on an order line (`customization/com_configbox_custom_question_types.md` §3).
-- **`getMinimumValue()`/`getMaximumValue()`** (`:473`) — for `calculated` mode call
+- **`getMinimumValue()`/`getMaximumValue()`** — for `calculated` mode call
   `ConfigboxCalculation::calculate(...)`.
-- **`isValidValue($value)`** (`:398`) — upload extension/MIME/size, else min/max range. Returns
+- **`isValidValue($value)`** — upload extension/MIME/size, else min/max range. Returns
   `true` or an error message string.
-- **`getInitialValue()`** (`:366`) — default answer or `default_value` prefill.
-- **`onBeforeSetSelection()`** (`:164`) — upload handling (moves the file, rewrites the selection JSON;
+- **`getInitialValue()`** — default answer or `default_value` prefill.
+- **`onBeforeSetSelection()`** — upload handling (moves the file, rewrites the selection JSON;
   a record without a file must name one already stored for the question).
 - **`getPublicSelection($selection)`** / static **`getPublicSelectionOf($questionId, $selection)`** — the
   selection as it may leave the server. Passthrough for the base types; the upload type drops the server
@@ -177,7 +176,7 @@ Constructed per option from a data row. Fields: `id`, `title`, `description`+`de
 `availibility_date`, `disable_non_available`, `option_image`(+`_href`), `option_picker_image`(+`_href`),
 `display_while_disabled`. Its rules hook mirrors the question's:
 **`applies()`** → `ConfigboxRulesHelper::ruleIsFollowed($this->rules, 'option_assignment', $this->id)`
-(`ConfigboxAnswer.php:114`).
+(`ConfigboxAnswer.php`).
 
 The base question view builds a **`ConfigboxAnswerPresentation`** per answer holding the runtime
 fields the templates use: `isSelected`, `disableControl`, `cssId`, the css classes, `pickerImageSrc`,
@@ -195,7 +194,8 @@ Until 2026-08-07 the view wrote all of that onto the answer instead, over the re
 
 ### `selection` vs `getOutputValue()` — the two representations
 
-Every question carries two values, both emitted on the wrapper (`view.html.php:328-339`):
+Every question carries two values, both emitted on the wrapper
+(`src/Configurator/Views/QuestionView.php`):
 
 | | What it is | Source |
 |---|---|---|
@@ -211,23 +211,23 @@ What `selection` actually contains depends on the type:
 | textbox / textarea / slider / colorpicker / ralcolorpicker | the raw **text / number / colour string** |
 | calendar | a normalized **datetime string** |
 | calculatedinfo | nothing: it takes no answer (`takesSelection()` is false) |
-| upload | a **JSON string** `{name, file, size, type}` — the stored file's name, never its server path (older records also carry `path`/`url`, which nothing reads any more and no answer sends out); see [Upload questions](com_configbox_upload_questions.md) |
+| upload | a **JSON string** `{name, file, size, type}` — the stored file's name, never its server path (older records also carry `path`/`url`, which no answer sends out); see [Upload questions](com_configbox_upload_questions.md) |
 
 `getOutputValue()` turns that into a label — the answer's `title` for choice types, a formatted date
-for calendar, the file name for upload, the number + `unit` for numeric inputs (`:313-361`).
+for calendar, the file name for upload, the number + `unit` for numeric inputs.
 
 ### Where the selection lives — `ConfigboxConfiguration` (`classes/ConfigboxConfiguration.php`)
 
-A **singleton per cart position**: `getInstance($positionId = NULL)` (`:18`); with no id it resolves
+A **singleton per cart position**: `getInstance($positionId = NULL)`; with no id it resolves
 the current position via `ConfigboxModelCartposition::getId()`. Two backends: the **session** is the
-live working store, the **DB** table `#__configbox_cart_position_configurations` is the persisted
-copy. The constructor prefers session over DB (`:45-50`), filtering to questions still in the product.
+live working store, the **DB** table `#__cbx_cart_position_configurations` (old name `#__configbox_cart_position_configurations`) is the persisted
+copy. The constructor prefers session over DB, filtering to questions still in the product.
 Reads/writes:
 
-- `getSelection($questionId)` (`:344`) — simulated selection if set, else the real one, else `null`.
-- `getSelections($includeSim = true)` (`:320`) — merges simulated over real; **this is the map the
+- `getSelection($questionId)` — simulated selection if set, else the real one, else `null`.
+- `getSelections($includeSim = true)` — merges simulated over real; **this is the map the
   rule engine evaluates against**.
-- `setSelection($questionId, $value)` (`:285`) — fires `ConfigboxQuestion::onBeforeSetSelection()`
+- `setSelection($questionId, $value)` — fires `ConfigboxQuestion::onBeforeSetSelection()`
   (upload handling), sets/unsets the value (a `null` value is a removal), and **immediately persists
   to the session**. The DB copy is written later (`storeSelectionsInDb()`, e.g. when the position is
   finalized).
@@ -237,7 +237,7 @@ Reads/writes:
 
 ## 3. The thirteen question types and the markup contract
 
-The per-type views (`views/question_<type>/view.html.php`) are almost all empty subclasses of
+The per-type views (`src/Configurator/Views/Question<Type>View.php`) are almost all empty subclasses of
 `ConfigboxViewQuestion` — e.g. `class ConfigboxViewQuestion_Checkbox extends ConfigboxViewQuestion {}`.
 The markup lives in each `tmpl/default.php`. Two subclasses add data:
 `ConfigboxViewQuestion_Calendar` injects a localized calendar-locale JSON into the wrapper's data
@@ -263,7 +263,7 @@ selected colour/group.
 </div>
 ```
 
-The registered type names (`questions.js:1758-1769`) are: `calendar`, `colorpicker`,
+The registered type names (`questions.js`) are: `calendar`, `colorpicker`,
 `ralcolorpicker`, `checkbox`, `choices`, `dropdown`, `images`, `radiobuttons`, `slider`, `textbox`,
 `textarea`, `upload`, `calculatedinfo`.
 
@@ -307,8 +307,8 @@ in the tile, visually hidden, so keyboard and change events are the input's own)
 | **slider** (`question_slider`) | `<input type="range" class="cb-slider">` mirrored to a number box, limits under it | `#cb-slider-<id>` + `.cb-slider-input` (`#input-question-<id>`), `.cb-slider-min/-max` | a number; min/max/step from question settings |
 | **textbox** (`question_textbox`) | `<input type="text" class="cb-field">` (with `drives_cart_quantity`: − and + buttons, `.trigger-step-down/-up`) | `#input-question-<id>` | free text/number, optional `unit`. With `drives_cart_quantity` the entry is the cart line's quantity (`providesCartQuantity()`: a whole number of at least 1, kept in step by `ConfigboxConfiguration::setSelection()` and the cart's quantity edit; on Magento the entry becomes the Magento line's quantity, and a quantity changed there goes back through the question - module `Observer/CartQuantityChanged`) |
 | **textarea** (`question_textarea`) | `<textarea>` | `#input-question-<id>` | free text |
-| **calendar** (`question_calendar`) | readonly field + calendar button (`.trigger-show-calendar`, `aria-expanded`) opening jQuery UI's datepicker under it | `#input-<id>` (with `data-selection`), `#input-display-<id>` | normalized date string |
-| **colorpicker** (`question_colorpicker`) | swatch button (`.color-picker-output`, opens Spectrum in `.wrapper-flat-spectrum`), hex field `.color-picker-hex`, eyedropper `.trigger-pick-screen-color` where the browser has `EyeDropper` | `.spectrum-input` | colour string (e.g. `#aabbcc`) |
+| **calendar** (`question_calendar`) | readonly field + calendar button (`.trigger-show-calendar`, `aria-expanded`) opening the component's own calendar (`configbox/calendar`) under it | `#input-<id>` (with `data-selection`), `#input-display-<id>` | normalized date string |
+| **colorpicker** (`question_colorpicker`) | swatch button (`.color-picker-output`, opens the picker of `configbox/colorpicker` in the panel it names in `aria-controls`, `.cb-colorpicker-panel`), hex field `.color-picker-hex`, eyedropper `.trigger-pick-screen-color` where the browser has `EyeDropper` | the panel's `data-color` (until the picker is drawn) | colour string (e.g. `#aabbcc`) |
 | **ralcolorpicker** (`question_ralcolorpicker`) | a field button (`.trigger-show-ralcolorpicker`) opening a dialog: group chips `.trigger-filter-ral-colors`, swatches `.trigger-pick-ral-color` (`aria-pressed`) | `.ral-color-input` (wrapper adds `data-selection-group-id`) | the bare RAL code |
 | **upload** (`question_upload`) | `.upload-drop-zone` - the file field's `<label>`, so a click opens the chooser and a drop hands the file over; `.upload-progress` while it uploads | `.trigger-remove-file`, `.upload-current-file` (`[hidden]` without a file) | JSON file descriptor |
 | **calculatedinfo** (`question_calculatedinfo`) | none: the text in `.cb-question-info`, each value in a `span.cb-display-value[data-display-value="<key>"]`, its unit in `.cb-display-unit`; `aria-busy` while a selection is on its way | none | none |
@@ -347,11 +347,11 @@ Gone since the storefront design (2026-12): `loading_symbol.php`, `question_pric
 Three parallel resolutions all key off `question_type`:
 
 1. **View class** — `'ConfigboxViewQuestion_'.ucfirst($type)` in the page loop
-   (`configuratorpage/view.html.php:515`). `checkbox` → `ConfigboxViewQuestion_Checkbox`.
+   (`src/Configurator/Views/ConfiguratorPageView.php`). `checkbox` → `ConfigboxViewQuestion_Checkbox`.
 2. **View file** — `KenedoView::getView()` derives the view name from the class
-   (`external/kenedo/classes/KenedoView.php:195`): `ConfigboxViewQuestion_Checkbox` → dir
+   (`src/Framework/Mvc/View.php`): `ConfigboxViewQuestion_Checkbox` → dir
    `views/question_checkbox/`, checking the customization dir first.
-3. **Template** — the base view's overridden `renderView()` (`views/question/view.html.php:360-405`)
+3. **Template** — the base view's overridden `renderView()` (`src/Configurator/Views/QuestionView.php`)
    tries **five** paths in order:
    1. Joomla template override (`…/templates/<yourtemplate>/html/com_configbox/question_<type>/`)
    2. `data/customization/templates/question_<type>/<template>.php`
@@ -372,16 +372,16 @@ way: `'ConfigboxQuestion'.ucfirst($type)` from `classes/question_types/`.
 
 - **`configbox/configurator`** (`configurator.js`, deps `cbj`, `configbox/server`, `cbj.bootstrap`) —
   the engine. Returns a singleton object of methods. Its two entry points are `initConfiguratorPage`
-  (once: attach all document-delegated handlers and custom-event listeners, `:15`) and
+  (once: attach all document-delegated handlers and custom-event listeners) and
   `initConfiguratorPageEach` (each paint: `initQuestions()`, image preloading, sticky block, popovers,
-  modals, `:91`).
+  modals).
 - **`configbox/questions`** (`questions.js`, deps `cbj`, `configbox/configurator`) — defines thirteen
   per-type handler objects and, at the bottom, **registers** each with
-  `configurator.registerQuestionType(...)` (`:1758-1769`). It returns nothing; it exists to register.
+  `configurator.registerQuestionType(...)`. It returns nothing; it exists to register.
 
 ### 4.2 `initQuestions` — binding a type object to each question
 
-`configurator.initQuestions()` (`configurator.js:653`) `cbrequire`s `configbox/questions` and,
+`configurator.initQuestions()` (`configurator.js`) `cbrequire`s `configbox/questions` and,
 **conditionally, `configbox/custom/custom_questions`** when `server.config.requireCustomQuestionJs`
 is true. Then, for each `.question` on the page:
 
@@ -425,9 +425,9 @@ custom events are the type object's callback interface (§7).
 ### 4.3 The DOM contract the JS relies on
 
 - **Find a question:** `cbj('.question[data-question-id='+id+']')`
-  (`configurator.getQuestionDiv`, `:1389`), or `#question-<id>`.
+  (`configurator.getQuestionDiv`), or `#question-<id>`.
 - **Type dispatch:** the `type-<name>` class (e.g. `.question.type-slider`) and `data-question-type`.
-- **Selection state on the wrapper:** written by `updateSelection` (`:1155-1156`):
+- **Selection state on the wrapper:** written by `updateSelection`:
   `question.data('selection', selection); question.data('outputValue', outputValue);`.
 - **Applying/greying:** `.applying-question` / `.non-applying-question` on the wrapper;
   `.applying-answer` / `.non-applying-answer` on `#answer-<id>`. `display_while_disabled` decides
@@ -446,13 +446,14 @@ all converge on **`configurator.sendSelectionToServer(questionId, selection)`**.
 - **textbox / textarea** — `input` **delayed 400 ms** through `configurator.scheduleSelectionSend()`.
 - **slider** — range and text box mirror each other; store on `change`, or on the text input's
   `input` **delayed 700 ms** (`scheduleSelectionSend()`); the range only sends if the value changed.
-- **colorpicker** — Spectrum's `change` sends immediately; `move` sends **delayed 400 ms**.
+- **colorpicker** — a colour picked in the picker (`configbox/colorpicker`, its `onChange`) or from the screen is
+  sent at once; dragging in the picker (`onMove`) and typing in the hex field send **delayed 400 ms**.
 
   Every delayed store goes through `configurator.scheduleSelectionSend(key, send, delayMs)` rather
   than a bare timeout, so the configurator knows it is pending: `isSettled()` answers false while it
   waits, and `flushScheduledSelectionSends()` sends it at once - add to cart, page navigation
   (`queueRequest`) and an upload do that before they act.
-- **calendar** — the datepicker's `onSelect` sends the picked date. The limits stand on the question's
+- **calendar** — picking a day in the calendar (`configbox/calendar`) sends the date. The limits stand on the question's
   wrapper as `data-min-date` / `data-max-date` (`YYYY-MM-DD`, absent without a limit) and as
   `.cb-earliest-date` / `.cb-latest-date` below the field; `onValidationChange` moves both when a
   calculated limit changes (`setLimit()`).
@@ -516,8 +517,8 @@ event also ends a resend that is no longer needed because a newer answer took it
 
 Two flows fetch server-rendered markup rather than instructions:
 - **Initial paint** — the configurator page is normal server-rendered HTML (§1).
-- **Page navigation** — `switchPage` (`configurator.js:367`) requests the next page's HTML
-  (`configuratorpage / getPageHtml`, controller `:48`) and injects it, firing `cbViewInjected` so the
+- **Page navigation** — `switchPage` (`configurator.js`) requests the next page's HTML
+  (`configuratorpage / getPageHtml`, `ConfiguratorPageController::getPageHtml()`) and injects it, firing `cbViewInjected` so the
   view-asset engine re-runs `initConfiguratorPageEach` and re-binds the new questions.
 
 The per-selection `makeSelection` round-trip (next) carries **no HTML**.
@@ -528,7 +529,7 @@ The per-selection `makeSelection` round-trip (next) carries **no HTML**.
 
 ### The request
 
-`configurator.sendSelectionToServer(questionId, selection, confirmed)` (`configurator.js:959`):
+`configurator.sendSelectionToServer(questionId, selection, confirmed)` (`configurator.js`):
 
 ```js
 cbj(document).trigger('serverRequestSent');
@@ -548,7 +549,7 @@ server.makeRequest('configuratorpage', 'makeSelection', {
 
 (Shortened: a failed request is repeated and then reported, §4.5a.)
 
-`server.makeRequest(controller, task, data)` (`server.js:93`) POSTs to the generic API endpoint —
+`server.makeRequest(controller, task, data)` (`server.js`) POSTs to the generic API endpoint —
 `server.endpointUrl(controller, task)`, which yields `/{lang}/cbx-api/configuratorpage/makeSelection.html`
 on a SEF Joomla site (and falls back to `server.config.urlXhr` when no endpoint template is present,
 e.g. SEF off) — with `option=com_configbox&controller=configuratorpage&task=makeSelection&output_mode=view_only&lang=…`
@@ -558,7 +559,7 @@ mechanism is documented in `platform/joomla/com_configbox_sef_urls.md` §6.
 
 ### The server task
 
-`ConfigboxControllerConfiguratorpage::makeSelection()` (`controllers/configuratorpage.php:101`) reads
+`ConfigboxControllerConfiguratorpage::makeSelection()` (`src/Configurator/Controllers/ConfiguratorPageController.php`) reads
 `questionId`, `selection`, `pageId`, `confirmed`, `languageTag`, then delegates the whole computation
 to a helper and JSON-encodes the result:
 
@@ -567,8 +568,8 @@ $response = ConfigboxConfiguratorHelper::getMakeSelectionResponse($questionId, $
 $this->sendResponse($response);   // → json_encode, application/json
 ```
 
-`sendResponse()` (`:129`) also calls a global **`postMakeSelection($response)`** if one is defined —
-a customization hook to enrich the response before it goes out (`:132`).
+`sendResponse()` also calls a global **`postMakeSelection($response)`** if one is defined —
+a customization hook to enrich the response before it goes out.
 
 ### What the server does — `getMakeSelectionResponse` (`configurator.php`, encoded)
 
@@ -614,7 +615,7 @@ public API is identical, so the sequence above is authoritative either way. (See
 ## 6. The round-trip, server → client
 
 The `.done` handler fires `serverResponseReceived`, handled by
-**`configurator.processServerResponse(event, data)`** (`configurator.js:1008`). The response is a set
+**`configurator.processServerResponse(event, data)`** (`configurator.js`). The response is a set
 of **instructions**, applied in this order:
 
 | Response key | Client action |
@@ -639,16 +640,16 @@ itemVisibility {questions, answers}, missingProductSelections [], missingPageSel
 pricing, htmlConfiguratorControls        ← custom key (§7.4)
 ```
 
-`updateSelection(questionId, selection, outputValue, source)` (`:1142`) writes the new value onto the
+`updateSelection(questionId, selection, outputValue, source)` writes the new value onto the
 wrapper's `data-selection`/`data-outputValue`, and fires `cbSystemSelectionChange` (when
-`source === 'system'`) and always `cbSelectionChange` (`:1160-1178`). The type object's
+`source === 'system'`) and always `cbSelectionChange`. The type object's
 `onSystemSelectionChange` handler is what reflects a **server-driven** change (an auto-select or an
 inconsistency fix) back into that type's control — because the user didn't touch it, so nothing else
 would.
 
 `processItemVisibility` compares the response against the cached `questions` blob and only fires
 activation/deactivation events for questions/answers whose applying-state actually **changed**; the
-engine's own handlers (`:424-455`) toggle the `applying-*`/`non-applying-*` classes, and each type's
+engine's own handlers toggle the `applying-*`/`non-applying-*` classes, and each type's
 handlers enable/disable their inputs. `cbPricingChange` drives the running total, per-answer price
 spans, and the selections overview.
 
@@ -669,32 +670,34 @@ auto-detection is in `customization/com_configbox_assets_and_amd.md` §2).
 ### 7.1 Registering a question type
 
 ```js
-define(['cbj', 'configbox/configurator', 'configbox/server'], function (cbj, configurator, server) {
-    "use strict";
+import configurator from 'configbox/configurator';
 
-    var questionMytype = {
-        init:                     function () { /* once per page: document-delegated handlers */ },
-        initEach:                 function () { /* optional: per question, every paint (idempotent!) */ },
-        onSystemSelectionChange:  function (event, questionId, selection) { /* reflect a server-driven change */ },
-        onQuestionActivation:     function (event, questionId) { /* question now applies */ },
-        onQuestionDeactivation:   function (event, questionId) { /* question no longer applies */ },
-        onAnswerActivation:       function (event, questionId, answerId) {},
-        onAnswerDeactivation:     function (event, questionId, answerId) {},
-        onValidationChange:       function (event, questionId, minMax) { /* new min/max */ },
-        onValidationMessageShown: function (event, questionId, message) {},
-        onValidationMessageCleared: function (event, questionId) {}
-    };
+const questionMytype = {
+    init:                     function () { /* once per page: document-delegated handlers */ },
+    initEach:                 function () { /* optional: per question, every paint (idempotent!) */ },
+    onSystemSelectionChange:  function (event, questionId, selection) { /* reflect a server-driven change */ },
+    onQuestionActivation:     function (event, questionId) { /* question now applies */ },
+    onQuestionDeactivation:   function (event, questionId) { /* question no longer applies */ },
+    onAnswerActivation:       function (event, questionId, answerId) {},
+    onAnswerDeactivation:     function (event, questionId, answerId) {},
+    onValidationChange:       function (event, questionId, minMax) { /* new min/max */ },
+    onValidationMessageShown: function (event, questionId, message) {},
+    onValidationMessageCleared: function (event, questionId) {}
+};
 
-    configurator.registerQuestionType('mytype', questionMytype);
-});
+configurator.registerQuestionType('mytype', questionMytype);
+
+export default questionMytype;
 ```
 
-`registerQuestionType(type, obj)` (`configurator.js:596`) **requires all of** `init`,
+A script in the AMD format (`define(['configbox/configurator'], function (configurator) { … })`) works too.
+
+`registerQuestionType(type, obj)` (`configurator.js`) **requires all of** `init`,
 `onQuestionActivation`, `onQuestionDeactivation`, `onAnswerActivation`, `onAnswerDeactivation`,
 `onSystemSelectionChange`, `onValidationChange`, `onValidationMessageShown`,
 `onValidationMessageCleared` — it **throws** if any is missing, listing them, even if your type
 doesn't need them (stub them empty). `initEach` is optional. `registerQuestion` is a **deprecated
-alias** (`:585`). The `type` string must match the question's `question_type` /
+alias**. The `type` string must match the question's `question_type` /
 `data-question-type` — a page with an unregistered type throws in `initQuestions` (§4.2).
 
 The stub the product ships at `data/_customization/assets/javascript/custom_questions.js` registers a
@@ -721,25 +724,23 @@ rule/pricing round-trip still runs for the stored value.
 Beyond the eight per-type callbacks (which are these same events, bound to the wrapper), a
 customization can `.on(...)` any of these globally:
 
-- **Round-trip:** `serverRequestSent`, `serverResponseReceived` (`configurator.js:961`, `985`),
+- **Round-trip:** `serverRequestSent`, `serverResponseReceived` (both in `configurator.js`),
   `cbViewInjected` (fired after XHR HTML injection).
-- **Selection:** `cbSelectionChange` (any change), `cbSystemSelectionChange` (server-driven only)
-  (`:1168`, `:1178`).
+- **Selection:** `cbSelectionChange` (any change), `cbSystemSelectionChange` (server-driven only).
 - **Visibility:** `cbQuestionActivation`, `cbQuestionDeactivation`, `cbAnswerActivation`,
-  `cbAnswerDeactivation` (`:1224-1258`).
-- **Validation:** `cbValidationChange` (`:1193`), and — which a custom type can also **trigger** to
-  drive its own message UI — `cbValidationMessageShown` / `cbValidationMessageCleared`
-  (`:1110`, `:1123`).
-- **Pricing:** `cbPricingChange` (`:1060`).
+  `cbAnswerDeactivation`.
+- **Validation:** `cbValidationChange`, and — which a custom type can also **trigger** to
+  drive its own message UI — `cbValidationMessageShown` / `cbValidationMessageCleared`.
+- **Pricing:** `cbPricingChange`.
 - **Required-selection gates:** `cbRequiredPageSelectionsMissing`/`Made`,
-  `cbRequiredProductSelectionsMissing`/`Made` (`:1071-1093`).
-- **Page nav:** `cbPageSwitchStart`, `cbPageSwitchEnd` (`:373`, `:381`).
+  `cbRequiredProductSelectionsMissing`/`Made`.
+- **Page nav:** `cbPageSwitchStart`, `cbPageSwitchEnd`.
 
 ### 7.4 Server-side seams
 
 - **`postMakeSelection(&$response)` — extend the response.** A global function (define it in a
   `system_overrides/` file); `sendResponse()` calls it with the response **by reference** so you can
-  add keys to the `makeSelection` JSON (`controllers/configuratorpage.php:132`). The keys can be
+  add keys to the `makeSelection` JSON (`src/Configurator/Controllers/ConfiguratorPageController.php`). The keys can be
   anything, **including a server-rendered HTML fragment** — pair it with a `serverResponseReceived`
   listener that reads your key and injects it. This is the canonical way to push extra state through
   the per-selection round-trip. Real-world example (Beta-Calco):
@@ -793,7 +794,7 @@ customization can `.on(...)` any of these globally:
   `originalProductId`, analytics ids, …), and `postMakeSelection` adds to each response. Read the blob
   with `getConfiguratorData(key)`; read response keys in a `serverResponseReceived` handler.
 - **Custom question modules compose with core, they don't replace it.** A customization's configurator
-  JS is a *separate* AMD module that **depends on** `configbox/configurator` (e.g. Beta-Calco's
+  JS is a *separate* module that **imports** `configbox/configurator` (e.g. Beta-Calco's
   `configbox/custom/configurator`), so the core `processServerResponse`/`updateSelection` still run and
   the custom module layers extra behavior on top — it does not shadow the core module.
 - **`checkbox` renders one answer; `images` flips to a checkbox for one answer.** Type behavior isn't
@@ -812,7 +813,7 @@ customization can `.on(...)` any of these globally:
 
 ## See also
 
-- `customization/com_configbox_assets_and_amd.md` — the AMD loader, the `custom_questions.js`
+- `customization/com_configbox_assets_and_amd.md` — script modules, the `custom_questions.js`
   auto-entry-point, and the view-asset engine (`initConfiguratorPage…` init calls).
 - `customization/com_configbox_overriding_views_and_templates.md` — overriding a `question_<type>`
   template or the shared `question/` sub-templates (the 5-slot precedence chain).
@@ -827,10 +828,10 @@ customization can `.on(...)` any of these globally:
 - `assets/debug/JsonResponses.min.js` — the JSDoc reference for the `makeSelection` response shape
   (`JsonResponses.configuratorUpdates`).
 - Key source: `assets/javascript/configurator.js`, `assets/javascript/questions.js`,
-  `assets/javascript/server.js`, `views/configuratorpage/view.html.php`,
-  `views/question/view.html.php`, `views/question_*/tmpl/default.php`,
-  `controllers/configuratorpage.php`, `helpers/encoded/<v>/configurator.php` (encoded — see §5),
+  `assets/javascript/server.js`, `src/Configurator/Views/ConfiguratorPageView.php`,
+  `src/Configurator/Views/QuestionView.php`, `views/question_*/tmpl/default.php`,
+  `src/Configurator/Controllers/ConfiguratorPageController.php`, `helpers/encoded/<v>/configurator.php` (encoded — see §5),
   `classes/ConfigboxQuestion.php`,
   `classes/ConfigboxAnswer.php`, `classes/ConfigboxConfiguration.php`,
-  `models/cartposition.php` (`getPricing`, `getPageItemVisibility`, `getDynamicValidationValues`,
+  `src/Sales/Models/CartPositionModel.php` (`getPricing`, `getPageItemVisibility`, `getDynamicValidationValues`,
   `getMissingSelections`).

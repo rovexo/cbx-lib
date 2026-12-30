@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostCommerce;
+
 /**
  * ConfigboxSavedCarts - "Save cart for later": what is kept, how it is listed and how it comes back.
  *
@@ -38,13 +41,13 @@ class ConfigboxSavedCarts {
 
 	/**
 	 * Whether the areas have the tab "Saved carts" for the current person: their customer group may save carts, or one
-	 * is there already. Never on Magento: the cart there is Magento's, and nothing of ConfigBox's saves or opens it.
+	 * is there already. Never where the cart is the host's: nothing of ConfigBox's saves or opens it.
 	 *
 	 * @return bool
 	 */
 	public static function isOffered() {
 
-		if (KenedoPlatform::getName() === 'magento2') {
+		if (Cbx::get(HostCommerce::class)->hostOwnsCart()) {
 			return false;
 		}
 
@@ -82,7 +85,7 @@ class ConfigboxSavedCarts {
 
 		if (!isset(self::$keptCopies[$cartId])) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `cbx_closed_doc_type` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => $cartId));
+			$db->setPreparedQuery("SELECT `cbx_closed_doc_type` FROM `#__cbx_carts` WHERE `id` = :id", array('id' => $cartId));
 			self::$keptCopies[$cartId] = ((string) $db->loadResult() === self::DOC_TYPE);
 		}
 
@@ -136,7 +139,7 @@ class ConfigboxSavedCarts {
 				throw new Exception('the order record could not be written');
 			}
 
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_at` = :now, `cbx_closed_doc_type` = :type, `cbx_closed_doc_id` = :order WHERE `id` = :id",
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_closed_at` = :now, `cbx_closed_doc_type` = :type, `cbx_closed_doc_id` = :order WHERE `id` = :id",
 				array('now' => gmdate('Y-m-d H:i:s'), 'type' => self::DOC_TYPE, 'order' => $orderId, 'id' => $copyId));
 			$db->query();
 			self::$keptCopies[$copyId] = true;
@@ -197,7 +200,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbcheckout_order_records` WHERE `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL", array('user' => $userId, 'status' => self::STATUS));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_classic_order_records` WHERE `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL", array('user' => $userId, 'status' => self::STATUS));
 
 		return (int) $db->loadResult();
 	}
@@ -218,7 +221,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__cbcheckout_order_records` WHERE `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_classic_order_records` WHERE `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL
 			ORDER BY `created_on` DESC, `id` DESC".($limit ? " LIMIT ".(int) $limit : ''), array('user' => $userId, 'status' => self::STATUS));
 
 		$orderModel = KenedoModel::getModel('ConfigboxModelOrderrecord');
@@ -264,7 +267,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `cart_id`, `created_on` FROM `#__cbcheckout_order_records` WHERE `id` = :id AND `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL",
+		$db->setPreparedQuery("SELECT `id`, `cart_id`, `created_on` FROM `#__cbx_classic_order_records` WHERE `id` = :id AND `user_id` = :user AND `status` = :status AND `cart_id` IS NOT NULL",
 			array('id' => (int) $orderId, 'user' => $userId, 'status' => self::STATUS));
 
 		return $db->loadObject() ?: null;
@@ -281,7 +284,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `cbx_closed_doc_id` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => (int) $cartId));
+		$db->setPreparedQuery("SELECT `cbx_closed_doc_id` FROM `#__cbx_carts` WHERE `id` = :id", array('id' => (int) $cartId));
 
 		return (int) $db->loadResult();
 	}
@@ -297,7 +300,7 @@ class ConfigboxSavedCarts {
 	protected static function getSelectionsText($orderId, $positionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `answer_id`, `output_value` FROM `#__cbcheckout_order_configurations` WHERE `position_id` = :position AND `show_in_overviews` = 1 ORDER BY `id`", array('position' => (int) $positionId));
+		$db->setPreparedQuery("SELECT `answer_id`, `output_value` FROM `#__cbx_classic_order_configurations` WHERE `position_id` = :position AND `show_in_overviews` = 1 ORDER BY `id`", array('position' => (int) $positionId));
 
 		$values = array();
 
@@ -361,7 +364,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_cart_positions` WHERE `cart_id` = :id AND `finished` = 1", array('id' => $cartId));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_cart_positions` WHERE `cart_id` = :id AND `finished` = 1", array('id' => $cartId));
 
 		return (int) $db->loadResult();
 	}
@@ -384,7 +387,7 @@ class ConfigboxSavedCarts {
 		$db = KenedoPlatform::getDb();
 		$cartModel = KenedoModel::getModel('ConfigboxModelCart');
 
-		$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__configbox_cart_positions` WHERE `cart_id` = :id AND `finished` = 1 ORDER BY `id`", array('id' => (int) $saved->cart_id));
+		$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__cbx_cart_positions` WHERE `cart_id` = :id AND `finished` = 1 ORDER BY `id`", array('id' => (int) $saved->cart_id));
 		$lines = (array) $db->loadObjectList();
 
 		$leftOut = self::isKeptCopy((int) $saved->cart_id) ? self::getDeletedLines((int) $saved->id, $lines) : array();
@@ -473,7 +476,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `cbx_closed_doc_type` = :type AND `cbx_closed_doc_id` = :order", array('type' => self::DOC_TYPE, 'order' => (int) $orderId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `cbx_closed_doc_type` = :type AND `cbx_closed_doc_id` = :order", array('type' => self::DOC_TYPE, 'order' => (int) $orderId));
 
 		foreach ((array) $db->loadResultList() as $cartId) {
 			self::deleteCart((int) $cartId);
@@ -496,7 +499,7 @@ class ConfigboxSavedCarts {
 	protected static function copyLine($positionId, $cartId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
 		$source = $db->loadObject();
 
 		if (!$source) {
@@ -509,7 +512,7 @@ class ConfigboxSavedCarts {
 		$line->quantity = max(1, (int) $source->quantity);
 		$line->created = KenedoTimeHelper::getFormattedOnly('NOW', 'datetime');
 		$line->finished = 1;
-		$db->insertObject('#__configbox_cart_positions', $line);
+		$db->insertObject('#__cbx_cart_positions', $line);
 		$newId = (int) $db->insertid();
 
 		$configuration = ConfigboxConfiguration::getInstance($newId);
@@ -524,7 +527,7 @@ class ConfigboxSavedCarts {
 		$configuration->storeSelectionsInDb();
 
 		// A question that drives the quantity may have written its own meanwhile: the line's is the one to keep
-		$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `quantity` = :quantity WHERE `id` = :id", array('quantity' => $line->quantity, 'id' => $newId));
+		$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `quantity` = :quantity WHERE `id` = :id", array('quantity' => $line->quantity, 'id' => $newId));
 		$db->query();
 
 		KenedoObserver::triggerEvent('onConfigboxSavedCartLineCopied', array((int) $positionId, $newId));
@@ -540,7 +543,7 @@ class ConfigboxSavedCarts {
 	 */
 	protected static function copyCustomer($fromCartId, $toCartId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_carts` AS t JOIN `#__configbox_carts` AS f ON f.`id` = :from
+		$db->setPreparedQuery("UPDATE `#__cbx_carts` AS t JOIN `#__cbx_carts` AS f ON f.`id` = :from
 			SET t.`cbx_author_party_id` = f.`cbx_author_party_id`, t.`cbx_customer_party_id` = f.`cbx_customer_party_id`
 			WHERE t.`id` = :to", array('from' => (int) $fromCartId, 'to' => (int) $toCartId));
 		$db->query();
@@ -565,7 +568,7 @@ class ConfigboxSavedCarts {
 		try {
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_cart_position_configurations` WHERE `cart_position_id` = :id", array('id' => (int) $savedPositionId));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_cart_position_configurations` WHERE `cart_position_id` = :id", array('id' => (int) $savedPositionId));
 			$selections = ConfigboxConfiguration::getInstance((int) $positionId)->getSelections(false);
 
 			if (count($selections) < (int) $db->loadResult()) {
@@ -611,7 +614,7 @@ class ConfigboxSavedCarts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `product_id` FROM `#__cbcheckout_order_positions` WHERE `order_id` = :order ORDER BY `id`", array('order' => (int) $orderId));
+		$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_classic_order_positions` WHERE `order_id` = :order ORDER BY `id`", array('order' => (int) $orderId));
 		$deleted = array();
 
 		foreach ((array) $db->loadResultList() as $productId) {
@@ -669,13 +672,13 @@ class ConfigboxSavedCarts {
 	protected static function deleteCart($cartId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_cart_positions` WHERE `cart_id` = :id", array('id' => (int) $cartId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_cart_positions` WHERE `cart_id` = :id", array('id' => (int) $cartId));
 
 		foreach ((array) $db->loadResultList() as $positionId) {
 			ConfigboxConfiguration::getInstance((int) $positionId)->discardSelections();
 		}
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_carts` WHERE `id` = :id", array('id' => (int) $cartId));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_carts` WHERE `id` = :id", array('id' => (int) $cartId));
 		$db->query();
 		unset(self::$keptCopies[(int) $cartId]);
 	}

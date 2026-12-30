@@ -1,6 +1,12 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\JsonResponse;
+use Rovexo\CbxCore\Framework\Http\Responses;
+use Rovexo\CbxCore\Framework\Kernel;
+use Rovexo\CbxCore\Framework\Security\RequestGuard;
+
 /**
  * The response type for ConfigBox's external API.
  *
@@ -416,8 +422,31 @@ class ConfigboxApiResponse {
 		KenedoPlatform::p()->setResponseStatus($this->status);
 		KenedoPlatform::p()->setDocumentMimeType($this->isError() ? 'application/problem+json' : 'application/json');
 
+		// For the kernel that runs the task: the status and the type of what is echoed below. Echoing stays,
+		// so that a dispatch that collects a task's output (another host's, a store's own) gets what it got.
+		$pending = Cbx::get(Kernel::class)->getPendingResponse();
+		if ($pending !== NULL) {
+			$pending->setStatus((int) $this->status);
+			$pending->setContentType($this->isError() ? JsonResponse::TYPE_PROBLEM : JsonResponse::TYPE_JSON);
+		}
+
 		echo $this->toJson();
 
+	}
+
+	/**
+	 * The answer as a response a task returns, in place of send():
+	 *
+	 *     return ConfigboxApiResponse::ok($data)->toResponse();
+	 *
+	 * @return JsonResponse The same status, content type and body send() gives
+	 */
+	public function toResponse() {
+		return Cbx::get(Responses::class)->jsonText(
+			(string) $this->toJson(),
+			(int) $this->status,
+			$this->isError() ? JsonResponse::TYPE_PROBLEM : JsonResponse::TYPE_JSON
+		);
 	}
 
 	/**
@@ -426,23 +455,14 @@ class ConfigboxApiResponse {
 	 * makes as a navigation (Sec-Fetch-Mode: navigate, or, from a browser that does not send that
 	 * header, an Accept that asks for HTML). An API client sends neither and keeps getting JSON.
 	 *
+	 * Asked of the request that is being answered (Rovexo\CbxCore\Framework\Http\Request), not of PHP's
+	 * superglobals.
+	 *
 	 * @return bool
+	 * @see RequestGuard::isPlainFormPost()
 	 */
 	public static function isPlainFormPost() {
-
-		if (!isset($_SERVER['REQUEST_METHOD']) || strtoupper((string) $_SERVER['REQUEST_METHOD']) !== 'POST') {
-			return false;
-		}
-
-		if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
-			return false;
-		}
-
-		if (!empty($_SERVER['HTTP_SEC_FETCH_MODE'])) {
-			return (strtolower((string) $_SERVER['HTTP_SEC_FETCH_MODE']) === 'navigate');
-		}
-
-		return (stripos(isset($_SERVER['HTTP_ACCEPT']) ? (string) $_SERVER['HTTP_ACCEPT'] : '', 'text/html') !== false);
+		return Cbx::get(RequestGuard::class)->isPlainFormPost();
 	}
 
 	/**

@@ -48,7 +48,7 @@ A quote was raised: a customer asked for one, a sales partner raised one for the
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `revision` |
 | Customers may subscribe | yes - "A quote was created"; their `context` carries `revision` |
@@ -146,7 +146,7 @@ Somebody at the store released the prices of a quote that waited for them (`pric
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `reason` |
 | Customers may subscribe | yes - "A quote was sent with its prices"; their `context` is empty |
@@ -247,7 +247,7 @@ A quote became an order. The order's id is in `context.orderId`; the quote's sta
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `orderId` |
 | Customers may subscribe | yes - "A quote was accepted"; their `context` carries `orderId` |
@@ -344,7 +344,7 @@ A buyer ordered above a limit, and the order waits as a quote for an approval: o
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `reason`, `limitNet` |
 | Customers may subscribe | yes - "An order waits for a colleague's approval"; their `context` carries `reason` |
@@ -443,7 +443,7 @@ An order waiting for approval was approved or declined. Approved, the quote beca
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `approved`, `note`, `orderId` |
 | Customers may subscribe | yes - "A colleague approved or declined an order"; their `context` carries `approved`, `note`, `orderId` |
@@ -541,7 +541,7 @@ An AI agent ordered for a customer, and the store holds such orders until somebo
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | yes - "An AI agent's order waits for us"; their `context` is empty |
@@ -628,7 +628,7 @@ The store approved or declined an AI agent's order. Approved, the quote became a
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `approved`, `orderId` |
 | Customers may subscribe | yes - "We approved or declined an AI agent's order"; their `context` carries `approved`, `orderId` |
@@ -724,7 +724,7 @@ The store declined a quote that waited for prices, for good. Its message to the 
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `message` |
 | Customers may subscribe | yes - "We declined a quote request"; their `context` carries `message` |
@@ -819,7 +819,7 @@ The store sent a quote that waited for prices back to the customer for changes. 
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `message` |
 | Customers may subscribe | yes - "We returned a quote request for changes"; their `context` carries `message` |
@@ -916,7 +916,7 @@ A quote's validity ran out before it was accepted; its status is `expired` now.
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | none |
 | Customers may subscribe | yes - "A quote expired"; their `context` is empty |
@@ -1014,7 +1014,7 @@ Somebody at the store changed a quote: its reference, cost centre or buyer's not
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | *any field of the quote* |
 | `context` | none |
 | Customers may subscribe | yes - "A quote was changed"; their `context` is empty |
@@ -1113,7 +1113,7 @@ The deal of a sales partner's quote - the partner's sales tracking, not the docu
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `deal.stageId`, `deal.stageKey`, `deal.probability`, `deal.status` |
 | `context` | none |
 | Customers may subscribe | sales partners only - "A deal moved to another stage"; their `context` is empty |
@@ -1220,7 +1220,7 @@ A sales partner's deal was won: marked won, or the quote became an order.
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `deal.status`, `deal.probability`, `deal.lostReason` |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -1321,7 +1321,7 @@ A sales partner's deal was lost, with the reason the partner gave, if any.
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `deal.status`, `deal.probability`, `deal.lostReason` |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -1422,7 +1422,7 @@ A sales partner's deal changed otherwise: the expected close date or the probabi
 | | |
 |---|---|
 | Record (`resource`) | [`quote`](payload-quote.md) - as `GET /cbx-api/v1/commerce/quotes/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/quotes/{resourceId}` (scope `quotes:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `deal.expectedCloseDate`, `deal.probability`, `deal.status`, `deal.lostReason` |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |

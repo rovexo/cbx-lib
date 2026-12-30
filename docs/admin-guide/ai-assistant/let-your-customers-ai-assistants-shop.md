@@ -8,7 +8,7 @@ description: What to give customers and sales partners so their AI assistant can
 
 > **Audience:** store owners and shop managers · **Scope:** getting customers' and sales partners'
 > AI assistants connected, asking them for feedback, and reading what went wrong for them ·
-> **Last reviewed:** 2026-12-12
+> **Last reviewed:** 2026-12-29
 
 **What this does** — A customer, or somebody at one of your sales partners, connects the AI assistant
 they already use to their account in your store. The assistant gets an overview of your products,
@@ -38,8 +38,44 @@ If you want to send somebody a link, send the address of that tab, or point them
 [Connect your AI assistant to the shop](../../customer-guide/connect-your-ai-assistant.md).
 
 Software that works without a person - a purchasing system that orders at night - cannot sign in
-like a person. Set up an access for that customer under **Automation → API Keys** and give it to
-them ([Manage API keys](../settings/manage-api-tokens.md)).
+like a person. The customer asks for a **system access** in their account, on the page **AI agents**, and you approve it
+with the other account requests.
+
+## What an assistant can find out before it connects
+
+While **Customers' AI Assistants** is on, your shop publishes a small file for programs that know only its web address:
+`/.well-known/ai-catalog.json`. It says that assistants can work with your shop, where, and gives a few sample questions made from
+your shop's name and your first two products, such as *Help me configure this product: Workbench*. You do not have to do anything
+for it, and it is gone when you turn the setting off.
+
+- It has only what every visitor may see: no customer prices, no hidden products, nothing about your back office.
+- The format (Agentic Resource Discovery) is new. Which assistants read it, and whether one ever suggests your shop because of it,
+  is up to their makers. Do not expect more visitors from it.
+- To look at it, open your shop's address with `/.well-known/ai-catalog.json` at the end. If your shop is in a folder of the website,
+  put the folder first: `example.com/shop/.well-known/ai-catalog.json`. Programs do not look there by themselves; the pages of your
+  shop point to it. An assistant cannot sign in to a shop in a folder yet.
+- Other questions or a further entry are a small job for a developer:
+  [what assistants can find out about your store](../../customization/cbx_assistant_discovery.md).
+
+## The assistant in the visitor's browser (experimental)
+
+Some browsers are trying out assistants that work on the page a visitor has open. With **Settings → Customers' AI Assistants (Agentic Storefront) →
+Offer the configurator page to the assistant in the visitor's browser** your configurator page tells such an assistant what it can do there. It is off by
+default. It does not depend on the main switch of this section.
+
+- The assistant can read the configuration, choose answers and put the product into the cart. It cannot reach quotes, orders, payment,
+  addresses, accounts or uploads.
+- Visitors see every change on the page. A question comes up before other answers are changed and before anything goes into the
+  cart. If the visitor says no, nothing happens.
+- It can do nothing the visitor could not do by clicking: your rules apply, and prices you hide stay hidden. If you switch off **Assistants
+  may use the customer's cart**, it cannot use the cart here either.
+
+**What to expect.** This is a trial of the browsers' makers, and of ours. We tried the tools in Chrome 159 and Edge 159, where WebMCP has to be switched on
+by hand. We have not found an assistant that uses them yet: ChatGPT for Mac configured our test product by clicking, as a person does. In every other browser your page stays as it is, and today almost no visitor has it. It may change or go away.
+
+**Your trial tokens.** A browser offers it to its ordinary visitors only on websites registered for the trial. The browser's maker gives you a token
+for your domain, which you enter in **Your trial tokens**. You register yourself; we do not do that for you. Such a token runs out after some time.
+If a line is not a whole token, the settings are not saved and a message names the line. CBX cannot see whether a token has run out or belongs to another domain.
 
 ## Ask assistants for feedback
 

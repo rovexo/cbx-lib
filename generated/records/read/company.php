@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCompany::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\CompanyModel::getPropertyDefinitions()
  * Table:      #__cbx_company
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCompany, not here.
+ * Rovexo\CbxCore\Customer\Models\CompanyModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_company record, as returned by
- * ConfigboxModelCompany::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Customer\Models\CompanyModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

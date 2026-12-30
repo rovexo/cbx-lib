@@ -1,15 +1,15 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * 3.8.200 - Payment secrets off the orders.
  *
- *   1. The credentials of the classic payment methods (`#__configbox_payment_methods.params`) are encrypted
- *      where they were still stored in plain text - the settings each connector declares in
- *      `<connector>_get_secret_setting_keys()`.
- *   2. Every order's frozen copy of the payment methods it was offered
- *      (`#__cbcheckout_order_payment_methods.params`) loses its credentials. Connectors read them from the
- *      live method at payment time now (ConfigboxPaymentSecrets).
+ *   1. The credentials of the classic payment methods (`#__configbox_payment_methods.params`) are kept
+ *      encrypted - the settings each connector declares in `<connector>_get_secret_setting_keys()`.
+ *   2. An order's frozen copy of the payment methods it was offered
+ *      (`#__cbcheckout_order_payment_methods.params`) holds no credentials. Connectors read them from the
+ *      live method at payment time (ConfigboxPaymentSecrets).
  *
  * Both steps are idempotent (an encrypted value is never encrypted again; a stripped blob comes back
  * unchanged, byte for byte). Step 2 works per distinct blob in one transaction. Unpaid orders whose payment

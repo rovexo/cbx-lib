@@ -318,11 +318,11 @@ class ConfigboxProductImageHelper {
 			answer.default AS answer_default,
 			answer.visualization_stacking
 
-		FROM `#__configbox_questions` AS e
+		FROM `#__cbx_questions` AS e
 
-		LEFT JOIN `#__configbox_answers` AS answer ON e.id = answer.question_id
-		LEFT JOIN `#__configbox_pages` AS c ON c.id = e.page_id
-		LEFT JOIN `#__configbox_products` AS p ON p.id = c.product_id
+		LEFT JOIN `#__cbx_answers` AS answer ON e.id = answer.question_id
+		LEFT JOIN `#__cbx_pages` AS c ON c.id = e.page_id
+		LEFT JOIN `#__cbx_products` AS p ON p.id = c.product_id
 
 		WHERE
 

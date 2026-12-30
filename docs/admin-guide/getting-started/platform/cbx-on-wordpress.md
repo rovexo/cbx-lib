@@ -11,12 +11,13 @@ description: What is different when your CBX store runs on WordPress — logging
 **What this does** — Shows you where CBX lives in the WordPress admin and how CBX
 content appears on your site's pages. Everything else in this guide — products, rules, pricing,
 commerce, orders — works exactly the same whether your store runs on WordPress, Joomla or
-Magento, so this is the only WordPress-specific article you need.
+Magento, so apart from the two articles about languages, this is the only WordPress-specific article you need.
 
 ## Before you start
 
-- You need a WordPress account with permission to edit pages — that's the level CBX
-  requires for its admin screens. If you don't have one, ask whoever runs your site.
+- You need a WordPress account that may open CBX: an administrator's, or one with the role **Store staff** that CBX's setup
+  makes, or one with a CBX role from **CBX → Permissions**.
+  WordPress's own roles (Editor, Author, …) do not open CBX. If you don't have such an account, ask whoever runs your site.
 
 ## Log in and find CBX
 
@@ -61,8 +62,7 @@ useful to know:
   step of a configurator on a page of your own; normally `product` is what you want, because it
   brings the whole configurator with it.
 
-  Shortcodes written for older CBX versions keep working: `productlisting` is still
-  accepted as the old spelling of `productlist`. Use `productlist` in anything new.
+  `productlisting` works as well as `productlist`.
 
 ## What happens next
 
@@ -82,10 +82,19 @@ with [Work the list and edit screens](../the-admin-screens.md), then build your 
   the CBX edit screens — the flag icons next to translatable fields. WordPress itself has only one
   language, so your pages, menus and the language picker need a second plugin. **CBX Languages** is free,
   comes with CBX and covers the basics: install it with one click under **CBX → Website languages** (see
-  [Install CBX Languages and add a language](install-cbx-languages.md)). **[WPML](https://wpml.org)** is a
+  [Install CBX Languages and add a language](install-cbx-languages.md)); the entry is there for accounts that may install
+  plugins, and shows whether CBX Languages is off or has an update. **[WPML](https://wpml.org)** is a
   full multilingual plugin from another developer, bought separately; CBX works with it too. If WPML is
   active, CBX Languages pauses itself. To choose between them, see
   [Understand what several languages need on WordPress](languages-on-wordpress.md).
+- **CBX roles sit beside WordPress's role.** A colleague keeps their WordPress role (Editor, say) and gets CBX roles in
+  addition: on their profile page under **CBX roles**, or under **CBX → Permissions**, where you also choose what each
+  role may do. See [Decide who may do what](../../settings/decide-who-may-do-what.md).
+- **Readable addresses are always on.** CBX needs them: if **Settings → Permalinks** is set to *Plain*, CBX switches it to
+  *Post name*, when it is activated and whenever *Plain* is saved. Every other choice stays as you made it.
+- **Deactivate or delete?** Deactivating CBX under **Plugins** switches it off for a while; your products, orders and
+  settings stay. **Delete** on the Plugins screen removes all CBX data from the database. To go back to an earlier CBX,
+  replace the plugin's folder instead of deleting the plugin.
 - **CBX settings are not under WordPress → Settings.** They live at **CBX →
   Settings**, inside the CBX menu.
 - **Command-line tools for your developer or host.** CBX ships maintenance commands for
@@ -99,9 +108,10 @@ with [Work the list and edit screens](../the-admin-screens.md), then build your 
 
 ## Troubleshooting
 
-- **No CBX entry in the admin menu?** Your account lacks the page-editing permission
-  CBX requires, or the CBX plugin is deactivated under **Plugins** — ask your site
-  administrator.
+- **No CBX entry in the admin menu?** Your account has no CBX role, or the CBX plugin is deactivated under **Plugins** —
+  ask your site administrator.
+- **A CBX screen says "This needs the permission …"?** Your roles do not include it. An administrator gives it to one of your
+  roles under **CBX → Permissions**.
 - **A page shows the shortcode text instead of the store?** The shortcode sits in a formatted
   block (a code or quote block) rather than a plain paragraph or a **Shortcode** block — or the
   CBX plugin is deactivated under **Plugins**.

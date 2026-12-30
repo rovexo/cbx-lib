@@ -70,7 +70,7 @@ section in the reference, with when exactly it fires and an example of what arri
   accepted or approved. An order that waits for an approval is sent when it is approved.
   With the classic checkout: [`checkout_order.status_changed`](../../technical/reference/webhooks/classic-checkout.md#checkout-order-status-changed).
 - **Produce or ship only once the money is in** - [`order.paid`](../../technical/reference/webhooks/orders-and-payments.md#order-paid); with the classic checkout [`checkout_order.paid`](../../technical/reference/webhooks/classic-checkout.md#checkout-order-paid).
-- **Tell a shipping tool, or the customer's ERP, that an order was confirmed, shipped or
+- **Tell a shipping tool, or the customer's ERP, that an order was confirmed, partly shipped, shipped or
   cancelled** - [`order.status_changed`](../../technical/reference/webhooks/orders-and-payments.md#order-status-changed).
 - **Book payments and follow failed ones in accounting** - [`payment.status_changed`](../../technical/reference/webhooks/orders-and-payments.md#payment-status-changed); with the classic checkout [`checkout_payment.state_changed`](../../technical/reference/webhooks/classic-checkout.md#checkout-payment-state-changed).
 - **Tell the CRM a company was approved** - [`company.created`](../../technical/reference/webhooks/companies-and-their-people.md#company-created) (an approved request that makes a new company)
@@ -162,9 +162,9 @@ the store waits five seconds at most, and anything else counts as a failure and 
   `checkout_customer.registered`; `order.*` and `payment.*` are the Commerce orders. Webhooks you
   had were switched to the new names by the update; a receiver that checks the event name needs
   the new ones.
-- Webhooks can be created and managed over the API too (entity `webhook`, in the `store` area;
-  the secret and the extra headers are write-only there). The deliveries are readable as
-  `webhook-delivery`.
+- Webhooks can be created and managed over the API too (entity `webhook`, with a key
+  that may write `store`; the secret and the extra headers are write-only there). The deliveries are readable as
+  `webhook-delivery` with a key that may read `system`.
 - Payloads carry data about the thing that happened - an order with its addresses, a customer
   with theirs. Treat the receiver like the personal data it gets.
 - An inbound webhook - a payment provider telling the store a payment settled - is something

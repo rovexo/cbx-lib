@@ -36,6 +36,7 @@ defined('CB_VALID_ENTRY') or die();
 	<div class="c2p-tile c2p-tile-earnings">
 		<span class="c2p-tile-figure commerce2-partner-stat-earned"><?php echo cbdocprice($this->earnings['total']);?></span>
 		<span class="c2p-tile-label"><?php echo KText::_('COMMERCE2_PARTNER_STAT_EARNED', 'Earned on your orders');?></span>
+		<?php if ((float) $this->earnings['deducted'] > 0) { ?><span class="c2p-tile-note commerce2-partner-stat-deducted"><?php echo hsc(sprintf(KText::_('PARTNER_DEDUCTED_TOTAL', '%s already deducted after refunds'), cbdocprice($this->earnings['deducted'])));?></span><?php } ?>
 		<span class="c2p-tile-note"><?php echo hsc($this->formatPercent($this->rates['commissionPercent']));?> <?php echo KText::_('COMMERCE2_PARTNER_SUMMARY_COMMISSION', 'commission');?> · <?php echo hsc($this->formatPercent($this->rates['overagePercent']));?> <?php echo KText::_('COMMERCE2_PARTNER_SUMMARY_OVERAGE', 'of the overage');?></span>
 	</div>
 </section>

@@ -3,7 +3,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommercePayments
  *
- * The payments of the classic checkout (#__configbox_payments) are not in this list: where there are any, a notice with
+ * The payments of the classic checkout (#__cbx_classic_payments) are not in this list: where there are any, a notice with
  * their number and the way to them (adminpayments). Nothing without any.
  */
 if ($this->classicPaymentCount === 0) {

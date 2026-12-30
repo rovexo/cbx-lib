@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * A rule is a JSON string in a column, so nothing in the database knows that the rule on question 12
  * refers to answer 340. The delete guards have to find out by scanning, and until now each guard
- * spelled out the two tables it knew: `configbox_questions.rules` and `configbox_answers.rules`. The
+ * spelled out the two tables it knew: `cbx_questions.rules` and `cbx_answers.rules`. The
  * first model to carry a rule that was neither - the materials list, whose rows and groups say WHEN a
  * part is needed - would have been invisible to them. An answer named only there could be deleted,
  * and a dangling reference in a rule is not an error: the rule fails quietly and hides whatever it
@@ -42,7 +42,8 @@ class ConfigboxRuleReferencesHelper {
 
 		self::$ruleProperties = array();
 
-		$componentFiles = glob(KenedoPlatform::p()->getComponentDir('com_configbox').'/models/*.php') ?: array();
+		// The component's models by short name (a model that moved under the namespace is one of them)
+		$componentFiles = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->getCoreShortNames('model');
 		$customFiles = glob(KenedoPlatform::p()->getDirCustomization().'/models/*.php') ?: array();
 
 		$seen = array();

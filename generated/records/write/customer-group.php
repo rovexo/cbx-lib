@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCustomerGroups::getPropertyDefinitions()
- * Table:      #__configbox_groups
+ * Source:     Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::getPropertyDefinitions()
+ * Table:      #__cbx_groups
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCustomerGroups, not here.
+ * Rovexo\CbxCore\Customer\Models\CustomerGroupsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_groups record - the storage-data object
- * ConfigboxModelCustomerGroups::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_groups record - the storage-data object
+ * Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCustomerGroup.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -80,25 +80,25 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $quote_pricing_mode               Prices in quotes — How the quotes of this customer group get their prices: `inherit` - the store setting `quote_pricing_mode`; `auto` - calculated and shown at once; `on_request` - the customer sees no prices in the shop and in the quote until staff set and release them, and cannot order straight from the cart. Decided in this order: a group that may not see prices (`enable_see_pricing` off) is always on request; then a sales partner company's own `pricing_mode`; then this; then the store setting.
  * @property string          $title                            Name
  * @property string|null     $title_discount_1_de_DE           de-DE text of `title_discount_1`; NULL when the request did not carry it
- * @property string|null     $title_discount_1_en_US           en-US text of `title_discount_1`; NULL when the request did not carry it
+ * @property string|null     $title_discount_1_en_GB           en-GB text of `title_discount_1`; NULL when the request did not carry it
  * @property string|null     $title_discount_2_de_DE           de-DE text of `title_discount_2`; NULL when the request did not carry it
- * @property string|null     $title_discount_2_en_US           en-US text of `title_discount_2`; NULL when the request did not carry it
+ * @property string|null     $title_discount_2_en_GB           en-GB text of `title_discount_2`; NULL when the request did not carry it
  * @property string|null     $title_discount_3_de_DE           de-DE text of `title_discount_3`; NULL when the request did not carry it
- * @property string|null     $title_discount_3_en_US           en-US text of `title_discount_3`; NULL when the request did not carry it
+ * @property string|null     $title_discount_3_en_GB           en-GB text of `title_discount_3`; NULL when the request did not carry it
  * @property string|null     $title_discount_4_de_DE           de-DE text of `title_discount_4`; NULL when the request did not carry it
- * @property string|null     $title_discount_4_en_US           en-US text of `title_discount_4`; NULL when the request did not carry it
+ * @property string|null     $title_discount_4_en_GB           en-GB text of `title_discount_4`; NULL when the request did not carry it
  * @property string|null     $title_discount_5_de_DE           de-DE text of `title_discount_5`; NULL when the request did not carry it
- * @property string|null     $title_discount_5_en_US           en-US text of `title_discount_5`; NULL when the request did not carry it
+ * @property string|null     $title_discount_5_en_GB           en-GB text of `title_discount_5`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_1_de_DE de-DE text of `title_discount_recurring_1`; NULL when the request did not carry it
- * @property string|null     $title_discount_recurring_1_en_US en-US text of `title_discount_recurring_1`; NULL when the request did not carry it
+ * @property string|null     $title_discount_recurring_1_en_GB en-GB text of `title_discount_recurring_1`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_2_de_DE de-DE text of `title_discount_recurring_2`; NULL when the request did not carry it
- * @property string|null     $title_discount_recurring_2_en_US en-US text of `title_discount_recurring_2`; NULL when the request did not carry it
+ * @property string|null     $title_discount_recurring_2_en_GB en-GB text of `title_discount_recurring_2`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_3_de_DE de-DE text of `title_discount_recurring_3`; NULL when the request did not carry it
- * @property string|null     $title_discount_recurring_3_en_US en-US text of `title_discount_recurring_3`; NULL when the request did not carry it
+ * @property string|null     $title_discount_recurring_3_en_GB en-GB text of `title_discount_recurring_3`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_4_de_DE de-DE text of `title_discount_recurring_4`; NULL when the request did not carry it
- * @property string|null     $title_discount_recurring_4_en_US en-US text of `title_discount_recurring_4`; NULL when the request did not carry it
+ * @property string|null     $title_discount_recurring_4_en_GB en-GB text of `title_discount_recurring_4`; NULL when the request did not carry it
  * @property string|null     $title_discount_recurring_5_de_DE de-DE text of `title_discount_recurring_5`; NULL when the request did not carry it
- * @property string|null     $title_discount_recurring_5_en_US en-US text of `title_discount_recurring_5`; NULL when the request did not carry it
+ * @property string|null     $title_discount_recurring_5_en_GB en-GB text of `title_discount_recurring_5`; NULL when the request did not carry it
  * @property string          $tracking_name                    Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title.
  *
  * Not part of this object - these property types assemble no value of their own:

@@ -2,7 +2,8 @@
 defined('CB_VALID_ENTRY') or die();
 /**
  * "Documents" on the customer's order page: the invoice (PDF), the e-invoice (XML) when the store offers it, and the
- * store's credit notes. The refund itself is told above the lines (part `refund_notice`).
+ * store's credit notes. The refund itself is told above the lines (part `refund_notice`). Beside the buttons the
+ * link "Delivery information" for an order that carries a delivery (part `deliveryinfolink`).
  * Uses $this->documents (see ConfigboxViewCommerce2Order::$documents).
  *
  * @var $this ConfigboxViewCommerce2Order
@@ -26,6 +27,7 @@ $icon = ConfigboxStorefrontIconHelper::get('download');
 		<?php foreach ($creditNotes as $index => $refund) { ?>
 			<a class="cb-btn cb-btn-outline button-commerce2-credit-note" href="<?php echo hsc($refund['urlCreditNote']);?>" data-refund-id="<?php echo (int) $refund['id'];?>"><?php echo $icon;?><?php echo (count($creditNotes) > 1) ? hsc(sprintf(KText::_('COMMERCE2_ORDER_CREDIT_NOTE_N', 'Credit note %d (PDF)'), $index + 1)) : KText::_('COMMERCE2_ORDER_CREDIT_NOTE', 'Credit note (PDF)');?></a>
 		<?php } ?>
+		<?php if ($this->deliveryInfoPlace === 'documents') { $this->renderView('deliveryinfolink'); } ?>
 	</div>
 	<?php if ($docs['invoice'] && $docs['invoice']['urlXml'] !== '') { ?>
 		<p class="cb-muted commerce2-order-einvoice-hint"><?php echo hsc(sprintf(KText::_('COMMERCE2_ORDER_EINVOICE_HINT', 'E-invoice: %s, for your accounting software.'), $docs['invoice']['formatShort']));?></p>

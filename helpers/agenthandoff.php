@@ -150,8 +150,8 @@ class ConfigboxAgentHandoff {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT p.`id`, p.`cart_id`, p.`prod_id`, p.`finished`, c.`user_id`
-			FROM `#__configbox_cart_positions` AS p
-			LEFT JOIN `#__configbox_carts` AS c ON c.`id` = p.`cart_id`
+			FROM `#__cbx_cart_positions` AS p
+			LEFT JOIN `#__cbx_carts` AS c ON c.`id` = p.`cart_id`
 			WHERE p.`id` = ?", array((int) $positionId));
 		$position = $db->loadObject();
 

@@ -3,28 +3,18 @@
 > **Maintenance contract:** this document is the reference for the CLI suite and must change in the same
 > commit as the commands. If you add, remove or change a command, an option, an argument, a default, an
 > exit code, or a `ConfigboxCliHelper` method: update §1 (the command's section), §4 (the reference
-> table), §2 (if the core/wrapper split changed), and the command's own `setHelp()` text - then run
-> `configbox:docs:reference` and commit the regenerated reference pages with it (its `--check` fails otherwise). A repo hook
-> reminds about this when files under `src/Console/` or `helpers/cli.php` are edited — do not dismiss it.
+> table and the exit codes), §2 (if the architecture changed), and the command's own help in `describe()` - then run
+> `configbox:docs:reference` and commit the regenerated reference pages with it (its `--check` fails otherwise).
 
-> **Scope:** the `configbox:*` console commands — every command in detail, the shared
-> core, and the WordPress and Magento wrappers · **Last reviewed:** 2026-12-13
+> **Scope:** the `configbox:*` and `cbx:*` console commands — every command in detail, how they are built and how
+> each website system gets them · **Last reviewed:** 2026-12-28
 
-CBX ships a set of command-line commands, built the modern Joomla 4/5 way (the Symfony-Console
-based `joomla` binary — **not** the deprecated Joomla 3 `JApplicationCli` scripts). They are exposed
-through a small `console`-group plugin and run on the same `joomla` console every other Joomla 5 command
-uses.
+CBX ships its command line as classes of the component, written once for all website systems. Joomla's console,
+`bin/magento` and WP-CLI each run the same classes through a small adapter
+([§5 The other hosts](#5-the-other-hosts)).
 
-The bulk of each command's logic lives in a **platform-agnostic core** so the same behaviour can be
-re-exposed on other hosts with only thin per-platform wrappers. **WordPress (WP-CLI) is already
-implemented** (`wp configbox …`, in the `cbx-wordpress` repo), and so is **Magento
-(`bin/magento configbox:…`, in the `rovexo/cbx-magento` module repo)** — see
-[§5 Reuse on WordPress & Magento](#5-reuse-on-wordpress--magento).
-
-> This document describes the Joomla suite in detail (§1–§4). The commands, arguments and behaviour are
-> identical on WordPress and Magento — the **full suite, including `configbox:migrate --status` and
-> `configbox:migrate:unblock`, exists on all three hosts**; only the invocation binary and a couple of
-> host quirks differ (§5).
+> The examples in §1–§4 are written as Joomla calls them (`php cli/joomla.php configbox:cache:clear`). §5 has the
+> table of what is typed differently on Magento and WordPress.
 
 ---
 
@@ -47,18 +37,22 @@ All commands live under the `configbox` namespace, grouped by area (`cache:`, `c
 | `configbox:webhooks:deliver` | Send the webhook deliveries that are due (queued ones, and failed ones up for a retry); `--now` sends everything pending or failed, `--limit=<n>` caps the pass, `--test=<id>` sends the test event to one webhook instead (exit 1 when the receiver refused) (cron-able - §1.21). |
 | `configbox:vatids:recheck` | Ask VIES again about the VAT IDs of the quotes and orders marked "VAT ID not verified" (last 60 days); `--limit=<n>` caps the pass (default 50). Records the answers, never changes a tax. Cron-able - §1.21. |
 | `configbox:tracking:send` | Send the waiting conversion events to Google Analytics or the store's server container; `--limit=<n>` caps the pass (default 200). Does nothing while the browser reports. Cron-able - §1.21. |
+| `configbox:translation:run` | Go on translating the catalogue with the store's AI model, for the languages somebody started under Languages. `--seconds=<n>` ends the run (default 240). Billed by the AI provider. Cron-able - §1.21. |
 | `configbox:configurationlinks:prune` | Empty the short links to a configuration whose time is up (their selections go, their files are left to the upload sweep) and remove the ones expired more than a year ago. No options. The maintenance cleanup does the same. Cron-able - §1.21. |
+| `configbox:shipments:update` | Ask the carriers where the parcels of the orders are that have not arrived yet. Needs an active account with a carrier that gives a status. The maintenance cleanup does the same. Cron-able - §1.21. |
 | `configbox:agentlog:prune` | Remove the agent activity entries that are past their retention (Settings); `--dry-run` only counts, `--days=<n>` and `--detail-days=<n>` use other figures for this run (0 = keep). The maintenance cleanup does the same - §1.19c. |
 | `configbox:agentlog:link` | Link earlier agent activity to the quotes and orders it led to (the 3.8.96 update did it once; new ones are linked as they are made). Idempotent - §1.19d. |
 | `configbox:secrets:rotate` | — | `--dry-run` (old secret from `CBX_OLD_SITE_SECRET` or standard input) | `ConfigboxSecretRotation::rotate()` |
 | `configbox:sampledata:seed` | Fill a dev or demo store with the sample data every platform shares: `--layer=demo\|suite\|all`, `--section=<a,b>`, `--dry-run`, `--reset`, `--report`; refuses a store not marked as dev/demo without `--force` (§1.19d). |
 | `configbox:search-index` | Magento only: write every ConfigBox product's search text (title, SKU, descriptions, product lists, questions and answers, a store's own fields) into the Magento products that sell it, per store view (attribute `cbx_search_text`), for Magento's Catalog Search. Changes in the catalog update it by themselves; run it after installing or after raw SQL. |
+| `configbox:company-members:link` | Magento only: tie the members of ConfigBox company accounts that ConfigBox knows no Magento customer of to their customer, where it is certain (the member's e-mail address is that of exactly one confirmed customer, and no other ConfigBox person names that customer), so that the customer area's Orders tab lists their Magento orders. Without `--apply` it only lists what it would do; the rest is listed with the reason. Runs once by itself on the upgrade that brought it. |
 | `configbox:engine:status` | Which engine this install runs: vocabulary set, pinned sources version, served directory or encoded bundle, what the bundles were encoded from, and whether that matches (exit 1 when it does not). |
+| `configbox:platform:check` | Ask the website system everything CBX needs from it and say what is wrong (`--all` for every check, `--without-database`) - §5.4. |
 | `configbox:migrate` | Apply outstanding CBX migration (update) scripts (`--status` to only report). |
 | `configbox:migrate:unblock` | Lift the freeze a failed migration puts on the update system — explained, confirmed, logged. |
 | `configbox:charset` | Convert CBX tables to the recommended character set / collation (`utf8mb4_unicode_ci`); `--status` to only report. |
 | `configbox:run-task` | Run a CBX controller task from the CLI, exactly as the `/cbx-api/` endpoint runs it over HTTP. |
-| `configbox:mcp` | Run an MCP (Model Context Protocol) server on stdio so an AI assistant can work with the catalog and the store through typed tools. `--scope` (`<area>:<level>`, e.g. `catalog:write`) and `--preset` narrow what it may do. The same tools are served over HTTP at `POST /cbx-api/mcp`, where a bearer token's scopes decide instead. Documented separately in `com_configbox_mcp_server.md`. |
+| `configbox:mcp` | Run an MCP (Model Context Protocol) server on stdio so an AI assistant can work with the catalog and the store through typed tools. It works with the key in `CBX_KEY`, never with the server key; `--scope` (`<area>:<level>`, e.g. `catalog:manage`), `--preset` and `--read-only` narrow what the key may do. The same tools are served over HTTP at `POST /cbx-api/mcp`, where the key sent with the request decides. Documented separately in `com_configbox_mcp_server.md`. |
 | `configbox:config:get` | Read a CBX setting value. |
 | `configbox:config:set` | Set a CBX setting, validated exactly like a UI save. |
 | `configbox:config:list` | List all settings with type, editability and current value. |
@@ -69,12 +63,15 @@ All commands live under the `configbox` namespace, grouped by area (`cache:`, `c
 | `configbox:docs:reference` | Write the generated reference pages (every MCP tool, webhook event and CLI command) into `docs/technical/reference/` (`--check` to only verify, `--lint` to list thin descriptions). |
 | `configbox:strings:purge` | Remove translation rows whose record no longer exists (`--status` to only report). |
 | `configbox:strings:check` | Fail when two translatable fields share a language type (`--list` for every type in use). |
-| `configbox:token:mint` | Issue an API key (a bearer token) for the REST API at `/cbx-api/v1/` and MCP over HTTP. Shown once. |
-| `configbox:token:list` | List the API keys with scopes, state, expiry and last use. No secrets. |
-| `configbox:token:revoke` | Turn one API key off for good. |
+| `configbox:customization:check` | Fail when the customization folder no longer fits this version of the component (`--notes` for what still works under an old name, `--dir` for another folder, `--json`). |
+| `cbx:key:create` | Make a key: for the store, for a member of staff, for this server or for a customer. Shown once (§1.10). |
+| `cbx:key:list` | The keys with what they may do, their owner, expiry and last use. No key is shown. |
+| `cbx:key:revoke` | End a key for good. |
+| `cbx:key:server` | Whether the server key works, the key every command runs with; `--reset` makes a new one. |
+| `cbx:signin:reset` | Let the only full administrator of a store set up a lost passkey or app again (§1.10a). |
 | `configbox:client:create` | Set up a machine client that buys for one customer (OAuth `client_credentials`). `--revoke` turns one off. |
 | `configbox:punchout:account` | Set up, list or turn off the PunchOut accounts (OCI / cXML) purchasing systems sign in with. |
-| `configbox:token:scopes` | Print the scope vocabulary an API key can hold — areas, scopes, presets, rules — from the code that enforces it. `--json` for scripts. |
+| `cbx:key:permissions` | The permissions and presets a key can hold, from the code that checks them. `--json` for scripts. |
 | `configbox:api:export` | Write the API description as OpenAPI, a Postman collection and an HTML reference. |
 | `configbox:chatadvisor:analyze` | Write lessons-learned reviews for idle, unanalyzed chat advisor conversations (cron-able - §1.21). |
 | `configbox:chatadvisor:relay` | Send vendor-stakeholder recommendations to the vendor's collection endpoint (opt-in; `--dry-run` previews the envelope; quotes are their own switch, and every attempt is logged per recommendation). |
@@ -96,8 +93,9 @@ shows it.
 | Command | Kind | Also in the back office | Also over MCP |
 |---|---|---|---|
 | `punchout:account` | management | Commerce > PunchOut and purchase orders: *New PunchOut account*, *New secret*, *Revoke* (an account of a system access: System accesses) | `cbx_create_punchout_account`, `cbx_list_punchout_accounts`, `cbx_new_punchout_secret`, `cbx_revoke_punchout_account` |
-| `token:mint` / `token:list` / `token:revoke` | management | API keys: *New* (with *Acts as a customer* and its order limit), the list, *Revoke* | `cbx_create_api_key` (never wider than the caller), `cbx_list_api_keys`, `cbx_revoke_api_key` |
-| `token:scopes` | reference | API keys: the scope grid with its presets | the tool descriptions |
+| `key:create` / `key:list` / `key:revoke` | management | Keys: *New key*, the lists, *Revoke* | `cbx_create_api_key` (never wider than the caller), `cbx_list_api_keys`, `cbx_revoke_api_key` |
+| `key:permissions` | reference | Keys: the permissions and presets of the form | the tool descriptions |
+| `key:server`, `signin:reset` | server | - (a colleague resets a sign-in under Permissions > People) | - |
 | `client:create` | management | System accesses: approve a customer's request (the client is made then), end an access. Making a client for a customer who has not asked: CLI only for now | - |
 | `licence:refresh` / `licence:status` | management | Licence and add-ons: *Check now*, the state | - |
 | `product:export` / `product:import` | management | Product Transfer (several products, check first, new or exact, new IDs) | `cbx_export_product`, `cbx_check_product_package`, `cbx_import_product_package` |
@@ -109,7 +107,9 @@ shows it.
 | `payments:poll` | job | Payments: *Check with provider*, per payment | `cbx_poll_payments` |
 | `vatids:recheck` | job | Order, quote, address, customer: *Check the VAT ID again*; the Dashboard lists what is not verified | - |
 | `tracking:send` | job | Runs with every maintenance clean-up | - |
+| `translation:run` | job | Languages: the page with the progress does the same while it is open | - |
 | `configurationlinks:prune` | job | Runs with every maintenance clean-up | - |
+| `shipments:update` | job | Runs with every maintenance clean-up | - |
 | `webhooks:deliver` | job | Webhook deliveries: *Send this delivery again*; a webhook's *Send the test event* | - |
 | `recommendations:remind` | job | - (the job's state is on the dashboard) | - |
 | `agentpay:refund` | management | - not yet: refunds of agent payments are CLI-only (open point) | - |
@@ -117,12 +117,13 @@ shows it.
 | `migrate` / `migrate:unblock` | operations | the dashboard warns of a failed update | `cbx_apply_migrations`, `cbx_unblock_migrations` |
 | `strings:purge` | operations | - | `cbx_purge_orphaned_strings` |
 | `strings:check` | operations | - | - |
+| `customization:check` | operations | - | - |
 | `agentlog:prune` / `agentlog:link` | operations | the retention is a setting; the maintenance cleanup prunes | - |
 | `uploads:sweep` | operations | - (the maintenance cleanup sweeps) | - |
 | `groups:backfill` | operations | the setup assistant lists the accounts it could not place | - |
 | `secrets:rotate`, `sysvar:*`, `engine:status` | operations | - | `cbx_set_system_var`; `cbx_describe_install` |
 | `cache:clear` | operations | - | `cbx_clear_cache` |
-| `generate-types`, `docs:reference`, `api:export`, `custom`, `run-task`, `mcp`, `sampledata:seed`, `licence:dev-install` | development | - | - |
+| `generate-types`, `docs:reference`, `platform:check`, `api:export`, `custom`, `run-task`, `mcp`, `sampledata:seed`, `licence:dev-install` | development | - | - |
 
 "Job" means a scheduled job (§1.21): its work runs by itself; the back office offers the run-now where
 staff would want it.
@@ -133,7 +134,7 @@ every command's help ends with its **exit codes** (all of them in one table: [§
 > **Settings vs system-vars.** The `config:*` commands manage **admin settings** — the same values the
 > CBX Settings screen edits (`ConfigboxModelConfig`), with the model's validation. The
 > `sysvar:*` commands manage the **low-level internal bookkeeping** store
-> (`#__configbox_system_vars`: update version, the failed-update flag, last cleanup time). Use `config:*`
+> (`#__cbx_system_vars` (old name `#__configbox_system_vars`): update version, the failed-update flag, last cleanup time). Use `config:*`
 > for configuration; reach for `sysvar:*` only for support/recovery.
 
 ### 1.1 `configbox:cache:clear`
@@ -177,7 +178,7 @@ Under the hood: `ConfigboxCacheHelper::purgeCache()` (the single, platform-abstr
 ### 1.2 `configbox:migrate`
 
 Applies every CBX update script that has not run yet — both the **core** track and the
-**customization** track — and records the installed version in `#__configbox_system_vars`. Safe to run
+**customization** track — and records the installed version in `#__cbx_system_vars`. Safe to run
 repeatedly; already-applied scripts are skipped. The output **names the scripts it applied** (not a vague
 "applied or up to date").
 
@@ -191,7 +192,7 @@ php cli/joomla.php configbox:migrate
 | `--clear-failed-flag` | Clear a stuck `failed_update_detected` flag from a prior failed run before applying updates. |
 | `-v` | On failure, additionally print the full stack trace (the failing script, exception chain and migration-log tail are printed even without it). |
 
-**Why `--status` exists:** CBX tracks its schema version in `#__configbox_system_vars`, **not** in
+**Why `--status` exists:** CBX tracks its schema version in `#__cbx_system_vars`, **not** in
 the host's extension registry — so Joomla's extension version (and Magento's `setup:db:status`) report
 "up to date" while CBX migrations are outstanding, and the only symptom is a 500 on a product page.
 `--status` makes that state visible and scriptable:
@@ -200,6 +201,12 @@ the host's extension registry — so Joomla's extension version (and Magento's `
 php cli/joomla.php configbox:migrate            # deploy step: apply
 php cli/joomla.php configbox:migrate --status   # deploy gate: fails the deploy if anything is still pending
 ```
+
+**What scripts leave to read.** A script may leave lines for the operator (`Framework\Updates\UpdateNotes`).
+They are printed as `[NOTE]` or `[WARNING]` before the last line and do not change the exit code. Today the
+table rename (`3.8.800`) uses them: the views of the store it made again with the new table names, a view the
+database refused to make again (with the statement to run by hand) and a trigger that still names a renamed
+table. `--status` keeps a `[WARNING]` for each view and trigger that still names an old table.
 
 **On failure**, the command prints the failing script's version, the exception chain (the innermost
 exception usually carries the real DB error; the outer one is often a wrapper), and the tail of
@@ -337,22 +344,20 @@ php cli/joomla.php configbox:run-task cart display --user=platform:815
 There is no separate GET-vs-POST flag: CBX reads request parameters through its `KRequest`
 abstraction, which does not distinguish the two, so any `key=value` you pass is visible to the task.
 
-> **Asset URLs under CLI.** The Joomla console has no real request host, so absolute URLs in rendered
-> output default to a placeholder (`https://joomla.invalid/set/by/console/application/...`). If a task's
-> output must contain correct URLs, pass the console's global `--live-site` option (or set a real
-> `live_site` in `configuration.php`):
+> **URLs under CLI.** The Joomla console has no request to read the site's address from. CBX takes it, in this order,
+> from `--live-site`, from `live_site` in `configuration.php`, from the environment's `HTTP_HOST`, from the
+> setting **Shop address** (`site_address`), and else uses the address the site's visitors used last (the system variable
+> `licence_site_url`) where it belongs to the domain of the website in Store information, else that website (service `Rovexo\CbxCore\Store\SiteAddress`). So the links in the mails of a
+> scheduled job are right without an option. Only on a site nobody has opened in a browser yet is it the placeholder
+> `https://joomla.invalid/...`. To print the URLs of another address:
 > ```
 > php cli/joomla.php configbox:run-task <controller> <task> --live-site=https://www.example.com
 > ```
 
-**Admin controllers work from the CLI — shell access is the credential.** Decided 2026-07-31, with
-the same reasoning the surfaces doc gives for MCP carrying no gate at all: whoever can run
-`cli/joomla.php` can already edit the database directly, so the admin gate
-(`KenedoController::isAuthorized()`) passes for CLI processes instead of asking the host for a
-logged-in admin no CLI process can have. Before this, every `admin*` controller was refused from
-`run-task` however `--user` was set — an accident of the host check, not a decision — while MCP
-wrote freely on the same trust boundary. `--user` is unrelated: it names the acting *customer*
-(whose cart, whose orders), never an admin identity.
+**Back-office tasks run with a key.** A console process has no signed-in host user, so the host's admin gate
+(`KenedoController::isAuthorized()`) lets it pass, and the permission of the task is asked of the key in `CBX_KEY`, or of the
+server key when none is given (§1.10). `--user` is unrelated: it names the acting *customer* (whose cart, whose orders), never
+an admin identity.
 
 Under the hood: `ConfigboxCliHelper::runTask()` — injects the request via `KRequest::setVar()`, sets the
 acting user via `ConfigboxUserHelper::setUserId()`, dispatches the Kenedo controller task, and captures
@@ -366,8 +371,8 @@ request, one process) but does when several tasks run in one process, as the MCP
 `runTask()` snapshots the request state and the acting user on the way in and restores them in a
 `finally` on the way out, exceptions included (`KRequest::getSnapshot()`/`restoreSnapshot()`,
 `ConfigboxUserHelper::getUserIdSnapshot()`/`restoreUserIdSnapshot()`). A task therefore sees only the
-parameters it was given and only the user it was given; before this, "omit `--user` to run as a guest"
-quietly meant "keep whichever user the previous call impersonated". The snapshot helpers are inert
+parameters it was given and only the user it was given: without `--user` it runs
+as a guest, whatever the call before it did. The snapshot helpers are inert
 unless something calls them, so nothing outside this path changes.
 
 ### 1.6 `configbox:config:*` — admin settings
@@ -393,7 +398,7 @@ php cli/joomla.php configbox:config:set payment_public_address https://pay.examp
 ```
 
 **Multi-language (translatables).** Some settings (e.g. `ai_greeting`, and `url_segment_*` on WordPress) are
-translatable — stored per language in `#__configbox_strings`. Use `-l, --language <tag>` (e.g. `en-GB`,
+translatable — stored per language in `#__cbx_strings` (old name `#__configbox_strings`). Use `-l, --language <tag>` (e.g. `en-GB`,
 `de-DE`) to read or write a specific language. `set` loads the whole record first, so writing one
 language **preserves the others** (it will not blank out the languages you did not pass). Without
 `--language`, the current language is used.
@@ -414,12 +419,12 @@ a multi-select, a sub-listing like currencies/tax classes).
 
 Under the hood: `ConfigboxCliHelper::getConfig()` / `setConfig()` / `listConfig()`. `setConfig()` loads the
 full record via `getRecord(1, $lang)`, overlays the one field, runs `prepareForStorage()` +
-`validateData()` + `store()` (the property system persists translatables to `#__configbox_strings`
+`validateData()` + `store()` (the property system persists translatables to `#__cbx_strings`
 itself), then clears the cache so reads see the change.
 
 ### 1.7 `configbox:sysvar:*` — internal bookkeeping store
 
-Low-level access to `#__configbox_system_vars`, a plain key/value string store CBX uses for
+Low-level access to `#__cbx_system_vars`, a plain key/value string store CBX uses for
 internal state (`latest_update_version`, `latest_customization_update_version`,
 `failed_update_detected`, `failed_update_script`, `failed_update_error`, `last_cleanup`, license-check
 results, ...). This is **not** for configuration — for that use `config:*`.
@@ -441,7 +446,8 @@ scriptable. Values are always strings.
 > `latest_update_version` safely (format-checked, confirmed). A raw `sysvar:set` does none of that.
 
 Under the hood: `ConfigboxCliHelper::getSystemVar()` / `setSystemVar()` / `listSystemVars()` →
-`ConfigboxSystemVars::getVar()` / `setVar()`.
+`ConfigboxSystemVars::getVar()` / `setVar()`, which forward to the service
+`Rovexo\CbxCore\Framework\Data\SystemVariables` (`get()`, `set()`).
 
 ### 1.8 `configbox:generate-types`
 
@@ -518,7 +524,7 @@ helper itself is platform-agnostic. Change a description in code, run the comman
 
 ### 1.9 `configbox:strings:purge` / `strings:check` — orphaned translation rows, shared language types
 
-Removes `#__configbox_strings` rows whose owning record no longer exists.
+Removes `#__cbx_strings` rows whose owning record no longer exists.
 
 ```bash
 # Report per string type; writes nothing
@@ -561,85 +567,92 @@ Loads every model of the component and of the customization folder and reads its
 `getProperties()`, so a store's own fields (`model_property_customization/`) are checked too. One field
 reached through two models of the same table counts once. A model that cannot be loaded is named and
 skipped. Logic and wording: `ConfigboxCliHelper::getLangTypeClashes()` / `describeLangTypeClashes()`, shared by
-the three hosts. Why it matters and the ranges taken: `property-types/translatable.md`.
+every host. Why it matters and the ranges taken: `property-types/translatable.md`.
 
-### 1.10 `configbox:token:*` — API keys (bearer tokens)
+**`configbox:customization:check`** — the customization folder still fits this version.
 
-Issues, lists and revokes the **API keys** — what the admin and the help texts call them; on the wire
-each is a bearer token — for the REST API at `/cbx-api/v1/` (see
-`com_configbox_entity_api.md`) **and for MCP over HTTP** at `/cbx-api/mcp` (see
-`com_configbox_mcp_server.md`) — one credential, one scope vocabulary, both surfaces. The **API Keys** admin screen (since 2026-08) manages the same
-rows through the same helper; these commands remain the login-free route for scripts and
-provisioning. Four commands — and the vocabulary they share is documented once, in
-`com_configbox_api_tokens_and_scopes.md`:
-
-```
-php cli/joomla.php configbox:token:scopes                    # the areas, the scopes, the presets, the rules
-php cli/joomla.php configbox:token:mint "catalog assistant" --preset=author
-php cli/joomla.php configbox:token:mint "fulfilment bot" --scope=orders:write --scope=customers:read
-php cli/joomla.php configbox:token:mint "reporting" -s catalog:read --expires="+90 days"
-php cli/joomla.php configbox:token:mint "pricing dev" --preset=author --scope=code:write
-php cli/joomla.php configbox:token:list
-php cli/joomla.php configbox:token:revoke 7
+```bash
+php cli/joomla.php configbox:customization:check                  # exit 1 when something stopped working
+php cli/joomla.php configbox:customization:check --notes          # and what still works under an old name
+php cli/joomla.php configbox:customization:check --dir=/a/folder  # another folder, against this site's component
+php cli/joomla.php configbox:customization:check --json           # the findings as JSON
 ```
 
-**Minting is a CLI command and not an admin screen, deliberately.** Running it already requires shell
-access to the site, which is a strictly higher bar than a backend login, and it keeps the secret out
-of a browser's history and out of any proxy or access log that records URLs.
+Reads the folder and the component as source; nothing of the folder is loaded or run, so a folder that
+would stop the site can be checked before it goes live. Errors: a class or method that is gone, a
+method that no longer fits the one it overrides. Warnings: a copy that hides something new of the
+component. Notes: an old name that has a new one. Logic: `Rovexo\CbxCore\Customization\Check\CheckReport`
+through `ConfigboxCliHelper::checkCustomization()` / `describeCustomizationCheck()`, shared by every
+host. What the findings mean and how to solve them:
+[service classes](../customization/com_configbox_service_classes.md#5-check-your-customization-against-a-cbx-version).
 
-**The token is printed once and cannot be retrieved afterwards.** Only its SHA-256 is stored, so there
-is no command, screen or query that can show it again — which is exactly the property that makes a
-leaked database useless. Lost one? Revoke it and mint another; it costs one command.
+### 1.10 `cbx:key:*` — keys, and the key every command runs with
 
-`mint` writes the token to stdout on its own final line, unstyled, so `… | tail -1` captures exactly
-the token and nothing else.
+**Every command runs with a key.** It is the one in the environment variable `CBX_KEY`, or, where that is not
+set, the **server key** of this installation: a file in CBX's private data folder, made at installation, with every
+permission. So a command at the console or in cron works without anything to set up, and a job that should do less gets a
+key of its own:
 
-**A scope is `<area>:<level>`.** Twelve areas — `catalog`, `store`, `customers`, `orders`, `conversations`, `code`, `system`, `access` and `materials` for the back office, `storefront`, `account` and `partner` for a customer's own agent (`configbox:token:scopes` prints them) — each `read` or `write` (`storefront` also `order`). Within an area `write` implies `read`;
-across areas nothing implies anything; every token reads `store` (minus its secret fields) whether or
-not it is granted, because that is the vocabulary every other area is expressed in. `code:write` is
-permission to run PHP on the server and is never bundled by a preset — spell it out explicitly, on top
-of `catalog:write`, when a token genuinely needs to author code calculations. An unknown scope is
-refused rather than dropped — silently dropping it would mint a token that looks like it grants
-something and does not, and the mistake would surface later as a confusing `403` far from the typo
-that caused it.
+```
+CBX_KEY=cbx_12_xxx php cli/joomla.php configbox:payments:poll
+```
 
-**`--preset` expands a named bundle at mint time and is then forgotten** — the token row stores only
-the resulting scopes, so renaming or retiring a preset later never touches an already-minted token.
-Five exist: `author` (`catalog:write`), `fulfilment` (`orders:write` + `customers:read`), `insights`
-(`catalog:read` + `conversations:read`), `operator` (`store:write` + `system:write`), `everything`
-(every area but `code`, at write). `--preset` combines with `--scope` — the last example above adds
-`code:write` on top of `author`. No preset includes `code:write`.
+A command whose permission the key does not hold prints which one is missing and exits **3**, as it does for a
+key that has ended or cannot be read. The API and MCP never accept the server key.
 
-**The old `read` / `write` / `admin` names still work, for one release.** `mint` expands them and
-prints a deprecation notice naming what each became: `read` → every read scope, `write` →
-`catalog:write` **and** `code:write` (the old `write` could already author code calculations, so
-narrowing it is left to the admin, not folded silently into the migration), `admin` → the four
-store-running writes (`store`, `customers`, `orders`, `system`, all `:write`). Migration **3.8.17**
-rewrote every already-stored token's scopes through the same expansion (and widened the `scopes`
-column to `VARCHAR(512)` — a token holding all twelve scopes is longer than the old vocabulary ever
-produced) — nothing narrowed automatically, so an existing token kept everything it had. Use the new
-names directly; the old ones stop working in a later release.
+```
+php cli/joomla.php cbx:key:permissions                                        # what a key can hold, and the presets
+php cli/joomla.php cbx:key:create "ERP" --preset=erp --contact=anna            # for the store
+php cli/joomla.php cbx:key:create "My scripts" --owner=anna --everything       # personal: never more than anna may do
+php cli/joomla.php cbx:key:create "Payments job" --server -p payments:manage   # for a command on this server
+php cli/joomla.php cbx:key:create "Buyer" --for-customer=42 -p shop:manage     # for a customer
+php cli/joomla.php cbx:key:list --all
+php cli/joomla.php cbx:key:revoke 7
+php cli/joomla.php cbx:key:server --reset
+```
 
-**`--for-customer` and `--order-limit` are for storefront tokens.** `--for-customer=<id>` binds the
-token to a ConfigBox customer, so it shops as them. `--order-limit=<amount>` (only meaningful with
-`storefront:order`) is what the token may order by itself, net per order, in the base currency: a
-larger order is not refused but parked as a quote awaiting the customer's approval. Left out, the
-token has no ceiling of its own (the customer's company limits still apply). See
-`com_configbox_storefront_mcp.md` §9a.
+**The key is shown once, on the last line of the output**, unstyled, so `… | tail -1` takes exactly the key. CBX keeps
+only a fingerprint of it. Lost one? Revoke it and make another.
 
-`--expires` accepts anything `strtotime()` reads, including relative forms (`"+90 days"`). Stored and
-compared in **UTC**. Prefer setting one: a token with no expiry is one still being trusted in three
-years, long after everyone has forgotten which machine holds it.
+**A permission is `<area>:<level>`**, the same words as the roles of the staff: `catalog`, `materials`, `quotes`, `orders`,
+`payments`, `customers`, `conversations`, `settings`, `connections` and `system`, each `view` or `manage`, and
+`code:manage`. Manage includes view; no area includes another. A key of a customer holds permissions of `shop`,
+`account`, `company` and `partner`. An unknown permission is refused, not dropped. The rights to decide
+(`customers:approve`, `orders:approve`), to price quotes (`quotes:price`), to export and erase personal data
+(`customers:privacy`) and `code:manage` are in no preset: name them one by one. A permission for a store's own area:
+`../customization/com_configbox_permissions.md`.
 
-`list` shows no secret and no hash, so its output is safe to paste into a ticket. Its `State` column
-is the **effective** verdict rather than the stored flag — a token past its expiry reads `expired`
-even though nothing in the database changed, because that is what the API will do with it.
+**A key never does more than the key its command runs with.** `--preset` is expanded when the key is made: a preset
+that changes later does not change the key.
 
-`revoke` flags the row rather than deleting it, so "which token was that, and when did we turn it
-off" survives — the question asked after an incident. There is no un-revoke.
+**A personal key** (`--owner`) follows its owner: what a role loses, the key loses at once. With `--everything` it may do
+all its owner may, now and later, except PHP code. It ends after a year at the latest.
 
-Exit codes: `0` on success; non-zero for an unknown scope, an unknown `--preset`, an unreadable
-`--expires`, or a `revoke` of an id that does not exist.
+`--order-limit=<amount>` goes with `shop:order`: what the key may order by itself, net per order, in the base currency.
+A larger order waits for the customer. Without it only the limits of the customer's company apply. See
+`com_configbox_storefront_mcp.md`.
+
+`--expires` takes a date or `"+90 days"`, read and compared in UTC.
+
+`key:list` shows no key and no fingerprint. A personal key "without rights" does nothing at the moment, because its owner
+may not open CBX any more. `key:revoke` cannot be taken back. The server key is not revoked but replaced:
+`key:server --reset`, for a lost file, a database copied from another site, or a key somebody saw. It works
+without a key, and every reset is logged.
+
+Which permission each command needs is in `CommandPermissions`; a store adds its own commands with the event
+`onCbxCommandPermissions`. The presets and the screens: `com_configbox_api_tokens_and_scopes.md`.
+
+### 1.10a `cbx:signin:reset` — the only administrator lost their passkey or app
+
+```
+php cli/joomla.php cbx:signin:reset ada --reason="New phone" --live-site=https://www.example.com
+```
+
+The old passkeys, the app and the backup codes stop working. The command prints a link to set up the sign-in again: it
+works once, for 24 hours, and only with the password. `--stolen` also signs the account out everywhere and
+pauses its keys. It runs with the server key only, refuses where a colleague can reset the account under
+Permissions > People, and refuses without the address of the website, before anything is reset. Every reset is kept with its
+reason. See `com_configbox_account_security.md`.
 
 ### 1.11 `configbox:api:export` — the API description, as files
 
@@ -672,21 +685,13 @@ Those URLs need a bearer token, and no importer sends one while dereferencing �
 adds), its active languages, its base URL. On Joomla the base URL comes from `--live-site` (or `live_site`);
 any address works there, also one other than the licensed one - exporting the live store's URLs on staging
 runs with staging's own licence (the CLI identifies the installation by its recorded address, see 1.19g).
-It carries no data, only shapes. Mint a token for whoever
-receives it with `configbox:token:mint`, and give them the narrowest scope that works.
-
-**A scope is `<area>:<level>`, and areas are independent** — `catalog:write` neither implies nor is
-implied by `store:write`, `orders:write` or any other area (write does imply read *within* an area).
-`catalog` is authoring the catalog; `store`, `customers`, `orders` and `system` are running the store
-(shipping and tax, customer and order records, migrations). A catalog importer wants `catalog:write`
-and must not be given `store:write`; an operations assistant wants `store:write` + `system:write` and
-must not be given `catalog:write`. §1.10 above has the full vocabulary, and `--preset` (e.g.
-`--preset=author`, `--preset=operator`) covers both of these directly.
+It carries no data, only shapes. Make a key for whoever receives it (`cbx:key:create`, §1.10) with the fewest permissions
+that work: a catalogue importer gets `catalog:manage` and nothing else.
 
 **The base URL comes from `--live-site`** (or a real `live_site` in `configuration.php`) — under CLI
-there is no request to read it from. Without either, every URL in the export carries Joomla's
-`joomla.invalid` placeholder host; the command warns and still writes the files, since the fix is a
-re-run away and the rest of the export is unaffected.
+there is no request to read it from. Without either, it is the setting **Shop address**, else what CBX works out from the website in Store information and the visits. On a site nobody has
+opened yet every URL carries Joomla's `joomla.invalid` placeholder host; the command warns and still writes the files,
+since the fix is a re-run away and the rest of the export is unaffected.
 
 Exit codes: `0` on success; non-zero for an unknown `--format`, an unwritable directory, or a failure
 building the document. The `joomla.invalid` warning does not change the exit code.
@@ -718,7 +723,7 @@ least one analysis failed; `2` = `--source` is none of the three values (nothing
 **One run at a time, and a record of each.** `analyzeIdleConversations()` takes a MySQL named
 lock (`cbx_chat_analysis_<md5 of database + table prefix>`) before anything else; a second run
 that finds it taken returns `skipped => 'running'` and does nothing. Every run that gets the lock
-writes its start and its outcome to `#__configbox_system_vars`, as JSON
+writes its start and its outcome to `#__cbx_system_vars`, as JSON
 `{"started_at", "finished_at", "status": "running|done|off", "analyzed", "failed", "pruned"}`:
 `chat_analysis_last_run_schedule` for a run from the command line, `chat_analysis_last_run_manual`
 for one started with the journal's **Run the analysis now** button
@@ -732,7 +737,7 @@ and the vendor relay included.
 Under the hood: `ConfigboxChatAdvisorHelper::analyzeIdleConversations()` (shared core; the wrapper
 only parses options and prints the analyzed/failed lists).
 
-The same sweep over MCP is `cbx_analyze_conversations` (`conversations:write`, with the same `source`
+The same sweep over MCP is `cbx_analyze_conversations` (`conversations:manage`, with the same `source`
 argument), which reports
 `configured` and `autoAnalyze` alongside the lists so an empty result cannot be mistaken for a
 disabled feature.
@@ -764,7 +769,7 @@ With it off every evidence `quote` and the `customerQuestion` go out `null` and 
 recommendation is unchanged; flipping it resends what was delivered under the other setting. Both the real run and `--dry-run` say which way it is set, because a nulled quote and
 an evidence entry that never carried one are indistinguishable in the JSON.
 
-Every attempt is recorded per recommendation in `#__configbox_chat_recommendation_relays`
+Every attempt is recorded per recommendation in `#__cbx_chat_recommendation_relays` (old name `#__configbox_chat_recommendation_relays`)
 (status `sent`/`rejected`/`failed`, accumulating attempt count, last error, the hub's id,
 `sent_at`, and whether the quotes went). The hub answers per item: stored rows are stamped,
 rejected ones are stamped and logged with the hub's reason (not resent until they change), and a
@@ -795,7 +800,7 @@ other settlement channel — amount-verified, timeline-recorded, order side-effe
 without polling support are skipped; their webhook or the admin ledger remains the path. See
 `docs/technical/com_configbox_payments.md` §6 (channels) and invariant 9.
 
-The same sweep over MCP is `cbx_poll_payments` (`orders:write`) — the same function, so an assistant
+The same sweep over MCP is `cbx_poll_payments` (`payments:manage`) — the same function, so an assistant
 holding the orders scope can run the recovery without a shell.
 
 **`configbox:agentpay:refund <payment_id> [--cancel]`** refunds, in full, a payment an AI agent made
@@ -1033,6 +1038,9 @@ php cli/joomla.php configbox:webhooks:deliver --test=3
 minute makes queued webhooks near-immediate and retries prompt. Immediate webhooks never need
 it - they are sent while the event happens. See `com_configbox_webhooks.md`.
 
+**One pass at a time** (`Store\ScheduledJobs\JobLock`, a lock of the database): a pass that finds another one at work does
+nothing, records no run, and reports `isBusy`. A person's click and `--now` wait up to ten seconds for it first.
+
 ### 1.19a `configbox:client:create` — machine clients
 
 A customer's own assistant registers itself and is approved by the customer on the OAuth consent
@@ -1041,7 +1049,7 @@ up here, bound to the customer it buys for; the machine then fetches one-hour ac
 with its id and secret (OAuth `client_credentials`, no refresh token - it simply asks again).
 
 ```
-php cli/joomla.php configbox:client:create "ACME purchasing" --for-customer=42 --scope=storefront:order --order-limit=5000
+php cli/joomla.php configbox:client:create "ACME purchasing" --for-customer=42 --scope=shop:order --order-limit=5000
 php cli/joomla.php configbox:client:create --revoke=cbxm_…
 ```
 
@@ -1049,12 +1057,12 @@ php cli/joomla.php configbox:client:create --revoke=cbxm_…
 |---|---|
 | `name` | What the client is. Shown to the customer on their account page. |
 | `--for-customer=<id>` | The ConfigBox customer it buys for. Required. |
-| `-s`, `--scope` | A storefront scope, repeatable. Default `storefront:write` (carts and quotes); `storefront:order` allows binding purchases. Back-office scopes are refused. |
+| `-s`, `--scope` | A permission of `shop`, repeatable. Default `shop:manage` (carts and quotes); `shop:order` allows binding purchases. Permissions of the staff areas are refused. |
 | `--order-limit=<amount>` | What it may order alone, net per order. Above it the order is parked for a person. Default: no limit of its own. |
 | `--revoke=<client id>` | Turn a client off instead of creating one; its access tokens stop working too. |
 
 The **secret is printed once**, on the last line (the client id is the line before it), and only its
-hash is stored. Exit codes: `0` on success; non-zero for an unknown customer, a non-storefront scope,
+hash is stored. Exit codes: `0` on success; non-zero for an unknown customer, a permission of the staff areas,
 an unreadable limit, or a `--revoke` of an id that does not exist.
 
 ### 1.19b `configbox:punchout:account` — PunchOut accounts
@@ -1097,7 +1105,7 @@ PunchOut account*, *New secret*, *Revoke*) and the MCP tools `cbx_create_punchou
 
 ### 1.19c `configbox:agentlog:prune` — the agent activity log's retention
 
-Removes the entries of the agent activity log (`#__configbox_agent_log`) that are older than the
+Removes the entries of the agent activity log (`#__cbx_agent_log` (old name `#__configbox_agent_log`)) that are older than the
 store keeps them: everything past "Keep agent activity for this many days" (default 90), and the
 finest entries - single selections, previews, reads - past their own, shorter figure (default 14).
 `0` means "keep": for the first figure for good, for the second as long as the rest.
@@ -1128,7 +1136,7 @@ php cli/joomla.php configbox:agentlog:link
 ```
 
 Links each entry of the agent activity log to the quote or order it led to
-(`#__configbox_agent_log_link`): the start of the configurations that ended up in the quoted or
+(`#__cbx_agent_log_link` (old name `#__configbox_agent_log_link`)): the start of the configurations that ended up in the quoted or
 ordered cart, each selection, preview and explanation on them, the cart changes, and the same agent's
 product look-ups of those products shortly before. The back office's quote and order screens and the
 customer's quote and order pages open the list with `ledto=quote:<id>` / `ledto=order:<id>`.
@@ -1251,12 +1259,11 @@ which is why it is the one command above that takes one. Only on a site no web r
 the console fall back to what it is told. See `com_configbox_licensing.md`.
 
 **Add-on commands.** The CLI is base, but a command that only makes sense with an add-on follows it
-(`ConfigboxCliHelper::COMMAND_ADDONS`): `materials:sync`, `materials:verify` need `bom`; `mcp`,
-`token:mint`, `api:export`, `generate-types`, `agentlog:link`, `chatadvisor:relay`,
+(`withAddon()` in the command's description): `materials:sync`, `materials:verify` need `bom`; `mcp`,
+`key:create`, `api:export`, `generate-types`, `agentlog:link`, `chatadvisor:relay`,
 `punchout:account`, `client:create`, `recommendations:remind` need `ai`. Without it they print one line on stderr,
-`addon_required: <id> — <name> is not part of this CBX licence. …`, and exit **2**. Joomla checks this
-in `AbstractConfigboxCommand::bootKenedo()`; a host's wrapper asks
-`ConfigboxCliHelper::getAddonRefusal($command)`.
+`addon_required: <id> — <name> is not part of this CBX licence. …`, and exit **2**. The runner checks this for every
+command, on every host (§2).
 
 ### 1.21 The scheduled jobs — which commands belong in cron, and how the back office knows
 
@@ -1271,14 +1278,17 @@ declared in ONE place, `ConfigboxScheduledJobsHelper::getJobs()` (`helpers/sched
 | `webhooks_deliver` | `configbox:webhooks:deliver` | every minute | 3 h | an active webhook | the maintenance cleanup runs the same pass on its interval |
 | `payments_poll` | `configbox:payments:poll` | every 15 min | 6 h | a published payment method whose provider `supportsPolling()` | nothing else polls |
 | `tracking_send` | `configbox:tracking:send` | every 5 min | see `getJobs()` | the store's server reports to Google Analytics (`tracking_ga4_sender` = `server`) | the maintenance clean-up sends on its interval; Google takes events up to 72 hours old |
+| `translation` | `configbox:translation:run` | every 5 min | 6 h | a language CBX translates that is running | the page with the progress, while it is open |
 | `configuration_links_prune` | `configbox:configurationlinks:prune` | hourly | 24 h | the table of short links holds a row (a working link, or an expired one kept for a year) | the maintenance clean-up does the same on its interval; until then an expired link keeps its selections and files |
+| `shipments_update` | `configbox:shipments:update` | hourly | see `getJobs()` | an active account with a carrier | the maintenance clean-up does the same on its interval; a parcel is asked about every two hours at most, for 60 days |
 | `recommendation_reminders` | `configbox:recommendations:remind` | hourly (sends once a day) | 48 h | an active recommendation (open, in progress, in review) - with or without the AI assistant | only the end of a `chat_analysis` run sends them, so a store without the assistant sends none |
 
 **`configbox:recommendations:remind`** (no options; exit 0 also when nothing was due, 1 when the run
 failed) calls `ConfigboxScheduledJobsHelper::runRecommendationReminders()`:
 `ConfigboxRecommendationWorkflow::markVendorReviewDue()` and `sendReminders()`, recorded as the job's
 run with the counts `assignees`, `supervisor`, `digest`. Idempotent per day: `last_reminded_at` per
-item, the sysvar `recommendation_digest_last` for the list. `analyzeIdleConversations()` still calls
+item (stamped only once a mail about it went out - what nobody could be told is tried again by the next
+run), the sysvar `recommendation_digest_last` for the list. `analyzeIdleConversations()` still calls
 the same two at its end, which sends nothing twice for the same reason. WordPress and Magento run it
 through `runDue()`; their own CLI wrappers for it are still to come.
 
@@ -1309,6 +1319,7 @@ every platform's wrapper already calls, so no wrapper has to do anything:
 | `webhooks_deliver` | `ConfigboxWebhookHelper::deliverDue($limit, $force, $trigger)` — not `--test` |
 | `payments_poll` | `ConfigboxPaymentService::pollPending($minutes, $limit, $trigger)` |
 | `configuration_links_prune` | `ConfigboxConfigurationLinks::prune($trigger)` — counts `expired`, `removed` |
+| `shipments_update` | `Rovexo\CbxCore\Sales\Shipping\Shipments\ShipmentUpdates::run($trigger)` - counts `asked`, `changed` |
 | `vendor_relay` | `ConfigboxScheduledJobsHelper::runVendorRelay($trigger)` — the relay helper keeps no record itself, so a wrapper that wants the relay's own runs recorded calls this instead of `relayPending()` (the Joomla command does) |
 
 `$trigger` says who started the run. Left out, it is `console` on the command line and `manual`
@@ -1454,99 +1465,98 @@ install; `2` done, but something was skipped (the lines say what).
 
 ## 2. Architecture — where the code lives
 
-The suite is deliberately split into a **reusable core** and **thin per-platform wrappers**:
+Every command exists **once**, as a class of the component. A console of a host is reached through an adapter:
 
 ```
-docroot/components/com_configbox/helpers/cli.php   (shared submodule → same file on every platform)
-    ConfigboxCliHelper                     ← REUSABLE CORE (pure Kenedo, no Joomla/WP/Magento)
-        ::clearCache()
-        ::applyMigrations($clearFailedFlag)          ← reports WHICH scripts it applied (before/after diff)
-        ::getMigrationStatus()                       ← read-only pending/frozen/lock report (--status)
-        ::unblockMigrations($clear, $setVersion, $track)
-        ::getMigrationFailureDiagnostics($e)         ← exception chain + failed script + log tail
-        ::getUpgradeLogTail($maxLines) / getUpgradeLogPath()
-        ::runTask($controller, $task, $params, $cbUserId, $outputMode)
-        ::resolveUserId($selector)
-        ::getSystemVar() / setSystemVar() / listSystemVars()
-        ::generateTypes($mode) / checkTypes($mode)   ← delegate to ConfigboxTypeGenerator
-        ::reportTypeSchemaDrift()                    ← definitions vs. live columns (diagnostic)
-        ::getConfig() / setConfig() / listConfig()   (validation via ConfigboxModelConfig)
-        ::seedSampleData($options) / sampleDataExitCode($report)   ← delegate to ConfigboxSampleDataHelper::seed()
-        ::describeSampleDataResult($report) / describeSampleDataInventory($inventory)   ← console-agnostic message glue
-        ::parseKeyValueParams($pairs)                            ← console-agnostic input glue
-        ::describeCacheResult($r) / describeMigrationResult($r)  ← console-agnostic message glue
-        ::describeMigrationStatus($s)                            ← ditto, for --status output
-        ::getCustomCliCommandsPath()                             ← custom commands (§6): the one contract file
-        ::loadCustomCliCommands()                                ← load + validate the definitions (lazy!)
-        ::executeCustomCliCommand($def, $args, $options)         ← run one, normalize the exit code
-
-docroot/components/com_configbox/helpers/update.php   (shared submodule)
-    ConfigboxUpdateHelper                  ← the migration engine the migrate commands drive
-        ::getPendingUpdates()              ← read-only; also reports failed_update_script/_error + lock
-        ::unblockUpdates()                 ← clear freeze / move version pointer (audited to the log)
-        ::isUpdateLockHeld()               ← IS_USED_LOCK probe
-        ::getScriptInProgress()            ← version of the script in flight (set before each run)
-
-docroot/administrator/components/com_configbox/src/Console/   ← Joomla wrappers (thin)
-    AbstractConfigboxCommand.php           ← bootKenedo($applyUpdates = true) shared bootstrap + renderLines()
-    ClearCacheCommand.php                  → configbox:cache:clear
-    MigrateCommand.php                     → configbox:migrate
-    MigrateUnblockCommand.php              → configbox:migrate:unblock
-    RunTaskCommand.php                     → configbox:run-task
-    ConfigGetCommand / ConfigSetCommand / ConfigListCommand    → configbox:config:*
-    SysvarGetCommand / SysvarSetCommand / SysvarListCommand    → configbox:sysvar:*
-    SampleDataSeedCommand.php              → configbox:sampledata:seed
-
-docroot/plugins/console/configbox/         ← the registration mechanism (a console-group plugin)
-    configbox.xml
-    services/provider.php
-    src/Extension/Configbox.php            ← subscribes to ApplicationEvents::BEFORE_EXECUTE, addCommand()
+src/Framework/Console/            the contract, without a class of any host's console
+    Command                       describe() and run(Input, Output): what a command is
+    Description                   name, summary, arguments, options, help, permission, add-on, updates
+    Input, Output                 what was typed, and what can be written; the same for all consoles
+    CommandList                   the component's commands, the retired names, a store's command classes
+    CustomCommands                the store's cli/commands.php (§6)
+    Runner                        starts CBX, checks the add-on and the key, runs, turns a failure into exit 1
+    CommandLine                   how this console is called: `php cli/joomla.php`, `php bin/magento`, `wp`
+src/Framework/Console/Symfony/    adapter for Joomla's console, bin/magento and other Symfony consoles
+src/Framework/Console/WpCli/      adapter for WP-CLI
+src/<Area>/Commands/<Name>Command.php    the commands: Catalog, Sales, Store, Api, Assistant, Framework …
+helpers/cli.php                   ConfigboxCliHelper: the work behind the older commands, also used by the
+                                  back office and by MCP tools
 ```
 
-> The `parseKeyValueParams` / `describe*Result` helpers are **console-framework-agnostic** glue (pure
-> PHP, no Symfony/WP-CLI references) added so the WordPress and Magento wrappers don't re-implement the
-> run-task param parsing and the cache/migrate result formatting the Joomla wrapper open-codes. They live
-> in the shared core alongside the real work; the Joomla commands still open-code their equivalents but
-> can adopt these too.
+**Two moments.** `describe()` is asked on every call of the console, to list the commands and to show help. CBX has
+not started then: `src/autoload.php` is all there is, no database, no settings, no host. The object is made when the
+command runs, after the start; its constructor is filled in by the container.
 
-`ConfigboxCliHelper` contains **only Kenedo/CBX calls** that behave identically on every platform
-CBX targets. Each host platform ships a thin CLI wrapper that (1) bootstraps its host far enough for
-Kenedo to initialise, then (2) calls one `ConfigboxCliHelper` method. All the real work lives in the core.
+```php
+class ImportStockCommand extends Command
+{
+    public static function describe(): Description
+    {
+        return Description::of('cbx:stock:import', 'Import the stock of a file')
+            ->argument('file', 'The CSV file.')
+            ->flag('dry-run', 'Report, write nothing.')
+            ->needs('materials:manage')
+            ->withoutUpdates()
+            ->help("...\n\nExit codes:\n  0  ...\n  1  ...");
+    }
 
-The Joomla command classes are thin: they parse Symfony console input, call `bootKenedo()` (which sets a
-`SiteApplication` as the current app and runs `initKenedo('com_configbox')`), call one core method, and
-print the result with `SymfonyStyle`.
+    public function __construct(protected StockRecords $stock) {}
 
-> **`bootKenedo(false)` — the migration commands' special boot.** CBX normally applies outstanding
-> migrations as a side effect of booting (`observers/System.php`). The two `migrate*` commands pass
-> `false`, which defines `CB_SUPPRESS_AUTO_UPDATES` before boot so the observer skips that — they drive
-> `applyUpdates()` explicitly instead. Without this, `--status` would apply the migrations it was asked
-> to report on, and a failing script would surface as a raw bootstrap stack trace instead of the
-> command's diagnostics. It is a constant (not a helper flag) because `ConfigboxUpdateHelper` does not
-> exist until the boot registers its autoload entry. Every other command keeps the default (`true`).
+    public function run(Input $input, Output $output): int { ...; return self::DONE; }
+}
+```
+
+**A new command** is such a class plus its line in `CommandList::COMMANDS`. Every host has it with that; nothing is
+written per host. It then needs a row in §1, §4 and §4.1, a run of `configbox:docs:reference`, and a test.
+
+**Updates of the database.** CBX applies the updates that wait when it starts. `withoutUpdates()` keeps a command from
+that: the `migrate` commands, which have to report on them, the ones that only look, and the scheduled ones.
+`withoutUpdates($when)` does so only for calls `$when` says yes to (`fn (Input $input) => $input->isOn('status')`).
+The other commands apply them, on every host.
+
+**What the runner does for every command**, so that no command has to: refuse without the add-on
+(`withAddon('ai')`, exit 2) or with a key that does not hold the permission (`needs()`, exit 3), each with one line on
+standard error and nothing else; check that numbers are numbers; write one line for a failure nothing caught, log it,
+and exit 1. The place in the code is written with `-v` (`--debug` on WordPress).
+
+**Lists** (`config:list`, `sysvar:list`, `key:list`, `strings:purge --status`, `product:export --list`) take
+`--format=table|csv|json|yaml|count`. Only the table cuts long values. A script reads `--format=json`: the names of the
+fields stay, and a value that is not there is `""`.
+
+**Help** is one line per paragraph in the code; the console breaks it. It names no path and no call of one host: the
+marks `%command.full_name%`, `%call …%`, `%custom …%` and `%customization%` stand for them (`Description::help()`).
 
 ---
 
-## 3. How the commands are registered (Joomla 5)
+## 3. How the commands get into Joomla's console
 
-Joomla 5 has **no** container tag or MVCFactory auto-discovery for component console commands. The
-supported way for an extension to add commands is a plugin in the **`console`** group that subscribes to
-the console application's `ApplicationEvents::BEFORE_EXECUTE` event and calls `$application->addCommand()`.
+An extension adds commands to Joomla's console with a plugin of the group **`console`** that listens to
+`ApplicationEvents::BEFORE_EXECUTE`. `plugins/console/configbox` is that plugin, and it holds nothing but that: it
+hands the entries of `SymfonyCommands` to Joomla's console, each in one small class (`CbxCommand`) because Joomla's
+console has a command class of its own. It says how CBX is started there: with a `SiteApplication` as Joomla's current
+application, because CBX works with the website's session, router and customers.
 
-That is exactly what `plugins/console/configbox` does. The command classes themselves live with the
-component (namespace `Joomla\Component\Configbox\Administrator\Console\*`, autoloaded via Joomla's generated
-`administrator/cache/autoload_psr4.php`); the plugin just wires them into the console app at run time.
+Offering the commands starts nothing of CBX. `php cli/joomla.php cache:clean` or `extension:install` therefore runs
+as if CBX were not there, also while its database is broken.
 
-**The plugin must be installed and enabled** for the commands to appear:
+**The plugin must be installed and enabled** for the commands to appear. The package does both. In a checkout:
 
 ```bash
-# Discover + install the plugin (it ships inside the CBX package)
 php cli/joomla.php extension:discover
 php cli/joomla.php extension:discover:install --eid=<discovered id>
 # then enable "CBX - Console commands" (group: console) in Extensions → Plugins
 ```
 
-Once enabled, `php cli/joomla.php list` shows the `configbox` command namespace.
+### 3.1 The website's address on Joomla's console
+
+A console has no address of its own. Joomla takes it from `--live-site=<url>`, else from `$live_site` in
+`configuration.php`. CBX then uses the environment variable `HTTP_HOST`, the setting "Shop address" and the address
+the website's own requests recorded, in this order.
+
+**A slash at the end of `--live-site` makes no difference; a port is kept as it is typed, also the usual one.**
+`https://shop.example.com` and `https://shop.example.com/` give the same links, `https://shop.example.com:8443/` gives
+`https://shop.example.com:8443/…`, and `https://shop.example.com:443` gives links with `:443` in them: leave the usual
+port out. A folder counts (`https://example.com/store/` gives `https://example.com/store/…`), and so does the scheme.
 
 ---
 
@@ -1559,16 +1569,16 @@ Once enabled, `php cli/joomla.php list` shows the `configbox` command namespace.
 | `configbox:migrate:unblock` | — | `--dry-run`, `--skip-version=<v>`, `--track=<core\|customization>` | `ConfigboxCliHelper::unblockMigrations()` |
 | `configbox:charset` | — | `--status` | `ConfigboxCliHelper::convertCharset()` / `getCharsetStatus()` |
 | `configbox:run-task` | `controller`, `[task=display]`, `[param...]` | `-u\|--user`, `--output-mode` | `ConfigboxCliHelper::runTask()` |
-| `configbox:mcp` | — | `-s\|--scope` (repeatable, `<area>:<level>`), `-p\|--preset`, `--read-only` (= every read scope), `--in-process`, `--call` (internal) | `ConfigboxMcpHelper::runStdioLoop()` / `executeTool()` / `setGrantedScopes()` |
+| `configbox:mcp` | — | `-s\|--scope` (repeatable, `<area>:<level>`), `-p\|--preset`, `--read-only`, `--in-process`, `--call` (internal) | `ConfigboxMcpHelper::runStdioLoop()` / `executeTool()` / `setGrantedScopes()` |
 | `configbox:config:get` | `key` | `-l\|--language` | `ConfigboxCliHelper::getConfig()` |
 | `configbox:config:set` | `key`, `value` | `-l\|--language` | `ConfigboxCliHelper::setConfig()` |
-| `configbox:config:list` | — | `-l\|--language`, `--editable-only` | `ConfigboxCliHelper::listConfig()` |
+| `configbox:config:list` | — | `-l\|--language`, `--editable-only`, `--format` | `ConfigboxCliHelper::listConfig()` |
 | `configbox:sysvar:get` | `key` | — | `ConfigboxCliHelper::getSystemVar()` |
 | `configbox:sysvar:set` | `key`, `value` | — | `ConfigboxCliHelper::setSystemVar()` |
-| `configbox:sysvar:list` | — | — | `ConfigboxCliHelper::listSystemVars()` |
+| `configbox:sysvar:list` | — | `--format` | `ConfigboxCliHelper::listSystemVars()` |
 | `configbox:generate-types` | — | `--check`, `--schema-drift`, `--ignore-customization`, `--output-dir=<dir>` | `ConfigboxCliHelper::generateTypes()` / `checkTypes()` / `reportTypeSchemaDrift()` |
 | `configbox:docs:reference` | — | `--check`, `--lint` | `ConfigboxDocsReferenceHelper::write()` / `check()` / `getLint()` |
-| `configbox:strings:purge` | — | `--status` | `ConfigboxCliHelper::getOrphanedStringStatus()` / `purgeOrphanedStrings()` |
+| `configbox:strings:purge` | — | `--status` (with `--format`) | `ConfigboxCliHelper::getOrphanedStringStatus()` / `purgeOrphanedStrings()` |
 | `configbox:uploads:sweep` | — | `--dry-run`, `--min-age=<hours>` | `ConfigboxCliHelper::sweepOrphanedUploads()` → `ConfigboxQuestionUpload::sweepOrphanedFiles()` |
 | `configbox:materials:verify` | — | `--product=<id>`, `--stale-fails` | `ConfigboxCliHelper::verifyMaterials()` → `ConfigboxBomHelper::runReferencesOfProduct()` |
 | `configbox:materials:sync` | — | `--source=<id>`, `--mode=full\|incremental` | `ConfigboxCliHelper::syncPartSources()` → `ConfigboxPartSyncHelper::run()` / `runScheduled()` |
@@ -1578,34 +1588,38 @@ Once enabled, `php cli/joomla.php list` shows the `configbox` command namespace.
 | `configbox:groups:backfill` | — | `--dry-run` | `ConfigboxGroupBackfill::run()` |
 | `configbox:locator:geocode` | — | `--force` | `ConfigboxPartnerLocator::refreshAllCoordinates()` |
 | `configbox:sampledata:seed` | — | `--layer=<demo\|suite\|all>`, `--section=<a,b>`, `--dry-run`, `--reset`, `--report`, `--force` | `ConfigboxCliHelper::seedSampleData()` → `ConfigboxSampleDataHelper::seed()` |
-| `configbox:token:mint` | `name` | `-s\|--scope` (repeatable, `<area>:<level>`), `-p\|--preset`, `--expires`, `--for-customer=<id>`, `--order-limit=<amount>` | `ConfigboxApiTokenHelper::mint()` |
+| `cbx:key:create` | `name` | `-p\|--permission` (repeatable), `--preset`, `--owner`, `--everything`, `--server`, `--for-customer=<id>`, `--contact`, `--expires`, `--order-limit=<amount>` | `ConfigboxCliHelper` → `Api\Keys` |
 | `configbox:client:create` | `name` | `--for-customer=<id>`, `-s\|--scope` (repeatable), `--order-limit=<amount>`, `--revoke=<client id>` | `ConfigboxOauthHelper::createMachineClient()` / `revokeMachineClient()` |
 | `configbox:punchout:account` | `identity` | `--protocol=oci\|cxml`, `--for-customer=<id>`, `--title`, `--secret`, `--revoke=<id>`, `--new-secret=<id>`, `--overlap=<hours>` | `ConfigboxPunchoutHelper::createAccount()` / `listAccounts()` / `endAccount()` / `renewSecret()` |
-| `configbox:token:list` | — | — | `ConfigboxApiTokenHelper::getTokens()` |
-| `configbox:token:revoke` | `id` | — | `ConfigboxApiTokenHelper::revokeAsStore()` |
-| `configbox:token:scopes` | — | `--json` | `ConfigboxApiTokenHelper::getAreas()` / `getKnownScopes()` / `getPresets()` |
+| `cbx:key:list` | — | `--all`, `--format` | `ConfigboxCliHelper` → `Api\Keys` |
+| `cbx:key:revoke` | `id` | — | `ConfigboxApiTokenHelper::revokeAsStore()` |
+| `cbx:key:server` | — | `--reset` | `Api\Keys\ServerKey` |
+| `cbx:signin:reset` | `username` | `--reason`, `--stolen` | `Customer\AccountSecurity\SignInResets::resetOnServer()` |
+| `cbx:key:permissions` | — | `--json` | `Api\Tokens\TokenScopes` |
 | `configbox:api:export` | — | `-d\|--dir`, `-f\|--format` (repeatable), `--fragment` | `ConfigboxOpenApiHelper::buildDocument()` / `ConfigboxPostmanHelper::buildCollection()` / `ConfigboxApiHtmlHelper::render()` |
 | `configbox:chatadvisor:analyze` | — | `--idle-minutes=<n>`, `--max=<n>` | `ConfigboxChatAdvisorHelper::analyzeIdleConversations()` |
 | `configbox:chatadvisor:relay` | — | `--dry-run` | `ConfigboxChatVendorRelayHelper::relayPending()` (a real run through `ConfigboxScheduledJobsHelper::runVendorRelay()`) |
+| `configbox:platform:check` | — | `--without-database`, `--all` | `Framework\Platform\Checks\ContractChecks::run()` |
 | `configbox:payments:poll` | — | `--minutes=<n>`, `--limit=<n>` | `ConfigboxPaymentService::pollPending()` |
 | `configbox:vatids:recheck` | — | `--limit=<n>` | `ConfigboxVatIdValidation::recheckPending()` |
 | `configbox:tracking:send` | — | `--limit=<n>` | `ConfigboxTracking::sendQueued()` |
+| `configbox:translation:run` | — | `--seconds=<n>` | `Catalog\Translation\BackgroundTranslation::run()` |
 | `configbox:configurationlinks:prune` | — | — | `ConfigboxConfigurationLinks::prune()` |
+| `configbox:shipments:update` | — | — | `ShipmentUpdates::run()` |
 | `configbox:recommendations:remind` | — | — | `ConfigboxScheduledJobsHelper::runRecommendationReminders()` |
 | `configbox:agentpay:refund` | `payment_id` | `--cancel` | `Commerce2PaymentService::refundDelegated()` / `cancelDelegated()` |
-| `configbox:product:export` | — | `--sku` (repeatable), `--id` (repeatable), `-o\|--out`, `--list` | `ConfigboxProductTransferHelper::exportProducts()` |
+| `configbox:product:export` | — | `--sku` (repeatable), `--id` (repeatable), `-o\|--out`, `--list` (with `--format`) | `ConfigboxProductTransferHelper::exportProducts()` |
 | `configbox:product:import` | `package` | `--mode=<new\|exact>`, `--new-ids`, `-f\|--force`, `--dry-run` | `ConfigboxProductTransferValidationHelper::validatePackage()` / `ConfigboxProductTransferImportHelper::importProduct()` |
 | `configbox:licence:status` | — | — | `ConfigboxCliHelper::getLicenceStatus()` |
 | `configbox:licence:refresh` | — | `--force` | `ConfigboxCliHelper::refreshLicence()` → `ConfigboxLicense::refresh()` / `checkNow()` |
 | `configbox:licence:dev-install` | — | `--addons=<a,b>`, `--remove` | `ConfigboxLicense::installDevEntitlement()` / `removeDevEntitlement()` |
-| `configbox:custom` *(all three hosts — §6)* | `[command_name]`, `[args...]` | any (passed through) | `ConfigboxCliHelper::loadCustomCliCommands()` / `executeCustomCliCommand()` |
+| `configbox:custom` (§6) | `[command_name]`, `[args...]` | any (passed through) | `Framework\Console\CustomCommands` / `CustomCommandRunner` |
 
 ### 4.1 Exit codes
 
 A deploy step or a cron job branches on the exit code and never reads the prose, so every command's
-`--help` on Joomla (`php cli/joomla.php`) ends with an **`Exit codes:`** block in one shared format (two spaces, the code, two spaces,
-what it means), and this table repeats them. The help of the WP-CLI and `bin/magento` wrappers
-does not list them yet. The rules all commands follow:
+`--help` ends with an **`Exit codes:`** block in one shared format (two spaces, the code, two spaces,
+what it means), and this table repeats them. The rules all commands follow:
 
 - **`0`** means the command did what was asked — including "there was nothing to do" and a
   `--dry-run`/`--status` that only reports, except where a report-only mode is a deploy gate
@@ -1614,10 +1628,11 @@ does not list them yet. The rules all commands follow:
   missing argument — is also `1`: the console refuses it before the command runs.
 - **`2`** is used by exactly two stock commands, each for one documented case (`chatadvisor:analyze`: a
   wrong `--source`; `sampledata:seed`: done, but something was skipped).
-  And by every **add-on command** whose add-on is not in the licence (`ConfigboxCliHelper::COMMAND_ADDONS`,
+  And by every **add-on command** whose add-on is not in the licence (`withAddon()`,
   §1.19g): one stderr line `addon_required: <id> — …`, nothing run.
-- An error nothing catches (the database is down, say) still ends non-zero, but Joomla's console passes
-  that error's own code on (capped at 255) — a script should treat **any non-zero** as failure.
+- **`3`** means the key the command runs with does not hold its permission: one line on standard error, nothing run.
+- An error nothing catches (the database is down, say) is `1` with one line of what went wrong. Treat **any non-zero**
+  as failure all the same: a custom command passes its own code through.
 
 CLI-HELP-01 (`tests/specs/cli/cli-commands.spec.ts`) fails when a command's help has no exit codes or a
 command is missing from this document. The wording below leaves out "or a wrong command line" from
@@ -1648,6 +1663,7 @@ every `1`, which is true of every command.
 | `configbox:mcp` | the client closed the connection (the normal end) | an unknown `--scope` or `--preset` | the add-on is not in the licence (`addon_required`) |
 | `configbox:migrate` | applied, or nothing was pending (with `--status`: nothing is pending) | a script failed, updates are frozen, another process holds the update lock, with `--status` something is pending or frozen | — |
 | `configbox:migrate:unblock` | unblocked, nothing was blocked, a `--dry-run`, or you answered no at the prompt | `--track` is not core or customization, the freeze could not be lifted (e.g. a malformed `--skip-version`) | — |
+| `configbox:platform:check` | nothing is wrong (what the host does not have is "not checked") | at least one answer of the website system is wrong | — |
 | `configbox:payments:poll` | the payments were asked about, also when none was due | the sweep failed | — |
 | `configbox:recommendations:remind` | done, also when nothing was due | the run failed | the add-on is not in the licence (`addon_required`) |
 | `configbox:agentpay:refund` | refunded / cancelled | the provider refused, the payment is not a delegated one in the right state, or a missing argument | — |
@@ -1656,297 +1672,178 @@ every `1`, which is true of every command.
 | `configbox:punchout:account` | the account is set up or has a new secret (id and secret printed last), the list is printed, or the account is turned off | there is no such account that is still on, it belongs to a system access, the account could not be set up | the add-on is not in the licence (`addon_required`) |
 | `configbox:run-task` | the task ran; its output is printed | a parameter is not key=value, `--user` names nobody, or the task failed (also an unknown controller or task) | — |
 | `configbox:sampledata:seed` | done, also when nothing had to change | refused (the site is not marked as dev or demo), an unknown layer or section, a section failed, no sample data on this install (a release package) | done, but something was skipped (an account the host does not know) |
+| `configbox:company-members:link` | done, or nothing to do (without `--apply`: every member listed can be tied) | members are left that cannot be tied (each is listed with the reason), or a mistyped option | — |
 | `configbox:search-index` | the search texts are written | they could not be written (the message says why), or a mistyped option | — |
 | `configbox:strings:purge` | done, also when there was nothing to remove and with `--status` (which only reports) | only a wrong command line | — |
 | `configbox:sysvar:get` | the value is printed | there is no such system variable | — |
 | `configbox:sysvar:list` | the list is printed | only a wrong command line | — |
 | `configbox:sysvar:set` | the value is stored | it could not be stored | — |
-| `configbox:token:list` | the list is printed, also when there is no API key | the API keys could not be read | — |
-| `configbox:token:mint` | issued; the key is the last line of the output | an unknown scope or preset, an expiry that is not a date, a storefront scope without `--for-customer` | the add-on is not in the licence (`addon_required`) |
-| `configbox:token:revoke` | the API key is turned off | there is no API key with that number | — |
-| `configbox:token:scopes` | printed | only a wrong command line | — |
+| `cbx:key:list` | the list is printed, also when there is no key | the keys could not be read | — |
+| `cbx:key:create` | made; the key is the last line of the output | an unknown permission, preset, account or customer, a date that cannot be read | the add-on is not in the licence (`addon_required`) |
+| `cbx:key:revoke` | the key has ended | there is no key with that number, or it is the server key | — |
+| `cbx:key:server` | the server key works, or a new one was made | it does not work, or the file could not be written | — |
+| `cbx:signin:reset` | the sign-in was reset | no such account, a colleague can reset it, the reason or the address of the website is missing, or the key is not the server key | — |
+| `cbx:key:permissions` | printed | only a wrong command line | — |
 | `configbox:uploads:sweep` | removed, nothing to remove, or a `--dry-run` | `--min-age` is not a number of hours, some files could not be deleted (check the folder permissions) | — |
 | `configbox:webhooks:deliver` | the pass ran - failed deliveries are retried on their schedule; with `--test` the receiver took it | with `--test` the receiver refused or did not answer, an unknown webhook, `--test` or `--limit` is not a number | — |
 
 ---
 
-## 5. Reuse on WordPress & Magento
+## 5. The other hosts
 
-The point of the split is that porting the suite to another platform means writing only the thin wrapper,
-not the logic. Because `ConfigboxCliHelper` uses only `KenedoPlatform::p()` / Kenedo abstractions (cache
-dir, DB, session, user helper — all platform-abstracted), no logic changes are needed; each platform only
-supplies its own console plumbing and its own "bootstrap far enough that Kenedo can init" step.
+The commands, their options, output and exit codes are the component's, so they are the same everywhere. What differs
+is how a console is called:
 
-> **Not ported yet (2026-12-12): `configbox:agentlog:prune`.** WordPress needs `wp configbox
-> agentlog-prune [--dry-run] [--days=<n>] [--detail-days=<n>]`, Magento `configbox:agentlog:prune`
-> with the same options. Both call `ConfigboxCliHelper::pruneAgentLog($dryRun, $days, $detailDays)`
-> (`null` for an option that was not given) and print its report - `days`, `detailDays`, `expired`,
-> `expiredDetail`, `removed`, `remaining`. Exit 1 for an option that is not a whole number >= 0.
-> Nothing else is platform-specific: the pruning in the maintenance cleanup works everywhere already.
->
-> **Not ported yet (2026-12-13): `configbox:agentlog:link`.** WordPress `wp configbox agentlog-link`,
-> Magento `configbox:agentlog:link`, no options; both call `ConfigboxCliHelper::linkAgentLog()` and
-> print `entries` and `links`. Linking new quotes and orders and the 3.8.96 backfill work everywhere.
+| | Joomla | Magento | WordPress |
+|---|---|---|---|
+| Called | `php cli/joomla.php configbox:cache:clear` | `php bin/magento configbox:cache:clear` | `wp configbox cache-clear` |
+| Keys | `cbx:key:create` | `cbx:key:create` | `wp cbx key create` |
+| Repeatable option | `-p a -p b` | `-p a -p b` | `--permission=a,b` (WP-CLI hands over only the last of a repeated option) |
+| Shortcuts (`-u`, `-l`) | yes | yes | no, WP-CLI has none |
+| Option `--user` | `--user` | `--user` | `--cb-user` (`--user` is WP-CLI's own) |
+| `--json` of a command | `--json` | `--json` | `--json`, which WP-CLI reads as `--format=json` |
+| A table read by a program (`\| cut -f2`) | the same table as on the screen; use `--format` | the same as Joomla | one row per line, tabs between, nothing cut, headings like `id` and `setting` |
+| Answer the question | `-n` takes the default | `-n` takes the default | `--yes` says yes; every command takes it |
+| Where a failure is in the code | `-v` | `-v` | `--debug` |
+| The store's own commands | `configbox:custom`, `configbox:custom:<name>` | the same | `wp configbox custom status` (list), `wp configbox custom <name>` |
+| The website's address | `--live-site` (§3.1) | the base URL of the store | the address of the site |
 
-### 5.1 WordPress (WP-CLI) — implemented
+A command that belongs to one host stays with that host: `configbox:search-index` (WordPress, Magento), `configbox:company-members:link` (Magento).
 
-The WordPress host ships a working WP-CLI wrapper. **These commands live in the WP host repo
-(`cbx-wordpress`), not in this Joomla repo** — the shared submodule only carries the core
-(`ConfigboxCliHelper`).
+> **Platform note (Laravel):** every command is a command of artisan under its Joomla name and with the same
+> options: `php artisan configbox:cache:clear`, `php artisan cbx:key:create`. The website's address comes from
+> the application's settings; `--live-site` names another one. More in the
+> [Laravel platform guide](../platform/laravel/com_configbox_laravel_platform_guide.md#9-console).
 
+> **Platform note (Symfony):** every command is a command of `bin/console` under its Joomla name and with the
+> same options: `bin/console configbox:cache:clear`, `bin/console cbx:key:create`. The website's address comes
+> from `DEFAULT_URI`; `--live-site` names another one. More in the
+> [Symfony platform guide](../platform/symfony/com_configbox_symfony_platform_guide.md#9-the-console-and-scheduled-work);
+> the commands of a deployment are in
+> [Deployment on Symfony](../platform/symfony/com_configbox_symfony_deployment.md).
+
+### 5.1 What a host with a Symfony console does
+
+This is all of it. Magento and the editions on Laravel and Symfony need nothing more:
+
+```php
+require_once $componentDir . '/src/autoload.php';
+
+$commands = new SymfonyCommands(
+    $customizationDir,                       // need not exist
+    static fn () => Cbx::boot(new MyHost()), // starts CBX; called when a command runs
+    new CommandLine('php bin/magento', [PHP_BINARY, BP . '/bin/magento'], BP)
+);
+
+$console->addCommands($commands->getAllFor($_SERVER['argv']));
 ```
-docroot/wp-content/plugins/configbox/cli.php   ← WordPress wrapper (thin; in the adapter, NOT the submodule)
-    ConfigboxCliCommand
-        bootKenedo()   → require init.php + initKenedo('com_configbox')
-        cache_clear/migrate/run_task/config_*/sysvar_*  → call the matching ConfigboxCliHelper method
 
-docroot/wp-content/plugins/configbox/configbox.php   ← registration
-    if (defined('WP_CLI') && WP_CLI) { require cli.php; WP_CLI::add_command('configbox <sub>', [class,method]); }
+- `CommandLine`: what a person types, the same as a list for a process of its own (`configbox:mcp` runs every tool
+  call in one), and the folder that process runs in.
+- `getAllFor($argv)` starts nothing, except for a call that can be about the store's `cli/commands.php`: the console
+  without a command, `list`, `configbox:custom:…`. Then it starts CBX, without the updates of the database, because
+  that file has always been read with CBX running. `getAll()` never starts it and leaves the store's file out.
+- A console with a command class of its own takes `getEntriesFor($argv)` and `getConsole()` and wraps the entries
+  itself, as Joomla's plugin does.
+- `Application::add()` became `addCommand()` in Symfony 8, so adding them is the host's. `addCommands()` is in all.
+- **Versions.** The adapter uses only what symfony/console 5.4, 6.4, 7.4 and 8 have in common: no `$defaultName`, no
+  attributes, the return types all of them take. `php tests/php/tools/symfony-versions.php <vendor folder>…` makes and
+  runs the commands with the symfony/console of other projects. Checked that way: 5.4.28, 6.4.25, 6.4.36, 7.4.27,
+  8.1.2, 8.2.1, 8.2.2. Version 8.0 itself was not at hand.
+
+**A host's own version of a command** is a class that extends the component's, bound in `Host::getServices()`:
+
+```php
+SampleDataSeedCommand::class => QuietSampleDataSeedCommand::class,
 ```
 
-Usage mirrors the Joomla suite one-for-one, under the `wp configbox` namespace with hyphenated
-subcommands:
+Its description stays the component's.
+
+### 5.2 Magento — what the module has to do
+
+1. In the class that stands for `CommandListInterface` (the `preference` in `etc/di.xml`; a plugin is never called
+   there): require `src/autoload.php`, build `SymfonyCommands` as above, and add `getAllFor($_SERVER['argv'])` to
+   Magento's own list. Put it in a `try` that writes to standard error: `bin/magento` has to stay usable.
+2. The closure that starts CBX sets the area `frontend` when none is set (`State::getAreaCode()` throws until then) and
+   the server name from the store's base URL, then starts the host. It must not count on anything else: `setup:upgrade`
+   runs before `di:compile`.
+3. Do not start CBX while the list is made, as the module does today. That start also kept the updates from every
+   command; from now on each command says for itself whether it applies them.
+4. Bind the class around `sampledata:seed` that keeps Magento from sending welcome mails (`Host::getServices()`).
+5. Keep `configbox:search-index`. Delete the other classes of `Console/` and their items in `etc/di.xml`; then
+   `bin/magento cache:clean config` once.
+
+### 5.3 WordPress — what the plugin has to do
+
+WP-CLI wants the commands when the plugin is loaded, before `init` and so before CBX starts:
+
+```php
+if (defined('WP_CLI') && WP_CLI) {
+    require_once $componentDir . '/src/autoload.php';
+
+    $commands = new WpCliCommands(
+        WP_PLUGIN_DIR . '/configbox-customization',
+        static fn () => configbox_init_kenedo(),                       // does nothing when init has done it
+        new WpCliCommandLine('wp', [/* php, the wp file */, '--path=' . ABSPATH], ABSPATH)
+    );
+    $commands->holdUpdatesBack(WP_CLI::get_runner()->arguments, $_SERVER['argv']);
+    $commands->register();
+}
+```
+
+1. `holdUpdatesBack()` replaces the list of commands that run without updates. It has to be called when the plugin is
+   loaded: `init` starts CBX before the command runs.
+2. The list in `WpCliCommandLine` starts another process for `wp configbox mcp`. Give it the PHP and the `wp` file of
+   the running process, and the path of the site.
+3. The store's `cli/commands.php` is read once, by the adapter. Take out the plugin's own reading of it.
+4. Keep `wp configbox search-index` and the hook on `after_invoke:cache flush`. Delete the other methods of `cli.php`
+   and their registration.
+5. Do not mark the commands `@when before_wp_load`: CBX needs WordPress.
+
+`wp` runs with the PHP of the shell. If that is older than the site needs, call it with the right one
+(`/path/to/php wp configbox …`) or set `WP_CLI_PHP`.
+
+### 5.4 Is this website system complete? `configbox:platform:check`
 
 ```bash
-wp configbox cache-clear
-wp configbox charset [--status]
-wp configbox migrate [--status] [--clear-failed-flag]
-wp configbox migrate-unblock [--dry-run] [--skip-version=<v>] [--track=<core|customization>] [--yes]
-wp configbox run-task <controller> [<task>] [<param>...] [--cb-user=<selector>] [--output-mode=<mode>]
-wp configbox mcp [--in-process] [--read-only]         # (+ the internal --call worker mode)
-wp configbox config-get <key> [--language=<tag>]
-wp configbox config-set <key> <value> [--language=<tag>]
-wp configbox config-list [--language=<tag>] [--editable-only] [--format=<fmt>]
-wp configbox sysvar-get <key>
-wp configbox sysvar-set <key> <value>
-wp configbox sysvar-list [--format=<fmt>]
-wp configbox strings-purge [--status] [--format=<fmt>]
-wp configbox generate-types [--check] [--schema-drift]
-                                       # --ignore-customization/--output-dir not plumbed yet (core supports both)
-wp configbox token-mint <name> [--scope=<catalog:write,orders:read>] [--preset=<name>] [--expires=<when>]
-wp configbox token-list [--format=<fmt>]
-wp configbox token-revoke <id>
-wp configbox api-export [--dir=<dir>] [--format=<openapi,postman,html>] [--fragment]
-wp configbox chatadvisor-analyze [--idle-minutes=<n>] [--max=<n>]
-wp configbox product-export [--list] [--sku=<a,b>] [--id=<1,2>] [--out=<path>]
-wp configbox product-import <package> [--mode=<new|exact>] [--new-ids] [--force] [--dry-run]
-wp configbox custom [<command>] [<arg>...] [--<option>...]   # site-specific commands — §6
+php cli/joomla.php configbox:platform:check            # what is wrong; the rest is counted
+php cli/joomla.php configbox:platform:check --all      # every single check
+php cli/joomla.php configbox:platform:check --without-database
 ```
 
-> **The product transfer's decisions live in the core, not in the wrappers.** `listExportableProducts()`,
-> `resolveExportTargets()`, `exportProductPackage()`, `checkProductPackage()`, `describePackageCheck()`,
-> `mayImportPackage()`, `importProductPackage()` and `describeTransferFailure()` are all
-> `ConfigboxCliHelper` methods, so the rule about when an import is allowed - blockers always refuse,
-> warnings refuse unless accepted deliberately, notices are printed - is decided and WORDED in one place.
-> Three hosts and an MCP surface enforce it, and three of them disagreeing would be worse than any one of
-> them being wrong. A wrapper owns only its own I/O: parsing arguments, printing lines, and choosing the
-> exit code. (The Joomla commands still carry their own copies of that logic from before the core methods
-> existed; making them call the core is a mechanical follow-up, and until it happens the Joomla text is the
-> one that can drift.)
-
-> **Comma-separated where Joomla repeats.** WP-CLI assoc options cannot repeat, so the two
-> repeatable Joomla options take comma-separated lists here: `--scope=catalog:write,orders:read` (token-mint) and
-> `--format=openapi,postman` (api-export). Same values, same validation, same exit codes.
->
-> **`generate-types`, `strings-purge` and the MCP `--call` worker boot with
-> `CB_SUPPRESS_AUTO_UPDATES`** (defined at plugin load, keyed off the invoked subcommand — same
-> mechanism as the migrate commands below): the Joomla equivalents pass `bootKenedo(false)` for the
-> same reason.
->
-> **`strings-purge` exits 0 whether or not it finds orphans**, matching `StringsPurgeCommand` —
-> orphaned translation rows are housekeeping, not a broken install, so this one must not gate a
-> deploy the way `charset --status` and `migrate --status` deliberately do. It gained the WordPress
-> wrapper on 2026-08-08; before that the suite was one command short of the parity this document
-> claims.
-
-> **`CB_SUPPRESS_AUTO_UPDATES` is defined at plugin load, not in the command.** On Joomla/Magento the
-> migrate commands pass `bootKenedo(false)` themselves — but under WP-CLI, WordPress fires the `init`
-> hook (and with it `configbox_init_kenedo()`) **before any command method runs**, so a constant defined
-> inside the command would come too late and `--status` would apply (or crash on) the very migrations it
-> was asked to report on. The registration block in `configbox.php` therefore inspects
-> `WP_CLI::get_runner()->arguments` at plugin load and defines the constant when the invoked subcommand
-> is `migrate`, `migrate-unblock` or `charset`. Same observer-side mechanism as the other hosts.
-> (`charset` is in that list for the same reason: `charset --status` is a read-only report, and neither
-> form of the command should drag pending migrations in as a side effect of being run.)
->
-> `migrate-unblock` confirms interactively; pass `--yes` (the WP-CLI convention, instead of Joomla's
-> `-n`) to proceed without a prompt.
-
-**Bootstrap is simpler than Joomla's.** WP-CLI loads WordPress fully before the command runs, so
-`ABSPATH` is defined and `add_action()` exists — exactly what `KenedoPlatform::determineName()` checks to
-select the `wordpress` platform. The wrapper's `bootKenedo()` is just `configbox_init_kenedo()` (the same
-function the plugin calls on the `init` hook); there is no `SiteApplication`-equivalent juggling. **Do not**
-mark the commands `@when before_wp_load` — Kenedo's platform detection needs WordPress loaded.
-
-Two WordPress-specific gotchas (both handled):
-
-- **`--user` is reserved by WP-CLI** as a global flag ("set the WordPress user"); it intercepts the value
-  before a command sees it and validates it against WordPress users. So the CBX acting-user selector
-  is exposed as **`--cb-user`** on WordPress (not `--user` as on Joomla). It accepts the same forms —
-  e-mail, CBX user id, `platform:<wp-user-id>` (and `wp:` / `wordpress:` aliases) — via the shared
-  `ConfigboxCliHelper::resolveUserId()`.
-- **Run WP-CLI under the site's PHP.** The `wp` launcher uses `#!/usr/bin/env php`; if the shell's default
-  `php` is older than the site requires (e.g. system PHP 7.4 vs the site's 8.1+), WordPress fails to boot.
-  Invoke the phar with the right binary, e.g. `/path/to/php8.x wp configbox …`, or set `WP_CLI_PHP`.
-
-Asset URLs in `run-task` output — and the base URL in `api-export` — are correct on WordPress (the
-platform's `getUrlBase()` reads `get_site_url()`, i.e. the DB-backed `siteurl` option, so it works
-under WP-CLI too), unlike the Joomla console's `joomla.invalid` placeholder — no `--live-site`
-equivalent is needed.
-
-### 5.2 Magento (bin/magento) — implemented
-
-The Magento 2 host ships a working `bin/magento` wrapper — **the full suite of §4, including
-`configbox:migrate --status`, `configbox:migrate:unblock`, the `token:*` family, `api:export`,
-`generate-types`, `mcp` and `chatadvisor:analyze`**. The commands live in the M2 module repo
-(`rovexo/cbx-magento`, mounted at `app/code/Rovexo/Cbx` in the `cbx-magento` dev site), not in
-the shared library — the submodule only carries the core (`ConfigboxCliHelper`).
-
-```
-Console/AbstractConfigboxCommand.php   ← bootKenedo($applyUpdates = true) shared bootstrap + renderLines()
-Console/ClearCacheCommand.php … TokenRevokeCommand.php   ← one thin class per command (namespace Rovexo\Cbx\Console)
-etc/di.xml                             ← registration: each command added to Magento\Framework\Console\CommandListInterface
-```
-
-Usage mirrors the Joomla suite one-for-one — **same command names, arguments and options**, just invoked
-through `bin/magento`:
-
-```bash
-bin/magento configbox:cache:clear
-bin/magento configbox:charset [--status]
-bin/magento configbox:migrate [--status] [--clear-failed-flag]
-bin/magento configbox:migrate:unblock [--dry-run] [--skip-version=<v>] [--track=<core|customization>]
-bin/magento configbox:run-task <controller> [<task>] [<param>...] [-u|--user=<selector>] [--output-mode=<mode>]
-bin/magento configbox:config:get|set|list …
-bin/magento configbox:sysvar:get|set|list …
-bin/magento configbox:generate-types [--check] [--schema-drift] [--ignore-customization] [--output-dir=<dir>]
-bin/magento configbox:token:mint <name> [-s|--scope=<area>:<level>] [-p|--preset=…] [--expires=…]   # token:list / token:revoke likewise
-bin/magento configbox:api:export [-d|--dir=…] [-f|--format=…] [--fragment]
-bin/magento configbox:mcp [-s|--scope=<area>:<level>]... [-p|--preset=…] [--read-only] [--in-process]
-bin/magento configbox:chatadvisor:analyze [--idle-minutes=<n>] [--max=<n>]
-bin/magento configbox:product:export [-l|--list] [--sku=<sku>] [--id=<id>] [-o|--out=<path>]
-bin/magento configbox:product:import <package> [--mode=<new|exact>] [--new-ids] [-f|--force] [--dry-run]
-bin/magento configbox:search-index     # Magento only: writes every product's search text into the Magento products
-                                       # that sell it (attribute cbx_search_text), for Magento's Catalog Search
-```
-
-Host specifics (all handled in `AbstractConfigboxCommand::bootKenedo()`):
-
-- **Registration is plain `di.xml`** (`Magento\Framework\Console\CommandListInterface`) — unlike Joomla
-  there is no plugin to install/enable; the commands appear as soon as the module is enabled (clear the
-  `config` cache after adding them: `bin/magento cache:clean config`).
-- **Magento instantiates every registered command on each `bin/magento` call**, so the command
-  constructors stay default and all bootstrapping happens inside `execute()` via `bootKenedo()`.
-- **Area code:** `bin/magento` sets no area, and Magento's `State::getAreaCode()` *throws* until one is
-  set — the platform adapter's `isAdminArea()`/`isSiteArea()` and any front-end rendering hit it.
-  `bootKenedo()` sets `frontend` (guarded — an area set by the surrounding command context is kept).
-- **Kenedo boot** is the same `Rovexo_Cbx_KenedoLoader` the module's observer and `Setup/Recurring`
-  use; platform detection keys on `class_exists('\Magento\Framework\App\Bootstrap')`, which is
-  autoloadable under `bin/magento`. The migrate commands pass `bootKenedo(false)`, which defines
-  `CB_SUPPRESS_AUTO_UPDATES` before boot — same reason and mechanism as Joomla's `bootKenedo(false)` (§2).
-- **The product transfer commands need `bin/magento cache:clean config` once** after the module is
-  updated, like any new `di.xml` entry - until then `bin/magento` does not know the names. Their logic is
-  entirely in `ConfigboxCliHelper`, so Magento's classes are argument parsing, printing and the exit code,
-  and the rule about when an import may run is decided once for all three hosts and MCP.
-- **`--user` is fine on Magento** — `bin/magento` reserves no such option (unlike WP-CLI), so the
-  acting-user selector keeps the Joomla spelling `-u|--user`, incl. `platform:<magento-customer-id>` /
-  `magento:<id>` via the shared `resolveUserId()`.
-- Asset URLs in `run-task` output are correct (Magento has a real base URL) — no `--live-site`
-  equivalent is needed. The same goes for **`api:export`**: the platform adapter's `getUrlBase()`
-  reads the store's configured base URL, so the exported OpenAPI/Postman/HTML carry the real host
-  under CLI with no extra flag (verified — no Joomla-style `joomla.invalid` placeholder, and no
-  host+script-path gluing).
-- **`mcp`'s worker re-invocation** builds its command from the running process (`PHP_BINARY` +
-  `SCRIPT_FILENAME`, falling back to `BP . '/bin/magento'`) and runs workers from `BP` — the
-  Magento equivalent of the Joomla wrapper's `JPATH_ROOT` anchoring.
-- `ConfigboxCliHelper` is only autoloadable **after** `bootKenedo()` — boot before touching any shared
-  glue (`parseKeyValueParams()` included; the run-task command boots first for exactly this reason).
+Asks everything CBX needs from its host (addresses, folders, accounts, the page, mail, the clock …) in the real
+installation and says what does not answer as it has to. It writes nothing that stays. Exit 0: nothing is wrong; what
+a host does not have is counted as "not checked". Exit 1: at least one answer is wrong. For whoever builds or changes
+a host, and after an update of the website system. The checks are `ContractChecks::run()`
+([platform interfaces](../customization/com_configbox_platform_interfaces.md)).
 
 ---
 
-## 6. Custom commands — the customization layer's `custom` namespace
+## 6. A store's commands
 
-Integrators can add **site-specific commands** to the suite without touching core. One file in the
-upgrade-safe customization layer — `<customization dir>/cli/commands.php`, i.e.
-`data/customization/cli/commands.php` on Joomla,
-`wp-content/plugins/configbox-customization/cli/commands.php` on WordPress, and the
-`Rovexo_CbxCustomizations` module's `view/customizations/cli/commands.php` on Magento 2
-(locations: customization overview §1.1) — returns an array of command definitions, and each
-surfaces under the reserved `custom` namespace next to the stock commands:
+Two ways, on all hosts. The guide is
+[Custom CLI commands](../customization/com_configbox_custom_cli_commands.md).
 
-```bash
-wp configbox custom                          # list the custom commands installed on this site
-wp configbox custom order-export 30 --format=csv
-```
+**`cli/commands.php`** in the customization folder returns an array of names and callbacks. They appear as
+`configbox:custom:<name>`, and `configbox:custom <name>` runs them too. This file has not changed.
+`Framework\Console\CustomCommands` reads and checks it, `CustomCommandRunner` runs one.
 
-The full contract (definition fields, callback interface, worked example, conventions) is the
-customization track's guide: **`../customization/com_configbox_custom_cli_commands.md`**. This section
-covers what belongs in the technical reference — the architecture and its one deliberate design
-decision.
+- A mistake in the file, a parse error included, costs the store these commands and nothing else.
+  `configbox:custom` (WordPress: `wp configbox custom status`) names the file and the mistake.
+- It is read only when the call can be about it (§5.1); WP-CLI needs all names on every `wp` call and reads it then.
+- The commands take every option. `--` ends the options.
+- The exit code of the callback is the exit code of the command.
 
-**Split, same as the stock suite (§2):** the contract, loader/validator and runner are shared core —
-`ConfigboxCliHelper::getCustomCliCommandsPath()` (resolves against
-`KenedoPlatform::p()->getDirCustomization()`), `loadCustomCliCommands()` (validates the file's return
-against the contract, throwing precise messages on violations), and `executeCustomCliCommand()`
-(normalizes the callback's return into an exit code; `null` counts as `0`). Each host adds only a thin
-**dispatcher** command, and **all three hosts now ship one**: `ConfigboxCliCommand::custom()` in the
-`cbx-wordpress` adapter's `cli.php`, `CustomCommand` in the Joomla component's `src/Console/`
-(registered by the `console` plugin), and `Rovexo\Cbx\Console\CustomCommand` in the Magento
-module (registered in `etc/di.xml`). The same commands file surfaces on each unchanged.
-
-> **The command is `configbox:custom <name>`, not the `configbox:custom:<name>` an earlier draft of
-> this section predicted — but that is a consequence of the lazy-dispatch decision below, not a
-> technical impossibility.** A console asks for its command list at startup, and the host is free
-> to answer that question by reading the site's `commands.php` and declaring one console command
-> per entry. Nothing prevents it: resolving the customization dir is plain path work on every host
-> (no Kenedo boot, no DB), and a broken file is containable there too, because a PHP **parse error
-> in an `include` is a catchable `ParseError`** — so a guarded registration-time load does not take
-> the stock suite down either. What registration really costs is that the integrator's arbitrary
-> PHP then runs on **every** CLI invocation — `migrate`, `cron`, `setup:upgrade` — instead of only
-> when someone asks for a custom command. That blast radius, not the parse error, is the reason to
-> dispatch lazily. Declaring the commands is a legitimate alternative with a real benefit (they
-> appear in `list` and in `help`), and the two can coexist: declare them when the file loads
-> cleanly, and keep the bare dispatcher as the always-available fallback.
-
-> **Undeclared options are the one thing a wrapper has to solve.** The callback owns its option
-> vocabulary, so the dispatcher cannot declare it, and both Symfony-based consoles refuse an option
-> their definition does not know. Magento calls `ignoreValidationErrors()`; Joomla's `AbstractCommand`
-> is **not** a Symfony `Command` and has no such method, so its wrapper overrides `execute()` and
-> tolerates the `bind()` refusal. Both then read the real arguments off `argv`, splitting on `--` and
-> `--key=value`, which is also what makes `--` work as an end-of-options marker.
-
-**The design decision: dispatch lazily, never register.** Custom commands are *not* registered as
-first-class console commands at startup. Only the stock `custom` dispatcher is registered; the
-customization file is loaded when — and only when — the dispatcher actually runs, inside a
-`catch (Throwable)`. Rationale:
-
-- **Stock commands cannot be taken down by customization code.** Registration-time loading would
-  execute the integrator's file on *every* CLI invocation — a parse error there would kill
-  `wp configbox migrate`, i.e. exactly the recovery tooling you need when a site is broken. With lazy
-  dispatch, a throwing, contract-violating or even unparsable `commands.php` breaks only
-  `wp configbox custom …`, and the dispatcher reports the file and the error cleanly. (PHP parse
-  errors are `Throwable` since PHP 7, so even those are contained.)
-- **A crashing custom command is contained to itself:** the dispatcher wraps execution separately and
-  reports `Custom command "<name>" failed: <message>` with a non-zero exit.
-- **Cost:** custom commands don't appear in `wp help configbox` as individual subcommands — the
-  listing (`wp configbox custom` with no argument, showing each command's `synopsis` and `shortdesc`)
-  is the discovery surface instead. That trade is the point.
-
-Exit codes pass through (`WP_CLI::halt($code)`), so cron and deploy scripts can gate on custom
-commands exactly like on stock ones.
+**Classes** in `<customization>/src/`: one in `src/Commands/` adds a command with its own name, options and help; one at
+the path of a component's command replaces it. They are `Command` classes as in §2.
 
 ---
 
 ## 7. See also
 
-- `../../components/com_configbox/helpers/cli.php` — the reusable core, fully documented inline (shared
-  submodule; the same file backs the Joomla, WordPress and Magento wrappers).
-- The WordPress wrapper (in the `cbx-wordpress` repo): `docroot/wp-content/plugins/configbox/cli.php`
-  (`ConfigboxCliCommand`) + its registration in `docroot/wp-content/plugins/configbox/configbox.php`.
-- The Magento wrapper (in the `rovexo/cbx-magento` module repo): `Console/*.php`
-  (`Rovexo\Cbx\Console\*`) + its registration in `etc/di.xml`.
-- `../customization/com_configbox_custom_cli_commands.md` — adding site-specific commands under the
-  `custom` namespace (§6): the contract, a worked example, and the conventions.
+- `helpers/cli.php` — `ConfigboxCliHelper`, the work behind the older commands.
+- [Custom CLI commands](../customization/com_configbox_custom_cli_commands.md) — a store's own.
+- [Platform interfaces](../customization/com_configbox_platform_interfaces.md) — what a host is.
 - `com_configbox_migrations.md` — the migration system the `migrate` command drives.
-- The `/cbx-api/` endpoint (`plugins/system/configbox/configbox.php` + `components/com_configbox/configbox.php`)
+- The `/cbx-api/` endpoint (`src/Host/Routes/EndpointRoutes.php` of the Joomla host + the kernel)
   — the HTTP path `run-task` mirrors.

@@ -351,7 +351,7 @@ class ConfigboxEditorImageHelper {
 			$driver = new Intervention\Image\Drivers\Imagick\Driver();
 		}
 		else {
-			// Gd, not GD — see the same fallback in external/kenedo/properties/image.php.
+			// Gd, not GD — see the same fallback in src/Framework/Properties/Types/ImageProperty.php.
 			$driver = new Intervention\Image\Drivers\Gd\Driver();
 		}
 

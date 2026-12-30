@@ -7,7 +7,7 @@ The e-mail to a group's contact person (Settings: AI Assistant contacts) with wh
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:write` |
+| Needs | `conversations:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it acts again; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":true}` |
 

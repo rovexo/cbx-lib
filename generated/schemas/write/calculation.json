@@ -201,7 +201,7 @@
                 },
                 "code": {
                     "type": "object",
-                    "description": "PHP the engine evaluates as ONE expression (it wraps it in `return ( … );`). Writing it needs the `code:write` scope on top of `catalog:write`.",
+                    "description": "PHP the engine evaluates as ONE expression (it wraps it in `return ( … );`). Writing it needs the `code:manage` scope on top of `catalog:manage`.",
                     "required": [
                         "code"
                     ],

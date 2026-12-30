@@ -26,9 +26,9 @@ the admin guide says how to build one, this page says what happens when you do.
 | Concern | Code | Admin | Guide |
 |---|---|---|---|
 | The resolver, freezing, references, the check | `helpers/bom.php` (`ConfigboxBomHelper`) | Materials → Preview / Check | [Build](../admin-guide/materials/build-a-materials-list.md) · [Check](../admin-guide/materials/check-a-materials-list.md) |
-| Rows, groups, kits, attributes, references, history | `models/bomitems.php`, `bomgroups.php`, `bomkits.php`, `bomkititems.php`, `bomchoices.php`, `bomitemattributes.php`, `bomreferenceconfigs.php`, `bomchanges.php` | Materials → Rows / Groups / Kits / References / History | [Build](../admin-guide/materials/build-a-materials-list.md) |
+| Rows, groups, kits, attributes, references, history | `src/Catalog/Models/BomItemsModel.php`, `bomgroups.php`, `bomkits.php`, `bomkititems.php`, `bomchoices.php`, `bomitemattributes.php`, `bomreferenceconfigs.php`, `bomchanges.php` | Materials → Rows / Groups / Kits / References / History | [Build](../admin-guide/materials/build-a-materials-list.md) |
 | Row kinds (the fifth kind is yours) | `classes/ConfigboxBomRowKind.php`, `ConfigboxBomRowKindRegistry.php`, `classes/bom_row_kinds/` | the row form's "Which part" radio | [Custom row kinds](../customization/com_configbox_custom_bom_row_kinds.md) |
-| The parts catalogue and its sources | `models/parts.php`, `partsources.php`, `partsyncruns.php`, `parts/core/`, `parts/sources/` | Materials → Parts / Part sources / Import runs | [Keep the catalogue in sync](../admin-guide/materials/keep-the-parts-catalogue-in-sync.md) |
+| The parts catalogue and its sources | `src/Catalog/Models/PartsModel.php`, `partsources.php`, `partsyncruns.php`, `parts/core/`, `parts/sources/` | Materials → Parts / Part sources / Import runs | [Keep the catalogue in sync](../admin-guide/materials/keep-the-parts-catalogue-in-sync.md) |
 | The ERP hand-over | `helpers/bompush.php` (`ConfigboxBomPushHelper`) | the order's Materials tab | [Work with an order's materials](../admin-guide/materials/work-with-an-orders-materials.md) |
 | The spreadsheet round trip | `helpers/bomspreadsheet.php` | Materials → Check | [Check](../admin-guide/materials/check-a-materials-list.md) |
 | Webhooks carrying materials | `helpers/webhooks.php`, `classes/ConfigboxWebhookEvents.php` | Webhooks | [Webhooks](com_configbox_webhooks.md) |
@@ -50,7 +50,7 @@ is decided by the row's **kind**:
 | Kind | The part is … | Stored as |
 |---|---|---|
 | `part` | one fixed part | `part_id` |
-| `choice` | chosen by the answer(s) of one or two questions - a **grid** with one cell per answer (or per pair of answers), each cell a part or *no part needed*; a cell nobody filled in is an undecided cell | `row_question_id`, `column_question_id`, cells in `#__configbox_bom_item_choices` |
+| `choice` | chosen by the answer(s) of one or two questions - a **grid** with one cell per answer (or per pair of answers), each cell a part or *no part needed*; a cell nobody filled in is an undecided cell | `row_question_id`, `column_question_id`, cells in `#__cbx_bom_item_choices` (old name `#__configbox_bom_item_choices`) |
 | `pattern` | the part whose number a **pattern** yields - `PRF-{frame}-{width}` filled from the chosen answers' SKUs (or the typed entry of a free-input question), looked up in the catalogue | `part_number_pattern` |
 | `kit` | every part of a named **kit** (a bundle shared across products), each times the kit's quantity of it | `kit_id` |
 | *custom* | whatever a small PHP class says - the shipped `runlength` fills a length with standard segments, joiners and end caps | `kind` = the class key, settings in `kind_settings` |
@@ -147,11 +147,11 @@ products ──< bom_groups ──< bom_items ──< bom_item_choices   (grid c
    ├──< bom_reference_configs   └──> questions (row/column axis)
    └──  bom_changes (no FK - the log outlives the product)
 
-order_positions ──< cbcheckout_order_bom_lines     order_records ─ cbcheckout_order_bom_pushes ─ part_sources
+order_positions ──< cbx_classic_order_bom_lines    order_records ─ cbx_classic_order_bom_pushes ─ part_sources
 cbx_order_line  ──< cbx_order_line_bom             (Commerce 2, when that table exists)
 ```
 
-### 2.1 `#__configbox_parts` - the catalogue
+### 2.1 `#__cbx_bom_parts` - the catalogue
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -175,7 +175,7 @@ cbx_order_line  ──< cbx_order_line_bom             (Commerce 2, when that ta
 Delete guard: refused while any row, grid cell or kit item names it (`describeUsesOfPart()`).
 The pickers offer active and provisional parts; obsolete ones are never offered.
 
-### 2.2 `#__configbox_part_sources` - where parts come from
+### 2.2 `#__cbx_part_sources` - where parts come from
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -191,7 +191,7 @@ The pickers offer active and provisional parts; obsolete ones are never offered.
 
 Delete guard: refused while a part points at it.
 
-### 2.3 `#__configbox_part_sync_log` - the import runs (`part-sync-run`)
+### 2.3 `#__cbx_part_sync_log` - the import runs (`part-sync-run`)
 
 Read-only everywhere (the model refuses edits; the API lists and reads). Written by
 `ConfigboxPartSyncHelper` in chunks of 200 parts per transaction.
@@ -207,7 +207,7 @@ Read-only everywhere (the model refuses edits; the API lists and reads). Written
 | `state` | mediumtext, null | the adapter's resume point (a next link, an offset, a cursor) - a run that hits its request budget stops cleanly and continues on the next tick |
 | `message` | text, null | the counts of a finished run, or the error of a failed one |
 
-### 2.4 `#__configbox_bom_groups` - rows under one condition (`materials-group`)
+### 2.4 `#__cbx_bom_groups` - rows under one condition (`materials-group`)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -222,7 +222,7 @@ Read-only everywhere (the model refuses edits; the API lists and reads). Written
 Its own table rather than a parent row: Kenedo aliases a join by the parent model's name, so a
 self-referential join would collide with itself.
 
-### 2.5 `#__configbox_bom_items` - the rows (`materials-row`)
+### 2.5 `#__cbx_bom_items` - the rows (`materials-row`)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -257,7 +257,7 @@ backstop; the readable refusals come from the models' delete guards (§5.2). Bes
 the model has `what` and `how_many` (the two derived listing columns), `choices` (the grid,
 below), `attributes` (child entries) and the dynamic `ksetting_*` rows of a custom kind.
 
-### 2.6 `#__configbox_bom_item_choices` - the grid cells
+### 2.6 `#__cbx_bom_item_choices` - the grid cells
 
 A property, not a model (`KenedoPropertyBomchoices`, derived storage): the row's `choices`.
 
@@ -272,7 +272,7 @@ Primary key (`bom_item_id`, `x`, `y`). API value: a list of `{row_answer_id, col
 part_id | null}`; the admin form posts `choices[<row answer>][<column answer>] = '' | 'none' |
 <part id>` (`none` is a form sentinel for null; absent = leave the cells alone).
 
-### 2.7 `#__configbox_bom_item_attributes` (`materials-row-attribute`)
+### 2.7 `#__cbx_bom_item_attributes` (`materials-row-attribute`)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -285,7 +285,7 @@ part_id | null}`; the admin form posts `choices[<row answer>][<column answer>] =
 | `calculation_id` | null, FK → calculations (RESTRICT) | for `calculation` |
 | `ordering` | int | per row |
 
-### 2.8 `#__configbox_bom_kits` and `#__configbox_bom_kit_items` (`materials-kit`, `materials-kit-item`)
+### 2.8 `#__cbx_bom_kits` and `#__cbx_bom_kit_items` (`materials-kit`, `materials-kit-item`)
 
 A kit: `id`, `name` (varchar 200 - a product transfer matches a kit by this name on the target
 install), `note`, `ordering`. Unconditional, one level (parts, not kits), shared across
@@ -294,7 +294,7 @@ products; the condition sits on the row. Delete guard: refused while a row names
 A kit item: `id`, `kit_id` (FK → kits, CASCADE), `part_id` (FK → parts, RESTRICT), `quantity`
 (decimal(20,4), default 1, must be positive), `ordering`.
 
-### 2.9 `#__configbox_bom_reference_configs` (`materials-reference`)
+### 2.9 `#__cbx_bom_reference_configs` (`materials-reference`)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -311,7 +311,7 @@ A kit item: `id`, `kit_id` (FK → kits, CASCADE), `part_id` (FK → parts, REST
 The run columns are the runner's: the model restores them from the stored record on every
 update and nulls them on insert.
 
-### 2.10 `#__configbox_bom_changes` - the history (`materials-change`)
+### 2.10 `#__cbx_bom_changes` - the history (`materials-change`)
 
 Read-only. `id`, `product_id` (**no FK** - a deleted product's log is still a log),
 `revision` (the list's revision **after** the change), `record_type` (`row` · `group` ·
@@ -319,7 +319,7 @@ Read-only. `id`, `product_id` (**no FK** - a deleted product's log is still a lo
 (varchar 500, in words), `before` / `after` (JSON), `user_id`, `changed_at`. Indexed by
 (`product_id`, `revision`).
 
-### 2.11 Columns on `#__configbox_products`
+### 2.11 Columns on `#__cbx_products`
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -330,7 +330,7 @@ Read-only. `id`, `product_id` (**no FK** - a deleted product's log is still a lo
 The products model also exposes `materials_groups`, `materials_rows` and `materials_references`
 as child entries (the product's list travels with a product transfer).
 
-### 2.12 The frozen lines - `#__cbcheckout_order_bom_lines` and `#__cbx_order_line_bom`
+### 2.12 The frozen lines - `#__cbx_classic_order_bom_lines` and `#__cbx_order_line_bom`
 
 No model; written and read by `ConfigboxBomHelper`. The legacy table keys by `order_id` +
 `position_id` (FK → order positions, CASCADE - the only FK); the Commerce 2 table, created only
@@ -354,7 +354,7 @@ the same 30 columns:
 | `problem` | varchar(500); cleared when a planner corrects the quantity |
 | `ordering` | within the position |
 
-### 2.13 `#__cbcheckout_order_bom_pushes` - the hand-overs
+### 2.13 `#__cbx_classic_order_bom_pushes` - the hand-overs
 
 No model, no FKs (a push record outlives its source). `id`, `order_id`, `source_id`,
 `source_title` (at push time), `status` (`ok` · `failed`), `trigger_kind` (`manual` · `status` ·
@@ -362,7 +362,7 @@ No model, no FKs (a push record outlives its source). `id`, `order_id`, `source_
 (what the ERP answered), `message` (the confirmation or the error), `pushed_by`, `pushed_at`.
 One row per attempt: a failed push and its retry are both on record.
 
-### 2.14 Settings (`#__configbox_config`)
+### 2.14 Settings (`#__cbx_config`)
 
 | Setting | Meaning |
 |---|---|
@@ -775,7 +775,7 @@ dialog. Costs and margins are shown only to users who may see them
 
 ### 7.1 Parts
 
-The catalogue (`#__configbox_parts`, §2.1) is a mirror of the ERP's item master keyed by the
+The catalogue (`#__cbx_bom_parts` (old name `#__configbox_parts`), §2.1) is a mirror of the ERP's item master keyed by the
 **part number** - unique install-wide, across sources. Three statuses:
 
 | Status | Comes about | Means |
@@ -790,7 +790,7 @@ ERP's) travels onto frozen lines; a change of revision after an order does not t
 
 ### 7.2 Sources and the sync
 
-A **source** (`#__configbox_part_sources`, §2.2) names an adapter (`source_key`) and holds its
+A **source** (`#__cbx_part_sources` (old name `#__configbox_part_sources`), §2.2) names an adapter (`source_key`) and holds its
 settings blob (secrets encrypted at rest through `ConfigboxSecretStore`; a blank secret on save
 keeps the stored value; the API never returns the blob). `ConfigboxPartSyncHelper` runs a
 source:
@@ -922,8 +922,8 @@ The shop-manager **notification** (`observers/Notifications.php`) attaches the t
 ### 10.1 The entity API
 
 Every materials model is an entity of the [Entity API](com_configbox_entity_api.md) in the
-**`materials`** area (scopes `materials:read` / `materials:write`; the `production` token preset
-is `materials:write` + `orders:read`). Paths `GET|POST /cbx-api/v1/<entity>`,
+**`materials`** area (scopes `materials:view` / `materials:manage`; the `production` token preset
+is `materials:manage` + `orders:view`). Paths `GET|POST /cbx-api/v1/<entity>`,
 `GET|PATCH|DELETE /cbx-api/v1/<entity>/<id>`; schemas at `/cbx-api/v1/schemas/{read,write}/<entity>.json`.
 
 | Entity | Model | Operations | Notes |
@@ -952,18 +952,18 @@ a delete of something in use.
 
 ### 10.2 The materials resource
 
-`controllers/apiv1.php::handleMaterials()`, envelope `{data: …}`. The served OpenAPI document
+`src/Api/Controllers/ApiV1Controller.php::handleMaterials()`, envelope `{data: …}`. The served OpenAPI document
 (`/cbx-api/v1/openapi.json`, `configbox:api:export`) lists these six operations and the ten
 entities under the **Materials** tag:
 
 | Method | Path | Scope | Gives |
 |---|---|---|---|
-| GET | `materials/resolve?product=<id>&s[<questionId>]=<selection>…&quantity=<n>` | `materials:read` | the resolver's result (§3.7) for any selection map - nothing is stored |
-| GET | `materials/position/<cartPositionId>` | `materials:read` | the same for a live cart position (its selections and quantity) |
-| GET | `materials/order/<orderId>` | `materials:read` | the frozen materials: `positions` (each with its lines), `flattened`, `cutList`, `problems`, `revisionRange`, `hasLines`, `totals` |
-| GET | `materials/order/<orderId>/document` | `materials:read` | the hand-over document (§8.1) - the pull-style ERP integration |
-| POST | `materials/order/<orderId>/push` `{source_id?}` | `materials:write` | pushes to one source, or to every pushable one; `{pushes: [{id, status, erpDocumentId, message, sourceId, sourceTitle}]}`; a refusal is `PUSH_REFUSED` |
-| POST | `materials/parts` `{source, complete, parts: [{partNumber, title, unit?, externalId?, description?, packSize?, weight?, unitCost?, revision?, active?}]}` | `materials:write` | the ERP pushes its item master into a `push` source; `{run, status, batch, seen, created, updated, adopted, obsoleted, complete}`; `complete: true` on the last batch obsoletes what the batches did not deliver; the whole batch is refused when an entry lacks `partNumber` or `title` |
+| GET | `materials/resolve?product=<id>&s[<questionId>]=<selection>…&quantity=<n>` | `materials:view` | the resolver's result (§3.7) for any selection map - nothing is stored |
+| GET | `materials/position/<cartPositionId>` | `materials:view` | the same for a live cart position (its selections and quantity) |
+| GET | `materials/order/<orderId>` | `materials:view` | the frozen materials: `positions` (each with its lines), `flattened`, `cutList`, `problems`, `revisionRange`, `hasLines`, `totals` |
+| GET | `materials/order/<orderId>/document` | `materials:view` | the hand-over document (§8.1) - the pull-style ERP integration |
+| POST | `materials/order/<orderId>/push` `{source_id?}` | `materials:manage` | pushes to one source, or to every pushable one; `{pushes: [{id, status, erpDocumentId, message, sourceId, sourceTitle}]}`; a refusal is `PUSH_REFUSED` |
+| POST | `materials/parts` `{source, complete, parts: [{partNumber, title, unit?, externalId?, description?, packSize?, weight?, unitCost?, revision?, active?}]}` | `materials:manage` | the ERP pushes its item master into a `push` source; `{run, status, batch, seen, created, updated, adopted, obsoleted, complete}`; `complete: true` on the last batch obsoletes what the batches did not deliver; the whole batch is refused when an entry lacks `partNumber` or `title` |
 
 A selection for a question with answers is the answer id; for a free-input question the typed
 value; questions left out are unanswered (a rule on them does not hold, a pattern placeholder on
@@ -1061,7 +1061,7 @@ API, the spreadsheet (`settings` column) and the assistant the moment its file e
 
 ## 12. Testing seams
 
-`controllers/testautomation.php` (per-request superuser credentials, no session) has a seam for
+`src/Store/Controllers/TestAutomationController.php` (per-request superuser credentials, no session) has a seam for
 every step the E2E suite needs, so a spec can place an order headlessly, read the frozen lines,
 push to a fixture ERP and see what it received:
 

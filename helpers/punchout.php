@@ -90,7 +90,7 @@ class ConfigboxPunchoutHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id` FROM `#__configbox_users` WHERE `id` = ".$cbUserId." AND `is_temporary` = 0");
+		$db->setQuery("SELECT `id` FROM `#__cbx_users` WHERE `id` = ".$cbUserId." AND `is_temporary` = 0");
 		$customerExists = (bool) $db->loadResult();
 		if (!$customerExists) {
 			$message = ($cbUserId > 0)
@@ -172,7 +172,7 @@ class ConfigboxPunchoutHelper {
 				u.`billing_first_name`, u.`billing_last_name`, u.`billing_email`, u.`billing_company_name`,
 				m.`id` AS `access_id`, m.`name` AS `access_name`
 			FROM `#__cbx_punchout_account` AS a
-			LEFT JOIN `#__configbox_users` AS u ON u.`id` = a.`cb_user_id`
+			LEFT JOIN `#__cbx_users` AS u ON u.`id` = a.`cb_user_id`
 			LEFT JOIN `#__cbx_machine_access` AS m ON m.`punchout_account_id` = a.`id`
 			".($onlyOn ? "WHERE a.`published` = 1" : "")."
 			ORDER BY a.`published` DESC, a.`id` DESC");

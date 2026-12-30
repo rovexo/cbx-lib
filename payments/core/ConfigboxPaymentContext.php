@@ -62,7 +62,7 @@ class ConfigboxPaymentContext {
 		// need it decide their own fallback.
 		if (!empty($order->orderAddress->billing_country_id)) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `country_2_code` FROM `#__configbox_countries` WHERE `id` = :id",
+			$db->setPreparedQuery("SELECT `country_2_code` FROM `#__cbx_countries` WHERE `id` = :id",
 				array('id' => (int) $order->orderAddress->billing_country_id));
 			$ctx->billingCountryCode = strtoupper((string) $db->loadResult());
 		}
@@ -70,7 +70,7 @@ class ConfigboxPaymentContext {
 		$ctx->returnUrl  = ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=handleReturn');
 		$ctx->cancelUrl  = ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=handleCancel');
 		// The provider's messages: on the store's public address for them, where one is set (publicWebhookUrl())
-		$ctx->webhookUrl = ConfigboxPaymentUrls::publicWebhookUrl(ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=webhook&output_mode=view_only'));
+		$ctx->webhookUrl = ConfigboxPaymentUrls::sharedWebhookUrl('paymentgateway', ConfigboxPaymentUrls::absolute('index.php?option=com_configbox&controller=paymentgateway&task=webhook&output_mode=view_only'));
 
 		return $ctx;
 

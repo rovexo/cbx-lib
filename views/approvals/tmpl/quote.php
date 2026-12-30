@@ -5,8 +5,8 @@ defined('CB_VALID_ENTRY') or die();
  * how long it is valid and what it comes to. configbox/approvals works the totals out while somebody types;
  * releasing or "Save for later" takes what the fields hold (ConfigboxQuotePricing), and the server's figures count.
  *
- * Hooks: .cb-approval-line[data-line-id], input.cb-approval-unit-price[data-list-price], .cb-approval-discount-input,
- * .cb-approval-valid-until-input, [data-quote-total], [data-line-total].
+ * Hooks: .cb-approval-line[data-line-id][data-delivery], input.cb-approval-unit-price[data-list-price], .cb-approval-discount-input,
+ * .cb-approval-valid-until-input, [data-quote-total], [data-line-total], [data-calculated][data-cart-discount].
  *
  * @var $this ConfigboxViewApprovals
  */
@@ -24,7 +24,10 @@ $currency = (string) $quote->currency;
 $editable = $adjust['maySetPrices'];
 $prefix = 'cb-approval-'.$item->key;
 $total = !empty($d['projection']['totals']) ? (float) $d['projection']['totals']['net'] : (float) $quote->total_net;
-$calculated = 0.0;
+// The customer-group discount the cart carried, a fixed amount (ConfigboxDocumentDiscount::amountFor): the quote
+// as calculated already had it, and it stays whatever prices are typed.
+$cartDiscount = (isset($quote->cart_discount) && $quote->cart_discount !== null) ? (float) $quote->cart_discount : (float) ($quote->total_discount ?? 0);
+$calculated = 0.0 - $cartDiscount;
 foreach ($d['lines'] as $line) {
 	$calculated += (float) $line['calculatedUnitNet'] * (int) $line['quantity'];
 }
@@ -40,6 +43,10 @@ $requested = ($item->requestedBy !== '')
 		<?php if ($item->link !== '') { ?><a class="cb-link cb-approval-item-open" href="<?php echo hsc($this->linkTo($item->link));?>"><?php echo KText::_('APPROVALS_SEE_QUOTE', 'See the whole quote');?></a><?php } ?>
 	</div>
 
+	<?php if (trim((string) $quote->buyer_note) !== '') { ?>
+		<p class="cb-approval-quote-note"><strong><?php echo KText::_('COMMERCE2_QUOTE_LABEL_BUYER_NOTE', 'Note from the buyer');?></strong><br><?php echo nl2br(hsc((string) $quote->buyer_note));?></p>
+	<?php } ?>
+
 	<table class="cb-approvals-table cb-approval-lines">
 		<thead>
 			<tr>
@@ -52,7 +59,7 @@ $requested = ($item->requestedBy !== '')
 		</thead>
 		<tbody>
 			<?php foreach ($d['lines'] as $line) { ?>
-				<tr class="cb-approval-line" data-line-id="<?php echo (int) $line['id'];?>" data-quantity="<?php echo (int) $line['quantity'];?>">
+				<tr class="cb-approval-line" data-line-id="<?php echo (int) $line['id'];?>" data-quantity="<?php echo (int) $line['quantity'];?>"<?php echo !empty($line['delivery']) ? ' data-delivery="1"' : '';?>>
 					<td>
 						<span class="cb-approval-line-title"><?php echo hsc($line['title']);?></span>
 						<?php if ($line['code'] !== '') { ?><span class="cb-approvals-muted cb-approval-line-code"><?php echo hsc($line['code']);?></span><?php } ?>
@@ -88,7 +95,7 @@ $requested = ($item->requestedBy !== '')
 				<input type="date" class="cb-field cb-approval-valid-until-input" id="<?php echo hsc($prefix.'-valid');?>" name="valid_until" value="<?php echo hsc($adjust['suggestedValidUntil']);?>" />
 			</div>
 		</div>
-		<dl class="cb-approval-quote-totals" data-calculated="<?php echo hsc(sprintf('%.4F', $calculated));?>">
+		<dl class="cb-approval-quote-totals" data-calculated="<?php echo hsc(sprintf('%.4F', $calculated));?>" data-cart-discount="<?php echo hsc(sprintf('%.4F', $cartDiscount));?>">
 			<dt class="cb-approvals-muted" data-quote-changed<?php echo $changed ? '' : ' hidden="hidden"';?>><?php echo KText::_('APPROVALS_FACT_CALCULATED', 'As calculated');?></dt>
 			<dd class="cb-approvals-muted" data-quote-changed<?php echo $changed ? '' : ' hidden="hidden"';?>><?php echo hsc(cbdocprice($calculated, $currency));?></dd>
 			<dt class="cb-approvals-muted" data-quote-changed<?php echo $changed ? '' : ' hidden="hidden"';?>><?php echo KText::_('APPROVALS_YOUR_CHANGES', 'Your changes');?></dt>

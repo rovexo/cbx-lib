@@ -7,7 +7,7 @@ One conversation of the journal, turn by turn: what the visitor (or the customer
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:read` |
+| Needs | `conversations:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

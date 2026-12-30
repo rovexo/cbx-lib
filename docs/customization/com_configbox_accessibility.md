@@ -1,10 +1,10 @@
 # Accessibility of the storefront — customizing it
 
-> **Audience:** developers customizing a store · **Scope:** the focus ring, the skip link, the error summary of the
-> checkout, the live announcements, dialogs · **Last reviewed:** 2026-12-21
+> **Audience:** developers customizing a store · **Scope:** the focus ring, the skip link, what a form does when
+> something is wrong, the live announcements, dialogs · **Last reviewed:** 2026-12-26
 
 **TL;DR** — The storefront is built for WCAG 2.1 AA (the level the European Accessibility Act points to). What
-you change through the usual channels - tokens in `custom.css`, template parts, KText overrides, AMD hooks - keeps
+you change through the usual channels - tokens in `custom.css`, template parts, KText overrides, script modules - keeps
 it that way if you follow the notes below. The store owner's side (alt texts, the brand colour, the statement) is
 in the Admin Guide: [Make your store accessible](../admin-guide/settings/make-your-store-accessible.md).
 
@@ -77,22 +77,35 @@ The list itself is `HOST_SKIP_LINKS` of the module `configbox/a11y`.
 | `cbx:skip-link-host` | Event on `document` when CBX left it to the host's link, `detail: { link, target }` (the host's link, the ConfigBox view). |
 | `SKIP_TO_MAIN_CONTENT` | The text, through [language overrides](com_configbox_language_overrides.md). |
 
-Pinned headers: the skip link's target and the error summary scroll to below a header your template pins
+Pinned headers: the skip link's target and a field with a problem scroll to below a header your template pins
 (`configbox/stickytop` measures it as `--cb-host-header-height`; a template that pins its header only on scroll
 sets `window.stickyHeaderHeight`).
 
-## The error summary of the checkout
+## When a form has something wrong
 
-When "Place order" finds something missing or wrong, a box at the top of the checkout lists each problem as a link
-to its field and takes the focus; each item goes as its field is put right, the box with the last one. The fields
-keep their own message under them (`aria-invalid`, `aria-describedby`), with a warning sign before the words.
+When "Place order" or "Request a quote" finds something missing or wrong - in the browser, or in the server's answer -
+every such field gets its message under it (`aria-invalid`, `aria-describedby`, a warning sign before the words). The
+first of them takes the focus and is scrolled into the middle of the window, below a pinned header; in a dialog the
+dialog's body scrolls. The page does not jump to its top, and nothing is said a second time above the form. A problem that
+belongs to no field ("Your cart is empty") is a notice right above the form's buttons, which takes the focus instead.
 
 | Piece | Where |
 |---|---|
-| Template part | `commerce2checkout` › `errorsummary` (`$this->renderView('errorsummary')` in `default.php`). Override it in `data/customization/templates/commerce2checkout/errorsummary.php`; keep `[data-cb-error-summary]`, `.cb-error-summary-title`, `.cb-error-summary-list`, `tabindex="-1"` and `data-text-one` / `data-text-many`. Leave the part out and the first wrong field takes the focus instead, as before. |
-| Script | `configbox/fielderrors`: `showSummary(summary, scope, extra)`, `hideSummary(summary)`, `dropFromSummary(field)`, `focusField(field)`. The same markup and calls work in a form of your own: give each field an id, its message an element `<id>_error`, and mark it with `fieldErrors.setMark(field, message)`. |
-| Texts | `FORM_ERROR_SUMMARY_ONE` ("Please check 1 thing"), `FORM_ERROR_SUMMARY_MANY` ("Please check %s things"); each item is the field's own message (`data-message-missing` / `data-message-invalid`). |
-| Look | `.cb-error-summary` (2px `--cb-danger` border on the surface, the icon `warning`), `.cb-error-text` (the field's message; the sign is the mask `--cb-error-icon`). |
+| Script | `configbox/fielderrors`: `setMark(field, message)`, `focusFirstInvalid(scope)`, `focusField(field)`, `getInvalidFields(scope)`, `markRequired(scope)`, `showNotice(anchor, message)`, `showServerIssues(view, form, {anchor, mark})`. The same calls work in a form of your own: give each field an id and its message an element `<id>_error`. |
+| Event | `cb-form-invalid` on the first field with a problem, bubbling, `detail: { field, fields }` (the field that took the focus, all fields with a problem). Listen on the form or on `document`, for tracking or to open a section of your own that hides the field. |
+| The server's answer | A controller that sends the visitor back keeps the problems with `ConfigboxGuestAccount::keepIssues(array(array('field' => 'guest_email', 'message' => '...')))`; an entry without `field` becomes the notice. The page's view puts them into `data-field-issues` of its view element, and `showServerIssues()` marks the fields and moves the focus once the page is ready. In the dialog "Add to a quote" the answer's `guestIssues` and `buyerIssues` are shown the same way, without a reload. |
+| Notice | `.cb-notice.cb-notice-danger.cb-form-notice[data-cb-form-notice]`, `role="alert"`, put before the anchor (the checkout: `.commerce2-place-order-row`; the quote request: `.commerce2-exit-actions`). |
+| Texts | Each message is the field's own (`data-message-missing` / `data-message-invalid`). |
+| Either of two | `data-required-unless="<id of the other field>"` next to `data-required="1"`: the field may stay empty once the other one is filled in, as the recipient does when a company is given. |
+| Look | `.cb-error-text` (the field's message; the sign is the mask `--cb-error-icon`). |
+
+**A summary at the top, if you want one.** Before 4.2 a box above the checkout and the quote request listed every problem
+as a link and took the focus. It is still there to opt in: render the part in your override of
+`commerce2checkout/default.php` (`$this->renderView('errorsummary')`) or `commerce2exit/self.php`
+(`$this->renderPartOf('commerce2checkout', 'errorsummary')`), as the first thing in the form. Where the form has the box,
+the scripts fill it and give it the focus as before (`showSummary()`, `hideSummary()`, `dropFromSummary()`; texts
+`FORM_ERROR_SUMMARY_ONE`, `FORM_ERROR_SUMMARY_MANY`; look `.cb-error-summary`). Keep `[data-cb-error-summary]`,
+`.cb-error-summary-title`, `.cb-error-summary-list`, `tabindex="-1"` and `data-text-one` / `data-text-many`.
 
 ## Announcements (live regions)
 
@@ -103,13 +116,13 @@ template, and do not add live regions of your own for the same thing: two region
 |---|---|
 | A new total in the configurator | The price bar's `data-total-announcement` (part `pricebar`, KText `PRICEBAR_TOTAL_ANNOUNCEMENT`, `%s` = the amount). `configbox/configurator` reads `.cb-pricebar-amount` and says it through `configbox/pageloader::announce()` only when the total changed. |
 | A new page of the configurator | `data-page-announcement` on `.cb-configurator-main` ("Step 2 of 3: Legs"); the page's heading takes the focus. |
-| Your own message | `pageloader.announce(text)` (AMD `configbox/pageloader`): one shared polite region, `.cb-live-region`, outside the views. |
+| Your own message | `pageloader.announce(text)` (module `configbox/pageloader`): one shared polite region, `.cb-live-region`, outside the views. |
 | A question's message | `#question-error-<id>` (part `validation_feedback`), tied to the field by `aria-describedby`. |
 | Cart quantity, checkout payment | `.cb-cart-quantity-error`, `.commerce2-payment-message`. |
 
 ## Dialogs
 
-Dialogs are Bootstrap 5 modals (AMD `bootstrap`, never a global). Bootstrap keeps the focus inside while one is
+Dialogs are Bootstrap 5 modals (`import bootstrap from 'bootstrap'`, never a global). Bootstrap keeps the focus inside while one is
 open. When it closes and the focus would be lost, `configbox/a11y` gives it back to the control that had it when
 the dialog opened - also for dialogs your script opens. Give a dialog of your own an `aria-labelledby` pointing to
 its title, and a close button with a name (`aria-label` through KText).

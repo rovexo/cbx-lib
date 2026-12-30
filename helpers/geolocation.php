@@ -60,17 +60,7 @@ class ConfigboxGeolocation {
 	 * @return string The service's own blob (ConfigboxProviderSettings), secrets as stored
 	 */
 	public static function getOwnBlob($providerKey, $blob) {
-
-		$prefix = $providerKey.'.';
-		$own = array();
-
-		foreach (ConfigboxProviderSettings::parseBlob($blob) as $name => $value) {
-			if (strpos($name, $prefix) === 0) {
-				$own[substr($name, strlen($prefix))] = $value;
-			}
-		}
-
-		return self::writeBlob($own);
+		return Rovexo\CbxCore\Cbx::get(Rovexo\CbxCore\Framework\Properties\Modules\ModuleSettings::class)->takeOut((string) $providerKey, (string) $blob);
 	}
 
 	/**
@@ -82,27 +72,7 @@ class ConfigboxGeolocation {
 	 * @return string
 	 */
 	public static function replaceOwnBlob($providerKey, $ownBlob, $blob) {
-
-		$prefix = $providerKey.'.';
-		$pairs = array_filter(ConfigboxProviderSettings::parseBlob($blob), function($name) use ($prefix) { return strpos($name, $prefix) !== 0; }, ARRAY_FILTER_USE_KEY);
-
-		foreach (ConfigboxProviderSettings::parseBlob($ownBlob) as $name => $value) {
-			$pairs[$prefix.$name] = $value;
-		}
-
-		return self::writeBlob($pairs);
-	}
-
-	/**
-	 * @param string[] $pairs As stored: an encrypted secret stays the ciphertext it is
-	 * @return string
-	 */
-	protected static function writeBlob(array $pairs) {
-		$fields = array();
-		foreach (array_keys($pairs) as $name) {
-			$fields[] = array('name' => $name, 'type' => 'text');
-		}
-		return ConfigboxProviderSettings::buildBlobFromFields($fields, $pairs);
+		return Rovexo\CbxCore\Cbx::get(Rovexo\CbxCore\Framework\Properties\Modules\ModuleSettings::class)->putBack((string) $providerKey, (string) $ownBlob, (string) $blob);
 	}
 
 	/**

@@ -439,7 +439,7 @@ class ConfigboxLegalAcceptance {
 	/**
 	 * The privacy tools' area "legal" (ConfigboxPrivacy::getAreas()): what the person accepted (#__cbx_legal_acceptance),
 	 * the withdrawals they declared (#__cbx_order_withdrawal) and the changes of their newsletter consent
-	 * (#__configbox_consent_log).
+	 * (#__cbx_consent_log).
 	 *
 	 * @param array $subject ConfigboxPrivacy's subject (cbUserIds, partyIds)
 	 * @return array rows, files
@@ -459,7 +459,7 @@ class ConfigboxLegalAcceptance {
 		}
 
 		if ($cbUserIds) {
-			$db->setPreparedQuery("SELECT 'newsletter_consent' AS `record`, c.* FROM `#__configbox_consent_log` AS c WHERE c.`customer_id` IN (:ids) ORDER BY c.`id`", array('ids' => $cbUserIds));
+			$db->setPreparedQuery("SELECT 'newsletter_consent' AS `record`, c.* FROM `#__cbx_consent_log` AS c WHERE c.`customer_id` IN (:ids) ORDER BY c.`id`", array('ids' => $cbUserIds));
 			$rows = array_merge($rows, (array) $db->loadAssocList());
 		}
 
@@ -492,7 +492,7 @@ class ConfigboxLegalAcceptance {
 
 		$cbUserIds = array_map('intval', (array) $subject['cbUserIds']);
 		if ($cbUserIds) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_consent_log` WHERE `customer_id` IN (:ids)", array('ids' => $cbUserIds));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_consent_log` WHERE `customer_id` IN (:ids)", array('ids' => $cbUserIds));
 			$kept += (int) $db->loadResult();
 		}
 

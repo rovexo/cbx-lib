@@ -41,7 +41,7 @@ only reach the areas its key was given.
   [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 - A store on a web address the assistant's computer can reach. For an assistant running on the
   same server as the store, a developer can connect it locally instead.
-- An **API key** for the assistant — see [Manage API keys](../settings/manage-api-tokens.md).
+- An **API key** for the assistant — see [Manage keys](../settings/manage-api-tokens.md).
   The key decides what the assistant may touch, so choose it deliberately (next section).
 - An AI tool that can connect to an MCP server over the web and send a key with each request (a
   "bearer token", or an "Authorization" header). Claude Code does; so do many editors and desktop
@@ -50,29 +50,26 @@ only reach the areas its key was given.
 
 ## Give it exactly the access the job needs
 
-Open **Automation → API Keys** in the CBX menu, click **Add**, name the key after the assistant
-("Catalog assistant", "Claude — Anna"), and use one of the **Presets** above the grid:
+Open **Automation > Keys**. For your own assistant choose **My keys** and **New personal key**: it never does more than you
+may yourself. For an assistant the whole team uses, choose **New store key**. Name it after the assistant ("Catalog
+assistant") and tick what the job needs:
 
-| Preset | The assistant may … | It cannot … |
-|---|---|---|
-| **author** | Build and maintain the catalog: products, pages, questions, answers, texts in every language, pictures, detail panes, product lists, rules and prices. **Start with this one.** | See a single customer or order |
-| **insights** | Read the catalog and the visitor conversations, and tell you what people ask that your store does not answer | Change anything |
-| **improve** | Work through the [recommendations](send-recommendations-to-your-team.md): read the visitor conversations, change the catalog and the store settings, and set recommendations to completed | See a customer or an order |
-| **fulfilment** | Work orders — move them along by status, check pending payments with the payment provider — and see the customers they belong to | Touch the catalog |
-| **production** | Feed the parts catalogue of the materials lists from your ERP, and read the materials of orders | Touch the catalog or customers |
-| **operator** | Change store settings, taxes, shipping and payment, and do the installation's housekeeping (database updates, caches) | See customers, orders or the catalog's structure |
-| **everything** | All of the above, at once — the whole store | — |
+| Job | Tick |
+|---|---|
+| Build and maintain the catalog: products, questions, texts, pictures, rules, prices. **Start with this one.** | Catalogue: Manage |
+| Tell you what visitors ask that your store does not answer | Catalogue: View, Conversations: View |
+| Work through the [recommendations](send-recommendations-to-your-team.md) | Catalogue, Conversations and Settings: Manage |
+| Move orders along and see whose they are | Orders: Manage, Customers: View |
+| Feed the parts of the materials lists from your ERP | Materials: Manage, Orders: View |
+| Look at everything, change nothing | the button **Reading only** |
 
-Then adjust the boxes if the job is different, and save. **Copy the key from the screen right
-away** — it is shown once.
+Click **Create key** and **copy it right away**: it is shown once.
 
-Two boxes deserve a moment's thought before you tick them:
+Two areas deserve a moment's thought:
 
-- **customers** and **orders** are personal data. Give an assistant those rows only when its job is
-  about customers or orders, and prefer *read* unless it really has to change them.
-- **code** lets the assistant write price calculations as program code — program code running on
-  your server. No preset ticks it. Tick it yourself, only for an assistant a developer is
-  supervising, and untick it again when that work is done.
+- **Customers**, **Quotes** and **Orders** hold personal data. Tick them only when the job is about them, and prefer **View**.
+- **PHP code** lets the assistant write calculations as program code that runs on your server. Tick it only for an
+  assistant a developer is supervising, and revoke the key when that work is done.
 
 An expiry date is a good habit for an assistant used for one project: the access ends by itself.
 
@@ -163,7 +160,7 @@ yet, write to support@cbx-configurator.com: we make it so.
 - **AI Assistant → Agent activity** lists what assistants did in the back office, one line per step,
   under *Back office records* and *Back office maintenance* — see
   [See what assistants did](see-what-assistants-did.md).
-- **Automation → API Keys** shows when each key was last used. An assistant key that has gone quiet
+- **Automation > Keys** shows when each key was last used. An assistant key that has gone quiet
   can be revoked.
 - If a key leaks, revoke it and create a new one; the assistant reconnects with the replacement.
 
@@ -172,7 +169,7 @@ yet, write to support@cbx-configurator.com: we make it so.
 - The same key works for the store's ordinary API too — one credential, one meaning.
 - The assistant's changes land immediately and there is no undo, exactly as if a person had saved
   the form.
-- **Developers** can also run the store's MCP server on the server itself, without a key, through
+- **Developers** can also run the store's MCP server on the server itself, with a key in `CBX_KEY`, through
   the CBX command line — see the [MCP server reference](../../technical/com_configbox_mcp_server.md).
 - This is separate from the AI product assistant on your configurator pages and from your customers'
   own AI agents: [Let customers use their own assistant](let-customers-use-their-own-assistant.md)

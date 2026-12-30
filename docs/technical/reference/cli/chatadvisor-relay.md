@@ -33,9 +33,9 @@ Dry-run prints the exact versioned envelope (schemaVersion, install identity - a
 
 The visitors' own words are a separate switch (`ai_vendor_relay_verbatim`, on by default). With it off every evidence `quote` goes out null and the rest of the recommendation is unchanged; dry-run says which way it is set, because a nulled quote and an evidence entry that never had one look identical in the JSON.
 
-Each attempt is recorded per recommendation in `#__configbox_chat_recommendation_relays` - status, attempt count, last error, whether the quotes went. A failed batch stays due and is retried; this command warns when anything is sitting on a failed last attempt.
+Each attempt is recorded per recommendation in `#__cbx_chat_recommendation_relays` - status, attempt count, last error, whether the quotes went. A failed batch stays due and is retried; this command warns when anything is sitting on a failed last attempt.
 
-Pass the global `--live-site=https://www.example.com` (or set a real `$live_site` in configuration.php): the store's identity at the hub is made from its address, and the console's placeholder address would make it another store there.
+Where the website system does not tell a command the store's address, pass it with the global `--live-site=https://www.example.com` (on Joomla a real `$live_site` in configuration.php does as well), on WordPress with `--url`. The store's identity at the hub is made from its address, and the console's placeholder address would make it another store there.
 
 ## Exit codes
 

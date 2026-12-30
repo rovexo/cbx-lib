@@ -9,13 +9,13 @@ references are point-in-time (component **3.8.57**, December 2026); verify again
 
 | Piece | Where |
 |---|---|
-| Area and request-page controllers | `controllers/commerce2customer.php`, `controllers/commerce2customerrequest.php` |
-| Modes, links, tabs, the request and its decision, the queue's type registry | `helpers/commerce2customerarea.php` (`ConfigboxCommerce2CustomerArea`) |
+| Area and request-page controllers | `src/Customer/Controllers/Commerce2CustomerController.php`, `src/Customer/Controllers/Commerce2CustomerRequestController.php` |
+| Modes, links, tabs, the request and its decision, the queue's type registry | the services under `src/Customer/Area/` (links, tabs, product list), `src/Customer/CompanyAccounts/` (offer, request fields, request, decision, the applicant's account) and `src/Customer/AccountRequests/` (the kinds on the Account requests screen). `ConfigboxCommerce2CustomerArea` (`helpers/commerce2customerarea.php`) keeps the old names and passes each call on |
 | The four e-mails | `helpers/commerce2customermail.php` (`ConfigboxCommerce2CustomerMail`) |
 | The area's view and tabs | `views/commerce2customer/` (`tmpl/default.php`, `tab_*.php`, the list parts `list_quotes.php`, `list_orders.php`, `list_filters.php`, `list_paging.php`, `list_empty.php`, `companyaccount.php`, and the parts shared with the partner area `company_change.php`, `currency_card.php`, `currency_tile.php`, `timezone_card.php`); each part is loaded with `renderView()` and can be overridden alone ([Customer area](../customization/storefront/customer-area.md#parts-and-what-they-read)) |
 | A company request in the back office | `views/companies/tmpl/companyrequest.php`; the new company's form: `views/companyrequestform`, `helpers/companyfromrequest.php` |
 | Route parsing and building | `router.php` (the `customer-area` / `company-request` block), path words in `ConfigboxCommerce2Partner::PATH_WORDS` |
-| Settings | `models/config.php` (group `company_accounts_start`, *Direct customers*, 720-724), `helpers/commerce2settingsfields.php` |
+| Settings | `src/Store/Models/ConfigModel.php` (group `company_accounts_start`, *Direct customers*, 720-724), `helpers/commerce2settingsfields.php` |
 | Schema | `helpers/updates/3.8.57.php` |
 | Styles | `assets/css/commerce2-partner.css` (the area shares the partner area's `c2p-*` classes) |
 
@@ -58,7 +58,10 @@ application.
   `none` / `pending` / `rejected` / `member`; the area's head shows it as a badge.
 - **Approve** (`decide()` with `approved`): either an existing direct-customer company is named, or
   `createCompanyForRequest()` makes one from the request, with the chosen customer group. The
-  applicant becomes `admin` of a company made for them and `buyer` of an existing one.
+  applicant becomes `admin` of a company made for them and `buyer` of an existing one. A request that
+  is approved already is not approved again - not for the same company and not for another one:
+  `decide()` refuses with "This was already decided." (`APPROVALS_ALREADY_DECIDED`) and changes
+  nothing. A declined request may still be approved, and an approved one declined.
 - **Decline** keeps the row as `rejected` with the note; the applicant reads the note on the
   company tab, finds the form filled with what they sent, and may send it again (the same row goes
   back to `pending`).
@@ -94,8 +97,9 @@ follows the sales partner mails in `helpers/commerce2partnermail.php`.
 
 ## The queue's type registry
 
-*Commerce › Account requests* (`controllers/companies.php`, `show=requests`) lists every request
-type from one registry, `ConfigboxCommerce2CustomerArea::getRequestTypeRegistry()`:
+*Commerce › Account requests* (`src/Customer/Controllers/CompaniesController.php`, `show=requests`) lists every request
+type from one registry, `Customer\AccountRequests\AccountRequestKinds::getAll()` (old name
+`ConfigboxCommerce2CustomerArea::getRequestTypeRegistry()`):
 
 | Key | Meaning |
 |---|---|
@@ -196,7 +200,10 @@ applies the VAT ID's mode (issue on `company_tax_id`), so the set-up form and
 
 `ConfigboxCommerce2Mandate::setMemberMandate()` is the one rule for a member's role, both limits and
 `agents_allowed`: it collects issues per field (`member_role`, `order_limit_net`,
-`order_limit_month_net`, `agents_allowed`, and the last administrator on `member_role`). Callers:
+`order_limit_month_net`, `agents_allowed`, and the last administrator on `member_role`). It changes
+people who belong to the company only: for anybody else it refuses with "That person does not belong
+to this company." (`COMMERCE2_COMPANY_NOT_A_MEMBER_STAFF`) before it looks at a field. Adding a colleague
+is `saveMember()`'s matter (it checks who may join). Callers:
 `saveMember()` (the Company tab; `member_party_id` edits an existing member instead of adding by
 e-mail) and `setMemberMandateByStaff()` (the back office, `ConfigboxControllerCompanies::saveMemberMandate`,
 JSON with `issues` and the refreshed list; refused for sales partners and for regional sales
@@ -273,7 +280,7 @@ one. `#__cbx_company.change_requested` mirrors "one waits" for the list's badge 
   "Change the request") and `dialog` (a Bootstrap 5 modal holding the form). The views set
   `changeRequest`, `changeSections`, `changeFieldsBySection`, `changeValues`, `countries`,
   `urlRequestChange`, `urlWithdrawChange`, `mayRequestChange`. `configbox/commerce2companychange`
-  opens the dialog (`[data-c2p-dialog="<modal id>"]`, Bootstrap from AMD, native events) and clears
+  opens the dialog (`[data-c2p-dialog="<modal id>"]`, Bootstrap by import, native events) and clears
   the backdrop when `configbox/xhrforms` replaces the view after a successful send; a refused send
   is marked inside the still open dialog.
 - Back office: the request registry's `company_change` card (`ConfigboxCommerce2CustomerArea`), the

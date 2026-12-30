@@ -65,7 +65,7 @@ ambiguity — but `storeData` over MCP does.
 - Existing rows are read before the delete so that per-row extras (such as `ordering`) survive a
   save that merely re-orders or adds.
 - `fkOwn` empty is the degenerate case — a table of values with no owner, such as
-  `#__configbox_active_languages`. There the store is a plain delete-all-and-insert.
+  `#__cbx_active_languages` (old name `#__configbox_active_languages`). There the store is a plain delete-all-and-insert.
 - Deleting the record deletes its xref rows, but only when **both** `xrefTable` and `fkOwn` are
   declared. The degenerate no-owner case has nothing to key a cleanup on, which is correct: those
   rows do not belong to one record.

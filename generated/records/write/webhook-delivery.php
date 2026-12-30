@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelWebhookDeliveries::getPropertyDefinitions()
- * Table:      #__configbox_webhook_deliveries
+ * Source:     Rovexo\CbxCore\Api\Models\WebhookDeliveriesModel::getPropertyDefinitions()
+ * Table:      #__cbx_webhook_deliveries
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelWebhookDeliveries, not here.
+ * Rovexo\CbxCore\Api\Models\WebhookDeliveriesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_webhook_deliveries record - the storage-data object
- * ConfigboxModelWebhookDeliveries::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_webhook_deliveries record - the storage-data object
+ * Rovexo\CbxCore\Api\Models\WebhookDeliveriesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordWebhookDelivery.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

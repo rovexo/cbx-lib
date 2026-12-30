@@ -14,6 +14,10 @@ defined('CB_VALID_ENTRY') or die();
  *   messageMissing  what the form says under the empty field
  *   onDocuments     whether it is printed on the document; without the key a field with addressForms is, one without
  *                   (the staff's own) is not. It is kept with the document either way
+ *   autocomplete    the field's auto-fill token (the HTML autocomplete attribute: tel-extension, address-line3 ...),
+ *                   so the visitor's browser fills it with the rest of the address. The stock fields name theirs the
+ *                   same way (ConfigboxModelAddress), and a store can change one. The storefront puts the address's
+ *                   group in front ("shipping", "billing" - getAutocomplete()). Without the key the browser guesses
  * Types: string (with USE_TEXTAREA a longer text), number, dropdown, radio, boolean and phone. Others stay the back
  * office's.
  *
@@ -260,6 +264,30 @@ class ConfigboxAddressStoreFields {
 	}
 
 	/**
+	 * What an address field's autocomplete attribute says: the token its definition names (the setting `autocomplete`,
+	 * of a stock field or a store's own), in the address's auto-fill group. The browser fills the fields of one group
+	 * together, so a page with a delivery and a billing address keeps the two apart.
+	 *
+	 * @param string $name  The field: line1, postal_code, country_code ... or a store's own
+	 * @param string $group shipping, billing, a "section-..." name, or '' for a page with one address
+	 * @return string e.g. "shipping address-line1"; '' for a field that names no token
+	 */
+	public static function getAutocomplete($name, $group = '') {
+		$properties = static::getModel()->getProperties();
+		$token = isset($properties[$name]) ? trim((string) $properties[$name]->getPropertyDefinition('autocomplete', '')) : '';
+		return ($token === '' || $token === 'off' || $token === 'on') ? $token : trim($group.' '.$token);
+	}
+
+	/**
+	 * @param string $prefix What the names of a form's address fields start with (ship_, bill_, address_)
+	 * @return string The auto-fill group of that address: shipping, billing or ''
+	 */
+	public static function getAutofillGroup($prefix) {
+		$groups = array('ship_' => 'shipping', 'bill_' => 'billing');
+		return isset($groups[$prefix]) ? $groups[$prefix] : '';
+	}
+
+	/**
 	 * The fields of a form as HTML, below the stock ones. Nothing where the store added none.
 	 *
 	 * @param string $form
@@ -303,6 +331,7 @@ class ConfigboxAddressStoreFields {
 				'maxLength' => (int) $property->getPropertyDefinition('maxLength', 0),
 				'unit'      => (string) $property->getPropertyDefinition('unit', ''),
 				'tooltip'   => (string) $property->getPropertyDefinition('tooltip', ''),
+				'autocomplete' => static::getAutocomplete($name, static::getAutofillGroup($prefix)),
 			);
 		}
 

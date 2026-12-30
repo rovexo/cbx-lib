@@ -6,7 +6,7 @@ description: What a WordPress store needs to run in several languages - CBX Lang
 
 # Understand what several languages need on WordPress
 
-> **Audience:** store admins on WordPress-hosted stores · **Scope:** what multilingual support needs, can and cannot do on WordPress · **Last reviewed:** 2026-12-19
+> **Audience:** store admins on WordPress-hosted stores · **Scope:** what multilingual support needs, can and cannot do on WordPress · **Last reviewed:** 2026-12-27
 
 **What this does** — Explains why a WordPress store needs a second plugin to run in more than one language,
 and which one to choose: **CBX Languages**, which comes with CBX, or **WPML**, a plugin from another
@@ -26,15 +26,18 @@ developer. To install the add-on and add a language, see
 **Use CBX Languages** if you mainly need your shop and its pages in several languages. **Use WPML** if you
 already have it or need more than the basics.
 
-With CBX Languages, **nothing is translated automatically**: you or your translator write every text. With
-either plugin, you write your product texts in CBX.
+**CBX Languages translates nothing itself**: you or your translator write the texts of your pages and menus. With
+either plugin, the texts of your products belong in CBX. Write them there, or have them translated by AI under
+**CBX → Languages** (part of the AI add-on), see [Add a language](../../settings/add-a-language.md).
 
-CBX notices by itself which of the two is active. There is nothing to set up in CBX for that.
+CBX notices by itself which of the two is active. A language you add there is available in CBX, but the shop shows it only
+after you switch it on in CBX: under **CBX → Languages** (part of the AI add-on), or in **CBX → Settings → Store basics →
+Languages**. So you can have it translated first.
 
 ## Why WordPress needs a plugin for this
 
 CBX itself speaks several languages on every platform: each product, page, question and answer has a field
-per language (see **Settings → Store basics → Languages**). On Joomla and Magento the host website has
+per language. On Joomla and Magento the host website has
 languages too, so a visitor's language reaches CBX on its own.
 
 **WordPress has only one language.** It has no addresses per language, no translated pages and no language
@@ -48,18 +51,20 @@ WPML (see [Use WPML instead](#use-wpml-instead)).
 
 ## What CBX Languages needs
 
-- A CBX store on **WordPress 6.4 or later**, with **PHP 8.1 or later**.
-- **Readable addresses** switched on (**Settings → Permalinks** in WordPress, any structure but
-  *Plain*) — see [Switch on URL rewriting](../switch-on-url-rewriting.md).
+- A CBX store on **WordPress 6.5 or later**, with **PHP 8.1 or later**, which is what CBX itself needs.
+- **Readable addresses**, which CBX switches on by itself: if **Settings → Permalinks** is *Plain*, it becomes
+  *Post name* — see [Switch on URL rewriting](../switch-on-url-rewriting.md).
 - **No other multilingual plugin** active: not WPML, Polylang, TranslatePress or Weglot.
-- In CBX, the languages under **Settings → Store basics → Languages**, and the texts of your products,
-  questions and answers filled in for each of them.
-- Someone who writes the translations. **Nothing is translated automatically.**
+- In CBX, the texts of your products, questions and answers in each language. The languages themselves you add in
+  WordPress under **Settings → Languages**, then switch them on in CBX.
+- Someone who writes the translations of your pages and menus. For the texts of your products,
+  [AI can do it](../../settings/add-a-language.md).
 
 ## What CBX Languages does
 
 - **Addresses per language.** Every page has its own address in each language, for example `/en/about`
-  and `/de/ueber-uns`. Old addresses lead to the new ones.
+  and `/de/ueber-uns`; the main language has its prefix too. The site's home address leads to the language the
+  visitor's browser prefers. Old addresses lead to the new ones.
 - **The shop follows the page.** Products, the configurator, the cart, checkout and the customer areas
   are shown in the language of the page the visitor is on.
 - **Pages and posts** get one translation each. A translation starts as a copy, so the layout is already
@@ -78,7 +83,8 @@ WPML (see [Use WPML instead](#use-wpml-instead)).
 
 ## What it does not do
 
-- **It does not translate.** You or your translator write every text.
+- **It does not translate.** You or your translator write the texts of your website. The AI translation in CBX covers the
+  texts of your catalogue only, not your pages and menus.
 - **Menus are the same in every language.** Only the names and links change; an entry cannot be shown in
   one language only.
 - **A text missing in CBX shows in the main language.** A product, question or answer without a
@@ -91,7 +97,7 @@ WPML (see [Use WPML instead](#use-wpml-instead)).
 - **Other plugins' records** — events, courses and the like — get a language only if they are ordinary
   WordPress content.
 - **It does not work next to WPML, Polylang, TranslatePress or Weglot.** If one of them is active, CBX
-  Languages pauses itself and says so on the WordPress dashboard, under Plugins and under
+  Languages pauses itself and says so, to accounts that may activate plugins, on the WordPress dashboard, under Plugins and under
   **Settings → Languages**. If it is not installed yet, its install button stays greyed out. It does not take over translations made with
   those plugins. With WPML, CBX then follows WPML instead (see below).
 - **WordPress Multisite** has not been tested.
@@ -101,7 +107,7 @@ WPML (see [Use WPML instead](#use-wpml-instead)).
 [WPML](https://wpml.org) is made and sold by another developer, OnTheGoSystems. If your site already uses it, or you need what a full multilingual plugin offers, keep WPML and leave
 CBX Languages out. CBX works with WPML without any add-on:
 
-- **CBX takes WPML's languages.** The languages you set up in WPML become CBX's languages for the website,
+- **CBX takes WPML's languages.** The languages you set up in WPML can be switched on in CBX,
   with WPML's main language as the main one. The first time an administrator opens the WordPress admin
   after a change, CBX makes its product, list and configurator pages in each language.
 - **Addresses per language.** Each product and configurator page has its own address in each language,
@@ -117,7 +123,8 @@ CBX Languages out. CBX works with WPML without any add-on:
 What to know before you choose WPML:
 
 - **Product texts are written in CBX, not in WPML.** Names, descriptions, questions and answers are
-  translated in the CBX edit screens, as on every platform — WPML's translation editor does not show them.
+  translated in the CBX edit screens, as on every platform, or [by AI](../../settings/add-a-language.md) — WPML's
+  translation editor does not show them.
   WPML translates your WordPress pages, menus and the rest of the site.
 - **Tried with WPML 4.6 and 5.4,** with each language in its own directory (`/de/…`). WPML's other address
   formats — a language parameter (`?lang=de`) or a domain per language — have not been tried yet.
@@ -142,4 +149,4 @@ administrator opens the WordPress admin.
 - **Deleting** the add-on in the WordPress plugin list also deletes its settings and the Site texts
   translations. Pages and posts stay.
 - **Products need their texts in each language** — the add-on decides which language is shown, but the
-  words come from the fields you fill in for products, pages, questions and answers.
+  words come from the fields of your products, pages, questions and answers, filled in by you or by AI.

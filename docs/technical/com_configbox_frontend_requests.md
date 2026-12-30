@@ -303,7 +303,7 @@ handler takes the newer token too, so the visitor's next try carries it. A `fetc
 `cbj`: add `headers: {'X-CB-Form-Token': server.config.formToken}` yourself.
 
 A server-rendered POST form prints `ConfigboxFormTokenHelper::getHiddenField()` itself rather than
-relying on `main.js` alone: a form sent before RequireJS has loaded `configbox/server` (a fast click on a
+relying on `main.js` alone: a form sent before `configbox/server` has loaded (a fast click on a
 slow connection, or JavaScript off) otherwise arrives without the token and is refused.
 
 ---
@@ -353,20 +353,20 @@ finally {
 The bug is gone, and it is gone *structurally* — not because this version remembers to check, but
 because `ok` is the first thing you look at and `errors` is already a displayable array.
 
-### ⚠️ One AMD trap, and it is a nasty one
+### ⚠️ One trap for scripts in the AMD format
 
-RequireJS **silently discards an `async` module callback**. No error, no warning, the module simply
+RequireJS **silently discards an `async` function in a `define()`**. No error, no warning, the module simply
 never initialises:
 
 ```js
-// BROKEN — the callback never runs, and nothing tells you
-cbrequire(['configbox/server'], async function(server) { … });
+// BROKEN — the function never runs, and nothing tells you
+define(['configbox/server'], async function(server) { … });
 ```
 
-Keep the module callback synchronous and put `async` on the function *inside* it:
+Keep the module function synchronous and put `async` on the function *inside* it:
 
 ```js
-cbrequire(['configbox/server'], function(server) {
+define(['cbj', 'configbox/server'], function(cbj, server) {
 
     cbj(document).on('click', '.my-button', async function() {
         const response = await server.request('mycontroller', 'mytask', {});
@@ -376,7 +376,8 @@ cbrequire(['configbox/server'], function(server) {
 });
 ```
 
-This has already cost real debugging time. If a handler you just wrote appears to do absolutely
+An ES module does not have this trap, and an `async` callback of `cbrequire([...], …)` runs too since CBX 4.2.
+The trap has already cost real debugging time. If a handler you just wrote appears to do absolutely
 nothing, check this before anything else.
 
 ---

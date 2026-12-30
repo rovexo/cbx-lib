@@ -4,10 +4,47 @@ The running, dated index of every core change that can break customization code 
 **Append a new entry at the top whenever core work introduces another breaking change.** Each entry links
 to the playbook that carries the detailed fix.
 
+> **The move to services is not in this log.** This log is about CBX 3 → CBX 4: renamed tables, models, fields
+> and markup. What the service architecture (`src/`, `Rovexo\CbxCore\`, ES modules) changed for custom code
+> is in [Breaking changes of the service architecture](../customization/cbx_services_breaking_changes.md), and
+> the way to bring a customization up to it in
+> [Upgrading a customization to the service architecture](../customization/cbx_upgrade_to_services.md).
+
 Legend: 🟢 auto-converted (shim present, code still works, deprecation logged) · 🟡 partial (safe cases
 shimmed, some need manual edits) · 🔴 manual (must edit your customization).
 
 ---
+
+## 2026-12-26 — Five changes of the last weeks that had no entry (found by a store's upgrade from 3.8.38) 🟡
+
+A store that came from 3.8.38 was upgraded with nothing but the documentation. These five changes were in the code
+and in no entry; none of them ends in an error message, which is why they are easy to miss.
+
+| Since | What changed | How it shows in a customization | Do |
+|---|---|---|---|
+| 2026-12-13 (system plugin, every platform) | The request's customer follows the website account that is signed in on **every storefront request** (`ConfigboxUserHelper::syncWithPlatformUser()`). Before, a customer record was made or bound only at the moment of the sign-in (`onLoginUser()`) | A signed-in website account always has a customer record: where it has none, the next storefront page makes one in the default customer group. Code that takes "signed in, and no customer record" for a state of its own (staff, say) never meets it; a test that takes the link away for a moment ends with two records for one account | From 4.2 an observer of `onCbxCustomerBeforeMadeForAccount(bool &$make, int $hostAccountId, string $occasion)` keeps an account without a record: set `$make = false` ([Events and observers](../customization/com_configbox_events_and_observers.md), "Customer / auth"). Before 4.2 there is no way to keep the record from being made: decide by the customer group instead |
+| update 3.8.69 | The setting "Sign-in page" (`login_page` in the settings table) is `configbox` after the update. On Joomla the system plugin then sends a guest from every way to Joomla's own login (a members' menu item, a link to `com_users`) to ConfigBox's sign-in page | A members' page answers `303` to ConfigBox's sign-in page and no longer to the site's own login page; the site's own login page and its design are passed by | To keep the site's own login: an update script of the store that sets `login_page` to `platform`, or Settings → Customer sign-in. The guide: `docs/technical/com_configbox_login_page.md` |
+| update 3.8.78 | The API's description is public while the API is on: `/cbx-api/v1/openapi.json`, `/cbx-api/v1/schemas/…` and `/cbx-api/v1/docs` answer without a token. The index and every record still need one | A test that expects `401` from `openapi.json` without a token gets `200`. The description names every entity with its fields, a store's own included | Expect `200` in such a test and keep `401` for the index and the records. Tell the store's owner that the description is public: it names fields, never data, and there is no switch for it other than the API itself |
+| 2026-12-16 (the configurator's new design, see that entry) | `configurator.setBtnState(btn, 'processing')` no longer sets the CLASS `processing` on the button (it toggles `.is-busy` and `aria-busy`) | A guard `if (btn.hasClass('processing')) return;` before `setBtnState(btn, 'processing')` never holds: a second click runs the whole chain again (a picker rendered twice, a request sent twice) | Ask `configurator.getBtnState(btn) === 'processing'`, which works in both versions; in new code `btn.classList.contains('is-busy')` |
+| updates 3.8.162, 3.8.190, the phone-number update of 2026-12-17 and the Commerce tables | Update scripts change data of the store: the Commerce tables of parties are filled from the customers (`#__cbx_party`, `#__cbx_party_relationship`), also on a store that keeps the classic checkout; on Joomla seven user groups (Direct customers, Sales partners, Approvers, Store approvers, Quote pricing, Regional sales managers, Store staff) and four access levels are made; phone numbers of customers, companies and the store are rewritten to one field with the country code (a country code is assumed where none was given) | Nothing breaks. A store's own list of user groups or access levels has new entries; an export or a comparison of customer data from before and after the update differs in the phone columns; a test that expects the party tables to be empty finds a row per customer | Tell the store's owner before the update. `configbox_general.log` lists what was made and how many numbers were rewritten |
+
+---
+
+## 2026-12-25 — The form token counts in the posted field and the header only, not in the address 🔴
+
+A task that changes something answers a POST with the session's form token. The token is taken from the posted field
+`cb_form_token` or from the header `X-CB-Form-Token`. A request whose address carries `cb_form_token` is treated as one
+without the field, also when it posts the field as well (Joomla adds an address's values to the posted ones, so the two
+cannot be told apart there). The header counts in any case. A field sent as a list (`cb_form_token[]=...`) is refused with
+403 like any other wrong token. The component's own scripts and forms never put the token into an address.
+
+| Your code | What happens now | Do |
+|---|---|---|
+| A form with `<?php echo ConfigboxFormTokenHelper::getHiddenField();?>`, a script that uses `configbox/server` | works as before | - |
+| A form or script that posts to an address with `&cb_form_token=...` in it | 403 `FORM_TOKEN_INVALID` | put the token into the form as a hidden field, or send it as the header `X-CB-Form-Token`, and take it out of the address |
+| A link (GET) with the token in it, checked by your own task with `requestHasValidToken()` | the check fails | make it a POST form; a task that changes something should not answer a GET |
+
+Guide: [Tasks and responses](../customization/com_configbox_tasks_and_responses.md), §13 "The request guard and the form token".
 
 ## 2026-12-23 — With Commerce on, the cart offers only Commerce's checkout and quote request 🟡
 
@@ -220,8 +257,7 @@ country marked **VAT free**, deliveries abroad, stores in the EU and orders alre
 
 ## 2026-12-19 — Every form that sets a password checks the password rules 🟡
 
-The registration took any password, a change of password one of six characters (Joomla) or eight (elsewhere). Now the
-registration, the company account request, the sales partner application, the security page and the change with a code by
+The registration, the company account request, the sales partner application, the security page and the change with a code by
 e-mail use `ConfigboxPasswordRules`: at least 10 characters (or the host's own minimum when longer, 12 on a default Joomla),
 a letter, a digit, not the e-mail address, not a common password. Passwords in use keep working. On Magento its own rule
 counts, and Magento checks the rest when it makes the account.
@@ -477,8 +513,8 @@ new order and a payment received, to **Email Sales**. **On for new and existing 
 off or given its own text in **Settings → Order e-mails**. Orders from before the update get no mails afterwards. See
 [E-mails](../technical/com_configbox_emails.md#6-commerce-order-e-mails).
 
-**The account mail no longer contains a password.** When the shop makes an account (checkout, quote request, the
-back office), the mail has a link to choose the password (`controller=passwordsetup`, once, 7 days - setting
+**The account mail has a link to choose the password.** When the shop makes an account (checkout, quote request, the
+back office), the link opens the form for it (`controller=passwordsetup`, once, 7 days - setting
 `password_setup_validity_days`).
 
 | Your code | What happens now | Do |
@@ -549,7 +585,7 @@ visitor's language: `/en/cart/checkout-or-quote`, `/en/checkout`, `/en/checkout/
 | Code that reads `checkoutUrl` of the assistants' tools (MCP, agent access) or the approval mail's link for `quote_id=` | it is the quote's checkout's address, `/en/checkout/quote/7.html` | read the id from your own data, not from the link |
 | A link of your own to the cart exit or the checkout (`controller=commerce2exit&cart_id=…`) | still works; built by the router it becomes the readable address, the cart's id only for another cart than the visitor's | build it with `ConfigboxStepAddresses::getExitLink()` / `getCheckoutLink()` |
 | A store with Commerce (eval or live) whose menu item **Checkout** (`view=checkout`) was opened without an order | it showed "No order ID provided"; now it opens the Commerce checkout of the visitor's cart. A classic checkout names its order and stays classic | nothing; to keep the old behaviour override `ConfigboxControllerCheckout::display()` |
-| Code of your own that calls `ConfigboxModelOrderrecord::orderBelongsToUser()` | it is false for an order that does not exist, an order without a user and a visitor without a user id (before, a missing id on both sides counted as a match) | nothing, unless your code relied on that match |
+| Code of your own that calls `ConfigboxModelOrderrecord::orderBelongsToUser()` | it is false for an order that does not exist, an order without a user and a visitor without a user id | nothing |
 | The partner and customer areas' save addresses (`act=save`, e.g. a customer form's post) | `save` is a translated word now: `/de/partner-area/…/speichern` and so on (it is the key of the save-cart step, `/de/warenkorb/speichern`); the English `save` is still read in every language | nothing, unless your code builds those addresses by hand: build them with `KLink::getRoute()` |
 | A product or product list stored with the URL segment `kasse` (or the checkout's word in another language) | keeps its page; a new or changed segment with the word gets a number (`kasse-2`) | nothing |
 | A copy of `commerce2checkout`'s view class that built `$base` from `Commerce2QuoteService::checkoutLink()` | that link is a `view=` link now; with `&task=` appended it still works, but its address is the component's | build task links with `controller=commerce2checkout&quote_id=` |
@@ -634,8 +670,8 @@ them). The same holds for a product that hides its price and a customer who may 
 
 | | |
 |---|---|
-| **What changed** | On a CBX product's page Magento's quantity and **Add to Cart** show only to somebody whose CBX customer group has **Checkout** on (and who may order otherwise: prices that do not come on request, a partner company that may place orders, no reason of the store's own). Somebody who may request quotes gets **Add to a quote**, under Magento's **Add to Cart** or in its place; somebody who may do neither gets the sentence "Please contact us". Both are Magento layout block `cbx.product.buying` (template `Rovexo_Cbx::product/view/buying.phtml`), which a store can move with layout XML. Visitors count as the default customer group. Magento's cart refuses such a product for the others - product page, REST, GraphQL, reorder, a move from the wish list - and a cart that already holds one is not checked out. A product whose own **Show Prices** is off can no longer be carted straight away: it is quoted. Plain Magento products are unchanged. |
-| **Who is affected** | Magento stores whose customer groups have **Checkout** off (they could put configured products in Magento's cart until now and were stopped only for partners on "Prices on request"), and themes that override `configbox-configurator.phtml`. |
+| **What changed** | On a CBX product's page Magento's quantity and **Add to Cart** show only to somebody whose CBX customer group has **Checkout** on (and who may order otherwise: prices that do not come on request, a partner company that may place orders, no reason of the store's own). Somebody who may request quotes gets **Add to a quote**, under Magento's **Add to Cart** or in its place; somebody who may do neither gets the sentence "Please contact us". Both are Magento layout block `cbx.product.buying` (template `Rovexo_Cbx::product/view/buying.phtml`), which a store can move with layout XML. Visitors count as the default customer group. Magento's cart refuses such a product for the others - product page, REST, GraphQL, reorder, a move from the wish list - and a cart that already holds one is not checked out. A product whose own **Show Prices** is off cannot be carted straight away: it is quoted. Plain Magento products are unchanged. |
+| **Who is affected** | Magento stores whose customer groups have **Checkout** off, and themes that override `configbox-configurator.phtml`. |
 | **What to do** | Check **Checkout** and **Quotation request** of every customer group, the default group first: it decides for visitors. A theme override of `configbox-configurator.phtml` needs no change: the buttons are not in it. To place or change them, see [Moving CBX's buttons on the product page](../platform/magento2/com_configbox_magento2_platform_guide.md#moving-cbxs-buttons-on-the-product-page). |
 
 ---
@@ -646,7 +682,7 @@ them). The same holds for a product that hides its price and a customer who may 
 |---|---|---|
 | A template or view that reads `$this->partyId` in the partner area, the customer area, the quotes, the addresses, or a quote or order page | it is 0 for somebody signed in who has not done anything in the shop yet: opening a page no longer makes their party, the first thing they save does | treat 0 as "has nothing yet". Code of your own that stores something for the person asks `ConfigboxCommerce2Party::resolveOrCreateCurrentParty()`, code that only shows something `getCurrentPartyId()` |
 | A `custom.css` that sizes storefront fields under 16px, or reads `--cb-text-md` for them | on a touch screen (`pointer: coarse`) every field of the component's pages now writes at 16px at least, so iPhone Safari no longer zooms the page in on focus; a desktop is unchanged | set `--cb-field-font-size` instead of sizing the fields; a rule of your own that sizes a field uses `var(--cb-field-text)` (storefront design guide, section 4) |
-| A copy of one of these templates, from before: `accountsecurity/content.php`, `user/loginform.php`, `commerce2partner/quotedialog.php`, `commerce2payment/default.php`, `partnerlocator/default.php`, `chatadvisor/form.php`, `invitations/default.php`, `adminassistant/default.php` | it goes on working, but its form has no method: pressed before the page's script is ready, what is in the fields - a password - goes into the address | add `method="post"` to the form. In the security page the password form also gets `action="<?php echo hsc($this->urlChangePassword);?>"` and `ConfigboxFormTokenHelper::getHiddenField()`, and the passkey button starts `disabled` (the script unlocks it) |
+| A copy of one of these templates whose form has no `method`: `accountsecurity/content.php`, `user/loginform.php`, `commerce2partner/quotedialog.php`, `commerce2payment/default.php`, `partnerlocator/default.php`, `chatadvisor/form.php`, `invitations/default.php`, `adminassistant/default.php` | it goes on working once the page's script is ready; a form without a method, sent before that, puts its fields into the address | add `method="post"` to the form. In the security page the password form also gets `action="<?php echo hsc($this->urlChangePassword);?>"` and `ConfigboxFormTokenHelper::getHiddenField()`, and the passkey button starts `disabled` (the script unlocks it) |
 | A copy of `checkoutdelivery/default.php` or `checkoutpayment/default.php` | the script now compares the checked option with the option rendered `checked` and stores a difference when it starts and after a reload | keep `checked="checked"` on the option the order has, and the `#subview-delivery` / `#subview-payment` ids and `.option-control` on the inputs |
 | `ConfigboxUserHelper::getSalutationDropdown()` in a template of your own | its first option is now "Please choose" with an empty value, nothing is preselected, and an empty salutation is stored as empty | where your store requires the salutation, the Customer Fields settings say so; mails greet through `ConfigboxUserHelper::getGreeting()` |
 | A copy of `emailinvoice/default.php` or `emailcustomerregistration/default.php` | it greets "Dear  Lang" with two spaces when the salutation is empty | print the greeting with `ConfigboxUserHelper::getGreeting($key, $firstName, $lastName, $salutation)` |
@@ -847,7 +883,7 @@ check it: Customer groups › the default group › Permissions.
 
 ## 2026-12-17 — Hidden prices: no classic checkout, and the classic quotation waits for the store 🔴
 
-A cart is no longer ordered at a price the customer was not shown. It concerns customer groups with "Enable
+A cart is ordered only at prices the customer was shown. It concerns customer groups with "Enable
 price display in configurator and cart" off, and carts with a product whose "Show prices" is No. One check
 decides: `ConfigboxBuyingOptions::needsStorePrice($cart)`.
 
@@ -885,7 +921,7 @@ update copies today's name into every active language, so a store looks as befor
 
 | Your code | What happens now | Do |
 |---|---|---|
-| A store with "Show question prices" off that relied on the subtotal per configurator page in the overview | gone from the overview and from `pricing.pages` / `pricing.tree.pages` of the makeSelection answer: the subtotal of a page with one priced question is that question's price. Base price and totals stay | switch question prices on if the subtotals shall show |
+| A store with "Show question prices" off that relied on the subtotal per configurator page in the overview | not in the overview nor in `pricing.pages` / `pricing.tree.pages` of the makeSelection answer. Base price and totals stay | switch question prices on if the subtotals shall show |
 | An override of `blockpricing/default.php` printing `$page[$this->priceKey]` | still prints it, as the view has the whole pricing | print it only while `$this->showQuestionPrices` |
 | Links to `view=rfq`, `view=quotation&from_cart=1` or `&from_configurator=1`, or code posting `rfq/processQuotationRequest` | refused where the cart does not offer the classic buttons: Commerce live, or on trial with them switched off. `ConfigboxPermissionHelper::isPermittedAction('requestQuote')` says so. Quotations requested before stay available, saved carts stay as they are | lead to the cart exit (`controller=commerce2exit`) |
 
@@ -1030,10 +1066,10 @@ Until now they were always in the store's main language, whatever the admin had 
 
 ## 2026-12-17 — The price switches and the permissions hold everywhere 🟡
 
-A product's "Show Prices" / "Show question prices" (regular and recurring, with the store's defaults) were
-asked only by the overview, the price bar, the product pages and the API. The answers, the pages' own data,
-the cart and the customer's saved carts ask them now, together with the customer group's "Enable price
-display". A price the store hides is in no payload either. Stores that show prices see no difference.
+A product's "Show Prices" / "Show question prices" (regular and recurring, with the store's defaults) count
+together with the customer group's "Enable price display" in the overview, the price bar, the product pages, the API,
+the answers, the pages' own data, the cart and the customer's saved carts. A price the store hides is in no
+payload. Stores that show prices see no difference.
 
 | Your code | What happens now | Do |
 |---|---|---|
@@ -1195,9 +1231,9 @@ Lands with it, for Magento:
 
 ---
 
-## 2026-12-17 — Buying by plain link is closed: `addProductToCart` takes a POST with the form token 🟡
+## 2026-12-17 — `addProductToCart` takes a POST with the form token 🟡
 
-A link could put something in a visitor's cart; now only the shop's own forms can.
+A product goes into the cart from a form of the shop, not from a link.
 
 | Your code | What happens now | Do |
 |---|---|---|
@@ -1459,7 +1495,7 @@ stock templates keep working only as far as they use the hooks below.
 | CSS or JS for `.sticky-block`, `.view-picker`, `.trigger-show-selections`, `.top-part` / `.bottom-part`, `.nav-tabs` / `.tab-style` / `.cb-tabs-scroll` on the configurator page | no such markup; `configurator.initStickyBlock`, `initTabBarScroll`, `initSelectionImageSwitcher` and `blockPricing.toggleSelectionsVisibility` are gone | page layout `.cb-configurator` / `-aside` / `-main` (the aside is `position: sticky`, top `--cb-sticky-top`); steps `.cb-steps` / `.cb-step[aria-current=step]`; overview groups are `configbox/disclosure` buttons |
 | Selectors `.answers > .form-group`, `.radio`, `.checkbox`, `.configbox-image-button-wrapper`, `.wrapper-input`, `.form-range`, `.help-block`, `.trigger-show-file-browser` | not rendered | `.cb-answers`, `.cb-tile`, `.cb-tile-picture`, `.cb-slider-input`, `.cb-slider`, `.validation-message-target`, the drop zone `<label>` |
 | Popover content read from `data-content` / `data-toggle` | Bootstrap 5 attributes: `data-bs-content`, `data-bs-toggle` | read the `data-bs-*` ones |
-| `configurator.setBtnState()` swapping a button's HTML (`data-btn-text-state-processing`) | toggles `.is-busy` and `aria-busy`; the button's HTML stays | render an idle and a busy label (`.cb-btn-label-idle` / `.cb-btn-label-busy`) |
+| `configurator.setBtnState()` swapping a button's HTML (`data-btn-text-state-processing`) | toggles `.is-busy` and `aria-busy`; the button's HTML stays. **The class `processing` is no longer set** (added 2026-12-26): a guard `btn.hasClass('processing')` never holds, so a second click runs again | render an idle and a busy label (`.cb-btn-label-idle` / `.cb-btn-label-busy`); guard with `configurator.getBtnState(btn) === 'processing'` |
 | A script waits for `window.confirm` on a rule conflict, or for `alert()` after a failed add to cart | the page's own dialogs (`configbox/dialog`, templates `#cb-dialog-rule-change`, `#cb-dialog-error`) | click `.cb-dialog-confirm` / the dismiss button |
 | CSS/JS reading the recurring overview as `.price-recurring` | it is `.pricing-recurring` (what configurator.js always looked for) | use `.pricing-recurring` |
 | A script that drives the dropdown question's list with arrow keys and expects each key to choose (review round, same day) | the list is a `role="listbox"`: arrows move a highlight (`.is-active`, `aria-activedescendant`), Enter or Space chooses, Escape closes without choosing; the radio inputs stay (out of the tab order) | choose with Enter, or check `#answer-input-<id>` as before |
@@ -1489,7 +1525,7 @@ one-time one "19.00" (`ConfigboxModelCart::addGroupedTaxes()`); and a 0 % produc
 
 ---
 
-## 2026-12-16 — A customer group without checkout no longer accepts quotes into orders (4.0.x) 🔴
+## 2026-12-16 — A customer group without checkout does not accept quotes into orders (4.0.x) 🔴
 
 The rule: "customer groups without checkout cannot order, just getting quotes. The rest is handled
 off the application." `Commerce2QuoteService::getAcceptBlocker()` now answers "To order, please contact
@@ -1535,11 +1571,11 @@ the ids), and the REST paths that serve the schemas (`/cbx-api/v1/schemas/{read,
 
 ## 2026-12-16 — Commerce applies the customer group's switches; only sales partners act for customers (4.0.x) 🔴
 
-Two access rules of the Commerce cart exit, checkout and storefront MCP were looser than the classic
-cart's and are now the same. Both close a gap; a store that relied on the gap notices.
+The Commerce cart exit, the Commerce checkout and the storefront MCP follow the same two rules as the
+classic cart.
 
 **Customer group and product price switches** (`ConfigboxCommerce2DirectOrder`). Ordering a cart straight
-away - "Check out now", the exit's order paths, `cbx_shop_place_order` - now needs what the classic
+away - "Check out now", the exit's order paths, `cbx_shop_place_order` - needs what the classic
 checkout needs: the group's *Enable price display* and *Enable checkout*, no product in the cart whose
 *Show prices* resolves to no, and prices that do not come on request. A quote is priced by the store
 (`requested`) when the group may not see prices or a product in the cart hides its prices - also a quote
@@ -1549,8 +1585,8 @@ group without *Enable Quotation Request* gets no Commerce quote from the cart ex
 
 **Acting for customers** (`ConfigboxCommerce2Party::isAgent()`, `Commerce2QuoteService::assertMayActFor()`).
 Only the people of an approved sales partner, and staff (*Decide approvals* or *Price quotes*), add,
-pick or raise documents for customers. The rule from before sales partners existed - "owns at least one
-customer" - no longer makes anybody an agent, and the cart exit's `addCustomer` checks it too.
+pick or raise documents for customers. A party that merely owns customers is no agent. The cart exit's
+`addCustomer` follows the same rule.
 
 | Your code | What happens now | Do |
 |---|---|---|
@@ -1584,7 +1620,8 @@ only what `helpers/retired_files.txt` names, and neither path is on it.
 
 CBX 4 starts over on Magento under its own names. Nothing changes for Joomla or WordPress.
 The URL route (`/configbox/…`), the custom option type `configbox`, the product attribute
-`configbox_product_id`, the shared `Configbox*` classes and the database tables keep their names.
+`configbox_product_id`, the shared `Configbox*` classes and the database tables keep their names. (The tables were
+renamed later, by update 3.8.800: [bc-table-names](../customization/cbx_services_breaking_changes.md#bc-table-names).)
 `bin/magento setup:upgrade` carries a database over: the data patches carry their old names as aliases (none
 runs twice), and the patch `Rovexo\Cbx\Setup\Patch\Data\MoveFromRovexoConfigbox` renames the admin roles'
 ACL rules, the `cbx_permissions` attribute's source model and drops the old `setup_module` rows. (4.0.0 named the engine package `rovexo/cbx`; from 4.0.1 it is
@@ -1597,6 +1634,8 @@ ACL rules, the `cbx_permissions` attribute's source model and drops the old `set
 | PHP or XML naming `Rovexo\Configbox\…` (a plugin, a preference, a `type` in di.xml, an observer) | the class does not exist | `Rovexo\Cbx\…` - same class names after the namespace |
 | A module that declares `<sequence><module name="Rovexo_Configbox"/></sequence>`, or a template / asset id `Rovexo_Configbox::…` | the module does not exist; the file is not found | `Rovexo_Cbx`, `Rovexo_Cbx::…` |
 | The customization module `Rovexo_ConfigboxCustomizations` in `app/code/Rovexo/ConfigboxCustomizations/` | the lib no longer looks there: custom CLI commands, observers, properties, overrides and the release number are not found | rename it `Rovexo_CbxCustomizations` in `app/code/Rovexo/CbxCustomizations/` (registration.php, module.xml with `<sequence>Rovexo_Cbx</sequence>`, its namespace) |
+| Data patches of that module, attributes with a model class of it, its ACL ids in roles | under the new name every patch counts as new and runs again; a stored class name stops the page that reads the attribute | give each patch its old class name in `getAliases()`. From 4.2 `setup:upgrade` carries the attributes and the roles over; before it, by SQL. Where else a name can be stored: [On Magento](../customization/cbx_upgrade_to_services.md#magento), step 3 |
+| The theme's folder `<theme>/Rovexo_Configbox/` | its templates are no overrides any more; nothing says so | `<theme>/Rovexo_Cbx/` |
 | An ACL check or a role export with `Rovexo_Configbox::settings` (or any `Rovexo_Configbox::…`) | `setup:upgrade` renamed the stored rules; a hard-coded old id matches nothing | `Rovexo_Cbx::…` |
 | Code that instantiates `Rovexo_Configbox_KenedoLoader` | still works (a deprecated subclass, kept while the dev checkouts move) | `Rovexo_Cbx_KenedoLoader` |
 | CSS or a test that targets the admin menu entry `#menu-rovexo-configbox-configbox` | Magento derives the id from the menu item: `#menu-rovexo-cbx-configbox` | the new id |
@@ -1635,9 +1674,8 @@ Classic themes are unchanged (`get_header()` / `get_footer()`).
 
 ## 2026-12-15 — Tasks that change something answer a POST with the form token only 🔴
 
-A plain GET to the storefront's `controller=user&task=removeOrder&cid[0]=<id>` deleted the order: a link
-or an image tag on any other site could make a signed-in visitor's browser do it (cross-site request
-forgery). `KenedoController::execute()` now asks every task for its **request guard** before it runs it
+A task that changes something is asked for with a form of the page or by a script, no longer with a link.
+`KenedoController::execute()` now asks every task for its **request guard** before it runs it
 (`docs/technical/com_configbox_kenedo_controller.md` §7a): a task that changes something - every generic
 record task that writes (`store`, `apply`, `delete`, `copy`, `publish`, `storeOrdering`, …) and every task
 whose name starts with a verb like `remove`, `save`, `set`, `accept`, `decide`, `revoke`, `send`, `add`,
@@ -1656,8 +1694,8 @@ whose name starts with a verb like `remove`, `save`, `set`, `accept`, `decide`, 
 | Runtime API clients (cookie jar, no browser) calling `startConfiguration`, `setSelection`, `finishConfiguration`, cart `removePosition`/`copyPosition`/`editPosition`/`setCartPositionQuantity`, `loginUser`, `logoutUser`, `registerUser`, `user/store` | unchanged by POST; a GET is refused (405); a browser posting from another site is refused | send them by POST (the documented way) |
 | `configuratorpage/makeSelection` or `addConfigurationToCart` by GET | **405** | POST |
 | `cart/editCartPosition` links | unchanged on the shop; refused when opened from another site | - |
-| `cart/addProductToCart` links | closed since 2026-12-17, see "Buying by plain link is closed" | a POST form |
-| A customization posting `id`, `platform_user_id` or `group_id` with the storefront customer form (`user/store`, `rfq/processQuotationRequest`, `saveorder/saveOrder`) | ignored: the visitor's own record, host account link and customer group are kept (`ConfigboxUserHelper::pinCustomerDataToCurrentUser()`) - a posted id overwrote another customer's record and a posted host account id led to a password-less sign-in as that account | set the customer group in the back office or in an observer, never from the form |
+| `cart/addProductToCart` links | refused, see "`addProductToCart` takes a POST with the form token" (2026-12-17) | a POST form |
+| A customization posting `id`, `platform_user_id` or `group_id` with the storefront customer form (`user/store`, `rfq/processQuotationRequest`, `saveorder/saveOrder`) | ignored: the visitor's own record, host account link and customer group are kept (`ConfigboxUserHelper::pinCustomerDataToCurrentUser()`) | set the customer group in the back office or in an observer, never from the form |
 | E2E specs posting to tasks with `page.request` | **403** `FORM_TOKEN_INVALID` | `headers: await formTokenHeaders(page.request)` (`tests/support/form-token.ts`), or `CbEndpoint.useFormToken()` |
 
 Not affected: the REST API and MCP (`/cbx-api/v1/…`, `/cbx-api/mcp`, keys and tokens), agent commerce,
@@ -1745,7 +1783,7 @@ company's member (`isSuspendedPlatformUser()` no longer requires `role`).
 ## 2026-12-14 — A text without a translation is shown in the store's main language 🟡
 
 Until now a product, question or answer text missing in a language was empty on the website. It is now
-the main language's: the setting *Shop Manager default language* (`language_tag`) if that language is
+the main language's: the setting *Default language* (`language_tag`, *Shop Manager default language* before 4.2) if that language is
 active, else the first active one (`KenedoLanguageHelper::getMainLanguageTag()`; on Joomla the first one installed,
 `#__languages` by `lang_id`, so the choice no longer depends on the database's row order). This holds for **texts
 to be shown**: a record's plain key (`$product->title`), `ConfigboxCacheHelper::getTranslation()` and
@@ -1836,7 +1874,7 @@ companies). See [Quote line prices](../technical/com_configbox_quote_line_prices
 | Writes `price_override_net` directly | the approver columns and the tax row do not follow | call `ConfigboxLinePrices::setStorePrices()` |
 | Writes `partner_unit_price_net` directly | the partner layer and the earnings do not follow; the partner setting is skipped | call `Commerce2CommissionService::setCustomerPrices()` |
 | Sets `discount_pct` on a quote and expects nothing to change | the discount applies on the next change of prices (or at once through the model or the API) | remove it where it was only a note |
-| Parses the REST quote / order shape strictly | new `lines[].prices`, `listTotal`, `partner.partnerTotalTax/Gross`, order `discountPercent`; buyers (customer and partner keys) no longer get `priceOverridden` / `overrideReason`; a partner's customer gets the partner's prices | accept the new fields; don't rely on the removed ones for buyers |
+| Parses the REST quote / order shape strictly | new `lines[].prices`, `listTotal`, `partner.partnerTotalTax/Gross`, order `discountPercent`; answers to buyers (customer and partner keys) have no `priceOverridden` / `overrideReason`; a partner's customer gets the partner's prices | accept the new fields; read those two with a store's key |
 | Calls `Commerce2QuoteService::release()` with changed prices while the store setting is off | refused (422) | switch the setting on, or release at the calculated prices |
 
 ---
@@ -1881,7 +1919,7 @@ and they carry the cart's customer-group discount (before, it was dropped) split
 
 ## 2026-12-13 — Payment secrets off the orders: connectors read the live method (update 3.8.200) 🟡
 
-Classic orders no longer keep the credentials of the payment methods they were offered:
+Classic orders keep the settings of the payment methods they were offered, not their credentials:
 `#__cbcheckout_order_payment_methods.params` (and so `$orderRecord->payment->params`) holds the
 method's settings **without its secrets** - stripped when an order is placed, and for older orders by
 migration 3.8.200. Connectors get the secrets at payment time from the live, encrypted method through
@@ -2046,17 +2084,12 @@ No migration.
 
 ---
 
-## 2026-12-12 — Text answers are text everywhere; PDFs run no PHP (security) 🟡
+## 2026-12-12 — Text answers are text everywhere; PDFs run no PHP 🟡
 
-A free-text answer (text box, text area, anything without answers) was printed as HTML in the cart,
-the configurator's price overview, the order record of the admin, the mails and the quotation, slip
-and invoice PDFs - and those PDFs were made by dompdf with PHP enabled, because their header and
-footer were `<script type="text/php">` blocks. A guest typing such a block into a text box (or into
-the comment of a quotation request) and asking for a quotation ran PHP on the server; with a
-quotation notification set up (status 11 attaches the quotation PDF) nobody even had to download it.
-Verified on the old build. Now every page, mail and PDF escapes the output value, dompdf runs neither
-PHP nor JavaScript, scripts are stripped from PDF HTML, and local files are readable from the
-component and data folders only. Details: [PDF documents](../technical/com_configbox_pdf_documents.md).
+A free-text answer (text box, text area, anything without answers) is printed as text on every page, in every
+mail and in every PDF: the views escape the output value. The header and footer of a PDF are drawn by plain PHP
+code, not by `<script type="text/php">` blocks: dompdf runs neither PHP nor JavaScript, scripts are stripped
+from PDF HTML, and local files are read from the component and data folders only. Details: [PDF documents](../technical/com_configbox_pdf_documents.md).
 
 | Your code | What happens | Do |
 |---|---|---|
@@ -2093,14 +2126,10 @@ WordPress and Magento render the same menu markup and need no change of their ow
 
 ---
 
-## 2026-12-12 — Upload questions: the server path no longer goes out or comes in (security) 🟡
+## 2026-12-12 — Upload questions: a file goes by its stored name 🟡
 
-An upload question's stored record used to carry the absolute server `path` and the data-folder `url`,
-every answer sent both (to guests too), and a record a client sent back was stored as given - so a
-made-up `path` let a guest have a file elsewhere on the server copied into the public upload folder
-(copy the cart line) or deleted (clear the upload), and a made-up `url` put markup into the cart,
-order and quotation pages and PDFs. Now the server finds a file from its stored name only, inside the
-upload folder. Details: [Upload questions](../technical/com_configbox_upload_questions.md).
+An upload question's record is `{name, file, size, type}`. The server finds the file by its stored name,
+inside the upload folder; an answer carries no `path` and no `url`, and one that a client sends is ignored. Details: [Upload questions](../technical/com_configbox_upload_questions.md).
 
 | Your code | What happens | Do |
 |---|---|---|
@@ -2109,10 +2138,10 @@ upload folder. Details: [Upload questions](../technical/com_configbox_upload_que
 | A client sending a record that names any other file | **422 `SELECTION_REJECTED`**; on write paths without validation (Magento re-edit, `testautomation`) the selection is dropped | upload the file |
 | A customization reading `$record['path']` / `$record['url']` from a stored upload selection | new records have neither | `ConfigboxQuestionUpload::resolveStoredFile($record)` for the path, `::getFileUrl($record)` for the address |
 | A customization reading an upload selection's `url` in a `postMakeSelection()` hook | still there in the hook; stripped after it | as above |
-| A custom question type whose stored selection carries server-side detail | it went out as stored | override `getPublicSelection()` |
-| Uploads with `.php`, `.phtml`, `.phar` and similar extensions allowed on a question | always refused now (they could run as programs in the served folder) | nothing |
+| A custom question type whose stored selection carries server-side detail | goes out as it is stored | override `getPublicSelection()` |
+| Uploads with `.php`, `.phtml`, `.phar` and similar extensions allowed on a question | always refused | nothing |
 
-Stored names of new uploads have a 32-character random part instead of a number up to 1000. No
+Stored names of new uploads have a 32-character random part. No
 migration: old records keep working as they are.
 
 ---
@@ -2258,27 +2287,22 @@ grep -rln "extra_menu_items\|adminmainmenu" data/customization/
 
 ## 2026-09-19 — a back-office controller declares itself; the generic record tasks are back office 🟡
 
-`KenedoController` no longer decides "back office" by the controller's name alone, and the check now
-runs in `execute()`, once, for every task — so a task that forgets
-`$this->isAuthorized() or $this->abortUnauthorized();` is no longer reachable by anybody. Two
+`KenedoController::execute()` checks once, for every task, whether it is a back-office task and whether the
+caller may run it; the line `$this->isAuthorized() or $this->abortUnauthorized();` in a task is not needed. Two
 overridable methods carry it: **`requiresBackOfficeAccess($task)`** (is this task back office? — the
 `admin*` name is only the default) and `isAuthorized($task)` (may this caller run it?, as before). The
 task name reaching both is the method's **declared** spelling, so `in_array()` comparisons are safe.
 
 | Your customization | What happens | Do |
 |---|---|---|
-| An `admin*` controller | unchanged — except that its tasks are now gated even where they forgot their own `isAuthorized()` line (several core ones had) | nothing |
-| A **back-office** controller **not** named `admin*` (a tool page, an importer, a sync screen) | still open to anybody unless it declares itself — the gate cannot guess | override `requiresBackOfficeAccess()` to `return true` (or return true for the back-office tasks only) |
-| A **storefront** controller with a table-backed model that never overrode `store`/`delete`/`getRecords`/… | those **inherited** tasks now need `core.manage`. They read and write *any* record of the model with no ownership check, so they were a way to read or edit that table anonymously | nothing, unless a storefront caller really used one — then write your own task, with an ownership check |
+| An `admin*` controller | its tasks ask `isAuthorized()` without a line of their own | nothing |
+| A **back-office** controller **not** named `admin*` (a tool page, an importer, a sync screen) | a storefront controller to CBX unless it declares itself — the name does not say it | override `requiresBackOfficeAccess()` to `return true` (or return true for the back-office tasks only) |
+| A **storefront** controller with a table-backed model that never overrode `store`/`delete`/`getRecords`/… | those **inherited** tasks need `core.manage`: they work on *any* record of the model | nothing, unless a storefront caller really used one — then write your own task, with an ownership check |
 | A storefront controller with **its own** `store()`/`save()`/`delete()`/… | unaffected — writing your own takes the task over (as `user::store` and `commerce2addresses::save` do) | make sure yours checks ownership |
-| An `isAuthorized($task)` override that compares `$task` | unaffected, and now reliably fed the declared task name | nothing |
+| An `isAuthorized($task)` override that compares `$task` | unaffected; it gets the declared task name | nothing |
 | A task that must answer **without** a login on an `admin*` controller (a webhook, a cron trigger) | refused by the gate unless `isAuthorized()` lets it through | keep (or add) the `isAuthorized()` override that returns `true` for that task |
 
-**Why:** the name rule left every controller under another name unauthenticated. The Commerce 2 mode
-switch (`commerce2switch`) switched a site's checkout for an anonymous caller, and its record screens
-(`parties`, `partyrelationships`, `addresses`, `quotes`, `salesorders`) listed, stored and deleted
-parties, addresses, quotes and orders for one; the generic record tasks did the same for any
-storefront controller that had a model. Detail: `technical/com_configbox_kenedo_controller.md` §7.
+Detail: `technical/com_configbox_kenedo_controller.md` §7.
 
 ```
 grep -rnE "class .*Controller.* extends KenedoController" data/customization/controllers/ | grep -v "/admin"
@@ -3044,6 +3068,11 @@ whatever the server's default. It now sets the MySQL 8.0 defaults explicitly:
 NO_ENGINE_SUBSTITUTION` (Magento 2: the same, in `KenedoDatabaseMagento2`). Since 2026-07-28 the
 connection charset is `utf8mb4` instead of `utf8`.
 
+**On MariaDB `ONLY_FULL_GROUP_BY` is left out** (since 4.2, `KenedoDatabase::getSqlModeFor()`). MariaDB's
+mode of that name refuses statements that MySQL accepts, those with a column that depends on the grouped key: in 4.1.1 and before,
+the product tree of the back office failed there with error 1055. Your own `GROUP BY` statements need no change for MariaDB; for a
+site that may move to MySQL, write them to MySQL's rule all the same.
+
 **Why.** Lax mode turned real write errors into silent implicit defaults — an INSERT that omitted a
 NOT NULL column stored `''` with a warning nobody read.
 
@@ -3289,10 +3318,9 @@ and update. Error-message breadcrumbs ("copy of questions ID …") changed the s
 
 > **Amended 2026-09-18** (rows 5–8, status 🟢 → 🟡). The entry originally said customization code runs
 > unchanged. That holds for one shape only — asking `getModel()` for a **core** model by its old name.
-> A site with 73 `admin`-prefixed models of its own met all four new rows on the first request. The
-> one to treat as a security matter: a filter key that is no longer recognised is **ignored**, so the
-> query returns the unfiltered set — where the filter was the customer-group gate, that is an access
-> control failure, not a cosmetic one. Table of derived names: [CHEATSHEET](CHEATSHEET.md) §15; greps
+> A site with 73 `admin`-prefixed models of its own met all four new rows on the first request. Look
+> at your filters first: a filter key that is not recognised is **ignored**, and the query returns the
+> unfiltered set. A filter of your own that decides what a customer sees has to use the new name. Table of derived names: [CHEATSHEET](CHEATSHEET.md) §15; greps
 > in its pack "the `admin` prefix and every name derived from a model name".
 
 ---
@@ -3657,3 +3685,11 @@ database file and the MaxMind account stay as they are.
 | Mississippi | FIPS code 20 (Kansas') | 28 | 🟢 migration |
 
 Guide: [Geolocation providers](../customization/com_configbox_geolocation_providers.md).
+
+## `ConfigboxViewHelper::minifiedJsBuildIsStale()` answers false (4.2)
+
+4.1.0 removed the method. A site template that still called it answered every storefront page with an error 500.
+
+| Area | Old | New | Status |
+|---|---|---|---|
+| PHP, site templates | `ConfigboxViewHelper::minifiedJsBuildIsStale()` | back as a deprecated method that always answers `false`: the setting for minified scripts alone decides | 🟢 no error any more; remove the call |

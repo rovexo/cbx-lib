@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\Responses;
+use Rovexo\CbxCore\Framework\Kernel;
+
 /**
  * ConfigboxCommerceInvoice - the invoice of a Commerce order (`#__cbx_order`), the one place it is made.
  *
@@ -202,7 +206,7 @@ class ConfigboxCommerceInvoice {
 		$db = KenedoPlatform::getDb();
 		$max = 0;
 
-		$db->setPreparedQuery("SELECT MAX(`invoice_number_serial`) FROM `#__cbcheckout_order_invoices` WHERE `invoice_number_prefix` = :prefix", array('prefix' => (string) $prefix));
+		$db->setPreparedQuery("SELECT MAX(`invoice_number_serial`) FROM `#__cbx_classic_order_invoices` WHERE `invoice_number_prefix` = :prefix", array('prefix' => (string) $prefix));
 		$max = max($max, (int) $db->loadResult());
 
 		if (ConfigboxUpdateHelper::tableExists('#__cbx_invoice')) {
@@ -497,29 +501,27 @@ class ConfigboxCommerceInvoice {
 			KenedoPlatform::p()->endRequest();
 			return;
 		}
-		header('Content-Type: application/xml; charset=utf-8');
-		header('Content-Disposition: attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/', '_', $einvoice['fileName']).'"');
-		header('Content-Length: '.strlen($einvoice['xml']));
-		header('Cache-Control: private, no-store');
-		echo $einvoice['xml'];
-		KenedoPlatform::p()->endRequest();
+		$response = Cbx::get(Responses::class)->download($einvoice['xml'], preg_replace('/[^A-Za-z0-9._-]/', '_', $einvoice['fileName']), 'application/xml; charset=utf-8')
+			->setHeader('Content-Length', (string) strlen($einvoice['xml']))
+			->setHeader('Cache-Control', 'private, no-store');
+
+		Cbx::get(Kernel::class)->endTask($response);
 	}
 
 	/**
+	 * Sends a file as a download. The task ends here (Kernel::endTask()): the call does not come back.
+	 *
 	 * @param string $path
 	 * @param string $fileName
 	 * @param string $mime
 	 */
 	public static function sendFile($path, $fileName, $mime) {
-		while (ob_get_level()) {
-			ob_end_clean();
-		}
-		header('Content-Type: '.$mime);
-		header('Content-Disposition: attachment; filename="'.$fileName.'"');
-		header('Content-Length: '.filesize($path));
-		header('Cache-Control: private, no-store');
-		readfile($path);
-		KenedoPlatform::p()->endRequest();
+
+		$response = Cbx::get(Responses::class)->file($path, $fileName, $mime)
+			->setHeader('Content-Length', (string) filesize($path))
+			->setHeader('Cache-Control', 'private, no-store');
+
+		Cbx::get(Kernel::class)->endTask($response);
 	}
 
 	/**

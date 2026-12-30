@@ -11,15 +11,34 @@ default, the most specific place with a rate wins and nothing is added, `Configb
 all and records the reason. (A state's rate never applied until 4.0.x: `getTaxRateForPlace()` looked it
 up under a key the tax-rate cache never writes.) A Commerce document is taxed for its delivery address's
 state where the address names one the store knows - its `subdivision_code` matched to
-`#__configbox_states.iso_code` within the country, written `US-CA` or `CA`
+`#__cbx_states.iso_code` (old name `#__configbox_states`) within the country, written `US-CA` or `CA`
 (`Commerce2FreezeService::stateIdForSubdivision()`, carried as `deliveryStateId` on the treatment
 `documentTreatment()` builds). Under the EU rules the class's state rate replaces the country's; in a
 store outside the EU the place rate replaces the cart's own tax. A state the store does not know changes
 nothing.
 
+**Where the code is (since the move to services, December 2026).** `ConfigboxTaxTreatment` and `ConfigboxOss`
+keep every static method and constant and forward to services under `Rovexo\CbxCore\Pricing\Tax\`. New code
+asks for the service (`Cbx::get(TaxTreatments::class)` or a constructor parameter):
+
+| Old | New |
+|---|---|
+| `forCustomer`, `forPlace`, `storeAppliesEuRules`, `kindLabels` | `TaxTreatments::` the same names |
+| `legacyIsVatFree` | `TaxTreatments::isVatFreeByOldOrderRule` |
+| `forOrder`, `recordForOrder` | `DocumentTaxTreatments::forClassicOrder`, `recordForClassicOrder` |
+| `forQuote`, `forSalesOrder`, `getDocumentColumns`, `writeDocumentColumns`, `getCustomerVatId` | `DocumentTaxTreatments::` the same names |
+| `isEuCountry`, `EU_COUNTRIES` | `TaxTreatmentRules::isEuCountry`, `::EU_COUNTRIES`, and `::decide` for the rules themselves |
+| `normalizeVatId`, `isWellFormedVatId`, `vatPrefixForCountry`, `VAT_ID_PATTERNS` | `VatIdFormat::normalize`, `::isWellFormed`, `::prefixForCountry`, `::PATTERNS` |
+| the kind constants, the returned record | `TaxTreatment::DOMESTIC` ..., value object `TaxTreatment` (`->record` is the old record) |
+| `ConfigboxOss::getMode`, `taxationCountry`, `isDistanceSale`, `chargesDestination`, `grossKeepFactor` | `OneStopShop::getMode`, `getTaxationCountry`, `isDistanceSale`, `chargesDestination`, `getGrossKeepFactor` |
+| `ConfigboxOss::thresholdStatus`, `getThreshold`, `countYear` | `DistanceSalesThreshold::getStatus`, `getAmount`, `countYear` |
+| `ConfigboxOss::inEur`, `eurPerUnit`, `formatEuro` | `Pricing\Currency\EuroAmounts::inEur`, `eurPerUnit`, `format` |
+
+The events (`onConfigboxDecideTaxTreatment`, `onConfigboxOssThresholdStatus` ...) and the texts keep their names.
+
 ## 1. The rules (seller in an EU member state, supplies of goods)
 
-The seller's country is the store's company country (**Store Information**, `configbox_shopdata.country_id`).
+The seller's country is the store's company country (**Store Information**, `cbx_shopdata.country_id` (old name `configbox_shopdata`)).
 The country that decides is the **delivery** country (the billing country when there is none).
 
 | Kind | When | VAT | Legal basis |
@@ -31,9 +50,9 @@ The country that decides is the **delivery** country (the billing country when t
 | `exempt` | store outside the EU (or without a company country), or a classic order from before 3.8.180, exempt by the country flags | not charged | the store's own country settings |
 
 **A store outside the EU** reads the countries' flags (`isVatFreeByFlags()`), with one rule on top: a
-VAT ID exempts nobody whose goods are delivered in the store's own country. The price rule always said
-so; until 4.0.1 the order rule did not, so a Swiss company with a VAT number saw a Swiss store's prices
-with tax and got the classic order, and the fees of a Commerce quote, without. A home country flagged
+VAT ID exempts nobody whose goods are delivered in the store's own country. The price rule and
+the order rule both say so: a Swiss company with a VAT number pays a Swiss store's prices with tax, in the
+shop, on the classic order and on a Commerce quote with its fees. A home country flagged
 **VAT free** stays tax-free - and the shipped list flags nearly every country outside the EU, so such a
 store has to turn the flag off for its own country to charge tax at home. An order that was placed as
 `exempt` keeps that when its address is stored again (`recordForOrder()`).
@@ -75,7 +94,7 @@ latest row is reused: a valid one for `vat_id_check_days` days (setting, 30), an
 minutes, any other for a day. The Commerce address keeps a pointer (`tax_id_validation_check_id`) and
 copies status, date and reference into `tax_id_validation_*`.
 
-**On documents.** `#__cbx_quote`, `#__cbx_order` and `#__cbcheckout_order_records` carry
+**On documents.** `#__cbx_quote`, `#__cbx_order` and `#__cbx_classic_order_records` (old name `#__cbcheckout_order_records`) carry
 `vat_id_check_id`, `vat_id_check_status`, `vat_id_check_ref`, `vat_id_checked_at` and
 `vat_id_not_verified`. The freeze (`Commerce2FreezeService::freeze()`, through
 `prepareForDocument()` before its transaction) and `recordForOrder()` write them; `Commerce2ConvertService`
@@ -184,7 +203,7 @@ without GST since 1 January 2013 (Revenu Québec, "Calculating the Taxes"). Of 8
 where 12 % in one go is 98.94. It applies wherever a line's tax is worked out: the cart (`ConfigboxPrices::getLineTax()`,
 which reads the customer's taxes with `ConfigboxPrices::getTaxes()`), the checkout figures and the freeze
 (`Commerce2FreezeService::lineTax()`, `figuresIn()`, the retax of frozen lines), a line's own price
-(`ConfigboxLinePrices::taxOf()`) and a document's currency (`ConfigboxDocumentCurrency::retaxSeparately()`). Where a
+(`LinePriceLayers::taxOf()`) and a document's currency (`DocumentCurrencyConversion::retaxSeparately()`). Where a
 document shows the taxes (`ConfigboxTaxRates::split()` / `expand()`), each tax is the sum of the lines' own amounts of
 it (`componentsByRateOf()` gives them as `lineAmount`); where those do not add up to the rate's tax - a document
 discount, lines frozen before the change at the combined rounding - each tax but the last is worked out on its own of
@@ -196,7 +215,7 @@ Not yet: a document-wide or customer-group discount takes the tax off at the com
 rounding there. The classic checkout knows no second tax.
 
 A classic order stores net prices only and works its tax out on every load, so it says which rule it follows
-(`cbcheckout_order_records.tax_rounding`, 3.8.358, class `ConfigboxOrderTaxRounding`):
+(`cbx_classic_order_records.tax_rounding`, 3.8.358, class `ConfigboxOrderTaxRounding`):
 
 | Value | Orders | Rule |
 |---|---|---|
@@ -225,13 +244,13 @@ For a `standard` treatment (an EU consumer, or a business whose VAT ID does not 
 | Setting `oss_mode` | Taxed in |
 |---|---|
 | `off` (default) | the delivery country - the pre-3.8.404 behaviour: its country override, else the class default |
-| `threshold` | the store's country while `ConfigboxOss::getThresholdStatus()->exceeded` is false; the delivery country after |
+| `threshold` | the store's country while `ConfigboxOss::thresholdStatus()->exceeded` is false; the delivery country after |
 | `registered` | the delivery country |
 
 `oss` on the treatment is true when the sale is taxed in the delivery country under `threshold` /
 `registered`. The threshold status sums net amounts of placed orders taxed `standard` with a delivery
 country in the EU other than the store's (Commerce `#__cbx_order` with `total_net * eur_rate`, classic
-`#__cbcheckout_order_records` positions) for the current and the previous calendar year, cached one hour
+`#__cbx_classic_order_records` positions) for the current and the previous calendar year, cached one hour
 in system var `oss_threshold_status` and dropped after every standard order (`ConfigboxOss::forget()`).
 `share >= 0.8` sets `warn` (dashboard issue `oss-threshold-near`), `exceeded` `oss-threshold-exceeded`.
 
@@ -241,7 +260,8 @@ before 3.8.406 have NULL and are read with the delivery country (`applyRecorded(
 quote does not move it.
 
 **Gross prices kept** (`oss_keep_gross`, default off): `ConfigboxOss::grossKeepFactor()` multiplies a
-consumer's net price by `(1 + home rate) / (1 + destination rate)` in `ConfigboxPrices::getNormalizedPrice()`, only
+consumer's net price by `(1 + home rate) / (1 + destination rate)` in `Pricing\NetGrossConversion::fromEntered()`
+(`src/Pricing/NetGrossConversion.php`; every price of `ConfigboxPrices` goes through it), only
 when `oss` is true. The factor is applied to the price, not to the tax, so documents stay consistent. Not
 applied on Magento 2 (Magento's own price display rules).
 
@@ -257,7 +277,7 @@ Classic orders freeze the table rows they used as country rows (`freezeEuTableRa
 
 ### A second tax (`ConfigboxTaxRates`, `helpers/taxrates.php`)
 
-Every rate record - the class (`#__configbox_tax_classes`), its place rows (`#__configbox_tax_class_rates`) and
+Every rate record - the class (`#__cbx_tax_classes` (old name `#__configbox_tax_classes`)), its place rows (`#__cbx_tax_class_rates` (old name `#__configbox_tax_class_rates`)) and
 the frozen copies of classic orders - has `tax_name`, `tax2_name`, `tax2_rate`, `tax2_compound`. **The engine
 keeps charging one combined rate**: `combine()` gives `r1 + r2` or, compounded, `r1 + r2 * (1 + r1/100)`
 (e.g. 5 + 9.975 * 1.05 = 15.47375; note that Quebec's QST is NOT compounded since 2013 - Revenu Québec charges it on the price without GST, so a Quebec rate is 5 + 9.975 = 14.975 with compounding off). Splitting is presentation: a line keeps its components as

@@ -6,7 +6,7 @@ description: Ask customers for a second step when they sign in - an authenticato
 
 # Protect customer sign-ins
 
-> **Audience:** store admins · **Scope:** Settings > Sign-in security and Customer sign-in, the customer record, a company's record · **Last reviewed:** 2026-12-22
+> **Audience:** store admins · **Scope:** Settings > Sign-in security and Customer sign-in, the customer record, a company's record · **Last reviewed:** 2026-12-27
 
 **What this does** — Customers can add a **second step** to their sign-in: a six-digit code from an
 authenticator app on their phone (Google Authenticator, Microsoft Authenticator, 1Password and the
@@ -72,8 +72,8 @@ On a sales partner's record, the summary lists the partner's people as **Second 
 the reason in the dialog).
 
 A regional sales manager may do this for the people of their own sales partners only when you allow
-it: **Settings > Sales partners > Regional sales managers may > Reset the second sign-in step of a
-sales partner's people**. It is off until you switch it on.
+it: **Permissions > Roles > Regional sales managers**, **Reset the second sign-in step of a sales
+partner's people**. It is off until you tick it.
 
 ## Wrong passwords lock the account for a while
 

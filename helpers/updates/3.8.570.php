@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.570 - who released a quote's prices, where the back office has users of its own (Magento):

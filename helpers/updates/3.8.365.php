@@ -1,8 +1,9 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * 3.8.365 - e-mails for Commerce orders, and a link instead of a password in the registration mail.
+ * 3.8.365 - e-mails for Commerce orders, and the link of the registration mail to choose a password.
  *
  * #__cbx_order_mail - one row per order and mail (ConfigboxCommerce2OrderMail): which of the order's
  *   mails went out, to whom, when, and how often it was sent again. The UNIQUE (order_id, kind) is the
@@ -10,8 +11,7 @@ defined('CB_VALID_ENTRY') or die();
  *   get no rows - nothing is sent for them afterwards.
  *
  * #__cbx_password_setup - the link the registration mail carries (ConfigboxPasswordSetup): the
- *   SHA-256 of a random token, the account, until when it works and when it was used. The mail used
- *   to carry the password itself.
+ *   SHA-256 of a random token, the account, until when it works and when it was used.
  *
  * The switches of the order mails are not written here: a switch nobody set reads as on, for new
  * and for existing shops.

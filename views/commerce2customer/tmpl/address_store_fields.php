@@ -9,7 +9,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @var array[] $storeFields By field name: property (KenedoProperty), type (string, textarea, number, dropdown, radio,
  *                           boolean, phone), name (in the form: prefix and field name), label, value, choices (value =>
- *                           label), required, missing (the message for the empty field), maxLength, unit, tooltip
+ *                           label), required, missing (the message for the empty field), maxLength, unit, tooltip,
+ *                           autocomplete (the auto-fill token with the address's group, '' for none)
  * @var string  $form        checkout | customer_area | partner_area
  * @var string  $prefix      ship_, bill_ (checkout), address_ (the areas)
  * @var bool    $isCheckout  The checkout's form has its own markup (commerce2-field) and message lines filled by
@@ -26,7 +27,8 @@ foreach ($storeFields as $fieldName => $field) {
 
 	$attributes = 'id="'.hsc($id).'" name="'.hsc($field['name']).'"'
 		.($describedBy !== '' ? ' aria-describedby="'.hsc($describedBy).'"' : '')
-		.($field['maxLength'] ? ' maxlength="'.(int) $field['maxLength'].'"' : '');
+		.($field['maxLength'] ? ' maxlength="'.(int) $field['maxLength'].'"' : '')
+		.(!empty($field['autocomplete']) && $field['type'] !== 'boolean' && $field['type'] !== 'phone' ? ' autocomplete="'.hsc($field['autocomplete']).'"' : '');
 	if ($field['required']) {
 		$attributes .= $isCheckout
 			? ' data-required="1" aria-required="true" data-message-missing="'.hsc($field['missing']).'"'

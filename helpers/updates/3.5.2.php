@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Update 3.5.2 — rename the "element" entity to "question" (CB4 breaking change), DB half.
  *
@@ -200,6 +201,19 @@ foreach ($modelDirs as $modelDir) {
 		// These models all live in com_configbox: class = ConfigboxModel<Ucfirst(base)>.
 		$candidateClasses['ConfigboxModel'.ucfirst($base)] = true;
 	}
+}
+
+// The component's models are classes under src/ since 4.1.0 (compat/mvc-map.php names them) and have no file in
+// models/ any more: the same pre-filter, on the file each class is in.
+foreach (\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->getMovedClasses() as $movedClass => $movedRow) {
+	if ($movedRow[0] !== 'model') {
+		continue;
+	}
+	$src = (string) @file_get_contents(KenedoPlatform::p()->getComponentDir('com_configbox').'/src/'.strtr(substr($movedClass, strlen('Rovexo\\CbxCore\\')), '\\', '/').'.php');
+	if (preg_match("/'type'\\s*=>\\s*'(rule|calculationOverride)'/i", $src) !== 1) {
+		continue;
+	}
+	$candidateClasses['ConfigboxModel'.ucfirst($movedRow[1])] = true;
 }
 
 $transformedColumns = array(); // guard against transforming the same table.column twice

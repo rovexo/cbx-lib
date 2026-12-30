@@ -5,7 +5,7 @@ description: The e-mails you get about an order - when they come, what is in the
 
 # Your order e-mails
 
-> **Audience:** everybody who orders in the shop · **Last reviewed:** 2026-12-18
+> **Audience:** everybody who orders in the shop · **Last reviewed:** 2026-12-27
 
 **When you order, you get an e-mail at once** - "Your order O-…". At the top are the order number, the date and the
 total, and a button **View your order** that opens the order in your account. The order confirmation may be attached
@@ -16,7 +16,10 @@ choices, the totals, your addresses and how you pay.
   order is on its way.
 - **Paying by invoice, on account or by bank transfer** - the e-mail says what happens next and, for a bank
   transfer, where to pay. When the payment arrives you get a second e-mail, "Payment received".
-- **On its way** - you get an e-mail when the order is shipped, with the tracking number when there is one - for the usual carriers a link to follow the parcel.
+- **On its way** - you get an e-mail when the order is shipped, with what is in the parcels, their tracking numbers
+  where there are some, and a link to follow each. When only a part has left, the e-mail says so and what follows; you get another when the rest is on its way.
+  **Where your order is**, on the order's page in your account, shows every parcel: the step it is at and, when the carrier
+  tells it, the day it should arrive.
 - **Cancelled** - you get an e-mail if the order is cancelled.
 
 The e-mails come in the language of your account, with the times in your time zone and the amounts in the order's

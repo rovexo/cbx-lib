@@ -9,6 +9,14 @@ class KenedoDatabaseMagento2 extends KenedoDatabase {
 	 */
 	function changeConnection($connection) {
 
+		// The statements kept for the old connection die with it
+		$this->forgetPreparedStatements();
+
+		// Which generation of table names a database has (configbox_... or cbx_...) was learned from the old connection
+		if (self::$tableNames !== NULL) {
+			self::$tableNames->forget();
+		}
+
 		if (is_a($this->link , 'mysqli') || is_resource($this->link)) {
 			mysqli_close($this->link);
 		}
@@ -51,7 +59,9 @@ class KenedoDatabaseMagento2 extends KenedoDatabase {
 		// ConfigBox's OWN connection (not Magento's session), so this scopes to ConfigBox queries.
 		// Same explicit MySQL 8.0 default modes as KenedoDatabase::connect() - see the comment there.
 		// time_zone '+00:00' like KenedoDatabase::connect(): stored times are UTC, so NOW() must be too.
-		$query = "SET SESSION sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION', time_zone = '+00:00';";
+		// The modes are those of KenedoDatabase::getSqlModeFor(): on MariaDB without ONLY_FULL_GROUP_BY.
+		$this->sessionSqlMode = $this->getSqlModeFor($this->link->server_info);
+		$query = "SET SESSION sql_mode = '".$this->sessionSqlMode."', time_zone = '+00:00';";
 		$this->setQuery($query);
 		$this->query();
 

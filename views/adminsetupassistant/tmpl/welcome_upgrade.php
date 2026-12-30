@@ -13,6 +13,8 @@ defined('CB_VALID_ENTRY') or die();
 $newCount = count($this->newSteps);
 // The heading's number: the new things still open - getUpgradeProgress(), the same source as the end screen's
 $newOpen = count($this->upgradeProgress['newOpen']);
+// The button names the same number (the required steps open again are in the list, but not new)
+$showCount = $newOpen ?: $newCount;
 if ($newOpen === 1) {
 	$heading = sprintf(KText::_('SETUP_WELCOME_BACK_OPEN_ONE', 'Welcome back. 1 new thing is still open for %s.'), $this->storeName);
 }
@@ -33,7 +35,7 @@ else {
 			<?php if ($this->mayAct) { ?>
 				<button type="button" class="btn btn-outline-secondary cb-sa-remind-later"><?php echo KText::_('SETUP_WELCOME_REMIND', 'Remind me later');?></button>
 			<?php } ?>
-			<a class="btn btn-primary cb-sa-start" href="<?php echo hsc($this->newSteps ? $this->steps[$this->newSteps[0]]['url'] : $this->firstOpenUrl);?>"><?php echo hsc(($newCount === 1) ? KText::_('SETUP_WELCOME_SHOW_NEW_ONE', 'Show me what is new') : sprintf(KText::_('SETUP_WELCOME_SHOW_NEW', 'Show me the %d new things'), $newCount));?> <span class="fa fa-arrow-right" aria-hidden="true"></span></a>
+			<a class="btn btn-primary cb-sa-start" href="<?php echo hsc($this->newSteps ? $this->steps[$this->newSteps[0]]['url'] : $this->firstOpenUrl);?>"><?php echo hsc(($showCount === 1) ? KText::_('SETUP_WELCOME_SHOW_NEW_ONE', 'Show me what is new') : sprintf(KText::_('SETUP_WELCOME_SHOW_NEW', 'Show me the %d new things'), $showCount));?> <span class="fa fa-arrow-right" aria-hidden="true"></span></a>
 		</div>
 
 		<div class="cb-sa-upgrade-columns">

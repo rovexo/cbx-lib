@@ -9,62 +9,56 @@
  * and an XHR injection alike). After filling, the button dispatches the bubbling event
  * `cbOrderMailDefaultShown` (detail: kind, language) on the language's `.cb-order-mail-text`.
  */
-define([], function() {
+let bound = false;
 
-	"use strict";
+/**
+ * @param {HTMLElement} field
+ * @param {string} value
+ */
+const fillIfEmpty = (field, value) => {
+	if (field && value !== '' && field.value.trim() === '') {
+		field.value = value;
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		field.dispatchEvent(new Event('change', { bubbles: true }));
+	}
+};
 
-	let bound = false;
+/**
+ * @param {MouseEvent} event
+ */
+const onClick = (event) => {
 
-	/**
-	 * @param {HTMLElement} field
-	 * @param {string} value
-	 */
-	const fillIfEmpty = (field, value) => {
-		if (field && value !== '' && field.value.trim() === '') {
-			field.value = value;
-			field.dispatchEvent(new Event('input', { bubbles: true }));
-			field.dispatchEvent(new Event('change', { bubbles: true }));
-		}
-	};
+	const button = event.target.closest?.('.cb-order-mail-use-default');
+	if (!button) {
+		return;
+	}
 
-	/**
-	 * @param {MouseEvent} event
-	 */
-	const onClick = (event) => {
+	event.preventDefault();
 
-		const button = event.target.closest?.('.cb-order-mail-use-default');
-		if (!button) {
+	const block = button.closest('.cb-order-mail-text');
+	if (!block) {
+		return;
+	}
+
+	fillIfEmpty(block.querySelector('.cb-order-mail-subject'), button.dataset.subject ?? '');
+	fillIfEmpty(block.querySelector('.cb-order-mail-body'), button.dataset.text ?? '');
+
+	block.querySelector('.cb-order-mail-body, .cb-order-mail-subject')?.focus();
+
+	block.dispatchEvent(new CustomEvent('cbOrderMailDefaultShown', {
+		bubbles: true,
+		detail: { kind: block.closest('.cb-order-mail')?.dataset.kind ?? '', language: block.dataset.language ?? '' },
+	}));
+};
+
+export default {
+
+	initOnce() {
+		if (bound) {
 			return;
 		}
+		bound = true;
+		document.addEventListener('click', onClick);
+	},
 
-		event.preventDefault();
-
-		const block = button.closest('.cb-order-mail-text');
-		if (!block) {
-			return;
-		}
-
-		fillIfEmpty(block.querySelector('.cb-order-mail-subject'), button.dataset.subject ?? '');
-		fillIfEmpty(block.querySelector('.cb-order-mail-body'), button.dataset.text ?? '');
-
-		block.querySelector('.cb-order-mail-body, .cb-order-mail-subject')?.focus();
-
-		block.dispatchEvent(new CustomEvent('cbOrderMailDefaultShown', {
-			bubbles: true,
-			detail: { kind: block.closest('.cb-order-mail')?.dataset.kind ?? '', language: block.dataset.language ?? '' },
-		}));
-	};
-
-	return {
-
-		initOnce() {
-			if (bound) {
-				return;
-			}
-			bound = true;
-			document.addEventListener('click', onClick);
-		},
-
-	};
-
-});
+};

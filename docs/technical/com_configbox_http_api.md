@@ -94,9 +94,10 @@ outstanding token keeps its valid audience.
 
 | Class | File | Responsibility |
 |---|---|---|
-| `PlgSystemConfigbox` | `plugins/system/configbox/` *(outer repo)* | Claims `/cbx-api/`. Turns a REST path into `controller=apiv1, task=dispatch, cb_api_path=…` |
-| `ConfigboxControllerApiv1` | `controllers/apiv1.php` | The HTTP edge: routing, auth, body reading, status codes |
-| `ConfigboxApiTokenHelper` | `helpers/apitokens.php` | Mint, verify, revoke bearer tokens |
+| `EndpointRoutes` | `administrator/components/com_configbox/src/Host/Routes/` *(the Joomla project)* | Claims `/cbx-api/` on Joomla |
+| `EndpointAddresses` | `src/Framework/Http/EndpointAddresses.php` | What each address means, on every platform. Turns a REST path into `controller=apiv1, task=dispatch, cb_api_path=…` |
+| `ConfigboxControllerApiv1` | `src/Api/Controllers/ApiV1Controller.php` | The HTTP edge: routing, auth, body reading, status codes |
+| `ConfigboxApiTokenHelper` | `helpers/apitokens.php` (forwards to the services in `src/Api/Tokens/`) | Mint, verify, revoke bearer tokens |
 | `ConfigboxEntityApiHelper` | `helpers/entityapi.php` | **The shared layer.** Registry + CRUD + the write pipeline |
 | `ConfigboxRuleAuthoringHelper` | `helpers/ruleauthoring.php` | Rule ⇄ engine token stream |
 | `ConfigboxApiRecord` | `classes/ConfigboxApiRecord.php` | Record ⇄ wire shape (flat underscore translation keys) |
@@ -341,14 +342,12 @@ the identifier.
 
 Not an oversight, and not a thing to fix by adding a check.
 
-The CLI deliberately has no permission model: its trust boundary is *shell access to the site*. A gate
-inside `ConfigboxEntityApiHelper` would break that caller while adding nothing to the others, which
-authorize before they get there.
+The CLI runs with the permissions of a key (`CBX_KEY`, else the server key). `ConfigboxEntityApiHelper` itself asks for nothing;
+its callers authorize before they get there.
 
 **Authorization belongs to the surface.** The REST controller does bearer tokens; the admin controller
-does `core.manage` and the screen's capability; MCP checks each tool's scope against the grant (the
-token's scopes over HTTP, `--scope`/`--preset` over stdio, the narrowed reach in the back-office
-assistant panel).
+does `core.manage` and the screen's permission; MCP checks each tool's permission against the key's, or in the back-office
+assistant against the person's, narrowed by Settings › AI.
 
 ---
 
@@ -386,9 +385,9 @@ they hold no data) and always current for the site's URL, because a web request 
 Joomla turns the `.json` suffix into a format, so the router answers both `postman.json` and
 `postman` (as it does `openapi`). The index (`GET /v1/`) links the collection as `postman`.
 
-`configbox:api:export` writes all three. Under CLI the base URL cannot be detected, so pass
-`--live-site=https://your-store.example` (or set a real `$live_site` in `configuration.php`) —
-otherwise every URL in the artifacts carries Joomla's `joomla.invalid` placeholder host: wrong,
+`configbox:api:export` writes all three. Under CLI the base URL is the setting **Shop address**, else what CBX works out from the
+website in Store information and the visits; for another one pass `--live-site=https://your-store.example`. On a site nobody has opened yet
+every URL in the artifacts carries Joomla's `joomla.invalid` placeholder host: wrong,
 but visibly wrong, on purpose. **Every schema is inlined** into `components/schemas`, not
 `$ref`-ed to the served URLs: those URLs need a bearer token, and no importer sends one while
 dereferencing. That single decision is the difference between a document Postman can read and one it

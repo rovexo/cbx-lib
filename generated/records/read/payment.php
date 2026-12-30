@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCommercePayment::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Payment\Models\CommercePaymentModel::getPropertyDefinitions()
  * Table:      #__cbx_payment
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCommercePayment, not here.
+ * Rovexo\CbxCore\Payment\Models\CommercePaymentModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_payment record, as returned by
- * ConfigboxModelCommercePayment::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Payment\Models\CommercePaymentModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

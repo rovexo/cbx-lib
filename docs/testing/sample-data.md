@@ -29,7 +29,7 @@ seeder has to run on an installed site), not `docs/`.
 
 **Development checkouts only - not in release packages.** From 4.0.1 on every platform's packager
 leaves `sampledata/` (about 7 MB) out of the release zip, together with the E2E suite's
-`controllers/testautomation.php` (decided 2026-12-15). Dev, demo and E2E sites run from a
+`src/Store/Controllers/TestAutomationController.php` (decided 2026-12-15). Dev, demo and E2E sites run from a
 checkout of the component repository and keep both. `helpers/sampledata.php` still ships: on a
 release install `configbox:sampledata:seed` (every platform's wrapper) answers "Sample data isn't
 part of release packages; it's available in development checkouts" and exits with 1 -
@@ -168,17 +168,22 @@ A platform that wants the demo store - logo, address, contact, VAT ID, register,
 | `CBX-DEMO-0024` | Louvred pergola Lysning | builder `showcase-3d` | 3D, to measure: width 250-700, depth 200-450 and at most 25 m² of roof (the largest depth is a calculation on the width), height 220-300 cm; sliding glass up to 280 cm; louvres that open, sides, floor, LED, heater, lounge |
 | `CBX-DEMO-0025` | Fitted wardrobe Skrå | builder `showcase-3d` | 3D, to measure, under a sloping ceiling: width 80-500, high side 180-280, low side 50 up to the high side; as many compartments as the width allows (40-100 cm each); hanging needs the depth; doors that open |
 | `CBX-DEMO-0026` | Spiral staircase Virvel | builder `showcase-3d` | 3D, to measure: floor height 220-400 (gives the number of steps), diameter 120-240, turn as far as the steps allow; curved glass from 140 cm; any RAL colour |
+| `CBX-DEMO-0028` | Climbing conveyor Bakke | builder `showcase-3d` | 3D, to measure: length 150-1200, belt 30-100, infeed 40-150, discharge at most half the length above it (calculation) and up to 600 cm; a smooth belt only up to 31 cm rise per 100 cm (calculation in a rule); hopper, cover; the belt runs; price per length and width as a formula |
+| `CBX-DEMO-0029` | Steel platform Avsats | builder `showcase-3d` | 3D, to measure: length 200-1200, width 150-800, height 200-450 cm; posts, beams, steps and railing follow from size and load; price by the square metre |
+| `CBX-DEMO-0030` | Pallet rack Lager | builder `showcase-3d` | 3D, to measure: length 150-1700 (gives the fields, at most 270 cm each), height 250-700 cm (gives the levels that fit); one row or two back to back, decks, colours |
+| `CBX-DEMO-0031` | Mixing tank Brygg | builder `showcase-3d` | 3D, to measure: diameter and height give the litres; bottom, agitator, jacket; the wall turns clear and it stirs |
 | `CAR` | Car | package | visualization images; in no list on purpose |
 | `LAB-EBIKE`, `LAB-ESPRESSO`, `LAB-CARPORT`, `LAB-PUMP`, `LAB-OFFICE` | the Challenge Lab products | packages | calculations, matrices and rules as the Challenge Lab pages describe them |
 | `CBX-E2E-FIXTURE` | E2E fixture product | package (suite) | what the suite's standing documents are made of |
 | `E2E-CASC-GH` | Cascade Greenhouse | package (suite) | the cascade specs' product |
 
-**The 3D products** (0024 to 0026) use the visualization *Generated image* with one renderer for all three,
+**The 3D products** (0024 to 0026 and 0028 to 0031; 0027 is not one of them) use the visualization *Generated image* with one renderer for all,
+whose setting `design` says which of them it draws,
 `sampledata/visualization_renderers/fjordholm_3d.php` and its folder `fjordholm/`: plain PHP that draws the 3D model (GLB) and the
 picture for the cart. The builder copies it into the store's `visualization_renderers/`, and each run brings that copy up to date, so
 the store keeps drawing where `sampledata/` is taken away after seeding. Textures and swatches come from `build/showcase-3d-art.php`.
 Where a new size makes another one impossible, the customer is asked and another one that is possible is taken, the default where it fits (`behavior_on_changes`,
-`behavior_on_inconsistency`).
+`behavior_on_inconsistency`). A slider that only moves the picture ("Let it run") is no required answer and is left out of the overview.
 
 The showcase products' pictures (preview layers, swatches, product pictures) are drawn by
 `build/showcase-art.mjs` into `sampledata/images/<awning|sofa|gardenhouse|enclosure|conveyor|service>/`;

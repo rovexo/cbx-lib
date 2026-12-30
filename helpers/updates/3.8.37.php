@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The vendor relay grows a per-item record of what happened, and a switch for the quotes.
  *

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelSalesPartnerTerritories::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\SalesPartnerTerritoriesModel::getPropertyDefinitions()
  * Table:      #__cbx_sales_partner_territory
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelSalesPartnerTerritories, not here.
+ * Rovexo\CbxCore\Customer\Models\SalesPartnerTerritoriesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_sales_partner_territory record, as returned by
- * ConfigboxModelSalesPartnerTerritories::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Customer\Models\SalesPartnerTerritoriesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

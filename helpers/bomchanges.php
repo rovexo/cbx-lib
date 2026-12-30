@@ -231,7 +231,7 @@ class ConfigboxBomChangesHelper {
 	protected static function lastAfter($productId, $recordType, $recordId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `after` FROM `#__configbox_bom_changes` WHERE `product_id` = :product AND `record_type` = :type AND `record_id` = :record ORDER BY `id` DESC LIMIT 1", array(
+		$db->setPreparedQuery("SELECT `after` FROM `#__cbx_bom_changes` WHERE `product_id` = :product AND `record_type` = :type AND `record_id` = :record ORDER BY `id` DESC LIMIT 1", array(
 			'product' => (int) $productId,
 			'type'    => $recordType,
 			'record'  => (int) $recordId,
@@ -258,10 +258,10 @@ class ConfigboxBomChangesHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("UPDATE `#__configbox_products` SET `bom_revision` = `bom_revision` + 1 WHERE `id` = ".intval($productId));
+		$db->setQuery("UPDATE `#__cbx_products` SET `bom_revision` = `bom_revision` + 1 WHERE `id` = ".intval($productId));
 		$db->query();
 
-		$db->setQuery("SELECT `bom_revision` FROM `#__configbox_products` WHERE `id` = ".intval($productId));
+		$db->setQuery("SELECT `bom_revision` FROM `#__cbx_products` WHERE `id` = ".intval($productId));
 		$revision = (int) $db->loadResult();
 
 		$line = new stdClass();
@@ -276,7 +276,7 @@ class ConfigboxBomChangesHelper {
 		$line->user_id = ConfigboxBackOfficeAccounts::getCurrentUserId() ?: NULL;
 		$line->changed_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 
-		$db->insertObject('#__configbox_bom_changes', $line, 'id');
+		$db->insertObject('#__cbx_bom_changes', $line, 'id');
 
 		// The product record is memoised; whoever reads bom_revision next must see the bump.
 		KenedoModel::getModel('ConfigboxModelProducts')->forgetRecord($productId);
@@ -291,7 +291,7 @@ class ConfigboxBomChangesHelper {
 	 */
 	public static function getRevision($productId) {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `bom_revision` FROM `#__configbox_products` WHERE `id` = ".intval($productId));
+		$db->setQuery("SELECT `bom_revision` FROM `#__cbx_products` WHERE `id` = ".intval($productId));
 		return (int) $db->loadResult();
 	}
 

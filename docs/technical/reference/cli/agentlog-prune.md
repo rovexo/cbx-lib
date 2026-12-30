@@ -7,7 +7,7 @@ Remove the agent activity entries older than the store keeps them.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:agentlog:prune [--dry-run] [--days=<days>] [--detail-days=<detail-days>]
+php cli/joomla.php configbox:agentlog:prune [--dry-run] [--days=<days>] [--detail-days=<days>]
 ```
 
 | | |

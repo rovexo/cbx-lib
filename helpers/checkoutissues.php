@@ -33,7 +33,7 @@ class ConfigboxCheckoutIssues {
 	public static function getForCart($cartId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_cart_positions` WHERE `cart_id` = :cart AND `finished` = '1' ORDER BY `id`", array('cart' => (int) $cartId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_cart_positions` WHERE `cart_id` = :cart AND `finished` = '1' ORDER BY `id`", array('cart' => (int) $cartId));
 
 		$issues = array();
 

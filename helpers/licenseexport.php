@@ -37,36 +37,75 @@ class ConfigboxLicenseExport {
 
 			case ConfigboxLicense::ADDON_AI:
 				return array(
-					'conversations.json'          => array('#__configbox_chat_conversations', ''),
-					'conversation-turns.json'     => array('#__configbox_chat_turns', ''),
-					'recommendations.json'        => array('#__configbox_chat_recommendations', ''),
-					'recommendation-evidence.json' => array('#__configbox_chat_recommendation_evidence', ''),
+					'conversations.json'          => array('#__cbx_chat_conversations', ''),
+					'conversation-turns.json'     => array('#__cbx_chat_turns', ''),
+					'recommendations.json'        => array('#__cbx_chat_recommendations', ''),
+					'recommendation-evidence.json' => array('#__cbx_chat_recommendation_evidence', ''),
 					'agent-requests.json'         => array('#__cbx_agent_request', ''),
 					'agent-connections.json'      => array('#__cbx_agent_connection', ''),
-					'api-keys.json'               => array('#__configbox_api_tokens', ''),
-					'webhooks.json'               => array('#__configbox_webhooks', ''),
+					'api-keys.json'               => array('#__cbx_api_tokens', ''),
+					'webhooks.json'               => array('#__cbx_webhooks', ''),
 					'system-accesses.json'        => array('#__cbx_machine_access', ''),
 					'punchout-accounts.json'      => array('#__cbx_punchout_account', ''),
-					'agent-activity.json'         => array('#__configbox_agent_log', ''),
+					'agent-activity.json'         => array('#__cbx_agent_log', ''),
 				);
 
 			case ConfigboxLicense::ADDON_BOM:
 				return array(
-					'parts.json'                  => array('#__configbox_parts', ''),
-					'part-sources.json'           => array('#__configbox_part_sources', ''),
-					'materials-groups.json'       => array('#__configbox_bom_groups', ''),
-					'materials-rows.json'         => array('#__configbox_bom_items', ''),
-					'materials-row-attributes.json' => array('#__configbox_bom_item_attributes', ''),
-					'materials-row-choices.json'  => array('#__configbox_bom_item_choices', ''),
-					'kits.json'                   => array('#__configbox_bom_kits', ''),
-					'kit-items.json'              => array('#__configbox_bom_kit_items', ''),
-					'reference-configurations.json' => array('#__configbox_bom_reference_configs', ''),
-					'order-materials.json'        => array('#__cbcheckout_order_bom_lines', ''),
+					'parts.json'                  => array('#__cbx_bom_parts', ''),
+					'part-sources.json'           => array('#__cbx_part_sources', ''),
+					'materials-groups.json'       => array('#__cbx_bom_groups', ''),
+					'materials-rows.json'         => array('#__cbx_bom_items', ''),
+					'materials-row-attributes.json' => array('#__cbx_bom_item_attributes', ''),
+					'materials-row-choices.json'  => array('#__cbx_bom_item_choices', ''),
+					'kits.json'                   => array('#__cbx_bom_kits', ''),
+					'kit-items.json'              => array('#__cbx_bom_kit_items', ''),
+					'reference-configurations.json' => array('#__cbx_bom_reference_configs', ''),
+					'order-materials.json'        => array('#__cbx_classic_order_bom_lines', ''),
 					'order-materials-commerce.json' => array('#__cbx_order_line_bom', ''),
 				);
 		}
 
 		return array();
+	}
+
+	/**
+	 * What somebody needs to download an add-on's data: every permission named, because the ZIP holds whole tables.
+	 *
+	 * @param string $addon
+	 * @return string[]
+	 */
+	public static function getPermissions($addon) {
+
+		switch ($addon) {
+			case ConfigboxLicense::ADDON_PORTAL: return array('customers:view');
+			case ConfigboxLicense::ADDON_AI: return array('conversations:view', 'connections:view', 'customers:view', 'orders:view');
+			case ConfigboxLicense::ADDON_BOM: return array('materials:view', 'orders:view');
+		}
+
+		return array();
+	}
+
+	/**
+	 * @param string $addon
+	 * @return bool Whether whoever is signed in may download an add-on's data
+	 */
+	public static function mayDownload($addon) {
+
+		$access = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class);
+		$permissions = self::getPermissions($addon);
+
+		if (!$permissions) {
+			return $access->isUnlimited();
+		}
+
+		foreach ($permissions as $permission) {
+			if (!$access->may($permission)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

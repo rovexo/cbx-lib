@@ -2,7 +2,7 @@
 
 # Webhook payload: `member`
 
-What `resource` holds in the events about a member - as `GET /cbx-api/v1/commerce/members/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a member - as `GET /cbx-api/v1/commerce/members/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A person's place in a company: the company, the role (buyer, approver, admin) and what they may order alone (per order, per month, net). Sales partners' people carry no role.
 

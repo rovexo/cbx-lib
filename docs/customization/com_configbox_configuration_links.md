@@ -14,18 +14,21 @@ Read `com_configbox_customization_overview.md` first. Paths are relative to the 
 | | Address | Holds |
 |---|---|---|
 | Full link | `<configurator page>#cfg-1<payload>` | the selections, as compressed JSON. Never expires |
-| Short link | `<site>/cbx-api/c/<code>` | nothing: a row in `#__configbox_configuration_links`. Redirects to `<configurator page>#cfg-s<code>` |
+| Short link | `<site>/cbx-api/c/<code>` | nothing: a row in `#__cbx_configuration_links` (old name `#__configbox_configuration_links`). Redirects to `<configurator page>#cfg-s<code>` |
 
 The part after `#` never reaches a server: no log, no referrer and no page cache sees what the customer typed. The page's script
 (`configbox/configurationlinks`) sends it to the task `configuratorpage/openConfigurationLink`. That makes a **new** cart
-position; the visitor's current one is left alone. Where a platform has its own page fragment, it stands first:
+position; the visitor's current one is left alone, and the page names the new one from then on (page switches and answers
+send the id the page shows). Where a platform has its own page fragment, it stands first:
 `#page-2--cfg-1…` (Magento 2).
 
 A link is not signed. Every selection in it is checked as if the customer made it at that moment: the question belongs to the
 product and applies, the answer can be selected, the value is within its limits, and the type's `isValidValue()` accepts it. This
 repeats until nothing more falls out, because one selection can depend on another.
 
-Everything is in `ConfigboxConfigurationLinks` (`helpers/configurationlinks.php`).
+The work is done by service classes in `src/Configurator/Links/` (namespace `Rovexo\CbxCore\Configurator\Links`); section 7
+lists them and shows how to change one method. `ConfigboxConfigurationLinks` (`helpers/configurationlinks.php`), the class that
+did everything up to CBX 4.0, still works: each of its methods now passes the call on to a service.
 
 Settings: `configuration_link_in_url`, `configuration_link_button`, `configuration_short_links`, `configuration_short_link_days`.
 
@@ -82,8 +85,9 @@ class ConfigboxQuestionVoucher extends ConfigboxQuestion {
 ```
 
 The upload type is the example of a selection that owns something: its link names the stored file, and opening the link copies it.
-A type that keeps files of its own must keep them for as long as links name them; `ConfigboxConfigurationLinks::getUploadGraceSeconds()`
-says how long that is for full links, and the column `selections` of `#__configbox_configuration_links` holds the short ones.
+A type that keeps files of its own must keep them for as long as links name them; `LinkSettings::getUploadGraceSeconds()`
+(or, as before, `ConfigboxConfigurationLinks::getUploadGraceSeconds()`) says how long that is for full links, and the column
+`selections` of `#__cbx_configuration_links` holds the short ones.
 
 ## 4. Events
 
@@ -141,3 +145,49 @@ soon as the table holds a row; the dashboard then warns when no scheduled run ha
 
 A platform class can offer a nicer address with `getConfigurationShortLinkUrl($code)`; whatever answers there has to do what
 `ConfigboxControllerC` does.
+
+## 7. The classes behind it
+
+| Service (`Rovexo\CbxCore\Configurator\Links\`) | Does | Methods |
+|---|---|---|
+| `LinkSettings` | What the store decided | `isInUrl()`, `hasLinkButton()`, `hasFullLinks()`, `hasShortLinks()`, `hasShortLinkTable()`, `getShortLinkDays()`, `getUploadGraceSeconds()` |
+| `LinkPayloads` | A configuration as what a link holds | `get()`, `getCodeForPage()` |
+| `LinkCodec` | The payload as the code after `#cfg-`, and back | `encode()`, `decode()`, `isShort()`, `toJson()`, `fromJson()` |
+| `LinkAddresses` | The configurator page with a code; a short link's address | `getPageUrl()`, `getShortUrl()` |
+| `ShortLinkCodes` | A new short link's code; whether a text can be one | `make()`, `isCode()` |
+| `ShortLinks` | The short links' rows | `create()`, `find()`, `countOpening()`, `prune()` |
+| `LinkOpening` | Opens a link as a new cart position | `open()` |
+| `LinkSelections` | Gives that position the selections that are possible now | `apply()` |
+| `LinkCartPositions`, `ProductQuestions` | Where the links ask the cart and the catalogue | `getCurrentId()`, `getCartId()`, `create()`; `getIdsOfProduct()`, `get()`, `getPageId()` |
+
+Ask for one with `Rovexo\CbxCore\Cbx::get(ShortLinks::class)`. What they hand out are small objects with read-only properties:
+`LinkPayload`, `ShortLink`, `StoredShortLink`, `OpenedLink` and `LeftOutQuestion`; each has `toRecord()` for the array (or row
+object) the old class gave.
+
+To change one method, put a class of the same path into your customization folder's `src/`, in the namespace `CbxCustom\`
+([Service classes](com_configbox_service_classes.md)). The other services and the old class then use yours.
+`src/Configurator/Links/ShortLinkCodes.php`, for codes that start with the store's own letters:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace CbxCustom\Configurator\Links;
+
+class ShortLinkCodes extends \Rovexo\CbxCore\Configurator\Links\ShortLinkCodes
+{
+    public function make(): string
+    {
+        return 'shop' . substr(parent::make(), 0, 6);
+    }
+}
+```
+
+A code has to pass `isCode()`: lower-case letters and digits, 32 characters at most. Codes that are easy to guess let anybody
+open other customers' configurations, so keep them random. A code that another link has already is not stored: `ShortLinks::create()`
+asks `make()` again, up to `ShortLinks::CODE_TRIES` (5) times, and fails with "The short link could not be stored." only when every
+try was taken - so a `make()` of your own must not give the same code every time.
+
+Leave the format alone: `LinkCodec` writes what links in customers' mails and bookmarks hold, and `ShortLinks` finds a
+configuration's link by the hash of that text. A change there makes links from before stop working.

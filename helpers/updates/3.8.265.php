@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -23,9 +24,8 @@ defined('CB_VALID_ENTRY') or die();
  *   #__cbx_invitation
  *     invited_by_party_id   the partner's supervisor who invited (NULL: the store's staff)
  *
- *   EXISTING sales partners get `all`: before this version every colleague saw every document of the
- *   company, and an update takes nothing away from anybody. Only partners made from now on start with
- *   the store's setting. Nobody is made a supervisor here - that is the store's decision.
+ *   EXISTING sales partners get `all`: an update takes nothing away from anybody. Partners made
+ *   afterwards start with the store's setting. Nobody is made a supervisor here - that is the store's decision.
  *
  *   Idempotent: every column is guarded, and the existing partners are set only in the run that adds
  *   the column (a later run never overwrites what the store chose).

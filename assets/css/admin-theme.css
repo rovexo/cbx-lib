@@ -561,7 +561,7 @@ body.admin.com_configbox,
 /* The single-select caret is not here: it is a background image, not a :after triangle, and it is
    set for both schemes from --cb-select-caret. See the block at the bottom of this file. */
 
-/* jQuery UI (the availability datepicker, and any sortable/dialog chrome) */
+/* jQuery UI, where a store's own script brings it (the component's screens no longer use it) */
 [data-bs-theme="dark"] .cb-content .ui-widget-content,
 [data-bs-theme="dark"] .cb-content .ui-datepicker,
 .cb-content[data-bs-theme="dark"] .ui-widget-content,
@@ -665,18 +665,6 @@ body.admin.com_configbox,
 		border-color: var(--cb-primary-border);
 	}
 
-}
-
-/* --- ConfigBox logo: the heading logo PNG is dark artwork; make it legible on dark surfaces ------- */
-[data-bs-theme="dark"] .cb-content .configbox-heading .configbox-logo,
-[data-bs-theme="dark"] .view-admin .configbox-heading .configbox-logo,
-.cb-content[data-bs-theme="dark"] .configbox-heading .configbox-logo {
-	filter: invert(1) hue-rotate(180deg);
-}
-@media (prefers-color-scheme: dark) {
-	:root:not([data-bs-theme="light"]) .cb-content:not([data-bs-theme="light"]) .configbox-heading .configbox-logo {
-		filter: invert(1) hue-rotate(180deg);
-	}
 }
 
 /* --- Tom Select's single-select caret ------------------------------------------------------------

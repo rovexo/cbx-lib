@@ -31,7 +31,8 @@ else {
 	// The stock key is the child view's name — which two intra-lists of the same child model
 	// on one form would share, so sorting one would re-sort the other on its next render. The
 	// embedding property's name makes the slot per-embedding.
-	$view->listInstanceKey = strtolower(str_replace('ConfigboxView', '', $class)).'-'.$this->propertyName;
+	// (A namespaced view class says its short name itself; an old name loses its prefix, as it always did.)
+	$view->listInstanceKey = ((strpos($class, '\\') !== false) ? \Rovexo\CbxCore\Framework\Mvc\ClassNames::slugOf($class, 'View') : strtolower(str_replace('ConfigboxView', '', $class))).'-'.$this->propertyName;
 
 	// Add any view filters to listing URL and view - so that we show the right set of records
 	foreach ($this->getPropertyDefinition('viewFilters', array()) as $viewFilter ) {
@@ -55,7 +56,9 @@ else {
 
 	// The embedding travels with the list, so it can read this field's settings (tooltipAsText) on
 	// the first render and on every refresh.
-	$view->ownerModel = get_class($this->model);
+	// The model by its class under the namespace (the component's class, also where a store's class stands in):
+	// the name goes into the page and comes back with a refresh. The view reads the old name as well.
+	$view->ownerModel = \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($this->model);
 	$view->ownerProperty = $this->propertyName;
 
 	$view->prepareTemplateVars();

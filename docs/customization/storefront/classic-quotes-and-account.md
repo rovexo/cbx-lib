@@ -105,7 +105,7 @@ total.
 | Page | What is on it |
 |---|---|
 | `rfq` | "Get a quotation": the customer form (Quotation), a comment, **Back to cart**, **Get Quote**. The only form that offers "Set up an Account" as a choice (with a popover: "With an account you can access your quotation requests and orders. You get your password via email."). |
-| `rfqthankyou` | "Thank you", then one of three, by the customer group: "Thank you, your quotation is ready to download." with **Download** (**Automated quotation download**); "Thank you for your quotation request. We sent you an email with your quotation attached." (**Quote PDF attachment in notification**); or "Thank you for your quotation request. We will process your request and get back to you." Always the last one where the cart's prices are hidden: the request waits as "Quotation requested", without a PDF or an amount, until the store sends it. Then **Continue Shopping** (with a list set) and **Go to account page** (signed in). |
+| `rfqthankyou` | "Thank you", then one of three, by the customer group: "Thank you, your quotation is ready to download." with **Download** (**Automated quotation download**); "Thank you for your quotation request. We sent you an email with your quotation attached." (**Quote PDF attachment in notification**); or "Thank you for your quotation request. We will process your request and get back to you." Always the last one where the cart's prices are hidden: the request waits as "Quotation requested", without a PDF or an amount, until the store sends it. Then **Continue Shopping** (with a list set) and **Go to account page** (signed in). Shown for the visitor's own request; without its number the page is not found. |
 | `saveorder` | "Save Cart": one line on what saving does, the customer form (Save Order), **Back**, **Save**. The page is for direct links and a browser without JavaScript: the cart's link opens [the dialog](cart.md#save-cart-in-a-dialog) |
 
 Field problems show on the fields of the customer form; every other error on these pages is a
@@ -215,8 +215,10 @@ The customer form on these pages behaves as in the checkout: **Same as billing**
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Each template reads from `$this`,
-its view object; the view classes (`views/<view>/view.html.php` for `user`, `userorder`, `position`,
-`rfq`, `rfqthankyou`, `saveorder`, `terms`, `refundpolicy`, `loginrequired`) declare their properties
+its view object; the view classes (in `src/Sales/Views/`: `UserOrderView.php`, `RfqView.php`,
+`RfqThankYouView.php` and `SaveOrderView.php`; in `src/Customer/Views/`: `UserView.php` and
+`LoginRequiredView.php`; in `src/Store/Views/`: `TermsView.php` and `RefundPolicyView.php`;
+`src/Configurator/Views/PositionView.php`) declare their properties
 with doc comments, so they are the list of what a template can use. The customer form, the order
 record and a line's details are views of their own, described in
 [the classic checkout's Data](classic-checkout.md#data).

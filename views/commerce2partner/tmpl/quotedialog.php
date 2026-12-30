@@ -2,9 +2,9 @@
 defined('CB_VALID_ENTRY') or die();
 /**
  * The dialog "Add to a quote" the configurator page opens: one of the open quotes, or a new one made right
- * here. Somebody of a sales partner chooses among the company's quotes and says which customer a new one is
- * for (quotedialog_customer.php); everybody else has their own quotes, told apart by their reference, and can
- * give a new one a reference and a note (quotedialog_reference.php), and says whether they buy as a private person or
+ * here, with a reference and a note if they like (quotedialog_reference.php). Somebody of a sales partner chooses
+ * among the company's quotes and says which customer a new one is for (quotedialog_customer.php); everybody else
+ * has their own quotes, told apart by their reference, and says whether they buy as a private person or
  * a company (quotedialog_buyertype.php - the checkout's block). Rendered on request (ConfigboxControllerCommerce2Partner::getQuoteDialog),
  * driven by assets/javascript/commerce2quotedialog.js.
  *
@@ -21,7 +21,7 @@ $searchLabel = $this->dialogAsksCustomer
 	: KText::_('QUOTE_DIALOG_SEARCH_OWN', 'Number or reference');
 ?>
 <div class="modal fade commerce2-quote-dialog" tabindex="-1" aria-labelledby="commerce2-quote-dialog-title" aria-hidden="true">
-	<div class="modal-dialog modal-dialog-scrollable">
+	<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
 		<form class="modal-content commerce2-quote-dialog-form" method="post" data-failed="<?php echo hsc(KText::_('COMMERCE2_PARTNER_QUOTE_ADD_FAILED', 'The configuration could not be put in a quote. Please try again.'));?>" novalidate>
 			<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
 
@@ -30,7 +30,7 @@ $searchLabel = $this->dialogAsksCustomer
 				<button type="button" class="cb-icon-btn" data-bs-dismiss="modal" aria-label="<?php echo hsc(KText::_('COMMERCE2_PARTNER_QUOTE_DIALOG_CANCEL', 'Cancel'));?>"><?php echo ConfigboxStorefrontIconHelper::get('close');?></button>
 			</div>
 
-			<div class="modal-body">
+			<div class="modal-body cb-float-fields">
 
 				<?php if ($hasQuotes) { ?>
 					<fieldset class="commerce2-quote-dialog-quotes">

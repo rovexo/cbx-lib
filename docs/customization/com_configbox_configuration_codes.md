@@ -158,7 +158,7 @@ Register an observer as described in `com_configbox_events_and_observers.md`.
 |---|---|
 | The line in the cart, on the quote page and the order page | `templates/selectionlist/code.php` |
 | The code, the failure note and the button on the back office's quotes and orders | `templates/configurationcodeline/default.php` (keep `data-cb-line-code` and `data-cb-code-again`) |
-| The example on the product form | property type `codeexample`: `properties/codeexample.php` |
+| The example on the product form | property type `codeexample`: `src/Framework/Properties/Types/CodeexampleProperty.php` |
 
 What customers see, rendered by `templates/selectionlist/code.php` (here in the cart):
 
@@ -226,7 +226,7 @@ To change what goes onto an order item, observe `onConfigboxHostOrderLineCode`:
 ## 7. Check your generator
 
 1. Choose it on a product, press **Make an example**, save.
-2. Put the product into the cart, change an answer, change the quantity: `#__configbox_cart_positions.configuration_code`.
+2. Put the product into the cart, change an answer, change the quantity: `#__cbx_cart_positions.configuration_code` (old name `#__configbox_cart_positions`).
 3. Make a quote and an order: the code is on the line, the PDF and in the REST API (`configurationCode`).
 4. Switch the other system off and order again: the order goes through, the line in the back office says why there is no
    code, and **Generate the code again** works once the system is back.

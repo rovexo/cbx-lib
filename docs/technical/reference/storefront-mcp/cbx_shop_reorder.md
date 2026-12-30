@@ -7,7 +7,7 @@ Put an earlier order back into the cart: every line is configured again with the
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | orders are CBX's own, or the shop system lets agents order |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |

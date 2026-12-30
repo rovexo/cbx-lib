@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.780 - generated visualizations (ConfigboxVisualization, docs/technical/com_configbox_visualization_endpoint.md).

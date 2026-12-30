@@ -110,7 +110,7 @@ any property template. The order's and the quote's
 
 ## Page script
 
-`configbox/buyertype` (AMD) handles the block wherever it is, on a full page load and after an XHR
+The module `configbox/buyertype` handles the block wherever it is, on a full page load and after an XHR
 injection (its handlers are delegated from the document and bound as soon as the module loads, also where a host
 loads scripts late or asynchronously):
 

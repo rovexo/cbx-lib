@@ -7,7 +7,7 @@ defined('CB_VALID_ENTRY') or die();
  * empty, that is what is sent.
  */
 
-$languages = KenedoLanguageHelper::getActiveLanguages();
+$languages = KenedoLanguageHelper::getFormLanguages();
 $texts = (isset($this->data->{$this->propertyName}) && is_array($this->data->{$this->propertyName})) ? $this->data->{$this->propertyName} : array();
 
 $defaultSubject = ConfigboxCommerce2PartnerMail::getDefaultWelcomeSubject();

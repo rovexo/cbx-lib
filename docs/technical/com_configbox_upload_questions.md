@@ -15,21 +15,9 @@ unless it names another file.
 finds a stored file from its stored name alone, inside the upload folder only. A client names a file;
 it never says where it is.
 
-Before December 2026 the stored record carried the absolute server `path` and the data-folder `url`.
-Both went out in every answer that carried the selection - to guests too - and a client could send a
-record back with any `path`, which the server stored as given. What that reached, verified on the old
-build with a canary file outside the site:
-
-| Step | What the server did with the made-up `path` |
-|---|---|
-| `setSelection` / `makeSelection` with `{"name":"x.png","path":"/anywhere/file.png"}` | stored it; only the question's MIME list stood in the way (any file of an allowed type passed; a path to a missing file passed every check) |
-| copy the cart line (`cart/copyPosition`, re-order) | **copied that file into the public upload folder**, where the web server serves it - a read of any file of an allowed type |
-| clear the upload, remove the line, replace the upload | **deleted that file** (`unlink`) when no other selection named it |
-| the `url` of the record | printed unescaped into the cart / order / quotation HTML (`views/position`), which quotation PDFs render with dompdf - markup injection into the customer's and the back office's pages and into PDFs |
-| `size`, `type` | the client's word, used by the ShapeDiver visualization (removed in 3.8.372) to decide what is an image |
-
-Mails never attached an upload, and no PDF embeds one; the reach was the copy, the delete and the
-markup.
+The same holds for `size` and `type`: the server measures them. Copying, clearing and removing a line
+work on the file found this way, and the pages print the file's link and name escaped. Mails do not
+attach an upload, and no PDF embeds one.
 
 ## 2. The stored record
 
@@ -44,8 +32,7 @@ markup.
 | `size` | Bytes, measured on disk. |
 | `type` | MIME type, measured on disk (`KenedoFileHelper::getMimeType()`). |
 
-Records stored before December 2026 still carry `path` and `url` (and stored names with a random part
-of `0`-`1000`). They keep working: `getStoredFileName()` reads the stored name from the end of the
+Older records also carry `path` and `url`. They keep working: `getStoredFileName()` reads the stored name from the end of the
 old `path` (or `url`), and the old path itself is never used.
 
 ## 3. One way to find a file — `resolveStoredFile()`
@@ -81,8 +68,7 @@ Write paths that set a selection without asking `isValidValue()` first (the Mage
 stored file of the question is dropped - the question ends up unanswered - and logged as a warning.
 
 **Blocked extensions.** `php`, `php3`–`php8`, `phtml`, `phar`, `pht`, `phps`, `phpt`, `cgi`, `pl`,
-`py`, `sh`, `asp`, `aspx`, `jsp`, `shtml`, `htaccess` are refused whatever the question allows. (The
-old code meant to drop `php` from the allowed list but missed it when `php` was the first entry.)
+`py`, `sh`, `asp`, `aspx`, `jsp`, `shtml`, `htaccess` are refused whatever the question allows.
 
 ## 5. Output — the public form
 

@@ -7,7 +7,7 @@ Sales partners only: ask the store to change the company details - pass `fields`
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
 | Offered when | Commerce is on and the store lets assistants use the cart; the store works with sales partners |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |

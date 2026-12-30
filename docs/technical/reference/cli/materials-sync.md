@@ -7,7 +7,7 @@ Import parts from the part sources into the materials catalogue.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:materials:sync [--source=<source>] [--mode=<mode>]
+php cli/joomla.php configbox:materials:sync [--source=<id>] [--mode=<mode>]
 ```
 
 | | |

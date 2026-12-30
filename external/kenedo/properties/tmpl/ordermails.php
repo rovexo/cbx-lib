@@ -8,7 +8,7 @@ defined('CB_VALID_ENTRY') or die();
  * (configbox/properties/orderMails).
  */
 
-$languages = KenedoLanguageHelper::getActiveLanguages();
+$languages = KenedoLanguageHelper::getFormLanguages();
 $value = (isset($this->data->{$this->propertyName}) && is_array($this->data->{$this->propertyName})) ? $this->data->{$this->propertyName} : array();
 $name = $this->propertyName;
 ?>

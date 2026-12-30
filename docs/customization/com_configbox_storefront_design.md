@@ -6,7 +6,7 @@ description: "The storefront's design rules for anyone who designs or restyles a
 
 The CBX storefront is the product list, product page, configurator, cart, checkout, quotes, orders and
 the customer and sales partner areas a shopper sees. It is **white-label**: it sits inside a store's
-own website (Joomla, WordPress or Magento), and a store makes it its own mostly by changing one accent
+own website (Joomla, WordPress, Magento, or an application on Laravel or Symfony), and a store makes it its own mostly by changing one accent
 colour. Design within the host page, never over it.
 
 This page holds the design rules: the questions to ask before designing a screen, how the copy reads,
@@ -47,7 +47,8 @@ variant the screen has, and label each one with the short names from
    *(gross, B2C)*
 7. For the configurator, which **page layout**: picture and overview left, questions left, picture
    across the top, one column, or no picture? *(picture and overview left)*
-8. Which **platform**: Joomla, WordPress or Magento? On Magento, Magento owns the checkout. *(Joomla)*
+8. Which **platform**: Joomla, WordPress, Magento, Laravel or Symfony? On Magento, Magento owns the checkout; on
+   Laravel and Symfony the page around the storefront is the application's own layout. *(Joomla)*
 9. Which **colour scheme** does the store set: *Same as the website*, *Light*, *Dark* or *Same as the
    visitor's device*? *(same as the website, which is light where the website sets nothing)*
 
@@ -206,7 +207,7 @@ inside the card.
 | Described | An (i) of `--cb-info-size` (24px, a 44px tap on touch screens): in a text tile beside the name's first line, left of the check mark; over a picture's top-right corner, level with the check. `--cb-info-inset` moves it. | the answer has a description shown as a popover or dialog |
 | Not available | A tile gets a dashed border and `--cb-tile-disabled-surface`; its name, price and box fade to `--cb-tile-disabled-opacity` (50 %), its picture to 35 % in grey (`--cb-tile-disabled-picture-opacity`, `--cb-tile-disabled-picture-filter`). Its line why stays fully readable. A button fades to 45 %. | `disabled` on the input or button, or `aria-disabled="true"` on a button |
 | Busy | The spinner sits in the button's padding, the busy label replaces the idle one, and the button keeps its size. | `is-busy` on the button; the busy text in `data-label` of `cb-btn-label-busy` |
-| Error | The field's border in `--cb-danger`, the message under it in `cb-error-text`, after a warning sign (`--cb-error-icon`), never colour alone. The message's line is there while it is empty, so nothing moves. After a failed submit of the checkout, the error summary at the top lists every problem as a link and takes the focus. | `aria-invalid="true"` on the field, or `has-error` on its wrapper |
+| Error | The field's border in `--cb-danger`, the message under it in `cb-error-text`, after a warning sign (`--cb-error-icon`), never colour alone. The message's line is there while it is empty, so nothing moves. After a failed submit of the checkout or a quote request, the first field with a problem takes the focus and is scrolled into view ([Accessibility](com_configbox_accessibility.md#when-a-form-has-something-wrong)). | `aria-invalid="true"` on the field, or `has-error` on its wrapper |
 
 Motion is almost none: a 0.8s spinner, a skeleton shimmer and a 0.15s fade on recalculated figures.
 With reduced motion the spinner slows to 2.4s. Nothing slides or bounces.
@@ -279,7 +280,8 @@ takes the storefront's look inside a `.cb-content` element.
 |---|---|
 | Button | `cb-btn` with `cb-btn-primary`, `cb-btn-outline` or `cb-btn-ghost`; `cb-btn-lg`, `cb-btn-block`; busy labels `cb-btn-label-idle` / `cb-btn-label-busy` |
 | Icon button | `cb-icon-btn` |
-| Link | `cb-link`, `cb-link-quiet` |
+| Link | `cb-link`, `cb-link-quiet`. A `cb-link` in the text's colour is underlined, so that it reads as a link. One that already shows it - an icon inside (`cb-icon` or an `svg` as a direct child), the accent colour (`cb-link-accent`), a `summary` - has no underline until the pointer or the focus is on it. Never both marks at rest |
+| Labels inside the fields | `cb-float-fields` on what holds a form's fields: each field box (`commerce2-field`, `commerce2-quote-dialog-field`, `cb-form-field`) whose `cb-label` is followed at once by an `input.cb-field`, a `textarea.cb-field` or a `cb-phone` shows the label inside the field. Each field needs `placeholder=" "`. The dialog "Add to a quote" uses it; one field alone uses `cb-float` |
 | Field | `cb-field`, `cb-select`, `cb-field-number`, `cb-field-mono`, `cb-field-unit`, `cb-field-btn`, `cb-field-row`; `cb-label`, `cb-hint`, `cb-optional`, `cb-error-text`; `cb-form-field` around label (above), field and message |
 | Quantity (− field +) | `cb-stepper` around a `cb-field` |
 | Tile | `cb-tile` with `cb-tile-input`, `cb-tile-box`, `cb-tile-picture`, `cb-tile-text`, `cb-tile-aside`, `cb-answers-note` (why it cannot be chosen), `cb-tile-check`; `cb-tile-stacked` |
@@ -297,7 +299,8 @@ takes the storefront's look inside a `.cb-content` element.
 | Checkout section | `cb-section`, `cb-section-head`, `cb-section-number`, `cb-section-title` |
 | Dialog | Bootstrap's modal, with `cb-dialog-alert` for an alert. At the end of `<body>` it needs a `.cb-content` around it (`configbox/dialogHost`) |
 | Loading | `cb-skeleton` |
-| Error summary | `cb-error-summary` with `cb-error-summary-title`, `cb-error-summary-list` (checkout part `errorsummary`) |
+| Error summary (opt-in) | `cb-error-summary` with `cb-error-summary-title`, `cb-error-summary-list` (checkout part `errorsummary`, not rendered unless your template does) |
+| A form's notice | `cb-form-notice` on a `cb-notice cb-notice-danger`: a problem that belongs to no field, above the form's buttons |
 | Skip link | `cb-skip-link` in a `cb-skip-link-host`, put first into the page by `configbox/a11y` |
 | Text | `cb-title`, `cb-eyebrow`, `cb-icon` |
 

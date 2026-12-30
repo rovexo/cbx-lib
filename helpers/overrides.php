@@ -36,6 +36,12 @@ class ConfigboxOverridesHelper {
 				require_once($file);
 			}
 			ini_set('display_errors',$settingDisplayErrors);
+
+			// A copy of a static helper that became a service since: the service is made anew, as a
+			// stand-in that asks the copy (Rovexo\CbxCore\Framework\Compat\LegacyOverrideProxy).
+			if (\Rovexo\CbxCore\Framework\Compat\LegacyOverrideProxy::getOverriddenServices()) {
+				\Rovexo\CbxCore\Cbx::container()->forget();
+			}
 		}
 
 		// And drop any output done.

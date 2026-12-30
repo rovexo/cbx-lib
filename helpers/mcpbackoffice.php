@@ -199,7 +199,7 @@ class ConfigboxMcpBackOfficeHelper {
 					'arguments' => array('type' => 'object', 'description' => 'For create and update: the fields, by the names cbx_describe_commerce gives. For an action: its arguments.'),
 				),
 				'required'    => array('type', 'change'),
-				'scope'       => ConfigboxMcpHelper::ANY_WRITE,
+				'scope'       => ConfigboxMcpHelper::ANY_CHANGE,
 				'annotations' => $change,
 				'run'         => array(__CLASS__, 'runChangeCommerce'),
 			),
@@ -208,7 +208,8 @@ class ConfigboxMcpBackOfficeHelper {
 
 		// The conversations, insights and recommendations workflow; the store-setup screens. Their own
 		// files, one catalogue: ConfigboxMcpHelper reads this method for all of them.
-		return $tools + ConfigboxMcpInsightsHelper::getTools() + ConfigboxMcpStoreSetupHelper::getTools() + ConfigboxMcpOperationsHelper::getTools();
+		return $tools + ConfigboxMcpInsightsHelper::getTools() + ConfigboxMcpStoreSetupHelper::getTools() + ConfigboxMcpOperationsHelper::getTools()
+			+ \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Catalog\Translation\Agent\TranslationTools::class)->getTools();
 
 	}
 
@@ -374,7 +375,8 @@ class ConfigboxMcpBackOfficeHelper {
 
 		$type = isset($args['type']) ? (string) $args['type'] : '';
 		$resource = self::getResourceOrFail($type);
-		self::assertArea($resource, ConfigboxApiTokenHelper::LEVEL_READ);
+		self::assertArea($resource, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		self::assertActingUserMayOpen($type, 'show them to');
 
 		$filters = (isset($args['filters']) && is_array($args['filters'])) ? $args['filters'] : array();
 		$limit = isset($args['limit']) ? max(1, min(50, (int) $args['limit'])) : 20;
@@ -406,7 +408,8 @@ class ConfigboxMcpBackOfficeHelper {
 		$type = isset($args['type']) ? (string) $args['type'] : '';
 		$id = isset($args['id']) ? (int) $args['id'] : 0;
 		$resource = self::getResourceOrFail($type);
-		self::assertArea($resource, ConfigboxApiTokenHelper::LEVEL_READ);
+		self::assertArea($resource, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		self::assertActingUserMayOpen($type, 'show them to');
 
 		if ($id <= 0 || !ConfigboxApiResources::exists($type, $id)) {
 			throw new KenedoNotFoundException('There is no '.strtolower($resource['label']).' with ID '.$id.'.');
@@ -414,6 +417,24 @@ class ConfigboxMcpBackOfficeHelper {
 
 		return array('type' => $type, 'record' => ConfigboxApiRepresentation::get($type, $id));
 
+	}
+
+	/**
+	 * Whether this connection and the person it acts for may make such a change (runChangeCommerce() asks the same).
+	 *
+	 * @param string $type
+	 * @param string $change
+	 * @return bool
+	 */
+	public static function mayChangeCommerce($type, $change) {
+		try {
+			self::assertChange($type, $change, array(), self::getResourceOrFail($type));
+			self::assertActingUserMayChange($type, $change);
+			return true;
+		}
+		catch (Exception $e) {
+			return false;
+		}
 	}
 
 	/**
@@ -429,8 +450,6 @@ class ConfigboxMcpBackOfficeHelper {
 		$arguments = (isset($args['arguments']) && is_array($args['arguments'])) ? $args['arguments'] : array();
 
 		$resource = self::getResourceOrFail($type);
-		self::assertArea($resource, ConfigboxApiTokenHelper::LEVEL_WRITE);
-
 		if ($change === '') {
 			throw new KenedoValidationException('Say what to change: "create", "update", "delete" or an action of '.$type.'.');
 		}
@@ -439,6 +458,7 @@ class ConfigboxMcpBackOfficeHelper {
 			throw new KenedoValidationException('"'.$change.'" needs the id of the '.strtolower($resource['label']).'.');
 		}
 
+		self::assertChange($type, $change, $arguments, $resource);
 		self::assertActingUserMayChange($type, $change);
 
 		$result = ConfigboxApiResourceActions::run($type, $change, ($change === 'create') ? 0 : $id, $arguments, self::$actingUserId);
@@ -536,7 +556,7 @@ class ConfigboxMcpBackOfficeHelper {
 	 * In the back-office panel: the visitors' conversations as records (chat-conversation, chat-turn,
 	 * chat-event ...) are for who may read the journal, as on the screens. Someone who works on
 	 * recommendations without that right keeps the conversations area for the recommendation tools
-	 * (ConfigboxAdminAssistantHelper::narrowToAdministrator()) but not the transcripts.
+	 * (ConfigboxAdminAssistantHelper::getScopeGrant()) but not the transcripts.
 	 *
 	 * @param string $entity
 	 * @throws Exception
@@ -552,21 +572,12 @@ class ConfigboxMcpBackOfficeHelper {
 		}
 	}
 
-	/** Changes that decide an approval: [type => actions], '*' for every write of the type. */
-	const APPROVAL_CHANGES = array(
-		'quote'           => array('store-approval'),
-		'account-request' => array('*'),
-		'agent-request'   => array('*'),
-	);
-
 	/**
 	 * In the back-office panel: never more than the administrator at it may do by hand.
 	 *
 	 * The REST actions trust their caller - a token's scopes are the whole question there. The panel
-	 * acts for a person, and the scope it holds comes from the store's reach setting, so the person's
-	 * own capabilities are asked here: deciding approvals needs `approvals`
-	 * (ConfigboxBackOfficePermissions), and a type whose screen they may not open is not theirs to
-	 * change. A key (MCP client) has no acting user and is not asked.
+	 * acts for a person, so what the change needs is asked of the person here as well, and a type whose
+	 * screen they may not open is not theirs to change. A key (MCP client) has no acting user and is not asked.
 	 *
 	 * @param string $type
 	 * @param string $change
@@ -578,18 +589,53 @@ class ConfigboxMcpBackOfficeHelper {
 			return;
 		}
 
-		if (isset(self::APPROVAL_CHANGES[$type])) {
-			$changes = self::APPROVAL_CHANGES[$type];
-			if (in_array('*', $changes, true) || in_array($change, $changes, true)) {
-				if (!ConfigboxBackOfficePermissions::can(ConfigboxBackOfficePermissions::APPROVALS)) {
-					throw new Exception('Deciding approvals is not among your permissions in the back office, so I cannot do it for you either.');
-				}
+		foreach (ConfigboxApiResources::getPermissionsFor($type, $change) as $permission) {
+			if (!\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class)->may($permission)) {
+				throw new Exception('That needs the permission "'.\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\Permissions::class)->getLabel($permission).'", which you do not have in the back office, so I cannot do it for you either.');
 			}
 		}
 
-		$controller = ConfigboxBackOfficeMap::getControllerForEntity($type);
+		self::assertActingUserMayOpen($type, 'change them for');
+
+	}
+
+	/**
+	 * In the back-office panel: the records of a screen the person may not open are not read or changed for them.
+	 *
+	 * @param string $type
+	 * @param string $what For the refusal: "change them for"
+	 * @throws Exception
+	 */
+	protected static function assertActingUserMayOpen($type, $what) {
+
+		if (!self::forCurrentUser()) {
+			return;
+		}
+
+		// The orders of the older checkout have a permission of their own (mayOpenController())
+		$controller = ($type === 'checkout-order') ? 'adminorders' : ConfigboxBackOfficeMap::getControllerForEntity($type);
+
 		if ($controller !== '' && !ConfigboxBackOfficePermissions::mayOpenController($controller)) {
-			throw new Exception('You may not open the screen of '.$type.' records in the back office, so I cannot change them for you either.');
+			throw new Exception('You may not open the screen of '.$type.' records in the back office, so I cannot '.$what.' you either.');
+		}
+
+	}
+
+	/**
+	 * What the change needs - the check the REST endpoint makes.
+	 *
+	 * @param string $type
+	 * @param string $change
+	 * @param array  $arguments
+	 * @param array  $resource
+	 * @throws Exception
+	 */
+	protected static function assertChange($type, $change, array $arguments, array $resource) {
+
+		foreach (ConfigboxApiResources::getPermissionsFor($type, $change, $arguments) as $permission) {
+			if (!ConfigboxMcpHelper::hasGrant($permission)) {
+				throw new Exception('Changing '.strtolower($resource['label']).' records this way ("'.$change.'") needs '.$permission.', which this connection does not hold.');
+			}
 		}
 
 	}
@@ -606,7 +652,7 @@ class ConfigboxMcpBackOfficeHelper {
 		$scope = ConfigboxApiTokenHelper::scope($resource['area'], $level);
 
 		if (!ConfigboxMcpHelper::hasGrant($scope)) {
-			throw new Exception(($level === ConfigboxApiTokenHelper::LEVEL_WRITE ? 'Changing' : 'Reading').' '.strtolower($resource['label']).' records needs '.$scope.', which this connection does not carry.');
+			throw new Exception(($level === ConfigboxApiTokenHelper::LEVEL_MANAGE ? 'Changing' : 'Reading').' '.strtolower($resource['label']).' records needs '.$scope.', which this connection does not hold.');
 		}
 
 	}

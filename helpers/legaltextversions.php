@@ -75,7 +75,7 @@ class ConfigboxLegalTextVersions {
 		$written = 0;
 
 		foreach (self::TEXTS as $textKey => $text) {
-			$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :store",
+			$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :store",
 				array('type' => (int) $text['langType'], 'store' => (int) $storeId));
 			foreach ((array) $db->loadObjectList() as $row) {
 				$latest = self::getLatest($storeId, $textKey, (string) $row->language_tag);

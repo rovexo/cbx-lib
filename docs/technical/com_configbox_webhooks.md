@@ -33,10 +33,11 @@ own note, served to store tokens - are taken off every quote payload
 | The resources | `classes/ConfigboxApiRepresentation.php`, `classes/ConfigboxApiResourceSchemas.php` | One serializer and one JSON Schema per resource; shared with the REST API and (Stage 2) the back-office tools. |
 | The observer | `observers/Webhooks.php` | Translates the Kenedo events of the classic checkout (`onConfigBoxSetStatus`, `onCbxOrderPaid`, `onCbxPaymentStateChanged`, `onCustomerRegistration`) and product saves/deletes into `emit()`s. Never throws. |
 | The emitters | the Commerce services | `commerce2quote`, `commerce2mandate`, `commerce2convert`, `commerce2paymentservice`, `commerce2partner`, `commerce2customerarea`, `commerce2company`, `commerce2territory`, `agentaccess`, `invitation`, `bompush`, `ConfigboxPartSyncHelper`, and the `store()` of the quote, sales-order and company models - each emits where the state change is written, so the admin, the storefront, the partner area, the API and the agents all fire the same event. |
+| The services | `src/Api/Webhooks/` | Where the work of the two classes named in this table is done: `WebhookEvents`, `WebhookEmitter`, `WebhookResources`, `ResourceChanges`, `WebhookPayloads` behind `ConfigboxWebhookEvents`; `WebhookDispatcher`, `WebhookAttempts`, `WebhookQueue`, `WebhookDeliveries`, `WebhookSignatures`, `WebhookLicence`, `WebhookTestEvents` and `WebhookTransport` (the one place that sends) behind `ConfigboxWebhookHelper`. The old static names forward to them. A store replaces one with a class of the same name under `CbxCustom\` ([service classes](../customization/com_configbox_service_classes.md)). |
 | The helper | `helpers/webhooks.php` (`ConfigboxWebhookHelper`) | `dispatch()` makes one delivery per subscription and sends immediate ones after the surrounding transaction commits; `attempt()` signs, sends, records, schedules; `deliverDue()` is the pass; `sendTest()`, `retry()`, `pruneDeliveries()`. |
-| The records | `models/webhooks.php` (entity `webhook`), `models/webhookdeliveries.php` (entity `webhook-delivery`, read-only) | `#__configbox_webhooks`, `#__configbox_webhook_deliveries`. |
+| The records | `src/Api/Models/WebhooksModel.php` (entity `webhook`), `src/Api/Models/WebhookDeliveriesModel.php` (entity `webhook-delivery`, read-only) | `#__cbx_webhooks` (old name `#__configbox_webhooks`), `#__cbx_webhook_deliveries` (old name `#__configbox_webhook_deliveries`). |
 | The screens | `adminwebhooks` / `adminwebhook` / `adminwebhookdeliveries` / `adminwebhookdelivery` | The form's events checkboxes (grouped by resource) are `KenedoPropertyWebhookevents`; test and retry are `KenedoPropertyWebhookactions`. |
-| The pass | `models/cleanup.php::deliverWebhooks()`, CLI `configbox:webhooks:deliver` | Queued deliveries and due retries. |
+| The pass | `src/Store/Models/CleanupModel.php::deliverWebhooks()`, CLI `configbox:webhooks:deliver` | Queued deliveries and due retries. |
 
 Code that changes a resource fires its event with one call; it never throws:
 
@@ -77,7 +78,7 @@ Grouped as the admin form shows them. Resource = the `resourceType` and what `re
 | `quote.deal_lost` | quote | the deal was closed as lost (3.8.250) | `changes['deal.status']`, `['deal.lostReason']` |
 | `quote.deal_updated` | quote | the expected close date or probability changed, or the deal was reopened (3.8.250) | the changed `deal.*` fields |
 | `order.created` | order | an order was made (Commerce), once per order: from the cart (paid online: when promoted), from a quote - `ConfigboxWebhookEvents::orderCreated()` | `context.quoteId` (`null` from the cart); materials with *include materials* |
-| `order.status_changed` | order | confirmed, shipped, completed, cancelled | `changes.status` |
+| `order.status_changed` | order | confirmed, partly_shipped, shipped, completed, cancelled | `changes.status` |
 | `order.paid` | order | the provider reported it, or somebody marked it paid | `changes.paid` |
 | `payment.status_changed` | payment | a payment attempt started, was paid, failed or was cancelled | `changes.status` |
 | `company.created` | company | a sales partner or direct-customer company was made | `context.accountRequestId` when from a request |
@@ -173,10 +174,10 @@ same one.
 
 ## The API
 
-Entity `webhook` (area `store`, full CRUD): `title`, `url`, `secret` (write-only), `events`
+Entity `webhook` (full CRUD, all of it with `connections:manage` - reading too, an address can hold a key): `title`, `url`, `secret` (write-only), `events`
 (comma-separated keys; an unknown or renamed key is refused), `include_materials`,
 `delivery_mode` (`immediate|queued`), `headers` (write-only), `verify_ssl`, `is_active`, `note`.
-Entity `webhook-delivery` (list and read) with `payload`.
+Entity `webhook-delivery` (list and read, with `system:view`) with `payload`.
 
 ## Testing
 

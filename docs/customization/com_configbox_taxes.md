@@ -9,6 +9,10 @@ description: "Change how CBX taxes: step into the rate, the treatment and the On
 > **See also:** [Tax treatment](../technical/com_configbox_tax_treatment.md) §7,
 > [Set up taxes](../admin-guide/commerce/set-up-taxes.md), [Events and observers](com_configbox_events_and_observers.md)
 
+Since CBX 4.2 these classes forward to service classes (for `ConfigboxTaxReport`: `Pricing\Tax\OssReturns`,
+`EcSalesLists`, `TaxReversals`, `TaxReportCsv`): every call below works as before, and a store can replace
+one of the services ([Service classes](com_configbox_service_classes.md)).
+
 Everything below is changed from the customization folder (`data/customization/` on Joomla); no core file
 is edited.
 
@@ -194,7 +198,7 @@ Styles: `.cb-ossreport-*`, `.cb-dash-oss*`, `.cb-dash-exemptions*`, `.cb-tax-sec
 
 ## JavaScript
 
-`configbox/adminOssReport` (AMD) sets `.cb-ossreport-running` on the fetch form while the ECB rates are
+The module `configbox/adminOssReport` sets `.cb-ossreport-running` on the fetch form while the ECB rates are
 read, and triggers the bubbling event `cbOssRatesFetchStarted` on it (`[data-cb-oss-fetch]`). The export buttons
 (`[data-cb-oss-export="<key>"]`) get the same class while their file is fetched; the events `cbOssExportStarted`
 (format key) and `cbOssExportDone` (format key, file name) bubble from the button. On a provisional return a click

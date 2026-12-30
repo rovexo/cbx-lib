@@ -7,7 +7,7 @@ Read one of the information sources listed by cbx_shop_list_product_information.
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:read` - also open to the public catalogue (no customer) |
+| Needs | `shop:view` - also open to the public catalogue (no customer) |
 | Permission level | See products and prices (`read`) |
 | What it does | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |

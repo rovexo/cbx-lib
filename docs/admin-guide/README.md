@@ -32,7 +32,7 @@ not have to do all of it by hand: AI can do the work with you, from the first pr
 | Helper | What it does for you | Where to start |
 |---|---|---|
 | **AI Backend Assistant** | A chat panel in the CBX back office. It builds and edits products, pages, questions, answers, rules and prices, moves your screen to whatever it just changed, and checks the result before it says it is done. You decide how far it reaches: the catalog only, the catalog plus store settings, taxes, shipping and payment, or everything an administrator can change. | [Run your store with the AI Backend Assistant](ai-assistant/run-your-store-with-the-backend-assistant.md) |
-| **Your own AI assistant** | Claude, or any AI tool that speaks MCP, connects to your **store's own MCP server** with an API key. The key decides exactly what it may touch: building the catalog, reading visitor conversations, working orders, or looking after the store. Every change goes through the same checks as a form you save. | [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) · [Manage API keys](settings/manage-api-tokens.md) |
+| **Your own AI assistant** | Claude, or any AI tool that speaks MCP, connects to your **store's own MCP server** with an API key. The key decides exactly what it may touch: building the catalog, reading visitor conversations, working orders, or looking after the store. Every change goes through the same checks as a form you save. | [Connect your own AI assistant](ai-assistant/connect-your-own-ai-assistant.md) · [Manage keys](settings/manage-api-tokens.md) |
 | **The documentation, as an MCP server** | Your AI assistant can also read this whole guide for you. Add `https://docs.cbx-configurator.com/api/mcp` to it once, then ask how something is done; it answers from these pages. Free, no sign-in. | [Get answers with AI](ai-assistant/get-answers-with-ai.md) |
 
 The back-office assistant and your store's MCP server come with the **AI agents, procurement and
@@ -46,18 +46,21 @@ works ([Get your catalogue ready for AI](ai-assistant/get-your-catalogue-ready-f
 
 ## Which platform are you on?
 
-CBX runs inside **Joomla**, **WordPress** or **Magento 2**. The CBX screens are the
-same everywhere, and on Joomla and WordPress this whole guide applies as written.
+CBX runs inside **Joomla**, **WordPress** or **Magento 2**, or in an application of your own built on
+**Laravel** or **Symfony**. The CBX screens are the same everywhere, and everywhere but on Magento this
+whole guide applies as written.
 
 **On Magento 2, read [CBX on Magento 2](magento2/README.md) first.** There, Magento itself
 is the shop — cart, checkout, orders, customers, emails, taxes, shipping and payment — and
 CBX provides the configurator. Those parts happen in Magento, and that page tells you exactly
 which parts of this guide apply to you.
 
-**On Joomla and WordPress**, CBX is the whole shop and everything below applies. One
-article each covers where the menu lives and how your storefront pages get built:
+**On Joomla, WordPress, Laravel and Symfony**, CBX is the whole shop and everything below applies. One
+article each covers how you sign in, where the menu lives and how your storefront pages get built:
 [CBX on Joomla](getting-started/platform/cbx-on-joomla.md) ·
-[CBX on WordPress](getting-started/platform/cbx-on-wordpress.md).
+[CBX on WordPress](getting-started/platform/cbx-on-wordpress.md) ·
+[CBX on Laravel](getting-started/platform/cbx-on-laravel.md) ·
+[CBX on Symfony](getting-started/platform/cbx-on-symfony.md).
 
 ## Start here
 

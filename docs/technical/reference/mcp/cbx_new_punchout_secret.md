@@ -2,12 +2,12 @@
 
 # cbx_new_punchout_secret
 
-Give a PunchOut account a new secret. The answer carries it ONCE - show it to the person and do not repeat it later. The old secret keeps working for `overlap_hours` (0 to 168), so the purchasing system can be switched over without a gap; 0 when the old one got into the wrong hands. Refused for an account of a system access (the customer changes that one in their account). Needs customers:write besides access:write.
+Give a PunchOut account a new secret. The answer carries it ONCE - show it to the person and do not repeat it later. The old secret keeps working for `overlap_hours` (0 to 168), so the purchasing system can be switched over without a gap; 0 when the old one got into the wrong hands. Refused for an account of a system access (the customer changes that one in their account). Needs customers:manage besides connections:manage.
 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:write` |
+| Needs | `connections:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":false}` |
 

@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  * scheduled analysis, but only a few times and with a growing pause; then it is given up and the journal says why. Without
  * this a conversation whose review cannot be written was sent every hour, without end.
  *
- * Kept on the conversation (#__configbox_chat_conversations):
+ * Kept on the conversation (#__cbx_chat_conversations):
  *   review_attempts      failed attempts since the last turn
  *   review_failed_at     the last failure (UTC), NULL when none is open
  *   review_error         why: one of the ERROR_ constants
@@ -118,7 +118,7 @@ class ConfigboxChatReviewAttemptsHelper {
 		$db = KenedoPlatform::getDb();
 
 		// MySQL sets the columns from left to right: the number is worked out with the old time of failure
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET
 			`review_attempts` = IF(".static::getOpenFailureCondition().", `review_attempts`, 0) + :counts,
 			`review_failed_at` = :failed_at,
 			`review_error` = :error,
@@ -153,7 +153,7 @@ class ConfigboxChatReviewAttemptsHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT `review_attempts`, `review_error`, `review_error_detail`, ".static::getGivenUpCondition()." AS `given_up`
-			FROM `#__configbox_chat_conversations` WHERE `id` = :id AND ".static::getOpenFailureCondition(), array('id' => (int) $conversationId));
+			FROM `#__cbx_chat_conversations` WHERE `id` = :id AND ".static::getOpenFailureCondition(), array('id' => (int) $conversationId));
 		$row = $db->loadObject();
 
 		if (!$row) {
@@ -197,7 +197,7 @@ class ConfigboxChatReviewAttemptsHelper {
 	 */
 	public static function countGivenUp() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `#__configbox_chat_conversations`
+		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_chat_conversations`
 			WHERE `persona` <> '".$db->getEscaped(ConfigboxChatAdvisorHelper::PERSONA_AUTHOR)."' AND ".static::getGivenUpCondition());
 		return (int) $db->loadResult();
 	}

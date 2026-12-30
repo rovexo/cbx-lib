@@ -25,7 +25,9 @@ a year of changes made directly in the core collides with a new release.
 - A broken custom command cannot take down the stock commands needed to repair it.
 
 **Proof points:**
-- **Fifteen mechanisms** listed in the table below, each a documented contract with its own guide.
+- **Seventeen mechanisms** listed in the table below, each a documented contract with its own guide.
+- **A check before the update**: `configbox:customization:check` names what in the folder no longer fits the version.
+  → [What the check does](../customization/com_configbox_service_classes.md#5-check-your-customization-against-a-cbx-version)
 - **The customization folder is not part of the release package**, so an update cannot overwrite it.
 - **On-screen help can be amended, extended or shadowed** per installation.
   → [Help customization](../customization/com_configbox_help_customization.md)
@@ -60,15 +62,17 @@ This page is the showcase; the engineering documentation lives in the
 | Add your screens to the back-office menu | The `onConfigboxGetAdminMenu` event (one definition, shown by every host's menu) | [Events & observers](../customization/com_configbox_events_and_observers.md) |
 | React to orders, logins, saves… | Event observers (additive, runs alongside core) | [Events & observers](../customization/com_configbox_events_and_observers.md) |
 | Add a payment provider | PSP connector folders | [Payment connectors](../customization/com_configbox_payment_connectors.md) |
+| Add a carrier: its prices, parcel status, labels, pick-ups | A carrier module, one class under `CbxCustom` | [Carriers and shipments](../customization/cbx_carriers_and_shipments.md) |
 | Decide what the site search finds a product by | The `onConfigboxGetSearchIndexFields` event (your own fields, each with a weight) | [Site search](../customization/com_configbox_site_search.md) |
 | Teach the AI assistants your product knowledge | Product information sources | [Product information sources](../customization/com_configbox_product_information_sources.md) |
 | Give the AI assistants actions of your own | Custom assistant tools (one declaration, on-site advisor and customers' own assistants) | [Custom assistant tools](../customization/com_configbox_custom_tools.md) |
 | Add new "if…" vocabulary to the rule editor | Custom rule condition types | [Custom rule conditions](../customization/com_configbox_custom_rule_conditions.md) |
-| Ship frontend behavior/styling | CSS + AMD JS modules (`configbox/custom` namespace, no build step) | [Assets & AMD](../customization/com_configbox_assets_and_amd.md) |
+| Ship frontend behavior/styling | CSS + JavaScript modules (ES modules or AMD, `configbox/custom` namespace, no build step) | [Assets & AMD](../customization/com_configbox_assets_and_amd.md) |
 | Change any displayed text | Per-language override files | [Language overrides](../customization/com_configbox_language_overrides.md) |
 | Add operator/cron tooling | **Custom CLI commands** (`wp configbox custom <command>`) | [Custom CLI commands](../customization/com_configbox_custom_cli_commands.md) |
 | Evolve your own DB schema | A customization migration track, versioned like core's | [Migrations](../technical/com_configbox_migrations.md) |
-| Change core behavior itself (escape hatch) | System overrides, eagerly loaded at boot | [System overrides & boot hooks](../customization/com_configbox_system_overrides_and_boot_hooks.md) |
+| Change one method of a core class | A small class under `CbxCustom` that extends it (new in 4.2) | [Service classes](../customization/com_configbox_service_classes.md) |
+| Replace a whole helper class (escape hatch) | System overrides, eagerly loaded at boot | [System overrides & boot hooks](../customization/com_configbox_system_overrides_and_boot_hooks.md) |
 
 New controllers, models and views get their own slots too — the
 [overview](../customization/com_configbox_customization_overview.md) maps every mechanism, how each
@@ -88,7 +92,11 @@ always steers you to the *smallest* mechanism that works.
   customizations cannot drift out of sync at all.
 - **Breaking changes are documented as a contract, too.** When a major release does change an
   extension point, the [migration playbooks](../migration-to-cb4/README.md) record every breaking
-  change and the conversion procedure per customization kind.
+  change and the conversion procedure per customization kind. CBX 4.2 moved the code into services and renamed the
+  tables; old names keep working, and
+  [a guide](../customization/cbx_upgrade_to_services.md) says what a customization has to change.
+- **A command checks the folder.** It reads your code without running it and exits with an error when something would
+  stop working with the new version, so you know before the update goes live.
 
 ## Spotlight: your own CLI commands, with a safety guarantee
 

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelOrderLine::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\OrderLineModel::getPropertyDefinitions()
  * Table:      #__cbx_order_line
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelOrderLine, not here.
+ * Rovexo\CbxCore\Sales\Models\OrderLineModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_order_line record, as returned by
- * ConfigboxModelOrderLine::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Sales\Models\OrderLineModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

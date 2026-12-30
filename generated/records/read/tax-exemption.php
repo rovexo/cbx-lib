@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelTaxExemptions::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel::getPropertyDefinitions()
  * Table:      #__cbx_tax_exemption
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelTaxExemptions, not here.
+ * Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_tax_exemption record, as returned by
- * ConfigboxModelTaxExemptions::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

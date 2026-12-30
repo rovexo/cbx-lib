@@ -6,7 +6,7 @@ description: Companies that sell for you - account requests, approval, employees
 
 # Work with sales partners
 
-> **Audience:** store admins · **Scope:** the Commerce menu - Companies, Account requests, Sales territories, Regional sales managers - and the **Sales partners** section of Settings · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** the Commerce menu - Companies, Account requests, Sales territories, Regional sales managers - and the **Sales partners** section of Settings · **Last reviewed:** 2026-12-27
 
 > **Add-on:** Sales partners are part of the add-on **Sales partner portal**. Without it their screens are hidden and their data is kept. See [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 
@@ -32,13 +32,13 @@ The store-wide choices about sales partners are a section of the **Settings** sc
    shows its other settings. From then on the **Settings** button on the **Companies** screen
    takes you there too.
 
-   ![The Sales partners section of Settings](./img/sales-partner-settings.webp)
 
 3. Go through the other settings of the section:
 
    | Setting | What you decide |
    |---|---|
    | **Commission** and **Share of the overage** | The store-wide percentages - what a partner earns unless something more specific says otherwise |
+   | **Deduct commission after a refund** | **No** (as delivered): a partner keeps what it earned on an order you refund. **Yes**: a refund takes its share back - see [When an order is refunded](#when-an-order-is-refunded) |
    | **Partners need to name their customers** | Whether a partner's quote or order has to say who it is for: **Must name the customer** or **May keep the customer to itself**. Each partner can be set differently on its record |
    | **Enable sales partner territories** | Switches the territories and the map on |
    | **Send the welcome e-mail when a company is approved** | Set to **No**, you send it from the company's record when you want to |
@@ -48,8 +48,8 @@ The store-wide choices about sales partners are a section of the **Settings** sc
 
    Like everything on the Settings screen, these are saved with the **Save** button at the top.
 
-   Who hears about a new request is not set here: it is **Settings › Approvals › Who is told about
-   new approvals**, list **Sales partner account requests** (or **Every kind**). See
+   Who hears about a new request is not set here: it is **Permissions > Who handles what**, row **Sales
+   partner account requests** (or **Every kind that names nobody**). See
    [Decide approvals](decide-approvals.md).
 
 4. Add the people at your end who look after partners: **Commerce › Regional sales managers**,
@@ -65,8 +65,8 @@ The store-wide choices about sales partners are a section of the **Settings** sc
    address, password) and what you ask about their company, and sends it. Their shop account
    exists from that moment; until you decide, they use the shop as a regular customer. They get an
    e-mail saying that the request has arrived and that you will write to them.
-2. You hear about it three ways: the e-mail (to the people under **Who is told about new
-   approvals**), the **Account requests**
+2. You hear about it three ways: the e-mail (to the people named for **Sales partner account
+   requests** under **Who handles what**), the **Account requests**
    card on the **Dashboard**, and the number next to **Commerce › Account requests** in the menu.
 
    ![The Account requests card on the Dashboard](./img/dashboard-account-requests.webp)
@@ -114,7 +114,8 @@ fields. Nothing on it needs the **Save** button:
   partner**, each with how many there are. Click one to open **All customers**, **Quotes** or
   **Orders** showing this company's only; the list's **Filters** show the company as chosen, and
   that is where you lift the filter again. **Earns** — its commission and share of the overage,
-  and what it earned on its orders so far.
+  and what it earned on its orders so far. Where refunds took commission back, they are listed below it,
+  each with its date and order.
 - **Regional sales manager** — who looks after it at your end.
 - **Write the welcome e-mail** — opens the prepared e-mail with this company filled in. Change
   the **Subject** and **Text** for this one e-mail if you like, add a **Copy to** address, and
@@ -162,6 +163,9 @@ customer group that may not see prices - it orders by accepting a quote once you
 and a yellow warning under **May place orders** says so. See
 [Which setting applies](./which-setting-applies.md#how-quotes-get-their-prices).
 
+A customer whose group has **Enable checkout** switched off gets quotes only: the partner raises a quote for them, and
+their cart cannot be ordered directly.
+
 ### Several companies or people at once
 
 Tick the companies in the list - or all of the page with the box in the heading; the line above the
@@ -200,9 +204,11 @@ area, and the card says so.
    here** takes them out of that company and adds them to this one - a person belongs to one
    company at a time.
 
-To take somebody out, tick their row and press **Remove**. Their shop account stays as it is. If the
-company has another active supervisor, the person's quotes and orders go to that supervisor (and still
-show who made them); otherwise they stay with the company as they are.
+To take somebody out, tick their row and press **Remove**. Their shop account stays as it is. The
+person's quotes and orders go to another active supervisor of the company (and still show who made
+them). If the company has no other active supervisor and the person has quotes or orders, **Remove**
+is refused and says so - make somebody else supervisor first, then remove. Somebody without quotes
+and orders can always be removed, also the last person of a company.
 
 The **Role** column says **Employee** or **Supervisor**. **Make supervisor** and **Make employee**
 change it, after a confirmation. A company that has a supervisor always keeps one - making the last
@@ -261,7 +267,7 @@ Approvals › Who decides** (row **Company details changes**, or **Every kind**)
 The dashboard card has the same **Decline** with a message, and **Open the company to apply it**.
 In the partner area the partner sees the outcome - applied or declined, with your message - until
 they send the next request. A regional sales manager may decide on the requests of their own
-partners when their switch **Approve and decline account requests** is on.
+partners when their role has the right **Approve accounts**.
 
 The record's settings show which value applies to the partner where it falls back to the store
 (see [Which setting applies](which-setting-applies.md)) - check those hints rather than the change
@@ -286,6 +292,27 @@ the company's record, under **Prices and conditions** - not the group of the cus
 to. Add one row per customer group to the product's list; a field left empty in a row keeps
 what the product says. It is the way to pay, say, all partners of your *Gold* group more on one
 product without touching each company.
+
+### When an order is refunded
+
+With **Deduct commission after a refund** set to **Yes** (**Settings**, section **Sales partners**), every refund of a
+partner's order books a deduction of its own:
+
+- It is the commission and the share of the overage of what was refunded - for one of four pieces, a quarter of that
+  line's. All refunds of an order together never take more than the partner earned on it.
+- It carries the **date of the refund**. The order keeps the commission it was made with, so months you have settled
+  with the partner stay as they are: you take the deduction off what the partner earns next.
+- You see it on the order, on the company's record under **Earns**, and in the totals. The partner sees it in the partner
+  area, on the **Overview** and beside the order under **Orders**.
+- Removing a refund you recorded by mistake removes its deduction. A **cancelled** order counts neither its commission
+  nor its deductions.
+
+Refunds from before you switched it on are not deducted, and switching it off again keeps the deductions there are.
+Only a refund you **record** counts: money given back at the payment service alone, or a withdrawal whose refund is not
+recorded yet, deducts nothing. ConfigBox pays nobody: the figures are what you and the partner settle by.
+
+In a Magento shop the refund is Magento's **credit memo**. It counts for orders that are also in ConfigBox, such as
+accepted quotes; shipping and adjustments on the credit memo take nothing back.
 
 ## Territories and the map
 

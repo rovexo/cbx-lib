@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductDetailPanes::getPropertyDefinitions()
- * Table:      #__configbox_product_detail_panes
+ * Source:     Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel::getPropertyDefinitions()
+ * Table:      #__cbx_product_detail_panes
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductDetailPanes, not here.
+ * Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_product_detail_panes record, as returned by
- * ConfigboxModelProductDetailPanes::getRecord() and ::getRecords().
+ * Shape of one #__cbx_product_detail_panes record, as returned by
+ * Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -28,11 +28,11 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @property ?string $content                    Content — Rich text shown in the pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $content_de_DE              derived; de-DE text of `content`
- * @property string  $content_en_US              derived; en-US text of `content`
+ * @property string  $content_en_GB              derived; en-GB text of `content`
  * @property string  $css_classes                CSS classes — Space-separated classes added to the pane's wrapper element. Presentation only. [varchar(255) NOT NULL]
  * @property string  $heading                    Heading — The pane's title, shown as its tab or accordion label. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $heading_de_DE              derived; de-DE text of `heading`
- * @property string  $heading_en_US              derived; en-US text of `heading`
+ * @property string  $heading_en_GB              derived; en-GB text of `heading`
  * @property string  $heading_icon_filename      Heading Icon — The symbol is decorative and will be displayed next to the heading. [varchar(255) NOT NULL]
  * @property string  $heading_icon_filename_href derived; URL of `heading_icon_filename`, '' when unset
  * @property string  $heading_icon_filename_path derived; filesystem path of `heading_icon_filename`, '' when unset

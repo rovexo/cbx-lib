@@ -7,7 +7,7 @@ Reopen a cart line for editing and get its current configuration back, so its an
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | the store lets assistants use the customer's cart; the cart is CBX's own (not the shop system's) |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |

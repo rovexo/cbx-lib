@@ -7,7 +7,7 @@ description: Every step of the setup assistant explained for somebody new to CBX
 # The setup assistant, step by step
 
 > **Audience:** store owners and admins setting up CBX for the first time · **Scope:** each step of the
-> setup assistant, as decision help · **Last reviewed:** 2026-12-22
+> setup assistant, as decision help · **Last reviewed:** 2026-12-27
 
 **TL;DR** — Each step of the setup assistant says on screen, in a few lines, what it is for and what
 happens if you skip it. This article is the longer version: for every step your **options**, what
@@ -17,7 +17,7 @@ choice can be changed later in **Settings**, and the assistant can be run again 
 How the assistant works as a whole (the phases, the list of steps, setting a step up later, the dashboard
 card) is in [Set up the store](run-the-setup-wizard.md).
 
-The steps come in six phases: **Your store**, **Legal and tax**, **Selling**, **Customers and partners**,
+The steps come in six phases: **Your store**, **Legal and tax**, **Selling**, **People**,
 **AI** and **Go live**. The steps of *Your store* are required, *Payment and shipping* when you sell
 online, and the legal texts the checkout shows must be written (no **[fill in]** left) before the store is
 ready to sell; every other step can be **set up later** - the shop works without it, and the dashboard's
@@ -113,13 +113,17 @@ with or without VAT.
 - **Main currency** - you enter every price in it. The list is searchable.
 - **More currencies for customers** - each with its rate per one unit of the main currency; customers
   choose among them on the website.
-- **How prices are shown** - *With VAT* for consumers, the price they pay; *Without VAT* for businesses,
-  VAT is added at checkout.
+- **How prices are shown** - for each customer group: *With VAT* for consumers, the price they pay;
+  *Without VAT* for businesses, VAT is added at checkout. A new store has only its default group (the one
+  guests and new customers are in), so this is one question; with more groups each gets its row, the default
+  group first - a trade group can show net prices while everybody else sees gross ones. It is the same
+  setting as **Tax display mode** (B2C / B2B) in the customer group's form. **Add or change customer groups**
+  opens the list in a window; closing it loads the step again with your groups.
 - **Standard VAT rate** - your country's standard rate, put into every tax class. Goods taxed
   differently get their own rate in the tax classes.
 
 **Small shop or B2B manufacturer?** A small shop shows prices with VAT; a B2B manufacturer usually
-without.
+without. Selling to both? Keep the default group with VAT and give your trade customers a group without.
 
 **What happens next.** Your products' prices are entered in the main currency; documents (quotes,
 invoices) can be issued in the other currencies too.
@@ -269,9 +273,10 @@ it online and it becomes an order.
     get their quotes this way.
 - **A quote is valid for** - days from the day it is issued. 30 is common; shorter when your material
   costs move quickly.
-- **Who prices requested quotes** and **Who prices quotes that wait for prices** - who gets the
-  e-mail for each quote that waits: **You**, **Somebody else** (put into the *Quote pricing* website
-  group) or **Decide later**. Regional sales managers price their own partners' quotes either way.
+- **Prices for quotes that wait for prices** - who gets the e-mail for each quote that waits:
+  **You**, **Somebody else** (put into the *Store approvers* website group) or **Decide later**. With
+  **The sales partner's regional sales manager first** switched on, a partner's quote goes to its
+  manager and the people you chose get the others.
 
 **Small shop or B2B manufacturer?** A small shop: automatic pricing, 30 days. A B2B manufacturer:
 often manual pricing with the sales team pricing, and 14 to 30 days. A mix is possible: each sales
@@ -331,8 +336,8 @@ account sees, and **company accounts**, where several people of one customer com
 
 Your website sorts its user accounts into **website groups**. The assistant makes one group (and an
 **access level** of the same name) for each kind of account the shop has: **direct customers**,
-**sales partners**, **store approvers**, the people who **price quotes**, and the store's **staff** and
-**managers**. With them, a menu item can be shown to one kind only (the partner area to partners,
+**sales partners**, **approvers**, **store approvers** (who decide requests and price quotes) and
+**regional sales managers**. With them, a menu item can be shown to one kind only (the partner area to partners,
 the Approvals page to approvers), and choosing a person for a role in a later step puts them into the
 right group.
 
@@ -412,6 +417,30 @@ sees requests from Austria in its area.
 **What happens next.** Dealers apply through your website (or you invite them); the requests go to the
 people from *Who decides account requests*.
 
+## Your staff
+
+Who works in the back office, and what each person may do. People get **roles**, such as *Quote desk* or
+*Finance*. A role opens the parts of CBX its people need; the rest is not shown to them. A person can have
+several roles (on Magento, one).
+
+- **People with access** lists everybody with their roles. **Ready** means the person has all they need to
+  work; otherwise the list says what is missing. Full administrators may do everything.
+- **Invite somebody** sends an e-mail with a link. The person chooses their own password. Only somebody who may
+  add users to your website sees the button.
+- **Passkey or authenticator app for your staff**: *Recommended* asks everybody and lets them leave it out,
+  *Required* lets nobody in without one - you included - and *Optional* asks nobody.
+
+**Only one full administrator?** Then no colleague can let you back in when you lose your passkey or app. Make a
+second one in the user administration of your website.
+
+**After an update** the step shows **Your roles** (in Joomla: user groups): what each role that opens CBX may do now. The update gave
+them the rights for their everyday work. Check the list, press **Change** where a role should have more or less,
+then **This is right – continue**.
+
+**If you set it up later.** Everybody who has access keeps it.
+
+**What happens next.** You change roles and people any time under **Permissions**.
+
 ## Who handles what
 
 The people at your store who act on what comes in: who decides **account requests**, who **prices
@@ -444,7 +473,7 @@ and company requests; somebody technical for AI agent requests.
 **Example.** Sales partner requests go to the head of sales, everything else to the office manager.
 
 **What happens next.** The next request arrives by e-mail with a link straight to it - to each of the
-people you chose. The same people are in **Settings › Approvals** (**All approval settings**).
+people you chose. The same people are on **Permissions > Who handles what**.
 
 ### Who acts on what visitors ask for
 

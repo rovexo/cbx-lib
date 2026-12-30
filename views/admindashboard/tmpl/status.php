@@ -32,7 +32,7 @@ $level = function($percent) {
 			</a></li>
 		<?php } ?>
 		<?php if ($this->licenseKey || ConfigboxLicense::isEnforced()) { ?>
-			<li><a class="cb-dash-store-chip cb-dash-license" data-status="licence" href="<?php echo ConfigboxBackofficePermissions::mayOpenController('adminlicense') ? hsc(ConfigboxLicense::getLicenceScreenLink()) : '#';?>">
+			<li><a class="cb-dash-store-chip cb-dash-license" data-status="licence" <?php if (ConfigboxBackOfficePermissions::mayOpenController('adminlicense')) { ?>href="<?php echo hsc(ConfigboxLicense::getLicenceScreenLink());?>"<?php } ?>>
 				<?php echo KText::_('DASHBOARD_STATUS_LICENCE', 'Licence');?>
 				<span class="badge <?php echo hsc(ConfigboxViewAdminLicense::getStateBadge(ConfigboxLicense::getState()));?> cb-dash-license-state"><?php echo hsc(ConfigboxViewAdminLicense::getStateLabel(ConfigboxLicense::getState()));?></span>
 				<span class="badge text-bg-secondary cb-dash-license-role"><?php echo hsc(ConfigboxViewAdminLicense::getDomainRoleLabel(ConfigboxLicense::getDomainRole()));?></span>
@@ -43,9 +43,11 @@ $level = function($percent) {
 				<span class="cb-dash-store-dot" aria-hidden="true"></span><?php echo hsc($topStat->title);?> · <?php echo (int) round($topStat->percentageUsed);?> %
 			</span></li>
 		<?php } ?>
+		<?php if ($this->mayOpenCatalog) { ?>
 		<li><a class="cb-dash-store-chip" data-status="catalog" href="<?php echo KLink::getRoute('index.php?option=com_configbox&controller=adminproducts');?>">
 			<?php echo (int) $this->catalogCounts->products;?> <?php echo KText::_('Products');?> · <?php echo (int) $this->catalogCounts->questions;?> <?php echo KText::_('Questions');?> · <?php echo (int) $this->catalogCounts->calculations;?> <?php echo KText::_('Calculations');?>
 		</a></li>
+		<?php } ?>
 	</ul>
 
 	<div class="cb-dash-update">

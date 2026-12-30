@@ -48,7 +48,7 @@ $priceHtml = ConfigboxStorefrontCatalogHelper::getPriceHtml($this->price, $this-
 			<?php if ($this->product->isConfigurable || $this->urlBuy) { ?>
 				<div class="cb-product-actions">
 					<?php if ($this->product->isConfigurable) { ?>
-						<a class="cb-btn cb-btn-primary cb-btn-lg link-configure" href="<?php echo hsc($this->urlConfiguratorPage);?>"><?php echo sprintf(hsc(KText::_('Configure %s')), hsc($this->product->title));?><?php echo ConfigboxStorefrontIconHelper::get('arrow-right');?></a>
+						<a class="cb-btn cb-btn-primary cb-btn-lg link-configure" href="<?php echo $this->urlConfiguratorPage; // encoded already ?>"><?php echo sprintf(hsc(KText::_('Configure %s')), hsc($this->product->title));?><?php echo ConfigboxStorefrontIconHelper::get('arrow-right');?></a>
 						<?php if ($this->urlBuy) { ?>
 							<form class="cb-buy-form" method="post" action="<?php echo hsc($this->urlBuy);?>">
 								<?php echo ConfigboxFormTokenHelper::getHiddenField();?>

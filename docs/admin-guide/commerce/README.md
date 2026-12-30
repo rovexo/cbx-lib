@@ -25,6 +25,8 @@ group/country → payment methods). Each has its own screen; this page explains 
    currency.
 3. **[Set up taxes](set-up-taxes.md)** — tax classes, place-based overrides, the EU VAT flags.
 4. **[Set up shipping](set-up-shipping.md)** — shippers, zones, weight-band methods.
+   **[Show the prices of your carriers](show-carriers-prices.md)** — live prices of USPS, Canada Post, EasyPost and
+   Sendcloud, and the size of your products.
 5. **[Set up payment methods](set-up-payment-methods.md)** — providers, surcharges, availability
    limits.
 6. **[Payment providers](payment-providers.md)** — every provider's fields and where its

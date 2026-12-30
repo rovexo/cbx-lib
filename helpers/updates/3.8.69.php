@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Which sign-in page the storefront uses: the platform's own or ConfigBox's.
  *

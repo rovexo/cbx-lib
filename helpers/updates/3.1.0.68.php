@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 $indices = ConfigboxUpdateHelper::getKeyNames('#__configbox_xref_element_option', 'shapediver_choice_value');

@@ -7,10 +7,12 @@ defined('CB_VALID_ENTRY') or die();
  *
  * @var $this ConfigboxViewAdminsetupassistant
  */
+// By name: the sentence says what the host calls its groups
 $platformName = KenedoPlatform::getName();
 $where = ($platformName === 'wordpress') ? KText::_('SETUP_GROUPS_WHERE_WORDPRESS', 'These groups are made as roles of WordPress. You can rename them now.')
 	: (($platformName === 'magento2') ? KText::_('SETUP_GROUPS_WHERE_MAGENTO', 'These groups are made as customer groups of Magento. You can rename them now.')
-	: KText::_('SETUP_GROUPS_WHERE_JOOMLA', 'These groups are made in Joomla’s user groups, each with an access level of the same name. You can rename them now.'));
+	: (($platformName === 'joomla') ? KText::_('SETUP_GROUPS_WHERE_JOOMLA', 'These groups are made in Joomla’s user groups, each with an access level of the same name. You can rename them now.')
+	: KText::_('SETUP_GROUPS_WHERE_OTHER', 'These groups are made on your website. You can rename them now.')));
 ?>
 <div class="modal fade cb-sa-dialog cb-sa-groups-dialog" id="cb-sa-groups-dialog" tabindex="-1" aria-labelledby="cb-sa-groups-dialog-title" aria-hidden="true">
 	<div class="modal-dialog">

@@ -178,8 +178,8 @@ class Commerce2ProviderAuthorizenet extends Commerce2DelegatedProviderBase {
 	}
 
 	/**
-	 * The commerce2payment controller's task as a path, without a query string: Joomla's SEF form carries the site's
-	 * .html suffix.
+	 * The commerce2payment controller's task as a path, without a query string. By name: Joomla's SEF form carries the
+	 * site's .html suffix, and the merchant accounts have the address with it.
 	 *
 	 * @param string $task
 	 * @return string

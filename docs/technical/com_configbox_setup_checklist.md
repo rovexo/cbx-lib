@@ -11,7 +11,7 @@
 | Host user groups per kind of account | `helpers/setupgroups.php` - `ConfigboxSetupGroups` |
 | Storefront menu items | `helpers/setupmenu.php` - `ConfigboxSetupMenu` |
 | Dashboard card | `views/admindashboard` (template, view vars), `assets/javascript/dashboard.js` (`initSetupChecks`), `assets/css/dashboard.css` |
-| Tasks | `controllers/admindashboard.php`: `ignoreSetupCheck` (key, ignored), `createPlatformGroups`, `createMenuItems` - JSON (`ConfigboxApiResponse`), POST only, with the session's form token (`ConfigboxFormTokenHelper`, `cb_form_token`; the card carries it as `data-form-token`, a missing or wrong one answers 403 and changes nothing), "Edit ConfigBox settings" required; groups also need a Super User |
+| Tasks | `src/Store/Controllers/Admin/DashboardController.php`: `ignoreSetupCheck` (key, ignored), `createPlatformGroups`, `createMenuItems` - JSON (`ConfigboxApiResponse`), POST only, with the session's form token (`ConfigboxFormTokenHelper`, `cb_form_token`; the card carries it as `data-form-token`, a missing or wrong one answers 403 and changes nothing), "Edit ConfigBox settings" required; groups also need a Super User |
 | Host side | `InterfaceKenedoPlatform` "Store setup" methods; Joomla and WordPress implemented, Magento / standalone answer "not supported" |
 | Direct-customer switch | `customers_enabled` (Commerce settings store, default `1`) - `ConfigboxCommerce2CustomerArea::isEnabled()` |
 
@@ -48,9 +48,9 @@ host's section. The E2E suite provokes it through the system variable `url_rewri
 
 An item is the Health list's shape plus `level` (`important` / `recommended`), `why`, `fixTask`,
 `ignored`. Only failing checks that apply are returned; ignored ones are returned too, flagged, and
-the template hides them behind "Show ignored". Keys (the order of `CHECKS`): `store-email`, `store-website`,
+the template hides them behind "Show ignored". Keys (the order of `CHECKS`): `store-email`, `store-website`, `site-address`,
 `notify-partner-requests`, `notify-company-requests`, `notify-agent`, `partner-order-pricing`,
-`document-currencies`, `preferred-currencies`, `approvals-permission`, `approvals-recipients`,
+`document-currencies`, `preferred-currencies`, `approvals-permission`, `approvals-recipients`, `second-administrator`,
 `quote-pricers`, `ai-assistant-key`, `payment-methods`, `platform-groups`, `groups-backfill`,
 `unpayable-orders`, `menu-items`. Important ones sort first.
 
@@ -65,10 +65,12 @@ order straight from the cart (`getOrderBlocker()`), only accept a quote once its
 |---|---|---|---|
 | `store-email` | important | Email Sales under Store Information is empty | link: Store Information |
 | `store-website` | recommended | Shop Website under Store Information has another main domain than the shop's own address (`KenedoPlatform::getUrlBase()`; subdomains do not count, event `onConfigboxGetShopHosts` names more addresses). Not while the field is empty, nor on a development host that names a live one | link: Store Information |
-| `notify-partner-requests`, `notify-company-requests`, `notify-agent` | important | the kind applies and nobody who may decide it is told - its own row and the row `default` of `approval_recipients` (`ConfigboxApprovalRecipients::getDeciders()`); e-mail-only addresses do not count | link: Settings › Approvals |
-| `approvals-permission` | recommended | Commerce on, and no group holds `configbox.approvals` ("Decide approvals"; `isCapabilityGrantedToAnyGroup()`, a platform without that method is skipped) | link: the platform's permissions (`getPermissionsUrl()`, else com_config for com_configbox) |
-| `approvals-recipients` | recommended | Commerce on, and accounts on the approval lists or among the quote pricers are blocked or no longer on the site (3.8.285; before, the e-mail-only recipients were listed here) |
-| `quote-pricers` | recommended | Commerce on, the kind `price_release` is in use (manual pricing, or quotes waiting), and **People who price quotes** (`quote_pricers`, `ConfigboxQuotePricing::getAccountIds()`) is empty (3.8.190) | link: Settings › Quotes |
+| `site-address` | recommended | Joomla only: the setting **Shop address** names another host than the shop's own address (`www.` does not count, event `onConfigboxGetShopHosts` names more addresses). Not while the setting is empty. Also on a copy of the shop, whose job e-mails would link to the original | link: Settings › Address of your shop |
+| `notify-partner-requests`, `notify-company-requests`, `notify-agent` | important | the kind applies and nobody who may decide it is told - its own row and the row `default` of `approval_recipients` (`ConfigboxApprovalRecipients::getDeciders()`); e-mail-only addresses do not count | link: Permissions › Who handles what |
+| `approvals-permission` | recommended | Commerce on, and no role holds the right **Approve accounts** (`isCapabilityGrantedToAnyGroup()`, a platform without that method is skipped) | link: Permissions |
+| `approvals-recipients` | recommended; important while requests wait that nobody else is told about | Commerce on, and somebody named under Who handles what cannot act: blocked, gone, or something they need is missing (`StuckRequests::getUnready()`, `ReadyCheck`) | link: Permissions |
+| `second-administrator` | recommended | the store has exactly one full administrator who is not blocked: nobody could reset that person's sign-in | link: Permissions › People |
+| `quote-pricers` | recommended | Commerce on, the kind `price_release` is in use (manual pricing, or quotes waiting), and **People who price quotes** (`quote_pricers`, `ConfigboxQuotePricing::getAccountIds()`) is empty (3.8.190) | link: Permissions › Who handles what |
 | `platform-groups` | recommended | a group or access level is missing (the role `pricers` - group and level **Quote pricing** - included while Commerce is on), regional sales managers are outside their group, or a group could not be made for want of its parent (see below) | task `createPlatformGroups` |
 | `groups-backfill` | recommended | Commerce on, groups available, and the last backfill report (`ConfigboxGroupBackfill::getLastReport()`) has uncertain accounts - the first 20 listed, then "and n more" pointing at `configbox:groups:backfill --dry-run` | link: the platform's user list (`getUserListUrl()`, else com_users) |
 | `menu-items` | recommended | a storefront page has no menu item in a shown menu (the Approvals page and the Quotes pricing page, key `quote_pricing`, access level Quote pricing, included while Commerce is on) | task `createMenuItems` |
@@ -126,8 +128,8 @@ or ''), `hostPage` (`login` / `logout` / '' - the host's own pages), `access` (`
 `guests`).
 
 **Joomla.** Groups: customers/partners under the com_users registration group (Registered);
-managers/staff under Public with `core.login.admin`, `core.manage` on com_configbox, settings denied,
-managers also `configbox.regionalmanager`, both in the view level Special (the same rules
+managers/staff under Public with `core.login.admin`, `core.manage` on com_configbox (the permissions of CBX come from `Access\ReadyRoles`),
+managers also `cbx.regionalmanager`, both in the view level Special (the same rules
 `tools/setup-shared-accounts.php` gives its groups). Managers are found by the permission, the
 others by title (translated, English, and "CBX Regional Managers" / "CBX Back Office"). Menus: one
 language per Home item while the language filter is on, else `*`; an item counts only in a menu a
@@ -189,7 +191,7 @@ for the Direct customers membership the store noted itself when the account beco
 (`ConfigboxUserHelper::registerPlatformUser()`), and existing accounts are placed once by the
 backfill (`configbox:groups:backfill [--dry-run]`, check `groups-backfill`) - see
 `com_configbox_approvals.md`.
-A sales partner applicant gets neither kind: the partner request page (`controllers/commerce2partner.php`)
+A sales partner applicant gets neither kind: the partner request page (`src/Customer/Controllers/Commerce2PartnerController.php`)
 registers and signs them in with `ConfigboxSetupGroups::$suspended` set, and `applyToAccount()` leaves
 an account with a pending or former partner record alone. On approval
 (`ConfigboxCommerce2Partner::addPersonParty()`) `onBecamePartner()` takes back the noted Direct

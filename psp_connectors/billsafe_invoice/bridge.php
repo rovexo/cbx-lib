@@ -130,7 +130,7 @@ if (!$response || strtolower($response->ack) != 'ok') {
 else {
 	if ($response->token) {
 		$db = KenedoPlatform::getDb();
-		$query = "UPDATE #__cbcheckout_order_records SET `transaction_id` = '".$db->getEscaped($response->token)."' WHERE `id` = ".intval($this->orderRecord->id);
+		$query = "UPDATE #__cbx_classic_order_records SET `transaction_id` = '".$db->getEscaped($response->token)."' WHERE `id` = ".intval($this->orderRecord->id);
 		$db->setQuery($query);
 		$db->query();
 		

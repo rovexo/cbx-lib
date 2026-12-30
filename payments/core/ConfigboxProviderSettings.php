@@ -10,8 +10,8 @@ defined('CB_VALID_ENTRY') or die();
  * - The blob is ini lines `key="value"` in the method row's `params` column (unchanged format,
  *   so pre-existing blobs and the legacy connector path stay compatible).
  * - Fields the provider declares as `secret` are ENCRYPTED at rest (ConfigboxSecretStore) and
- *   decrypted only on the provider-facing read. Plaintext secrets are tolerated on read and
- *   become encrypted on the next write — the migration needs no script.
+ *   decrypted only on the provider-facing read. A value without the mark of the encryption is read
+ *   as it is and encrypted on the next write.
  * - A blank submitted secret means UNCHANGED (the form never echoes stored secrets), any other
  *   submitted value replaces.
  *
@@ -52,7 +52,22 @@ class ConfigboxProviderSettings {
 	 */
 	public static function parseBlob($blob) {
 
-		$pairs = parse_ini_string((string) $blob, false, INI_SCANNER_RAW) ?: array();
+		// PHP warns about a text that is no ini text, and a host may make an error page of a warning. An own handler
+		// rather than @: CBX's log notes silenced messages of its own files too. The log says it below, without the
+		// text: there are secrets in it.
+		set_error_handler(static function () { return true; });
+
+		try {
+			$pairs = parse_ini_string((string) $blob, false, INI_SCANNER_RAW);
+		}
+		finally {
+			restore_error_handler();
+		}
+
+		if ($pairs === false) {
+			KLog::log('Stored connection settings could not be read: they are no ini text. They count as empty; saving them again repairs it.', 'warning');
+			$pairs = array();
+		}
 
 		foreach ($pairs as $key => $value) {
 			if (is_string($value) && strpos($value, self::QUOTE_SENTINEL) !== false) {
@@ -77,8 +92,7 @@ class ConfigboxProviderSettings {
 			$value = isset($pairs[$name]) ? (string) $pairs[$name] : '';
 
 			// The blob is LINE-oriented ini: a newline inside a value starts what parses as another
-			// key - a pasted API key with a trailing newline used to silently corrupt the blob, and
-			// a crafted value could overwrite a sibling setting. No provider setting legitimately
+			// key - as in a pasted API key with a trailing newline. No provider setting legitimately
 			// contains control characters, so they are stripped rather than escaped; the trim eats
 			// the copy-paste whitespace that otherwise breaks credentials invisibly.
 			$value = trim(preg_replace('/[\x00-\x1F\x7F]/', '', $value));
@@ -105,7 +119,7 @@ class ConfigboxProviderSettings {
 				// an API update that touched any other setting turned every stored token into "1".
 				if ($value === '' || ($value === '1' && (string) $stored->get($name, '') !== '')) {
 					// Unchanged: carry the stored value forward AS STORED (already-encrypted stays
-					// encrypted; legacy plaintext gets encrypted right here).
+					// encrypted; anything else gets encrypted right here).
 					$value = (string) $stored->get($name, '');
 				}
 				$value = ConfigboxSecretStore::encrypt($value);

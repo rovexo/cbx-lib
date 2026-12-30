@@ -18,8 +18,8 @@ shows where you are and which steps are **done**.
   other step can be set up later.
 - Where a step lists what is **Still missing**, **Check again** looks once more after you fixed it.
 - Steps that choose people - who prices quotes, who decides requests - offer **You**, **Somebody
-  else**, **Keep as it is** and **Decide later**. Whoever you choose is put into the website group that
-  may do it.
+  else**, **Keep as it is** and **Decide later**. Whoever you choose may do it from
+  then on, and is put into the website group that shows them the menu item.
 - The scheduler step lists the lines to add to your server's scheduler, with **Copy**.
 - **Payment and shipping** lists your methods; **Add or change payment methods** and **Add or change
   shipping methods** open the lists in a window, and the step shows the result when you close it.

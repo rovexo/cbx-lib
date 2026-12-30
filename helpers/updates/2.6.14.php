@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 if (ConfigboxUpdateHelper::tableExists('#__cbcheckout_counties') == false && ConfigboxUpdateHelper::tableExists('#__configbox_counties') == false) {

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCalculations::getPropertyDefinitions()
- * Table:      #__configbox_calculations
+ * Source:     Rovexo\CbxCore\Configurator\Models\CalculationsModel::getPropertyDefinitions()
+ * Table:      #__cbx_calculations
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCalculations, not here.
+ * Rovexo\CbxCore\Configurator\Models\CalculationsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_calculations record, as returned by
- * ConfigboxModelCalculations::getRecord() and ::getRecords().
+ * Shape of one #__cbx_calculations record, as returned by
+ * Rovexo\CbxCore\Configurator\Models\CalculationsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -26,7 +26,7 @@ defined('CB_VALID_ENTRY') or die();
  * flat <field>_<languageTag> keys below, and writeOnly fields are dropped. What a client
  * receives is generated/schemas/read/calculation.json.
  *
- * @property array   $body                     Calculation body — What the calculation computes, keyed by `type`: `{"formula": {"terms": [...]}}`, `{"matrix": {"rows": ..., "columns": ..., "lookup": ..., "cells": [...]}}` or `{"code": {"code": "A * 2", "questions": {"a": 11}}}`. NULL while there is none. Send it on a create to make the calculation complete in one request, or on an update to replace the body; leave it out to keep the body as it is. A refused body (a question of another product, a cell coordinate that is not an answer of the axis question, a code expression that does not parse) refuses the whole request with 422. Writing a `code` body needs the `code:write` scope as well. [derived, a shape the property declares - see the JSON schema]
+ * @property array   $body                     Calculation body — What the calculation computes, keyed by `type`: `{"formula": {"terms": [...]}}`, `{"matrix": {"rows": ..., "columns": ..., "lookup": ..., "cells": [...]}}` or `{"code": {"code": "A * 2", "questions": {"a": 11}}}`. NULL while there is none. Send it on a create to make the calculation complete in one request, or on an update to replace the body; leave it out to keep the body as it is. A refused body (a question of another product, a cell coordinate that is not an answer of the axis question, a code expression that does not parse) refuses the whole request with 422. Writing a `code` body needs the `code:manage` scope as well. [derived, a shape the property declares - see the JSON schema]
  * @property int     $id                       ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string  $name                     Name — Identifies the calculation in the admin and in the pickers on questions and answers. Not shown to customers. [varchar(255) NOT NULL; form-required]
  * @property ?int    $product_id               Product — The product this calculation belongs to. A calculation can only be referenced by questions and answers of the same product. [int unsigned NULL; form-required; references product]

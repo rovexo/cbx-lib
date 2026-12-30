@@ -4,7 +4,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * Local usage statistics: how much this store is actually in use.
  *
- * One row per day in #__configbox_usage_stats, RUNNING TOTALS over tables that already exist -
+ * One row per day in #__cbx_usage_stats, RUNNING TOTALS over tables that already exist -
  * no event collection, no instrumentation, just six COUNT(*)s. The snapshot is written by the
  * analysis sweep (daily on a cron-equipped site) and before every vendor relay, and writing it
  * twice a day costs one idempotent upsert.
@@ -28,12 +28,12 @@ class ConfigboxUsageStatsHelper {
 		$db = KenedoPlatform::getDb();
 
 		$totals = array(
-			'users_total' => "SELECT COUNT(*) FROM `#__configbox_users`",
-			'cart_positions_total' => "SELECT COUNT(*) FROM `#__configbox_cart_positions`",
-			'orders_total' => "SELECT COUNT(*) FROM `#__cbcheckout_order_records`",
-			'conversations_total' => "SELECT COUNT(*) FROM `#__configbox_chat_conversations`",
-			'turns_total' => "SELECT COUNT(*) FROM `#__configbox_chat_turns`",
-			'products_total' => "SELECT COUNT(*) FROM `#__configbox_products`",
+			'users_total' => "SELECT COUNT(*) FROM `#__cbx_users`",
+			'cart_positions_total' => "SELECT COUNT(*) FROM `#__cbx_cart_positions`",
+			'orders_total' => "SELECT COUNT(*) FROM `#__cbx_classic_order_records`",
+			'conversations_total' => "SELECT COUNT(*) FROM `#__cbx_chat_conversations`",
+			'turns_total' => "SELECT COUNT(*) FROM `#__cbx_chat_turns`",
+			'products_total' => "SELECT COUNT(*) FROM `#__cbx_products`",
 		);
 
 		$values = array();
@@ -44,7 +44,7 @@ class ConfigboxUsageStatsHelper {
 		}
 
 		$db->setPreparedQuery("
-		INSERT INTO `#__configbox_usage_stats`
+		INSERT INTO `#__cbx_usage_stats`
 		(`stat_date`, `users_total`, `cart_positions_total`, `orders_total`, `conversations_total`, `turns_total`, `products_total`)
 		VALUES (CURDATE(), :users, :positions, :orders, :conversations, :turns, :products)
 		ON DUPLICATE KEY UPDATE
@@ -77,7 +77,7 @@ class ConfigboxUsageStatsHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setQuery("
-		SELECT * FROM `#__configbox_usage_stats`
+		SELECT * FROM `#__cbx_usage_stats`
 		WHERE `stat_date` <= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
 		ORDER BY `stat_date` DESC LIMIT 1");
 

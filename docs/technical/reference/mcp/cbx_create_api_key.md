@@ -2,12 +2,12 @@
 
 # cbx_create_api_key
 
-Make an API key for the REST API and MCP over HTTP. The answer carries the key ONCE - show it to the person and do not repeat it later. A key can hold only scopes this connection holds itself (no key wider than its maker); `code:write` is never in a preset. A key that acts as one customer (`customer_id`) holds only the storefront, account and partner scopes and needs customers:write on this connection. cbx_describe_install does not list scopes - the back office's API keys screen and `configbox:token:scopes` do; the areas are catalog, store, customers, orders, conversations, materials, system, access, code (read/write) and storefront (read/write/order).
+Make a key of the store for the REST API and MCP over HTTP. The answer carries the key ONCE - show it to the person and do not repeat it later. A key can hold only permissions this connection holds itself (no key wider than its maker). The decision rights (quotes:price, customers:approve, orders:approve), customers:privacy and code:manage are in no preset: ask for one only when the person named it. The person to ask about the key is whoever this connection works for, or `contact`. A key that acts as one customer (`customer_id`) holds only shop, account, company and partner permissions and needs customers:manage on this connection. Personal keys are made by their owner in the back office, under Keys. The areas are catalog, materials, quotes, orders, payments, customers, conversations, settings, connections, system, code, shop, account, company, partner, each with view and manage where they exist.
 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:write` |
+| Needs | `connections:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}` |
 
@@ -16,11 +16,12 @@ Make an API key for the REST API and MCP over HTTP. The answer carries the key O
 | Parameter | Type | Required | Description | Allowed values and limits |
 |---|---|---|---|---|
 | `name` | string | yes | What the key is for, e.g. "ERP importer". Shown in the list. |  |
-| `scopes` | array of string | no | Scopes as `<area>:<level>`, e.g. ["catalog:read", "orders:write"]. |  |
-| `preset` | string | no | A preset to start from; `scopes` are added to it. | one of `author`, `fulfilment`, `production`, `insights`, `improve`, `operator`, `everything` |
+| `contact` | string | no | User name of the person to ask about the key, when it is somebody else than whoever this connection works for. |  |
+| `scopes` | array of string | no | Permissions as `<area>:<level>`, e.g. ["catalog:view", "orders:manage"]. |  |
+| `preset` | string | no | A preset to start from; `scopes` are added to it. | one of `author`, `fulfilment`, `erp`, `website`, `reading`, `production`, `insights`, `improve`, `translate`, `operator`, `everything` |
 | `expires` | string | no | When it stops working, e.g. "2027-06-30" or "+90 days". Default: never. |  |
-| `customer_id` | integer | no | Make a key that acts as this customer (storefront scopes only). | at least 1 |
-| `order_limit` | number | no | With customer_id and storefront:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person. | at least 0 |
+| `customer_id` | integer | no | Make a key that acts as this customer (shop, account, company and partner permissions only). | at least 1 |
+| `order_limit` | number | no | With customer_id and shop:order: what the key may order by itself, net per order in the base currency. Above it an order waits for a person. | at least 0 |
 
 ## Output
 

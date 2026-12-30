@@ -346,7 +346,7 @@
         },
         "asproducttitle": {
             "default": "0",
-            "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. Host-dependent: this field only applies where CBX shows the products (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "question_type": {
@@ -357,11 +357,7 @@
             },
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "behavior_on_activation": {
@@ -1808,6 +1804,136 @@
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean"
         },
+        "size_height_calc": {
+            "description": "Height calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_height_calc_display_value": {
+            "description": "Display name of the calculation record that `size_height_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_height_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_height_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "size_length_calc": {
+            "description": "Length calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_length_calc_display_value": {
+            "description": "Display name of the calculation record that `size_length_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_length_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_length_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "size_mode": {
+            "default": "adds",
+            "description": "Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`.",
+            "enum": [
+                "",
+                "adds",
+                "at_least"
+            ],
+            "type": "string",
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "size_width_calc": {
+            "description": "Width calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-applies-when": {
+                "question_type": {
+                    "in": [
+                        "slider",
+                        "textarea",
+                        "textbox"
+                    ]
+                }
+            },
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_width_calc_display_value": {
+            "description": "Display name of the calculation record that `size_width_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_width_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_width_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
         "slider_steps": {
             "default": "1",
             "description": "Slider step — Increment the slider moves in. With a range of 0-100 and a step of 25 the customer can pick 0, 25, 50, 75 or 100.",
@@ -2050,6 +2176,13 @@
         "set_min_value",
         "show_in_overview",
         "show_unit",
+        "size_height_calc",
+        "size_height_calc_display_value",
+        "size_length_calc",
+        "size_length_calc_display_value",
+        "size_mode",
+        "size_width_calc",
+        "size_width_calc_display_value",
         "slider_steps",
         "text_calcmodel",
         "textarea_rows",

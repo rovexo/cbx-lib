@@ -54,7 +54,7 @@ $url = $msp->startTransaction();
 $transactionId = $msp->getTransactionId();
 
 $db = KenedoPlatform::getDb();
-$query = "UPDATE #__cbcheckout_order_records SET `transaction_id` = '".$db->getEscaped($transactionId)."' WHERE `id` = ".intval($this->orderRecord->id);
+$query = "UPDATE #__cbx_classic_order_records SET `transaction_id` = '".$db->getEscaped($transactionId)."' WHERE `id` = ".intval($this->orderRecord->id);
 $db->setQuery($query);
 $db->query();
 

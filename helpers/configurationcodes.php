@@ -41,7 +41,7 @@ class ConfigboxConfigurationCodes {
 	 */
 	protected static function getProductRow($productId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$product = $db->loadObject();
 		return $product ? $product : null;
 	}
@@ -440,7 +440,7 @@ class ConfigboxConfigurationCodes {
 	protected static function getKept($positionId, $fingerprint, $failedAfter) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `configuration_code`, `configuration_code_key`, `configuration_code_problem`, `configuration_code_problem_at` FROM `#__configbox_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
+		$db->setPreparedQuery("SELECT `configuration_code`, `configuration_code_key`, `configuration_code_problem`, `configuration_code_problem_at` FROM `#__cbx_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
 		$row = $db->loadObject();
 
 		if (!$row || (string) $row->configuration_code_key !== $fingerprint) {
@@ -469,7 +469,7 @@ class ConfigboxConfigurationCodes {
 	protected static function keepWithPosition($positionId, $fingerprint, array $result) {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			UPDATE `#__configbox_cart_positions`
+			UPDATE `#__cbx_cart_positions`
 			SET `configuration_code` = :code, `configuration_code_key` = :fingerprint, `configuration_code_problem` = :problem, `configuration_code_problem_at` = :at
 			WHERE `id` = :id", array(
 			'code'        => ($result['code'] !== '') ? $result['code'] : null,

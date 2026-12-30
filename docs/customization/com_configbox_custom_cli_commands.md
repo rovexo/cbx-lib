@@ -1,6 +1,6 @@
 # Custom CLI commands — the `configbox custom` namespace
 
-Add **site-specific command-line commands** to the ConfigBox CLI suite without touching core: one file
+Add **site-specific command-line commands** to the CBX CLI suite without touching core: one file
 in the upgrade-safe customization layer declares your commands, and they appear under the reserved
 `custom` namespace next to the stock commands. Typical uses: a nightly order export the host's cron
 calls, a data-fix a support engineer runs once, an import from the shop's ERP — anything you would
@@ -11,7 +11,10 @@ All paths below are relative to the component root (on WordPress:
 `docroot/wp-content/plugins/configbox/app/`). For the stock suite this extends, see
 `technical/com_configbox_cli_commands.md`.
 
-> **Platform status: all three hosts ship this.** Your `commands.php` is identical on every host —
+> **Two ways.** This file, for a quick command with a callback: §1 to §3. Or a class, for a command with a name of its
+> own, checked options and a full help page, or to replace a command of the component: [§4](#4-commands-as-classes).
+
+> **Platform status: every host ships this.** Your `commands.php` is identical on every host —
 > same fields, same callback signature, same return semantics. **Only two things differ, and both
 > are the host's business, not yours:** where the file lives (§1) and how the command is spelled
 > (§1.1), because each console has its own naming convention.
@@ -33,6 +36,7 @@ The customization dir is wherever `KenedoPlatform::p()->getDirCustomization()` p
 >   own plugin-sibling directory, *not* inside the `configbox` plugin, so plugin updates never touch
 >   it (no plugin registration needed; it is not a real WordPress plugin).
 > - **Joomla / standalone:** `data/customization/cli/commands.php` inside the component.
+> - **Laravel and Symfony:** `cbx/customization/cli/commands.php` in the application's folder.
 > - **Magento 2:** `app/code/Rovexo/CbxCustomizations/view/customizations/cli/commands.php`
 >   (the `Rovexo_CbxCustomizations` module's ConfigBox subtree). If that module does not exist
 >   yet, create it — a `registration.php`, an `etc/module.xml` sequencing after `Rovexo_Cbx`,
@@ -50,8 +54,10 @@ has its own `--help` built from your `shortdesc`/`synopsis`/`longdesc`, and tab-
 | Joomla | `php cli/joomla.php configbox:custom:order-count` |
 | Magento 2 | `bin/magento configbox:custom:order-count` |
 | WordPress | `wp configbox custom order-count` |
+| Laravel | `php artisan configbox:custom:order-count` |
+| Symfony | `bin/console configbox:custom:order-count` |
 
-`custom` is a **namespace** on all three — a colon-separated one on the Symfony consoles, a
+`custom` is a **namespace** on every host — a colon-separated one on the Symfony consoles, a
 space-separated one on WP-CLI. **The name you key in `commands.php` is the same everywhere**; only
 the separator differs.
 
@@ -73,8 +79,8 @@ wp configbox custom status                               # WordPress: the listin
 > define one and it will not be registered, and `wp configbox custom status` will tell you so.
 > `wp configbox custom` on its own gives WP-CLI's own namespace listing.
 
-**Why both.** Declaring means the host reads your file while it is still building its console — on
-every invocation. That is what buys the `list` entry and the help page. But if your file is broken,
+**Why both.** Declaring means the host reads your file while it is still building its console. That is
+what buys the `list` entry and the help page. But if your file is broken,
 declared commands can only *vanish* (there is nothing to report to yet — no output object exists,
 and a warning at that point would corrupt machine-readable output such as `list --format=json`).
 The dispatcher — `configbox:custom` on Joomla/Magento, `wp configbox custom status` on WordPress —
@@ -99,7 +105,7 @@ return array(
 			$days = isset($args[0]) ? max(1, (int) $args[0]) : 30;
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT COUNT(*) FROM `#__cbcheckout_order_records`
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_classic_order_records`
 				WHERE `created_on` >= DATE_SUB(NOW(), INTERVAL " . (int) $days . " DAY)");
 
 			echo $db->loadResult() . "\n";
@@ -111,16 +117,21 @@ return array(
 );
 ```
 
+**Say which permission it needs.** Every command runs with a key: the server key, or the one in the environment variable
+`CBX_KEY`. Add `'permission' => 'orders:view'` to the definition, and a key that holds that permission can run the command.
+Without it, only a key that holds every permission can (the server key does). The areas and permissions:
+[com_configbox_permissions.md](com_configbox_permissions.md).
+
 Run it — declared (its own command, with a help page) or dispatched (the fallback), see §1.1:
 
 ```bash
 # Joomla                                    # Magento 2                                 # WordPress
 php cli/joomla.php configbox:custom:order-count 7
 bin/magento configbox:custom:order-count 7
-wp configbox custom-order-count 7
+wp configbox custom order-count 7
 
-php cli/joomla.php configbox:custom         # the dispatcher: list what this site installs
-wp configbox custom order-count 7           # the dispatcher: run one
+php cli/joomla.php configbox:custom         # list what this site installs
+wp configbox custom status                  # the same on WordPress
 ```
 
 **Per definition:**
@@ -149,18 +160,10 @@ must act as a user, resolve and set one explicitly
 
 ## 2. Failure isolation — why a broken file cannot break the stock suite
 
-> **Declaring changed when your file is read, not whether it is contained.** Because declared
-> commands must exist before the console runs, the host now reads `commands.php` on every
-> `configbox`-related invocation, not only when a custom command is called. Every one of those
-> reads is wrapped in `catch (Throwable)` — and a PHP **parse error is a catchable `ParseError`**,
-> so even an unparsable file costs you your custom commands and nothing else. The guarantee below
-> is unchanged; it simply now has two places to hold rather than one. Verified on all three hosts:
-> with `commands.php` deliberately unparsable, the declared commands disappear from the list and
-> `configbox:migrate --status` still runs.
-
-The commands file is loaded **only when the `custom` dispatcher itself is invoked**, and always behind
-a catch-everything guard. The stock commands (`cache-clear`, `migrate`, …) never load customization
-code. Consequences you can rely on:
+Your file is read when a call can be about it: on Joomla and Magento for the console without a command, `list`,
+`configbox:custom` and `configbox:custom:…`; on WordPress on every `wp` call, because WP-CLI needs all names first.
+Every reading is inside a catch-everything guard, and a PHP **parse error is a catchable `ParseError`**. Consequences
+you can rely on:
 
 - A `commands.php` that **throws at load**, violates the contract, or even has a **PHP parse error**
   breaks only `wp configbox custom …` — with a message naming the file and the violation. Every stock
@@ -170,10 +173,6 @@ code. Consequences you can rely on:
   `Custom command "<name>" failed: <message>` and exits non-zero. Other custom commands are unaffected.
 - Contract violations are rejected with precise messages (non-array return, bad command name,
   missing/uncallable `callback`) rather than half-registering.
-
-There is deliberately **no** WP-CLI per-command registration of custom commands: registering them as
-first-class subcommands would mean executing customization code on *every* `wp` invocation, which is
-exactly the coupling this design avoids.
 
 ## 3. Conventions and gotchas
 
@@ -190,26 +189,119 @@ exactly the coupling this design avoids.
   `!empty($options['flag'])`.
 - **Follow the Kenedo idioms** for anything touching the database: manually built mysqli through
   `KenedoPlatform::getDb()`, `(int)` casts / `getEscaped()` for values — same escaping discipline as
-  neighboring core code. No namespaces, no PSR-4.
+  neighboring core code.
 - **Long-running work:** a CLI process has no web timeout, but migrations-style bookkeeping (locks,
   idempotency) is on you. For schema changes, don't do them in a command — use the customization
   migration track (`data/customization/updates/`, see `technical/com_configbox_migrations.md`).
 - **Names collide only within your own file.** The `custom` namespace is reserved for the
   customization layer, so a ConfigBox update can never introduce a stock command that shadows yours.
 
-## 4. How it resolves in code (for the curious)
+## 4. Commands as classes
 
-| Piece | Where | Role |
-|---|---|---|
-| Declaration (per host) | Joomla: the `console` plugin's `registerCommands`. Magento: a `preference` on `CommandListInterface` — a *plugin* is never called, the CLI builds its command list before interception is active. WordPress: `WP_CLI::add_command()` at plugin load, from a raw read, because Kenedo is not booted that early. | Each host's own wiring; the contract they feed is the same. |
-| Contract + loader + runner | `helpers/cli.php` — `ConfigboxCliHelper::getCustomCliCommandsPath()` / `loadCustomCliCommands()` / `executeCustomCliCommand()` | Platform-agnostic core: path (`getDirCustomization() . '/cli/commands.php'` — resolves per host, see §1), validation, exit-code normalization. Shared by all hosts. |
-| WordPress dispatcher | `cli.php` (adapter, `cbx-wordpress` repo) — `ConfigboxCliCommand::custom()` | Boots Kenedo, lazily loads the file behind `catch (Throwable)`, lists or dispatches, maps exceptions/exit codes to WP-CLI. |
-| Registration | `configbox.php` (adapter) | Registers only the dispatcher (`wp configbox custom`), like any stock subcommand. |
+A class in the customization folder's `src/` is a full command: its own name, options the console checks, a help page,
+services in its constructor. It works on every website system without a line for any of them.
+
+### 4.1 Add one
+
+`<customization dir>/src/Commands/ImportStockCommand.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace CbxCustom\Commands;
+
+use Rovexo\CbxCore\Framework\Console\Command;
+use Rovexo\CbxCore\Framework\Console\Description;
+use Rovexo\CbxCore\Framework\Console\Input;
+use Rovexo\CbxCore\Framework\Console\Output;
+
+class ImportStockCommand extends Command
+{
+    public static function describe(): Description
+    {
+        return Description::of('cbx:stock:import', 'Import the stock of a file')
+            ->argument('file', 'The CSV file.')
+            ->flag('dry-run', 'Report, write nothing.')
+            ->option('warehouse', 'Only this warehouse.', placeholder: 'id')
+            ->needs('materials:manage')
+            ->help("Reads the file of the ERP.\n\nExit codes:\n  0  imported\n  1  the file cannot be read");
+    }
+
+    public function run(Input $input, Output $output): int
+    {
+        if ($input->isOn('dry-run')) {
+            $output->note('Nothing is written.');
+        }
+
+        $output->success('Imported ' . $input->getArgument('file'));
+
+        return self::DONE;
+    }
+}
+```
+
+Joomla: `php cli/joomla.php cbx:stock:import stock.csv --dry-run`, Magento: `php bin/magento cbx:stock:import …`,
+WordPress: `wp cbx stock import …`. The file is found by its folder; there is nothing to register.
+
+- **`describe()` runs before CBX has started**, on every call of the console. Use nothing in it but the description:
+  no database, no settings, no `KText`.
+- **The constructor** takes services; they are filled in when the command runs.
+- **`needs()`** names the permission the key has to hold ([permissions](com_configbox_permissions.md)). Without it only
+  a key that holds every permission runs the command.
+- `optionalArgument()`, `moreArguments()` (a list), `listOption()` (repeatable), `formats()` (`--format`),
+  `withoutUpdates()` (updates of the database that wait are not applied at the start), `confirms()` (it asks first),
+  `hidden()`.
+- `placeholder` is what stands for the value in the usage: `--warehouse=<id>`. Without it the option's name is used.
+- **Help**: write a paragraph as one line, the console breaks it. `%command.full_name%` is the call of the command,
+  `%call configbox:migrate%` that of another one, `%custom order-export%` that of a command of `cli/commands.php`, and
+  `%customization%` the customization folder.
+- `table(['id' => 'ID', 'title' => 'Title'], $rows)`: people read "ID"; WP-CLI prints `id`, which scripts look for.
+- `Output` writes for every console: `title()`, `text()`, `success()`, `note()`, `warning()`, `error()`, `table()`,
+  `rows()`, `facts()`, `data()` for what another program reads, `confirm()`.
+- A name must not be one of the component's, or yours takes its place. Start it with your own word or `cbx:`.
+- A class with a mistake in it costs you that command and no other.
+
+### 4.2 Replace one of the component
+
+The same path under `CbxCustom\`, extending the component's class. `src/Framework/Commands/SysvarListCommand.php`:
+
+```php
+namespace CbxCustom\Framework\Commands;
+
+class SysvarListCommand extends \Rovexo\CbxCore\Framework\Commands\SysvarListCommand
+{
+    public function run(Input $input, Output $output): int
+    {
+        $output->note('The internal values of this shop. Do not change them by hand.');
+
+        return parent::run($input, $output);
+    }
+}
+```
+
+Override `describe()` too when you add an option: `return parent::describe()->flag('mine', '...');`. Keep the name and
+the exit codes, which scripts and scheduled jobs read. The commands and their classes:
+`src/Framework/Console/CommandList.php`.
+
+## 5. Where it is in the code
+
+| Piece | Where |
+|---|---|
+| Reading and checking `cli/commands.php` | `src/Framework/Console/CustomCommands.php` |
+| Running one of its commands | `src/Framework/Console/CustomCommandRunner.php` |
+| Finding your classes | `src/Framework/Console/CommandList.php` |
+| Joomla's console, `bin/magento` | `src/Framework/Console/Symfony/` |
+| WP-CLI | `src/Framework/Console/WpCli/` |
+
+`ConfigboxCliHelper::getCustomCliCommandsPath()`, `loadCustomCliCommands()` and `executeCustomCliCommand()` work as
+before.
 
 ## See also
 
-- `technical/com_configbox_cli_commands.md` — the stock CLI suite this extends, including the
-  architecture split (shared core vs. thin host wrappers) your commands plug into.
+- `technical/com_configbox_cli_commands.md` — the stock CLI suite this extends, including how
+  each website system gets the commands.
 - `com_configbox_customization_overview.md` — the extension-point map; this is one row of it.
 - `technical/com_configbox_migrations.md` — the customization migration track, for delivering any
   schema your commands rely on.

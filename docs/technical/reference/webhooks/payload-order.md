@@ -2,7 +2,7 @@
 
 # Webhook payload: `order`
 
-What `resource` holds in the events about a order - as `GET /cbx-api/v1/commerce/orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a order - as `GET /cbx-api/v1/commerce/orders/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A Commerce order: a faithful copy of the quote it came from (same lines, prices and tax rates), with its status, payment state and the parties involved.
 
@@ -20,7 +20,7 @@ A Commerce order: a faithful copy of the quote it came from (same lines, prices 
 |---|---|---|---|
 | `id` | integer | yes | The order's id. |
 | `number` | string | yes | The order number the customer sees. |
-| `status` | string | yes | pending, confirmed, shipped, completed or cancelled. one of `pending`, `confirmed`, `shipped`, `completed`, `cancelled` |
+| `status` | string | yes | pending, confirmed, partly_shipped (part of it has left), shipped, completed or cancelled. one of `pending`, `confirmed`, `partly_shipped`, `shipped`, `completed`, `cancelled` |
 | `paid` | boolean | yes | Whether the order is paid. |
 | `paidAt` | string or null | yes | When it was paid. ISO 8601, UTC. format date-time |
 | `currency` | string | yes | ISO 4217 code of every amount in the order, fixed when it was placed (a change is refused with 422). |
@@ -201,6 +201,11 @@ A Commerce order: a faithful copy of the quote it came from (same lines, prices 
 | `partner.overage.gross` | string or null | yes | Gross amount (net plus tax), or null where it is not known. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.overage.tax` | string or null | yes | gross minus net, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.overage.currency` | string | yes | ISO 4217 code. |
+| `partner.deducted` | Money or null | yes | What refunds of the order took back from the commission and the overage share (net, positive), where the store deducts it (setting `partner_refund_deduction`); zero otherwise and for a quote. |
+| `partner.deducted.net` | string or null | yes | Net amount. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.gross` | string or null | yes | Gross amount (net plus tax), or null where it is not known. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.tax` | string or null | yes | gross minus net, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
+| `partner.deducted.currency` | string | yes | ISO 4217 code. |
 | `partner.partnerTotalNet` | string or null | yes | Net total at the prices the partner charges its own customer, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.partnerTotalTax` | string or null | yes | The tax on that total, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |
 | `partner.partnerTotalGross` | string or null | yes | That total with tax, or null. A decimal string. pattern `^-?[0-9]+\.[0-9]+$` |

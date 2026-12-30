@@ -1,4 +1,4 @@
-/* global define, document, window */
+/* global document, window */
 
 /**
  * @module configbox/a11y
@@ -32,144 +32,141 @@
  * store's script that wants to move or relabel it; `cbx:skip-link-host` (detail: { link, target }) when CBX left it to
  * the host's link instead.
  */
-define(['configbox/server', 'configbox/stickytop'], function(server, stickytop) {
+import server from 'configbox/server';
+import stickytop from 'configbox/stickytop';
 
-	'use strict';
+/** Views that sit beside the page's content: the mini cart, the currency switcher, the advisor and the like. */
+const SIDE_VIEWS = '[data-view-id^="block"], [data-view-id="chatadvisor"]';
 
-	/** Views that sit beside the page's content: the mini cart, the currency switcher, the advisor and the like. */
-	const SIDE_VIEWS = '[data-view-id^="block"], [data-view-id="chatadvisor"]';
+/** Host skip links CBX defers to, when they reach the content (hostSkipLinkReaches()). Extend with window.cbxSkipLink.hostSelectors. */
+const HOST_SKIP_LINKS = ['#wp-skip-link', 'a.skip-link', 'a.skiplink', 'a.skip-to-content', '.skip-to-content > a', 'a.visually-hidden-focusable[href^="#"]'];
 
-	/** Host skip links CBX defers to, when they reach the content (hostSkipLinkReaches()). Extend with window.cbxSkipLink.hostSelectors. */
-	const HOST_SKIP_LINKS = ['#wp-skip-link', 'a.skip-link', 'a.skiplink', 'a.skip-to-content', '.skip-to-content > a', 'a.visually-hidden-focusable[href^="#"]'];
+const module = {
 
-	const module = {
+	HOST_SKIP_LINKS,
 
-		HOST_SKIP_LINKS,
+	init: function() {
+		// The host's pinned header, measured (--cb-host-header-height): what the skip link and the error summary
+		// scroll to stops below it
+		stickytop.init();
+		module.initSkipLink();
+		module.initDialogFocusReturn();
+	},
 
-		init: function() {
-			// The host's pinned header, measured (--cb-host-header-height): what the skip link and the error summary
-			// scroll to stops below it
-			stickytop.init();
-			module.initSkipLink();
-			module.initDialogFocusReturn();
-		},
+	/**
+	 * @returns {HTMLElement|null} The view the skip link leads to
+	 */
+	getMainView: function() {
+		return document.querySelector('.cb-content.kenedo-view[data-cb-main]')
+			?? Array.from(document.querySelectorAll('.cb-content.kenedo-view')).find((view) => !view.matches(SIDE_VIEWS) && !view.parentElement.closest('.kenedo-view'))
+			?? null;
+	},
 
-		/**
-		 * @returns {HTMLElement|null} The view the skip link leads to
-		 */
-		getMainView: function() {
-			return document.querySelector('.cb-content.kenedo-view[data-cb-main]')
-				?? Array.from(document.querySelectorAll('.cb-content.kenedo-view')).find((view) => !view.matches(SIDE_VIEWS) && !view.parentElement.closest('.kenedo-view'))
-				?? null;
-		},
+	/**
+	 * @param {HTMLElement} mainView
+	 * @returns {HTMLAnchorElement|null} The host's skip link that leads to the content, if the page has one
+	 */
+	getHostSkipLink: function(mainView) {
+		const extra = Array.isArray(window.cbxSkipLink?.hostSelectors) ? window.cbxSkipLink.hostSelectors : [];
+		const selectors = HOST_SKIP_LINKS.concat(extra).join(', ');
+		let links = [];
+		try {
+			links = Array.from(document.querySelectorAll(selectors));
+		}
+		catch (error) {
+			// A store's selector that is not valid CSS: the built-in ones still count
+			links = Array.from(document.querySelectorAll(HOST_SKIP_LINKS.join(', ')));
+		}
+		return links.find((link) => !link.classList.contains('cb-skip-link') && module.hostSkipLinkReaches(link, mainView)) ?? null;
+	},
 
-		/**
-		 * @param {HTMLElement} mainView
-		 * @returns {HTMLAnchorElement|null} The host's skip link that leads to the content, if the page has one
-		 */
-		getHostSkipLink: function(mainView) {
-			const extra = Array.isArray(window.cbxSkipLink?.hostSelectors) ? window.cbxSkipLink.hostSelectors : [];
-			const selectors = HOST_SKIP_LINKS.concat(extra).join(', ');
-			let links = [];
-			try {
-				links = Array.from(document.querySelectorAll(selectors));
-			}
-			catch (error) {
-				// A store's selector that is not valid CSS: the built-in ones still count
-				links = Array.from(document.querySelectorAll(HOST_SKIP_LINKS.join(', ')));
-			}
-			return links.find((link) => !link.classList.contains('cb-skip-link') && module.hostSkipLinkReaches(link, mainView)) ?? null;
-		},
+	/**
+	 * @param {HTMLAnchorElement} link
+	 * @param {HTMLElement} mainView
+	 * @returns {boolean} Whether the link's #target is on the page and holds the main view, or lies inside it
+	 */
+	hostSkipLinkReaches: function(link, mainView) {
+		const href = link.getAttribute('href') ?? '';
+		if (!href.startsWith('#') || href.length < 2) {
+			return false;
+		}
+		let id = href.slice(1);
+		try {
+			id = decodeURIComponent(id);
+		}
+		catch (error) {
+			// keep it as written
+		}
+		const target = document.getElementById(id);
+		return Boolean(target) && (target.contains(mainView) || mainView.contains(target));
+	},
 
-		/**
-		 * @param {HTMLAnchorElement} link
-		 * @param {HTMLElement} mainView
-		 * @returns {boolean} Whether the link's #target is on the page and holds the main view, or lies inside it
-		 */
-		hostSkipLinkReaches: function(link, mainView) {
-			const href = link.getAttribute('href') ?? '';
-			if (!href.startsWith('#') || href.length < 2) {
-				return false;
-			}
-			let id = href.slice(1);
-			try {
-				id = decodeURIComponent(id);
-			}
-			catch (error) {
-				// keep it as written
-			}
-			const target = document.getElementById(id);
-			return Boolean(target) && (target.contains(mainView) || mainView.contains(target));
-		},
+	initSkipLink: function() {
 
-		initSkipLink: function() {
-
-			const text = server.config?.skipLinkText ?? '';
-			if (text === '' || window.cbxSkipLink === false || document.querySelector('[data-cb-no-skip-link], .cb-skip-link')) {
-				return;
-			}
-
-			const target = module.getMainView();
-			if (!target) {
-				return;
-			}
-
-			// The website's own skip link leads there already: one is enough
-			const hostLink = module.getHostSkipLink(target);
-			if (hostLink) {
-				document.dispatchEvent(new CustomEvent('cbx:skip-link-host', { bubbles: true, detail: { link: hostLink, target } }));
-				return;
-			}
-
-			target.id = target.id || 'cb-main';
-			target.setAttribute('tabindex', '-1');
-			target.setAttribute('data-cb-skip-target', '');
-
-			const host = document.createElement('div');
-			host.className = 'cb-content cb-skip-link-host';
-			// The store's light or dark choice, as the view has it
-			Array.from(target.classList).filter((name) => name.startsWith('cb-scheme-')).forEach((name) => host.classList.add(name));
-
-			const link = document.createElement('a');
-			link.className = 'cb-skip-link';
-			link.href = `#${target.id}`;
-			link.textContent = text;
-			link.addEventListener('click', function(event) {
-				event.preventDefault();
-				target.focus({ preventScroll: true });
-				target.scrollIntoView({ block: 'start' });
-			});
-
-			host.appendChild(link);
-			document.body.insertBefore(host, document.body.firstChild);
-
-			document.dispatchEvent(new CustomEvent('cbx:skip-link-ready', { bubbles: true, detail: { link, target } }));
-		},
-
-		initDialogFocusReturn: function() {
-
-			const openers = new WeakMap();
-
-			document.addEventListener('show.bs.modal', function(event) {
-				const active = document.activeElement;
-				if (active && active !== document.body && !event.target.contains(active)) {
-					openers.set(event.target, active);
-				}
-			});
-
-			document.addEventListener('hidden.bs.modal', function(event) {
-				const opener = openers.get(event.target);
-				openers.delete(event.target);
-				// Only where the focus is lost: a dialog's own script may have put it somewhere on purpose
-				const lost = !document.activeElement || document.activeElement === document.body || event.target.contains(document.activeElement);
-				if (lost && opener?.isConnected && opener.checkVisibility?.() !== false) {
-					opener.focus({ preventScroll: true });
-				}
-			});
+		const text = server.config?.skipLinkText ?? '';
+		if (text === '' || window.cbxSkipLink === false || document.querySelector('[data-cb-no-skip-link], .cb-skip-link')) {
+			return;
 		}
 
-	};
+		const target = module.getMainView();
+		if (!target) {
+			return;
+		}
 
-	return module;
+		// The website's own skip link leads there already: one is enough
+		const hostLink = module.getHostSkipLink(target);
+		if (hostLink) {
+			document.dispatchEvent(new CustomEvent('cbx:skip-link-host', { bubbles: true, detail: { link: hostLink, target } }));
+			return;
+		}
 
-});
+		target.id = target.id || 'cb-main';
+		target.setAttribute('tabindex', '-1');
+		target.setAttribute('data-cb-skip-target', '');
+
+		const host = document.createElement('div');
+		host.className = 'cb-content cb-skip-link-host';
+		// The store's light or dark choice, as the view has it
+		Array.from(target.classList).filter((name) => name.startsWith('cb-scheme-')).forEach((name) => host.classList.add(name));
+
+		const link = document.createElement('a');
+		link.className = 'cb-skip-link';
+		link.href = `#${target.id}`;
+		link.textContent = text;
+		link.addEventListener('click', function(event) {
+			event.preventDefault();
+			target.focus({ preventScroll: true });
+			target.scrollIntoView({ block: 'start' });
+		});
+
+		host.appendChild(link);
+		document.body.insertBefore(host, document.body.firstChild);
+
+		document.dispatchEvent(new CustomEvent('cbx:skip-link-ready', { bubbles: true, detail: { link, target } }));
+	},
+
+	initDialogFocusReturn: function() {
+
+		const openers = new WeakMap();
+
+		document.addEventListener('show.bs.modal', function(event) {
+			const active = document.activeElement;
+			if (active && active !== document.body && !event.target.contains(active)) {
+				openers.set(event.target, active);
+			}
+		});
+
+		document.addEventListener('hidden.bs.modal', function(event) {
+			const opener = openers.get(event.target);
+			openers.delete(event.target);
+			// Only where the focus is lost: a dialog's own script may have put it somewhere on purpose
+			const lost = !document.activeElement || document.activeElement === document.body || event.target.contains(document.activeElement);
+			if (lost && opener?.isConnected && opener.checkVisibility?.() !== false) {
+				opener.focus({ preventScroll: true });
+			}
+		});
+	}
+
+};
+
+export default module;

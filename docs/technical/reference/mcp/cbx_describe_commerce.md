@@ -7,7 +7,7 @@ The Commerce records - quotes, orders, payments, companies, people (parties), ad
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a read scope of the entity's area |
+| Needs | the entity's area at `view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

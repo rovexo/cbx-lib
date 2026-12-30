@@ -16,7 +16,7 @@ $vatId = $this->getId('vat_id');
 	<div class="commerce2-field-row">
 		<div class="commerce2-field">
 			<label class="cb-label" for="<?php echo hsc($nameId);?>"><?php echo KText::_('BUYER_TYPE_COMPANY_NAME', 'Company name');?> <span aria-hidden="true">*</span></label>
-			<input class="cb-field" type="text" id="<?php echo hsc($nameId);?>" name="buyer_company_name" autocomplete="organization" maxlength="255" value="<?php echo hsc($buyer->companyName);?>"
+			<input class="cb-field" type="text" id="<?php echo hsc($nameId);?>" name="buyer_company_name" autocomplete="<?php echo hsc(trim($this->autofillSection.' organization'));?>"<?php echo $this->floatingLabels ? ' placeholder=" "' : '';?> maxlength="255" value="<?php echo hsc($buyer->companyName);?>"
 				data-required="1" aria-required="true" aria-describedby="<?php echo hsc($nameId);?>_error"
 				data-message-missing="<?php echo hsc(KText::_('BUYER_TYPE_COMPANY_NAME_MISSING', 'Enter the name of the company.'));?>" />
 			<p class="cb-error-text commerce2-field-error" id="<?php echo hsc($nameId);?>_error"></p>

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Account security: ConfigBox's own bookkeeping around the platform's sign-in factors.
  *

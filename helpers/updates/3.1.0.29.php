@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 $db = KenedoPlatform::getDb();
@@ -53,7 +54,7 @@ function aea_write_note($mappings) {
 	}
 	$text = implode("<br /><br />", $lines);
 
-	// Store the addon information (mind it's not tamper proof, less trusting checks need to be done in encrypted code)
+	// Store the addon information
 	$db = KenedoPlatform::getDb();
 	$query = "REPLACE INTO `#__configbox_system_vars` SET `value` = '".$db->getEscaped($text)."', `key` = 'folder_movings'";
 	$db->setQuery($query);

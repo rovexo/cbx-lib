@@ -10,6 +10,9 @@ Above the form are the order's **Amounts** - discount, net total, the tax per ra
 taxed - and, for an order that came through a sales partner, the **Sales partner** with its
 **Commission**, its **Overage share** and what **The sales partner earns**.
 
+The card **Shipments** holds the tracking number of every parcel and says where it is, see
+[Follow the parcels of an order](../orders/follow-the-parcels-of-an-order.md).
+
 The form has three sections:
 
 - **The order** — **Order no.**, **Status**, **Paid** and **Paid on**, and the buyer's

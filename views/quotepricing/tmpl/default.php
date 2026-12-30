@@ -1,6 +1,7 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewQuotepricing */
+use Rovexo\CbxCore\Sales\Quotes\QuoteListFilter;
 
 $statuses = ConfigboxCommerceEnums::quoteStatus();
 $pricingLabels = array(
@@ -10,6 +11,8 @@ $pricingLabels = array(
 $f = $this->filters;
 ?>
 <div <?php echo $this->getViewAttributes();?>>
+
+	<?php if ($this->staffBar) { $this->staffBar->renderView('bar'); } ?>
 
 	<?php if ($this->urlBackToApprovals !== '') { ?>
 		<p class="cb-quote-pricing-back"><a class="cb-link cb-back-to-approvals" href="<?php echo hsc($this->urlBackToApprovals);?>"><?php echo ConfigboxStorefrontIconHelper::get('chevron-left');?><?php echo KText::_('APPROVALS_BACK_TO', 'Back to approvals');?></a></p>
@@ -146,6 +149,26 @@ $f = $this->filters;
 					<input type="text" inputmode="decimal" class="cb-field" id="cb-qp-amount-max" name="f[amount_max]" value="<?php echo hsc($f['amount_max']);?>" aria-label="<?php echo hsc(KText::_('QUOTE_PRICING_FILTER_AMOUNT_TO', 'Net amount to'));?>" />
 				</div>
 			</div>
+			<?php // The filters a store added (src/Sales/Quotes/Filters/ of its customization folder); the ticks follow below ?>
+			<?php foreach ($this->addedFilters as $key => $filter) { if ($filter->getInput() !== QuoteListFilter::INPUT_CHECKBOX) { ?>
+				<?php $fieldId = 'cb-qp-'.str_replace('_', '-', $key); ?>
+				<div class="c2p-field cb-quote-pricing-field-added">
+					<label for="<?php echo hsc($fieldId);?>"><?php echo hsc($filter->getLabel());?></label>
+					<?php if ($filter->getInput() === QuoteListFilter::INPUT_SELECT) { ?>
+						<?php $filterChoices = $filter->getChoices(); ?>
+						<select class="cb-field" id="<?php echo hsc($fieldId);?>" name="f[<?php echo hsc($key);?>]"<?php echo (count($filterChoices) > 10) ? ' data-always-search="1"' : '';?>>
+							<option value="<?php echo hsc((string) $filter->getDefault());?>"><?php echo KText::_('QUOTE_PRICING_FILTER_ANY', 'Any');?></option>
+							<?php foreach ($filterChoices as $value => $label) { ?>
+								<option value="<?php echo hsc((string) $value);?>"<?php echo ((string) $f[$key] === (string) $value) ? ' selected="selected"' : '';?>><?php echo hsc($label);?></option>
+							<?php } ?>
+						</select>
+					<?php } elseif ($filter->getInput() === QuoteListFilter::INPUT_AMOUNT) { ?>
+						<input type="text" inputmode="decimal" class="cb-field" id="<?php echo hsc($fieldId);?>" name="f[<?php echo hsc($key);?>]" value="<?php echo hsc((string) $f[$key]);?>" />
+					<?php } else { ?>
+						<input type="<?php echo in_array($filter->getInput(), array(QuoteListFilter::INPUT_DATE, QuoteListFilter::INPUT_SEARCH), true) ? $filter->getInput() : 'text';?>" class="cb-field" id="<?php echo hsc($fieldId);?>" name="f[<?php echo hsc($key);?>]" value="<?php echo hsc((string) $f[$key]);?>" />
+					<?php } ?>
+				</div>
+			<?php } } ?>
 		</div>
 
 		<div class="cb-quote-pricing-filter-actions">
@@ -157,6 +180,12 @@ $f = $this->filters;
 				<input type="checkbox" class="form-check-input" name="f[overdue]" value="1" id="cb-qp-overdue"<?php echo $f['overdue'] ? ' checked="checked"' : '';?> />
 				<span class="form-check-label"><?php echo KText::_('QUOTE_PRICING_FILTER_OVERDUE', 'Past their validity only');?></span>
 			</label>
+			<?php foreach ($this->addedFilters as $key => $filter) { if ($filter->getInput() === QuoteListFilter::INPUT_CHECKBOX) { ?>
+				<label class="form-check">
+					<input type="checkbox" class="form-check-input" name="f[<?php echo hsc($key);?>]" value="1" id="cb-qp-<?php echo hsc(str_replace('_', '-', $key));?>"<?php echo $f[$key] ? ' checked="checked"' : '';?> />
+					<span class="form-check-label"><?php echo hsc($filter->getLabel());?></span>
+				</label>
+			<?php } } ?>
 			<button type="submit" class="cb-btn cb-btn-primary cb-quote-pricing-filter-apply"><?php echo KText::_('COMMERCE2_PARTNER_FILTER_APPLY', 'Show');?></button>
 			<?php if ($this->activeFilters) { ?>
 				<a class="cb-btn cb-btn-outline cb-quote-pricing-filter-reset" href="<?php echo hsc($this->urlList);?>"><?php echo hsc(sprintf(KText::_('QUOTE_PRICING_FILTER_RESET', 'Reset %s filters'), (int) $this->activeFilters));?></a>

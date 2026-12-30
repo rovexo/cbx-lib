@@ -9,149 +9,143 @@
  * it what it does: the sales territories map fetches figures, the conversation journal submits its
  * filter form. The screen then says what is on show with mark().
  */
-define([], function() {
+const iso = (date) => date.toISOString().slice(0, 10);
 
-	"use strict";
-
-	const iso = (date) => date.toISOString().slice(0, 10);
+/**
+ * @exports configbox/periodPicker
+ */
+const module = {
 
 	/**
-	 * @exports configbox/periodPicker
+	 * Wires one picker.
+	 *
+	 * @param {HTMLElement} control the .cb-period element
+	 * @param {function(string)} onChoose called with the chosen period
 	 */
-	const module = {
+	bind: function(control, onChoose) {
 
-		/**
-		 * Wires one picker.
-		 *
-		 * @param {HTMLElement} control the .cb-period element
-		 * @param {function(string)} onChoose called with the chosen period
-		 */
-		bind: function(control, onChoose) {
+		if (!control || control.dataset.periodBound === '1') {
+			return;
+		}
 
-			if (!control || control.dataset.periodBound === '1') {
+		control.dataset.periodBound = '1';
+
+		const custom = control.querySelector('.cb-period-custom');
+		const popover = control.querySelector('.cb-period-popover');
+		const from = popover.querySelector('.cb-period-from');
+		const to = popover.querySelector('.cb-period-to');
+		const problem = popover.querySelector('.cb-period-problem');
+
+		const close = () => {
+			popover.hidden = true;
+			custom.setAttribute('aria-expanded', 'false');
+		};
+
+		const open = () => {
+
+			const period = control.dataset.period || '';
+			const today = new Date();
+
+			// Starts from the days on show, or the last 30.
+			if (period.indexOf('..') !== -1) {
+				[from.value, to.value] = period.split('..');
+			}
+			else if (!from.value || !to.value) {
+				to.value = iso(today);
+				from.value = iso(new Date(today.getTime() - 29 * 86400000));
+			}
+
+			from.max = iso(today);
+			to.max = iso(today);
+			problem.hidden = true;
+			popover.hidden = false;
+			custom.setAttribute('aria-expanded', 'true');
+			from.focus();
+		};
+
+		const apply = () => {
+
+			const wrong = (!from.value || !to.value)
+				? control.dataset.textIncomplete
+				: ((from.value > to.value) ? control.dataset.textBackwards : '');
+
+			if (wrong) {
+				problem.textContent = wrong;
+				problem.hidden = false;
 				return;
 			}
 
-			control.dataset.periodBound = '1';
+			close();
+			onChoose(`${from.value}..${to.value}`);
+		};
 
-			const custom = control.querySelector('.cb-period-custom');
-			const popover = control.querySelector('.cb-period-popover');
-			const from = popover.querySelector('.cb-period-from');
-			const to = popover.querySelector('.cb-period-to');
-			const problem = popover.querySelector('.cb-period-problem');
-
-			const close = () => {
-				popover.hidden = true;
-				custom.setAttribute('aria-expanded', 'false');
-			};
-
-			const open = () => {
-
-				const period = control.dataset.period || '';
-				const today = new Date();
-
-				// Starts from the days on show, or the last 30.
-				if (period.indexOf('..') !== -1) {
-					[from.value, to.value] = period.split('..');
-				}
-				else if (!from.value || !to.value) {
-					to.value = iso(today);
-					from.value = iso(new Date(today.getTime() - 29 * 86400000));
-				}
-
-				from.max = iso(today);
-				to.max = iso(today);
-				problem.hidden = true;
-				popover.hidden = false;
-				custom.setAttribute('aria-expanded', 'true');
-				from.focus();
-			};
-
-			const apply = () => {
-
-				const wrong = (!from.value || !to.value)
-					? control.dataset.textIncomplete
-					: ((from.value > to.value) ? control.dataset.textBackwards : '');
-
-				if (wrong) {
-					problem.textContent = wrong;
-					problem.hidden = false;
-					return;
-				}
-
+		control.querySelectorAll('.cb-period-option').forEach((button) => {
+			button.addEventListener('click', () => {
 				close();
-				onChoose(`${from.value}..${to.value}`);
-			};
-
-			control.querySelectorAll('.cb-period-option').forEach((button) => {
-				button.addEventListener('click', () => {
-					close();
-					onChoose(button.dataset.period);
-				});
+				onChoose(button.dataset.period);
 			});
+		});
 
-			custom.addEventListener('click', () => (popover.hidden ? open() : close()));
-			popover.querySelector('.cb-period-apply').addEventListener('click', apply);
-			popover.querySelector('.cb-period-cancel').addEventListener('click', () => { close(); custom.focus(); });
+		custom.addEventListener('click', () => (popover.hidden ? open() : close()));
+		popover.querySelector('.cb-period-apply').addEventListener('click', apply);
+		popover.querySelector('.cb-period-cancel').addEventListener('click', () => { close(); custom.focus(); });
 
-			popover.addEventListener('keydown', (event) => {
-				if (event.key === 'Escape') {
-					close();
-					custom.focus();
-				}
-				else if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
-					event.preventDefault();
-					apply();
-				}
-			});
+		popover.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape') {
+				close();
+				custom.focus();
+			}
+			else if (event.key === 'Enter' && event.target.tagName === 'INPUT') {
+				event.preventDefault();
+				apply();
+			}
+		});
 
-			document.addEventListener('pointerdown', (event) => {
-				if (!popover.hidden && !control.contains(event.target)) {
-					close();
-				}
-			});
-		},
+		document.addEventListener('pointerdown', (event) => {
+			if (!popover.hidden && !control.contains(event.target)) {
+				close();
+			}
+		});
+	},
 
-		/**
-		 * Shows which period is on show - a shortcut, or the days chosen.
-		 *
-		 * @param {HTMLElement} control
-		 * @param {string} period
-		 * @param {string=} rangeLabel how a range of days reads on the Custom button
-		 */
-		mark: function(control, period, rangeLabel) {
+	/**
+	 * Shows which period is on show - a shortcut, or the days chosen.
+	 *
+	 * @param {HTMLElement} control
+	 * @param {string} period
+	 * @param {string=} rangeLabel how a range of days reads on the Custom button
+	 */
+	mark: function(control, period, rangeLabel) {
 
-			const isRange = (period.indexOf('..') !== -1);
+		const isRange = (period.indexOf('..') !== -1);
 
-			control.querySelectorAll('.cb-period-option').forEach((button) => {
-				const active = (button.dataset.period === period);
-				button.classList.toggle('active', active);
-				button.setAttribute('aria-pressed', active ? 'true' : 'false');
-			});
+		control.querySelectorAll('.cb-period-option').forEach((button) => {
+			const active = (button.dataset.period === period);
+			button.classList.toggle('active', active);
+			button.setAttribute('aria-pressed', active ? 'true' : 'false');
+		});
 
-			const custom = control.querySelector('.cb-period-custom');
-			custom.classList.toggle('active', isRange);
-			custom.setAttribute('aria-pressed', isRange ? 'true' : 'false');
-			custom.textContent = isRange ? (rangeLabel || period) : control.dataset.textCustom;
+		const custom = control.querySelector('.cb-period-custom');
+		custom.classList.toggle('active', isRange);
+		custom.setAttribute('aria-pressed', isRange ? 'true' : 'false');
+		custom.textContent = isRange ? (rangeLabel || period) : control.dataset.textCustom;
 
-			control.dataset.period = period;
-		},
+		control.dataset.period = period;
+	},
 
-		/**
-		 * The spinner next to the buttons, and the buttons out of reach while a choice loads.
-		 *
-		 * @param {HTMLElement} control
-		 * @param {boolean} busy
-		 */
-		setBusy: function(control, busy) {
-			control.querySelector('.cb-period-busy').hidden = !busy;
-			control.querySelectorAll('.cb-period-option, .cb-period-custom').forEach((button) => {
-				button.disabled = busy;
-			});
-		}
+	/**
+	 * The spinner next to the buttons, and the buttons out of reach while a choice loads.
+	 *
+	 * @param {HTMLElement} control
+	 * @param {boolean} busy
+	 */
+	setBusy: function(control, busy) {
+		control.querySelector('.cb-period-busy').hidden = !busy;
+		control.querySelectorAll('.cb-period-option, .cb-period-custom').forEach((button) => {
+			button.disabled = busy;
+		});
+	}
 
-	};
+};
 
-	return module;
-
-});
+export default module;

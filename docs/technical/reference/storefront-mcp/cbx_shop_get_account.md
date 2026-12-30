@@ -7,7 +7,7 @@ Who you are acting as and what you may do here: the customer, whether they belon
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | Commerce is on and the store lets assistants use the cart |
 | What it does | Reads only; stays inside this store. |

@@ -4,7 +4,7 @@
 > selectors, the legacy bridge, and how customization JavaScript should read and watch it ·
 > **Last reviewed:** 2026-08-25
 
-The configurator page's client state has a single owner: a small Redux-style store in the AMD module
+The configurator page's client state has a single owner: a small Redux-style store in the module
 **`configbox/store`** (`assets/javascript/store.js`). This page is the reference for it. For the
 round-trip it participates in — how a click becomes a server call and a re-render — read
 [`com_configbox_configurator_questions.md`](com_configbox_configurator_questions.md) first; this page
@@ -30,7 +30,7 @@ The store fixes that by making transitions the only way state changes:
 - **Reads go through `getState()` / `select(selector)`.**
 - **`subscribe(listener)`** fires after every committed change and returns an unsubscribe function.
 
-It is a minimal Redux written by hand — plain ES5 AMD, no dependency and no bundler, to fit this
+It is a minimal Redux written by hand — an ES module, no dependency and no bundler, to fit this
 codebase (see [`../customization/com_configbox_assets_and_amd.md`](../customization/com_configbox_assets_and_amd.md)).
 
 ## 2. The state tree
@@ -63,13 +63,13 @@ to exist** even when the seed omitted them, so selectors cannot trip on `undefin
 
 ```js
 cbrequire(['configbox/store'], function (store) {
-    var s = store.getStore();          // the page's singleton store
+    const s = store.getStore();        // the page's singleton store
 
     s.getState();                      // the current tree
     s.select(store.selectors.pricing); // run a selector against it
     s.dispatch(store.actions.setPricing(newPricing));
 
-    var off = s.subscribe(function () { /* fired after every committed change */ });
+    const off = s.subscribe(function () { /* fired after every committed change */ });
     off();                             // unsubscribe
 });
 ```
@@ -118,26 +118,24 @@ ride along under `_store` on that snapshot for anyone who wants them.
 > initial seed**. It is not updated. Read the store, a selector, or the jQuery `.data('json')` mirror
 > — never the attribute — for current state. This has bitten both customization code and tests.
 
-> **jQuery is AMD-scoped.** Declare `cbj` in your module's `define([...])` list; `window.jQuery` and
-> `$` are not the copies this component uses.
+> **jQuery comes by import:** `import cbj from 'cbj';` (in an AMD script: `cbj` in the `define([...])` list).
+> `window.jQuery` and `$` are not the copies this component uses.
 
 ## 5. Using it from customization JavaScript
 
 ```js
-define(['cbj', 'configbox/store'], function (cbj, store) {
-    'use strict';
+import store from 'configbox/store';
 
-    var s = store.getStore();
+const s = store.getStore();
 
-    // React to price changes without polling or guessing at events.
-    var previous = s.select(store.selectors.pricing);
-    s.subscribe(function () {
-        var now = s.select(store.selectors.pricing);
-        if (now !== previous) {
-            previous = now;
-            // … update your own UI …
-        }
-    });
+// React to price changes without polling or guessing at events.
+let previous = s.select(store.selectors.pricing);
+s.subscribe(() => {
+    const now = s.select(store.selectors.pricing);
+    if (now !== previous) {
+        previous = now;
+        // … update your own UI …
+    }
 });
 ```
 
@@ -156,8 +154,8 @@ mirror at all, for reducer and selector unit tests.
 
 When driving the configurator from a browser test, wait for the page's readiness marker before
 reaching into the store — see the readiness markers in
-[`com_configbox_kenedo_view.md`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906),
-and guard the AMD global itself (`typeof window.cbrequire === 'function'`) on cold loads.
+[`com_configbox_kenedo_view.md`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes),
+and guard the loader itself (`typeof window.cbrequire === 'function'`) on cold loads.
 
 ## 7. See also
 
@@ -167,5 +165,5 @@ and guard the AMD global itself (`typeof window.cbrequire === 'function'`) on co
   the server
 - [`com_configbox_runtime_api.md`](com_configbox_runtime_api.md) — the same round-trip without a browser
 - [`../customization/com_configbox_assets_and_amd.md`](../customization/com_configbox_assets_and_amd.md)
-  — the AMD loader and view initialization
+  — script modules and view initialization
 - `assets/javascript/store.js` — the module itself, fully documented inline

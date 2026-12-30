@@ -7,7 +7,7 @@ Add an address, or change one (pass address_id). For yourself, or - with custome
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
 | Offered when | Commerce is on and the store lets assistants use the cart |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |

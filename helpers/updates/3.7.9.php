@@ -1,12 +1,12 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.7.9 — A retention window for the chat journal.
  *
- * The journal stores what visitors typed, and nothing has ever pruned it: an install that runs the
- * advisor accumulates transcripts indefinitely, which is a privacy liability before it is a disk
- * one. The column holds a number of DAYS; 0 keeps everything, which stays the default so an upgrade
- * never silently deletes an existing corpus.
+ * The journal stores what visitors typed, so the store decides how long it is kept. The column holds
+ * a number of DAYS; 0 keeps everything, which is the default so an upgrade never silently deletes an
+ * existing corpus.
  *
  * Idempotent: guarded on the column, like every other script here.
  */

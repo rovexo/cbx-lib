@@ -20,7 +20,7 @@ guide points at; source line references are point-in-time.
 ## 1. The big picture
 
 A question has **one stored selection**: a string, per question and per cart position, kept in the
-session while the customer configures and in `#__configbox_cart_position_configurations` once the
+session while the customer configures and in `#__cbx_cart_position_configurations` (old name `#__configbox_cart_position_configurations`) once the
 line is in the cart (`ConfigboxConfiguration`). For a stock choice question that string is an answer
 id; for a text box it is the text. A custom type decides what its string is — a number, a date, a
 JSON object with several members — and **everything else in the system asks the type class what that
@@ -61,7 +61,7 @@ rule can compare, the order line gets a SKU, and the chat advisor knows the exac
 ### 2.1 The view folder — the type exists
 
 A type becomes selectable in the admin **because a view folder exists** in the customization:
-`ConfigboxModelQuestions::getCustomQuestionTypes()` (`models/questions.php:1593`) lists
+`ConfigboxModelQuestions::getCustomQuestionTypes()` (`src/Catalog/Models/QuestionsModel.php`) lists
 `views/question_*` folders and merges them into the `question_type` dropdown. No XML, no install
 step, no database row.
 
@@ -92,7 +92,7 @@ class ConfigboxViewQuestion_Panel extends ConfigboxViewQuestion {
 **axis of a calc matrix**, and if so what does the axis compare — the answer ids (`answers`, the
 default), the entered value (`value`), or nothing (`none`)? A composite type says `none` or names the
 member it wants compared through `value`; a type whose selection is an answer id can leave the file out
-(`models/calcmatrices.php:451`).
+(`src/Configurator/Models/CalcMatricesModel.php`).
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -103,7 +103,7 @@ member it wants compared through `value`; a type whose selection is an answer id
 
 ### 2.2 The template — the type renders
 
-`ConfigboxViewQuestion::renderView()` (`views/question/view.html.php:496`) picks the first template
+`ConfigboxViewQuestion::renderView()` (`src/Configurator/Views/QuestionView.php`) picks the first template
 that exists, in this order:
 
 | # | Path | Use |
@@ -195,83 +195,78 @@ question of an unregistered type stops every question after it, and the page nev
 type stores an ordinary answer id and still registers, because a click on a card would otherwise
 highlight it (CSS) while nothing is ever sent.
 
-The type object is an AMD module under `getDirCustomization()/assets/javascript/` — the
+The type object is a script module under `getDirCustomization()/assets/javascript/` — the
 `configbox/custom` namespace maps there — listed in the auto-loaded aggregator
 `custom_questions.js`, which CBX pulls in right before `initQuestions()` runs
 (`com_configbox_assets_and_amd.md` §2–§3):
 
 ```js
 // getDirCustomization()/assets/javascript/custom_questions.js
-define([
-	'configbox/custom/questiontypes/panel'
-], function () {
-	'use strict';
-	// Each dependency registers its type in its factory; nothing to do here.
-});
+// Each script registers its type when it is loaded; nothing else to do here.
+import 'configbox/custom/questiontypes/panel';
 ```
 
 ```js
 // getDirCustomization()/assets/javascript/questiontypes/panel.js
-define(['cbj', 'configbox/configurator'], function ($, configurator) {
-	'use strict';
+import $ from 'cbj';
+import configurator from 'configbox/configurator';
 
-	/** Reads both inputs, builds the stored string, mirrors it on the wrapper, sends it. */
-	function store(questionId) {
-		const question = configurator.getQuestionDiv(questionId);
-		const values = {};
-		let hasAny = false;
+/** Reads both inputs, builds the stored string, mirrors it on the wrapper, sends it. */
+function store(questionId) {
+	const question = configurator.getQuestionDiv(questionId);
+	const values = {};
+	let hasAny = false;
 
-		question.find('.panel-input').each(function () {
-			const value = $(this).val().trim();
-			values[$(this).data('panelKey')] = value;
-			hasAny = hasAny || value !== '';
+	question.find('.panel-input').each(function () {
+		const value = $(this).val().trim();
+		values[$(this).data('panelKey')] = value;
+		hasAny = hasAny || value !== '';
+	});
+
+	const selection = hasAny ? JSON.stringify(values) : '';
+
+	// The core writes data('selection') from the SERVER's response. Anything that reads the
+	// current selections before that response lands (a live overlay, a summary panel) would
+	// see the old value - so mirror what we are about to send.
+	question.data('selection', selection);
+	configurator.sendSelectionToServer(questionId, selection);
+}
+
+export default configurator.defineQuestionType('panel', {
+
+	/** Once per page: handlers delegated on document survive page switches and re-renders. */
+	init: function () {
+		$(document).on('input', '.question.type-panel .panel-input', function () {
+			const questionId = $(this).closest('.question').data('questionId');
+			// Not a bare setTimeout: a store the configurator knows about is sent at once when
+			// the customer adds to cart or changes page inside the delay.
+			configurator.scheduleSelectionSend(questionId, function () {
+				store(questionId);
+			}, 400);
 		});
+	},
 
-		const selection = hasAny ? JSON.stringify(values) : '';
+	/** A selection the SERVER made: a restored configuration, a rule that cleared the question. */
+	onSystemSelectionChange: function (event, questionId, selection) {
+		const question = configurator.getQuestionDiv(questionId);
+		if (question.is('.type-panel') === false) {
+			return;
+		}
+		let values = {};
+		try { values = selection ? JSON.parse(selection) : {}; } catch (e) { values = {}; }
+		question.find('.panel-input').each(function () {
+			$(this).val(values[$(this).data('panelKey')] || '');
+		});
+	},
 
-		// The core writes data('selection') from the SERVER's response. Anything that reads the
-		// current selections before that response lands (a live overlay, a summary panel) would
-		// see the old value - so mirror what we are about to send.
-		question.data('selection', selection);
-		configurator.sendSelectionToServer(questionId, selection);
+	onQuestionDeactivation: function (event, questionId) {
+		configurator.getQuestionDiv(questionId).find('.panel-input').prop('disabled', true);
+	},
+
+	onQuestionActivation: function (event, questionId) {
+		configurator.getQuestionDiv(questionId).find('.panel-input').prop('disabled', false);
 	}
 
-	return configurator.defineQuestionType('panel', {
-
-		/** Once per page: handlers delegated on document survive page switches and re-renders. */
-		init: function () {
-			$(document).on('input', '.question.type-panel .panel-input', function () {
-				const questionId = $(this).closest('.question').data('questionId');
-				// Not a bare setTimeout: a store the configurator knows about is sent at once when
-				// the customer adds to cart or changes page inside the delay.
-				configurator.scheduleSelectionSend(questionId, function () {
-					store(questionId);
-				}, 400);
-			});
-		},
-
-		/** A selection the SERVER made: a restored configuration, a rule that cleared the question. */
-		onSystemSelectionChange: function (event, questionId, selection) {
-			const question = configurator.getQuestionDiv(questionId);
-			if (question.is('.type-panel') === false) {
-				return;
-			}
-			let values = {};
-			try { values = selection ? JSON.parse(selection) : {}; } catch (e) { values = {}; }
-			question.find('.panel-input').each(function () {
-				$(this).val(values[$(this).data('panelKey')] || '');
-			});
-		},
-
-		onQuestionDeactivation: function (event, questionId) {
-			configurator.getQuestionDiv(questionId).find('.panel-input').prop('disabled', true);
-		},
-
-		onQuestionActivation: function (event, questionId) {
-			configurator.getQuestionDiv(questionId).find('.panel-input').prop('disabled', false);
-		}
-
-	});
 });
 ```
 
@@ -292,7 +287,8 @@ The basics every type follows:
   requires all nine (`init`, `onQuestionActivation`, `onQuestionDeactivation`, `onAnswerActivation`,
   `onAnswerDeactivation`, `onSystemSelectionChange`, `onValidationChange`, `onValidationMessageShown`,
   `onValidationMessageCleared`) and throws with the missing names if you hand it a bare object.
-- **jQuery and Bootstrap come from AMD** (`cbj`, `bootstrap`), never from a page global; Bootstrap 5
+- **jQuery and Bootstrap come from an import** (`import cbj from 'cbj'`, `import bootstrap from 'bootstrap'`), never
+  from a page global; Bootstrap 5
   events are native (`element.addEventListener('hidden.bs.modal', …)`), a jQuery `.on()` never hears them.
 
 **The main article for the frontend is `technical/com_configbox_configurator_questions.md`**: §4
@@ -308,7 +304,7 @@ value mean something.**
 
 ### 2.4 The class — the type has meaning
 
-`ConfigboxQuestion::getQuestion()` (`classes/ConfigboxQuestion.php:100`) builds one object per
+`ConfigboxQuestion::getQuestion()` (`classes/ConfigboxQuestion.php`) builds one object per
 question from `ConfigboxQuestion<Ucfirst(type)>`, looking in this order: already declared, core
 `classes/question_types/<ClassName>.php`, **`getDirCustomization()/question_types/<ClassName>.php`**,
 and — finding none — the plain `ConfigboxQuestion`, silently. A typo in the class or file name does
@@ -420,7 +416,7 @@ What each of these is for, and why it is not optional for a composite type:
 | `isValidValue($value)` | The gate; return `true`, or the message the customer reads | anything is accepted |
 | `getCheckoutIssue($selection)` | Why a stored selection that nobody changed cannot be ordered any more: a sentence for the customer, `''` when it can. For values that get old, such as dates or time slots; asked by the cart and before every order | where the selection is an answer id (`selectionIsAnswerId()`): the answer is switched off, or a rule excludes it by now; otherwise nothing |
 | `getOutputValue($selection)` | What a human sees — everywhere. **Plain text**: pages, mails and PDFs escape it; a type that must return markup overrides the static `outputIsHtml()` with `true` and escapes the customer's part itself. The chat advisor reads it to the visitor after every change | the customer hears `{"w":"1200","h":"800"}` |
-| `getSku($selection)` | The SKU frozen onto the order line (`#__cbcheckout_order_configurations.option_sku`). Base: the picked answer's `sku`; a free-entry type returns `null` without an override | the order line has no SKU however precisely the selection describes a part |
+| `getSku($selection)` | The SKU frozen onto the order line (`#__cbx_classic_order_configurations.option_sku` (old name `#__cbcheckout_order_configurations`)). Base: the picked answer's `sku`; a free-entry type returns `null` without an override | the order line has no SKU however precisely the selection describes a part |
 | `getInitialValue()` | The value a fresh configuration starts with, if not empty | — |
 
 Rules for `getSku()`: return `null` for "no SKU", never `''`; work from the `$selection` you are given
@@ -666,7 +662,8 @@ external storage, `com_configbox_custom_properties.md`.
 > type's included. If that group is gated on a different `question_type`, your fields render inside a
 > `display:none` container: in the DOM, invisible, no error. Wrap your type's fields in their own
 > group (gated like the fields) and pick a position range no other group spans; grep `positionForm`
-> over the customization's property files before choosing. (Found the hard way: fields at 6100–6156
+> over the customization's property files before choosing. For a group outside the General group take positions from
+> 5000000 up, which the component leaves to stores. (Found the hard way: fields at 6100–6156
 > vanished into another type's group spanning 6100–6160.)
 
 Your class reads the settings straight off the record (`$this->panel_max_width`), and `isValidValue()`,
@@ -744,7 +741,7 @@ of the base class make that work, and a type of your own can use any of them:
   route: a type of your own (`class ConfigboxQuestionMyradio extends ConfigboxQuestionRadiobuttons`, its
   own view folder). Existing questions do not get there through the form — the type lock asks the type
   being **left**, and a stock type never lists yours (§2.9) — so move them with a customization update
-  script (`UPDATE #__configbox_questions SET question_type = 'myradio' WHERE …`, then clear the cache),
+  script (`UPDATE #__cbx_questions SET question_type = 'myradio' WHERE …` (old name `#__configbox_questions`), then clear the cache),
   and have your type list the stock ones in `getCompatibleTypes()` if operators should be able to go back.
 - **Validation messages go to the question element.** The handlers are bound per question div, so
   `cbj(document).trigger('cbValidationMessageShown', …)` reaches nothing. Call

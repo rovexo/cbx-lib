@@ -123,7 +123,7 @@ $emptyText = KText::_('CALCMATRIX_EMPTY_CELL', 'Empty - saved as 0');
 				<table class="cb-matrix-table" data-read-as="<?php echo hsc(KText::_('CALCMATRIX_IMPORT_READ_AS', 'Read as %s - please check'));?>" data-text-duplicates="<?php echo hsc(KText::_('CALCMATRIX_DUPLICATE_HEADERS', 'Some row or column headings appear twice. Please check the headings.'));?>" data-text-invalid-numbers="<?php echo hsc(KText::_('CALCMATRIX_INVALID_NUMBERS', 'Some values are not valid numbers. Please check the marked cells.'));?>">
 					<thead>
 						<tr class="cb-matrix-column-header">
-							<th class="cb-matrix-corner dragtable-drag-boundary" title="<?php echo hsc(KText::sprintf('CALCMATRIX_CURRENCY_NOTE', $this->currencyCode));?>">
+							<th class="cb-matrix-corner" title="<?php echo hsc(KText::sprintf('CALCMATRIX_CURRENCY_NOTE', $this->currencyCode));?>">
 								<?php echo hsc($this->currencyCode);?>
 							</th>
 							<?php
@@ -132,7 +132,7 @@ $emptyText = KText::_('CALCMATRIX_EMPTY_CELL', 'Empty - saved as 0');
 								foreach ($xValues as $x=>$value) {
 									?>
 									<th class="cb-matrix-column">
-										<i class="dragtable-drag-handle cb-matrix-column-sort fa fa-bars"></i>
+										<i class="cb-matrix-column-sort fa fa-bars"></i>
 										<?php if ($this->columnType == 'question' && $this->columnUsesAnswers) {?>
 											<?php echo KenedoHtml::getSelectField('option-picker', $this->columnAnswers, $x, NULL, false, 'no-chosen');?>
 										<?php } elseif($this->columnType == 'none') { ?>
@@ -224,8 +224,8 @@ $emptyText = KText::_('CALCMATRIX_EMPTY_CELL', 'Empty - saved as 0');
 									<span class="cb-matrix-import-file-label"><?php echo KText::_('CALCMATRIX_IMPORT_FILE_BUTTON', 'Read an Excel file…');?></span>
 									<span class="cb-matrix-import-file-busy d-none"><?php echo KText::_('CALCMATRIX_IMPORT_READING', 'Reading the file…');?></span>
 								</button>
-								<span class="form-text"><?php echo KText::_('CALCMATRIX_IMPORT_FILE_HINT', '.xls or .xlsx - the first sheet is read.');?></span>
-								<input type="file" class="cb-matrix-upload-input d-none" accept=".xls,.xlsx" />
+								<span class="form-text"><?php echo KText::_('CALCMATRIX_IMPORT_FILE_HINT', '.xlsx, .xls or .csv - the first sheet is read.');?></span>
+								<input type="file" class="cb-matrix-upload-input d-none" accept="<?php echo hsc($this->importFileKinds);?>" />
 							</div>
 
 							<div class="cb-matrix-import-preview-box">

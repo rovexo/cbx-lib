@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Sales\Commerce\ChangeTimes\ChildRecordChangeTimes;
+use Rovexo\CbxCore\Sales\Commerce\ChangeTimes\DocumentChangeTimes;
+
 /**
  * Class ConfigboxCommerceTouch
  *
@@ -23,14 +27,21 @@ defined('CB_VALID_ENTRY') or die();
  * data and of every migration that touches the rows.
  *
  * What it is for: "changed since" questions (the REST API, syncs, webhooks).
+ *
+ * The name from before the namespaces. It only forwards: the work is in `Sales\Commerce\ChangeTimes\DocumentChangeTimes`
+ * (quotes, orders and their lines) and `ChildRecordChangeTimes` (records hanging off them). A store replaces those
+ * with a class at the same path under `CbxCustom\` in its customization folder.
  */
 class ConfigboxCommerceTouch {
+
+	/** Says that this is the component's forwarding class, not a store's copy of the old class */
+	const CBX_FACADE = true;
 
 	/**
 	 * @return string UTC, Y-m-d H:i:s - the value every touch writes.
 	 */
 	public static function now() {
-		return KenedoTimeHelper::getFormattedOnly('now', 'datetime');
+		return Cbx::get(DocumentChangeTimes::class)->now();
 	}
 
 	/**
@@ -38,7 +49,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $quoteIds
 	 */
 	public static function quote($quoteIds) {
-		self::stamp('#__cbx_quote', $quoteIds);
+		Cbx::get(DocumentChangeTimes::class)->touchQuotes((array) $quoteIds);
 	}
 
 	/**
@@ -46,7 +57,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $orderIds
 	 */
 	public static function order($orderIds) {
-		self::stamp('#__cbx_order', $orderIds);
+		Cbx::get(DocumentChangeTimes::class)->touchOrders((array) $orderIds);
 	}
 
 	/**
@@ -55,7 +66,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $lineIds
 	 */
 	public static function quoteLine($lineIds) {
-		self::stampLines('#__cbx_quote_line', 'quote_id', '#__cbx_quote', $lineIds);
+		Cbx::get(DocumentChangeTimes::class)->touchQuoteLines((array) $lineIds);
 	}
 
 	/**
@@ -63,7 +74,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $lineIds
 	 */
 	public static function orderLine($lineIds) {
-		self::stampLines('#__cbx_order_line', 'order_id', '#__cbx_order', $lineIds);
+		Cbx::get(DocumentChangeTimes::class)->touchOrderLines((array) $lineIds);
 	}
 
 	/**
@@ -72,12 +83,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $ids
 	 */
 	public static function document($type, $ids) {
-		if ($type === 'order') {
-			self::order($ids);
-		}
-		else {
-			self::quote($ids);
-		}
+		Cbx::get(DocumentChangeTimes::class)->touchDocuments(is_string($type) ? $type : '', (array) $ids);
 	}
 
 	/**
@@ -86,12 +92,7 @@ class ConfigboxCommerceTouch {
 	 * @param int|int[] $lineIds
 	 */
 	public static function line($type, $lineIds) {
-		if ($type === 'order') {
-			self::orderLine($lineIds);
-		}
-		else {
-			self::quoteLine($lineIds);
-		}
+		Cbx::get(DocumentChangeTimes::class)->touchLines(is_string($type) ? $type : '', (array) $lineIds);
 	}
 
 	/**
@@ -102,8 +103,8 @@ class ConfigboxCommerceTouch {
 	 * @param int    $id
 	 */
 	public static function child($table, $id) {
-		$touch = self::beforeChildDelete($table, $id);
-		$touch();
+		// TRUE and FALSE are no table's name: refused, as NULL is (TRUE asked the database for a table named 1)
+		Cbx::get(ChildRecordChangeTimes::class)->touchOwnersOf(is_bool($table) ? null : $table, (array) $id);
 	}
 
 	/**
@@ -115,98 +116,8 @@ class ConfigboxCommerceTouch {
 	 * @return callable Stamps the lines and documents they belonged to; call it after the delete.
 	 */
 	public static function beforeChildDelete($table, $ids) {
-
-		$ids = self::ids($ids);
-		$type = (strpos($table, '#__cbx_order') === 0 || $table === '#__cbx_payment') ? 'order' : 'quote';
-		$lineIds = array();
-		$docIds = array();
-
-		if ($ids) {
-
-			$db = KenedoPlatform::getDb();
-
-			switch ($table) {
-
-				case '#__cbx_quote_line':
-				case '#__cbx_order_line':
-					// A deleted line takes its own time with it; its document is what changed.
-					$db->setPreparedQuery("SELECT DISTINCT `".$type."_id` FROM `".$table."` WHERE `id` IN (:ids)", array('ids' => $ids));
-					$docIds = (array) $db->loadResultList();
-					break;
-
-				case '#__cbx_quote_line_config':
-				case '#__cbx_order_line_config':
-					$db->setPreparedQuery("SELECT DISTINCT `line_id` FROM `".$table."` WHERE `id` IN (:ids)", array('ids' => $ids));
-					$lineIds = (array) $db->loadResultList();
-					break;
-
-				case '#__cbx_quote_tax_rate':
-				case '#__cbx_order_tax_rate':
-					$db->setPreparedQuery("SELECT `".$type."_id` AS `doc_id`, `line_id` FROM `".$table."` WHERE `id` IN (:ids)", array('ids' => $ids));
-					foreach ((array) $db->loadObjectList() as $row) {
-						if ((int) $row->line_id > 0) {
-							$lineIds[] = (int) $row->line_id;
-						}
-						else {
-							$docIds[] = (int) $row->doc_id;
-						}
-					}
-					break;
-
-				case '#__cbx_payment':
-					$db->setPreparedQuery("SELECT DISTINCT `order_id` FROM `#__cbx_payment` WHERE `id` IN (:ids)", array('ids' => $ids));
-					$docIds = (array) $db->loadResultList();
-					break;
-			}
-		}
-
-		return function() use ($type, $lineIds, $docIds) {
-			ConfigboxCommerceTouch::line($type, $lineIds);
-			ConfigboxCommerceTouch::document($type, $docIds);
-		};
-	}
-
-	/**
-	 * @param int[]|int $ids
-	 * @return int[] positive ids, no duplicates
-	 */
-	protected static function ids($ids) {
-		$out = array();
-		foreach ((array) $ids as $id) {
-			if ((int) $id > 0) {
-				$out[(int) $id] = (int) $id;
-			}
-		}
-		return array_values($out);
-	}
-
-	protected static function stamp($table, $ids) {
-
-		$ids = self::ids($ids);
-
-		if (!$ids) {
-			return;
-		}
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `".$table."` SET `updated_at` = :now WHERE `id` IN (:ids)", array('now' => self::now(), 'ids' => $ids));
-		$db->query();
-	}
-
-	protected static function stampLines($lineTable, $fk, $docTable, $lineIds) {
-
-		$lineIds = self::ids($lineIds);
-
-		if (!$lineIds) {
-			return;
-		}
-
-		$now = self::now();
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `".$lineTable."` AS l INNER JOIN `".$docTable."` AS d ON d.`id` = l.`".$fk."`
-			SET l.`updated_at` = :now, d.`updated_at` = :now2
-			WHERE l.`id` IN (:ids)", array('now' => $now, 'now2' => $now, 'ids' => $lineIds));
-		$db->query();
+		// TRUE and FALSE are no table's name: refused, as NULL is (TRUE asked the database for a table named 1)
+		return Cbx::get(ChildRecordChangeTimes::class)->beforeDelete(is_bool($table) ? null : $table, (array) $ids);
 	}
 
 }

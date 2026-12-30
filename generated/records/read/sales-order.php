@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelSalesOrder::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\SalesOrderModel::getPropertyDefinitions()
  * Table:      #__cbx_order
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelSalesOrder, not here.
+ * Rovexo\CbxCore\Sales\Models\SalesOrderModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_order record, as returned by
- * ConfigboxModelSalesOrder::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Sales\Models\SalesOrderModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -46,6 +46,8 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?int    $customer_party_id         Customer — The party this order is for. [int unsigned NULL; form-required; references party]
  * @property ?string $customer_reference        Customer reference — The buyer's own reference for the document - typically a purchase order number. Free text, printed on the document; the store does not interpret it. [varchar(255) NULL]
  * @property string  $customer_undisclosed      Customer not disclosed — True when a sales partner raised the document for a customer of its own without naming them. `customer_party_id` then names the partner's own person, not the end customer. Set when the document is raised. [tinyint(1) NOT NULL; logical: boolean]
+ * @property ?string $delivery_key              Delivery method key — How the order goes to its customer, as the checkout decided it: `method-<id>` for one of the store's shipping methods, the key of an option from a store's own source, `custom` for a delivery staff wrote in their own words on the quote, or `later` for an order taken without a method, whose delivery cost the store tells the buyer before it ships (setting `checkout_delivery_none`). Null for an order without a delivery. Written with the order's delivery line (`lineKind` `delivery`), which holds the amounts; read-only in practice. [varchar(64) NULL]
+ * @property ?string $delivery_title            Delivery method title — The title of the delivery method as the buyer saw it when the order was placed, in the order's language. It stays when the method is renamed or deleted later. Null for an order without a delivery line. [varchar(255) NULL]
  * @property ?float  $discount_pct              Discount — The quote's own discount in percent, copied from the quote the order was made from; total_discount already includes it. [decimal(5,2) NULL]
  * @property ?string $handed_over_at            Handed over at — When the order was handed over to a company administrator (see `handedOverFromPartyId`), UTC. Null when it never was. [datetime NULL]
  * @property ?int    $handed_over_from_party_id Handed over from — The party (a member of a buying company) whose order this was before a company administrator took them out of the company account. The order then went to that administrator (`authorPartyId`, and `customerPartyId` where it was the member); this keeps who made it. Null for a order that was never handed over. [int unsigned NULL]

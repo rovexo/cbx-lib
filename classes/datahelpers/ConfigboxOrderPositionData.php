@@ -12,6 +12,14 @@ class ConfigboxOrderPositionData {
 	public $product_image = '315-346.png';
 	public $quantity = 1;
 	public $weight = 9.000;
+	/** @var float|int|string As stored; getOrderRecord() gives baseProductBasePriceNet and the totals in the place of these four */
+	public $product_base_price_net = 0;
+	/** @var float|int|string */
+	public $product_base_price_recurring_net = 0;
+	/** @var float|int|string */
+	public $price_net = 0;
+	/** @var float|int|string */
+	public $price_recurring_net = 0;
 	public $taxclass_id = 1;
 	public $taxclass_recurring_id = 1;
 	public $open_amount_net = 0.0000;

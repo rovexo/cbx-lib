@@ -15,10 +15,10 @@ side is [Give a regional sales manager their own view](../admin-guide/commerce/g
 | Piece | Where |
 |---|---|
 | The link: `platform_user_id` on `#__cbx_regional_sales_manager` (nullable, unique) | migration `helpers/updates/3.8.54.php` |
-| The rule, in one class | `helpers/commerce2managerscope.php` — `ConfigboxCommerce2ManagerScope` |
-| The field on the manager's form | property type `backofficeuser` (`external/kenedo/properties/backofficeuser.php`) |
+| The rule | the services in `src/Store/BackOffice/ManagerScope/` (who: `ManagerIdentity`; what: `VisibleIds`; the tables and screens: `ScopeTables`, `ScopeScreens`; in SQL: `ScopeConditions`; the gates: `TaskGate`, `WriteGate`, `FieldLocks`, `PageTaskFilter`; the store's switches: `ManagerSwitches`). `ConfigboxCommerce2ManagerScope` (`helpers/commerce2managerscope.php`) keeps the old static names and constants and forwards to them; a store replaces a service as described in [Service classes](../customization/com_configbox_service_classes.md) |
+| The field on the manager's form | property type `backofficeuser` (`src/Framework/Properties/Types/BackofficeuserProperty.php`) |
 | The platform's side | `getBackOfficeUserId()`, `getBackOfficeUsers()`, `getBackOfficeAccessLevel()` on `InterfaceKenedoPlatform` |
-| The home page | `controllers/managerhome.php`, `views/managerhome/` |
+| The home page | `src/Customer/Controllers/ManagerHomeController.php`, `views/managerhome/` |
 
 ## 2. Who is restricted
 
@@ -72,7 +72,8 @@ controller tasks, whose ids the gate has checked.
 
 ## 3a. What the store lets its managers do
 
-Settings > Sales partners > **Regional sales managers may** holds nine switches (`SWITCHES`), kept as
+Permissions > Roles > Regional sales managers, **What they may change on a sales partner**, holds seven switches (`SWITCHES`;
+on a host without roles they are under Settings > Sales partners), kept as
 `manager_may_<name>` in the Commerce settings (`#__cbx_commerce2_sysvar`; nothing stored = on, so
 there is no migration - except `security_reset`, which `SWITCH_DEFAULTS` starts off). `ConfigboxCommerce2ManagerScope::may($name)` answers for the signed-in user:
 always yes for somebody who is not narrowed.
@@ -84,10 +85,12 @@ always yes for somebody who is not narrowed.
 | `conditions` | company `customer_group_id`, `pricing_mode`, `may_place_orders`, `customer_disclosure`, `partner_line_prices`, `agent_access`, `preferred_currency_id` | `companies.bulkSetCustomerGroup`, `parties.bulkSetCustomerGroup` |
 | `status` | company `status`, `decision_note` | |
 | `territories` | company `territories` | `companies.addTerritory`; every write on `salespartnerterritories` |
-| `requests` | | `companies.decide`, `decideAgentRequest`, `declineChangeRequest`; `machineaccesses.decide` |
 | `security_reset` (off by default) | | `companies.resetPersonSignIn` ([Account security](com_configbox_account_security.md)) |
-| `release_prices` | | `quotes.releasePrices`, `declineQuote`, `setLinePrices`; since 3.8.190 also every `price_release` decision - release, return, decline, on the pricing page, the back office and the Approvals page - through `ConfigboxQuotePricing::mayPriceQuote()` (see [Manual pricing](com_configbox_quote_pricing.md)) |
 | `invite` | | `invitations.form`, `invite`, `resend`, `withdraw` |
+
+Deciding requests and releasing prices are no switches: the role of the managers says so (`customers:approve`,
+`orders:approve`, `quotes:price`; see `com_configbox_permissions.md`). On a host without roles the stored settings
+`manager_may_requests` and `manager_may_release_prices` decide (`Access\RegionalLimit::DECISION_SETTINGS`; nothing stored = yes).
 
 Enforcement, all in the scope class:
 
@@ -106,15 +109,14 @@ Not switchable (always allowed for an own partner): the company's contact data, 
 employees, the welcome e-mail, working on quotes and orders. Not switchable either way: what
 managers never could (add or delete a company, hand a company on, mark an order as paid).
 
-A manager never reaches the settings, whatever the host's permission says:
-`ConfigboxBackOfficePermissions::can('settings')` answers no for a narrowed user
-(`com_configbox_backoffice_permissions.md`).
+What a manager can have at most is `Access\RegionalLimit::PERMISSIONS`: customers, quotes, orders and the rights to decide.
+Settings, catalogue, conversations, connections, system and code stay closed, whatever other roles they have.
 
 ## 4. The API
 
 The entity API and the MCP servers under `/cbx-api/v1` accept bearer tokens only — a back-office
 session is refused there. A token belongs to the store and names no back-office user, so the scope
-does not apply to tokens. A restricted user cannot mint one (the API Keys screen is closed to them).
+does not apply to tokens. A restricted user cannot make one (the screen Keys is closed to them).
 The entity API reads `platform_user_id` on a regional sales manager and does not write it (the type
 generator lists `backofficeuser` as not writable): the link is made on the manager's form.
 
@@ -133,7 +135,7 @@ public function getBackOfficeAccessLevel($userId);   // 'full' | 'standard' | 'r
 
 | Platform | State | To do |
 |---|---|---|
-| Joomla | Implemented. `full` = Super User; `regional_manager` = the component permission `configbox.regionalmanager` (admin wrapper's `access.xml`, "Regional sales manager only"); users offered = unblocked members of groups that may log in to the administrator and manage ConfigBox. | — |
+| Joomla | Implemented. `full` = Super User; `regional_manager` = the component permission `cbx.regionalmanager` (admin wrapper's `access.xml`, "Regional sales manager only"); users offered = unblocked members of groups that may log in to the administrator and manage ConfigBox. | — |
 | WordPress | Implemented. User id = `get_current_user_id()` for a user with `edit_pages`; users offered = everyone with `edit_pages`; `full` = `manage_options`; `regional_manager` = the capability `configbox_regional_manager` (normally on the role `cbx_regional_manager`). | — |
 | Magento 2 | **Implemented** (2026-12-12, cbx-magento): verified - superuser `full`, a role with the marker `regional_manager`, everything else `standard`. The marker resource is **Rovexo_Cbx::regional_manager_only** ("Regional sales manager only" under Configbox in the role editor; give the role *Administration* too, so it can open ConfigBox). A new ACL resource appears after a cache flush. | The **admin** user (`Magento\Backend\Model\Auth\Session`), not the customer `getUserId()` returns; users = active `admin_user` rows whose role allows the ConfigBox resource; `full` = role with `Magento_Backend::all`; `regional_manager` = an ACL resource of its own in `acl.xml`. |
 | Standalone | Stub: `0`, `array()`, `full` - nobody is narrowed, the field offers nobody. | No user store of its own. |

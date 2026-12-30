@@ -202,7 +202,7 @@ abstract class ConfigboxCondition {
 	 * and call parent to add your own checks - or override without calling parent if your type
 	 * does not use operators at all.
 	 *
-	 * @param string[] $conditionData The decoded condition (camelCase keys, as the editor stores them)
+	 * @param array<array-key, mixed> $conditionData The decoded condition (camelCase keys, as the editor stores them)
 	 * @return string[] Localized error messages, empty when the condition is fine
 	 * @see KenedoPropertyRule::getRuleErrors
 	 */

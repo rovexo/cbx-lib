@@ -3,6 +3,8 @@ class KenedoPlatform {
 	
 	static protected $platformName;
 	static protected $platform;
+	/** @var bool Whether setPlatform() gave the platform, and not its folder */
+	static protected $isHandedIn = false;
 	
 	static public function getName() {
 		if (!self::$platformName) {
@@ -35,6 +37,36 @@ class KenedoPlatform {
 		
 		return self::$platform;
 
+	}
+
+	/**
+	 * Hands in the platform object, for a host that brings its own: a host that is none of Joomla, WordPress,
+	 * Magento and standalone, or a test. Call it before anything asks for the platform (before initKenedo()):
+	 * what was read from another platform before is not read again. Without this call the platform is found
+	 * by what the host has loaded (determineName()).
+	 *
+	 * @param InterfaceKenedoPlatform $platform
+	 * @param string $name What getName() answers: one word in lower case (laravel)
+	 */
+	static public function setPlatform(InterfaceKenedoPlatform $platform, string $name) {
+
+		$name = strtolower(trim($name));
+
+		if ($name === '') {
+			throw new InvalidArgumentException('A platform needs a name.');
+		}
+
+		self::$platform = $platform;
+		self::$platformName = $name;
+		self::$isHandedIn = true;
+
+	}
+
+	/**
+	 * @return bool Whether setPlatform() gave the platform. False: its folder in external/kenedo/platforms does
+	 */
+	static public function isHandedIn(): bool {
+		return self::$isHandedIn;
 	}
 
 	/**
@@ -99,9 +131,6 @@ class KenedoPlatform {
 		}
 		elseif (class_exists('\Magento\Framework\App\Bootstrap')) {
 			return 'magento2';
-		}
-		elseif (defined('IS_CB_API')) {
-			return 'configbox_api';
 		}
 		elseif (defined('ABSPATH') && function_exists('add_action')) {
 			return 'wordpress';

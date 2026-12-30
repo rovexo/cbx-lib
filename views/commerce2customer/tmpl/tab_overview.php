@@ -62,9 +62,9 @@ defined('CB_VALID_ENTRY') or die();
 <section class="cb-card c2p-card commerce2-customer-latest-orders">
 	<div class="c2p-card-head">
 		<h2><?php echo KText::_('COMMERCE2_CUSTOMER_LATEST_ORDERS', 'Latest orders');?></h2>
-		<?php if ($this->orders) { ?><a class="cb-link" href="<?php echo $this->tabUrls['orders'];?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ALL_ORDERS', 'All orders');?></a><?php } ?>
+		<?php if ($this->orders || $this->hostOrders) { ?><a class="cb-link" href="<?php echo $this->tabUrls['orders'];?>"><?php echo KText::_('COMMERCE2_CUSTOMER_ALL_ORDERS', 'All orders');?></a><?php } ?>
 	</div>
-	<?php if ($this->orders) { $this->renderView('list_orders'); } else { ?>
+	<?php if ($this->hostOrdersShown && $this->hostOrders) { $this->renderView('list_host_orders'); } elseif (!$this->hostOrdersShown && $this->orders) { $this->renderView('list_orders'); } else { ?>
 		<p class="c2p-empty commerce2-customer-orders-empty"><?php echo KText::_('COMMERCE2_CUSTOMER_NO_ORDERS', 'No orders yet. Accept a quote, or order from the cart - your orders then show here.');?></p>
 	<?php } ?>
 </section>

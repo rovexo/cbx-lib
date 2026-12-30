@@ -11,8 +11,8 @@ defined('CB_VALID_ENTRY') or die();
  * get the scope table, the annotations, the listing, the dispatch and the customer's activity log with
  * no wiring of their own. What they add:
  *
- * A THIRD LEVEL OF CONSENT. `storefront:read` browses, `storefront:write` configures, fills the cart and
- * asks for quotes - all of it revocable and none of it binding. `storefront:order` is the one that
+ * A THIRD LEVEL OF CONSENT. `shop:view` browses, `shop:manage` configures, fills the cart and
+ * asks for quotes - all of it revocable and none of it binding. `shop:order` is the one that
  * commits the customer to buying: accepting a quote and placing an order need it, and a customer who
  * connected an assistant without it gets a quote to accept themselves instead.
  *
@@ -91,6 +91,28 @@ class ConfigboxStorefrontCommerceHelper {
 		}
 	}
 
+	/** @var bool See withQuoteAsStep() */
+	protected static $quoteIsStep = false;
+
+	/**
+	 * Runs work in which a quote is only the step an order goes through and is accepted right away: who may
+	 * order needs no right to request quotes for it. The caller has asked whether they may order
+	 * (ConfigboxCommerce2DirectOrder::getBlocker()).
+	 *
+	 * @param callable $work
+	 * @return mixed
+	 */
+	public static function withQuoteAsStep($work) {
+		$before = self::$quoteIsStep;
+		self::$quoteIsStep = true;
+		try {
+			return $work();
+		}
+		finally {
+			self::$quoteIsStep = $before;
+		}
+	}
+
 	/**
 	 * What the host platform owns, as the tool listing reads it.
 	 *
@@ -158,8 +180,8 @@ class ConfigboxStorefrontCommerceHelper {
 	 */
 	public static function getTools() {
 
-		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$order = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER);
+		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$order = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER);
 
 		$readOnly = array('readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false);
 		$creates  = array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false);
@@ -403,7 +425,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_accept_quote' => array(
-				'summary'     => 'ACCEPT a quote at the quote\'s prices. A customer who orders on account (a sales partner, a company the store lets order without paying first), or a payment_method_id that does not pay online, gets the ORDER now. Anybody else pays before the order exists: the answer is ordered=false with checkoutUrl (the quote\'s checkout, where the customer chooses addresses and pays) or, with a payment_method_id that pays online, payment.paymentUrl; the quote stays open until the payment went through, and cbx_shop_get_quote shows orderId then. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer (the shop\'s terms, privacy notice and withdrawal policy have pages of their own; agent platforms get their links): make sure the customer knows them. On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the storefront:order permission.',
+				'summary'     => 'ACCEPT a quote at the quote\'s prices. A customer who orders on account (a sales partner, a company the store lets order without paying first), or a payment_method_id that does not pay online, gets the ORDER now. Anybody else pays before the order exists: the answer is ordered=false with checkoutUrl (the quote\'s checkout, where the customer chooses addresses and pays) or, with a payment_method_id that pays online, payment.paymentUrl; the quote stays open until the payment went through, and cbx_shop_get_quote shows orderId then. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy, not because the quote looks right. Refused while prices are not released, after the validity date (the end of that day in the store\'s time zone; an expired quote cannot be accepted - copy it with cbx_shop_revise_quote and request a new quote, its prices are worked out again), and for a company the store has not enabled to order.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer (the shop\'s terms, privacy notice and withdrawal policy have pages of their own; agent platforms get their links): make sure the customer knows them. On a shop that places these orders itself (Magento), the answer also carries shopOrderNumber, the shop\'s own order number, and payment.state arranged_by_shop - nothing to pay now. Needs the shop:order permission.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -420,7 +442,7 @@ class ConfigboxStorefrontCommerceHelper {
 			),
 
 			'cbx_shop_place_order' => array(
-				'summary'     => 'ORDER the cart directly, without a quote first. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy. Needs a billing address. Refused where the customer may not see prices or the store prices on request (ask for a quote instead), for a company the store has not enabled to order, and for a cart that already became a quote or an order (accept that quote with cbx_shop_accept_quote instead). The cart is used up by the order and the customer continues in a fresh one.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer: make sure the customer knows them. Needs the storefront:order permission.',
+				'summary'     => 'ORDER the cart directly, without a quote first. This is a BINDING purchase on the customer\'s behalf - do it only when the person told you to buy. Needs a billing address. Refused where the customer may not see prices or the store prices on request (ask for a quote instead), for a company the store has not enabled to order, and for a cart that already became a quote or an order (accept that quote with cbx_shop_accept_quote instead). The cart is used up by the order and the customer continues in a fresh one.'.$storeHold.' The shop\'s terms and conditions apply to the order and are recorded with it as accepted for the customer: make sure the customer knows them. Needs the shop:order permission.',
 				'scope'       => $order,
 				'annotations' => $creates,
 				'schema'      => array(
@@ -717,7 +739,7 @@ class ConfigboxStorefrontCommerceHelper {
 					: 'Quotes here have automatic pricing: they show their prices at once and can be accepted until their validity date ('.Commerce2QuoteService::getValidityDays().' days).',
 			),
 			'orders'       => array(
-				'connectionMayOrder' => ConfigboxMcpHelper::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER)),
+				'connectionMayOrder' => ConfigboxMcpHelper::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER)),
 				'accountMayOrder'    => ConfigboxCommerce2Partner::mayPlaceOrders($partyId),
 				'directOrder'        => ($maySeePrices && $pricingMode === 'auto'),
 				'paymentMethods'     => self::projectPaymentMethods(),
@@ -1282,7 +1304,7 @@ class ConfigboxStorefrontCommerceHelper {
 		if (!array_key_exists('county_id', $fields) && isset($fields['county']) && trim((string) $fields['county']) !== '') {
 			$stateId = Commerce2FreezeService::stateIdForSubdivision((int) ConfigboxCountryHelper::getCountryIdByCountry2Code($data->country_code), (string) $data->subdivision_code);
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_counties` WHERE `state_id` = :state AND `published` = '1' AND TRIM(`county_name`) = :name ORDER BY `id`", array('state' => $stateId, 'name' => trim((string) $fields['county'])));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_counties` WHERE `state_id` = :state AND `published` = '1' AND TRIM(`county_name`) = :name ORDER BY `id`", array('state' => $stateId, 'name' => trim((string) $fields['county'])));
 			$countyIds = (array) $db->loadResultList();
 			if (count($countyIds) === 1) {
 				$fields['state_id'] = $stateId;
@@ -1434,7 +1456,7 @@ class ConfigboxStorefrontCommerceHelper {
 		unset($extras['state_id'], $extras['state_name'], $extras['county_id'], $extras['county_name'], $extras['city_id']);
 
 		if ($stateId) {
-			$db->setQuery("SELECT `name` FROM `#__configbox_states` WHERE `id` = ".(int) $stateId);
+			$db->setQuery("SELECT `name` FROM `#__cbx_states` WHERE `id` = ".(int) $stateId);
 			$name = $db->loadResult();
 
 			if ($name !== null) {
@@ -1444,7 +1466,7 @@ class ConfigboxStorefrontCommerceHelper {
 		}
 
 		if ($countyId && isset($extras['state_id'])) {
-			$db->setQuery("SELECT `county_name` FROM `#__configbox_counties` WHERE `id` = ".(int) $countyId." AND `state_id` = ".(int) $stateId);
+			$db->setQuery("SELECT `county_name` FROM `#__cbx_counties` WHERE `id` = ".(int) $countyId." AND `state_id` = ".(int) $stateId);
 			$name = $db->loadResult();
 
 			if ($name !== null) {
@@ -1454,7 +1476,7 @@ class ConfigboxStorefrontCommerceHelper {
 		}
 
 		if ($cityId && isset($extras['county_id'])) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $cityId, 'county' => (int) $extras['county_id']));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $cityId, 'county' => (int) $extras['county_id']));
 
 			if ($db->loadResult()) {
 				$extras['city_id'] = (int) $cityId;
@@ -1494,7 +1516,7 @@ class ConfigboxStorefrontCommerceHelper {
 		$place['countryId'] = (int) ConfigboxCommerce2Company::getCountryIdForCode($row->country_code);
 
 		if ($place['countryId'] && trim((string) $row->subdivision_code) !== '') {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_states` WHERE `country_id` = :country AND `iso_code` = :code ORDER BY `id` LIMIT 1", array(
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_states` WHERE `country_id` = :country AND `iso_code` = :code ORDER BY `id` LIMIT 1", array(
 				'country' => $place['countryId'],
 				'code'    => strtoupper(trim((string) $row->subdivision_code)),
 			));
@@ -1506,13 +1528,13 @@ class ConfigboxStorefrontCommerceHelper {
 		// The state as it was chosen from the store's list, where the address remembers it - the
 		// only way to know it for the many states that have no ISO code.
 		if ($place['countryId'] && is_array($extras) && !empty($extras['state_id'])) {
-			$db->setQuery("SELECT `id` FROM `#__configbox_states` WHERE `id` = ".(int) $extras['state_id']." AND `country_id` = ".$place['countryId']);
+			$db->setQuery("SELECT `id` FROM `#__cbx_states` WHERE `id` = ".(int) $extras['state_id']." AND `country_id` = ".$place['countryId']);
 			$chosen = (int) $db->loadResult();
 			$place['stateId'] = $chosen ? $chosen : $place['stateId'];
 		}
 
 		if ($place['stateId'] && is_array($extras) && !empty($extras['county_id'])) {
-			$db->setQuery("SELECT `id`, `county_name` FROM `#__configbox_counties` WHERE `id` = ".(int) $extras['county_id']." AND `state_id` = ".$place['stateId']);
+			$db->setQuery("SELECT `id`, `county_name` FROM `#__cbx_counties` WHERE `id` = ".(int) $extras['county_id']." AND `state_id` = ".$place['stateId']);
 			$county = $db->loadObject();
 
 			if ($county) {
@@ -1522,7 +1544,7 @@ class ConfigboxStorefrontCommerceHelper {
 		}
 
 		if ($place['countyId'] && is_array($extras) && !empty($extras['city_id'])) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $extras['city_id'], 'county' => $place['countyId']));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $extras['city_id'], 'county' => $place['countyId']));
 			$place['cityId'] = (int) $db->loadResult();
 		}
 
@@ -1677,7 +1699,7 @@ class ConfigboxStorefrontCommerceHelper {
 	 */
 	public static function getOrderBadgeClass($status) {
 
-		if (in_array($status, array('confirmed', 'shipped'), true)) {
+		if (in_array($status, array('confirmed', 'partly_shipped', 'shipped'), true)) {
 			return 'cb-badge-strong';
 		}
 
@@ -1899,7 +1921,7 @@ class ConfigboxStorefrontCommerceHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `iso_code` FROM `#__configbox_states` WHERE `id` = ".(int) $stateId." AND `country_id` = ".(int) $countryId);
+		$db->setQuery("SELECT `id`, `iso_code` FROM `#__cbx_states` WHERE `id` = ".(int) $stateId." AND `country_id` = ".(int) $countryId);
 		$state = $db->loadObject();
 
 		if (!$state) {
@@ -1910,12 +1932,12 @@ class ConfigboxStorefrontCommerceHelper {
 		$out['subdivision_code'] = strtoupper(trim((string) $state->iso_code));
 
 		if ($countyId) {
-			$db->setQuery("SELECT `id` FROM `#__configbox_counties` WHERE `id` = ".(int) $countyId." AND `state_id` = ".(int) $stateId);
+			$db->setQuery("SELECT `id` FROM `#__cbx_counties` WHERE `id` = ".(int) $countyId." AND `state_id` = ".(int) $stateId);
 			$out['county_id'] = (int) $db->loadResult();
 		}
 
 		if ($cityId && $out['county_id']) {
-			$db->setPreparedQuery("SELECT `id`, `city_name` FROM `#__configbox_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $cityId, 'county' => $out['county_id']));
+			$db->setPreparedQuery("SELECT `id`, `city_name` FROM `#__cbx_cities` WHERE `id` = :city AND `county_id` = :county", array('city' => (int) $cityId, 'county' => $out['county_id']));
 			$city = $db->loadObject();
 
 			if ($city) {
@@ -1949,7 +1971,7 @@ class ConfigboxStorefrontCommerceHelper {
 			return;
 		}
 
-		$quoteBlocker = ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
+		$quoteBlocker = self::$quoteIsStep ? '' : ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
 
 		if ($quoteBlocker !== '') {
 			throw new KenedoValidationException($quoteBlocker);
@@ -1973,7 +1995,7 @@ class ConfigboxStorefrontCommerceHelper {
 	protected static function requestQuote($partyId, $cbUserId, array $args) {
 
 		// The customer group's "Enable Quotation Request" holds for an assistant as in the shop.
-		$quoteBlocker = ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
+		$quoteBlocker = self::$quoteIsStep ? '' : ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $cbUserId);
 		if ($quoteBlocker !== '') {
 			throw new KenedoValidationException($quoteBlocker);
 		}
@@ -2040,11 +2062,11 @@ class ConfigboxStorefrontCommerceHelper {
 		$db = KenedoPlatform::getDb();
 
 		if (!empty($args['cart_position_id'])) {
-			$db->setPreparedQuery("SELECT p.* FROM `#__configbox_cart_positions` p JOIN `#__configbox_carts` c ON c.`id` = p.`cart_id`
+			$db->setPreparedQuery("SELECT p.* FROM `#__cbx_cart_positions` p JOIN `#__cbx_carts` c ON c.`id` = p.`cart_id`
 				WHERE p.`id` = ? AND c.`user_id` = ?", array((int) $args['cart_position_id'], (int) $cbUserId));
 		}
 		else {
-			$db->setPreparedQuery("SELECT p.* FROM `#__configbox_cart_positions` p WHERE p.`cart_id` = ? ORDER BY p.`id` DESC LIMIT 1", array(self::getOpenCartId($cbUserId)));
+			$db->setPreparedQuery("SELECT p.* FROM `#__cbx_cart_positions` p WHERE p.`cart_id` = ? ORDER BY p.`id` DESC LIMIT 1", array(self::getOpenCartId($cbUserId)));
 		}
 
 		$position = $db->loadObject();
@@ -2082,7 +2104,7 @@ class ConfigboxStorefrontCommerceHelper {
 			KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 		}
 
-		$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `finished` = 1 WHERE `id` = ?", array((int) $position->id));
+		$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `finished` = 1 WHERE `id` = ?", array((int) $position->id));
 		$db->query();
 
 		return $position;
@@ -2651,6 +2673,11 @@ class ConfigboxStorefrontCommerceHelper {
 
 		Commerce2QuoteService::assertMayActFor($partyId, $customerId);
 
+		$customerBlocker = ConfigboxCommerce2DirectOrder::getCustomerBlocker((int) $partyId, (int) $customerId);
+		if ($customerBlocker !== '') {
+			throw new KenedoValidationException($customerBlocker.' Use cbx_shop_request_quote.');
+		}
+
 		$orderBlocker = ConfigboxCommerce2Partner::getOrderBlocker($partyId);
 
 		if ($orderBlocker !== '') {
@@ -3004,10 +3031,10 @@ class ConfigboxStorefrontCommerceHelper {
 		$db = KenedoPlatform::getDb();
 
 		if (!empty($args['cart_id'])) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
 		}
 		else {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 		}
 
 		$cartId = (int) $db->loadResult();
@@ -3035,7 +3062,7 @@ class ConfigboxStorefrontCommerceHelper {
 				.(($closure['type'] === 'quote') ? ' To buy what was quoted, accept the quote with cbx_shop_accept_quote. For a quote of something else, leave out cart_id: the customer\'s current cart is used.' : ''));
 		}
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_cart_positions` WHERE `cart_id` = ? AND `finished` = 1", array($cartId));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_cart_positions` WHERE `cart_id` = ? AND `finished` = 1", array($cartId));
 
 		if ((int) $db->loadResult() === 0) {
 			throw new KenedoValidationException('The cart is empty. Configure a product and add it with cbx_shop_add_to_cart first.');
@@ -3063,7 +3090,7 @@ class ConfigboxStorefrontCommerceHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("INSERT INTO `#__configbox_carts` SET `user_id` = ?, `created_time` = ?", array((int) $cbUserId, KenedoTimeHelper::getFormattedOnly('NOW', 'datetime')));
+			$db->setPreparedQuery("INSERT INTO `#__cbx_carts` SET `user_id` = ?, `created_time` = ?", array((int) $cbUserId, KenedoTimeHelper::getFormattedOnly('NOW', 'datetime')));
 			$db->query();
 
 			$freshCartId = (int) $db->insertid();
@@ -3073,7 +3100,7 @@ class ConfigboxStorefrontCommerceHelper {
 			}
 
 			if ($freshCartId && $closedCartId && $freshCartId !== (int) $closedCartId) {
-				$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `cart_id` = ? WHERE `cart_id` = ? AND `finished` = 0", array($freshCartId, (int) $closedCartId));
+				$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `cart_id` = ? WHERE `cart_id` = ? AND `finished` = 0", array($freshCartId, (int) $closedCartId));
 				$db->query();
 			}
 
@@ -3095,7 +3122,7 @@ class ConfigboxStorefrontCommerceHelper {
 	public static function getOpenCartId($cbUserId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 		$cartId = (int) $db->loadResult();
 
 		if ($cartId && !Commerce2FreezeService::getCartClosure($cartId)) {
@@ -3207,7 +3234,7 @@ class ConfigboxStorefrontCommerceHelper {
 
 	/** @return string The shared webhook endpoint of the Commerce 2 payment providers, at the store's public address for payment messages where one is set */
 	public static function paymentWebhookUrl() {
-		return ConfigboxPaymentUrls::publicWebhookUrl(self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only'));
+		return ConfigboxPaymentUrls::sharedWebhookUrl('commerce2payment', self::absoluteUrl('index.php?option=com_configbox&controller=commerce2payment&task=webhook&output_mode=view_only'));
 	}
 
 	/**

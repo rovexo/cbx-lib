@@ -53,6 +53,24 @@ class ConfigboxProductSnapshotHelper {
 	}
 
 	/**
+	 * Takes a snapshot, for code of the store itself. It asks nobody for a permission: a person in the back office has
+	 * no connection with scopes, which is what the tool cbx_export_product goes by.
+	 *
+	 * @param int $productId
+	 * @return string The file, as a full path
+	 * @throws Exception Where it cannot be written
+	 */
+	public static function take($productId) {
+
+		$path = self::pathFor($productId);
+		ConfigboxMcpHelper::ensureTransferDirectory();
+		ConfigboxProductTransferHelper::exportProducts(array((int) $productId), $path);
+
+		return $path;
+
+	}
+
+	/**
 	 * The product a snapshot file belongs to, or 0 if the name is not one of ours.
 	 *
 	 * Deliberately strict: the pruner deletes what this recognises, so anything it is not certain

@@ -137,7 +137,7 @@ In the browser (bubbling, on the Settings screen): `cbGeolocationDatabaseInstall
 | The database file row | property type `geolocationdatabase`: `properties/tmpl/geolocationdatabase.php`, its state line alone `geolocationdatabase_state.php` |
 | *Try it* | property type `geolocationtest`: `properties/tmpl/geolocationtest.php` |
 | Styles | `assets/css/properties/geolocation.css`, classes `cb-geo-*` |
-| Script | AMD module `configbox/adminGeolocation` |
+| Script | Module `configbox/adminGeolocation` |
 | Texts | keys `GEOLOCATION_*`, `SETTINGS_GEOLOCATION_*`, `SETTINGS_MAXMIND_*` |
 
 From PHP, `ConfigboxGeolocation::locate($ip)` gives the location by the store's settings and

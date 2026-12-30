@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelPartyRelationship::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\PartyRelationshipModel::getPropertyDefinitions()
  * Table:      #__cbx_party_relationship
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelPartyRelationship, not here.
+ * Rovexo\CbxCore\Customer\Models\PartyRelationshipModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_party_relationship record - the storage-data object
- * ConfigboxModelPartyRelationship::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Customer\Models\PartyRelationshipModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordPartyRelationship.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

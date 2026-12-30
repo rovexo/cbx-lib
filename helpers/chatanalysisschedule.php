@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * The scheduled analysis of the assistant's conversations, as the back office sees it: when it last
  * ran, how that ended, and the one-click run that does the same thing by hand.
@@ -14,7 +17,7 @@ defined('CB_VALID_ENTRY') or die();
  * is one entry of its registry (JOB_CHAT_ANALYSIS). What stays here is what only this job has: the
  * lock, the wording of the journal's status line, and the run-now button.
  *
- * WHERE THE RUNS ARE KEPT: two system vars (ConfigboxSystemVars, table #__configbox_system_vars),
+ * WHERE THE RUNS ARE KEPT: two system vars (ConfigboxSystemVars, table #__cbx_system_vars),
  * one per kind of run, each a small JSON object:
  *
  *   chat_analysis_last_run_schedule   the last run from the console (cron)
@@ -70,7 +73,7 @@ class ConfigboxChatAnalysisScheduleHelper {
 	 * @return string what kind of run this request makes
 	 */
 	public static function getDefaultTrigger() {
-		return (PHP_SAPI === 'cli') ? self::TRIGGER_SCHEDULE : self::TRIGGER_MANUAL;
+		return Cbx::get(Runtime::class)->isConsole() ? self::TRIGGER_SCHEDULE : self::TRIGGER_MANUAL;
 	}
 
 	/**

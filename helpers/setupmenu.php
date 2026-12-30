@@ -117,14 +117,14 @@ class ConfigboxSetupMenu {
 
 		$continueId = (int) CbSettings::getInstance()->get('continue_list_id');
 		if ($continueId) {
-			$db->setQuery("SELECT `id` FROM `#__configbox_lists` WHERE `id` = ".$continueId." AND `published` = '1'");
+			$db->setQuery("SELECT `id` FROM `#__cbx_lists` WHERE `id` = ".$continueId." AND `published` = '1'");
 			if ((int) $db->loadResult()) {
 				return $continueId;
 			}
 		}
 
-		$db->setQuery("SELECT l.`id` FROM `#__configbox_lists` AS l
-			LEFT JOIN `#__configbox_xref_list_product` AS x ON x.`list_id` = l.`id`
+		$db->setQuery("SELECT l.`id` FROM `#__cbx_lists` AS l
+			LEFT JOIN `#__cbx_xref_list_product` AS x ON x.`list_id` = l.`id`
 			WHERE l.`published` = '1'
 			GROUP BY l.`id`, l.`ordering`
 			ORDER BY (COUNT(x.`product_id`) > 0) DESC, l.`ordering`, l.`id`
@@ -138,7 +138,7 @@ class ConfigboxSetupMenu {
 	 */
 	protected static function countProducts() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT COUNT(*) FROM `#__configbox_products` WHERE `published` = '1'");
+		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_products` WHERE `published` = '1'");
 		return (int) $db->loadResult();
 	}
 
@@ -159,7 +159,7 @@ class ConfigboxSetupMenu {
 		if (!$listId) {
 
 			if (!$productIds) {
-				$db->setQuery("SELECT `id` FROM `#__configbox_products` WHERE `published` = '1' ORDER BY `id`");
+				$db->setQuery("SELECT `id` FROM `#__cbx_products` WHERE `published` = '1' ORDER BY `id`");
 				$productIds = array_map('intval', (array) $db->loadResultList());
 			}
 
@@ -186,14 +186,14 @@ class ConfigboxSetupMenu {
 		foreach (array_map('intval', $productIds) as $productId) {
 
 			// Into the new list every one; into an existing list only what is in no list yet
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_xref_list_product` WHERE `product_id` = ".$productId.($isNew ? " AND `list_id` = ".$listId : ""));
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_xref_list_product` WHERE `product_id` = ".$productId.($isNew ? " AND `list_id` = ".$listId : ""));
 			if ((int) $db->loadResult() > 0) {
 				continue;
 			}
 
-			$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 10 FROM `#__configbox_xref_list_product` WHERE `list_id` = ".$listId);
+			$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 10 FROM `#__cbx_xref_list_product` WHERE `list_id` = ".$listId);
 			$ordering = (int) $db->loadResult();
-			$db->setQuery("INSERT INTO `#__configbox_xref_list_product` (`list_id`, `product_id`, `ordering`) VALUES (".$listId.", ".$productId.", ".$ordering.")");
+			$db->setQuery("INSERT INTO `#__cbx_xref_list_product` (`list_id`, `product_id`, `ordering`) VALUES (".$listId.", ".$productId.", ".$ordering.")");
 			$db->query();
 		}
 

@@ -1,48 +1,40 @@
 <?php
+defined('CB_VALID_ENTRY') or die();
+
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Store\StoreIdentity;
+use Rovexo\CbxCore\Store\StoreRecords;
+
+/**
+ * ConfigboxStoreHelper - the name from before the namespaces: the store's own record (Store information). Every
+ * method forwards to a service; new code asks for that.
+ *
+ * Rovexo\CbxCore\Store:
+ *   StoreRecords   the record, remembered for the web request (get(), forget(), getStoreId())
+ *   StoreIdentity  the name the store sells under and where its own copies go (getLegalName(), getCopiesEmail())
+ *
+ * What callers always passed (an id as text, 0 or '' for "this store", FALSE for a record that is not there) is
+ * cast here.
+ *
+ * @see docs/internal/modernization/old-and-new-names.md
+ */
 class ConfigboxStoreHelper {
 
-	/**
-	 * @var ConfigboxShopData[] The store records this web request has read, keyed by store id and
-	 *      language. @see getStoreRecord()
-	 */
-	protected static $memoStoreRecords = array();
+	/** Marks a class that only forwards */
+	const CBX_FACADE = true;
 
 	/**
-	 * The store's record (address, company country, legal texts).
-	 *
-	 * Memoized for the web request: the price path asks for it twice per tax rate it looks up
-	 * (ConfigboxTaxTreatment), which on a configurator page was about 50 identical queries, close to half
-	 * of all the queries a page switch issued. Each caller gets its own copy, so one changing a value
-	 * cannot change it for the next. Not memoized on the command line - a long-running process would
-	 * keep a store record an administrator changed meanwhile (see KenedoModel::forgetRecords()).
+	 * The store's record (address, company country, legal texts). Each caller gets its own copy.
 	 *
 	 * @param int|NULL $storeId
-	 * @return ConfigboxShopData $storeData
-	 * @see ConfigboxModelShopData::getRecord
+	 * @return ConfigboxShopData|null $storeData
+	 * @see StoreRecords::get()
 	 * @see forgetStoreRecords() - after writing the store's record
 	 * @throws Exception
-	 *
 	 */
 	static function getStoreRecord($storeId = NULL) {
-
-		if (!$storeId) {
-			$storeId = self::getStoreId();
-		}
-
-		if (PHP_SAPI === 'cli') {
-			return KenedoModel::getModel('ConfigboxModelShopData')->getRecord($storeId);
-		}
-
-		$key = intval($storeId).'|'.KText::getLanguageTag();
-
-		if (!array_key_exists($key, self::$memoStoreRecords)) {
-			$shopModel = KenedoModel::getModel('ConfigboxModelShopData');
-			self::$memoStoreRecords[$key] = $shopModel->getRecord($storeId);
-		}
-
-		$shopData = self::$memoStoreRecords[$key];
-
-		return is_object($shopData) ? clone $shopData : $shopData;
+		// Anything empty is this store; what is no number is store 0, which has no record
+		return Cbx::get(StoreRecords::class)->get($storeId ? (int) $storeId : null);
 	}
 
 	/**
@@ -51,16 +43,14 @@ class ConfigboxStoreHelper {
 	 *
 	 * @param ConfigboxShopData|object|null $store The record (default: this store's)
 	 * @return string
+	 * @see StoreIdentity::getLegalName()
 	 */
 	static function getLegalName($store = null) {
-		if ($store === null) {
-			$store = self::getStoreRecord();
-		}
-		if (!$store) {
+		// What is neither a record nor NULL (FALSE from a caller whose store has none) names nothing
+		if ($store !== null && !is_object($store)) {
 			return '';
 		}
-		$company = isset($store->shopcompanyname) ? trim((string) $store->shopcompanyname) : '';
-		return ($company !== '') ? $company : trim((string) $store->shopname);
+		return Cbx::get(StoreIdentity::class)->getLegalName($store);
 	}
 
 	/**
@@ -69,37 +59,29 @@ class ConfigboxStoreHelper {
 	 *
 	 * @param ConfigboxShopData|object|null $store The record (default: this store's)
 	 * @return string '' when the store has neither
+	 * @see StoreIdentity::getCopiesEmail()
 	 */
 	static function getCopiesEmail($store = null) {
-		if ($store === null) {
-			$store = self::getStoreRecord();
-		}
-		if (!$store) {
+		if ($store !== null && !is_object($store)) {
 			return '';
 		}
-		$copies = isset($store->shopemailcopies) ? trim((string) $store->shopemailcopies) : '';
-		return ($copies !== '') ? $copies : trim((string) $store->shopemailsales);
+		return Cbx::get(StoreIdentity::class)->getCopiesEmail($store);
 	}
 
 	/**
 	 * Makes the next getStoreRecord() read the store's record again. Call it after writing it.
+	 *
+	 * @see StoreRecords::forget()
 	 */
 	static function forgetStoreRecords() {
-		self::$memoStoreRecords = array();
-		$shopModel = KenedoModel::getModel('ConfigboxModelShopData');
-		$shopModel->forgetRecords();
+		Cbx::get(StoreRecords::class)->forget();
 	}
 
+	/**
+	 * @return int The store of the request
+	 * @see StoreRecords::getStoreId()
+	 */
 	static function getStoreId() {
-
-		if (function_exists('getStoreId')) {
-			$storeId = getStoreId();
-		}
-		else {
-			$storeId = 1;
-		}
-
-		return $storeId;
-
+		return Cbx::get(StoreRecords::class)->getStoreId();
 	}
 }

@@ -54,7 +54,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'arguments' => array('type' => 'object', 'description' => 'What the fix takes: groups-backfill {ids, website_group_id, customer_group_id?}; partner-order-pricing {ids?}; run-job {job}.'),
 				),
 				'required'    => array('key', 'action'),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => true),
 				'run'         => array(__CLASS__, 'runFixStoreIssue'),
 			),
@@ -67,7 +67,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'features' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'For choose-features.'),
 				),
 				'required'    => array('action'),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SETTINGS, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false),
 				'run'         => array(__CLASS__, 'runChangeSetupStep'),
 			),
@@ -76,7 +76,7 @@ class ConfigboxMcpStoreSetupHelper {
 				'description' => 'Which fields of a customer (name, company, address lines, phone, VAT number ...) each form shows and requires: checkout, quote request ("quotation"), saving an order ("saveorder") and the customer\'s profile.',
 				'parameters'  => array(),
 				'required'    => array(),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_READ),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SETTINGS, ConfigboxApiTokenHelper::LEVEL_VIEW),
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runGetCustomerFields'),
 			),
@@ -87,7 +87,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'fields' => array('type' => 'object', 'description' => 'Field name => switches: show_checkout, require_checkout, show_quotation, require_quotation, show_saveorder, require_saveorder, show_profile, require_profile (true/false).'),
 				),
 				'required'    => array('fields'),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_SETTINGS, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false),
 				'run'         => array(__CLASS__, 'runSetCustomerFields'),
 			),
@@ -98,7 +98,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'id' => array('type' => 'integer', 'minimum' => 1, 'description' => 'One webhook, with its recent deliveries.'),
 				),
 				'required'    => array(),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_READ),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_VIEW),
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runListCustomerWebhooks'),
 			),
@@ -110,7 +110,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'action' => array('type' => 'string', 'enum' => array('pause', 'resume', 'delete')),
 				),
 				'required'    => array('id', 'action'),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_CUSTOMERS, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false),
 				'run'         => array(__CLASS__, 'runChangeCustomerWebhook'),
 			),
@@ -123,7 +123,7 @@ class ConfigboxMcpStoreSetupHelper {
 					'mode'   => array('type' => 'string', 'enum' => array('full', 'incremental'), 'description' => 'For "sync". Default full.'),
 				),
 				'required'    => array('id', 'action'),
-				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => $scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => true),
 				'run'         => array(__CLASS__, 'runPartSource'),
 			),
@@ -149,34 +149,34 @@ class ConfigboxMcpStoreSetupHelper {
 	}
 
 	/**
-	 * What cbx_get_store_health needs: system:read. In the back office's assistant, changing the store's settings is
+	 * What cbx_get_store_health needs: system:view. In the back office's assistant, changing the store's settings is
 	 * enough too - whoever may change the legal and tax switches gets the figures to decide them by, and only those
-	 * (runStoreHealth()). An API key needs system:read as before.
+	 * (runStoreHealth()). An API key needs system:view as before.
 	 *
 	 * @return string|string[] Several mean any of them
 	 */
 	protected static function getStoreHealthScope() {
 
-		$systemRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ);
+		$systemRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_VIEW);
 
 		if (!ConfigboxMcpBackOfficeHelper::forCurrentUser()) {
 			return $systemRead;
 		}
 
-		return array($systemRead, ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE));
+		return array($systemRead, ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SETTINGS, ConfigboxApiTokenHelper::LEVEL_MANAGE));
 
 	}
 
 	/**
 	 * @param array $args
-	 * @return array Everything the dashboard warns about; without system:read the law and tax figures alone
+	 * @return array Everything the dashboard warns about; without system:view the law and tax figures alone
 	 */
 	public static function runStoreHealth(array $args) {
 
-		if (!ConfigboxMcpHelper::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ))) {
+		if (!ConfigboxMcpHelper::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_VIEW))) {
 			return array(
 				'legalAndTax' => self::getLegalAndTaxFacts(),
-				'leftOut'     => 'The dashboard\'s warnings, the setup checklist and the scheduled jobs: this store\'s assistant may not read them. "The store\'s health and the installation" under "What the assistant may also read" (Settings, AI) opens them.',
+				'leftOut'     => 'The dashboard\'s warnings, the setup checklist and the scheduled jobs belong to the area System, and they were left out. The back-office assistant never gets that area; somebody else needs the right to view System. The person can see them on the dashboard.',
 			);
 		}
 
@@ -480,7 +480,7 @@ class ConfigboxMcpStoreSetupHelper {
 	protected static function readCustomerFields() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_user_field_definitions` ORDER BY `id`");
+		$db->setQuery("SELECT * FROM `#__cbx_user_field_definitions` ORDER BY `id`");
 		$rows = (array) $db->loadObjectList();
 		$out = array();
 

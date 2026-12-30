@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelExamples::getPropertyDefinitions()
- * Table:      #__configbox_examples
+ * Source:     Rovexo\CbxCore\Catalog\Models\ExamplesModel::getPropertyDefinitions()
+ * Table:      #__cbx_examples
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelExamples, not here.
+ * Rovexo\CbxCore\Catalog\Models\ExamplesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_examples record - the storage-data object
- * ConfigboxModelExamples::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_examples record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\ExamplesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordExample.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -22,12 +22,12 @@ defined('CB_VALID_ENTRY') or die();
  * API; validateData() accepts both, which is what the type unions state.
  *
  * @property string|null     $description_de_DE de-DE text of `description`; NULL when the request did not carry it
- * @property string|null     $description_en_US en-US text of `description`; NULL when the request did not carry it
+ * @property string|null     $description_en_GB en-GB text of `description`; NULL when the request did not carry it
  * @property int|string      $id                Identifies the record on an update; empty or absent on a create.
  * @property int|string      $ordering          Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.
  * @property int|string|null $product_id        Product — The product this example configuration belongs to.
  * @property bool|string     $published         Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront.
  * @property string|null     $title_de_DE       de-DE text of `title`; NULL when the request did not carry it
- * @property string|null     $title_en_US       en-US text of `title`; NULL when the request did not carry it
+ * @property string|null     $title_en_GB       en-GB text of `title`; NULL when the request did not carry it
  */
 class ConfigboxWriteExample extends stdClass {}

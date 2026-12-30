@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\Request;
+use Rovexo\CbxCore\Framework\Kernel;
+
 /**
  * Platform-agnostic operations behind the ConfigBox CLI commands.
  *
@@ -13,15 +17,27 @@ defined('CB_VALID_ENTRY') or die();
  * Preconditions: Kenedo must already be initialised (initKenedo('com_configbox') has run) before any
  * method here is called. The host wrapper is responsible for that bootstrap.
  *
+ * WHO SAYS "THIS IS THE CONSOLE". Not this class: its methods are also called from web requests (the
+ * MCP tools, the admin assistant), and a web request must never become trusted by calling one. The
+ * wrapper says it, before it boots Kenedo - the class needs nothing but its own file:
+ *
+ *     require_once $componentDir . '/src/Framework/Runtime.php';
+ *     \Rovexo\CbxCore\Framework\Runtime::declare(true, true);   // the console, and its caller is trusted
+ *
+ * A wrapper that says nothing is taken for the console when PHP runs under the `cli` SAPI, as it always
+ * was. Trusted means what it meant for the command line: the permission gates of the back office let
+ * the process pass without a user (KenedoController::isAuthorized()).
+ *
  * Design notes:
  *  - Cache clearing and migrations already have single, platform-abstracted entry points
  *    (ConfigboxCacheHelper::purgeCache / ConfigboxUpdateHelper::applyUpdates) — we just wrap them so
  *    the CLI gets structured results and useful warnings.
- *  - runTask() replicates exactly what the /cbx-api/ endpoint does (see components/com_configbox/
- *    configbox.php and plugins/system/configbox/configbox.php): inject request vars, dispatch a
- *    Kenedo controller task, capture the buffered output. It uses the same seams the web request uses
- *    (KRequest reads superglobals; ConfigboxUserHelper::setUserId is the session-backed identity),
- *    so a task cannot tell it is being run from the CLI.
+ *  - runTask() does what the /cbx-api/ endpoint does (see components/com_configbox/configbox.php and
+ *    plugins/system/configbox/configbox.php): it makes a request with the vars, asks the kernel
+ *    (Rovexo\CbxCore\Framework\Kernel) to run the task and gives back the response's body. It uses
+ *    the same seams the web request uses (KRequest reads the request the kernel was handed;
+ *    ConfigboxUserHelper::setUserId is the session-backed identity), so a task cannot tell it is
+ *    being run from the CLI.
  *
  * @see ConfigboxCacheHelper::purgeCache()
  * @see ConfigboxUpdateHelper::applyUpdates()
@@ -124,6 +140,59 @@ class ConfigboxCliHelper {
 	}
 
 	/**
+	 * `configbox:customization:check`: does a customization folder still fit this version of the component?
+	 * Reads the folder and the component as source - nothing of the folder is loaded or run, so a folder that
+	 * would stop the site can be checked - and finds what stopped working (errors), what will with a later
+	 * version (warnings) and what still works under an old name (notes). The same check as
+	 * build/customization-check.php, which the package does not carry.
+	 *
+	 * @param string|null $dir The folder to check; this installation's customization folder without it
+	 * @param string[] $rules Rule ids to narrow the report to (the `code` of a finding); every finding without
+	 * @return \Rovexo\CbxCore\Customization\Check\CheckReport
+	 * @throws Exception when the folder is not there, InvalidArgumentException for an id that is no rule
+	 */
+	public static function checkCustomization($dir = null, $rules = array()) {
+
+		if ($dir === null || $dir === '') {
+			$dir = KenedoPlatform::p()->getDirCustomization();
+		}
+
+		$real = realpath((string) $dir);
+
+		if ($real === false || !is_dir($real)) {
+			throw new Exception('There is no folder '.$dir.'.');
+		}
+
+		return \Rovexo\CbxCore\Customization\Check\CheckReport::of($real, KenedoPlatform::p()->getComponentDir('com_configbox'))
+			->withRules(array_values((array) $rules));
+
+	}
+
+	/**
+	 * Human-readable lines for checkCustomization(), as the wrappers' renderLines() takes them.
+	 *
+	 * @param \Rovexo\CbxCore\Customization\Check\CheckReport $report
+	 * @param bool $withNotes Also what still works under an old name
+	 * @return array<int, array{level:string, text:string}> level: text, success, warning or error
+	 */
+	public static function describeCustomizationCheck($report, $withNotes = false) {
+
+		$lines = array();
+
+		foreach ($report->getLines((bool) $withNotes) as $line) {
+			$lines[] = array('level' => 'text', 'text' => $line);
+		}
+
+		$counts = $report->getCounts();
+		$level = $counts['error'] ? 'error' : ($counts['warning'] ? 'warning' : 'success');
+
+		$lines[] = array('level' => $level, 'text' => $report->getSummary((bool) $withNotes));
+
+		return $lines;
+
+	}
+
+	/**
 	 * Human-readable lines for getEngineStatus().
 	 *
 	 * @param array $status
@@ -170,13 +239,17 @@ class ConfigboxCliHelper {
 	 *
 	 * Delegates to ConfigboxUpdateHelper::applyUpdates(), the self-guarding orchestrator that handles
 	 * fresh installs, the core update track and the customization update track, and records the
-	 * installed version in #__configbox_system_vars.
+	 * installed version in #__cbx_system_vars.
 	 *
 	 * Two operator-facing guards from applyUpdates() are surfaced here rather than left silent:
 	 *  - failed_update_detected: a prior failed run freezes updates. applyUpdates() would return
 	 *    'frozen'; we detect the flag first and (optionally) clear it so the run proceeds.
 	 *  - a concurrent run: applyUpdates() returns 'busy' when another process holds the DB update
 	 *    lock (GET_LOCK) and is applying the work; we report it as skipped.
+	 *
+	 * What update scripts left for the operator to read (Rovexo\CbxCore\Framework\Updates\UpdateNotes: the views
+	 * the table rename made again, a view it could not make again, a trigger that names an old table) comes back
+	 * as `notes`, each {level: 'note'|'warning', text}.
 	 *
 	 * @param bool $clearFailedFlag When true, clears a stuck failed_update_detected flag before running.
 	 * @return array{ran: bool, skipped_reason: ?string, cleared_failed_flag: bool}
@@ -185,6 +258,9 @@ class ConfigboxCliHelper {
 	public static function applyMigrations($clearFailedFlag = false) {
 
 		$clearedFailedFlag = false;
+
+		// The first command on an empty database: the table the next lines ask is not there yet
+		ConfigboxUpdateHelper::ensureSysVarsTableExistence();
 
 		if (ConfigboxSystemVars::getVar('failed_update_detected') === '1') {
 			if ($clearFailedFlag) {
@@ -247,6 +323,7 @@ class ConfigboxCliHelper {
 			'applied_core' => array_values(array_diff($before['pending_core'], $after['pending_core'])),
 			'applied_customization' => array_values(array_diff($before['pending_customization'], $after['pending_customization'])),
 			'fresh_install' => !empty($before['fresh_install']),
+			'notes' => \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Updates\UpdateNotes::class)->getAll(),
 		);
 
 	}
@@ -279,16 +356,13 @@ class ConfigboxCliHelper {
 	 */
 	public static function runTask($controller, $task = 'display', array $params = array(), $cbUserId = null, $outputMode = 'view_only') {
 
-		// Take the request state and the acting user BEFORE touching either, and put both back in the
-		// finally below. A web request needs none of this - one request, one process. But this method
-		// exists to run tasks WITHOUT a web request, and a caller can run several in one process (the
-		// CLI commands, and every tools/call of the MCP server). Injection is one-way: KRequest has
-		// setVar() but no unset, and setUserId() writes to the session and is never reverted. So
-		// without restoring, task 2 reads task 1's leftover parameters for anything it did not set
-		// itself, and runs as task 1's user unless it names its own. Snapshot/restore keeps each task
-		// seeing only what it was actually given.
-		$requestSnapshot = KRequest::getSnapshot();
-		$userSnapshot    = ConfigboxUserHelper::getUserIdSnapshot();
+		// The task gets a request of its own, and the kernel makes it the request for as long as the task
+		// runs: what the request that got here holds (the command line's, the MCP server's) plus what is
+		// injected below. Nothing is written to the request that got here, so a second task in the same
+		// process (the CLI commands, every tools/call of the MCP server) never reads the first one's
+		// parameters. The acting user is another matter: setUserId() writes to the session and is never
+		// reverted, so it is taken BEFORE touching it and put back in the finally below.
+		$userSnapshot = ConfigboxUserHelper::getUserIdSnapshot();
 
 		try {
 
@@ -297,19 +371,20 @@ class ConfigboxCliHelper {
 				ConfigboxUserHelper::setUserId((int)$cbUserId);
 			}
 
-			// Inject the request. These are the vars the component dispatcher and the task read.
-			KRequest::setVar('option', 'com_configbox');
-			KRequest::setVar('controller', $controller);
-			KRequest::setVar('task', $task);
-			KRequest::setVar('output_mode', $outputMode);
+			// The request of the task. These are the vars the dispatch and the task read.
+			$request = Cbx::get(Request::class)->duplicate();
+			$request->set('option', 'com_configbox');
+			$request->set('controller', $controller);
+			$request->set('task', $task);
+			$request->set('output_mode', $outputMode);
 			// format=raw mirrors what the cbx-api parse rule sets for view_only; keeps chrome off and makes
 			// getOutputMode() resolve to view_only even if the mode string were dropped somewhere.
 			if ($outputMode === 'view_only') {
-				KRequest::setVar('format', 'raw');
+				$request->set('format', 'raw');
 			}
 
 			foreach ($params as $key => $value) {
-				KRequest::setVar($key, $value);
+				$request->set($key, $value);
 			}
 
 			$className = KenedoController::getControllerClass('com_configbox', $controller, '');
@@ -318,32 +393,23 @@ class ConfigboxCliHelper {
 				throw new Exception('ConfigBox controller "' . $controller . '" (class ' . $className . ') does not exist.');
 			}
 
-			$controllerObject = KenedoController::getController($className);
-
-			// Capture the task's output instead of letting it reach a client. Tasks echo/json_encode into
-			// the buffer; there is no string-returning task API, so this buffer IS the response.
-			ob_start();
 			// Run inside the request that got here (the MCP server, the chat advisor), which was checked
 			// as a request already: the request guard does not ask this task for a form token of its own.
 			KenedoController::$internalDispatchDepth++;
 			try {
-				$controllerObject->execute($task);
-			}
-			catch (Throwable $e) {
-				ob_end_clean();
-				throw $e;
+				// What the task threw is thrown on; what it echoed, or the body of the response it
+				// returned, is what the caller gets - nothing reaches a client from here.
+				$response = Cbx::get(Kernel::class)->dispatch($request);
 			}
 			finally {
 				KenedoController::$internalDispatchDepth--;
 			}
-			$output = ob_get_clean();
 
-			return $output;
+			return $response->getBody();
 
 		}
 		finally {
 			// Runs on the way out however we leave - normal return, or the exceptions thrown above.
-			KRequest::restoreSnapshot($requestSnapshot);
 			ConfigboxUserHelper::restoreUserIdSnapshot($userSnapshot);
 		}
 
@@ -403,7 +469,7 @@ class ConfigboxCliHelper {
 		}
 
 		if (!empty($result['cleared'])) {
-			$lines[] = array('level' => 'success', 'text' => 'ConfigBox caches cleared.');
+			$lines[] = array('level' => 'success', 'text' => 'CBX caches cleared.');
 		}
 		else {
 			$lines[] = array('level' => 'error', 'text' => 'The ConfigBox cache could not be cleared.');
@@ -456,8 +522,15 @@ class ConfigboxCliHelper {
 				$lines[] = array('level' => 'text', 'text' => 'Applied customization migrations ('.count($result['applied_customization']).'): '.implode(', ', $result['applied_customization']));
 			}
 
-			$lines[] = array('level' => 'success', 'text' => 'ConfigBox migrations applied: '.count($applied).' script(s).');
+		}
 
+		// What the scripts left to read: the views the table rename made again, and what it left for a person
+		foreach (isset($result['notes']) && is_array($result['notes']) ? $result['notes'] : array() as $note) {
+			$lines[] = array('level' => ($note['level'] === 'warning') ? 'warning' : 'note', 'text' => $note['text']);
+		}
+
+		if ($applied) {
+			$lines[] = array('level' => 'success', 'text' => 'ConfigBox migrations applied: '.count($applied).' script(s).');
 		}
 		elseif (!empty($result['fresh_install'])) {
 			$lines[] = array('level' => 'success', 'text' => 'ConfigBox installed.');
@@ -476,7 +549,113 @@ class ConfigboxCliHelper {
 	 * @return array See ConfigboxUpdateHelper::getPendingUpdates().
 	 */
 	public static function getMigrationStatus() {
-		return ConfigboxUpdateHelper::getPendingUpdates();
+
+		$status = ConfigboxUpdateHelper::getPendingUpdates();
+
+		// Which names the tables have (configbox_... before the rename, cbx_... after it), and what needs a person
+		$status['table_names'] = self::getTableNamesStatus();
+
+		return $status;
+
+	}
+
+	/**
+	 * Which generation of names the component's tables have, as the database really has them: `configbox_...` and
+	 * `cbcheckout_...` (before the rename of 4.1), `cbx_...` (after it), or some of each.
+	 *
+	 * @return array{generation:string, prefix:string, old:string[], new:string[], both:string[], table_for_old_releases:bool, unlisted:string[], views:string[], views_not_read:string[], triggers:string[], trigger_tables:array<string, string>}|null
+	 *         NULL when the database cannot be asked. `both`: tables that are there under both names, by the old one.
+	 *         `unlisted`: tables under an old family's name that are not in the list (a store's own, or a newer version's).
+	 *         `views`, `triggers`: the store's views and triggers that still name a renamed table by its old name
+	 *         (`trigger_tables`: trigger => the table it is on); `views_not_read`: views the database account may not read.
+	 * @see \Rovexo\CbxCore\Framework\Database\Schema\TableNamesCheck::look()
+	 * @see \Rovexo\CbxCore\Framework\Database\Schema\ViewsAndTriggersCheck::look()
+	 */
+	public static function getTableNamesStatus() {
+
+		try {
+			$found = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\Schema\TableNamesCheck::class)->look();
+		}
+		catch (Throwable $e) {
+			return null;
+		}
+
+		$status = $found->toRecord();
+
+		try {
+			$status += \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\Schema\ViewsAndTriggersCheck::class)->look($found)->toRecord();
+		}
+		catch (Throwable $e) {
+			// An account that may not read views and triggers: the status goes on without them
+			$status += array('views' => array(), 'views_not_read' => array(), 'triggers' => array(), 'trigger_tables' => array());
+		}
+
+		return $status;
+
+	}
+
+	/**
+	 * Renders getTableNamesStatus() as {level,text} lines (same shape as describeMigrationStatus()).
+	 *
+	 * @param array|null $status
+	 * @return array<int, array{level:string, text:string}>
+	 */
+	public static function describeTableNamesStatus($status) {
+
+		$lines = array();
+
+		if (!is_array($status) || $status['generation'] === 'none') {
+			return $lines;
+		}
+
+		$list = function (array $tables) {
+			$shown = array_slice($tables, 0, 12);
+			$more = count($tables) - count($shown);
+			return implode(', ', $shown).(($more > 0) ? ' and '.$more.' more' : '');
+		};
+
+		$renamed = count($status['new']) + count($status['both']);
+
+		if ($status['generation'] === 'old') {
+			$lines[] = array('level' => 'text', 'text' => 'Table names:             configbox_... / cbcheckout_... ('.count($status['old']).' tables, not renamed yet - the update script that renames them to cbx_... has not run)');
+		}
+		elseif ($status['generation'] === 'new') {
+			$lines[] = array('level' => 'text', 'text' => 'Table names:             cbx_... ('.$renamed.' tables renamed)');
+		}
+		else {
+			$lines[] = array('level' => 'warning', 'text' => 'Table names: the rename is HALF DONE - '.count($status['old']).' tables still have their old name, '.$renamed.' the new one. Parts of the store fail until it is finished. Run configbox:migrate (the script that renames finishes the rest). Still old: '.$list($status['old']));
+		}
+
+		if ($status['both']) {
+			$lines[] = array('level' => 'warning', 'text' => count($status['both']).' tables are in the database under BOTH names (old and cbx_), which is what an old backup restored on top of a renamed database leaves. The store works with the cbx_ tables; what is in the old ones is not read. Decide which set is current and drop the other: '.$list($status['both']));
+		}
+
+		if ($status['generation'] === 'new' && !$status['table_for_old_releases']) {
+			$lines[] = array('level' => 'warning', 'text' => 'The small table '.$status['prefix'].'configbox_system_vars is missing. It keeps a release from before the rename from installing a new, empty store beside the data if it is ever started on this database. Do not downgrade without restoring a backup.');
+		}
+
+		if (!empty($status['views'])) {
+			$lines[] = array('level' => 'warning', 'text' => count($status['views']).' views of this database name renamed tables by their old name and fail when they are read. The update that renames the tables makes such views again; these it could not (the upgrade log has the server\'s message and the statement for each), or they were made after it. Make them again with the cbx_ names: '.$list($status['views']));
+		}
+
+		if (!empty($status['triggers'])) {
+			$triggers = array();
+			foreach ($status['triggers'] as $trigger) {
+				$triggers[] = $trigger.(isset($status['trigger_tables'][$trigger]) ? ' (on '.$status['trigger_tables'][$trigger].')' : '');
+			}
+			$lines[] = array('level' => 'warning', 'text' => count($triggers).' triggers of this database name renamed tables by their old name. Each fails when it fires, and the statement that fired it fails with it (error 1146). Make them again with the cbx_ names (SHOW CREATE TRIGGER gives the statement): '.$list($triggers));
+		}
+
+		if ($status['unlisted']) {
+			$lines[] = array('level' => 'note', 'text' => count($status['unlisted']).' tables with an old-style name are not ConfigBox\'s own (the store\'s, or a newer version\'s) and keep their names: '.$list($status['unlisted']));
+		}
+
+		if (!empty($status['views_not_read'])) {
+			$lines[] = array('level' => 'note', 'text' => count($status['views_not_read']).' views of this database cannot be read by the database account (it lacks SHOW VIEW for them), so whether they name a renamed table is not known: '.$list($status['views_not_read']));
+		}
+
+		return $lines;
+
 	}
 
 	/**
@@ -525,7 +704,7 @@ class ConfigboxCliHelper {
 	/**
 	 * Renders getCharsetStatus() as {level,text} lines (same shape as describeMigrationStatus()).
 	 * @param array $status
-	 * @return array[]
+	 * @return array<int, array{level:string, text:string}>
 	 */
 	public static function describeCharsetStatus(array $status) {
 
@@ -550,7 +729,7 @@ class ConfigboxCliHelper {
 	/**
 	 * Renders a convertCharset() result as {level,text} lines.
 	 * @param array $result
-	 * @return array[]
+	 * @return array<int, array{level:string, text:string}>
 	 */
 	public static function describeCharsetResult(array $result) {
 
@@ -739,6 +918,20 @@ class ConfigboxCliHelper {
 
 		}
 
+		// Which names the tables have, and the states that need a person (both names, a rename half done)
+		if (isset($status['table_names'])) {
+			$tableLines = self::describeTableNamesStatus($status['table_names']);
+			$generationLine = array_shift($tableLines);
+			if ($generationLine) {
+				// Under the versions, where it belongs
+				$at = ($status['installed_customization_version'] !== null) ? 3 : 2;
+				array_splice($lines, $at, 0, array($generationLine));
+			}
+			foreach ($tableLines as $tableLine) {
+				$lines[] = $tableLine;
+			}
+		}
+
 		if ($pendingCount === 0 && !$status['frozen']) {
 			$lines[] = array('level' => 'success', 'text' => 'ConfigBox is up to date - nothing pending.');
 		}
@@ -801,7 +994,7 @@ class ConfigboxCliHelper {
 	}
 
 	/**
-	 * Reads a value from the ConfigBox system-vars store (#__configbox_system_vars).
+	 * Reads a value from the ConfigBox system-vars store (#__cbx_system_vars).
 	 *
 	 * The system-vars store is a low-level key/value table for internal bookkeeping (e.g.
 	 * latest_update_version, failed_update_detected, last_cleanup). Values are always strings.
@@ -812,7 +1005,9 @@ class ConfigboxCliHelper {
 	 * @return string|null The value, or null if the key does not exist.
 	 */
 	public static function getSystemVar($key) {
-		return ConfigboxSystemVars::getVar($key);
+		$value = ConfigboxSystemVars::getVar($key);
+
+		return ($value !== null && $value !== '' && self::isSecretSystemVar($key)) ? self::HIDDEN_VALUE : $value;
 	}
 
 	/**
@@ -839,20 +1034,32 @@ class ConfigboxCliHelper {
 	public static function listSystemVars() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `key`, `value` FROM `#__configbox_system_vars` ORDER BY `key`");
+		$db->setQuery("SELECT `key`, `value` FROM `#__cbx_system_vars` ORDER BY `key`");
 		$rows = $db->loadAssocList();
 
 		$out = array();
 		foreach ($rows as $row) {
-			$out[$row['key']] = $row['value'];
+			$out[$row['key']] = ((string) $row['value'] !== '' && self::isSecretSystemVar($row['key'])) ? self::HIDDEN_VALUE : $row['value'];
 		}
 
 		return $out;
 
 	}
 
+	/** What is shown in the place of a secret */
+	const HIDDEN_VALUE = '(hidden)';
+
+	/**
+	 * @param string $key
+	 * @return bool
+	 * @see SystemVariables::isSecret()
+	 */
+	protected static function isSecretSystemVar($key) {
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Data\SystemVariables::class)->isSecret((string) $key);
+	}
+
 	// ------------------------------------------------------------------------------------------------
-	// Settings / configuration (#__configbox_config, via ConfigboxModelConfig — id is always 1).
+	// Settings / configuration (#__cbx_config, via ConfigboxModelConfig — id is always 1).
 	//
 	// These operate through the SAME model the admin UI uses, so validation and translatable storage
 	// behave exactly like a UI save. The config row is a single record (id=1). Setting one field means
@@ -867,7 +1074,7 @@ class ConfigboxCliHelper {
 	 * Classifies a config property as editable-from-CLI or not, and why.
 	 *
 	 * Editable scalars live in the config row (string/number/boolean/dropdown/join). Translatables live in
-	 * #__configbox_strings (per language). Everything else is layout (groupstart/groupend/note), a
+	 * #__cbx_strings (per language). Everything else is layout (groupstart/groupend/note), a
 	 * sub-listing (childentries), multi-valued/xref (multiselect), file-backed (image), the key (id),
 	 * or hidden (invisible) — none of which this simple get/set pair handles.
 	 *
@@ -990,7 +1197,7 @@ class ConfigboxCliHelper {
 	 *
 	 * Loads the whole config record, overlays the one field, validates it through the model's
 	 * validateData() (exactly as the admin form does), and stores the whole object. Translatable
-	 * values are written to #__configbox_strings automatically by the property's own store logic; the
+	 * values are written to #__cbx_strings automatically by the property's own store logic; the
 	 * other languages' values are preserved because the full record is loaded first. Clears the cache
 	 * afterwards so translatable/setting reads pick up the change.
 	 *
@@ -1096,26 +1303,7 @@ class ConfigboxCliHelper {
 	 *                configbox:generate-types', 'wp configbox generate-types'.
 	 */
 	public static function getCliInvocation($command = '') {
-
-		switch (KenedoPlatform::getName()) {
-
-			case 'magento2':
-				$binary = 'php bin/magento';
-				break;
-
-			case 'wordpress':
-				// WP-CLI namespaces with spaces: configbox:token:mint → wp configbox token mint.
-				return trim('wp ' . str_replace(':', ' ', $command));
-
-			case 'joomla':
-			default:
-				$binary = 'php cli/joomla.php';
-				break;
-
-		}
-
-		return trim($binary . ' ' . $command);
-
+		return Cbx::get(\Rovexo\CbxCore\Framework\Console\CommandLine::class)->write((string) $command);
 	}
 
 	/**
@@ -1128,7 +1316,7 @@ class ConfigboxCliHelper {
 	 * @return string Absolute path of data/customization/cli/commands.php (existing or not).
 	 */
 	public static function getCustomCliCommandsPath() {
-		return KenedoPlatform::p()->getDirCustomization() . '/cli/commands.php';
+		return Cbx::get(\Rovexo\CbxCore\Framework\Console\CustomCommands::class)->getFile();
 	}
 
 	/**
@@ -1149,54 +1337,7 @@ class ConfigboxCliHelper {
 	 * @throws Throwable If the file violates the contract, or whatever the file itself throws.
 	 */
 	public static function loadCustomCliCommands() {
-
-		$path = self::getCustomCliCommandsPath();
-
-		if (!is_file($path)) {
-			return array();
-		}
-
-		$defs = include($path);
-
-		if (!is_array($defs)) {
-			throw new Exception('The custom CLI commands file "' . $path . '" must return an array of '
-				. 'command definitions, got ' . gettype($defs) . '. See '
-				. 'docs/customization/com_configbox_custom_cli_commands.md for the contract.');
-		}
-
-		$commands = array();
-
-		foreach ($defs as $name => $def) {
-
-			if (!is_string($name) || !preg_match('/^[a-z0-9][a-z0-9\-]*$/', $name)) {
-				throw new Exception('Invalid custom CLI command name ' . var_export($name, true) . ' in "'
-					. $path . '". Names must be lowercase letters, digits and hyphens (e.g. "order-export").');
-			}
-
-			if (!is_array($def)) {
-				throw new Exception('The definition of custom CLI command "' . $name . '" in "' . $path
-					. '" must be an array, got ' . gettype($def) . '.');
-			}
-
-			if (empty($def['callback']) || !is_callable($def['callback'])) {
-				throw new Exception('Custom CLI command "' . $name . '" in "' . $path . '" has no '
-					. 'callable \'callback\'.');
-			}
-
-			$commands[$name] = array(
-				'shortdesc' => isset($def['shortdesc']) ? (string) $def['shortdesc'] : '',
-				'synopsis'  => isset($def['synopsis']) ? (string) $def['synopsis'] : '',
-				// Free-form help body. Every host has somewhere to put it (Symfony's setHelp(),
-				// WP-CLI's 'longdesc'), so a command that explains itself does so identically on
-				// all three - which is the point of keeping the definition platform-agnostic.
-				'longdesc'  => isset($def['longdesc']) ? (string) $def['longdesc'] : '',
-				'callback'  => $def['callback'],
-			);
-
-		}
-
-		return $commands;
-
+		return Cbx::get(\Rovexo\CbxCore\Framework\Console\CustomCommands::class)->getAll();
 	}
 
 	/**
@@ -1215,9 +1356,11 @@ class ConfigboxCliHelper {
 	 */
 	public static function executeCustomCliCommand(array $def, array $args, array $options) {
 
-		$result = call_user_func($def['callback'], $args, $options);
-
-		return is_int($result) ? $result : 0;
+		return Cbx::get(\Rovexo\CbxCore\Framework\Console\CustomCommandRunner::class)->run(
+			$def + array('name' => '', 'shortdesc' => '', 'synopsis' => '', 'longdesc' => '', 'permission' => ''),
+			$args,
+			$options
+		);
 
 	}
 
@@ -1463,9 +1606,9 @@ class ConfigboxCliHelper {
 	}
 
 	/**
-	 * Finds `#__configbox_strings` rows whose owning record no longer exists.
+	 * Finds `#__cbx_strings` rows whose owning record no longer exists.
 	 *
-	 * WHY THEY HAPPEN. A translatable value lives in `#__configbox_strings`, keyed by langType + the
+	 * WHY THEY HAPPEN. A translatable value lives in `#__cbx_strings`, keyed by langType + the
 	 * record id - not on the record. Deleting through a model runs
 	 * KenedoPropertyTranslatable::delete() and takes the strings with it; deleting the ROW with raw
 	 * SQL does not, and the strings stay forever with nothing pointing at them.
@@ -1479,14 +1622,14 @@ class ConfigboxCliHelper {
 	 * silently stops covering a field somebody added later. A type no model claims is reported and
 	 * left ALONE: unknown ownership means it cannot be shown to be an orphan.
 	 *
-	 * @return array{types: array, orphans: int, unmapped: int[]}
+	 * @return array{types: list<array{type: int, owner: string, rows: int, orphans: int}>, orphans: int, unmapped: int[]}
 	 */
 	public static function getOrphanedStringStatus() {
 
 		$db = KenedoPlatform::getDb();
 		$owners = self::getStringTypeOwners();
 
-		$db->setQuery("SELECT `type`, COUNT(*) AS `rows` FROM `#__configbox_strings` GROUP BY `type` ORDER BY `type`");
+		$db->setQuery("SELECT `type`, COUNT(*) AS `rows` FROM `#__cbx_strings` GROUP BY `type` ORDER BY `type`");
 		$counts = $db->loadObjectList();
 
 		$types = array();
@@ -1504,7 +1647,7 @@ class ConfigboxCliHelper {
 
 			$owner = $owners[$type];
 
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_strings` s
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_strings` s
 				LEFT JOIN ".$db->getQuoted($owner['table'])." t ON t.".$db->getQuoted($owner['key'])." = s.`key`
 				WHERE s.`type` = ".$type." AND t.".$db->getQuoted($owner['key'])." IS NULL");
 
@@ -1549,7 +1692,7 @@ class ConfigboxCliHelper {
 
 			$owner = $owners[$type];
 
-			$db->setQuery("DELETE s FROM `#__configbox_strings` s
+			$db->setQuery("DELETE s FROM `#__cbx_strings` s
 				LEFT JOIN ".$db->getQuoted($owner['table'])." t ON t.".$db->getQuoted($owner['key'])." = s.`key`
 				WHERE s.`type` = ".(int) $type." AND t.".$db->getQuoted($owner['key'])." IS NULL");
 			$db->query();
@@ -1623,7 +1766,7 @@ class ConfigboxCliHelper {
 				$owners[$langType] = array(
 					'table' => $model->getTableName(),
 					'key' => $model->getTableKey(),
-					'model' => get_class($model),
+					'model' => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model),
 					'property' => $property->propertyName,
 				);
 			}
@@ -1635,7 +1778,7 @@ class ConfigboxCliHelper {
 	/**
 	 * The language types of every translatable field - `configbox:strings:check`.
 	 *
-	 * A translatable text is stored in `#__configbox_strings` under its field's langType and the record's id. Two
+	 * A translatable text is stored in `#__cbx_strings` under its field's langType and the record's id. Two
 	 * fields with one langType therefore write into the same rows wherever their records' ids meet: saving one deletes
 	 * or overwrites the other (3.8.590: Store information's imprint and a question's info unit shared 166, and saving
 	 * question 1 wiped the imprint of store 1). Each translatable field needs a type of its own.
@@ -1651,7 +1794,8 @@ class ConfigboxCliHelper {
 	 */
 	public static function getLangTypeClashes() {
 
-		$files = glob(KenedoPlatform::p()->getComponentDir('com_configbox').'/models/*.php') ?: array();
+		// The component's models by short name (a model that moved under the namespace is one of them), then the store's files
+		$files = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->getCoreShortNames('model');
 		$customDir = KenedoPlatform::p()->getDirCustomization().'/models';
 		if (is_dir($customDir)) {
 			$files = array_merge($files, glob($customDir.'/*.php') ?: array());
@@ -1673,10 +1817,10 @@ class ConfigboxCliHelper {
 				continue;
 			}
 
-			if (!$model instanceof KenedoModel || isset($seenClasses[get_class($model)])) {
+			if (!$model instanceof KenedoModel || isset($seenClasses[\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model)])) {
 				continue;
 			}
-			$seenClasses[get_class($model)] = true;
+			$seenClasses[\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model)] = true;
 
 			try {
 				$properties = $model->getProperties();
@@ -1705,7 +1849,7 @@ class ConfigboxCliHelper {
 				}
 
 				$types[$langType][$ownerKey] = array(
-					'model' => get_class($model),
+					'model' => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model),
 					'table' => $table,
 					'property' => (string) $property->propertyName,
 				);
@@ -1914,7 +2058,7 @@ class ConfigboxCliHelper {
 	/**
 	 * Every product an export could name, for `--list`.
 	 *
-	 * @return array<int, array{id:int, sku:string, title:string, status:string}>
+	 * @return list<array{id:int, sku:string, title:string, status:string}>
 	 */
 	public static function listExportableProducts() {
 
@@ -2017,7 +2161,7 @@ class ConfigboxCliHelper {
 	 * @param string $path
 	 * @param string $mode  'new' or 'exact'
 	 * @param bool   $newIds Give clashing ids new ones instead of overwriting other products' records
-	 * @return array As ConfigboxProductTransferValidationHelper::validatePackage returns it
+	 * @return array{findings:array[], resolvedReferences:array, products:array[], canProceed:bool, warningKinds:string[], reassignIds:array, hasIdConflicts:bool} As ConfigboxProductTransferValidationHelper::validatePackage returns it
 	 * @throws KenedoValidationException
 	 */
 	public static function checkProductPackage($path, $mode, $newIds = false) {
@@ -2158,6 +2302,12 @@ class ConfigboxCliHelper {
 	 */
 	public static function importProductPackage($path, array $validation, $mode, array &$imported = array()) {
 
+		$phpCode = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\PhpCode::class);
+
+		if ($phpCode->mayWrite() == false && ConfigboxProductTransferHelper::packageInstallsForeignCode($path, $mode, !empty($validation['reassignIds']))) {
+			throw new KenedoValidationException($phpCode->getPackageRefusal());
+		}
+
 		$filesDir = dirname($path).'/.cbx-package-files-'.getmypid();
 
 		try {
@@ -2290,10 +2440,10 @@ class ConfigboxCliHelper {
 		$db = KenedoPlatform::getDb();
 
 		if ($productId) {
-			$db->setQuery("SELECT DISTINCT `product_id` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = ".intval($productId));
+			$db->setQuery("SELECT DISTINCT `product_id` FROM `#__cbx_bom_reference_configs` WHERE `product_id` = ".intval($productId));
 		}
 		else {
-			$db->setQuery("SELECT DISTINCT `product_id` FROM `#__configbox_bom_reference_configs` ORDER BY `product_id`");
+			$db->setQuery("SELECT DISTINCT `product_id` FROM `#__cbx_bom_reference_configs` ORDER BY `product_id`");
 		}
 
 		$products = KenedoModel::getModel('ConfigboxModelProducts');
@@ -2373,27 +2523,63 @@ class ConfigboxCliHelper {
 	// Licence (ConfigboxLicense)
 	// ---------------------------------------------------------------------------------------------
 
-	/**
-	 * Commands that only make sense with an add-on follow it (spec §3.4, CLI rule). The CLI itself is
-	 * base; everything not listed here always runs - operations and retention above all.
-	 */
-	const COMMAND_ADDONS = array(
-		'configbox:materials:sync'    => array('bom'),
-		'configbox:materials:verify'  => array('bom'),
-		'configbox:mcp'               => array('ai'),
-		'configbox:token:mint'        => array('ai'),
-		'configbox:api:export'        => array('ai'),
-		'configbox:generate-types'    => array('ai'),
-		'configbox:agentlog:link'     => array('ai'),
-		'configbox:chatadvisor:relay' => array('ai'),
-		'configbox:punchout:account'  => array('ai'),
-		'configbox:client:create'     => array('ai'),
-		'configbox:recommendations:remind' => array('ai'),
-		'configbox:locator:geocode'   => array('portal'),
-	);
-
 	/** The exit code of a command refused for a missing add-on. */
 	const EXIT_ADDON_REQUIRED = 2;
+
+	/** The exit code of a command whose key does not hold what it needs, or that has no key that works. */
+	const EXIT_KEY_REFUSED = 3;
+
+	/**
+	 * What a retired command says, for scripts and scheduled jobs that still call it. Every host's console prints the
+	 * line on stderr and exits with 1; no key is asked for.
+	 *
+	 * @param string $command Its whole old name, with colons
+	 * @return string
+	 */
+	public static function getRetiredCommandText($command) {
+		$retired = \Rovexo\CbxCore\Framework\Console\CommandList::RETIRED;
+		$new = isset($retired[$command]) ? $retired[$command] : '';
+		return $command.' is now '.self::getCliInvocation($new).'. Its options have changed: see its --help.';
+	}
+
+	/**
+	 * Why a command may not run with its key - the one in the environment variable CBX_KEY, else the server key -, or
+	 * null when it may. Every host's console asks this before a command does anything, prints the line on stderr and
+	 * exits with EXIT_KEY_REFUSED. From here on the command acts as the key.
+	 *
+	 * @param string $command Its whole name, with colons: 'configbox:cache:clear'
+	 * @return string|null
+	 */
+	public static function getKeyRefusal($command) {
+		return Cbx::get(\Rovexo\CbxCore\Api\Keys\CommandGate::class)->getRefusal((string) $command, self::getGivenKey());
+	}
+
+	/**
+	 * Why the MCP server may not start: an AI needs a key of its own in CBX_KEY.
+	 *
+	 * @return string|null
+	 */
+	public static function getAssistantKeyRefusal() {
+		return Cbx::get(\Rovexo\CbxCore\Api\Keys\CommandGate::class)->getRefusalOfAssistant(self::getGivenKey());
+	}
+
+	/**
+	 * What an AI started on the server may do: what its key holds, and of that only what the command line leaves.
+	 *
+	 * @param string[] $narrowTo Permissions named on the command line; empty for no narrowing
+	 * @return string[]
+	 */
+	public static function getAssistantGrant(array $narrowTo = array()) {
+		$held = Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class)->getSet();
+		return ($narrowTo ? $held->intersect(new \Rovexo\CbxCore\Access\PermissionSet($narrowTo)) : $held)->toList();
+	}
+
+	/**
+	 * @return string The key in the environment variable CBX_KEY; '' for none
+	 */
+	protected static function getGivenKey() {
+		return trim((string) getenv(\Rovexo\CbxCore\Api\Keys\ServerKey::VARIABLE));
+	}
 
 	/**
 	 * The one line a command prints (on stderr) when its add-on is not licensed, or null when it may
@@ -2404,19 +2590,11 @@ class ConfigboxCliHelper {
 	 */
 	public static function getAddonRefusal($command) {
 
-		$command = (string) $command;
+		$entry = Cbx::get(\Rovexo\CbxCore\Framework\Console\CommandList::class)->get((string) $command);
+		$addon = ($entry === null) ? '' : $entry->description->getAddon();
 
-		if (!isset(self::COMMAND_ADDONS[$command])) {
-			return null;
-		}
+		return ($addon === '' || ConfigboxLicense::has($addon)) ? null : self::describeAddonRequired($addon);
 
-		foreach (self::COMMAND_ADDONS[$command] as $addon) {
-			if (!ConfigboxLicense::has($addon)) {
-				return self::describeAddonRequired($addon);
-			}
-		}
-
-		return null;
 	}
 
 	/**

@@ -30,6 +30,7 @@ follows only shows up with years of real rows.
 
 | § | Check | If skipped |
 |---|---|---|
+| [0](#joomla-3) | Joomla 3: update Joomla first | the installer refuses the package and changes nothing |
 | 1 | Forgotten local patches to core files | silently reverted by the upgrade |
 | 2 | Foreign keys **held by** stock columns you retyped | nothing: the update leaves the column alone and logs it |
 | 3 | Orphaned option strings | nothing: the update discards them |
@@ -42,6 +43,33 @@ follows only shows up with years of real rows.
 | 10 | Proving nothing was lost | you debug things that were never broken |
 
 ---
+
+<a id="joomla-3"></a>
+## 0. A shop on Joomla 3: Joomla first, then CBX
+
+CBX 4.2 runs on Joomla 4.0 and later. We recommend 4.4 or later: it is the bridge to Joomla 5, and Joomla itself no
+longer maintains the versions before it. On Joomla 3 the installer stops with a message before it changes anything.
+
+The order, on a copy of the website first:
+
+1. **Back up** the files and the database.
+2. **Update Joomla** from 3.10 to 4.4, with CBX 3 still installed. Joomla's own guide and its *Pre-Update Check* say what
+   has to be ready (PHP, the database, the template, other extensions). CBX's pages may not work between this step and
+   the next: put the website offline.
+3. **Install CBX 4** over CBX 3. The catalogue, the customers and the orders come along, as described on this page.
+4. **Update Joomla to 5 or 6** when you like. CBX needs no new installation for that.
+
+The other way round does not work: a CBX 4 before 4.2 on Joomla 3 is a detour, for it has to be updated again after
+Joomla.
+
+**The new files were copied over CBX 3 by hand (FTP)?** CBX does not start, says so, and leaves the database alone. To go
+back, delete everything in `components/com_configbox` **except the folder `data`** (pictures, files, customization), then
+copy CBX 3's files there. Do not only copy CBX 3's files over the new ones: the new files that stay behind stop
+CBX 3. The website then says that the files of two versions are mixed and what to delete; the database stays as it is.
+
+Code of the store that Joomla 4 no longer has (`JFactory`, `JText` and the other names with a `J` in templates and in
+the customization folder) is part of step 2. Joomla 4 still knows most of these names, Joomla 5
+only through its plugin *Behaviour - Backward Compatibility*. Write the names with a namespace instead.
 
 ## 1. Diff your installed core against the pristine release of the same version
 
@@ -226,7 +254,8 @@ JSON and notification texts — not your SQL.
 
 The CBX connection used to run with `sql_mode = ''`. It now sets the MySQL 8.0 defaults, including
 `STRICT_TRANS_TABLES` and `ONLY_FULL_GROUP_BY` (`KenedoDatabase::createDatabaseLink()`; log entry
-2026-07-27, which has the symptom table and the grep). This one you *can* test before upgrading: run
+2026-07-27, which has the symptom table and the grep). On MariaDB `ONLY_FULL_GROUP_BY` is left out: leave it out
+of the statement below as well when you test there. This one you *can* test before upgrading: run
 the old site's customization SQL against a session with the new mode —
 
 ```sql

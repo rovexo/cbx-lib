@@ -7,7 +7,7 @@ The Payments screen's manual actions: "settle" records that the money arrived (a
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `orders:write` |
+| Needs | `payments:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it acts again; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":true}` |
 

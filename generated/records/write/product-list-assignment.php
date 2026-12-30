@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductListAssignments::getPropertyDefinitions()
- * Table:      #__configbox_xref_list_product
+ * Source:     Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel::getPropertyDefinitions()
+ * Table:      #__cbx_xref_list_product
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductListAssignments, not here.
+ * Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_xref_list_product record - the storage-data object
- * ConfigboxModelProductListAssignments::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_xref_list_product record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordProductListAssignment.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

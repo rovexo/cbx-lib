@@ -34,7 +34,7 @@ class Commerce2DealService {
 
 	const LOST_REASON_MAX_LENGTH = 255;
 
-	/** configbox_strings type of a stage's title */
+	/** cbx_strings type of a stage's title */
 	const STAGE_LANG_TYPE = 150;
 
 	/** @var object[]|null memo of getStages(false) */
@@ -95,7 +95,7 @@ class Commerce2DealService {
 	protected static function getStoredTitles() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `key`, `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND TRIM(`text`) <> '' ORDER BY `language_tag`",
+		$db->setPreparedQuery("SELECT `key`, `language_tag`, `text` FROM `#__cbx_strings` WHERE `type` = :type AND TRIM(`text`) <> '' ORDER BY `language_tag`",
 			array('type' => self::STAGE_LANG_TYPE));
 
 		$titles = array();
@@ -171,7 +171,7 @@ class Commerce2DealService {
 				}
 
 				// REPLACE: there may be a row with an empty text
-				$db->setPreparedQuery("REPLACE INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)",
+				$db->setPreparedQuery("REPLACE INTO `#__cbx_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)",
 					array('type' => self::STAGE_LANG_TYPE, 'id' => $stageId, 'tag' => $tag, 'text' => $title));
 				$db->query();
 				$added++;

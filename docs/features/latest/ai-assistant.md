@@ -1,6 +1,6 @@
 ---
 sidebar_label: "The AI assistant"
-sidebar_position: 7
+sidebar_position: 7.5
 description: "What's new in the configurator chat advisor — it acts through the same API the page uses, journals every action, and files what it could not do as measured demand."
 ---
 

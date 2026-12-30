@@ -1,12 +1,16 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\Cookie;
+use Rovexo\CbxCore\Framework\Http\Cookies;
+
 /**
  * ConfigboxGoogleSetup - registers in Google Analytics 4 and Google Tag Manager what conversion tracking needs there
  * (screen Conversion tracking > Google set-up).
  *
  * The store signs in with an OAuth client of its own; nothing passes through anybody else's server. Client secret and
- * tokens are stored encrypted (#__configbox_tracking_google, one row).
+ * tokens are stored encrypted (#__cbx_tracking_google, one row).
  *
  * WHAT IS CREATED is one list, getDefinitions(). It drives the check, the creating, the instructions for doing it by
  * hand and the container file for importing. Existing entries are never changed or deleted.
@@ -162,12 +166,12 @@ class ConfigboxGoogleSetup {
 	/** @return object The stored row; empty strings before the first use */
 	public static function getConnection() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_tracking_google` WHERE `id` = 1");
+		$db->setQuery("SELECT * FROM `#__cbx_tracking_google` WHERE `id` = 1");
 		$row = $db->loadObject();
 		if (!$row) {
-			$db->setQuery("INSERT IGNORE INTO `#__configbox_tracking_google` (`id`) VALUES (1)");
+			$db->setQuery("INSERT IGNORE INTO `#__cbx_tracking_google` (`id`) VALUES (1)");
 			$db->query();
-			$db->setQuery("SELECT * FROM `#__configbox_tracking_google` WHERE `id` = 1");
+			$db->setQuery("SELECT * FROM `#__cbx_tracking_google` WHERE `id` = 1");
 			$row = $db->loadObject();
 		}
 		return $row;
@@ -180,7 +184,7 @@ class ConfigboxGoogleSetup {
 			$sets[] = '`'.$column.'` = :'.$column;
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_google` SET ".implode(', ', $sets)." WHERE `id` = 1", $values);
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_google` SET ".implode(', ', $sets)." WHERE `id` = 1", $values);
 		$db->query();
 	}
 
@@ -264,10 +268,8 @@ class ConfigboxGoogleSetup {
 	}
 
 	protected static function setStateCookie($value, $expires) {
-		setcookie(self::STATE_COOKIE, $value, array(
-			'expires' => $expires, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
-			'secure' => (strpos(KenedoPlatform::p()->getUrlBase(), 'https://') === 0),
-		));
+		$isHttps = (strpos(KenedoPlatform::p()->getUrlBase(), 'https://') === 0);
+		Cbx::get(Cookies::class)->set(new Cookie(self::STATE_COOKIE, $value, $expires, '/', '', $isHttps));
 	}
 
 	/**
@@ -488,7 +490,7 @@ class ConfigboxGoogleSetup {
 		preg_match('/\((GTM-[A-Z0-9]+)\)$/', $containers[$container], $match);
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_config_tracking` SET `tracking_measurement_id` = :measurement, `tracking_gtm_container_id` = :container", array('measurement' => $measurementId, 'container' => $match[1]));
+		$db->setPreparedQuery("UPDATE `#__cbx_config_tracking` SET `tracking_measurement_id` = :measurement, `tracking_gtm_container_id` = :container", array('measurement' => $measurementId, 'container' => $match[1]));
 		$db->query();
 		ConfigboxCacheHelper::purgeCache();
 		CbSettings::reload();

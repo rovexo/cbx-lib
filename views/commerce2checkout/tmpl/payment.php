@@ -9,7 +9,7 @@ defined('CB_VALID_ENTRY') or die();
  * partner, a company whose group says so) chooses nothing: $this->onAccountNote says how it is paid.
  */
 $this->sectionKey = 'payment';
-$this->sectionNumber = 3;
+$this->sectionNumber = 3 + $this->deliverySections;
 $this->sectionTitle = KText::_('COMMERCE2_CHECKOUT_STEP_PAYMENT');
 ?>
 <section class="cb-card cb-section commerce2-section" data-section="payment" aria-labelledby="commerce2-section-title-payment">

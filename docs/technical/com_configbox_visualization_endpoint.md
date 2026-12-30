@@ -180,7 +180,7 @@ request it sent.
 (`docs/customization/com_configbox_visualization_renderers.md`) on selections another program sends: a second shop, a
 print shop, a document generator.
 
-- Needs the add-on `ai` and an API key with `catalog:read` (`Authorization: Bearer …`).
+- Needs the add-on `ai` and an API key with `catalog:view` (`Authorization: Bearer …`).
 - **The body is the request of §1**, so another CBX store can enter this address as its image endpoint and the key as its
   authorization header. Only `product.id` and `selections` are needed; of a selection only `selection`, and `internalName`
   or `questionId`. Give `answerId` and `sku` too where the renderer goes by them: nothing is looked up.

@@ -34,7 +34,7 @@ class ConfigboxBomPushHelper {
 		$orderId = (int) $orderId;
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id`, `created_on`, `status`, `store_id`, `user_id` FROM `#__cbcheckout_order_records` WHERE `id` = ".$orderId);
+		$db->setQuery("SELECT `id`, `created_on`, `status`, `store_id`, `user_id` FROM `#__cbx_classic_order_records` WHERE `id` = ".$orderId);
 		$order = $db->loadAssoc();
 
 		if (!$order) {
@@ -47,7 +47,7 @@ class ConfigboxBomPushHelper {
 			throw new KenedoValidationException(KText::sprintf('Order %s carries no materials - the products had no ready materials list when it was placed.', $orderId));
 		}
 
-		$db->setQuery("SELECT * FROM `#__cbcheckout_order_users` WHERE `order_id` = ".$orderId." LIMIT 1");
+		$db->setQuery("SELECT * FROM `#__cbx_classic_order_users` WHERE `order_id` = ".$orderId." LIMIT 1");
 		$address = $db->loadAssoc() ?: array();
 
 		$customer = array(
@@ -148,7 +148,7 @@ class ConfigboxBomPushHelper {
 	public static function getPushableSources() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `title`, `source_key`, `settings` FROM `#__configbox_part_sources` WHERE `is_active` = 1 ORDER BY `ordering`, `id`");
+		$db->setQuery("SELECT `id`, `title`, `source_key`, `settings` FROM `#__cbx_part_sources` WHERE `is_active` = 1 ORDER BY `ordering`, `id`");
 		$sources = array();
 
 		foreach ($db->loadAssocList() ?: array() as $source) {
@@ -226,7 +226,7 @@ class ConfigboxBomPushHelper {
 			KLog::log('Materials: pushing order '.$orderId.' to source '.$sourceId.' failed: '.$e->getMessage(), ConfigboxBomHelper::LOG_CHANNEL);
 		}
 
-		KenedoPlatform::getDb()->insertObject('#__cbcheckout_order_bom_pushes', $record, 'id');
+		KenedoPlatform::getDb()->insertObject('#__cbx_classic_order_bom_pushes', $record, 'id');
 
 		$result = array('id' => (int) $record->id, 'status' => $record->status, 'erpDocumentId' => $record->erp_document_id, 'message' => $record->message, 'sourceId' => $sourceId, 'sourceTitle' => $source['title']);
 
@@ -282,7 +282,7 @@ class ConfigboxBomPushHelper {
 	public static function getPushesOfOrder($orderId) {
 		$db = KenedoPlatform::getDb();
 		// The title as it was at push time; a source deleted since still reads by name.
-		$db->setQuery("SELECT `push`.*, COALESCE(`source`.`title`, `push`.`source_title`) AS `source_title` FROM `#__cbcheckout_order_bom_pushes` AS `push` LEFT JOIN `#__configbox_part_sources` AS `source` ON `source`.`id` = `push`.`source_id` WHERE `push`.`order_id` = ".intval($orderId)." ORDER BY `push`.`id` DESC");
+		$db->setQuery("SELECT `push`.*, COALESCE(`source`.`title`, `push`.`source_title`) AS `source_title` FROM `#__cbx_classic_order_bom_pushes` AS `push` LEFT JOIN `#__cbx_part_sources` AS `source` ON `source`.`id` = `push`.`source_id` WHERE `push`.`order_id` = ".intval($orderId)." ORDER BY `push`.`id` DESC");
 		return $db->loadObjectList() ?: array();
 	}
 
@@ -295,7 +295,7 @@ class ConfigboxBomPushHelper {
 			return '';
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `country_2_code` FROM `#__configbox_countries` WHERE `id` = ".intval($countryId));
+		$db->setQuery("SELECT `country_2_code` FROM `#__cbx_countries` WHERE `id` = ".intval($countryId));
 		return (string) $db->loadResult();
 	}
 

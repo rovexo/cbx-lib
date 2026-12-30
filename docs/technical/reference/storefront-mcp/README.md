@@ -8,7 +8,7 @@ The tools a customer's own AI agent shops with. **51 tools.** Every call acts **
 
 Two things decide whether a tool is offered:
 
-1. **The scope** of the connection: `storefront:read` (browse) or `storefront:write` (configure, the cart, quotes and orders). A connection without a customer - the store's public catalogue, when the store allows it - has `storefront:read` only.
+1. **The scope** of the connection: `shop:view` (browse) or `shop:manage` (configure, the cart, quotes and orders). A connection without a customer - the store's public catalogue, when the store allows it - has `shop:view` only.
 2. **What the customer lets this agent do** - the permission level the customer picks when connecting it (and can change in the customer area). Each level includes the ones listed before it:
 
 | Level | What the agent may do |

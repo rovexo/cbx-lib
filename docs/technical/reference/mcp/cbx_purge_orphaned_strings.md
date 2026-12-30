@@ -2,12 +2,12 @@
 
 # cbx_purge_orphaned_strings
 
-Delete the translations whose record no longer exists (rows of configbox_strings left behind by records deleted outside the API). Housekeeping that changes nothing visible; cbx_describe_install reports how many there are first. Reports how many went per type.
+Delete the translations whose record no longer exists (rows of cbx_strings left behind by records deleted outside the API). Housekeeping that changes nothing visible; cbx_describe_install reports how many there are first. Reports how many went per type.
 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:write` |
+| Needs | `system:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}` |
 

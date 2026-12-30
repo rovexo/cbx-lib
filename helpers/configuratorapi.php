@@ -115,15 +115,9 @@ class ConfigboxConfiguratorApiHelper {
 	 * (textbox, slider, calendar, upload, …) are not judged here — their validation is the engine's
 	 * isValidValue(), which knows about min/max, input restrictions and file rules.
 	 *
-	 * WHY THIS EXISTS. The engine's isValidValue() checks bounds and upload rules but never checks
-	 * that a selection is one of the question's answers, so `makeSelection` will happily store the id
-	 * of an answer belonging to a DIFFERENT question, or one that does not exist at all — leaving a
-	 * cart position holding a selection that renders as the raw number and prices at zero. The
-	 * storefront never sends such a value, which is why it has gone unnoticed. Any other client can.
-	 *
-	 * This guards the API boundary rather than changing isValidValue(), deliberately: the shared
-	 * engine path is what the live configurator runs on, and tightening it is a change that deserves
-	 * its own pass with the storefront's tests green. Recorded in the contract as a known gap.
+	 * WHY THIS EXISTS. The engine's isValidValue() decides about bounds and upload rules. Whether a
+	 * selection is one of the question's own answers - and not the id of an answer belonging to a
+	 * DIFFERENT question, or of one that does not exist at all - is decided here, at the API boundary.
 	 *
 	 * @param ConfigboxQuestion $question
 	 * @param string            $selection
@@ -175,11 +169,9 @@ class ConfigboxConfiguratorApiHelper {
 	/**
 	 * Whether a numeric value is inside the bounds the question currently advertises.
 	 *
-	 * THE ENGINE DOES NOT CHECK THIS, and the gap is visible from outside: getStructure reports a
-	 * question's `constraints.max`, and setSelection then accepted a value above it with
-	 * `accepted:true` and stored it. Measured on the cascade fixture - a steel frame puts the
-	 * calculated maximum width at 700, and 900 went in and priced. A client told about a bound the
-	 * store does not enforce is worse off than one told nothing.
+	 * getStructure reports a question's `constraints.max`, and setSelection refuses a value above it:
+	 * where a steel frame puts the calculated maximum width at 700, 900 is not accepted. A bound a
+	 * client is told about is a bound the store enforces.
 	 *
 	 * Only bounds that are IN FORCE count, exactly as projectConstraints() decides: the setting says
 	 * whether there is one, and a calculated bound can still come out empty. A non-numeric selection
@@ -542,11 +534,9 @@ class ConfigboxConfiguratorApiHelper {
 	 *
 	 * The two are orthogonal and both must be satisfied for a price to appear: the group setting says
 	 * "this customer never sees prices", the product setting says "this product is not sold at a
-	 * price we print". Until now only the group one reached the runtime API — the four
-	 * `pm_*_show_prices` / `pm_*_show_questionprices` flags were read exclusively by
-	 * views/blockpricing, so a product configured to hide its prices still shipped full `price`
-	 * objects to every headless client, to the MCP tools and to the chat advisor. That is the gap
-	 * this closes.
+	 * price we print". The four `pm_*_show_prices` / `pm_*_show_questionprices` flags hold for every
+	 * reader alike: the pages (views/blockpricing), headless clients, the MCP tools and the chat
+	 * advisor.
 	 *
 	 * Resolution FAILS CLOSED: an unresolvable product hides prices rather than showing them. A
 	 * price shown to someone who should not see it cannot be taken back; a price withheld in error
@@ -2950,11 +2940,10 @@ class ConfigboxConfiguratorApiHelper {
 		$out['openQuestions'] = $open;
 		$out['complete'] = (count($open) === 0);
 
-		// This one had NO price gate at all, which made it a hole in the customer-group gate and not
-		// just the product one: `$raw` is the engine's own payload, so it carries pricing regardless
-		// of who is asking. setSelection is the API-facing write — the contract's "projection" — and
-		// it is the tool the chat advisor calls to make a choice, so a hide-prices visitor was handed
-		// a price the moment anything was selected, even though every read they made was clean.
+		// Both price gates hold here, the customer group's and the product's: `$raw` is the engine's own
+		// payload, so it carries pricing regardless of who is asking. setSelection is the API-facing
+		// write — the contract's "projection" — and it is the tool the chat advisor calls to make a
+		// choice, so its answer shows a price only to somebody whose reads show one.
 		$position = self::bindPosition($positionId);
 		$productId = $position ? $position->prod_id : 0;
 
@@ -3229,7 +3218,7 @@ class ConfigboxConfiguratorApiHelper {
 
 		// The customer the cart is raised for (a sales partner binds one), else its owner
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `cbx_customer_party_id` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => (int) $cartDetails->id));
+		$db->setPreparedQuery("SELECT `cbx_customer_party_id` FROM `#__cbx_carts` WHERE `id` = :id", array('id' => (int) $cartDetails->id));
 		$partyId = (int) $db->loadResult();
 		if (!$partyId && !empty($cartDetails->user_id)) {
 			$partyId = (int) ConfigboxCommerce2Party::getPartyIdForCbUser((int) $cartDetails->user_id, false);

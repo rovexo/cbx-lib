@@ -2,7 +2,7 @@
 
 # Webhook payload: `payment`
 
-What `resource` holds in the events about a payment - as `GET /cbx-api/v1/commerce/payments/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a payment - as `GET /cbx-api/v1/commerce/payments/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `payments:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 One payment attempt against a Commerce order, as the payment provider reported it. Written by the payment service only.
 

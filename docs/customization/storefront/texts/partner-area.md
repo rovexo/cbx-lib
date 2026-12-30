@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Sales partner area
 
 # Default texts: Sales partner area
 
-433 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
+451 of the texts CBX ships, for the screen [Sales partner area](../partner-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -21,6 +21,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `BUYER_TYPE_COMPANY_NAME_MISSING` | `Enter the name of the company.` | `Inserisca la ragione sociale dell'azienda.` (Italian) |
 | `BUYER_TYPE_MISSING` | `Choose whether you buy as a private person or for a company.` | `Prosimy wybrać, czy kupują Państwo jako osoba prywatna, czy dla firmy.` (Polish) |
 | `BUYER_TYPE_STORE_REFUSED` | `Your choice of private person or company could not be saved. Please check it and try again.` | `Ihre Wahl zwischen Privatperson und Firma konnte nicht gespeichert werden. Bitte prüfen Sie sie und versuchen Sie es erneut.` (German) |
+| `CBX_ORDER_STATUS_PARTLY_SHIPPED` | `Partly shipped` | `Partiellement expédiée` (French (Canada)) |
+| `CBX_SHIPMENTS_NOT_YET` | `Not shipped yet` | `Noch nicht versendet` (German) |
+| `CHECKOUT_DELIVERY_LABEL` | `Delivery` | `Spedizione` (Italian) |
 | `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
 | `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
 | `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |
@@ -69,6 +72,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_HANDED_OVER_TO_YOU` | `%s, handed over to you` | `%s, transferat către dumneavoastră` (Romanian) |
 | `COMMERCE2_LABEL_FIRST_NAME` | `First name` | `Nome próprio` (Portuguese) |
 | `COMMERCE2_LABEL_LAST_NAME` | `Last name` | `Vezetéknév` (Hungarian) |
+| `COMMERCE2_MANDATE_OVER_COMPANY` | `It is above what %s lets the buyer order per order (%s net).` | `Meghaladja azt az összeget, amelyet a következő cég rendelésenként engedélyez a vásárlónak: %s (%s nettó).` (Hungarian) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION` | `It is above what the assistant may order by itself (%s net).` | `Bu tutar, asistanın kendi başına sipariş verebileceği limitin üzerinde (KDV hariç %s).` (Turkish) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION_MONTH` | `With it the assistant would be above what it may order by itself per month (%s net, %s ordered so far).` | `Tämän myötä avustaja ylittäisi summan, jonka se saa tilata itsenäisesti kuukaudessa (raja %s veroton, tähän mennessä tilattu %s).` (Finnish) |
+| `COMMERCE2_MANDATE_OVER_MONTH` | `With it the buyer would be above what %s lets them order per month (%s net, %s ordered so far).` | `Avec ce montant, l’acheteur dépasserait ce que %s l’autorise à commander par mois (%s avant taxes, %s commandés jusqu’à présent).` (French (Canada)) |
 | `COMMERCE2_ORDER_STATUS_CANCELLED` | `Cancelled` | `İptal edildi` (Turkish) |
 | `COMMERCE2_ORDER_STATUS_COMPLETED` | `Completed` | `Abgeschlossen` (German) |
 | `COMMERCE2_ORDER_STATUS_CONFIRMED` | `Confirmed` | `Visszaigazolva` (Hungarian) |
@@ -140,7 +147,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT` | `The two passwords are not the same.` | `Les deux mots de passe ne sont pas identiques.` (French (Canada)) |
 | `COMMERCE2_PARTNER_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_PARTNER_ISSUES_MANY` | `%s fields need your attention - they are marked below.` | `Velden die uw aandacht nodig hebben: %s – ze zijn hieronder gemarkeerd.` (Dutch) |
-| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione - è contrassegnato qui sotto.` (Italian) |
+| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione – è contrassegnato qui sotto.` (Italian) |
 | `COMMERCE2_PARTNER_JOIN_CHOOSE` | `Choose the company the applicant belongs to.` | `Choisissez la société à laquelle le candidat appartient.` (French (Canada)) |
 | `COMMERCE2_PARTNER_LABEL_COMMISSION` | `Commission` | `Provvigione` (Italian) |
 | `COMMERCE2_PARTNER_LABEL_OVERAGE` | `Share of the overage` | `Részesedés az árkülönbözetből` (Hungarian) |
@@ -237,6 +244,14 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_STATE_OPEN` | `Open` | `Em aberto` (Portuguese (Brazil)) |
 | `COMMERCE2_QUOTE_STATE_ORDERED` | `Ordered` | `Pedido realizado` (Spanish) |
 | `COMMERCE2_QUOTE_STATE_READY` | `Ready to accept` | `Valmis hyväksyttäväksi` (Finnish) |
+| `COMMERCE2_QUOTE_STATUS_ACCEPTED` | `Accepted` | `Zaakceptowana` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_CONVERTED` | `Converted` | `Transformată în comandă` (Romanian) |
+| `COMMERCE2_QUOTE_STATUS_DECLINED` | `Declined` | `Elutasítva` (Hungarian) |
+| `COMMERCE2_QUOTE_STATUS_DRAFT` | `Draft` | `Wersja robocza` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_EXPIRED` | `Expired` | `Platnost vypršela` (Czech) |
+| `COMMERCE2_QUOTE_STATUS_REQUESTED` | `Price requested` | `Fiyat talep edildi` (Turkish) |
+| `COMMERCE2_QUOTE_STATUS_RETURNED` | `Returned for changes` | `Zur Überarbeitung zurückgegeben` (German) |
+| `COMMERCE2_QUOTE_STATUS_SENT` | `Awaiting acceptance` | `In attesa di accettazione` (Italian) |
 | `COMMERCE2_STORE_EXIT_SELF_QUOTE` | `Request a quote` | `Demander une soumission` (French (Canada)) |
 | `COMMERCE2_STORE_HOST_ORDER_NUMBER` | `Number in the shop` | `Numéro dans la boutique` (French (Canada)) |
 | `COMMERCE2_STORE_HOST_TOTAL` | `%s with shipping and tax` | `%s, livraison et taxes comprises` (French) |
@@ -285,7 +300,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `DEAL_STAGE_UNKNOWN` | `There is no deal stage %s.` | `Fáze obchodního případu %s neexistuje.` (Czech) |
 | `DEAL_STATUS_LOST` | `Lost` | `Elvesztett` (Hungarian) |
 | `DEAL_STATUS_OPEN` | `Open` | `Otevřeno` (Czech) |
-| `DEAL_STATUS_UNKNOWN` | `The deal status must be open, won or lost - not %s.` | `Fırsat durumu açık, kazanıldı veya kaybedildi olmalıdır - şu değer geçersiz: %s.` (Turkish) |
+| `DEAL_STATUS_UNKNOWN` | `The deal status must be open, won or lost - not %s.` | `Fırsat durumu açık, kazanıldı veya kaybedildi olmalıdır – şu değer geçersiz: %s.` (Turkish) |
 | `DEAL_STATUS_WON` | `Won` | `Câștigată` (Romanian) |
 | `FORM_TOKEN_INVALID` | `This page was open for a long time and is no longer valid. Please reload it and try again.` | `Această pagină a fost deschisă mult timp și nu mai este valabilă. Vă rugăm să o reîncărcați și să încercați din nou.` (Romanian) |
 | `INVITATION_ACCEPT_FAILED` | `Your account could not be set up just now. Please try again in a moment, or ask the shop for help.` | `Contul dumneavoastră nu a putut fi creat momentan. Vă rugăm să încercați din nou peste puțin timp sau să cereți ajutor magazinului.` (Romanian) |
@@ -377,6 +392,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PARTNER_TEAM_INVITE_TITLE` | `Invite a colleague` | `Bir iş arkadaşını davet et` (Turkish) |
 | `PARTNER_TEAM_INVITED` | `The invitation went to %s. They join your company as soon as they accept it.` | `Invitationen er sendt til %s. Vedkommende bliver en del af din virksomhed, så snart invitationen er accepteret.` (Danish) |
 | `PARTNER_TEAM_INVITED_APPROVAL` | `The invitation went to %s. Once they accept it, the store checks the request and lets them in.` | `De uitnodiging is naar %s gestuurd. Zodra de persoon accepteert, beoordeelt de webshop de aanvraag en geeft toegang.` (Dutch) |
+| `PARTNER_TEAM_JOIN_PAUSED` | `The sales partner account of this company is paused, so you cannot join it at the moment. Please get in touch with us.` | `La cuenta de socio comercial de esta empresa está en pausa, por lo que en este momento no puede unirse a ella. Póngase en contacto con nosotros.` (Spanish) |
 | `PARTNER_TEAM_LAST_SIGN_IN` | `Last sign-in` | `Último inicio de sesión` (Spanish) |
 | `PARTNER_TEAM_LAST_SUPERVISOR` | `Your company needs at least one supervisor. Make somebody else supervisor first.` | `Państwa firma musi mieć co najmniej jednego kierownika zespołu. Najpierw należy nadać tę rolę komuś innemu.` (Polish) |
 | `PARTNER_TEAM_LAST_SUPERVISOR_SUSPEND` | `Your company needs at least one active supervisor - this one cannot be suspended.` | `В Вашей компании должен быть хотя бы один активный руководитель — эту учетную запись нельзя заблокировать.` (Russian) |
@@ -390,6 +406,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PARTNER_TEAM_REMOVE_CONFIRM_ACCESS` | `Their API keys and AI agent connections are switched off. Their shop login stays theirs, without access to the partner area.` | `As respetivas chaves de API e ligações de agentes de IA são desativadas. O início de sessão na loja continua a pertencer-lhe, sem acesso à área de parceiro.` (Portuguese) |
 | `PARTNER_TEAM_REMOVE_CONFIRM_LEAD` | `Take %s out of your company?` | `Îl scoateți pe %s din compania dumneavoastră?` (Romanian) |
 | `PARTNER_TEAM_REMOVE_CONFIRM_MOVE` | `Their %s move to you and stay with the company. They still show who made them.` | `Ofertele și comenzile acestei persoane (%s) trec la dumneavoastră și rămân la companie. Ele arată în continuare cine le-a creat.` (Romanian) |
+| `PARTNER_TEAM_REMOVE_NO_SUPERVISOR` | `This person cannot be removed, because %s has no other active supervisor to take over their quotes and orders. Make somebody else supervisor first.` | `Этого пользователя нельзя удалить: у компании «%s» нет другого активного руководителя, который принял бы его коммерческие предложения и заказы. Сначала назначьте руководителем кого-то другого.` (Russian) |
 | `PARTNER_TEAM_REMOVED_DONE` | `Your colleague no longer works for the company here.` | `Colegul dumneavoastră nu mai lucrează aici pentru companie.` (Romanian) |
 | `PARTNER_TEAM_REQUEST_NOTE` | `Invited by %1$s, supervisor of %2$s.` | `Zaproszenie od: %1$s (kierownik zespołu, %2$s).` (Polish) |
 | `PARTNER_TEAM_ROLE_EMPLOYEE` | `Employee` | `Zaměstnanec` (Czech) |
@@ -407,6 +424,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PARTNER_TEAM_VISIBILITY_OWN` | `Only their own quotes and orders` | `Seulement leurs propres soumissions et commandes` (French (Canada)) |
 | `PARTNER_TEAM_WITHDRAW` | `Withdraw` | `Trekk tilbake` (Norwegian) |
 | `PARTNER_TEAM_WITHDRAW_CONFIRM` | `Withdraw the invitation to %s? Its link stops working.` | `Şu kişiye gönderilen davet geri çekilsin mi: %s? Bağlantısı çalışmayı durdurur.` (Turkish) |
+| `PRICES_ON_REQUEST_ORDER_REFUSED` | `Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.` | `Ihre Preise erhalten Sie mit einem Angebot, deshalb kann dieser Warenkorb nicht direkt bestellt werden. Fordern Sie ein Angebot an – sobald der Shop die Preise freigegeben hat, können Sie es annehmen.` (German) |
 | `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
 | `QUOTE_DIALOG_SEARCH_OWN` | `Number or reference` | `Numer lub numer referencyjny` (Polish) |
 | `QUOTE_NOT_AVAILABLE_USE_CART` | `You cannot request quotes online with your account. Please put your configuration in the cart instead.` | `Mit Ihrem Konto können Sie online keine Angebote anfordern. Bitte legen Sie Ihre Konfiguration stattdessen in den Warenkorb.` (German) |

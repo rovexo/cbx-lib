@@ -525,17 +525,14 @@
             "x-configbox-property-type": "id"
         },
         "joomla_user_group_id": {
-            "description": "Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. Platform-dependent: this field only applies on joomla, magento2. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. Host-dependent: this field only applies where a customer group stands for a group of the host (Joomla, Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": [
                 "integer",
                 "null"
             ],
             "x-configbox-datatype": "int unsigned NULL",
             "x-configbox-logical-type": "integer",
-            "x-configbox-platforms": [
-                "joomla",
-                "magento2"
-            ],
+            "x-configbox-only-where": "host-has-account-groups",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
                 "entity": null,

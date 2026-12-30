@@ -9,7 +9,7 @@ Source references are point-in-time (component **3.8.265**, December 2026); veri
 
 | Piece | Where |
 |---|---|
-| Rules, reading, changing | `helpers/commerce2partnerteam.php` (`ConfigboxCommerce2PartnerTeam`) |
+| Rules, reading, changing | the services under `src/Customer/Partners/`: `PartnerTeamRoles`, `PartnerDocumentVisibility`, `PartnerColleagues`, `PartnerSupervisors` (what a supervisor may do), `PartnerTeamChanges` and `PartnerTeamRemovals` (what the store does), `PartnerTeamInvitations`. `ConfigboxCommerce2PartnerTeam` (`helpers/commerce2partnerteam.php`) keeps the old names and passes each call on |
 | Schema | `helpers/updates/3.8.265.php` |
 | Visibility | `Commerce2QuoteService::visibilityCondition()` / `getQuotesOpenForLines()`, `Commerce2CommissionService::getPartnerTotals($partnerId, $ownOfPartyId)`, the customers tab's counts (`ConfigboxViewCommerce2Partner`) |
 | Partner area Company tab | `views/commerce2partner/tmpl/tab_company.php`, which renders `colleagues.php` (and that `colleague_roles_help.php`) with `renderView()`; acts in `ConfigboxControllerCommerce2Partner::runColleagueAct()` |
@@ -38,7 +38,11 @@ with the `partnerRole` diff for free), and it is deleted when the person leaves.
 `ConfigboxCommerce2PartnerTeam::seesAllDocuments($partyId)`:
 
 - true for anybody who is no approved partner's person, for the organization party itself, and for a
-  supervisor (suspended supervisors cannot sign in anyway);
+  supervisor who is not suspended;
+- false for a **suspended supervisor**, whatever the employees see
+  (`PartnerTeamRoles::isSuspendedSupervisor()`): they cannot sign in, but an API key or a job that still
+  asks for them gets their own documents only. `mayWorkOnPartnerQuote()` answers false for them on
+  every quote, their own included. A suspended employee is as before: the partner's visibility;
 - otherwise the partner's `employee_visibility`, `inherit` → setting `partner_employee_visibility`.
 
 When false, `visibilityCondition()` returns only
@@ -98,8 +102,8 @@ office (Quotes, Orders, the company's card) shows a partner's documents unchange
 
 ### Migration default
 
-3.8.265 adds `employee_visibility` with default `inherit` and, in the same run, writes `all` on every
-existing `sales_partner` row - before this version every colleague saw every document. The setting's
+3.8.265 adds `employee_visibility` with default `inherit` and, in the same run, writes `all` (every
+colleague sees every document) on every existing `sales_partner` row. The setting's
 default `own` therefore reaches only partners made afterwards. Nobody is made a supervisor by the
 update. (The alternative - `own` everywhere and every existing employee a supervisor - was rejected:
 it would silently give every existing employee invite, suspend and remove powers over their
@@ -111,12 +115,17 @@ Shared by the supervisor's tab and the back office (`setRole()`, `setSuspended()
 
 - a role is `employee` or `supervisor`;
 - **a partner that has an active supervisor keeps one**: demoting or suspending the last active one is
-  refused (`isLastSupervisor()`), also for staff; staff may still remove the last supervisor;
-- a supervisor never acts on their own account (`assertMayActOn()`), and must be an active supervisor
-  of an approved partner (`assertSupervisor()`).
+  refused (`PartnerTeamRoles::isLastSupervisor()`), also for staff. The store's Remove takes the last
+  supervisor out only when they have no quotes and orders (below);
+- a supervisor never acts on their own account (`PartnerSupervisors::needPartnerToActOn()`), and must be an
+  active supervisor of an approved partner (`PartnerSupervisors::needPartnerOf()`, old name `assertSupervisor()`).
 
-**Remove** (`remove()` by a supervisor, `removeByStaff()` from the Employees list when another active
-supervisor exists): in one transaction the leaver's documents get `handed_over_from_party_id` /
+**Remove** (`remove()` by a supervisor, `removeByStaff()` from the Employees list): `removeByStaff()` hands
+over to another active supervisor of the partner. Where there is none and the person wrote a quote or an
+order (`hasDocuments()`), it refuses with `PARTNER_TEAM_REMOVE_NO_SUPERVISOR` (a `KenedoValidationException`,
+shown by the list) and the person stays - also the last supervisor, so
+that the documents always have somebody who can work on them. Somebody with nothing to hand over leaves all the
+same, with `member.removed` told and their machine access ended. In one transaction the leaver's documents get `handed_over_from_party_id` /
 `handed_over_at` (first hand-over only) and the receiving supervisor as `author_party_id` - the
 **customer is left alone**, it is the partner's customer; then the `works_at` row and the
 `cbx_company_user` row go. Afterwards `ConfigboxCommerce2Mandate::endMachineAccessOf()` revokes API
@@ -137,7 +146,11 @@ one, then calls `ConfigboxInvitationHelper::invite()` with kind `sales_partner`,
   invited address, **Join the company** posts to `acceptWithAccount()`, which burns the token
   (`UPDATE … WHERE token_hash = …`, the same once-only rule as `accept()`), joins and redirects to the
   partner area. Signed in as somebody else: refused, the token stays.
-- `joinFromInvitation()`: with `partner_colleague_approval = 1` the person gets a **pending**
+- `joinFromInvitation()` (`PartnerTeamInvitations::join()`) first asks that the company is a sales partner
+  with status `approved`: an invitation to a paused (or not yet approved) partner, or to a company that is no
+  sales partner, joins nobody and makes no pending row - `PARTNER_TEAM_JOIN_PAUSED` /
+  `PARTNER_TEAM_NOT_A_PARTNER` as a `KenedoValidationException`. `acceptWithAccount()` hands the link back, so
+  it works again once the partner is active. Then: with `partner_colleague_approval = 1` the person gets a **pending**
   `cbx_company_user` row naming the partner (`company_id`, note "Invited by …"), the store is notified
   like for an application, and `decideEmployee()` approves them; otherwise `addPersonByCbUser()` and,
   for a supervisor invitation, `partner_role = 'supervisor'`.
@@ -151,7 +164,7 @@ Callers ask `method_exists()` first; WordPress and Magento show a dash until the
 
 `sampledata/definition.php`: Alpenland Vertrieb GmbH has `'employeeVisibility' => 'own'`; the accounts
 section's `partnerRole` makes `test-automation-partner@`, `test-automation-partner-quoteonly@` and
-`martin+sales-partner@` supervisors, and `martin+sales-partner-employee@` ("Lena Brandstätter") an
+the `sales-partner` account supervisors, and the `sales-partner-employee` account ("Lena Brandstätter") an
 employee whose `ownDocuments` (4 quotes, 2 orders) are taken over from the company's newest documents
 without a named maker. `tools/setup-shared-accounts.php` creates that login.
 

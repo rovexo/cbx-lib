@@ -1,6 +1,6 @@
 ---
 sidebar_label: "Quote, order and company screens"
-description: "Change the back office's quote, order and company screens from your customization folder: the template parts and what each needs on $this, the onConfigboxGetDocumentFacts event that adds a line to a box, your own fields in forms, lists and filters, and the stable classes and data attributes."
+description: "Change the back office's quote, order and company screens from your customization folder: the template parts and what each needs on $this, the onConfigboxGetDocumentFacts event that adds a line to a box, your own fields in forms, lists and filters, a filter class of your own in the quote lists, and the stable classes and data attributes."
 ---
 
 # Customization — The back office's quote, order and company screens
@@ -15,6 +15,7 @@ Start with the smallest of these:
 |---|---|
 | Show one more line in a box (an ERP number beside the customer) | [the event `onConfigboxGetDocumentFacts`](#1-a-line-more-in-a-box) |
 | Store a field of your own with a quote, an order or a company, show it in the list, filter by it | [a property](#2-fields-of-your-own) |
+| Filter the quote lists by something that is no field of the quote (a currency, a product, a region) | [a filter class](#5-a-filter-of-your-own-in-the-quote-lists) |
 | Change the HTML of one section | [a template part](#3-template-parts) |
 | Change colours, spacing, borders | [`custom.css`](#4-classes-tokens-and-scripts) |
 | Change a label or a hint | [a language override](com_configbox_language_overrides.md) |
@@ -114,7 +115,7 @@ scripts work on (section 4). In a part `$this` is the view; what it uses is name
 | Part | Section | Uses on `$this` |
 |---|---|---|
 | `settings` | The line with pricing and validity | `quotePricingModeLabel`, `quoteValidityDays`, `waitingCount`, `mayOpenSettings`, `urlSettings` |
-| `filters` | The **Filter quotes** panel | `quoteFilters`, `filterChoices`, `activeFilterCount`, `urlList`, `urlReset` |
+| `filters` | The **Filter quotes** panel: one input per filter, [your own](#5-a-filter-of-your-own-in-the-quote-lists) included | `quotePanelFilters` (the filters, by key, in the order of their positions), `quoteFilters` (their values), `activeFilterCount`, `urlList`, `urlReset`. `filterChoices` is still set for a copy of the part made before CBX 4.2.0 |
 
 ### A Commerce order: view `salesorder`
 
@@ -256,10 +257,159 @@ model's properties (`listValue`), so a property customization of `reviews` can r
 
 Forms post to core tasks: keep `ConfigboxFormTokenHelper::getHiddenField()` and the field names.
 
-## 5. What cannot be changed this way
+## 5. A filter of your own in the quote lists
 
-- **The filters of the Quotes panel** are a fixed set, checked by `ConfigboxQuotePricing::cleanFilters()`. A
-  filter of your own comes with a field of your own (section 2).
+The **Filter quotes** panel of the back office and the storefront page **Quotes** of the people who price share
+their filters. Each filter is a small class. You add one with a class of your own; core is not edited. From
+CBX 4.2.
+
+Put the class in `src/Sales/Quotes/Filters/` of your customization folder. The file name is the class name.
+The namespace is `CbxCustom\Sales\Quotes\Filters`. The class extends
+`Rovexo\CbxCore\Sales\Quotes\QuoteListFilter`. There is nothing to register.
+
+`src/Sales/Quotes/Filters/CurrencyFilter.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace CbxCustom\Sales\Quotes\Filters;
+
+use KText;
+use Rovexo\CbxCore\Sales\Quotes\QuoteListCondition;
+use Rovexo\CbxCore\Sales\Quotes\QuoteListFilter;
+
+class CurrencyFilter extends QuoteListFilter
+{
+    public function getKey(): string
+    {
+        return 'currency';
+    }
+
+    public function getLabel(): string
+    {
+        return KText::_('Currency');
+    }
+
+    public function getChoices(): array
+    {
+        return ['EUR' => 'Euro', 'USD' => 'US dollar'];
+    }
+
+    public function getCondition(int|string $value, array $filters): ?QuoteListCondition
+    {
+        return new QuoteListCondition('q.`currency` = :currency', ['currency' => $value]);
+    }
+}
+```
+
+Both lists now have a dropdown **Currency** after their own filters. Paging, sorting, the count of set filters
+and **Reset** work as for the others. A link can set it:
+`ConfigboxQuotePricing::getListLink(array('currency' => 'USD'))`.
+
+**What the class says**
+
+| Method | Returns | Without it |
+|---|---|---|
+| `getKey()` | The filter's name: `qp[<key>]` in the back office, `f[<key>]` on the storefront page, and the end of the input's classes. Small letters, digits and `_`, a letter first, 40 at most | required |
+| `getLabel()` | The label, through `KText` so that a [language override](com_configbox_language_overrides.md) can change it | required |
+| `getCondition($value, $filters)` | What a chosen value adds to the query, or `null` for nothing. It is asked only when the filter is set. `$filters` holds every filter's value by key | required |
+| `getInput()` | The input, one of the `QuoteListFilter::INPUT_` constants below | a dropdown |
+| `getChoices()` | For a dropdown: value => text. The empty choice (**All**) is the list's. It is asked each time a request is checked: keep the result in a property when it costs a query | no choices |
+| `getDefault()` | The value that means "not set": `''`, or `0` for a dropdown of ids | `''`, and `0` for a checkbox |
+| `getPosition()` | Where the input stands. The lists' own have 100, 200 ... 1700 (see below) | `10000`: after the lists' own |
+| `isOfferedIn($list)` | Whether a list shows the input: `QuoteListFilters::LIST_BACK_OFFICE` or `LIST_PRICING` (the storefront page) | both |
+| `clean($value)` | The request's text made safe to keep, see the inputs | by the input |
+
+**The inputs**
+
+| `getInput()` | Shows | A request's value is kept when |
+|---|---|---|
+| `INPUT_SELECT` | A dropdown of `getChoices()` | it is one of the choices. Anything else counts as "not set" |
+| `INPUT_TEXT`, `INPUT_SEARCH` | A line of text | always, cut to 100 characters |
+| `INPUT_DATE` | A day | it has the form `2026-12-24` |
+| `INPUT_AMOUNT` | A number with decimals | it is a number, with a point or a comma |
+| `INPUT_CHECKBOX` | A checkbox, with the list's other checkboxes | ticked gives `1` |
+
+A range of days is two filters, "from" and "until". Extend `Rovexo\CbxCore\Sales\Quotes\Filters\DayFilter` for
+each: it has the input and the condition, you write `getKey()`, `getLabel()`, `getColumn()` (the column, as in
+``'q.`created_at`'``) and, for "until", `isUntil()` returning `true`. The column holds times in UTC and the days are those
+of the reader's time zone; for a column that holds days without a time, let `hasTimes()` return `false`. A class that is `abstract` is not a filter:
+keep what your filters share in one.
+
+**The condition**
+
+- Write the SQL for the `WHERE`, without `AND` in front. Name a placeholder for every value (`:currency`) and
+  hand the values over as the second argument. **Never put a value into the SQL text.** CBX binds the values on
+  the storefront page and escapes them in the back office.
+- A value is a number or a text. For a list of values write one placeholder each.
+- The tables are `q` (the quote, `#__cbx_quote`), `c` (the customer, `#__cbx_party`), `sp` (the sales partner,
+  `#__cbx_company`) and `m` (the regional sales manager). There are no joins of your own: look into another
+  table with a subquery, as in ``q.`id` IN (SELECT `quote_id` FROM `#__cbx_quote_line` WHERE `product_id` = :product)``.
+- A condition with an `OR` in it is put in brackets for you. A placeholder name that another filter uses is
+  renamed for you.
+- A filter narrows a list. It is no access rule: a quote can still be opened by its address.
+
+**Changing or removing one of the lists' own**
+
+The lists' own filters are classes of the same kind, in `src/Sales/Quotes/Filters/` of the component:
+
+| Position | Key | Class | | Position | Key | Class |
+|---|---|---|---|---|---|---|
+| 100 | `pricing` | `PricingFilter` | | 900 | `requested_from` | `RequestedFromFilter` |
+| 200 | `from` | `FromFilter` | | 1000 | `requested_to` | `RequestedToFilter` |
+| 300 | `status` | `StatusFilter` | | 1100 | `released_from` | `ReleasedFromFilter` |
+| 330 | `awaiting` | `AwaitingFilter` | | 1200 | `released_to` | `ReleasedToFilter` |
+| 360 | `overdue` | `OverdueFilter` | | 1300 | `amount_min` | `AmountMinFilter` |
+| 400 | `manager` | `ManagerFilter` | | 1400 | `amount_max` | `AmountMaxFilter` |
+| 500 | `partner` | `PartnerFilter` | | 1500 | `country` | `CountryFilter` |
+| 600 | `customer` | `CustomerFilter` | | 1600 | `reference` | `ReferenceFilter` |
+| 700 | `q` | `SearchFilter` | | 1700 | `cost_center` | `CostCenterFilter` |
+| 800 | `released_by` | `ReleasedByFilter` | | | | |
+
+A class of the same file name in your folder that extends one of them stands in for it, as with any
+[service class](com_configbox_service_classes.md). Override what you need:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace CbxCustom\Sales\Quotes\Filters;
+
+class CostCenterFilter extends \Rovexo\CbxCore\Sales\Quotes\Filters\CostCenterFilter
+{
+    public function isOfferedIn(string $list): bool
+    {
+        return false;
+    }
+}
+```
+
+| You want to … | Override |
+|---|---|
+| Take a filter out of the back office's panel | `isOfferedIn()`, returning `false` |
+| Move a filter in the back office's panel | `getPosition()` |
+| Change its label or its choices in the back office's panel | `getLabel()`, `getChoices()` |
+| Change what it looks for, in both lists | `getCondition()` |
+
+A filter of your own with the key of one of the lists' own replaces it too, without extending it.
+
+**What this does not do**
+
+- The storefront page writes the inputs of the lists' own filters in its template
+  (`templates/quotepricing/default.php`), two days or two amounts side by side. Your own filters follow them,
+  in the order of their positions (`$this->addedFilters`). To move, relabel or remove one of the lists' own
+  **there**, override that template.
+- The order of the conditions in the query follows the positions. It does not change what is found.
+- A filter that is taken out of a panel still works in a link. The lists' own cannot be removed altogether:
+  CBX's pages and links use their keys.
+- For a filter that is there for some requests only (one user group, say), use the event
+  `onConfigboxGetQuoteListFilters`, see [events](com_configbox_events_and_observers.md#back-office).
+
+## 6. What cannot be changed this way
+
 - **The kinds of account requests** come from `ConfigboxCommerce2CustomerArea::getRequestTypeRegistry()`; the
   cards can be overridden, a kind cannot be added from the customization folder.
 - **The columns of the classic orders list** are in its `table` part, not in properties: the old checkout's
@@ -272,5 +422,5 @@ Forms post to core tasks: keep `ConfigboxFormTokenHelper::getHiddenField()` and 
   needs core. Their labels are texts and can be changed with a language override; the boxes take more rows by the event.
 - **The way of payment of an old order** cannot be told after the fact: orders placed before update 3.8.366 without a
   payment method say **Not recorded**.
-- **A whole view class** can only be replaced, see
-  [system overrides](com_configbox_system_overrides_and_boot_hooks.md).
+- **A method of a view class** is changed by a class of yours under `CbxCustom` that extends it, see
+  [the upgrade guide](cbx_upgrade_to_services.md#r-mvc-override).

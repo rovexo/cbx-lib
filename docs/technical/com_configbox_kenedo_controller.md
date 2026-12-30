@@ -9,11 +9,23 @@ a custom controller they drop into `data/customization/controllers/`.
 This is the sibling of `com_configbox_kenedo_view.md` (the view layer). It complements
 `com_configbox_kenedo_mvc.md` (the whole-MVC overview) — where that doc summarizes the controller in one
 section with a task table, this one is the full picture. All paths are relative to
-`docroot/components/com_configbox/`; the framework lives under `external/kenedo/`. Line references track
-current master — when one has drifted, search for the method name.
+`docroot/components/com_configbox/`; the framework's classes are in `src/Framework/`, its
+platforms, database class and shared templates in `external/kenedo/`.
 
-The base class is `external/kenedo/classes/KenedoController.php` (1471 lines). Line references below are to
-it unless another file is named.
+The base class is `src/Framework/Mvc/Controller.php`. The methods named below are in it
+unless another file is named.
+
+> **Where the classes are.** The framework's classes are under `src/Framework/` (`KenedoModel` is
+> `Rovexo\CbxCore\Framework\Mvc\Model`), and the component's controllers, models and view classes under
+> `src/<Area>/Controllers/`, `Models/` and `Views/` (back office: `Admin/` below; `ConfigboxModelCountries` is
+> `Rovexo\CbxCore\Store\Models\CountriesModel`). **Every old class name is an alias of the same class and
+> stays**: this page uses the old names. The old class files in `external/kenedo/{classes,helpers,properties}/`,
+> `controllers/`, `models/` and `views/<name>/view.html.php` are gone (a class is loaded by its name; a
+> `require` of an old path fails: `cbx_services_breaking_changes.md#bc-core-file-paths`); templates and XML files
+> are where they were (`views/<name>/tmpl/`, `external/kenedo/tmpl/`). A
+> customization's own classes stay in its `controllers/`, `models/`, `views/` folders, or are namespaced
+> classes under its `src/`. Lists: `compat/map.php` (`aliases`), `compat/mvc-map.php`; how to ask them:
+> `docs/customization/cbx_upgrade_to_services.md#look-up-an-old-name`.
 
 ---
 
@@ -52,26 +64,27 @@ tasks (§6), authorization (§7), how the model and view connect (§8), and exte
 
 ## 1. The request lifecycle (entry → task → output)
 
-Entry file `configbox.php`:
+The entry file `configbox.php` boots the framework and hands the request to the kernel
+(`src/Framework/Kernel.php`). In short, that is:
 
 ```php
-initKenedo('com_configbox');                                             // :9  boot the framework
-$component      = KRequest::getKeyword('option', 'com_configbox');       // :14
-$controllerName = KRequest::getKeyword('controller', '');                // :15
-$viewName       = KRequest::getKeyword('view', '');                      // :16
-$task           = KRequest::getKeyword('task', 'display');               // :17  default task
+initKenedo('com_configbox');                                             // boot the framework
+$component      = KRequest::getKeyword('option', 'com_configbox');
+$controllerName = KRequest::getKeyword('controller', '');
+$viewName       = KRequest::getKeyword('view', '');
+$task           = KRequest::getKeyword('task', 'display');               // default task
 
 if ($controllerName || $viewName) {
-    $className  = KenedoController::getControllerClass($component, $controllerName, $viewName);  // :21
-    // 404 if !controllerExists($className)                              // :23-44
-    $controller = KenedoController::getController($className);           // :46  singleton
-    ob_start();                                                          // :49
-    $controller->execute($task);                                        // :52  run the task
-    $output = ob_get_clean();                                           // :55
-    if ($controller->redirectUrl) { $controller->redirect(); }          // :58  task asked to redirect
+    $className  = KenedoController::getControllerClass($component, $controllerName, $viewName);
+    // 404 if !controllerExists($className)
+    $controller = KenedoController::getController($className);           // singleton
+    ob_start();
+    $controller->execute($task);                                        // run the task
+    $output = ob_get_clean();
+    if ($controller->redirectUrl) { $controller->redirect(); }          // task asked to redirect
     else {
-        KenedoObserver::triggerEvent('onBeforeRender', array(&$output)); // :63  observers can rewrite output
-        KenedoPlatform::p()->renderOutput($output);                     // :66  platform emits it
+        KenedoObserver::triggerEvent('onBeforeRender', array(&$output)); // observers can rewrite output
+        KenedoPlatform::p()->renderOutput($output);                     // platform emits it
     }
 }
 ```
@@ -85,7 +98,7 @@ the buffer (`ob_start` here, plus per-task `ob_start` in view rendering). The de
 
 ## 2. Resolution & naming
 
-### 2.1 Class name from the request — `getControllerClass()` (`:207`)
+### 2.1 Class name from the request — `getControllerClass()`
 
 ```php
 $className = ucfirst(strtolower(substr($component, 4))) . 'Controller' . ucfirst(strtolower($namePart));
@@ -95,32 +108,33 @@ $className = ucfirst(strtolower(substr($component, 4))) . 'Controller' . ucfirst
 So `option=com_configbox&controller=admincountries` → **`ConfigboxControllerAdmincountries`**.
 If both are empty it throws a 400.
 
-### 2.2 Loading the class — `getController()` (`:79`) — a **true** singleton
+### 2.2 Loading the class — `getController()` — a **true** singleton
 
 ```php
-if (!isset(self::$instances[$className])) {
-    // component + filename from the class name (strip "Controller")
-    $regularPath = <component>/controllers/<name>.php;                  // core
-    $customPath  = data/customization/controllers/<name>.php;          // customization
-    // core-first: use $regularPath if it exists, else $customPath      // :107-114
-    require_once($path);
-    self::$instances[$className] = new $className($component);          // :134
+// in short; the work is in src/Framework/Mvc/Controllers.php, the lookup in ClassLocator.php
+$located = $locator->find(ClassLocator::CONTROLLER, $className);        // a class of the component, in src/
+if ($located !== null) {
+    $class = $locator->getClassToMake($located);                       // a store's CbxCustom class in its place
+    return self::$instances[$located->name] ??= new $class($located->component);
 }
-return self::$instances[$className];                                    // :139
+// not one of the component's: the store's own, data/customization/controllers/<name>.php
+require_once($locator->findFile(ClassLocator::CONTROLLER, $className));
+return self::$instances[$className] ??= new $className($component);
 ```
 
 Two things to internalize:
 - **Core-first resolution.** A file in `data/customization/controllers/` only loads when core has **no**
   same-named controller — so the customization folder adds *new* controllers, it does **not** shadow a
-  core one. To change an existing core controller's behavior, use `system_overrides/`. (Same rule as
+  core one. To change an existing core controller's behavior, extend it with a class under `CbxCustom` in
+  `data/customization/src/`. (Same rule as
   models and view *classes*; see `com_configbox_kenedo_mvc.md` §7.)
 - **Real singleton.** Unlike `KenedoView::getView()` (which returns a fresh instance every call), the
   controller registry `self::$instances` is actually populated and reused — one instance per class name
   per request.
 
-There's a legacy `Cbcheckout→Configbox` fallback (`MERGELEGACY`, `:127-132`): if `ConfigboxController<X>`
+There's a legacy `Cbcheckout→Configbox` fallback (`MERGELEGACY`): if `ConfigboxController<X>`
 isn't defined but `CbcheckoutController<X>` is, the old class is used and a legacy-call warning is logged.
-`controllerExists()` (`:148`) mirrors this resolution for the entry file's 404 check.
+`controllerExists()` mirrors this resolution for the entry file's 404 check.
 
 ### 2.3 The naming convention (CRUD quad)
 
@@ -129,30 +143,30 @@ Countries). The **plural** controller owns everything:
 
 | File | Class | Role |
 |---|---|---|
-| `controllers/admincountries.php` | `ConfigboxControllerAdmincountries` | the controller |
-| `models/countries.php` | `ConfigboxModelCountries` | data + property definitions |
-| `views/admincountries/view.html.php` | `ConfigboxViewAdmincountries` | the **list** view (plural) |
-| `views/admincountry/view.html.php` | `ConfigboxViewAdmincountry` | the **form** view (singular) |
+| `src/Store/Controllers/Admin/CountriesController.php` | `ConfigboxControllerAdmincountries` | the controller |
+| `src/Store/Models/CountriesModel.php` | `ConfigboxModelCountries` | data + property definitions |
+| `src/Store/Views/Admin/CountriesView.php` | `ConfigboxViewAdmincountries` | the **list** view (plural) |
+| `src/Store/Views/Admin/CountryView.php` | `ConfigboxViewAdmincountry` | the **form** view (singular) |
 
-Note the asymmetry: **model files and classes lost the `admin` prefix** (`models/countries.php`,
+Note the asymmetry: **model files and classes lost the `admin` prefix** (`src/Store/Models/CountriesModel.php`,
 `ConfigboxModelCountries` — a shim in `KenedoModel::getModel()` still resolves old
 `ConfigboxModelAdmin*` names with a deprecation log), while **controllers and views keep it** — the
 prefix is what `requiresBackOfficeAccess()` defaults the admin permission gate on (§7) and what
 `wrapViewAndDisplay()` wraps the admin chrome around (§4.2), so it stays meaningful there.
 
-`getControllerNameFromClass()` (`:240`) is the inverse (`ConfigboxControllerAdmincountries` →
+`getControllerNameFromClass()` is the inverse (`ConfigboxControllerAdmincountries` →
 `admincountries`); tasks use it to build redirect URLs back to themselves.
 
 ---
 
-## 3. `execute()` — how a task is dispatched (`:251`)
+## 3. `execute()` — how a task is dispatched
 
 `execute($task)` is the **only** thing that turns a request keyword into a method call, and it's guarded:
 
 ```php
-if (method_exists($this, $task) == false)                    throw 'Task not found' (logged);   // :254
+if (method_exists($this, $task) == false)                    throw 'Task not found' (logged);
 $reflection = new ReflectionMethod($this, $task);
-if ($reflection->isPublic() == false)                        throw 'Task not found' (logged);   // :269
+if ($reflection->isPublic() == false)                        throw 'Task not found' (logged);
 $task = $reflection->getName();                   // the DECLARED spelling, see below
 $this->executedTask = $task;
 if ($this->requiresBackOfficeAccess($task) && $this->isAuthorized($task) == false) {             // the gate
@@ -168,19 +182,19 @@ Consequences you must design around:
   the request surface, make it `protected`/`private` — `execute()` refuses non-public methods (that's why
   `afterStore`, `wrapViewAndDisplay`, `setRedirect`, `purgeCache`, `abortUnauthorized` are `protected`).
 - **The back-office gate runs here**, once, for every task a controller declares as back office (§7).
-  Tasks still open with `$this->isAuthorized() or $this->abortUnauthorized();` — that is unchanged and
-  costs nothing — but a task that *forgets* it is no longer an open door.
+  Tasks also open with `$this->isAuthorized() or $this->abortUnauthorized();`, which costs nothing; the
+  gate does not depend on it.
 - **The task name is normalised to the method's declared spelling.** PHP looks methods up
   case-insensitively, so `task=GETRECORDS` runs `getRecords()`; `executedTask` and everything the gate
   compares see `getRecords` either way, so an override may compare task names with `in_array()`.
 - **Unknown/private task → logged exception**, surfaced as "Task not found". (The entry file's catch
-  suppresses the error-log spam for this specific 404-ish case, `configbox.php:76`.)
+  suppresses the error-log spam for this specific 404-ish case, `configbox.php`.)
 
 ---
 
 ## 4. The display tasks & the view handoff
 
-### 4.1 `display()` (`:312`) and `edit()` (`:336`)
+### 4.1 `display()` and `edit()`
 
 These are the read tasks. They differ only in which view they pick and the `listing` flag they set:
 
@@ -198,7 +212,7 @@ The `listing` flag is the switch the view branches on: `true` → the view rende
 and §2). `display()` is the default task (§1), so a plain `?option=…&controller=admincountries` shows the
 list.
 
-### 4.2 `wrapViewAndDisplay()` (`:1265`) — the output-mode chrome
+### 4.2 `wrapViewAndDisplay()` — the output-mode chrome
 
 ```php
 $outputMode = KenedoPlatform::p()->getOutputMode();
@@ -220,7 +234,7 @@ embed each other (`com_configbox_kenedo_view.md` §3.3). AJAX (`view_only`) and 
 ### 4.3 The minimal concrete controller
 
 A CRUD controller is the four view/model factories and nothing else
-(`controllers/admincountries.php`, full file):
+(`src/Store/Controllers/Admin/CountriesController.php`, full file):
 
 ```php
 class ConfigboxControllerAdmincountries extends KenedoController {
@@ -231,25 +245,25 @@ class ConfigboxControllerAdmincountries extends KenedoController {
 }
 ```
 
-All four factories are `abstract` on the base class (`:38-65`), so every controller must implement them —
+All four factories are `abstract` on the base class, so every controller must implement them —
 return `NULL` for the ones it doesn't use (e.g. a pure-AJAX controller with no views).
 
 ---
 
-## 5. `store()` — the spine of all saving (`:371`)
+## 5. `store()` — the spine of all saving
 
 Every save (`store`, `apply`, `storeAndNew`) routes through `store()`. The controller's own contribution
 is deliberately small — obtain a `$data` object from the request, then hand it to the **shared store
 pipeline** — and it always answers with **JSON**:
 
 ```php
-$this->isAuthorized() or $this->abortUnauthorized();          // :374
-$model = $this->getDefaultModel();                            // :377  (throws if NULL)
+$this->isAuthorized() or $this->abortUnauthorized();
+$model = $this->getDefaultModel();                            // (throws if NULL)
 $this->seedRequestFromExistingRecord($model);                 // pre-pipeline step
 $data  = $model->getDataFromRequest();                        // request → normalized data object
 try {
     // prepareForStorage / isInsert / validateData / store / cache purge, in one place:
-    $result = ConfigboxEntityApiHelper::runStorePipeline($model, $data);   // :411
+    $result = ConfigboxEntityApiHelper::runStorePipeline($model, $data);
 }
 catch (KenedoValidationException $e) {                        // → 422 + one issue per bad field
     $this->sendValidationFailure($e);            return;
@@ -258,23 +272,23 @@ catch (KenedoSystemException $e) {                            // → 500 + meta.
     $this->sendSystemFailure($e, 'STORE_FAILED', …);  return;
 }
 $this->afterStore($success);                                  // controller hook (override me)
-$this->purgeCache();                                          // customization seam; pipeline already purged
+$this->purgeCacheAfterChanges();                              // customization seam; pipeline already purged
 $payload = ['id' => …, 'wasInsert' => …, 'record' => $model->getRecord($recordId)];
 ($isInsert) ? ConfigboxApiResponse::created($payload)         // 201 on insert
-            : ConfigboxApiResponse::ok($payload);             // 200 on update      :464
+            : ConfigboxApiResponse::ok($payload);             // 200 on update
 ```
 
 **One pipeline, shared with every other surface.** `runStorePipeline()`
-(`helpers/entityapi.php:649`) is `prepareForStorage()` → `isInsert()` → `validateData()` →
+(`helpers/entityapi.php`) is `prepareForStorage()` → `isInsert()` → `validateData()` →
 `store()` → cache purge, and it is the same call the REST controller, the MCP tools and any
 in-process caller run. Only how the `$data` object is *obtained* differs between surfaces — a form
 post reads the request, an API call reads a JSON body — and that difference sits above the pipeline,
 never inside it. (`isInsert()` is asked after `prepareForStorage()` and before `store()` on purpose:
 that window is the only place the answer is right, and getting it wrong turns a 201 into a 200.)
 
-**The two pre-pipeline steps** normalize what a request may carry (`:488-553`):
+**The two pre-pipeline steps** normalize what a request may carry:
 
-- **`seedRequestFromExistingRecord()`** (`:488`) — **partial-update semantics**: on an update, every
+- **`seedRequestFromExistingRecord()`** — **partial-update semantics**: on an update, every
   field the caller did *not* send is seeded from the stored record, so "not sent" means "unchanged".
   Without it, a client sending only `{"title": …}` would blank every other field to its default (the
   first symptom being a NOT NULL column complaining). A field the caller *did* send wins — including
@@ -293,9 +307,9 @@ decision, and the client already has what it needs (a detail form carries its ow
 Computing navigation server-side meant the same endpoint had to know whether it was being called by a
 form, a modal or a script.
 
-`apply()` (`:680`) and `storeAndNew()` (`:689`) are both **just `store()`** — the difference is entirely
+`apply()` and `storeAndNew()` are both **just `store()`** — the difference is entirely
 client-side (the JS reads the `task` keyword and `wasInsert` and decides whether to reopen a blank form,
-stay put, or navigate). `afterStore($success)` (`:698`) is an **empty protected hook** — the canonical
+stay put, or navigate). `afterStore($success)` is an **empty protected hook** — the canonical
 place to run extra logic after a save without reimplementing `store()`.
 
 > **How a save travels.** The edit form is posted as **`FormData` over XHR** to the form's own action
@@ -308,21 +322,21 @@ place to run extra logic after a save without reimplementing `store()`.
 
 ## 6. The rest of the task catalog
 
-All follow the same shape: **authorize → parse `id`/`ids` → delegate to the model → `purgeCache()` →
+All follow the same shape: **authorize → parse `id`/`ids` → delegate to the model → `purgeCacheAfterChanges()` →
 respond (always JSON — see "How a task ends")**.
 
 | Task (line) | What it does | Response |
 |---|---|---|
 | `getRecord()` | The read half the write tasks always implied. Authorizes, takes `id` (or the first of `ids`/`cid`), optional `language`, reads via `$model->getRecord()`. The record comes back **as the model built it**, minus the `apiSensitive` fields — a translatable carries the requested language in its plain key and every active language in the flat `title_en_GB` keys. `ConfigboxApiRecord::project()` does the withholding and nothing else. | `200` + `data:{record}`; `400 NO_RECORD_SELECTED` / `400 UNKNOWN_LANGUAGE`; `404 RECORD_NOT_FOUND`. |
-| `getRecords()` (`:764`) | A page of records. `limit` defaults to `RECORDS_DEFAULT_LIMIT` (50) and is **clamped** to `RECORDS_MAX_LIMIT` (200) whatever the caller asks; `offset` floors at 0. `filters` pass through to the model's own filtering (the names the admin list uses). `data` is always `{items, total, offset, limit}` — `total` counts before paging so a caller can size a pager without a second request. Projection as `getRecord()`. | `200` + `data:{items, total, offset, limit}`; `400 UNKNOWN_LANGUAGE`. |
-| `delete()` (`:836`) | Parses `ids`/`id`/legacy `cid` via `getRequestedRecordIds()`, then runs **the same pipeline as every other surface**: `ConfigboxEntityApiHelper::deleteManyForModel()` (delete + cache forgetting live there, shared with REST and MCP). Guards empty selection. | **Always** `ConfigboxApiResponse`: `200` + `data:{ids, deleted}`; `400` if nothing selected; **`409 RECORD_IN_USE`** when a record is still referenced (the model's own "linked with these records" explanation travels). `show_list` and `quickedit` are gone. |
+| `getRecords()` | A page of records. `limit` defaults to `RECORDS_DEFAULT_LIMIT` (50) and is **clamped** to `RECORDS_MAX_LIMIT` (200) whatever the caller asks; `offset` floors at 0. `filters` pass through to the model's own filtering (the names the admin list uses). `data` is always `{items, total, offset, limit}` — `total` counts before paging so a caller can size a pager without a second request. Projection as `getRecord()`. | `200` + `data:{items, total, offset, limit}`; `400 UNKNOWN_LANGUAGE`. |
+| `delete()` | Parses `ids`/`id`/legacy `cid` via `getRequestedRecordIds()`, then runs **the same pipeline as every other surface**: `ConfigboxEntityApiHelper::deleteManyForModel()` (delete + cache forgetting live there, shared with REST and MCP). Guards empty selection. | **Always** `ConfigboxApiResponse`: `200` + `data:{ids, deleted}`; `400` if nothing selected; **`409 RECORD_IN_USE`** when a record is still referenced (the model's own "linked with these records" explanation travels). `show_list` and `quickedit` are gone. |
 | `ajaxDelete()` | **Deprecated alias** — calls `delete()`. It existed only to force the JSON branch, which is now the only branch. | As `delete()`. |
-| `copy()` (`:898`) | Deep-clones record(s) **and their child records/rules/calcs** via `$model->copy()`, in one outer transaction. The clone's `title`/`name` gets a localized " (`KText::_('COPY_NOUN')`)" suffix per active language. | `201` + `data:{ids, newId, redirectUrl}` (`redirectUrl` is **advisory** — the server does not redirect); `400` if nothing selected; **`404 RECORD_NOT_FOUND`** for an id with no record; **`409 COPY_NOT_POSSIBLE`** for a record that cannot be copied (unique value with no copy rule, a validation refusal from the recursion); `500 COPY_FAILED` on anything else, after rollback. |
-| `publish()` / `unpublish()` (`:1076`/`:1125`) | Flip the `published` flag for the requested ids. No longer renders the list, and now checks whether it worked. | `200` + `data:{ids, published}`; `400` if nothing selected; `409 PUBLISH_FAILED`. |
+| `copy()` | Deep-clones record(s) **and their child records/rules/calcs** via `$model->copy()`, in one outer transaction. The clone's `title`/`name` gets a localized " (`KText::_('COPY_NOUN')`)" suffix per active language. | `201` + `data:{ids, newId, redirectUrl}` (`redirectUrl` is **advisory** — the server does not redirect); `400` if nothing selected; **`404 RECORD_NOT_FOUND`** for an id with no record; **`409 COPY_NOT_POSSIBLE`** for a record that cannot be copied (unique value with no copy rule, a validation refusal from the recursion); `500 COPY_FAILED` on anything else, after rollback. |
+| `publish()` / `unpublish()` | Flip the `published` flag for the requested ids. No longer renders the list, and now checks whether it worked. | `200` + `data:{ids, published}`; `400` if nothing selected; `409 PUBLISH_FAILED`. |
 | `ajaxPublish()` / `ajaxUnpublish()` | **Deprecated aliases** — call `publish()`. | As `publish()`. |
-| `storeOrdering()` (`:1136`) | Reads `updates` (JSON map `recordId → position`), casts to int, `$model->storeOrdering()`. | `200` + `data:{ordered: n}`; **`400 INVALID_ORDERING`** when `updates` is missing/unparseable; **`500 ORDERING_FAILED`** when the write fails (e.g. the model's table has no `ordering` column). |
-| `cancel()` (`:1198`) | No model work — `setRedirect()` to the `return` URL, else the controller's list. | Redirect. |
-| `save()` / `remove()` / `ajaxRemove()` (`:1453` / `:1460` / `:1467`) | **Deprecated aliases** for `store` / `delete` / `ajaxDelete`. | — |
+| `storeOrdering()` | Reads `updates` (JSON map `recordId → position`), casts to int, `$model->storeOrdering()`. | `200` + `data:{ordered: n}`; **`400 INVALID_ORDERING`** when `updates` is missing/unparseable; **`500 ORDERING_FAILED`** when the write fails (e.g. the model's table has no `ordering` column). |
+| `cancel()` | No model work — `setRedirect()` to the `return` URL, else the controller's list. | Redirect. |
+| `save()` / `remove()` / `ajaxRemove()` | **Deprecated aliases** for `store` / `delete` / `ajaxDelete`. | — |
 
 Conventions visible across these:
 - **`id` vs `ids`.** Tasks accept a single `id` or a comma-separated `ids`, normalize both to an `int[]`,
@@ -332,12 +346,15 @@ Conventions visible across these:
   and `copy()` no longer reads it either; only a historical docblock still mentions it. A mutation reports
   what it did, and a caller that wants a fresh list asks for one in a second request — which is what the
   admin list JS already does via `refreshList`.
-- **`purgeCache()`** (`:1402`, → `ConfigboxCacheHelper::purgeCache()`) runs after every mutation.
+- **`purgeCacheAfterChanges()`** (→ `ConfigboxCacheHelper::purgeCacheAfterChanges()`) runs after every
+  mutation: it leaves behind the cache entries made from the tables the request changed and keeps the
+  rest (see [The cache](com_configbox_cache.md)). `purgeCache()` still empties the whole cache; a controller
+  that overrides it is asked that way after every mutation, as before.
 - **Every base task answers through `ConfigboxApiResponse`** now. `ConfigboxJsonResponse` remains only
   for older custom tasks going through `sendJsonResponse()`.
 
-Router hooks (`getUrlSegments`, `getViewNameFromUrlSegments`, `getSegmentMatching`, `getSegmentParsing`,
-`:1412`+) are stubs the SEF router calls — see `../platform/joomla/com_configbox_sef_urls.md`.
+Router hooks (`getUrlSegments`, `getViewNameFromUrlSegments`, `getSegmentMatching`, `getSegmentParsing`)
+are stubs the SEF router calls — see `../platform/joomla/com_configbox_sef_urls.md`.
 
 ### How a task ends
 
@@ -418,11 +435,9 @@ business, and the tasks that deal with a cart position, an order or a quote chec
 `ConfigboxModelOrderrecord::orderBelongsToUser()`. A foreign record answers **404**, not 403 (the API
 contract's rule: "exists but is not yours" is a way to count the store's carts).
 
-**A CLI process passes the admin gate** (`:1228-1236`, decided 2026-07-31). The CLI's trust boundary is
-shell access to the site, exactly like MCP's: whoever can run `cli/joomla.php` can already read and edit
-the database directly, so asking the host for a logged-in admin — which a CLI process can never have —
-refused the honest front door while the back door stood open. Web requests are never a CLI SAPI, so the
-host's `core.manage` check is untouched for every browser and HTTP caller on every platform.
+**A CLI process passes the host's admin gate**, as it has no signed-in host user. The permission of the task is then asked of the
+key the command runs with (`com_configbox_permissions.md` §5). Web requests are never a CLI SAPI, so the host's `core.manage`
+check holds for every browser and HTTP caller on every platform.
 
 Every mutating/reading task also **calls `isAuthorized()` itself at the top**, and keeps doing so — the
 gate in `execute()` makes a forgotten call harmless, not the pattern wrong. When you add a task, follow it:
@@ -438,32 +453,36 @@ public function myTask() {
 > the one a controller under a non-`admin*` name needs. "This user may run it" is `isAuthorized($task)`:
 > override it for a narrower permission (`adminorders` asks for `core.see_orders`, `adminchatinsights`
 > additionally for super-user), or to let a task through that must answer without a login (`oauth` and
-> `apiv1` return `true` and authenticate themselves). Do it in your own controller subclass, or in
-> `system_overrides/` for a core controller.
+> `apiv1` return `true` and authenticate themselves). Do it in your own controller subclass; for a core
+> controller that is a class under `CbxCustom` ([how](../customization/cbx_upgrade_to_services.md#r-mvc-override)).
 
 ---
 
 ## 7a. Request guards — how a task that changes something may be asked for
 
-**Since December 2026 (round-4 security fix).** The upgrade test found that a plain GET to the
-storefront's `controller=user&task=removeOrder&cid[0]=<id>` deleted the order — no POST, no token. Any
-link, image tag or page on another site could make a signed-in visitor's (or admin's) browser do it
-(cross-site request forgery). The fix is not per task: `execute()` now asks every task for its **request
-guard** right before it runs it, after the back-office, manager-scope, permission and licence gates:
+A task that changes something answers only a request that one of the shop's own pages or a known client sends.
+`execute()` asks every task for its **request guard** right before it runs it, after the back-office, manager-scope, permission and licence gates:
 
 ```php
 $guard = $this->getRequestGuard($task);
-if ($guard !== self::GUARD_NONE && self::$internalDispatchDepth === 0 && PHP_SAPI is not cli
+if ($guard !== self::GUARD_NONE && Cbx::get(RequestGuard::class)->isAskedFor($guard)   // not on the console, not inside another request
     && $this->guardAllowsRequest($guard) == false) {
     $this->refuseUnguardedRequest($task, $guard);   // answers, the task never runs
     return;
 }
 ```
 
+**Since 4.2 the decision is a service's:** `Rovexo\CbxCore\Framework\Security\RequestGuard` (`allows()`,
+`isPost()`, `comesFromAnotherSite()`) and `Framework\Security\FormTokens` (the token). They read the request
+that is being answered (`Framework\Http\Request`), never `$_SERVER` or `$_POST`, so a host that hands the
+kernel a request of its own is guarded by that request. `guardAllowsRequest()`, `requestIsPost()`,
+`requestComesFromAnotherSite()` and `ConfigboxFormTokenHelper` keep their names and forward. A store
+replaces either service: [Tasks and responses](../customization/com_configbox_tasks_and_responses.md), §13.
+
 | Guard | Allows | Used for |
 |---|---|---|
 | `GUARD_NONE` | any request | tasks that show or read; callbacks that prove their caller themselves (see below) |
-| `GUARD_FORM` | a **POST** carrying **this session's form token** — the field `cb_form_token` or the header `X-CB-Form-Token` | **the default for every task that changes something** — storefront and back office |
+| `GUARD_FORM` | a **POST** carrying **this session's form token** — the posted field `cb_form_token` or the header `X-CB-Form-Token`; never the address (a request with the field in its query string is treated as one without the field) | **the default for every task that changes something** — storefront and back office |
 | `GUARD_API` | a POST with the token, **or** a POST no browser sent from another site (`Sec-Fetch-Site` same-origin/none; without it `Origin`/`Referer` naming this host; none of the three = not a browser) | the runtime API (`ConfigboxRuntimeApiCatalog`: configurator and cart tasks), sign-in/out, registering, the customer form — used by API clients with a cookie jar that have no page to take a token from |
 | `GUARD_LINK` | any method, but not from another site | low-harm links of the cart and checkout: `cart/editCartPosition`, `checkout/backToCart` (and the legacy `editorder`) |
 
@@ -507,8 +526,8 @@ cart changes (`KenedoController::$internalDispatchDepth`); that request was chec
   start page with *"A link on another website tried to do this in the shop. Nothing was changed."*
 
 **Where the token comes from.** `ConfigboxFormTokenHelper` keeps one random token per ConfigBox session
-(`KSession`, the same on the storefront and in the back office). The page hands it to its scripts in the
-AMD loader config (`formToken`, `ConfigboxViewHelper::getAmdLoaderJs()`), and `configbox/server`:
+(`KSession`, the same on the storefront and in the back office). The page hands it to its scripts in their
+settings (`formToken`, `ConfigboxViewHelper::getAmdLoaderJs()`), and `configbox/server`:
 - sends it as `X-CB-Form-Token` on **every** non-GET request through `cbj` (an `ajaxPrefilter` — so
   `request()`, `makeRequest()`, `submitForm()`, `fetchHtml()`, `injectHtml()` and any `cbj.ajax` of a
   module or customization are covered);
@@ -535,7 +554,7 @@ the customer area's forms and the account page's *Remove* form, so they work wit
   ```
 - Call it **by POST**, never by a link. A server-rendered form prints
   `<?php echo ConfigboxFormTokenHelper::getHiddenField();?>` (always - `main.js` arms forms too, but only
-  once RequireJS has loaded, so a quick click on a slow page would go without it); a script uses `configbox/server` (or sends
+  once the scripts have loaded, so a quick click on a slow page would go without it); a script uses `configbox/server` (or sends
   the header itself: `server.config.formToken`). `fetch()` does not go through `cbj`, so add
   `headers: {'X-CB-Form-Token': server.config.formToken}` yourself.
 - A task that only shows or reads something must not start with one of the verbs (or declare
@@ -544,9 +563,7 @@ the customer area's forms and the account page's *Remove* form, so they work wit
 - E2E specs that post to a task directly take the token with `tests/support/form-token.ts`
   (`formTokenHeaders(page.request)`), or `CbEndpoint.useFormToken()`.
 
-The audit behind this (every task, its guard before and after) is in the diary entry of 2026-12-15
-(`docs/internal/diary/martin-rasser/2026-12-15-*-request-guards*.md`); `tests/specs/api/request-guards.spec.ts`
-pins the refusals for a table of storefront and back-office tasks.
+`tests/specs/api/request-guards.spec.ts` pins the refusals for a table of storefront and back-office tasks.
 
 ---
 
@@ -570,11 +587,11 @@ The write tasks delegate to the model and never touch SQL themselves:
 - `store()` → `getDataFromRequest`, then the shared pipeline's `prepareForStorage` / `isInsert` /
   `validateData` / `store`, catching `KenedoValidationException` (422) and `KenedoSystemException`
   (500) (§5).
-- `delete()`/`ajaxDelete()` → `$model->delete($ids)` (`KenedoModel.php:1970`), via
+- `delete()`/`ajaxDelete()` → `$model->delete($ids)`, via
   `ConfigboxEntityApiHelper::deleteManyForModel()`.
 - `copy()` → `$model->copy()` (recursive deep-clone; see `com_configbox_mvc_tasks.md`).
-- `publish()` → `$model->publish($ids, $publish)` (`:1924`).
-- `storeOrdering()` → `$model->storeOrdering($ordering)` (`:2126`).
+- `publish()` → `$model->publish($ids, $publish)`.
+- `storeOrdering()` → `$model->storeOrdering($ordering)`.
 
 The model's behavior is itself **property-driven** (each of the above loops the model's `KenedoProperty`
 set) — the single most important concept in Kenedo, covered in `com_configbox_kenedo_mvc.md` §4.
@@ -591,7 +608,7 @@ migration for the column. The `adminmvcmaker` admin tool scaffolds the whole qua
 - Add a **custom task** — a `public function myTask()` (remember: authorize first, §3/§7). Reachable at
   `?option=com_configbox&controller=<name>&task=myTask`. New controllers go in
   `data/customization/controllers/` (core-first; §2.2).
-- Override **`afterStore($success)`** (`:698`) — the empty hook that runs after every save. Ideal for
+- Override **`afterStore($success)`** — the empty hook that runs after every save. Ideal for
   side effects (notify, sync, recompute) without reimplementing `store()`.
 - Override **`getListingTasks()`/`getDetailsTasks()` on the model** to change a screen's toolbar buttons
   (`com_configbox_kenedo_view.md` §7.3).
@@ -603,7 +620,7 @@ migration for the column. The `adminmvcmaker` admin tool scaffolds the whole qua
   Prefer overriding a method (or adding a new hook like `afterStore`) over inlining logic into `execute()`.
 - **`execute()` is the dispatch chokepoint.** It already carries the back-office gate (§3/§7); anything
   else cross-cutting (timing, an audit log) would go there too — but changing it touches every request, so
-  change it in `system_overrides/` deliberately and test broadly.
+  change it deliberately and test broadly.
 - **Controllers are real singletons** (`self::$instances`, §2.2) — one instance per class per request, so
   instance state set by one task is visible to another within the same request. Don't rely on that across
   requests.
@@ -623,7 +640,7 @@ migration for the column. The `adminmvcmaker` admin tool scaffolds the whole qua
   task over — and its ownership checks are then yours to write (§7).
 - Under a **CLI SAPI the admin gate passes automatically** (§7).
 - Customization controllers are **core-first / new-only** — they add controllers, they don't shadow core
-  ones (use `system_overrides/`).
+  ones (extend those under `CbxCustom`).
 - `apply`/`storeAndNew` are `store()`; the post-save behavior is decided client-side from `task` and
   `wasInsert` — the server sends no `redirectUrl`.
 
@@ -644,12 +661,12 @@ migration for the column. The `adminmvcmaker` admin tool scaffolds the whole qua
 - `../platform/joomla/com_configbox_sef_urls.md` — the controller's SEF router hooks (`getUrlSegments`,
   `getViewNameFromUrlSegments`, `getSegmentMatching/Parsing`).
 - `customization/com_configbox_overriding_controllers_and_models.md` — the integrator's how-to: adding a
-  new controller vs. overriding a core one (`system_overrides/`), and the `Cbcheckout→Configbox` fallback.
-- Key source: `external/kenedo/classes/KenedoController.php` (`getController` `:79`, `getControllerClass`
-  `:207`, `execute` `:251`, `display`/`edit` `:312`/`:336`, `store` `:371`, `getRecord`/`getRecords`
-  `:715`/`:764`, `delete`/`copy` `:836`/`:898`, `publish` `:1076`, `storeOrdering` `:1136`, `cancel`
-  `:1198`, `isAuthorized` `:1220`, `wrapViewAndDisplay` `:1265`), `helpers/entityapi.php`
-  (`runStorePipeline` `:649`, `deleteManyForModel` `:545`), `configbox.php` (entry dispatch),
-  `external/kenedo/classes/KenedoModel.php`
+  new controller vs. changing a core one, and the `Cbcheckout→Configbox` fallback.
+- Key source: `src/Framework/Mvc/Controller.php` (`getController`, `getControllerClass`,
+  `execute`, `display`/`edit`, `store`, `getRecord`/`getRecords`,
+  `delete`/`copy`, `publish`, `storeOrdering`, `cancel`,
+  `isAuthorized`, `wrapViewAndDisplay`), `helpers/entityapi.php`
+  (`runStorePipeline`, `deleteManyForModel`), `configbox.php` (entry dispatch),
+  `src/Framework/Mvc/Model.php`
   (`getDataFromRequest`/`validateData`/`store`/`delete`/`publish`/`storeOrdering`), and controller
   `admincountries` (minimal CRUD quad).

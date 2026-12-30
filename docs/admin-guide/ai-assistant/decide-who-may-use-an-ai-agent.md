@@ -8,8 +8,8 @@ description: Allow AI agents for personal accounts, company accounts and sales p
 
 > **Audience:** store owners and shop managers · **Scope:** the three settings "AI agents for
 > personal accounts / company accounts / sales partners", the field "AI agent use" on a customer
-> group, a company and a customer, "Who decides requests to use an AI agent", the requests customers
-> send, and the agents a customer connected · **Last reviewed:** 2026-12-13
+> group, a company and a customer, who decides requests to use an AI agent, the requests customers
+> send, and the agents a customer connected · **Last reviewed:** 2026-12-27
 
 **What this does** — Customers can connect their own AI agents to their account, and the agents then
 shop as them. You decide whether they may: **Always allowed**, **On request** (a customer sends you a
@@ -67,11 +67,10 @@ at all - their sales partner works for them.
 
    Under each setting you see how many customer groups, companies or sales partners and customers
    say something of their own.
-4. Set **Who decides requests to use an AI agent** (see below).
-5. Save.
-6. Say who hears about a new request: **Settings › Approvals › Who decides**,
-   row **AI agent use**. Left empty, the people under **Every kind** are told. See
-   [Decide approvals](../commerce/decide-approvals.md).
+4. Save.
+5. Choose who decides a new request and hears about it: **Permissions > Who handles what**, row **AI
+   agent use** (see below). Name nobody and the people of **Every kind that names nobody** are told.
+   See [Decide approvals](../commerce/decide-approvals.md).
 
 ![The Customers' AI Assistants settings with the choices per kind of customer](img/agent-access-settings.webp)
 
@@ -88,16 +87,16 @@ right now, for example *As the level above (on request)*.
 
 ## Who decides the requests
 
-| Choice | What happens |
+Press **Change** on the row **AI agent use** and set **Ask the regional manager first**:
+
+| Switch | What happens |
 |---|---|
-| **Store staff** | The people under **Who decides** get the e-mail; your staff decide under **Account requests** or on the website's **Approvals** page. |
-| **The customer's regional sales manager** | The regional sales manager of the customer's company gets the e-mail, sees the request on their dashboard and under their own **Account requests**, and decides there. For the people of a sales partner that is the sales partner's manager. |
+| **Off** | The people named get the e-mail; they decide under **Account requests** or on the website's **Approvals** page. |
+| **On** | The regional sales manager of the customer's company gets the e-mail, sees the request on their dashboard and under their own **Account requests**, and decides there. For the people of a sales partner that is the sales partner's manager. |
 
 When the company has no regional sales manager, or the manager has no e-mail address, the request
-goes to the people under **Who decides** and your staff decide it. Whoever
-holds the permission **Decide approvals** can always decide any request. A regional sales manager
-also needs the permission **Approve and decline account requests** (Sales partners › Regional
-sales managers may).
+goes to the people named. Whoever has the right **Approve accounts** can always decide any request;
+a regional sales manager needs it in their role too.
 
 ## Handle a request
 

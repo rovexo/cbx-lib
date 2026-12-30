@@ -57,11 +57,12 @@
             "enum": [
                 "pending",
                 "confirmed",
+                "partly_shipped",
                 "shipped",
                 "completed",
                 "cancelled"
             ],
-            "description": "pending, confirmed, shipped, completed or cancelled."
+            "description": "pending, confirmed, partly_shipped (part of it has left), shipped, completed or cancelled."
         },
         "paid": {
             "type": "boolean",
@@ -804,6 +805,7 @@
             "required": [
                 "commission",
                 "overage",
+                "deducted",
                 "partnerTotalNet",
                 "partnerTotalTax",
                 "partnerTotalGross"
@@ -823,6 +825,17 @@
                 },
                 "overage": {
                     "description": "Its share of what it charges its customer above the store's price (net).",
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/Money"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "deducted": {
+                    "description": "What refunds of the order took back from the commission and the overage share (net, positive), where the store deducts it (setting `partner_refund_deduction`); zero otherwise and for a quote.",
                     "oneOf": [
                         {
                             "$ref": "#/$defs/Money"

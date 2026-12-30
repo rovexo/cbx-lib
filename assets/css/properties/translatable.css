@@ -66,15 +66,188 @@
 	color:var(--cb-required);
 }
 
-.cb-content .property-type-translatable.required .cb-translation-label {
+.cb-content .property-type-translatable.required .is-required .cb-translation-label {
 	color:var(--cb-required);
 }
 
-.cb-content .property-type-translatable.required .cb-translation-label .kenedo-popup {
+.cb-content .property-type-translatable.required .is-required .cb-translation-label .kenedo-popup {
 	color:var(--cb-text);
 }
 
-.cb-content .property-type-translatable.required .cb-translation-label:after {
+.cb-content .property-type-translatable.required .is-required .cb-translation-label:after {
 	content:'*';
 	color:var(--cb-required);
+}
+
+/* ---- The languages after the first four are folded; the tab that is open stays. Hooks: is-folded, is-open. ---- */
+.cb-content .property-type-translatable .cb-translatable:not(.is-open) .is-folded:not(.active) {
+	display:none;
+}
+
+/* A text area's panels show and hide by their tab, whatever is folded */
+.cb-content .property-type-translatable .cb-translatable.cb-translatable-textarea:not(.is-open) .cb-translation.is-folded {
+	display:block;
+}
+
+.cb-content .property-type-translatable .cb-translation-head {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:baseline;
+	gap:0 var(--cb-gap-xs);
+}
+
+.cb-content .property-type-translatable .cb-translation-tag {
+	padding:0 calc(0.45 * var(--cbx-rem, 1rem));
+	border:1px solid var(--cb-border-strong);
+	border-radius:var(--cbx-rem, 1rem);
+	color:var(--cb-text-muted);
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+	font-weight:400;
+	line-height:1.5;
+}
+
+.cb-content .property-type-translatable .cb-translation-tag.cb-translation-new {
+	border-color:var(--cb-ai);
+	color:var(--cb-ai);
+}
+
+.cb-content .property-type-translatable .is-new .form-control,
+.cb-content .property-type-translatable .is-new .tox-tinymce {
+	border-color:var(--cb-ai);
+}
+
+.cb-content .property-type-translatable .is-new .form-control {
+	background-color:var(--cb-ai-bg);
+}
+
+.cb-content .property-type-translatable :is(.cb-translation-tag, .cb-translation-empty)[hidden] {
+	display:none;
+}
+
+.cb-content .property-type-translatable .cb-translation-empty {
+	color:var(--cb-text-muted);
+	font-size:calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .property-type-translatable.required .cb-lang-switcher.is-required .cb-lang-switcher-name:after {
+	content:' *';
+}
+
+/* ---- Under the languages: unfold, translate, what came of it ---- */
+.cb-content .property-type-translatable .cb-translations-tools {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	gap:calc(0.25 * var(--cbx-rem, 1rem)) var(--cbx-rem, 1rem);
+	margin-top:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .property-type-translatable .cb-translations-fold {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	min-height:calc(2.25 * var(--cbx-rem, 1rem));
+	margin:0;
+	padding:0 calc(0.5 * var(--cbx-rem, 1rem)) 0 0;
+	border:0;
+	border-radius:var(--bs-border-radius);
+	background:transparent;
+	color:var(--bs-link-color);
+	font:inherit;
+	cursor:pointer;
+}
+
+.cb-content .property-type-translatable .cb-translations-fold:before {
+	content:'';
+	flex:none;
+	width:calc(0.5 * var(--cbx-rem, 1rem));
+	height:calc(0.5 * var(--cbx-rem, 1rem));
+	margin:0 calc(0.125 * var(--cbx-rem, 1rem));
+	border-right:2px solid currentColor;
+	border-bottom:2px solid currentColor;
+	transform:rotate(-45deg);
+	transition:transform .15s ease-in-out;
+}
+
+.cb-content .property-type-translatable .cb-translations-fold[aria-expanded="true"]:before {
+	transform:rotate(45deg);
+}
+
+.cb-content .property-type-translatable .cb-translations-fold:hover {
+	background:var(--bs-tertiary-bg);
+	color:var(--bs-link-hover-color);
+}
+
+.cb-content .property-type-translatable :is(.cb-translations-fold, .cb-translate-field):focus-visible {
+	outline:2px solid var(--bs-link-color);
+	outline-offset:2px;
+}
+
+.cb-content .property-type-translatable .cb-translate-field {
+	display:inline-flex;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-inline-start:auto;
+	border:1px solid var(--cb-ai);
+	background:var(--cb-surface);
+	color:var(--cb-ai);
+}
+
+.cb-content .property-type-translatable .cb-translate-field:hover {
+	background:var(--cb-ai-bg);
+	color:var(--cb-ai);
+}
+
+.cb-content .property-type-translatable .cb-translate-field:disabled {
+	border-color:var(--cb-border-strong);
+	background:transparent;
+	color:var(--cb-text-muted);
+	opacity:1;
+}
+
+.cb-content .property-type-translatable .cb-translate-field [hidden] {
+	display:none;
+}
+
+.cb-content .property-type-translatable .cb-translate-field-hint {
+	margin-inline-start:auto;
+	color:var(--cb-text-muted);
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .property-type-translatable .cb-translate-field-hint:not([hidden]) + .cb-translate-field {
+	margin-inline-start:0;
+}
+
+.cb-content .property-type-translatable .cb-translate-field-messages {
+	flex-basis:100%;
+}
+
+.cb-content .property-type-translatable .cb-translate-field-messages p {
+	margin:0;
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .property-type-translatable .cb-translate-field-error {
+	color:var(--cb-required);
+}
+
+.cb-content .property-type-translatable .btn.cb-translate-field-undo {
+	padding:0;
+	border:0;
+	font-size:inherit;
+	line-height:inherit;
+	vertical-align:baseline;
+}
+
+.cb-content .cb-translate-field-billed {
+	margin:var(--cbx-rem, 1rem) 0 0;
+	color:var(--cb-text-muted);
+	font-size:calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .property-type-translatable .cb-translations-fold:before {
+		transition:none;
+	}
 }

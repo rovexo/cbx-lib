@@ -2,7 +2,7 @@
 
 # Webhook payload: `company`
 
-What `resource` holds in the events about a company - as `GET /cbx-api/v1/commerce/companies/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a company - as `GET /cbx-api/v1/commerce/companies/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A company the store deals with: a sales partner (sells on to customers of its own) or a direct customer (buys for itself), with its details, terms, its regional sales manager and, for a partner, its territories and rates.
 

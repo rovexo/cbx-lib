@@ -12,7 +12,7 @@ class ConfigboxConfiguration {
 
 	/**
 	 *
-	 * @param int $positionId
+	 * @param int|string|null $positionId NULL for the position the visitor works on
 	 * @return ConfigboxConfiguration
 	 */
 	static function &getInstance($positionId = NULL) {
@@ -54,7 +54,7 @@ class ConfigboxConfiguration {
 
 		if (!$this->productId) {
 			$db = KenedoPlatform::getDb();
-			$query = "SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = ".intval($positionId);
+			$query = "SELECT `prod_id` FROM `#__cbx_cart_positions` WHERE `id` = ".intval($positionId);
 			$db->setQuery($query);
 			$this->productId = $db->loadResult();
 		}
@@ -132,7 +132,7 @@ class ConfigboxConfiguration {
 		$db = KenedoPlatform::getDb();
 
 		// Remove any existing selections for that position id
-		$query = "DELETE FROM `#__configbox_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId());
+		$query = "DELETE FROM `#__cbx_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId());
 		$db->setQuery($query);
 		$success = $db->query();
 
@@ -151,7 +151,7 @@ class ConfigboxConfiguration {
 			$record->selection = $selection;
 
 			// Insert a row
-			$success = $db->insertObject('#__configbox_cart_position_configurations', $record);
+			$success = $db->insertObject('#__cbx_cart_position_configurations', $record);
 
 			if (!$success) {
 				throw new Exception('An error occurred during storing selections.');
@@ -168,7 +168,7 @@ class ConfigboxConfiguration {
 
 		// Remove any existing selections for that position id
 		$db = KenedoPlatform::getDb();
-		$query = "DELETE FROM `#__configbox_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId());
+		$query = "DELETE FROM `#__cbx_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId());
 		$db->setQuery($query);
 		$success = $db->query();
 
@@ -201,7 +201,7 @@ class ConfigboxConfiguration {
 	public function discardSelections() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `question_id`, `selection` FROM `#__configbox_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId()));
+		$db->setQuery("SELECT `question_id`, `selection` FROM `#__cbx_cart_position_configurations` WHERE `cart_position_id` = ".intval($this->getPositionId()));
 		$stored = array((array) $db->loadResultList('question_id', 'selection'));
 
 		if ($this->selectionAreSetInSession()) {
@@ -244,8 +244,8 @@ class ConfigboxConfiguration {
 		$positionId = $this->getPositionId();
 		$db = KenedoPlatform::getDb();
 		$query = "	SELECT o.`question_id`, o.`selection`
-					FROM `#__configbox_cart_position_configurations` AS o
-					LEFT JOIN `#__configbox_questions` AS q ON q.id = o.question_id
+					FROM `#__cbx_cart_position_configurations` AS o
+					LEFT JOIN `#__cbx_questions` AS q ON q.id = o.question_id
 					WHERE o.`cart_position_id` = ".intval($positionId)." AND ".ConfigboxDraftVisibility::sqlVisible('question', 'q');
 		$db->setQuery($query);
 		$data = $db->loadResultList('question_id', 'selection');

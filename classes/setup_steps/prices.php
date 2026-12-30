@@ -1,13 +1,18 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\OnlyWhere;
+
 /**
  * Languages, currencies and prices: the languages the store speaks, its main currency and the ones customers may
  * switch to, whether prices are shown with VAT or without, and the standard VAT rate. What the first-run wizard
  * (adminpostinstall) asked in three steps, now one.
  *
  * The VAT rate goes into every tax class (their default rate) - the wizard's way, so a fresh store charges the right
- * rate before anybody opened the tax classes. "With VAT / without VAT" is the customer groups' b2b_mode.
+ * rate before anybody opened the tax classes. "With VAT / without VAT" is asked per customer group and goes into that
+ * group's b2b_mode (the group form's "Tax display mode": B2C with VAT, B2B without) - a trade group keeps its net prices
+ * while the default group shows gross ones. A store with only its default group reads it as one question.
  *
  * Done from the shop's data once the first-run wizard was finished (post_install_done) - an upgrader set all of this
  * long ago. On a fresh install the defaults CBX put in are not an answer: the step stays required until it is saved.
@@ -47,8 +52,8 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 	}
 
 	/**
-	 * WordPress keeps the languages itself, Magento the currencies, taxes and prices (the first-run wizard skipped the
-	 * same parts there): the step asks only what CBX keeps on the platform, and is not shown where that is nothing.
+	 * A host may keep the languages itself (WordPress), or the currencies, taxes and prices (Magento; the first-run wizard
+	 * skipped the same parts there): the step asks only what CBX keeps on the platform, and is not shown where that is nothing.
 	 */
 	public function isAvailable() {
 		return (static::asksLanguages() || static::asksPrices());
@@ -58,14 +63,14 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 	 * @return bool Whether this step asks for the languages (not on WordPress)
 	 */
 	public static function asksLanguages() {
-		return (KenedoPlatform::getName() !== 'wordpress');
+		return Cbx::get(OnlyWhere::class)->is(OnlyWhere::LANGUAGES_ARE_ASKED);
 	}
 
 	/**
 	 * @return bool Whether this step asks for the currencies, the VAT rate and how prices are shown (not on Magento)
 	 */
 	public static function asksPrices() {
-		return (KenedoPlatform::getName() !== 'magento2');
+		return Cbx::get(OnlyWhere::class)->is(OnlyWhere::CBX_SETS_PRICES);
 	}
 
 	public function getSummary() {
@@ -81,9 +86,41 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 			$lines[] = implode(', ', $languages);
 		}
 		if ($base) {
-			$lines[] = $base->code.' · '.(self::isB2b() ? KText::_('SETUP_STEP_PRICES_WITHOUT_VAT', 'Without VAT') : KText::_('SETUP_STEP_PRICES_WITH_VAT', 'With VAT'));
+			$lines[] = $base->code;
+		}
+		if (static::asksPrices()) {
+			$lines = array_merge($lines, self::getDisplaySummary(self::getGroups()));
 		}
 		return $lines;
+	}
+
+	/**
+	 * "With VAT" where every group shows prices the same way, else the groups per way: "With VAT: Default Group",
+	 * "Without VAT: Trade, Key account, Partners +2".
+	 *
+	 * @param array[] $groups self::getGroups()
+	 * @return string[]
+	 */
+	protected static function getDisplaySummary(array $groups) {
+
+		$titles = array('b2c' => array(), 'b2b' => array());
+		foreach ($groups as $group) {
+			$titles[$group['b2b'] ? 'b2b' : 'b2c'][] = $group['title'];
+		}
+
+		if (!$titles['b2b'] || !$titles['b2c']) {
+			return array($titles['b2b'] ? KText::_('SETUP_STEP_PRICES_WITHOUT_VAT', 'Without VAT') : KText::_('SETUP_STEP_PRICES_WITH_VAT', 'With VAT'));
+		}
+
+		$name = function (array $list) {
+			$shown = implode(', ', array_slice($list, 0, 3));
+			return (count($list) > 3) ? $shown.' '.sprintf(KText::_('SETUP_STEP_PRICES_SUMMARY_MORE', '+%d more'), count($list) - 3) : $shown;
+		};
+
+		return array(
+			sprintf(KText::_('SETUP_STEP_PRICES_SUMMARY_WITH', 'With VAT: %s'), $name($titles['b2c'])),
+			sprintf(KText::_('SETUP_STEP_PRICES_SUMMARY_WITHOUT', 'Without VAT: %s'), $name($titles['b2b'])),
+		);
 	}
 
 	public function prepare($view) {
@@ -130,7 +167,8 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 			'baseCode' => $baseCode,
 			'currencyChoices' => self::getCurrencyChoices(),
 			'others' => $others,
-			'b2b' => self::isB2b(),
+			'groups' => self::getGroups(),
+			'groupsShowGrossToo' => (bool) CbSettings::getInstance()->get('b2b_show_gross'),
 			'vatRate' => KText::getLocalizedNumber($rate),
 			'rateFromCountry' => ($countryRate !== null),
 			'isUpgrade' => (ConfigboxSystemVars::getVar('post_install_done') == '1'),
@@ -185,7 +223,14 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 			throw $this->fieldError('vat_rate', KText::_('SETUP_STEP_PRICES_VAT_RATE', 'Standard VAT rate'), KText::_('SETUP_STEP_PRICES_VAT_RATE_WRONG', 'Enter the rate in percent, from 0 to 99.'));
 		}
 
-		$b2b = (KRequest::getKeyword('price_display', 'b2c') === 'b2b');
+		// price_display[<group id>] = b2c | b2b. A group not posted (made in another tab meanwhile) keeps its setting.
+		$displays = array();
+		foreach ((array) KRequest::getArray('price_display') as $groupId => $display) {
+			if (!in_array($display, array('b2c', 'b2b'), true)) {
+				throw $this->fieldError('price_display_'.(int) $groupId, KText::_('SETUP_STEP_PRICES_SHOWN', 'How prices are shown'), KText::_('SETUP_STEP_PRICES_GROUP_WRONG', 'Choose with or without VAT for this customer group.'));
+			}
+			$displays[(int) $groupId] = ($display === 'b2b');
+		}
 
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
@@ -204,7 +249,7 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 				$tags = array_keys(KenedoPlatform::p()->getLanguages());
 			}
 			self::storeCurrencies($baseCode, $others, $tags);
-			self::storeTax($vatRate, $b2b);
+			self::storeTax($vatRate, $displays);
 			$db->commitTransaction();
 		}
 		catch (Exception $e) {
@@ -284,11 +329,34 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 	}
 
 	/**
-	 * @return bool Whether the customer groups show prices without VAT
+	 * The store's customer groups for the question "how prices are shown": the default group (the one guests and new
+	 * customers are in) first, then the others in the order of the customer groups list.
+	 *
+	 * @return array[] each id, title, b2b (bool: the group's b2b_mode - without VAT), isDefault
 	 */
-	protected static function isB2b() {
-		$groups = KenedoModel::getModel('ConfigboxModelCustomerGroups')->getRecords();
-		return (count($groups) && (string) $groups[0]->b2b_mode === '1');
+	public static function getGroups() {
+
+		// Where the setting has its place (ConfigModel): elsewhere the host decides, and no group is marked
+		$defaultId = Cbx::get(OnlyWhere::class)->is(OnlyWhere::CBX_HAS_CHECKOUT) ? (int) CbSettings::getInstance()->get('default_customer_group_id') : 0;
+
+		$groups = array();
+		foreach ((array) KenedoModel::getModel('ConfigboxModelCustomerGroups')->getRecords() as $record) {
+			$groups[] = array(
+				'id' => (int) $record->id,
+				'title' => (string) $record->title,
+				'b2b' => ((string) $record->b2b_mode === '1'),
+				'isDefault' => ((int) $record->id === $defaultId),
+			);
+		}
+
+		usort($groups, function ($a, $b) {
+			if ($a['isDefault'] !== $b['isDefault']) {
+				return $a['isDefault'] ? -1 : 1;
+			}
+			return $a['id'] - $b['id'];
+		});
+
+		return $groups;
 	}
 
 	/**
@@ -298,19 +366,22 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("DELETE FROM `#__configbox_active_languages`");
+		$db->setQuery("DELETE FROM `#__cbx_active_languages`");
 		$db->query();
 
 		foreach ($tags as $tag) {
-			$db->setPreparedQuery("INSERT INTO `#__configbox_active_languages` (`tag`) VALUES (:tag)", array('tag' => $tag));
+			$db->setPreparedQuery("INSERT INTO `#__cbx_active_languages` (`tag`) VALUES (:tag)", array('tag' => $tag));
 			$db->query();
 		}
 
 		$platformTag = KenedoPlatform::p()->getLanguageTag();
 		$defaultTag = in_array($platformTag, $tags, true) ? $platformTag : $tags[0];
 
-		$db->setPreparedQuery("UPDATE `#__configbox_config` SET `language_tag` = :tag", array('tag' => $defaultTag));
+		$db->setPreparedQuery("UPDATE `#__cbx_config` SET `language_tag` = :tag", array('tag' => $defaultTag));
 		$db->query();
+
+		// Products that are there already can be opened in the new languages
+		Cbx::get(\Rovexo\CbxCore\Catalog\Translation\WebAddresses::class)->complete($tags);
 	}
 
 	/**
@@ -334,7 +405,7 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 
 		$wanted = array($baseCode => 1.0) + $others;
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_currencies` WHERE `code` NOT IN (:codes)", array('codes' => array_keys($wanted)));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_currencies` WHERE `code` NOT IN (:codes)", array('codes' => array_keys($wanted)));
 		$db->query();
 
 		$choices = self::getCurrencyChoices();
@@ -371,11 +442,11 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 	/**
 	 * Called with KenedoPropertyNumber::$readPlainNumbers on (store()): the records come from the database.
 	 *
-	 * @param float $rate
-	 * @param bool  $b2b
+	 * @param float  $rate
+	 * @param bool[] $displays group id => true for without VAT (b2b_mode 1); a group not in it is left as it is
 	 * @throws Exception
 	 */
-	protected static function storeTax($rate, $b2b) {
+	protected static function storeTax($rate, array $displays) {
 
 		$taxClassModel = KenedoModel::getModel('ConfigboxModelTaxClasses');
 		foreach ((array) $taxClassModel->getRecords() as $taxClass) {
@@ -386,7 +457,14 @@ class ConfigboxSetupStepPrices extends ConfigboxSetupStep {
 
 		$groupsModel = KenedoModel::getModel('ConfigboxModelCustomerGroups');
 		foreach ((array) $groupsModel->getRecords() as $group) {
-			$group->b2b_mode = $b2b ? '1' : '0';
+			if (!isset($displays[(int) $group->id])) {
+				continue;
+			}
+			$mode = $displays[(int) $group->id] ? '1' : '0';
+			if ((string) $group->b2b_mode === $mode) {
+				continue;
+			}
+			$group->b2b_mode = $mode;
 			$groupsModel->prepareForStorage($group);
 			$groupsModel->store($group);
 		}

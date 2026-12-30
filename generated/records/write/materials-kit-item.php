@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelBomKitItems::getPropertyDefinitions()
- * Table:      #__configbox_bom_kit_items
+ * Source:     Rovexo\CbxCore\Catalog\Models\BomKitItemsModel::getPropertyDefinitions()
+ * Table:      #__cbx_bom_kit_items
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelBomKitItems, not here.
+ * Rovexo\CbxCore\Catalog\Models\BomKitItemsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_bom_kit_items record - the storage-data object
- * ConfigboxModelBomKitItems::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_bom_kit_items record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\BomKitItemsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordMaterialsKitItem.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

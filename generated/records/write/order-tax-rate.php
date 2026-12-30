@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelOrderTaxRate::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\OrderTaxRateModel::getPropertyDefinitions()
  * Table:      #__cbx_order_tax_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelOrderTaxRate, not here.
+ * Rovexo\CbxCore\Sales\Models\OrderTaxRateModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_order_tax_rate record - the storage-data object
- * ConfigboxModelOrderTaxRate::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Sales\Models\OrderTaxRateModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordOrderTaxRate.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

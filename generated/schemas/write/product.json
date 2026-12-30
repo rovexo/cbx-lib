@@ -11,63 +11,41 @@
             "x-configbox-property-type": "string"
         },
         "baseprice": {
-            "description": "Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "number",
             "x-configbox-logical-type": "number",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         },
         "baseprice_overrides": {
             "default": "[]",
-            "description": "Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "groupPrice"
         },
         "baseprice_recurring": {
-            "description": "Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "number",
             "x-configbox-logical-type": "number",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         },
         "baseprice_recurring_overrides": {
             "default": "[]",
-            "description": "Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "groupPrice"
         },
         "baseweight": {
-            "description": "Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "number",
+            "x-configbox-default-elsewhere": 0,
             "x-configbox-logical-type": "number",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         },
         "bom_revision": {
@@ -116,51 +94,51 @@
             "x-configbox-property-type": "string"
         },
         "custom_price_text": {
-            "description": "Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 29,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "custom_price_text_recurring": {
-            "description": "Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. Write one language per key, in the flat form `custom_price_text_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 30,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
+        "customs_origin_country": {
+            "description": "Made in — ID of the country the product is made in. Goes on the customs papers. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "countryselect",
+            "x-configbox-references": {
+                "entity": "country",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/country.json"
+            }
+        },
+        "customs_tariff_number": {
+            "description": "Customs tariff number — The HS or tariff number of the product, digits only. Goes on the customs papers of parcels that leave the customs area.",
+            "type": "string",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        },
         "description": {
-            "description": "Description — Rich text shown on the product's own page. Accepts HTML. Write one language per key, in the flat form `description_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Description — Rich text shown on the product's own page. Accepts HTML. Write one language per key, in the flat form `description_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 11,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "dispatch_time": {
             "default": 0,
-            "description": "Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "integer",
             "x-configbox-logical-type": "integer",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         },
         "eclass_code": {
@@ -171,7 +149,7 @@
         },
         "enable_reviews": {
             "default": 2,
-            "description": "Reviews — Whether customer reviews are shown and accepted for this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Reviews — Whether customer reviews are shown and accepted for this product. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "0",
                 "1",
@@ -179,15 +157,11 @@
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "external_reviews_id": {
-            "description": "External reviews id — Identifier used by a third-party review provider to match this product. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "External reviews id — Identifier used by a third-party review provider to match this product. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "enable_reviews": {
@@ -198,16 +172,12 @@
                 }
             },
             "x-configbox-logical-type": "string",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "string"
         },
         "gallery_ratio": {
             "default": "4-3",
-            "description": "Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "1-1",
                 "16-9",
@@ -216,11 +186,7 @@
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "gtin": {
@@ -237,20 +203,16 @@
             "x-configbox-property-type": "id"
         },
         "label": {
-            "description": "URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. Write one language per key, in the flat form `label_<language>` - the same keys an admin form posts and the same ones a read returns. On create the store's DEFAULT language must be present, the others are optional; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 17,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "layoutname": {
             "default": "default",
-            "description": "Layout — Template override used to render this product's configurator. Empty uses the store default. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Layout — Template override used to render this product's configurator. Empty uses the store default. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "product_details_page_type": {
@@ -260,15 +222,11 @@
                 }
             },
             "x-configbox-logical-type": "string",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "pseudojoin"
         },
         "longdescription": {
-            "description": "Long description — Secondary rich text for a product detail pane. Accepts HTML. Write one language per key, in the flat form `longdescription_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Long description — Secondary rich text for a product detail pane. Accepts HTML. Write one language per key, in the flat form `longdescription_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "product_details_page_type": {
@@ -278,17 +236,13 @@
                 }
             },
             "x-configbox-langtype": 24,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "made_to_spec": {
             "default": 2,
-            "description": "Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "0",
                 "1",
@@ -296,11 +250,7 @@
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "mpn": {
@@ -316,7 +266,7 @@
             "x-configbox-property-type": "string"
         },
         "page_layout": {
-            "description": "A preset by name, or \"custom\" with the arrangement per screen size. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "A preset by name, or \"custom\" with the arrangement per screen size. The COMPLETE value - storing replaces what is held rather than adding to it. Omit the field to leave it untouched. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "properties": {
                 "preset": {
                     "type": "string",
@@ -464,36 +414,26 @@
                 "preset"
             ],
             "type": "object",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "pagelayout"
         },
         "page_nav_block_on_missing_selections": {
             "default": 2,
-            "description": "Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "0",
                 "1",
                 "2"
             ],
             "type": "string",
+            "x-configbox-default-elsewhere": 0,
             "x-configbox-logical-type": "enum",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "page_nav_cart_button_last_page_only": {
             "default": 2,
-            "description": "Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "0",
                 "1",
@@ -508,15 +448,9 @@
                     ]
                 }
             },
+            "x-configbox-default-elsewhere": 0,
             "x-configbox-logical-type": "enum",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "page_nav_show_buttons": {
@@ -542,6 +476,27 @@
             "type": "string",
             "x-configbox-logical-type": "enum",
             "x-configbox-property-type": "dropdown"
+        },
+        "parcel_padding": {
+            "default": 0,
+            "description": "Packaging on each side — Thickness of the packaging on every side of a parcel, in the store's length unit. Added twice to each side.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "parcel_pieces": {
+            "default": 1,
+            "description": "Pieces per parcel — How many pieces go into one parcel. The ordered quantity is split by it; pieces are stacked on their shortest side.",
+            "type": "integer",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "number"
+        },
+        "parcel_weight": {
+            "default": 0,
+            "description": "Weight of the packaging — What the packaging of one parcel weighs, in the store's weight unit.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
         },
         "partner_commission_percent": {
             "description": "Sales partner commission — Commission a sales partner earns on this product, as a percentage of its net value. Empty = the partner's or the store's percentage applies. A sales-partner-product row wins over this.",
@@ -781,7 +736,7 @@
             "x-configbox-property-type": "dropdown"
         },
         "pricelabel": {
-            "description": "Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "use_recurring_pricing": {
@@ -791,23 +746,15 @@
                 }
             },
             "x-configbox-langtype": 26,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "pricelabel_recurring": {
-            "description": "Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. Write one language per key, in the flat form `pricelabel_recurring_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 31,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
@@ -855,19 +802,15 @@
         },
         "product_detail_panes_in_configurator_steps": {
             "default": 0,
-            "description": "Show product detail panes in configurator pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show product detail panes in configurator pages — See the section product detail panes below. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "product_detail_panes_in_product_pages": {
             "default": 1,
-            "description": "Show product detail panes in product pages — See the section product detail panes below. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show product detail panes in product pages — See the section product detail panes below. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-applies-when": {
                 "product_details_page_type": {
@@ -877,31 +820,23 @@
                 }
             },
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "product_detail_panes_method": {
             "default": "tabs",
-            "description": "Product panes display method — Choose the way the product detail panes should be displayed. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Product panes display method — Choose the way the product detail panes should be displayed. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "tabs"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "product_details_page_type": {
             "default": "none",
-            "description": "Details page — Which kind of product detail page is rendered before the configurator, if any. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Details page — Which kind of product detail page is rendered before the configurator, if any. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "enum": [
                 "cms_page",
                 "configbox_page",
@@ -909,15 +844,11 @@
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "dropdown"
         },
         "product_details_url": {
-            "description": "Details URL — External URL used when the details page type points elsewhere. Write one language per key, in the flat form `product_details_url_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Details URL — External URL used when the details page type points elsewhere. Write one language per key, in the flat form `product_details_url_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "product_details_page_type": {
@@ -927,25 +858,17 @@
                 }
             },
             "x-configbox-langtype": 101,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "product_list_ids": {
-            "description": "In which product lists do you want to show this product? — Manage product lists in the menu to the left. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "In which product lists do you want to show this product? — Manage product lists in the menu to the left. The COMPLETE set of referenced ids - storing replaces the existing set rather than adding to it. Omit the field to leave the relationship untouched; send an empty array to clear it. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "items": {
                 "type": "integer"
             },
             "type": "array",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "multiselect",
             "x-configbox-references": {
                 "entity": "product-list",
@@ -955,86 +878,77 @@
         },
         "published": {
             "default": 1,
-            "description": "Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "published"
         },
         "recurring_interval": {
-            "description": "Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Write one language per key, in the flat form `recurring_interval_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. Write one language per key, in the flat form `recurring_interval_<language>` - the same keys an admin form posts and the same ones a read returns. An omitted language is left as it was. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-langtype": 25,
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-translatable": true
         },
         "show_buy_as_shown": {
             "default": 1,
-            "description": "Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "show_buy_button": {
             "default": 1,
-            "description": "Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "show_product_details_button": {
             "default": 0,
-            "description": "Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
+        "size_height": {
+            "default": 0,
+            "description": "Height — The height of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_length": {
+            "default": 0,
+            "description": "Length — The length of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_width": {
+            "default": 0,
+            "description": "Width — The width of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
         "sku": {
-            "description": "SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
+            "x-configbox-default-elsewhere": 0,
             "x-configbox-logical-type": "string",
-            "x-configbox-platform-defaults": {
-                "magento2": 0
-            },
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "string"
         },
         "taxclass_id": {
-            "description": "Tax class — Tax class applied to the one-off total. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Tax class — Tax class applied to the one-off total. Optional: send null to clear it (not 0 — these are real foreign keys). Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "integer",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
                 "entity": "tax-class",
@@ -1043,13 +957,9 @@
             }
         },
         "taxclass_recurring_id": {
-            "description": "Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. Optional: send null to clear it (not 0 — these are real foreign keys). Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. Optional: send null to clear it (not 0 — these are real foreign keys). Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "integer",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "join",
             "x-configbox-references": {
                 "entity": "tax-class",
@@ -1058,7 +968,7 @@
             }
         },
         "title": {
-            "description": "Title — The product name as customers read it, in listings, the configurator and summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Title — The product name as customers read it, in listings, the configurator and summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create the store's DEFAULT language must be present, the others are optional; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 1,
             "x-configbox-property-type": "translatable",
@@ -1114,14 +1024,10 @@
         },
         "use_recurring_pricing": {
             "default": 0,
-            "description": "Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "boolean",
             "x-configbox-logical-type": "boolean",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "boolean"
         },
         "visualization_renderer": {
@@ -1151,25 +1057,17 @@
             "x-configbox-property-type": "dropdown"
         },
         "was_price": {
-            "description": "Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "number",
             "x-configbox-logical-type": "number",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         },
         "was_price_recurring": {
-            "description": "Recurring reference price — Struck-through recurring price. Display only; never enters a total. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring reference price — Struck-through recurring price. Display only; never enters a total. Host-dependent: this field only applies where CBX shows the products (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "number",
             "x-configbox-logical-type": "number",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "number"
         }
     },

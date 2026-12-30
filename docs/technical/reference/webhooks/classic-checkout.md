@@ -36,7 +36,7 @@ An order of the classic checkout (the one in use while Commerce is off) changed 
 | | |
 |---|---|
 | Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `status`, `statusTitle` |
 | Customers may subscribe | no - store webhooks only |
@@ -108,7 +108,7 @@ An order of the classic checkout was paid. The payment that settled it is in `co
 | | |
 |---|---|
 | Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `payment` |
 | Customers may subscribe | no - store webhooks only |
@@ -186,7 +186,7 @@ A payment of the classic checkout changed state: `pending`, `settled`, `failed`,
 | | |
 |---|---|
 | Record (`resource`) | [`checkout-order`](payload-checkout-order.md) - as `GET /cbx-api/v1/commerce/checkout-orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/checkout-orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `payment`, `fromState`, `toState` |
 | Customers may subscribe | no - store webhooks only |

@@ -885,6 +885,24 @@ class ConfigboxAgentLogHelper {
 			'cbx_change_setup_step' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
 				array('AGENTLOG_S_CHANGE_SETUP_STEP', 'Worked on the setup assistant'),
 			)),
+			'cbx_translation_status' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_STATUS', 'Looked at the translations'),
+			)),
+			'cbx_translation_setup' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_SETUP', 'Prepared a language for translation'),
+			)),
+			'cbx_translation_next' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_NEXT', 'Fetched texts to translate'),
+			)),
+			'cbx_translation_submit' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_SUBMIT', 'Handed in translations'),
+			)),
+			'cbx_translation_review' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_REVIEW', 'Went through the translations to check'),
+			)),
+			'cbx_translation_switch' => array('level' => $c, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
+				array('CBX_TRANSLATE_LOG_SWITCH', 'Switched a language on or off'),
+			)),
 			'cbx_list_agent_activity' => array('level' => $e, 'kind' => 'system', 'category' => 'maintenance', 'subject' => '', 'sentences' => array(
 				array('AGENTLOG_S_LIST_AGENT_ACTIVITY', 'Read the agent activity log'),
 			)),
@@ -1134,7 +1152,7 @@ class ConfigboxAgentLogHelper {
 	}
 
 	/** The table that says which entries led to which quote or order. */
-	const LINK_TABLE = '#__configbox_agent_log_link';
+	const LINK_TABLE = '#__cbx_agent_log_link';
 
 	/** @var bool Whether LINK_TABLE is there - remembered once it is (it is never dropped). */
 	protected static $hasLinkTable = false;
@@ -1186,7 +1204,7 @@ class ConfigboxAgentLogHelper {
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_agent_log` WHERE `id` = ?", array((int) $logId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_agent_log` WHERE `id` = ?", array((int) $logId));
 			$row = $db->loadObject();
 
 			if (!$row || !isset(self::$leadTools[(string) $row->tool]) || (string) $row->connection_key === '') {
@@ -1223,7 +1241,7 @@ class ConfigboxAgentLogHelper {
 						array($orderId, $label, $quoteId));
 					$db->query();
 					$count += (int) $db->getAffectedRows();
-					$db->setPreparedQuery("SELECT `id` FROM `#__configbox_agent_log` WHERE `subject_type` = 'quote' AND `subject_id` = ? AND `id` < ?", array($quoteId, (int) $row->id));
+					$db->setPreparedQuery("SELECT `id` FROM `#__cbx_agent_log` WHERE `subject_type` = 'quote' AND `subject_id` = ? AND `id` < ?", array($quoteId, (int) $row->id));
 					return $count + self::link((array) $db->loadResultList(), 'order', $orderId, $label);
 				}
 
@@ -1258,7 +1276,7 @@ class ConfigboxAgentLogHelper {
 			return $count;
 		}
 
-		$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__configbox_cart_positions` WHERE `cart_id` = ?", array((int) $cartId));
+		$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__cbx_cart_positions` WHERE `cart_id` = ?", array((int) $cartId));
 		$positions = array();
 		$products = array();
 
@@ -1270,7 +1288,7 @@ class ConfigboxAgentLogHelper {
 		}
 
 		// The lines and the cart.
-		$sql = "SELECT `id`, `occurred` FROM `#__configbox_agent_log`
+		$sql = "SELECT `id`, `occurred` FROM `#__cbx_agent_log`
 			WHERE `connection_key` = ? AND `id` < ? AND ((`subject_type` = 'cart' AND `subject_id` = ?)";
 		$params = array((string) $row->connection_key, (int) $row->id, (int) $cartId);
 
@@ -1296,7 +1314,7 @@ class ConfigboxAgentLogHelper {
 
 		// The look-ups before: after the connection's previous quote or order, at most two hours
 		// before the first step on these lines.
-		$db->setPreparedQuery("SELECT MAX(`id`) FROM `#__configbox_agent_log`
+		$db->setPreparedQuery("SELECT MAX(`id`) FROM `#__cbx_agent_log`
 			WHERE `connection_key` = ? AND `id` < ? AND `tool` IN (?) AND `outcome` IN ('ok', 'parked')
 			AND NOT (`subject_type` = 'quote' AND `subject_id` = ?)",
 			array((string) $row->connection_key, (int) $row->id, array_keys(self::$leadTools), ($type === 'quote') ? (int) $id : 0));
@@ -1304,7 +1322,7 @@ class ConfigboxAgentLogHelper {
 
 		$since = gmdate('Y-m-d H:i:s', strtotime($first.' UTC') - self::LEAD_LOOKUP_SECONDS);
 
-		$sql = "SELECT `id` FROM `#__configbox_agent_log`
+		$sql = "SELECT `id` FROM `#__cbx_agent_log`
 			WHERE `connection_key` = ? AND `id` < ? AND `id` > ? AND `occurred` >= ?
 			AND ((`subject_type` IS NULL AND `tool` IN (?)) OR (`subject_type` = 'cart' AND `subject_id` = ?)";
 		$params = array((string) $row->connection_key, (int) $row->id, $after, $since, array_keys(self::$leadLookupTools), (int) $cartId);
@@ -1358,7 +1376,7 @@ class ConfigboxAgentLogHelper {
 	public static function linkAllLeadUps() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_agent_log` WHERE `tool` IN (?) AND `outcome` IN ('ok', 'parked') ORDER BY `id`", array(array_keys(self::$leadTools)));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_agent_log` WHERE `tool` IN (?) AND `outcome` IN ('ok', 'parked') ORDER BY `id`", array(array_keys(self::$leadTools)));
 		$ids = (array) $db->loadResultList();
 
 		$links = 0;
@@ -1464,7 +1482,7 @@ class ConfigboxAgentLogHelper {
 
 		if (self::hasLinkTable()) {
 			$db = KenedoPlatform::getDb();
-			$scope = $cbUserId ? " AND `log_id` IN (SELECT `id` FROM `#__configbox_agent_log` WHERE `cb_user_id` = ".(int) $cbUserId.")" : '';
+			$scope = $cbUserId ? " AND `log_id` IN (SELECT `id` FROM `#__cbx_agent_log` WHERE `cb_user_id` = ".(int) $cbUserId.")" : '';
 			$db->setPreparedQuery("SELECT `target_label` FROM `".self::LINK_TABLE."` WHERE `target_type` = ? AND `target_id` = ? AND `target_label` <> ''".$scope." LIMIT 1", array($type, (int) $id));
 			$label = (string) $db->loadResult();
 		}
@@ -1600,7 +1618,7 @@ class ConfigboxAgentLogHelper {
 			$context['connection_name'] = KText::sprintf(KText::_('ASSISTANT_APP_CONNECTION', '%s (own app)'), (string) $app->client_name);
 		}
 
-		$name = $userId ? trim((string) KenedoPlatform::p()->getUserFullName($userId)) : '';
+		$name = $userId ? trim((string) ConfigboxBackOfficeAccounts::getFullName($userId)) : '';
 		$context['user_name'] = ($name !== '') ? $name : null;
 		$context['surface'] = self::SURFACE_ASSISTANT;
 
@@ -1649,7 +1667,7 @@ class ConfigboxAgentLogHelper {
 
 		if ($tokenId) {
 
-			$db->setPreparedQuery("SELECT `id`, `name`, `client_id`, `cb_user_id` FROM `#__configbox_api_tokens` WHERE `id` = ?", array($tokenId));
+			$db->setPreparedQuery("SELECT `id`, `name`, `client_id`, `cb_user_id` FROM `#__cbx_api_tokens` WHERE `id` = ?", array($tokenId));
 			$token = $db->loadObject();
 
 			if ($token) {
@@ -1663,7 +1681,7 @@ class ConfigboxAgentLogHelper {
 
 				if ($out['client_id'] !== null) {
 
-					$db->setPreparedQuery("SELECT `client_name` FROM `#__configbox_oauth_clients` WHERE `client_id` = ?", array($out['client_id']));
+					$db->setPreparedQuery("SELECT `client_name` FROM `#__cbx_oauth_clients` WHERE `client_id` = ?", array($out['client_id']));
 					$clientName = trim((string) $db->loadResult());
 
 					// The application's own name says more than the token's, which repeats it at best.
@@ -1682,7 +1700,7 @@ class ConfigboxAgentLogHelper {
 
 		if ($cbUserId) {
 
-			$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email`, `billing_company_name` FROM `#__configbox_users` WHERE `id` = ?", array($cbUserId));
+			$db->setPreparedQuery("SELECT `billing_first_name`, `billing_last_name`, `billing_email`, `billing_company_name` FROM `#__cbx_users` WHERE `id` = ?", array($cbUserId));
 			$user = $db->loadObject();
 
 			if ($user) {
@@ -1757,7 +1775,7 @@ class ConfigboxAgentLogHelper {
 			return true;
 		}
 
-		foreach (array('mysqli_sql_exception', 'PDOException', 'KenedoDatabaseException') as $class) {
+		foreach (array('mysqli_sql_exception', 'PDOException', 'Rovexo\\CbxCore\\Framework\\Database\\DatabaseException') as $class) {
 			if (class_exists($class, false) && $error instanceof $class) {
 				return true;
 			}
@@ -1801,7 +1819,7 @@ class ConfigboxAgentLogHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery("
-			INSERT INTO `#__configbox_agent_log`
+			INSERT INTO `#__cbx_agent_log`
 				(`occurred`, `cb_user_id`, `party_id`, `user_name`, `company_id`, `company_name`, `token_id`, `client_id`,
 				 `connection_key`, `connection_name`, `agent_id`, `surface`, `tool`, `kind`, `level`, `outcome`, `summary`, `reason`,
 				 `subject_type`, `subject_id`, `subject_label`, `amount`, `currency`, `duration_ms`, `request_id`, `detail`)
@@ -2210,7 +2228,7 @@ class ConfigboxAgentLogHelper {
 		if (!isset(self::$memo[$key]) || self::$memo[$key] === 0) {
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = ?", array((int) $positionId));
+			$db->setPreparedQuery("SELECT `prod_id` FROM `#__cbx_cart_positions` WHERE `id` = ?", array((int) $positionId));
 			$found = (int) $db->loadResult();
 
 			if ($found || !isset(self::$memo[$key])) {
@@ -2253,10 +2271,10 @@ class ConfigboxAgentLogHelper {
 			$title = '';
 
 			try {
-				$title = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', (int) $type, $id, self::getLabelLanguage()));
+				$title = trim((string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', (int) $type, $id, self::getLabelLanguage()));
 
 				if ($title === '') {
-					$title = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', (int) $type, $id));
+					$title = trim((string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', (int) $type, $id));
 				}
 			}
 			catch (Throwable $e) {
@@ -2481,7 +2499,7 @@ class ConfigboxAgentLogHelper {
 				if (!isset(self::$memo[$key])) {
 
 					$db = KenedoPlatform::getDb();
-					$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_answers` WHERE `id` = ? AND `question_id` = ?", array((int) $value, (int) $questionId));
+					$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_answers` WHERE `id` = ? AND `question_id` = ?", array((int) $value, (int) $questionId));
 
 					self::$memo[$key] = ((int) $db->loadResult() > 0);
 				}
@@ -3328,10 +3346,10 @@ class ConfigboxAgentLogHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE ".implode(' AND ', $where), $params);
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE ".implode(' AND ', $where), $params);
 		$total = (int) $db->loadResult();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_agent_log` WHERE ".implode(' AND ', $where)." ORDER BY `occurred` DESC, `id` DESC LIMIT ".$limit." OFFSET ".$offset, $params);
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_agent_log` WHERE ".implode(' AND ', $where)." ORDER BY `occurred` DESC, `id` DESC LIMIT ".$limit." OFFSET ".$offset, $params);
 		$rows = (array) $db->loadObjectList();
 
 		self::attachLeadTargets($rows);
@@ -3406,9 +3424,9 @@ class ConfigboxAgentLogHelper {
 		$includeCompany = preg_match('/^c:([0-9]+)$/', (string) $include, $m) ? (int) $m[1] : 0;
 		$includeUser = preg_match('/^u:([0-9]+)$/', (string) $include, $m) ? (int) $m[1] : 0;
 
-		$sql = "SELECT `company_id`, MAX(`company_name`) AS `name` FROM `#__configbox_agent_log` WHERE `company_id` IS NOT NULL GROUP BY `company_id` ORDER BY MAX(`occurred`) DESC LIMIT 200";
+		$sql = "SELECT `company_id`, MAX(`company_name`) AS `name` FROM `#__cbx_agent_log` WHERE `company_id` IS NOT NULL GROUP BY `company_id` ORDER BY MAX(`occurred`) DESC LIMIT 200";
 		if ($includeCompany) {
-			$sql = "(".$sql.") UNION (SELECT `company_id`, MAX(`company_name`) AS `name` FROM `#__configbox_agent_log` WHERE `company_id` = ".$includeCompany." GROUP BY `company_id`)";
+			$sql = "(".$sql.") UNION (SELECT `company_id`, MAX(`company_name`) AS `name` FROM `#__cbx_agent_log` WHERE `company_id` = ".$includeCompany." GROUP BY `company_id`)";
 		}
 		$db->setQuery($sql);
 
@@ -3416,16 +3434,16 @@ class ConfigboxAgentLogHelper {
 			$companies['c:'.(int) $row->company_id] = (string) $row->name;
 		}
 
-		$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` ORDER BY MAX(`occurred`) DESC LIMIT 300";
+		$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__cbx_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` ORDER BY MAX(`occurred`) DESC LIMIT 300";
 		if ($companiesOnly) {
 			// The people who acted without a company (a store selling to consumers too), and the included one.
-			$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` HAVING MAX(`company_id`) IS NULL ORDER BY MAX(`occurred`) DESC LIMIT 300";
+			$sql = "SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__cbx_agent_log` WHERE `cb_user_id` IS NOT NULL GROUP BY `cb_user_id` HAVING MAX(`company_id`) IS NULL ORDER BY MAX(`occurred`) DESC LIMIT 300";
 			if ($includeUser) {
-				$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
+				$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__cbx_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
 			}
 		}
 		elseif ($includeUser) {
-			$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__configbox_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
+			$sql = "(".$sql.") UNION (SELECT `cb_user_id`, MAX(`user_name`) AS `name`, MAX(`company_name`) AS `company` FROM `#__cbx_agent_log` WHERE `cb_user_id` = ".$includeUser." GROUP BY `cb_user_id`)";
 		}
 		$db->setQuery($sql);
 
@@ -3460,7 +3478,7 @@ class ConfigboxAgentLogHelper {
 
 		$scope = $cbUserId ? ' AND `cb_user_id` = '.(int) $cbUserId : '';
 		$select = "SELECT `connection_key`, MAX(`connection_name`) AS `name`, MAX(`user_name`) AS `user_name`, MAX(`token_id`) AS `token_id`
-			FROM `#__configbox_agent_log`";
+			FROM `#__cbx_agent_log`";
 
 		$db->setQuery($select."
 			WHERE `connection_key` IS NOT NULL".$scope."
@@ -3544,7 +3562,7 @@ class ConfigboxAgentLogHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT DISTINCT `connection_key`, `cb_user_id`, `company_id`
-			FROM `#__configbox_agent_log`
+			FROM `#__cbx_agent_log`
 			WHERE `connection_key` IN (?)", array(array_values(array_map('strval', $keys))));
 
 		foreach ((array) $db->loadObjectList() as $row) {
@@ -3565,7 +3583,7 @@ class ConfigboxAgentLogHelper {
 	}
 
 	/**
-	 * The connection filter's key for a token row (of #__configbox_api_tokens).
+	 * The connection filter's key for a token row (of #__cbx_api_tokens).
 	 *
 	 * @param object $token id, client_id, cb_user_id
 	 * @return string
@@ -3605,7 +3623,7 @@ class ConfigboxAgentLogHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `subject_type` = ? AND `subject_id` = ?", array((string) $subjectType, (int) $subjectId));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `subject_type` = ? AND `subject_id` = ?", array((string) $subjectType, (int) $subjectId));
 			return (int) $db->loadResult();
 		}
 		catch (Throwable $e) {
@@ -3644,12 +3662,12 @@ class ConfigboxAgentLogHelper {
 		$detail = ($detailDays > 0) ? gmdate('Y-m-d H:i:s', time() - $detailDays * 86400) : null;
 
 		if ($all !== null) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `occurred` < ?", array($all));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `occurred` < ?", array($all));
 			$report['expired'] = (int) $db->loadResult();
 		}
 
 		if ($detail !== null) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `level` >= ? AND `occurred` < ?".(($all !== null) ? " AND `occurred` >= ?" : ''),
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `level` >= ? AND `occurred` < ?".(($all !== null) ? " AND `occurred` >= ?" : ''),
 				($all !== null) ? array(self::LEVEL_EVERYTHING, $detail, $all) : array(self::LEVEL_EVERYTHING, $detail));
 			$report['expiredDetail'] = (int) $db->loadResult();
 		}
@@ -3657,19 +3675,19 @@ class ConfigboxAgentLogHelper {
 		if (!$dryRun) {
 
 			if ($all !== null && $report['expired']) {
-				$db->setPreparedQuery("DELETE FROM `#__configbox_agent_log` WHERE `occurred` < ?", array($all));
+				$db->setPreparedQuery("DELETE FROM `#__cbx_agent_log` WHERE `occurred` < ?", array($all));
 				$db->query();
 				$report['removed'] += (int) $db->getAffectedRows();
 			}
 
 			if ($detail !== null && $report['expiredDetail']) {
-				$db->setPreparedQuery("DELETE FROM `#__configbox_agent_log` WHERE `level` >= ? AND `occurred` < ?", array(self::LEVEL_EVERYTHING, $detail));
+				$db->setPreparedQuery("DELETE FROM `#__cbx_agent_log` WHERE `level` >= ? AND `occurred` < ?", array(self::LEVEL_EVERYTHING, $detail));
 				$db->query();
 				$report['removed'] += (int) $db->getAffectedRows();
 			}
 		}
 
-		$db->setQuery("SELECT COUNT(*) FROM `#__configbox_agent_log`");
+		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_agent_log`");
 		$report['remaining'] = (int) $db->loadResult();
 
 		return $report;

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatTurns::getPropertyDefinitions()
- * Table:      #__configbox_chat_turns
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatTurnsModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_turns
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatTurns, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatTurnsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_chat_turns record, as returned by
- * ConfigboxModelChatTurns::getRecord() and ::getRecords().
+ * Shape of one #__cbx_chat_turns record, as returned by
+ * Rovexo\CbxCore\Assistant\Models\ChatTurnsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

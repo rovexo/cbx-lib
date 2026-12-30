@@ -16,7 +16,7 @@ US-6a.4 to US-6a.8.
 | **Leads to** | [The order](#the-order) (**Show the order**), the [cart](cart.md) (**Amend**, **Copy into a new quote**, **Continue shopping**), back to the [customer area](customer-area.md#quotes), the [partner area](partner-area.md#quotes) or the [approvals page](more-commerce-pages.md#approvals), the PDF in a new tab |
 | **Exists when** | Commerce is on |
 | **Look** | Storefront design. Quote page: `storefront.css` and `commerce2-quote.css`. Order page: `storefront.css` and `commerce2-checkout.css`. Light and dark. |
-| **Templates** | `views/commerce2quote/tmpl/default.php` (quote page), `customerdialog.php` (the customer "Edit" dialog, a part of the same view loaded with `renderView()`, not a view); `views/commerce2order/tmpl/default.php` (order page) with its part `payment` (how an unpaid order is paid); view classes `views/commerce2quote/view.html.php`, `views/commerce2order/view.html.php` |
+| **Templates** | `views/commerce2quote/tmpl/default.php` (quote page), `customerdialog.php` (the customer "Edit" dialog, a part of the same view loaded with `renderView()`, not a view); `views/commerce2order/tmpl/default.php` (order page) with its part `payment` (how an unpaid order is paid); view classes `src/Sales/Views/Commerce2QuoteView.php`, `src/Sales/Views/Commerce2OrderView.php` |
 | **Root element** | Quote: `div.cb-content.kenedo-view.view-commerce2quote.commerce2-quote-detail-view`; the parts swapped after a field save or **Apply** are marked `[data-quote-part]` (e.g. `.commerce2-quote-status-panel.status-<status>`); Order: `div.cb-content.kenedo-view.view-commerce2order.commerce2-order-detail-view` > `.commerce2-order-meta-bar`, `.commerce2-lines-card`, `.commerce2-card` |
 | **Styles** | Quote: `assets/css/storefront.css`, `assets/css/commerce2-quote.css`, `tom-select.bootstrap5.css`; Order: `assets/css/storefront.css`, `assets/css/commerce2-checkout.css` |
 | **Scripts** | Quote: once `configbox/commerce2quotepage::initQuotePage`, `configbox/commerce2quotecustomer::initCustomerDialog` (when the customer may be edited); each `configbox/formissues::initEach`. Order: none of its own. On both pages each line's selections are a nested view (`selectionlist`, template `line`) that brings `configbox/disclosure::initOnce` for **Your selections** |
@@ -142,15 +142,20 @@ Top to bottom:
    details is saved to your account." Later: the title and **Back**.
 2. **Facts** (`cb-facts`): order number, number in the shop, order date, ordered by, approved by,
    cost centre, the AI agent where one ordered, and the **Status** and **Payment** badges.
-3. Cards for the shipping and billing address and, while the order is unpaid, "Payment instructions"
+3. **Where your order is** (the part `tracking`), once the order has a parcel: for each parcel the carrier, the tracking number,
+   its state as a badge, the day it should arrive, its way in four steps, **All events** and **See it at ...** (the
+   carrier's page). A parcel nobody asks a carrier about shows only its number, the day it was shipped and the link. See
+   [Where people see them](../cbx_carriers_and_shipments.md#where-people-see-them).
+4. Cards for the shipping and billing address; **Delivery** (the part `delivery`), where a delivery method was chosen: its
+   name, carrier, note and price, or "plus shipping" while the store still tells the cost; and, while the order is unpaid, "Payment instructions"
    (the part `payment`): the bank transfer's account (IBAN in groups of four), or the method's sentence on how
    it is paid - the invoice says "We'll send an invoice with payment details after your order is confirmed."
    (`COMMERCE2_PAYMENT_INVOICE_PLACED`). A method a store adds says its own with `getPaymentNote($settings)`;
    the text of a core method changes through its key in overrides.ini, the look by overriding the part
    (`templates/commerce2order/payment.php`, with `$this->paymentInstructionsHtml` and `$this->paymentNote`).
-4. **The lines**: Item, Qty, Net, Tax rate, Tax; the answers as one line and **Your selections**
+5. **The lines**: Item, Qty, Net, Tax rate, Tax; the answers as one line and **Your selections**
    (every question and answer); shipping rows from the host; the total.
-5. Right after ordering: **Continue shopping**, **Download as PDF**, **To your orders**. Later:
+6. Right after ordering: **Continue shopping**, **Download as PDF**, **To your orders**. Later:
    only **Download as PDF**, as the main button (Back is at the top).
 
 A partner's customer sees the partner's prices. "That order could not be found." when it is not the
@@ -158,7 +163,7 @@ visitor's. **Below 576px** the lines become blocks with labels and the buttons s
 
 ### Interactions
 
-The order page has no forms: everything on it is a link, apart from the selections' disclosure.
+The order page has no forms: everything on it is a link, apart from the disclosures of the selections and the parcels' events.
 
 | Control | What happens | Feedback | Afterwards | Phone |
 |---|---|---|---|---|
@@ -167,6 +172,8 @@ The order page has no forms: everything on it is a link, apart from the selectio
 | **Download as PDF** | Opens the order confirmation as a PDF in a new tab | Normal link | The order stays open; an order that is not the visitor's sends them to their Orders tab instead | As Back |
 | **To your orders** (right after ordering) | Loads the list of orders | Normal link | The Orders tab of the [customer area](customer-area.md#orders) or the [partner area](partner-area.md#orders); never back to the checkout | As Back |
 | **Your selections** on a line | Opens every question with its answer, as on the quote | The chevron turns; `aria-expanded` | Focus stays | The question above its answer below 576px |
+| **All events** on a parcel | Opens what the carrier reported, newest first | The chevron turns; `aria-expanded` | Focus stays | Same |
+| **See it at ...** on a parcel | Opens the carrier's page of the parcel in a new tab | Normal link | The order stays open | Same |
 | **What the agent did for this** (fact "Agent") | Loads the visitor's agent activity, narrowed to this order | Normal link | [Agent activity](customer-area.md#agent-activity) | Same |
 
 The thank-you head shows only when the page is opened with `placed=1`, which the Commerce checkout and
@@ -202,19 +209,20 @@ out, or with Commerce off, the order address leads to the [cart](cart.md).
 | Kind | Labels |
 |---|---|
 | Quote | Price requested, Draft, Awaiting acceptance, Accepted, Declined, Returned for changes, Expired, Converted |
-| Order | Pending, Confirmed, Shipped, Completed, Cancelled |
+| Order | Pending, Confirmed, Partly shipped, Shipped, Completed, Cancelled |
+| Parcel | No status yet, Announced, On its way, Out for delivery, Ready for pick-up, Delivered, Needs attention, Returned |
 | Payment | Paid, Awaiting payment |
 | Deal (partners) | Open, Won, Lost |
 | In lists | "Waits for approval" |
 
 A status is always a badge with words in it; colour only supports it. On the order page Pending is a
-plain badge, Confirmed and Shipped strong, Completed and Cancelled quiet.
+plain badge, Confirmed, Partly shipped and Shipped strong, Completed and Cancelled quiet.
 
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Each page's templates read from
-`$this`, the view object; `views/commerce2quote/view.html.php` (`ConfigboxViewCommerce2Quote`) and
-`views/commerce2order/view.html.php` (`ConfigboxViewCommerce2Order`) declare each property with a doc
+`$this`, the view object; `src/Sales/Views/Commerce2QuoteView.php` (`ConfigboxViewCommerce2Quote`) and
+`src/Sales/Views/Commerce2OrderView.php` (`ConfigboxViewCommerce2Order`) declare each property with a doc
 comment, so those files are the list of what a template can use. Neither page recomputes anything: both
 show the rows frozen when the quote or order was made.
 
@@ -238,7 +246,7 @@ show the rows frozen when the quote or order was made.
 | `notice`, `labelBack`, `acceptLabel`, `orderNumber`, `validUntil`, `validityLeft`, `expiredOn`, `dealClosedOn` | The one-time notice and ready-made words and dates | the view class | Strings, `''` for none |
 
 For the customer of a sales partner, `quote`, `lines`, `taxesByRate` and `configsByLine` are copies at
-the partner's prices (`ConfigboxLinePrices::customerPricedRows()`); the stored rows are untouched. The
+the partner's prices (`ConfigboxLinePrices::customerPricedRows()`, the service `PartnerCustomerPrices`); the stored rows are untouched. The
 template also asks a few helpers directly: `ConfigboxStorefrontCommerceHelper::getQuoteState()` for the
 status badge, `ConfigboxAgentAccess::projectStoreApproval()` for an AI agent's order waiting for the
 store. `selectionsByLine` holds each line's selections as the reader reads them
@@ -257,6 +265,8 @@ Selections** (see [A line's selections](#a-lines-selections)).
 | `hostOrderRef`, `hostCharges` | The host shop's order number and what it charges on top (Magento) | `ConfigboxStorefrontCommerceHelper::hostOrderRef()`, `hostOrderCharges()` | String; array `shippingNet`, `shippingTitle`, `taxOnTop`, `grandTotal`, or `null` |
 | `paymentInstructionsHtml` | Bank transfer instructions while unpaid (the IBAN in groups of four, the amount in the order's currency - orders placed before keep what they were given) | The latest payment's stored answer (`#__cbx_payment`) | HTML string, or `null` |
 | `paymentNote` | How the unpaid order is paid where the method showed no details (the invoice: "We'll send an invoice with payment details after your order is confirmed.") | The method's `getPaymentNote($settings)` (`Commerce2PaymentProvider`), read when the page is shown | String, `''` for none |
+| `delivery`, `deliveryLater`, `deliveryFacts` | The delivery method as the order froze it; whether its cost is told later; the words under the delivery line | `DeliveryLines`, `DeliveryTexts` | `Rovexo\CbxCore\Sales\Delivery\DeliveryOption` or `null`; boolean; string |
+| `shipments` | The order's parcels, each with carrier, number, state, expected day and events | `Shipments::getOfOrder()` | List of `Rovexo\CbxCore\Sales\Shipping\Shipments\Shipment`, empty for none |
 | `statusLabels`, `approvedBy` | The status names; who approved the order | `ConfigboxCommerceEnums::orderStatus()`, `Commerce2QuoteService::projectParty()` | status => label; a name or `''` |
 | `justPlaced`, `isPaid`, `isInPartnerArea` | The thank-you head (`placed=1`), paid, whether the page belongs to the partner area | the view class | Booleans |
 | `urlBack`, `urlBackToList`, `urlContinueShopping`, `urlPdf` | The buttons' addresses | `ConfigboxCommerce2Partner`, `ConfigboxCommerce2CustomerArea` | Strings |
@@ -284,9 +294,11 @@ added value from `$this` in your template override.
 
 | Override | What it shows | Reads from `$this` |
 |---|---|---|
-| `commerce2quote/default.php` | The whole quote page: status panel, lines, totals, approval, accept form, partner prices, deal, parties, addresses, revisions. These are not parts of their own: change one and you copy the page | The properties documented at the top of `views/commerce2quote/view.html.php`; the main ones `quote`, `lines`, `configsByLine`, `taxesByRate`, `showPrices`, `canAccept`, `acceptBlocker`, `approval`, `canDecideApproval`, `partnerEarnings`, `canSetCustomerPrices`, `deal`, `dealStages`, `customerParty`, `partnerInfo`, `billingSnapshot`, `shippingSnapshot`, `revisions`, `notice`, `tokenField`, `formAttributes` and the `url…` ones |
+| `commerce2quote/default.php` | The whole quote page: status panel, lines, totals, approval, accept form, partner prices, deal, parties, addresses, revisions. These are not parts of their own: change one and you copy the page | The properties documented at the top of `src/Sales/Views/Commerce2QuoteView.php`; the main ones `quote`, `lines`, `configsByLine`, `taxesByRate`, `showPrices`, `canAccept`, `acceptBlocker`, `approval`, `canDecideApproval`, `partnerEarnings`, `canSetCustomerPrices`, `deal`, `dealStages`, `customerParty`, `partnerInfo`, `billingSnapshot`, `shippingSnapshot`, `revisions`, `notice`, `tokenField`, `formAttributes` and the `url…` ones |
 | `commerce2quote/customerdialog.php` | The dialog "Customer of this quote" (a sales partner who may change the customer) | `currentCustomer`, `currentCustomerId`, `customerSelectHtml`, `customerFieldModes`, `formAttributes`, `tokenField`, `urlSetCustomer` |
-| `commerce2order/default.php`, `payment.php` | The order page; how an unpaid order is paid | The properties of `views/commerce2order/view.html.php` |
+| `commerce2order/default.php`, `payment.php` | The order page; how an unpaid order is paid | The properties of `src/Sales/Views/Commerce2OrderView.php` |
+| `commerce2order/tracking.php`, `trackingparcel.php` | The card "Where your order is"; one parcel of it | `shipments`; `shipment`, `shipmentPosition` |
+| `commerce2order/delivery.php`, `deliveryinfolink.php` | The card "Delivery"; the link "Delivery information" | `delivery`, `deliveryLater`, `deliveryInfoPlace`; `urlDeliveryInfo` |
 | `commerce2quotepdf/default.php` | The quote PDF for a direct customer | `quote`, `recipientLines`, `deliveryLines` |
 | `commerce2quotepdf/partner.php` | The quote PDF of a sales partner | as `default.php`, and `customerLines` |
 | `commerce2quotepdf/customer.php` | The partner's copy for its customer | as `default.php`, and `offeredByLines` |
@@ -366,6 +378,7 @@ Where a coding agent looks:
 - The customer dialog is its own part, `customerdialog.php`, which `default.php` renders with `renderView('customerdialog')`: a copy in `data/customization/templates/commerce2quote/customerdialog.php` replaces it alone, and a copied `default.php` still finds core's.
 - A line's net and tax (`.commerce2-line-net`, `.commerce2-line-tax`) are before a discount on the whole quote or order: net × rate, as the line says. The discount stands below them, and the tax charged is the one per rate under it (`.commerce2-total-tax`). With such a discount the tax column therefore adds up to more than the tax charged.
 - Quote blocks worth targeting: `.commerce2-accept-form`, `.commerce2-approval-form`, `.commerce2-amend-form`, `.commerce2-copy-form`, `.commerce2-deal-*` (partner deal stage), `.commerce2-quote-revision-entry`.
+- Parcels: `.cbx-tracking` is the card, `.cbx-tracking-parcel[data-status]` one parcel with `.cbx-tracking-status`, `.cbx-tracking-steps` (`.is-reached`, `[aria-current]`), `.cbx-tracking-events` and `.cbx-tracking-link`. Delivery: `.cbx-order-delivery`.
 - Order states: `.commerce2-order-paid.status-paid` / `.status-unpaid`; buttons `.button-commerce2-order-pdf`, `.button-commerce2-order-back`, `.button-commerce2-order-continue`.
 
 The override paths per platform are in [Overriding views and templates](../com_configbox_overriding_views_and_templates.md); scripts in [Assets and AMD](../com_configbox_assets_and_amd.md).
@@ -379,7 +392,7 @@ selections" - and **Your selections**, a disclosure that opens every question wi
 - **By the product's pages**, in the pages' order, each page's title above its questions (only when there
   is more than one group). Within a page the selections keep the order they were frozen in.
 - **In the reader's language** where the question and the answer still exist: their titles are read from
-  the catalogue by their ids (`configbox_strings`, types 4 and 5; page titles type 3), falling back to the
+  the catalogue by their ids (`cbx_strings` (old name `configbox_strings`), types 4 and 5; page titles type 3), falling back to the
   store's main language. A question or answer **deleted since** shows as it was frozen with the line, in the
   language the document was made in, and a question whose page is gone stands in a last group without a
   title. A value the customer typed (no answer) is always the frozen one.

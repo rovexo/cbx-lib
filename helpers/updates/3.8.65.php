@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Where the host shop runs checkout (Magento), an order can live in the host: `host_order_ref` on
  * #__cbx_quote and #__cbx_order.

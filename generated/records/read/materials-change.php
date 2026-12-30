@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelBomChanges::getPropertyDefinitions()
- * Table:      #__configbox_bom_changes
+ * Source:     Rovexo\CbxCore\Catalog\Models\BomChangesModel::getPropertyDefinitions()
+ * Table:      #__cbx_bom_changes
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelBomChanges, not here.
+ * Rovexo\CbxCore\Catalog\Models\BomChangesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_bom_changes record, as returned by
- * ConfigboxModelBomChanges::getRecord() and ::getRecords().
+ * Shape of one #__cbx_bom_changes record, as returned by
+ * Rovexo\CbxCore\Catalog\Models\BomChangesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

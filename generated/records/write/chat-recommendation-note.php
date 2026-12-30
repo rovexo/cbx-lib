@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatRecommendationNotes::getPropertyDefinitions()
- * Table:      #__configbox_chat_recommendation_notes
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatRecommendationNotesModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_recommendation_notes
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatRecommendationNotes, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatRecommendationNotesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_chat_recommendation_notes record - the storage-data object
- * ConfigboxModelChatRecommendationNotes::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_chat_recommendation_notes record - the storage-data object
+ * Rovexo\CbxCore\Assistant\Models\ChatRecommendationNotesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordChatRecommendationNote.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

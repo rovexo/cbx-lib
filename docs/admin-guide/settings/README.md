@@ -15,10 +15,11 @@ each flow). Languages, the custom-field labels and the lists a store sets up onc
 methods, shipping, countries, currencies, tax classes, customer groups - live inside Settings too,
 and so do the store-wide rules for quotes and sales partners.
 
-> **Platform note (Magento 2):** only the **Settings** screen exists on Magento-hosted stores,
+> **Platform note (Magento 2):** of the three screens only **Settings** exists on Magento-hosted stores,
 > and it hides the sections that belong to CBX's own checkout, the payment, shipping and
 > country lists among them (Magento owns cart, checkout and emails there). **Store Information** and **Customer Fields** are hidden entirely, and
-> languages follow your Magento store views. See
+> languages follow your Magento store views. With the AI add-on the menu also has **Languages**, where
+> [AI translates your texts](add-a-language.md). See
 > [CBX on Magento 2](../magento2/README.md).
 
 ## Articles
@@ -31,8 +32,9 @@ and so do the store-wide rules for quotes and sales partners.
    personal data you collect.
 3. **[Tour the Settings sections](tour-the-settings-sections.md)** — every section in the order
    it appears, the lists included.
-4. **[Manage API keys](manage-api-tokens.md)** — the access tokens external software presents
-   to use your store's API.
+4. **[Decide who may do what](decide-who-may-do-what.md)** — roles for your staff, invitations, and who handles
+   which requests.
+   **[Manage keys](manage-api-tokens.md)** — the keys programs and AI tools use to work with your store.
 5. **[Connect webhooks](connect-webhooks.md)** — have the store tell other systems what happened,
    as signed JSON POSTed to a URL and retried until it arrives.
    **[Let customers set up webhooks](customer-webhooks.md)** — the webhooks customers and sales
@@ -47,6 +49,8 @@ and so do the store-wide rules for quotes and sales partners.
    IP2Location.io, Cloudflare), set it up in its portal, and upload or download MaxMind's database file.
 10. **[Follow your conversions](follow-your-conversions.md)** — report every step to the order to Google Tag
     Manager and Analytics, set Google up from the store, and read the store's own list of events.
+11. **[Add a language](add-a-language.md)** — have your catalogue translated by AI, check the texts in your shop, and show
+    the language to customers when you are ready.
 
 ## The Settings screen
 

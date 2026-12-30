@@ -7,7 +7,7 @@ Change how many of one cart line the customer wants (where the shop keeps its ow
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | the store lets assistants use the customer's cart |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |

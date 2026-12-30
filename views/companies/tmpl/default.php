@@ -53,12 +53,12 @@ if ($this->urlDecide && $this->queueOpen) {
 
 	<?php } ?>
 <?php }
-elseif (ConfigboxViewCompanies::showsRequests()) { ?>
+elseif ($this->onlyRequests) { ?>
 	<div class="alert alert-info cb-requests-off"><?php echo hsc(KText::_('COMMERCE2_REQUESTS_OFF', 'There are no account requests: sales partners are switched off, and company accounts are open to everyone. Change either in Settings.'));?></div>
 <?php }
 
 // The requests have the screen to themselves; the companies are the list.
-if (ConfigboxViewCompanies::showsRequests()) {
+if ($this->onlyRequests) {
 	return;
 }
 

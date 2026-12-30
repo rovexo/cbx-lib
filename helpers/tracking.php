@@ -1,13 +1,16 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * ConfigboxTracking - conversion tracking: one event, three readers.
  *
  * An event is a name and parameters in GA4's shape for e-commerce. The storefront's module configbox/tracking pushes it
  * into the page's dataLayer (for Google Tag Manager and whatever hangs on it) and reports it to collect(); events that
  * happen on the server - a payment, a refund, a quote - start with recordServerEvent(). Either way it becomes a row of
- * #__configbox_tracking_events, and is sent to the store's destination when the server is the one to report to GA4.
+ * #__cbx_tracking_events, and is sent to the store's destination when the server is the one to report to GA4.
  *
  * WHO REPORTS TO GA4 is one setting (tracking_ga4_sender): `browser` or `server`, never both, because Google does not
  * promise to merge the two. Every push into the dataLayer names it (ga4_sender), and the GA4 tag fires for `browser`
@@ -287,7 +290,7 @@ class ConfigboxTracking {
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("INSERT INTO `#__configbox_tracking_visitors` (`document_type`, `document_id`, `created_at`, `visitor_key`, `context`)
+			$db->setPreparedQuery("INSERT INTO `#__cbx_tracking_visitors` (`document_type`, `document_id`, `created_at`, `visitor_key`, `context`)
 				VALUES (:type, :id, :now, :key, :context) ON DUPLICATE KEY UPDATE `visitor_key` = VALUES(`visitor_key`), `context` = VALUES(`context`)",
 				array('type' => (string) $documentType, 'id' => (int) $documentId, 'now' => gmdate('Y-m-d H:i:s'), 'key' => $key, 'context' => json_encode($context)));
 			$db->query();
@@ -304,7 +307,7 @@ class ConfigboxTracking {
 	 */
 	public static function getRememberedVisitor($documentType, $documentId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `context` FROM `#__configbox_tracking_visitors` WHERE `document_type` = :type AND `document_id` = :id", array('type' => (string) $documentType, 'id' => (int) $documentId));
+		$db->setPreparedQuery("SELECT `context` FROM `#__cbx_tracking_visitors` WHERE `document_type` = :type AND `document_id` = :id", array('type' => (string) $documentType, 'id' => (int) $documentId));
 		return (array) json_decode((string) $db->loadResult(), true);
 	}
 
@@ -319,10 +322,10 @@ class ConfigboxTracking {
 	 */
 	public static function queueForBrowser($documentType, $documentId, $name, $eventId, array $params) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `pending_push` FROM `#__configbox_tracking_visitors` WHERE `document_type` = :type AND `document_id` = :id", array('type' => (string) $documentType, 'id' => (int) $documentId));
+		$db->setPreparedQuery("SELECT `pending_push` FROM `#__cbx_tracking_visitors` WHERE `document_type` = :type AND `document_id` = :id", array('type' => (string) $documentType, 'id' => (int) $documentId));
 		$pending = (array) json_decode((string) $db->loadResult(), true);
 		$pending[] = array('name' => $name, 'event_id' => $eventId, 'recorded' => true, 'params' => $params);
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_visitors` SET `pending_push` = :pending WHERE `document_type` = :type AND `document_id` = :id",
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_visitors` SET `pending_push` = :pending WHERE `document_type` = :type AND `document_id` = :id",
 			array('pending' => json_encode($pending, JSON_UNESCAPED_UNICODE), 'type' => (string) $documentType, 'id' => (int) $documentId));
 		$db->query();
 	}
@@ -335,7 +338,7 @@ class ConfigboxTracking {
 	 * @param array  $params
 	 */
 	public static function queueForNextPage($name, array $params) {
-		if (!self::isEnabled() || PHP_SAPI === 'cli' || KenedoPlatform::p()->isAdminArea()) {
+		if (!self::isEnabled() || Cbx::get(Runtime::class)->isConsole() || KenedoPlatform::p()->isAdminArea()) {
 			return;
 		}
 		$waiting = (array) KSession::get('tracking_waiting', array(), 'com_configbox');
@@ -497,7 +500,7 @@ class ConfigboxTracking {
 		}
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT `id`, `created_at`, `event_name`, `page_url`, `client_id`, `customer_group`, `buyer_role`, `buyer_type`, `transaction_id`, `value`, `currency`, `event_data`, `send_status`
-			FROM `#__configbox_tracking_events` WHERE `user_id` IN (:ids) ORDER BY `id`", array('ids' => array_map('intval', $subject['cbUserIds'])));
+			FROM `#__cbx_tracking_events` WHERE `user_id` IN (:ids) ORDER BY `id`", array('ids' => array_map('intval', $subject['cbUserIds'])));
 		return array('rows' => (array) $db->loadAssocList());
 	}
 
@@ -508,9 +511,9 @@ class ConfigboxTracking {
 		}
 		$ids = array_map('intval', $subject['cbUserIds']);
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("DELETE v FROM `#__configbox_tracking_visitors` AS v INNER JOIN `#__configbox_tracking_events` AS e ON e.`document_type` = v.`document_type` AND e.`document_id` = v.`document_id` WHERE e.`user_id` IN (:ids)", array('ids' => $ids));
+		$db->setPreparedQuery("DELETE v FROM `#__cbx_tracking_visitors` AS v INNER JOIN `#__cbx_tracking_events` AS e ON e.`document_type` = v.`document_type` AND e.`document_id` = v.`document_id` WHERE e.`user_id` IN (:ids)", array('ids' => $ids));
 		$db->query();
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_events` SET `send_status` = IF(`send_status` = '".self::SEND_QUEUED."', 'none', `send_status`), `user_id` = NULL, `client_id` = NULL, `ga_session_id` = NULL, `page_url` = NULL,
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_events` SET `send_status` = IF(`send_status` = '".self::SEND_QUEUED."', 'none', `send_status`), `user_id` = NULL, `client_id` = NULL, `ga_session_id` = NULL, `page_url` = NULL,
 			`document_type` = NULL, `document_id` = NULL, `transaction_id` = NULL, `event_data` = JSON_REMOVE(`event_data`, '$.transaction_id') WHERE `user_id` IN (:ids)", array('ids' => $ids));
 		$db->query();
 		return array('changed' => (int) $db->getAffectedRows());
@@ -601,7 +604,7 @@ class ConfigboxTracking {
 		foreach (self::getPendingRows() as $row) {
 			$open = array_values(array_filter((array) json_decode((string) $row->pending_push, true), $isOpen));
 			// An event that came in between changes the value: then the next confirmation takes these out
-			$db->setPreparedQuery("UPDATE `#__configbox_tracking_visitors` SET `pending_push` = :open WHERE `document_type` = :type AND `document_id` = :id AND `pending_push` = :pending",
+			$db->setPreparedQuery("UPDATE `#__cbx_tracking_visitors` SET `pending_push` = :open WHERE `document_type` = :type AND `document_id` = :id AND `pending_push` = :pending",
 				array('open' => $open ? json_encode($open, JSON_UNESCAPED_UNICODE) : null, 'type' => $row->document_type, 'id' => (int) $row->document_id, 'pending' => $row->pending_push));
 			$db->query();
 		}
@@ -614,7 +617,7 @@ class ConfigboxTracking {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_tracking_visitors` WHERE `visitor_key` = :key AND `pending_push` IS NOT NULL", array('key' => $key));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_tracking_visitors` WHERE `visitor_key` = :key AND `pending_push` IS NOT NULL", array('key' => $key));
 		return (array) $db->loadObjectList();
 	}
 
@@ -639,8 +642,8 @@ class ConfigboxTracking {
 			'buyer_role'         => null,
 			'buyer_type'         => null,
 			'sales_channel'      => null,
-			'product_id'         => (count($items) === 1) ? self::findId('#__configbox_products', 'tracking_item_id', reset($items), 'item_id') : null,
-			'list_id'            => self::findId('#__configbox_lists', 'tracking_list_id', $params, 'item_list_id'),
+			'product_id'         => (count($items) === 1) ? self::findId('#__cbx_products', 'tracking_item_id', reset($items), 'item_id') : null,
+			'list_id'            => self::findId('#__cbx_lists', 'tracking_list_id', $params, 'item_list_id'),
 			'document_type'      => null,
 			'document_id'        => null,
 			'transaction_id'     => isset($params['transaction_id']) ? mb_substr((string) $params['transaction_id'], 0, 64) : null,
@@ -710,7 +713,7 @@ class ConfigboxTracking {
 
 			$columns = array_keys($row);
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("INSERT IGNORE INTO `#__configbox_tracking_events` (`".implode('`, `', $columns)."`) VALUES (:".implode(', :', $columns).")", $row);
+			$db->setPreparedQuery("INSERT IGNORE INTO `#__cbx_tracking_events` (`".implode('`, `', $columns)."`) VALUES (:".implode(', :', $columns).")", $row);
 			$db->query();
 
 			return ($db->getAffectedRows() == 1);
@@ -765,11 +768,11 @@ class ConfigboxTracking {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_events` SET `send_status` = :failed, `send_message` = 'too_old'
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_events` SET `send_status` = :failed, `send_message` = 'too_old'
 			WHERE `send_status` = :queued AND `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".self::MAX_SEND_AGE_HOURS." HOUR)", array('failed' => self::SEND_FAILED, 'queued' => self::SEND_QUEUED));
 		$db->query();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_tracking_events` WHERE `send_status` = :queued ORDER BY `id`", array('queued' => self::SEND_QUEUED), 0, (int) $limit);
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_tracking_events` WHERE `send_status` = :queued ORDER BY `id`", array('queued' => self::SEND_QUEUED), 0, (int) $limit);
 
 		foreach ((array) $db->loadObjectList() as $row) {
 
@@ -792,7 +795,7 @@ class ConfigboxTracking {
 		$db = KenedoPlatform::getDb();
 
 		// One sender per event and attempt: two runs at the same time must not both report a purchase
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_events` SET `send_status` = 'sending', `send_attempts` = `send_attempts` + 1 WHERE `id` = :id AND `send_status` = :status", array('id' => $row->id, 'status' => $row->send_status));
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_events` SET `send_status` = 'sending', `send_attempts` = `send_attempts` + 1 WHERE `id` = :id AND `send_status` = :status", array('id' => $row->id, 'status' => $row->send_status));
 		$db->query();
 		if ($db->getAffectedRows() != 1) {
 			return null;
@@ -807,7 +810,7 @@ class ConfigboxTracking {
 
 		$ok = ($error === '');
 		$status = $ok ? self::SEND_SENT : (($row->send_attempts + 1 >= self::MAX_SEND_ATTEMPTS) ? self::SEND_FAILED : self::SEND_QUEUED);
-		$db->setPreparedQuery("UPDATE `#__configbox_tracking_events` SET `send_status` = :status, `send_message` = :message, `sent_at` = :sent WHERE `id` = :id",
+		$db->setPreparedQuery("UPDATE `#__cbx_tracking_events` SET `send_status` = :status, `send_message` = :message, `sent_at` = :sent WHERE `id` = :id",
 			array('status' => $status, 'message' => $ok ? null : mb_substr($error, 0, 255), 'sent' => $ok ? gmdate('Y-m-d H:i:s') : null, 'id' => $row->id));
 		$db->query();
 
@@ -828,7 +831,7 @@ class ConfigboxTracking {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `created_at`, `send_status`, `consent_statistics`, `client_id` FROM `#__configbox_tracking_events` WHERE `send_status` = :failed AND `created_at` > :oldest ORDER BY `created_at`",
+		$db->setPreparedQuery("SELECT `id`, `created_at`, `send_status`, `consent_statistics`, `client_id` FROM `#__cbx_tracking_events` WHERE `send_status` = :failed AND `created_at` > :oldest ORDER BY `created_at`",
 			array('failed' => self::SEND_FAILED, 'oldest' => gmdate('Y-m-d H:i:s', time() - self::MAX_SEND_AGE_HOURS * 3600)));
 		return array_values(array_filter((array) $db->loadObjectList(), array('ConfigboxTracking', 'canSendAgain')));
 	}
@@ -846,7 +849,7 @@ class ConfigboxTracking {
 	 */
 	public static function sendAgain($id) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_tracking_events` WHERE `id` = :id", array('id' => (int) $id));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_tracking_events` WHERE `id` = :id", array('id' => (int) $id));
 		$row = $db->loadObject();
 		if (!$row || !self::canSendAgain($row)) {
 			return KText::_('TRACKING_CANNOT_SEND_AGAIN', 'This event cannot be sent any more.');
@@ -854,7 +857,7 @@ class ConfigboxTracking {
 		if (self::sendRow($row, ConfigboxTrackingDestinationRegistry::getCurrent())) {
 			return '';
 		}
-		$db->setPreparedQuery("SELECT `send_message` FROM `#__configbox_tracking_events` WHERE `id` = :id", array('id' => (int) $id));
+		$db->setPreparedQuery("SELECT `send_message` FROM `#__cbx_tracking_events` WHERE `id` = :id", array('id' => (int) $id));
 		return (string) $db->loadResult() ?: KText::_('TRACKING_STATUS_FAILED', 'Failed');
 	}
 
@@ -869,9 +872,9 @@ class ConfigboxTracking {
 			return 0;
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("DELETE FROM `#__configbox_tracking_visitors` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
+		$db->setQuery("DELETE FROM `#__cbx_tracking_visitors` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
 		$db->query();
-		$db->setQuery("DELETE FROM `#__configbox_tracking_events` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
+		$db->setQuery("DELETE FROM `#__cbx_tracking_events` WHERE `created_at` < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ".$days." DAY)");
 		$db->query();
 		return (int) $db->getAffectedRows();
 	}

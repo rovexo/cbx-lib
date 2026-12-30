@@ -129,7 +129,7 @@ back-office assistant panel in the admin runs the same tools for the administrat
 <code>com_configbox_mcp_server.md</code>.</p>
 <p class="note">Everything drawn here is what the code does, not what it is meant to do: the tool
 counts, the scope grid and the refusals are pinned by <code>tests/specs/api/mcp-http-transport.spec.ts</code>,
-and <code>configbox:token:scopes</code> prints the vocabulary from the class that enforces it.</p>
+and <code>cbx:key:permissions</code> prints the vocabulary from the class that enforces it.</p>
 
 <!-- ============================================================================== -->
 <h2>What MCP is, in one minute</h2>
@@ -181,8 +181,8 @@ caller receives depends on the scopes it presented.</p>
   <text x="750" y="266" text-anchor="end" class="t-s">result — or isError:true, which the model can correct and retry</text>
 </svg>
 <figcaption><b>Discovery is per connection, not baked in.</b> One server is a read-only catalog
-browser to a <code>catalog:read</code> token and an operations console to a
-<code>store:write,system:write</code> one. A tool withheld from the list is also refused when called
+browser to a <code>catalog:view</code> token and an operations console to a
+<code>settings:manage,system:manage</code> one. A tool withheld from the list is also refused when called
 by name — listing is a hint a client may ignore, and the gate is next to the work.</figcaption>
 </figure>
 
@@ -236,25 +236,26 @@ than the REST envelope, and <code>202</code> for a notification. A test compares
 
 <!-- ============================================================================== -->
 <h2>What a token may touch</h2>
-<p>A scope is <code>area:level</code>. The areas say <em>what</em>; read or write says
-<em>how</em>. The back-office areas are below; three more — <code>storefront</code>,
+<p>A scope is <code>area:level</code>. The areas say <em>what</em>; view or manage says
+<em>how</em>. The back-office areas are below; three more — <code>shop</code>,
 <code>account</code>, <code>partner</code> — are for a customer's own agent, act as one customer and
-never combine with these (<code>ConfigboxApiTokenHelper::getAreas()</code> is the list). Write covers read within an area; nothing carries across areas; every token reads
-the store area; <code>code:write</code> is never part of a preset.</p>
+never combine with these (<code>ConfigboxApiTokenHelper::getAreas()</code> is the list). Manage covers view within an area; nothing carries across areas; four rights to decide, to price and to export personal data stand apart; <code>code:manage</code> is never part of a preset.</p>
 
 <div class="tbl-wrap">
 <table>
-<thead><tr><th>Area</th><th>Holds</th><th>Read</th><th>Write</th></tr></thead>
+<thead><tr><th>Area</th><th>Holds</th><th>View</th><th>Manage</th></tr></thead>
 <tbody>
-<tr><td>catalog</td><td>Products, pages, questions, answers, lists, detail panes, examples, rules, formula and matrix calculations.</td><td><span class="sc">catalog:read</span></td><td><span class="sc">catalog:write</span></td></tr>
-<tr><td>store</td><td>Settings, store identity, currencies, tax classes, shipping, payment methods, notifications, geography.</td><td><span class="sc sc-floor">every token</span></td><td><span class="sc">store:write</span></td></tr>
-<tr><td>customers</td><td>Customer records, addresses, reviews, parties.</td><td><span class="sc">customers:read</span></td><td><span class="sc">customers:write</span></td></tr>
-<tr><td>orders</td><td>Sales orders, quotes, their lines and tax rates, payments. Frozen snapshots — changed only through operations.</td><td><span class="sc">orders:read</span></td><td><span class="sc">orders:write</span></td></tr>
-<tr><td>conversations</td><td>What visitors said to the advisor: conversations, turns, events, recommendations, outreaches.</td><td><span class="sc">conversations:read</span></td><td><span class="sc">conversations:write</span></td></tr>
-<tr><td>code</td><td>PHP the engine evaluates: code calculations, and transfer packages that carry them.</td><td><span class="sc sc-floor">via catalog</span></td><td><span class="sc sc-danger">code:write</span></td></tr>
-<tr><td>system</td><td>The install itself: migrations, charset, system variables, orphaned strings.</td><td><span class="sc">system:read</span></td><td><span class="sc">system:write</span></td></tr>
-<tr><td>materials</td><td>Parts, part sources, kits, the materials lists of products and the frozen materials of orders.</td><td><span class="sc">materials:read</span></td><td><span class="sc">materials:write</span></td></tr>
-<tr><td>access</td><td>API keys and PunchOut accounts — who and what may connect. Never part of a preset.</td><td><span class="sc">access:read</span></td><td><span class="sc sc-danger">access:write</span></td></tr>
+<tr><td>catalog</td><td>Products, pages, questions, answers, lists, detail panes, examples, rules, formula and matrix calculations.</td><td><span class="sc">catalog:view</span></td><td><span class="sc">catalog:manage</span></td></tr>
+<tr><td>settings</td><td>Settings, store identity, currencies, tax classes, shipping, payment methods, notifications, geography.</td><td><span class="sc">settings:view</span></td><td><span class="sc">settings:manage</span></td></tr>
+<tr><td>customers</td><td>Customer records, addresses, reviews, parties.</td><td><span class="sc">customers:view</span></td><td><span class="sc">customers:manage</span></td></tr>
+<tr><td>quotes</td><td>Quotes, their lines and tax rates. Changed only through operations.</td><td><span class="sc">quotes:view</span></td><td><span class="sc">quotes:manage</span></td></tr>
+<tr><td>orders</td><td>Sales orders, their lines and tax rates. Changed only through operations.</td><td><span class="sc">orders:view</span></td><td><span class="sc">orders:manage</span></td></tr>
+<tr><td>payments</td><td>Payments, refunds, invoices and credit notes.</td><td><span class="sc">payments:view</span></td><td><span class="sc">payments:manage</span></td></tr>
+<tr><td>conversations</td><td>What visitors said to the advisor: conversations, turns, events, recommendations, outreaches.</td><td><span class="sc">conversations:view</span></td><td><span class="sc">conversations:manage</span></td></tr>
+<tr><td>code</td><td>PHP the engine evaluates: code calculations, and transfer packages that carry them.</td><td><span class="sc sc-floor">via catalog</span></td><td><span class="sc sc-danger">code:manage</span></td></tr>
+<tr><td>system</td><td>The install itself: migrations, charset, system variables, orphaned strings.</td><td><span class="sc">system:view</span></td><td><span class="sc">system:manage</span></td></tr>
+<tr><td>materials</td><td>Parts, part sources, kits, the materials lists of products and the frozen materials of orders.</td><td><span class="sc">materials:view</span></td><td><span class="sc">materials:manage</span></td></tr>
+<tr><td>connections</td><td>Keys, webhooks and PunchOut accounts — who and what may connect. Never part of a preset.</td><td><span class="sc">connections:view</span></td><td><span class="sc sc-danger">connections:manage</span></td></tr>
 </tbody>
 </table>
 </div>
@@ -305,12 +306,12 @@ the store area; <code>code:write</code> is never part of a preset.</p>
       <span class="l">system</span><i class="on"></i><i class="on"></i>
     </div><p>Migrations, charset, shipping rates. Maintains the install without seeing its business.</p></div>
 </div>
-<div class="legend"><span><i class="on"></i>granted</span><span><i class="floor"></i>the floor — every token</span><span><i class="na"></i>not a scope: reading code is catalog:read</span></div>
+<div class="legend"><span><i class="on"></i>granted</span><span><i class="floor"></i>the floor — every token</span><span><i class="na"></i>not a scope: reading code is catalog:view</span></div>
 
-<div class="rule-callout danger"><b>No preset includes <code>code:write</code>.</b> Not even
+<div class="rule-callout danger"><b>No preset includes <code>code:manage</code>.</b> Not even
 <code>everything</code>. Permission to run PHP on the server is spelled out by hand —
-<code>--preset=author --scope=code:write</code> is the whole ceremony — and a code calculation
-needs <code>catalog:write</code> beside it, so <code>code:write</code> alone does nothing.</div>
+<code>--preset=author --permission=code:manage</code> is the whole ceremony — and a code calculation
+needs <code>catalog:manage</code> beside it, so <code>code:manage</code> alone does nothing.</div>
 
 <!-- ============================================================================== -->
 <h2>Scope permits; annotation asks</h2>
@@ -358,19 +359,19 @@ per entity; the rest name their area.</p>
 <tbody>
 <tr><td>cbx_describe_entity · list_entities · get_entity</td><td><span class="sc">any read</span></td><td>Fields, records, one record. The entity enum lists only what the token may read.</td></tr>
 <tr><td>cbx_create_entity · update_entity · delete_entity</td><td><span class="sc">any write</span> → the entity's area</td><td>Generic writers; a token whose enum would be empty is not offered them.</td></tr>
-<tr><td>cbx_describe_rules · describe_calculations · get_calculation</td><td><span class="sc">catalog:read</span></td><td>The rule and calculation vocabularies, with ids.</td></tr>
-<tr><td>cbx_describe_customization</td><td><span class="sc">catalog:read</span></td><td>Custom question types (and which describe their own selection), conditions, calc terms, every seam.</td></tr>
-<tr><td>cbx_check_product_package</td><td><span class="sc">catalog:read</span></td><td>What an import would do — and whether it needs <code>code:write</code>.</td></tr>
-<tr><td>cbx_set_calculation</td><td><span class="sc">catalog:write</span> + <span class="sc sc-danger">code:write</span> for a code body</td><td>Replace a calculation body, validated whole.</td></tr>
-<tr><td>cbx_delete_product_deep</td><td><span class="sc">catalog:write</span></td><td>A product and its whole graph. Destructive.</td></tr>
-<tr><td>cbx_export_product · import_product_package</td><td><span class="sc">catalog:write</span> (+ <span class="sc sc-danger">code:write</span> if the package carries code)</td><td>Move products between installs. Paths confined over HTTP.</td></tr>
-<tr><td>cbx_describe_install</td><td><span class="sc">system:read</span></td><td>Version, platform, languages, both migration tracks, charset, system vars.</td></tr>
+<tr><td>cbx_describe_rules · describe_calculations · get_calculation</td><td><span class="sc">catalog:view</span></td><td>The rule and calculation vocabularies, with ids.</td></tr>
+<tr><td>cbx_describe_customization</td><td><span class="sc">catalog:view</span></td><td>Custom question types (and which describe their own selection), conditions, calc terms, every seam.</td></tr>
+<tr><td>cbx_check_product_package</td><td><span class="sc">catalog:view</span></td><td>What an import would do — and whether it needs <code>code:manage</code>.</td></tr>
+<tr><td>cbx_set_calculation</td><td><span class="sc">catalog:manage</span> + <span class="sc sc-danger">code:manage</span> for a code body</td><td>Replace a calculation body, validated whole.</td></tr>
+<tr><td>cbx_delete_product_deep</td><td><span class="sc">catalog:manage</span></td><td>A product and its whole graph. Destructive.</td></tr>
+<tr><td>cbx_export_product · import_product_package</td><td><span class="sc">catalog:manage</span> (+ <span class="sc sc-danger">code:manage</span> if the package carries code)</td><td>Move products between installs. Paths confined over HTTP.</td></tr>
+<tr><td>cbx_describe_install</td><td><span class="sc">system:view</span></td><td>Version, platform, languages, both migration tracks, charset, system vars.</td></tr>
 <tr><td>cbx_clear_cache</td><td><span class="sc">any write</span></td><td>"Make my write visible" — belongs to whoever wrote.</td></tr>
-<tr><td>cbx_apply_migrations · convert_charset</td><td><span class="sc">system:write</span></td><td>Idempotent install maintenance.</td></tr>
-<tr><td>cbx_unblock_migrations · purge_orphaned_strings · set_system_var</td><td><span class="sc">system:write</span></td><td>Install surgery. Destructive.</td></tr>
-<tr><td>cbx_set_order_status</td><td><span class="sc">orders:write</span></td><td>Through the order model, so status rules and side effects run.</td></tr>
-<tr><td>cbx_poll_payments</td><td><span class="sc">orders:write</span></td><td>Ask the providers about payments still pending — the lost-return and missed-webhook recovery.</td></tr>
-<tr><td>cbx_analyze_conversations</td><td><span class="sc">conversations:write</span></td><td>Write the lessons-learned reviews the Insights report reads. One API call per conversation.</td></tr>
+<tr><td>cbx_apply_migrations · convert_charset</td><td><span class="sc">system:manage</span></td><td>Idempotent install maintenance.</td></tr>
+<tr><td>cbx_unblock_migrations · purge_orphaned_strings · set_system_var</td><td><span class="sc">system:manage</span></td><td>Install surgery. Destructive.</td></tr>
+<tr><td>cbx_set_order_status</td><td><span class="sc">orders:manage</span></td><td>Through the order model, so status rules and side effects run.</td></tr>
+<tr><td>cbx_poll_payments</td><td><span class="sc">payments:manage</span></td><td>Ask the providers about payments still pending — the lost-return and missed-webhook recovery.</td></tr>
+<tr><td>cbx_analyze_conversations</td><td><span class="sc">conversations:manage</span></td><td>Write the lessons-learned reviews the Insights report reads. One API call per conversation.</td></tr>
 </tbody>
 </table>
 </div>
@@ -382,9 +383,9 @@ per entity; the rest name their area.</p>
 <div class="grid2">
 <div>
 <p class="kicker">Mint</p>
-<pre><code>php cli/joomla.php configbox:token:scopes
-php cli/joomla.php configbox:token:mint "catalog assistant" --preset=author
-php cli/joomla.php configbox:token:mint "pricing dev" --preset=author --scope=code:write --expires="+30 days"</code></pre>
+<pre><code>php cli/joomla.php cbx:key:permissions
+php cli/joomla.php cbx:key:create "catalog assistant" --preset=author
+php cli/joomla.php cbx:key:create "pricing dev" --preset=author --permission=code:manage --expires="+30 days"</code></pre>
 <p style="font-size:13px;color:var(--muted)">Or <b>ConfigBox → Automation → API Keys → Add</b>: tick the grid, or start from a preset button. Shown once.</p>
 </div>
 <div>

@@ -23,10 +23,18 @@ php cli/joomla.php configbox:secrets:rotate [--dry-run]
 
 ## Details
 
-CBX encrypts the credentials it stores (payment method keys, part-source passwords, ...) with a key derived from the site secret - Joomla's `$secret` in configuration.php. When you change that secret, every stored credential has to be encrypted again with the new one, or it reads as empty.
+CBX encrypts the credentials it stores (payment method keys, part-source passwords, ...) with a key derived from the site secret:
 
 ```
-1. Note the current secret, then change $secret in configuration.php.
+Joomla     $secret in configuration.php
+WordPress  AUTH_KEY in wp-config.php
+Magento    crypt/key in app/etc/env.php
+```
+
+When you change that secret, every stored credential has to be encrypted again with the new one, or it reads as empty.
+
+```
+1. Note the current secret, then change it.
 2. Run this command and give it the OLD secret:
 ```
 

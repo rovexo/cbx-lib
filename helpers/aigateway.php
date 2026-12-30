@@ -1106,8 +1106,8 @@ class ConfigboxAiGateway {
 
 		if (self::isMockOn()) {
 			// A host that does not serve the component's directory says where its mock answers (Magento).
-			if (method_exists(KenedoPlatform::p(), 'getAiMockPath')) {
-				return ConfigboxLicense::getSiteUrl().KenedoPlatform::p()->getAiMockPath().$provider['id'].'/'.$what;
+			if (\Rovexo\CbxCore\Cbx::container()->has(\Rovexo\CbxCore\Framework\Platform\TestPaths::class)) {
+				return ConfigboxLicense::getSiteUrl().\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\TestPaths::class)->getAiMockPath().$provider['id'].'/'.$what;
 			}
 			return ConfigboxLicense::getSiteUrl().ConfigboxLicense::getComponentUrlPath().self::MOCK_PATH.$provider['id'].'/'.$what;
 		}
@@ -1240,6 +1240,10 @@ class ConfigboxAiGateway {
 
 		if ($status === 429) {
 			return ConfigboxAiProviderException::KIND_RATE_LIMITED;
+		}
+
+		if ($status >= 500) {
+			return ConfigboxAiProviderException::KIND_BUSY;
 		}
 
 		return ConfigboxAiProviderException::KIND_OTHER;

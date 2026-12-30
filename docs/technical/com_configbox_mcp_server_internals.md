@@ -17,8 +17,8 @@ A `tools/call` for `cbx_update_entity`, end to end:
   the MCP client (Claude, an IDE, a script)
       │   newline-delimited JSON-RPC 2.0 on stdin
       │
-  configbox:mcp  (McpCommand)                              ← outer repo, Joomla-specific
-      │   boots the host, then hands over
+  configbox:mcp  (McpCommand)                              ← src/Api/Commands, for every host
+      │   the console's adapter has started CBX; hands over
       │
   ConfigboxMcpHelper::runStdioLoop($dispatcher)            ← the TRANSPORT
       │   one line in → handleMessage() → one line out
@@ -49,7 +49,8 @@ same code, not merely the same behaviour.** Above it they share nothing, and sho
 
 | Class | File | Responsibility |
 |---|---|---|
-| `McpCommand` | `administrator/…/src/Console/McpCommand.php` *(outer repo)* | Boots the host, owns `--read-only` / `--in-process` / `--call`, supplies the dispatcher |
+| `McpCommand` | `src/Api/Commands/McpCommand.php` | Owns `--read-only` / `--in-process` / `--call`, supplies the dispatcher |
+| `ToolProcess` | `src/Api/Mcp/ToolProcess.php` | Runs one tool call in a process of its own, with the scopes of the connection |
 | `ConfigboxMcpHelper` | `helpers/mcp.php` | Transport, protocol, tool definitions, the writable policy |
 | `ConfigboxRuleAuthoringHelper` | `helpers/ruleauthoring.php` | Rule ⇄ engine token stream, and the vocabulary schema |
 | `ConfigboxCalculationAuthoringHelper` | `helpers/calculationauthoring.php` | Calculation bodies — formula, matrix with cells, code. Shared with the REST `calculation.body` field; `ConfigboxMcpCalculationsHelper` (`helpers/mcpcalculations.php`) is a deprecated alias |
@@ -176,7 +177,7 @@ The full list, with arguments, scopes and answers, is generated: [reference/mcp/
 | `cbx_delete_entity` | write | **One id per call.** No bulk form |
 | `cbx_describe_rules` | read | The rule authoring vocabulary for a product, with its referenceable question and answer ids |
 | `cbx_describe_calculations` | read | The calculation vocabulary |
-| `cbx_search_products` | read | `ConfigboxCatalogSearchHelper::search()` once per active language (best score per product kept), then unpublished products by title/SKU `LIKE` — the index holds published products only. See the site search guide § 7. |
+| `cbx_search_products` | read | `Catalog\Search\CatalogSearch::search()` once per active language (best score per product kept), then unpublished products by title/SKU `LIKE` — the index holds published products only. See the site search guide § 7. |
 | `cbx_get_calculation` / `cbx_set_calculation` | read / write | The calculation **body** — formula, matrix or code. The parent row is an ordinary entity |
 
 `buildFieldSchema()` delegates to `ConfigboxTypeGenerator::buildWriteSchema()` — one producer for
@@ -219,15 +220,15 @@ What guards it is a scope grant, checked in this class, the same way whatever th
 ```mermaid
 flowchart LR
   subgraph GRANT["the grant for this run"]
-    S["stdio: every scope,\nor --scope / --preset"]
+    S["stdio: the key in CBX_KEY,\nnarrowed by --scope / --preset"]
     H["HTTP: the verified\ntoken's scopes"]
   end
   S --> T
   H --> T
   T["getToolScopes()\ntool → area:level"] -- "filters" --> LIST["tools/list"]
   T -- "enforces" --> EXEC["executeTool()"]
-  EXEC -- "then the entity's area" --> E["getModelForEntity()\ncustomer → customers:write"]
-  T -. "every yes/no goes through" .-> G["ConfigboxApiTokenHelper::grantIncludes()\nwrite ⊇ read · nothing across areas · store:read floor"]
+  EXEC -- "then the entity's area" --> E["getModelForEntity()\ncustomer → customers:manage"]
+  T -. "every yes/no goes through" .-> G["ConfigboxApiTokenHelper::grantIncludes()\nmanage covers view · nothing across areas"]
 ```
 
 - **One table.** `getToolScopes()` names the scope every tool needs. `getToolDefinitions()` filters
@@ -237,16 +238,14 @@ flowchart LR
 - **Two levels.** The generic entity tools are opened by `ANY_READ` / `ANY_WRITE` (a scope at that
   level in *some* area) and then gated per entity in `getModelForEntity()` by the entity's area at
   that level. `cbx_set_calculation` and `cbx_import_product_package` add a third check for
-  `code:write` when what they carry is PHP — a conjunction that depends on the argument, so it lives
+  `code:manage` when what they carry is PHP — a conjunction that depends on the argument, so it lives
   in the tool, not the table.
 - **One function for the rules.** `hasGrant()` delegates to
-  `ConfigboxApiTokenHelper::grantIncludes()` — write covers read within an area, nothing across
-  areas, `store:read` is every token's floor — which the REST controller's `authenticate()` also
+  `ConfigboxApiTokenHelper::grantIncludes()` — manage covers view within an area, nothing across
+  areas — which the REST controller's `authenticate()` also
   calls. HTTP tokens and stdio runs cannot disagree about what a grant means.
-- **The grant is transport-dependent, and only that.** stdio defaults to every scope, because its
-  trust boundary is **shell access to the site**: whoever can start this server can already run
-  `configbox:run-task`, read the database or edit the files, so a credential prompt would be
-  theatre; `--scope` and `--preset` narrow it. `POST /cbx-api/mcp` (`controllers/apiv1.php`,
+- **The grant is transport-dependent, and only that.** stdio works with the key in `CBX_KEY`; without one, and with the server
+  key, it refuses to start. `--scope` and `--preset` narrow it. `POST /cbx-api/mcp` (`src/Api/Controllers/ApiV1Controller.php`,
   `handleMcp()`) authenticates a bearer token and hands *that token's* scopes to
   `setGrantedScopes()` — an HTTP caller holds only what its token was minted with. It also turns off
   `setLocalFilesystemTrust()`, so the product-transfer paths are confined to the transfer directory;

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * What each connected AI agent may do, its name given by the customer, and the hand-off links an agent
  * passes on to its person.

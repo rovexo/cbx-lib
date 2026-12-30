@@ -269,8 +269,8 @@ class ConfigboxAgentCheckContext {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT e.`tool_name`, e.`outcome`, e.`detail`, e.`payload`, t.`ordering`
-			FROM `#__configbox_chat_events` AS e
-			INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id`
+			FROM `#__cbx_chat_events` AS e
+			INNER JOIN `#__cbx_chat_turns` AS t ON t.`id` = e.`turn_id`
 			WHERE e.`conversation_id` = ? AND e.`event_type` = 'agent_call'
 			ORDER BY e.`id` DESC
 			LIMIT 200", array($this->sessionId));
@@ -327,7 +327,7 @@ class ConfigboxAgentCheckContext {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `cart_id` FROM `#__configbox_cart_positions` WHERE `id` = ?", array((int) $positionId));
+		$db->setPreparedQuery("SELECT `cart_id` FROM `#__cbx_cart_positions` WHERE `id` = ?", array((int) $positionId));
 
 		return (int) $db->loadResult();
 	}
@@ -370,7 +370,7 @@ class ConfigboxAgentCheckContext {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array($this->userId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array($this->userId));
 
 		return (int) $db->loadResult();
 	}

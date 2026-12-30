@@ -122,8 +122,8 @@ class ConfigboxChatVendorRelayHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
-		SELECT COUNT(*) FROM `#__configbox_chat_recommendations` r
-		LEFT JOIN `#__configbox_chat_recommendation_relays` l ON l.`recommendation_id` = r.`id`
+		SELECT COUNT(*) FROM `#__cbx_chat_recommendations` r
+		LEFT JOIN `#__cbx_chat_recommendation_relays` l ON l.`recommendation_id` = r.`id`
 		WHERE ".self::dueCondition());
 
 		return (int) $db->loadResult();
@@ -300,8 +300,8 @@ class ConfigboxChatVendorRelayHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setQuery("
-		SELECT r.* FROM `#__configbox_chat_recommendations` r
-		LEFT JOIN `#__configbox_chat_recommendation_relays` l ON l.`recommendation_id` = r.`id`
+		SELECT r.* FROM `#__cbx_chat_recommendations` r
+		LEFT JOIN `#__cbx_chat_recommendation_relays` l ON l.`recommendation_id` = r.`id`
 		WHERE ".self::dueCondition()." AND r.`id` > ".(int) $afterId."
 		ORDER BY r.`id` ASC
 		LIMIT ".(int) $limit);
@@ -319,7 +319,7 @@ class ConfigboxChatVendorRelayHelper {
 		}
 
 		$db->setPreparedQuery("
-		SELECT * FROM `#__configbox_chat_recommendation_evidence`
+		SELECT * FROM `#__cbx_chat_recommendation_evidence`
 		WHERE `recommendation_id` IN (?) ORDER BY `created_at` ASC, `id` ASC", array(array_keys($ids)));
 
 		foreach ((array) $db->loadObjectList() as $evidence) {
@@ -333,8 +333,8 @@ class ConfigboxChatVendorRelayHelper {
 		// unknown is unknown, the reader falls back to `occurrences`.
 		$db->setPreparedQuery("
 		SELECT e.`recommendation_id`, COUNT(DISTINCT c.`user_id`) AS visitors
-		FROM `#__configbox_chat_recommendation_evidence` e
-		INNER JOIN `#__configbox_chat_conversations` c ON c.`id` = e.`conversation_id`
+		FROM `#__cbx_chat_recommendation_evidence` e
+		INNER JOIN `#__cbx_chat_conversations` c ON c.`id` = e.`conversation_id`
 		WHERE e.`recommendation_id` IN (?)
 		GROUP BY e.`recommendation_id`", array(array_keys($ids)));
 
@@ -711,7 +711,7 @@ class ConfigboxChatVendorRelayHelper {
 	public static function getInstallIdentity() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `product_key` FROM `#__configbox_config` LIMIT 1");
+		$db->setQuery("SELECT `product_key` FROM `#__cbx_config` LIMIT 1");
 		$productKey = trim((string) $db->loadResult());
 
 		$siteUrl = self::getStableSiteUrl();
@@ -719,6 +719,7 @@ class ConfigboxChatVendorRelayHelper {
 		$install = array(
 			'identity' => 'site-'.substr(hash('sha256', $siteUrl), 0, 40),
 			'siteUrl' => $siteUrl,
+			// The host's name, for whoever reads it
 			'platform' => (string) KenedoPlatform::getName(),
 			'cbxVersion' => (string) KenedoPlatform::p()->getApplicationVersion(),
 			'phpVersion' => PHP_VERSION,
@@ -758,7 +759,7 @@ class ConfigboxChatVendorRelayHelper {
 			}
 			else {
 				$db = KenedoPlatform::getDb();
-				$db->setQuery("SELECT `shopwebsite` FROM `#__configbox_shopdata` LIMIT 1");
+				$db->setQuery("SELECT `shopwebsite` FROM `#__cbx_shopdata` LIMIT 1");
 				$website = trim((string) $db->loadResult());
 				if ($website !== '') {
 					$siteUrl = (preg_match('#^https?://#i', $website) === 1) ? $website : 'https://'.$website;
@@ -822,8 +823,8 @@ class ConfigboxChatVendorRelayHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT
-			(SELECT COUNT(*) FROM `#__configbox_chat_recommendation_relays`)
-			+ (SELECT COUNT(*) FROM `#__configbox_chat_recommendations` WHERE `stakeholder` = 'vendor' AND `relayed_at` IS NOT NULL)");
+			(SELECT COUNT(*) FROM `#__cbx_chat_recommendation_relays`)
+			+ (SELECT COUNT(*) FROM `#__cbx_chat_recommendations` WHERE `stakeholder` = 'vendor' AND `relayed_at` IS NOT NULL)");
 
 		return self::$identityChanged = ((int) $db->loadResult() > 0);
 
@@ -840,9 +841,9 @@ class ConfigboxChatVendorRelayHelper {
 
 		if (self::identityChanged()) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("UPDATE `#__configbox_chat_recommendations` SET `relayed_at` = NULL WHERE `stakeholder` = 'vendor'");
+			$db->setQuery("UPDATE `#__cbx_chat_recommendations` SET `relayed_at` = NULL WHERE `stakeholder` = 'vendor'");
 			$db->query();
-			$db->setQuery("DELETE FROM `#__configbox_chat_recommendation_relays`");
+			$db->setQuery("DELETE FROM `#__cbx_chat_recommendation_relays`");
 			$db->query();
 			KLog::log('Vendor relay: the install identity changed, so every vendor recommendation is sent again under the new one.', 'warning');
 		}
@@ -886,7 +887,7 @@ class ConfigboxChatVendorRelayHelper {
 		try {
 
 			$db->setPreparedQuery("
-			INSERT INTO `#__configbox_chat_recommendation_relays`
+			INSERT INTO `#__cbx_chat_recommendation_relays`
 				(`recommendation_id`, `status`, `attempts`, `verbatim_sent`, `last_error`, `hub_id`, `sent_at`, `created_at`)
 			VALUES
 				(:id, :status, 1, :verbatim, :error, :hub_id, ".($isSent ? 'NOW()' : 'NULL').", NOW())
@@ -914,7 +915,7 @@ class ConfigboxChatVendorRelayHelper {
 
 		if ($stamp) {
 			$db->setPreparedQuery("
-			UPDATE `#__configbox_chat_recommendations` SET `relayed_at` = COALESCE(:version, NOW()) WHERE `id` = :id", array(
+			UPDATE `#__cbx_chat_recommendations` SET `relayed_at` = COALESCE(:version, NOW()) WHERE `id` = :id", array(
 				'version' => ($row->updated_at !== null) ? (string) $row->updated_at : null,
 				'id' => (int) $row->id,
 			));
@@ -935,7 +936,7 @@ class ConfigboxChatVendorRelayHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_chat_recommendation_relays` WHERE `status` = 'failed'");
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_chat_recommendation_relays` WHERE `status` = 'failed'");
 			return (int) $db->loadResult();
 		}
 		catch (Exception $e) {
@@ -953,7 +954,7 @@ class ConfigboxChatVendorRelayHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_chat_recommendation_relays` WHERE `status` = 'rejected'");
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_chat_recommendation_relays` WHERE `status` = 'rejected'");
 			return (int) $db->loadResult();
 		}
 		catch (Exception $e) {

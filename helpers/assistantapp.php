@@ -47,7 +47,7 @@ class ConfigboxAssistantApp {
 	 */
 	public static function isAllowed() {
 		return ConfigboxLicense::has(ConfigboxLicense::ADDON_AI)
-			&& method_exists(KenedoPlatform::p(), 'actAsUser')
+			&& \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\HostUsers::class)->canActAsUser()
 			&& ConfigboxAdminAssistantHelper::getSettings()['appsAllowed'];
 	}
 
@@ -70,11 +70,7 @@ class ConfigboxAssistantApp {
 			return false;
 		}
 
-		$may = ConfigboxBackOfficeAccounts::areSeparate()
-			? ConfigboxBackOfficeAccounts::canOpenBackOffice((int) $userId)
-			: (KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', (int) $userId, 20) == true);
-
-		return $may;
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class)->mayAccountOpen((int) $userId);
 	}
 
 	// ---- Addresses -----------------------------------------------------------------------------------------------

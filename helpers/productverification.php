@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Database\Database;
+
 /**
  * Checks whether an authored product actually works — and says what is wrong with it when it does not.
  *
@@ -154,16 +157,24 @@ class ConfigboxProductVerificationHelper {
 	 */
 	public static function getStartingState($productId) {
 
-		$scratch = self::openScratchPosition((int) $productId, array());
+		// One transaction: the customer, the cart, the position and their deletion are one wait for the disk, not four.
+		// A product list whose cache is empty does this for every product.
+		list($pricing, $missing) = Cbx::get(Database::class)->transaction(static function () use ($productId) {
 
-		try {
-			$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
-			$pricing = $positionModel->getPricing($scratch['positionId']);
-			$missing = $positionModel->getMissingSelections(NULL, $scratch['positionId']);
-		}
-		finally {
-			self::closeScratchPosition($scratch);
-		}
+			$scratch = self::openScratchPosition((int) $productId, array());
+
+			try {
+				$positionModel = KenedoModel::getModel('ConfigboxModelCartposition');
+				return array(
+					$positionModel->getPricing($scratch['positionId']),
+					$positionModel->getMissingSelections(NULL, $scratch['positionId']),
+				);
+			}
+			finally {
+				self::closeScratchPosition($scratch);
+			}
+
+		});
 
 		return array(
 			'pricing'  => (is_array($pricing) && isset($pricing['total']) && is_array($pricing['total'])) ? $pricing['total'] : array(),
@@ -285,17 +296,17 @@ class ConfigboxProductVerificationHelper {
 
 		$db->setPreparedQuery("
 		SELECT q.`id`, q.`rules`, 'question' AS `kind`
-		FROM `#__configbox_questions` AS q
-		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+		FROM `#__cbx_questions` AS q
+		INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
 		WHERE p.`product_id` = :productId AND q.`rules` != '' AND q.`rules` IS NOT NULL", array('productId' => (int) $productId));
 
 		$rows = $db->loadObjectList();
 
 		$db->setPreparedQuery("
 		SELECT a.`id`, a.`rules`, 'answer' AS `kind`
-		FROM `#__configbox_answers` AS a
-		INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id`
-		INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+		FROM `#__cbx_answers` AS a
+		INNER JOIN `#__cbx_questions` AS q ON q.`id` = a.`question_id`
+		INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
 		WHERE p.`product_id` = :productId AND a.`rules` != '' AND a.`rules` IS NOT NULL", array('productId' => (int) $productId));
 
 		$rows = array_merge($rows, $db->loadObjectList());
@@ -439,7 +450,7 @@ class ConfigboxProductVerificationHelper {
 
 		$db->setPreparedQuery("
 		SELECT `id`, `name`, `type`
-		FROM `#__configbox_calculations`
+		FROM `#__cbx_calculations`
 		WHERE `product_id` = :productId
 		ORDER BY `id` ASC", array('productId' => (int) $productId));
 
@@ -527,7 +538,7 @@ class ConfigboxProductVerificationHelper {
 	 * caller's selections.
 	 *
 	 * WHY A THROWAWAY CUSTOMER AND NOT THE CALLER. Three reasons, and the first is not negotiable:
-	 * `#__configbox_carts.user_id` is a real foreign key to `#__configbox_users`, and the acting
+	 * `#__cbx_carts.user_id` is a real foreign key to `#__cbx_users`, and the acting
 	 * user in an MCP or CLI process is 0 — a cart for user 0 fails the constraint outright. Second,
 	 * the caller of this is an ADMIN, and hanging scratch carts off their id makes the admin's own
 	 * cart history a debris field. Third, the teardown becomes trivial: the FK cascades, so deleting
@@ -623,7 +634,7 @@ class ConfigboxProductVerificationHelper {
 
 			$db = KenedoPlatform::getDb();
 
-			$db->setPreparedQuery("DELETE FROM `#__configbox_users` WHERE `id` = :userId",
+			$db->setPreparedQuery("DELETE FROM `#__cbx_users` WHERE `id` = :userId",
 				array('userId' => (int) $scratch['userId']));
 			$db->query();
 

@@ -158,7 +158,7 @@ class ConfigboxPartSourceRest extends ConfigboxPartSource {
 			array('name' => 'status_active_values', 'type' => 'text', 'label' => KText::_('Values meaning active'), 'default' => 'tYES,Active,1,true', 'showWhen' => array('status_mode' => array(self::STATUS_VALUES)),
 				'helpText' => KText::_('Comma-separated, compared as text.')),
 
-			$this->infoField(KText::_('Handing orders over. With a push URL, the frozen materials of an order go to the ERP - at the order status picked in the settings, or with the hand-over button on the order. The same login as above.')),
+			$this->infoField(KText::_('Handing orders over. With a push URL, the frozen materials of an order go to the ERP - at the order status picked in the settings, or with the hand-over button on the order. The same login as above.'), '_about_push'),
 			array('name' => 'push_url', 'type' => 'text', 'label' => KText::_('Push URL'),
 				'helpText' => KText::_('Empty means this source takes no orders. The URL may carry the placeholders order_id and idempotency_key in braces.')),
 			array('name' => 'push_method', 'type' => 'select', 'label' => KText::_('Push request'), 'default' => 'POST', 'choices' => array('POST' => 'POST', 'PUT' => 'PUT', 'PATCH' => 'PATCH')),

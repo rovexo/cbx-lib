@@ -23,7 +23,7 @@ did it say about it"), and it links to the log instead of repeating it.
 
 ## 1. Settings
 
-Both live in the storefront MCP settings (side table `#__configbox_config_storefront_mcp`, form
+Both live in the storefront MCP settings (side table `#__cbx_config_storefront_mcp` (old name `#__configbox_config_storefront_mcp`), form
 Settings → Customers' AI Assistants (Agentic Storefront), next to "what is recorded of what assistants do").
 
 | Property | Default | Label |
@@ -101,9 +101,9 @@ Nothing about the cart, the price or the order depends on what the feedback says
 
 ### Storage — the conversation journal's tables, persona `agent`
 
-No new tables. A session is a row in `#__configbox_chat_conversations` with `persona = 'agent'`;
-its events are rows in `#__configbox_chat_events`; findings attach to
-`#__configbox_chat_recommendations` through `#__configbox_chat_recommendation_evidence`. Migration
+No new tables. A session is a row in `#__cbx_chat_conversations` (old name `#__configbox_chat_conversations`) with `persona = 'agent'`;
+its events are rows in `#__cbx_chat_events` (old name `#__configbox_chat_events`); findings attach to
+`#__cbx_chat_recommendations` (old name `#__configbox_chat_recommendations`) through `#__cbx_chat_recommendation_evidence` (old name `#__configbox_chat_recommendation_evidence`). Migration
 3.8.62 adds:
 
 | Table | Columns |
@@ -113,7 +113,7 @@ its events are rows in `#__configbox_chat_events`; findings attach to
 | recommendations | `source` (`human` \| `agent` \| `both`, default `human`), key |
 
 Migration **3.8.63** adds `finding_count` to conversations (what the store's checks noticed, see
-below) and, on `#__configbox_carts`, `cbx_closed_at` / `cbx_closed_doc_type` / `cbx_closed_doc_id`:
+below) and, on `#__cbx_carts` (old name `#__configbox_carts`), `cbx_closed_at` / `cbx_closed_doc_type` / `cbx_closed_doc_id`:
 a cart remembers that it became a quote or an order (`Commerce2FreezeService::freeze()` writes it
 when it freezes a whole cart; `getCartClosure()` reads it).
 
@@ -134,7 +134,7 @@ storefront connection:
 | `added_to_cart`, `product_id` | whether something reached the cart; the last product |
 
 **A session is a full record** (since 3.8.63). Every call is a turn of the session
-(`#__configbox_chat_turns`, surface `mcp`) with one `agent_call` event:
+(`#__cbx_chat_turns` (old name `#__configbox_chat_turns`), surface `mcp`) with one `agent_call` event:
 
 | Part | Holds |
 |---|---|
@@ -198,7 +198,7 @@ about carts, nothing stored — so a check stays tested when the store no longer
 
 ### `cbx_shop_report_problem`
 
-A tool every bound connection has (scope `storefront:read`); with the journal off it is refused with a sentence that says so:
+A tool every bound connection has (scope `shop:view`); with the journal off it is refused with a sentence that says so:
 
 | Argument | |
 |---|---|
@@ -299,9 +299,8 @@ Found by running the journey as an agent (see the diary entry of 2026-12-12):
 Everything above is component code and travels with it. A platform port has to:
 
 1. run migrations **3.8.62** and **3.8.63**;
-2. give its `chatadvisor:analyze` command the `--source` option (the Joomla command is
-   `administrator/components/com_configbox/src/Console/ChatAdvisorAnalyzeCommand.php`; pass it as the
-   fourth argument of `analyzeIdleConversations()`, exit 2 on an unknown value);
+2. nothing for `chatadvisor:analyze --source`: the command comes with the component
+   (`src/Assistant/Commands/ChatAdvisorAnalyzeCommand.php`);
 3. send `feedback` wherever its own tests or fixtures call `cbx_shop_add_to_cart`, and expect
    `cbx_shop_revise_quote` and `cbx_shop_report_problem` among the storefront tools where it pins
    them (3.8.62 made the count 40; later releases added more - take the current figure from
@@ -317,6 +316,6 @@ as a direct customer, the gate, the report tool, the collected session, the sett
 session view, the full record with a finding, the relay envelope's `source`, `--source`) and
 `tests/specs/api/agent-journal-checks.spec.ts` (AJC-01…10: the registry and every check on its own).
 `tests/specs/api/agent-quoted-cart.spec.ts` (AQC-01…05) pins that a cart which became a quote is
-closed for the tools - the fault `closed-cart-write` was written for, which the store no longer
-produces and the check therefore only sees in isolation (AJC-02).
+closed for the tools; the check `closed-cart-write`, which watches for it, is therefore pinned in
+isolation (AJC-02).
 `tests/specs/backend/chat-journal-list.spec.ts` (CONV-LIST-01…12) pins the list, its filters and that it loads in place.

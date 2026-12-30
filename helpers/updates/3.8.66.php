@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Store setting `b2b_show_gross` on #__configbox_config: show gross prices to customer groups in B2B mode
  * too. Off (0) keeps what B2B means today - net prices, tax added on top. On, every customer sees gross

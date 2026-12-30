@@ -82,7 +82,7 @@ defined('CB_VALID_ENTRY') or die();
  * WHAT CORE DOES NOT DECIDE FOR YOU. There is no store setting that turns custom tools on, because a
  * declaration is already the opt-in: only the site's own code can write one, and a site that deployed
  * one meant to. What core does enforce is the same three things it enforces for its own tools - the
- * MCP scope (`writes` picks storefront:read or storefront:write), the bound-customer rule for a write,
+ * MCP scope (`writes` picks shop:view or shop:manage), the bound-customer rule for a write,
  * and `requiresUser` for a tool that is meaningless for a guest. Everything finer than that - which
  * customer group, which Joomla group, which product - belongs in `available`, which is asked per
  * request and whose answer is the store's business rule, not ConfigBox's. It runs as the acting
@@ -101,18 +101,22 @@ class ConfigboxCustomToolsHelper {
 	/** The event a site answers with its declarations. No parameters: see getAllTools(). */
 	const EVENT = 'onConfigboxGetCustomTools';
 
-	/** Where a tool may be offered. The first three are the on-site advisor's panels; `mcp` is the customer's own agent. */
-	const SURFACES = array('configurator', 'cart', 'productlist', 'mcp', 'checkout', 'quoterequest');
+	/**
+	 * Where a tool may be offered. The first three are the on-site advisor's panels; `mcp` is the customer's own agent;
+	 * `webmcp` is the assistant in the visitor's browser, on the configurator page (experimental).
+	 */
+	const SURFACES = array('configurator', 'cart', 'productlist', 'mcp', 'checkout', 'quoterequest', 'webmcp');
 
 	/**
 	 * Where a tool is offered that names no surfaces. The checkout and the quote request have to be named: there is no
-	 * configuration in hand there, and what is said on them is personal.
+	 * configuration in hand there, and what is said on them is personal. So has `webmcp`: what reads the answer there
+	 * is a program the store does not know.
 	 */
 	const DEFAULT_SURFACES = array('configurator', 'cart', 'productlist', 'mcp');
 
 	/**
 	 * The name cap. 32 characters because an advisor tool call is journaled into
-	 * `#__configbox_chat_events`.`event_type`, which is VARCHAR(32) - a longer name would be a failed
+	 * `#__cbx_chat_events`.`event_type`, which is VARCHAR(32) - a longer name would be a failed
 	 * insert at the end of a turn that otherwise worked, which is a miserable way to learn about it.
 	 */
 	const MAX_NAME_LENGTH = 32;
@@ -250,8 +254,8 @@ class ConfigboxCustomToolsHelper {
 	 */
 	public static function getStorefrontTools() {
 
-		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ);
-		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		$tools = array();
 

@@ -19,7 +19,8 @@ you the menu you'll use for everything else in this guide.
 ## Steps
 
 1. Open your site's **administrator area** in a browser. On a Joomla-hosted store that is your
-   site's address followed by `/administrator`; on a WordPress-hosted store it is `/wp-admin`.
+   site's address followed by `/administrator`; on a WordPress-hosted store it is `/wp-admin`. On a
+   Laravel or Symfony site, CBX has a back office of its own at `/cbx-admin`.
 
    ![The administrator login screen](./img/admin-login.webp)
 
@@ -29,17 +30,22 @@ you the menu you'll use for everything else in this guide.
    WordPress: **CBX** in the left admin menu — see
    [Run CBX on a WordPress site](platform/cbx-on-wordpress.md) for everything
    WordPress-specific. On Magento 2: **CBX → Dashboard** in the admin sidebar — see
-   [CBX on Magento 2](platform/cbx-on-magento2.md) for everything Magento-specific. The CBX
+   [CBX on Magento 2](platform/cbx-on-magento2.md) for everything Magento-specific. On Laravel and Symfony
+   there is nothing to open: the back office is CBX — see
+   [Run CBX on a Laravel site](platform/cbx-on-laravel.md) or
+   [Run CBX on a Symfony site](platform/cbx-on-symfony.md) for everything specific to them. The CBX
    screens themselves are identical on every host.
 4. You land on the **Dashboard**, with the CBX menu on the left. On Joomla the menu is part of
    Joomla's own sidebar, under **Components › CBX**; on Magento 2 it opens from the **CBX** entry of
-   Magento's sidebar; on WordPress it is a column beside the screen:
+   Magento's sidebar; on WordPress it opens in WordPress's own admin menu, under **CBX** (a column beside
+   the screen only while WordPress's menu is folded); on Laravel and Symfony it is the side bar of the
+   back office:
 
    ![The CBX dashboard, with the CBX menu on the left](./img/dashboard.webp)
 
 ## What the CBX menu contains
 
-The menu has the same entries, in the same order, on Joomla and WordPress; on Magento 2 the shop
+The menu has the same entries, in the same order, on Joomla, WordPress, Laravel and Symfony; on Magento 2 the shop
 entries are left out (see Good to know). From top to bottom:
 
 | Part of the menu | Entries |
@@ -49,7 +55,7 @@ entries are left out (see Good to know). From top to bottom:
 | Daily work | **Orders** · **Customers** · **Payments** · **Reviews** — only while Commerce is off |
 | Set up once | **Customer Fields** · **Notifications** — only while Commerce is off |
 | **AI Assistant** | Conversations (shown only to administrators who are allowed to read visitor conversations) · Recommendations (shown to whoever has recommendations to act on) · **Agent activity** |
-| **Automation** | **API Keys** · **Webhooks** |
+| **Automation** | **Keys** · **Webhooks** |
 | System | **Store Information** · **Settings** · **Help** |
 | **Legacy checkout** | **Orders** · **Customers** · **Notifications** of the checkout the store used before Commerce — only while Commerce is on, at the bottom |
 

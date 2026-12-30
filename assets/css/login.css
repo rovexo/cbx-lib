@@ -592,22 +592,24 @@
 	display: none;
 }
 
-.cb-login.cb-login--section .cb-login-second-help {
-	margin: var(--cbx-rem, 1rem) 0 0;
-}
-
 /* "Back to sign in" reads like "Continue as a guest" on the step before: the storefront's link (.cb-link), in the accent */
 .cb-login.cb-login--section .cb-login-second-back {
 	display: inline-flex;
 	margin: 0;
 	color: var(--cbl-primary);
 	font: 500 var(--cb-text-md)/1.2 var(--cb-font-text);
-	text-decoration: underline;
+	text-decoration: none;
 	text-underline-offset: 3px;
 }
 
+/* In the accent colour already: the line comes under the pointer and with the keyboard's focus */
 .cb-login.cb-login--section .cb-login-second-back:hover {
 	color: var(--cbl-text);
+	text-decoration: underline;
+}
+
+.cb-login.cb-login--section .cb-login-second-back:focus-visible {
+	text-decoration: underline;
 }
 
 /* The fields on the page card's own field surface, like the details around them - also where a host theme gives
@@ -951,4 +953,56 @@
 	.cb-content.view-user .cb-account-table-card {
 		padding: var(--cb-gap-2xs) var(--cb-gap-lg);
 	}
+}
+
+/* "I have none of these any more" at the second step (views/user/tmpl/loginhelp.php) */
+.cb-login .cb-login-help {
+	margin: var(--cbx-rem, 1rem) 0 0;
+	border-top: 1px solid var(--cbl-border);
+	padding-top: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-login .cb-login-help[hidden] {
+	display: none;
+}
+
+.cb-login .cb-login-help-open {
+	cursor: pointer;
+	color: var(--cbl-primary);
+	font-weight: 600;
+}
+
+.cb-login .cb-login-help-open:hover {
+	color: var(--cbl-primary-hover);
+}
+
+.cb-login .cb-login-help-open:focus-visible {
+	outline: var(--cbl-focus);
+	outline-offset: 2px;
+}
+
+.cb-login .cb-login-help-form {
+	margin-top: calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-login .cb-login-help-form fieldset {
+	margin: 0 0 var(--cbx-rem, 1rem);
+	padding: 0;
+	border: 0;
+}
+
+.cb-login .cb-login-help-form legend {
+	float: none;
+	width: auto;
+	font-size: inherit;
+}
+
+.cb-login .cb-login-help-form .cb-login-hint {
+	display: block;
+	text-align: left;
+	margin: 0 0 calc(0.75 * var(--cbx-rem, 1rem));
+}
+
+.cb-login .cb-login-help-done {
+	margin: var(--cbx-rem, 1rem) 0 0;
 }

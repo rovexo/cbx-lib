@@ -32,7 +32,7 @@ A CBX screen is rendered by two cooperating pieces:
 
 ### 2.1 The resolution chain
 
-Template selection happens in `KenedoView::renderView()` (`external/kenedo/classes/KenedoView.php:459-506`).
+Template selection happens in `KenedoView::renderView()` (`src/Framework/Mvc/View.php`).
 It builds **three candidate paths** and uses the **first that exists**:
 
 ```php
@@ -54,7 +54,7 @@ So the precedence, highest first, is:
 
 | Slot | Path | When to use |
 |---|---|---|
-| **1. Joomla template override** | `templates/<active-template>/html/com_configbox/<view>/<layout>.php` (`general.php:1040`) | Markup that is specific to *one Joomla site template* (the Joomla-native slot). |
+| **1. Joomla template override** | `templates/<active-template>/html/com_configbox/<view>/<layout>.php` (`general.php`) | Markup that is specific to *one Joomla site template* (the Joomla-native slot). |
 | **2. Customization template** | `data/customization/templates/<view>/<layout>.php` | **The platform-neutral, upgrade-safe slot — use this by default.** |
 | **3. Core template** | `views/<view>/tmpl/<layout>.php` | The shipped default. Don't edit it; copy it up to slot 2. |
 
@@ -70,9 +70,9 @@ file).
 - **View name** = the core view directory under `views/`. E.g. the product page is `views/product/`, so the
   view name is `product`; the radio-button question widget is `views/question_radiobuttons/`.
 - **Layout name** = the value of the `layout` request keyword, defaulting to `default`
-  (`renderView()`, `:466-472`). Most views ship a `default.php`; some ship extra layouts
+  (`renderView()`). Most views ship a `default.php`; some ship extra layouts
   (`views/product/tmpl/` has `default.php`, `notfound.php`, `metadata.php`). The layout name is sanitised
-  against path traversal before use (`:474-475`), so it is always a bare filename.
+  against path traversal before use, so it is always a bare filename.
 
 Therefore, to override the product page's default layout you create:
 
@@ -89,24 +89,24 @@ data/customization/templates/product/default.php
 
 The template is `include()`d **inside the view object's scope**, so `$this` is the `KenedoView` subclass
 and every property the view prepared is available. The view runs `prepareTemplateVars()`
-(`:282-293`) before rendering, which assigns different variables for **list** vs **form/detail** screens:
+before rendering, which assigns different variables for **list** vs **form/detail** screens:
 
-**Detail/form views** (`prepareTemplateVarsForm()`, `:375-402`) expose:
+**Detail/form views** (`prepareTemplateVarsForm()`) expose:
 
-| In the template | Is | From |
-|---|---|---|
-| `$this->record` | the loaded record (or `initData()` defaults for a new one) | `:380-385` |
-| `$this->properties` | the model's `KenedoProperty` objects (drive the form) | `:390` |
-| `$this->pageTitle` | computed page title | `:392-398` |
-| `$this->formAction` | the form's submit URL | `:387` |
-| `$this->pageTasks` | toolbar tasks (save/delete/…) | `:400` |
+| In the template | Is |
+|---|---|
+| `$this->record` | the loaded record (or `initData()` defaults for a new one) |
+| `$this->properties` | the model's `KenedoProperty` objects (drive the form) |
+| `$this->pageTitle` | computed page title |
+| `$this->formAction` | the form's submit URL |
+| `$this->pageTasks` | toolbar tasks (save/delete/…) |
 
-**List views** (`prepareTemplateVarsList()`, `:295-373`) expose `$this->records`, `$this->properties`
+**List views** (`prepareTemplateVarsList()`) expose `$this->records`, `$this->properties`
 (listing columns), `$this->pagination`, `$this->filters`/`$this->filterInputs`, `$this->orderingInfo`,
 `$this->listingData`, `$this->pageTasks`.
 
 Custom views (your own frontend screens) typically assign their own variables in the view class via
-`$this->assign($key, $value)` (`:516-518`) or by setting `$this->foo` directly, then read `$this->foo` in
+`$this->assign($key, $value)` or by setting `$this->foo` directly, then read `$this->foo` in
 the template.
 
 > **Escaping is your job.** Templates output directly. Use `hsc()` on every dynamic value
@@ -168,7 +168,7 @@ An override that renders a part sets the same properties first. Never load a par
 `require(__DIR__.'/part.php')` or a path into core: such a part cannot be overridden, and a copied parent
 runs from the customization folder, where `__DIR__` finds nothing.
 
-Three more methods of `KenedoView` (`external/kenedo/classes/KenedoView.php`) cover the cases
+Three more methods of `KenedoView` (`src/Framework/Mvc/View.php`) cover the cases
 `renderView()` does not:
 
 **`renderPartOf($viewName, $template)`: a part that lives with another view.** Two views that show the
@@ -266,9 +266,8 @@ This is how a redesign ships without touching anything else: pages on layout `de
 stock template, and only the pages an admin explicitly switches use yours. Base the file on the
 CURRENT `views/configuratorpage/tmpl/default.php` (same override tax as above), wrap your markup in
 a marker class the layout's CSS/JS scope to, and let everything else — question rendering, the
-`#configurator-data` payload, the finish button — come through unchanged. Worked examples in the
-cbx-joomla site customization: `accordion.php` (a wizard flow) and `betacalco.php` (a brand design
-with a live product-code bar).
+`#configurator-data` payload, the finish button — come through unchanged. Typical uses: a wizard flow
+(`accordion.php`), or a brand design with a live product-code bar.
 
 #### The finish buttons: place them, don't build them
 
@@ -479,7 +478,7 @@ alter the page-title logic, add a variable for your template — override the **
 
 ### 3.1 The resolution — and an asymmetry to know about
 
-`KenedoView::getView()` (`:181-226`) builds the same two candidates as the controller/model loaders:
+`KenedoView::getView()` builds the same two candidates as the controller/model loaders:
 
 ```php
 $regularPath = KenedoPlatform::p()->getComponentDir($component).'/views/'.$viewName.'/view.html.php';
@@ -490,7 +489,7 @@ elseif (is_file($customPath)) { $path = $customPath; }
 ```
 
 > ⚠️ **Asymmetry — view *classes* do not follow "customization wins", but templates do.** `getView()`
-> checks the **regular (core) path first** (`:202-207`), so a `data/customization/views/<view>/view.html.php`
+> checks the **regular (core) path first**, so a `data/customization/views/<view>/view.html.php`
 > is only used when **no core view of that name exists** — i.e. for **brand-new views you add**, not for
 > shadowing an existing core view. (**Controllers and models behave the same way** — core-first, new-only;
 > see `com_configbox_overriding_controllers_and_models.md`.) The asymmetry that bites is **template vs.
@@ -502,9 +501,9 @@ elseif (is_file($customPath)) { $path = $customPath; }
 > - To **change an existing core view's data**, you cannot shadow it via the customization `views/` folder.
 >   Use one of these instead: (a) a **template override** if markup is all you need; (b) **add/tweak
 >   fields** on the model via `model_property_customization/` (data shape — see the stock-models guide); (c)
->   change the view's data or the **controller** behind it with a whole copy of that class in
->   `system_overrides/`; or (d) as a last resort, a whole copy of the view class there (see the boot-hooks
->   guide; needs the Joomla package 4.0.1, WordPress 4.0.2, Magento 4.0.3 or later). The view keeps using
+>   change the view's data or the **controller** behind it with a small class under `CbxCustom` in
+>   `data/customization/src/` that extends the view class or the controller
+>   ([how](cbx_upgrade_to_services.md#r-mvc-override)). The view keeps using
 >   core's `tmpl/` folder and your template overrides. Note that the customization `models/` and `controllers/` folders will **not** help here
 >   (core-first, new-only). Confirm the precedence against `getView()` for your component version before
 >   relying on it.
@@ -514,7 +513,7 @@ elseif (is_file($customPath)) { $path = $customPath; }
 A new view is a directory under `data/customization/views/<view>/` containing `view.html.php` (the class)
 and `tmpl/<layout>.php` (its template). The class name follows the framework convention
 `ConfigboxView<Viewname>` (the component+view derivation in `getComponentNameFromClass()` /
-`getViewNameFromClass()`, `:259-265`):
+`getViewNameFromClass()`):
 
 ```php
 // data/customization/views/myreport/view.html.php
@@ -583,7 +582,7 @@ data/customization/
 ## 5. Conventions & gotchas
 
 - **Template precedence ≠ view-class precedence.** Templates: customization beats core. View *classes*:
-  core beats customization (regular path first, `:202`) — the customization `views/` slot is for *new*
+  core beats customization (regular path first) — the customization `views/` slot is for *new*
   views only. This is the single most surprising thing in this area (§3.1).
 - **Copy only the layout you change.** A view can have several templates; overriding `default.php` does not
   affect `notfound.php` etc. The same holds for parts (§2.5): override the part, not the template that loads it.
@@ -594,8 +593,8 @@ data/customization/
   field HTML from raw columns where a property already does it.
 - **Escape everything.** No auto-escaping; `hsc()` on every dynamic value. SQL is hand-built mysqli — never
   let raw request data reach a query from a view.
-- **The layout name is sanitised, the view name is structural.** You can't traverse paths via `layout`
-  (`:474-475`); the view name comes from the resolved view directory, not from request input.
+- **The layout name is sanitised, the view name is structural.** You can't traverse paths via `layout`;
+  the view name comes from the resolved view directory, not from request input.
 - **Match the idioms.** Plain PHP templates, no namespaces/PSR-4, static helpers. Don't introduce a
   templating engine or modern Joomla layout APIs into Kenedo views.
 
@@ -605,7 +604,7 @@ data/customization/
 
 - `com_configbox_customization_overview.md` — the extension-point map and the resolution rule.
 - `com_configbox_overriding_controllers_and_models.md` — change the data/behavior behind a screen
-  (controllers and models are core-first too; override existing ones via `system_overrides/`).
+  (controllers and models are core-first too; extend existing ones under `CbxCustom`).
 - `com_configbox_custom_properties.md` — how form/list fields render (templates lean on property output).
 - `technical/com_configbox_kenedo_mvc.md` — the view lifecycle (`display` → `prepareTemplateVars` →
   `renderView`).
@@ -613,6 +612,6 @@ data/customization/
   CRUD vs multi-purpose views, how a view controls its CSS/JS, curryable setters, and the
   `.view-<viewname>` CSS-isolation convention your override templates should follow.
 - `../platform/joomla/com_configbox_sef_urls.md` — giving a new custom view its own clean URL.
-- `external/kenedo/classes/KenedoView.php` — `getView()` (`:181`), `renderView()` (`:459`),
-  `prepareTemplateVars*()` (`:282`, `:295`, `:375`), `renderPartOf()`, `findPartPath()`,
+- `src/Framework/Mvc/View.php` — `getView()`, `renderView()`,
+  `prepareTemplateVars*()`, `renderPartOf()`, `findPartPath()`,
   `getEmbeddedViewAttributes()` (§2.5).

@@ -81,8 +81,9 @@ carts that were never ordered, and AI agent activity older than its retention se
 | Log files | Requests, errors, payment messages; may contain addresses | the server's log folder | Settings > Data protection |
 | Staff activity | Who in your team opened what, by record number only | Settings menu > Staff activity | Settings > Data protection |
 
-The website itself (Joomla, WordPress, Magento) keeps the website account - user name, e-mail, password - and its own
-logs. Its own privacy tools cover those.
+The website itself (Joomla, WordPress, Magento, or your Laravel or Symfony application) keeps the website account -
+user name, e-mail, password - and its own logs. Its own privacy tools cover those; in an application of your own
+that is what your developer built for it.
 
 ## Cookies and browser storage
 

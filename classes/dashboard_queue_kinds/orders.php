@@ -4,8 +4,8 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * Commerce orders that want somebody: orders not confirmed yet (today) and orders not paid yet (this week).
  *
- * For whoever may open the quotes and the orders (ConfigboxCommerce2Dashboard::mayShow()); a regional sales manager
- * gets their own sales partners' orders (the figures read through ConfigboxCommerce2ManagerScope). Orders placed by AI
+ * For whoever may do something about them: orders to confirm need orders:manage, orders to be paid payments:manage. A
+ * regional sales manager gets their own sales partners' orders (the figures read through ConfigboxCommerce2ManagerScope). Orders placed by AI
  * agents that the store holds are approvals (kind approvals), not here.
  */
 class ConfigboxDashboardQueueKindOrders extends ConfigboxDashboardQueueKind {
@@ -18,7 +18,15 @@ class ConfigboxDashboardQueueKindOrders extends ConfigboxDashboardQueueKind {
 
 		// Where the host shop owns the checkout (Magento) every ConfigBox order mirrors one of the host's, and the host
 		// confirms and collects it: nothing waits for anybody here.
-		if (!ConfigboxCommerce2Dashboard::mayShow() || ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+		if (!ConfigboxCommerce2Settings::isEnabled() || ConfigboxCommerce2Settings::hostOwnsCheckout()) {
+			return array();
+		}
+
+		$access = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class);
+		$mayConfirm = $access->may('orders:manage');
+		$mayCollect = $access->may('payments:manage');
+
+		if (!$mayConfirm && !$mayCollect) {
 			return array();
 		}
 
@@ -29,7 +37,7 @@ class ConfigboxDashboardQueueKindOrders extends ConfigboxDashboardQueueKind {
 
 		$items = array();
 
-		if (isset($tiles['pending']) && $tiles['pending']->number > 0) {
+		if ($mayConfirm && isset($tiles['pending']) && $tiles['pending']->number > 0) {
 			$tile = $tiles['pending'];
 			$item = $this->newItem('pending');
 			$item->tab = self::TAB_SALES;
@@ -47,7 +55,7 @@ class ConfigboxDashboardQueueKindOrders extends ConfigboxDashboardQueueKind {
 			$items[] = $item;
 		}
 
-		if (isset($tiles['unpaid']) && $tiles['unpaid']->number > 0) {
+		if ($mayCollect && isset($tiles['unpaid']) && $tiles['unpaid']->number > 0) {
 			$tile = $tiles['unpaid'];
 			$item = $this->newItem('unpaid');
 			$item->tab = self::TAB_SALES;

@@ -493,7 +493,7 @@ class Commerce2ProviderMollie extends Commerce2DelegatedProviderBase {
 
 	/** @return string The address Mollie calls: the site's, also for a payment started elsewhere than on a page */
 	public static function getWebhookUrl() {
-		return str_replace('controller=paymentgateway&', 'controller=commerce2payment&', ConfigboxPaymentUrls::canonicalWebhookUrl(static::PROVIDER_KEY));
+		return ConfigboxPaymentUrls::canonicalWebhookUrl(static::PROVIDER_KEY, 'commerce2payment');
 	}
 
 	/** @return string What a payment at Mollie says about its ledger row, so that no other store's payment passes for ours */

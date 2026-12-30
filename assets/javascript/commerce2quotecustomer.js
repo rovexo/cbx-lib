@@ -1,4 +1,3 @@
-/* global define: false */
 /**
  * @module configbox/commerce2quotecustomer
  *
@@ -13,116 +12,115 @@
  * server refused under each field, and - once saved - the dialog closes and the page is put in place.
  * The handlers are bound to the document once, so a page put in place keeps working.
  */
-define(['bootstrap', 'configbox/tomselect', 'configbox/formissues', 'configbox/phonefield'], function(bootstrap, tomselect, formissues, phonefield) {
+import bootstrap from 'bootstrap';
+import tomselect from 'configbox/tomselect';
+import formissues from 'configbox/formissues';
+import phonefield from 'configbox/phonefield';
 
-	"use strict";
+/** The fields of the details, by the key data-customer uses for them. */
+const FIELDS = { display_name: 'name', email: 'email', phone: 'phone', tax_id: 'taxId' };
 
-	/** The fields of the details, by the key data-customer uses for them. */
-	const FIELDS = { display_name: 'name', email: 'email', phone: 'phone', tax_id: 'taxId' };
+/**
+ * Puts the details of the customer chosen in the fields.
+ *
+ * @param {HTMLFormElement} form
+ */
+const fillDetails = (form) => {
 
-	/**
-	 * Puts the details of the customer chosen in the fields.
-	 *
-	 * @param {HTMLFormElement} form
-	 */
-	const fillDetails = (form) => {
+	const choice = form.querySelector('select[name="customer_id"]');
+	const details = form.querySelector('.commerce2-quote-customer-details');
 
-		const choice = form.querySelector('select[name="customer_id"]');
-		const details = form.querySelector('.commerce2-quote-customer-details');
+	if (!choice || !details) {
+		return;
+	}
 
-		if (!choice || !details) {
+	const unnamed = (choice.value === '0');
+	details.hidden = unnamed;
+	details.disabled = unnamed;
+
+	if (unnamed) {
+		return;
+	}
+
+	// A customer found on the server is an option of the Tom Select; the others are the select's own too.
+	const json = choice.tomselect?.options[choice.value]?.customer ?? choice.selectedOptions[0]?.dataset.customer;
+	const customer = json ? JSON.parse(json) : null;
+
+	Object.entries(FIELDS).forEach(([name, key]) => {
+		const control = form.elements.namedItem(`customer_${name}`);
+		if (control instanceof HTMLInputElement) {
+			control.value = customer?.[key] ?? '';
+		}
+	});
+
+	const kind = form.elements.namedItem('customer_kind');
+	if (kind instanceof HTMLSelectElement) {
+		kind.value = customer?.kind || 'organization';
+	}
+};
+
+/**
+ * @param {HTMLElement} dialog
+ */
+const open = (dialog) => {
+
+	const form = dialog.querySelector('form');
+	const choice = dialog.querySelector('select[name="customer_id"]');
+
+	if (choice && tomselect.wantsSearch(choice)) {
+		tomselect.enhance(choice);
+	}
+
+	// Done on a page load; not on a page that configbox/commerce2quotepage has put in place since.
+	phonefield.init(dialog);
+
+	// What was typed and not saved last time is gone: the dialog shows the quote as it is.
+	if (form) {
+		form.reset();
+		// Nor what the server refused last time.
+		formissues.show(form, {}, '');
+		choice?.tomselect?.setValue(choice.value, true);
+		fillDetails(form);
+	}
+
+	bootstrap.Modal.getOrCreateInstance(dialog).show();
+};
+
+export default {
+
+	/** Once per document. */
+	initCustomerDialog: function() {
+
+		if (document.documentElement.dataset.cbQuoteCustomer === '1') {
 			return;
 		}
 
-		const unnamed = (choice.value === '0');
-		details.hidden = unnamed;
-		details.disabled = unnamed;
+		document.documentElement.dataset.cbQuoteCustomer = '1';
 
-		if (unnamed) {
-			return;
-		}
-
-		// A customer found on the server is an option of the Tom Select; the others are the select's own too.
-		const json = choice.tomselect?.options[choice.value]?.customer ?? choice.selectedOptions[0]?.dataset.customer;
-		const customer = json ? JSON.parse(json) : null;
-
-		Object.entries(FIELDS).forEach(([name, key]) => {
-			const control = form.elements.namedItem(`customer_${name}`);
-			if (control instanceof HTMLInputElement) {
-				control.value = customer?.[key] ?? '';
+		document.addEventListener('click', (event) => {
+			const button = event.target.closest?.('.button-commerce2-quote-edit-customer');
+			if (!button) {
+				return;
+			}
+			const dialog = document.querySelector(button.dataset.bsTarget || '#commerce2-quote-customer-dialog');
+			if (dialog) {
+				event.preventDefault();
+				open(dialog);
 			}
 		});
 
-		const kind = form.elements.namedItem('customer_kind');
-		if (kind instanceof HTMLSelectElement) {
-			kind.value = customer?.kind || 'organization';
-		}
-	};
-
-	/**
-	 * @param {HTMLElement} dialog
-	 */
-	const open = (dialog) => {
-
-		const form = dialog.querySelector('form');
-		const choice = dialog.querySelector('select[name="customer_id"]');
-
-		if (choice && tomselect.wantsSearch(choice)) {
-			tomselect.enhance(choice);
-		}
-
-		// Done on a page load; not on a page that configbox/commerce2quotepage has put in place since.
-		phonefield.init(dialog);
-
-		// What was typed and not saved last time is gone: the dialog shows the quote as it is.
-		if (form) {
-			form.reset();
-			// Nor what the server refused last time.
-			formissues.show(form, {}, '');
-			choice?.tomselect?.setValue(choice.value, true);
-			fillDetails(form);
-		}
-
-		bootstrap.Modal.getOrCreateInstance(dialog).show();
-	};
-
-	return {
-
-		/** Once per document. */
-		initCustomerDialog: function() {
-
-			if (document.documentElement.dataset.cbQuoteCustomer === '1') {
-				return;
+		document.addEventListener('change', (event) => {
+			if (event.target.matches?.('.commerce2-quote-customer-form select[name="customer_id"]')) {
+				fillDetails(event.target.form);
 			}
+		});
 
-			document.documentElement.dataset.cbQuoteCustomer = '1';
+		// The focus goes to the first field once it is open.
+		document.addEventListener('shown.bs.modal', (event) => {
+			if (event.target.id === 'commerce2-quote-customer-dialog') {
+				event.target.querySelector('.commerce2-quote-customer-details:not([hidden]) input, select[name="customer_id"]')?.focus();
+			}
+		});
+	}
 
-			document.addEventListener('click', (event) => {
-				const button = event.target.closest?.('.button-commerce2-quote-edit-customer');
-				if (!button) {
-					return;
-				}
-				const dialog = document.querySelector(button.dataset.bsTarget || '#commerce2-quote-customer-dialog');
-				if (dialog) {
-					event.preventDefault();
-					open(dialog);
-				}
-			});
-
-			document.addEventListener('change', (event) => {
-				if (event.target.matches?.('.commerce2-quote-customer-form select[name="customer_id"]')) {
-					fillDetails(event.target.form);
-				}
-			});
-
-			// The focus goes to the first field once it is open.
-			document.addEventListener('shown.bs.modal', (event) => {
-				if (event.target.id === 'commerce2-quote-customer-dialog') {
-					event.target.querySelector('.commerce2-quote-customer-details:not([hidden]) input, select[name="customer_id"]')?.focus();
-				}
-			});
-		}
-
-	};
-
-});
+};

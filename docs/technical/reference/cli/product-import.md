@@ -58,9 +58,9 @@ WARNINGS AND CONFIRMATION. The check grades what it finds:
 
 ```
 blocker  the import cannot proceed, and no flag overrides it.
-warning  your decision — a CBX version that differs, a tax class this site does not have, cart rows
-         that will be deleted. --force accepts them without a question; without it you are asked
-         interactively, and a non-interactive run refuses.
+warning  your decision — a CBX version that differs, a tax class this site does not have, cart rows that
+         will be deleted. --force accepts them without a question; without it you are asked interactively,
+         and a non-interactive run refuses.
 notice   worth knowing, needs no decision.
 ```
 

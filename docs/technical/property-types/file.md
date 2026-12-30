@@ -1,8 +1,7 @@
 # `file`
 
 An uploaded file of any type: the file goes on disk under `dirBase`, the **filename** goes in the
-column. The same machinery as [`image`](image.md) minus the image processing — no dimension checks,
-no mutations.
+column. The same machinery as [`image`](image.md) minus the image processing — no variants.
 
 **Storage kind:** `column` · **Column:** `varchar(255)`
 
@@ -18,7 +17,7 @@ of adding mutations later come free, and switching type afterwards means re-uplo
 | `dirBase` | **Required.** Filesystem directory written to. Created (recursively, 0777) if missing |
 | `urlBase` | URL base served from. Without it, reads expose no `_href` |
 | `filename` | Fixed base filename instead of the uploaded one |
-| `appendSerial` | Append a random 4-digit serial to the base name — a cache-buster |
+| `appendSerial` | Append a random 4-digit number to the base name — a cache-buster |
 | `allowedExtensions` | Array of permitted extensions, lower-case, without the dot |
 | `allowedMimeTypes` | Array of permitted MIME types — checked as well as the extension |
 | `maxFileSizeKb` | Upload ceiling in KB — **this is what `size` meant on a file property** |
@@ -41,7 +40,7 @@ is not `0`. A delete flag arriving when the property is not deletable makes `sto
 
 ## Validation
 
-`check()` refuses on the **first** problem it finds, unlike `image`, which collects them all:
+`check()` collects every problem with a file and throws them together, as `image` does:
 
 | Checked | Condition |
 |---|---|
@@ -70,13 +69,8 @@ record whose package carries no file cannot inherit the one before it in the sam
 
 Same order as `image`: `FILENAME_TO_RECORD_ID` → the definition's `filename` → the uploaded name,
 lower-cased and stripped of its extension. Then `appendSerial` appends `-` plus a random 4-digit
-number, and the uploaded extension is put back.
-
-On a **copy** there is one difference from `image`: without `appendSerial`, `file` avoids a
-collision by probing `-1`, `-2`, … until the name is free on disk. `image` has no such loop, so an
-`image` copy without `appendSerial` can overwrite — though not in the shipped configuration, where
-every image property sets either `appendSerial` or `FILENAME_TO_RECORD_ID`, and the new record's id
-cannot collide.
+number, and the uploaded extension is put back. On a **copy** without `appendSerial` the name is probed with `-1`, `-2`, …
+until it is free on disk.
 
 ## What reads produce
 

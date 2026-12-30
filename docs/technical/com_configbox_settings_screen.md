@@ -1,12 +1,12 @@
 # The Settings screen (`adminconfig`): sections, groups, gating
 
-> **Audience:** developers · **Code:** `models/config.php` (`getPropertyDefinitions`, `addScreenLayout`,
+> **Audience:** developers · **Code:** `src/Store/Models/ConfigModel.php` (`getPropertyDefinitions`, `addScreenLayout`,
 > `getScreenSections`), `helpers/commerce2settingsfields.php`, `external/kenedo/properties/tmpl/groupstart.php`
 > and `note.php`, `assets/javascript/adminSettings.js` · **Spec:** `tests/specs/backend/settings-organisation.spec.ts`
 > · **Since:** 2026-12-13
 
 The Settings screen is one Kenedo form over `ConfigboxModelConfig`. Its fields live in three places
-(the `configbox_config` row, side tables such as `configbox_config_storefront_mcp`, and the Commerce
+(the `cbx_config` (old name `configbox_config`) row, side tables such as `cbx_config_storefront_mcp` (old name `configbox_config_storefront_mcp`), and the Commerce
 key/value store through `ConfigboxCommerce2SettingsFields`), but the form only knows property
 definitions sorted by `positionForm`. Everything below is about how that one sorted list is shaped
 into something an owner can find their way through.
@@ -26,7 +26,7 @@ group to the next section's first group. The heading carries `data-section="<key
 | Section key | Title | Groups (group key = the `open=` anchor) | Positions |
 |---|---|---|---|
 | `legal` | Legal and tax | `compliance_intro_start` (the country line and disclaimer), `compliance_start` (the switches, `formTemplate` complianceswitch), then **moved here** from their places: `legal_start`, `oss_start`, `vat_id_check_start`, `invoicestart`, `einvoicing_start`, `privacy_start` - each behind a one-line note while its feature is off (`addComplianceSection()`, package S, 2026-12-21; see `com_configbox_compliance_switches.md`) | defined at 4990-5099, moved to -10000 + index × 500 |
-| `basics` | Store basics | `wp_urls_start` (WordPress only), `lang_start`, `timezone_start`, `reference_lists_start`, `countries_start` (*Countries and regions*, was *Geography*) | 10-100 |
+| `basics` | Store basics | `wp_urls_start` (WordPress only), `lang_start`, `timezone_start`, `site_address_start` (Joomla only, 49-49.6), `reference_lists_start`, `countries_start` (*Countries and regions*, was *Geography*) | 10-100 |
 | `catalog` | Configurator and catalog | `configuration_start` (contains `price_module_start`), `storefront_start`, `custom_fields_start`, `reviews_start`, `materials_start` | 105-450 |
 | `selling` | Quotes and prices | `quotes_start` (Commerce), `selections_start` | 455-567 |
 | `checkout` | Checkout and payments | `checkout_group`, `payment_methods_start`, `shipping_start`, `classic_checkout_start` (`invoicestart` moved to *Legal and tax*) (note while Commerce is on, see §3) | 570-715 |

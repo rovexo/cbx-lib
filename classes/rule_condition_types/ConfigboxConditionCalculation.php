@@ -49,7 +49,7 @@ class ConfigboxConditionCalculation extends ConfigboxCondition {
 		$db = KenedoPlatform::getDb();
 		$query = "
 		SELECT `id`
-		FROM `#__configbox_calculations`
+		FROM `#__cbx_calculations`
 		WHERE `id` = ".intval($calcId);
 		$db->setQuery($query);
 

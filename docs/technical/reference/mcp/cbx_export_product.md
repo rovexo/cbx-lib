@@ -7,7 +7,7 @@ Write one or more products, with their pages, questions, answers, calculations, 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:write` |
+| Needs | `catalog:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}` |
 

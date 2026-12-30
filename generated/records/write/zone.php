@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelZones::getPropertyDefinitions()
- * Table:      #__configbox_zones
+ * Source:     Rovexo\CbxCore\Store\Models\ZonesModel::getPropertyDefinitions()
+ * Table:      #__cbx_zones
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelZones, not here.
+ * Rovexo\CbxCore\Store\Models\ZonesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_zones record - the storage-data object
- * ConfigboxModelZones::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_zones record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\ZonesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordZone.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

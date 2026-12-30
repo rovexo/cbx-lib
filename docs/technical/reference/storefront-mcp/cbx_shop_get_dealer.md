@@ -7,7 +7,7 @@ One sales partner's details, by the id cbx_shop_find_dealers gave: address, phon
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:read` - also open to the public catalogue (no customer) |
+| Needs | `shop:view` - also open to the public catalogue (no customer) |
 | Permission level | See products and prices (`read`) |
 | What it does | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |

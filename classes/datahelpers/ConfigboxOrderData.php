@@ -12,6 +12,10 @@ class ConfigboxOrderData {
 	public $status = '1';
 	public $invoice_released = '0';
 	public $comment = '';
+	/** @var string|null 'line' or 'unit', see ConfigboxOrderTaxRounding. NULL for orders from before it */
+	public $tax_rounding = null;
+	/** @var float|int|string As stored; getOrderRecord() gives it as baseCouponDiscountNet */
+	public $coupon_discount_net = 0;
 	public $custom_1 = '';
 	public $custom_2 = '';
 	public $custom_3 = '';
@@ -95,15 +99,15 @@ class ConfigboxOrderData {
 	public $baseTotalRecurringGross = 0.00;
 	public $baseCouponDiscountNet = '0.0000';
 	/**
-	 * @var ConfigboxCouponData
+	 * @var ConfigboxCouponData|stdClass
 	 */
 	public $couponData;
 	/**
-	 * @var ConfigboxDeliveryMethodData
+	 * @var ConfigboxDeliveryMethodData|null
 	 */
 	public $delivery;
 	/**
-	 * @var ConfigboxPaymentMethodData
+	 * @var ConfigboxPaymentmethodData|null
 	 */
 	public $payment;
 	public $usesDiscount = true;

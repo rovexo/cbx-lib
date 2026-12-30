@@ -7,7 +7,7 @@ Runs a product's materials checks and reports the findings: its reference config
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `materials:read` |
+| Needs | `materials:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

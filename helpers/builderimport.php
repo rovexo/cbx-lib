@@ -57,7 +57,7 @@ class ConfigboxBuilderImport {
 	 */
 	protected static function isThere($productId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_products` WHERE `id` = ?", array((int) $productId));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_products` WHERE `id` = ?", array((int) $productId));
 		return (int) $db->loadResult() > 0;
 	}
 

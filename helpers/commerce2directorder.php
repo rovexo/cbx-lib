@@ -66,6 +66,28 @@ class ConfigboxCommerce2DirectOrder {
 	}
 
 	/**
+	 * Why a sales partner may not order for this customer: the customer's group does not check out - the same
+	 * rule as for accepting a quote raised for them (Commerce2QuoteService::buyerGroupMayNotOrder()). '' when they
+	 * may, and for an order of the partner's own.
+	 *
+	 * @param int $authorPartyId   The person ordering
+	 * @param int $customerPartyId Who it is for
+	 * @return string
+	 */
+	public static function getCustomerBlocker($authorPartyId, $customerPartyId) {
+
+		if (!(int) $customerPartyId || (int) $customerPartyId === (int) $authorPartyId) {
+			return '';
+		}
+
+		if (Commerce2QuoteService::buyerGroupMayNotOrder((object) array('author_party_id' => (int) $authorPartyId, 'customer_party_id' => (int) $customerPartyId))) {
+			return KText::_('COMMERCE2_ORDER_NOT_FOR_CUSTOMER_GROUP', 'For this customer you can raise quotes only. To order one, please contact us.');
+		}
+
+		return '';
+	}
+
+	/**
 	 * @return string What a customer whose prices come with a quote reads when they try to order directly
 	 */
 	public static function getPricesOnRequestSentence() {
@@ -142,14 +164,14 @@ class ConfigboxCommerce2DirectOrder {
 		$db = KenedoPlatform::getDb();
 
 		if ($positionIds === null) {
-			$db->setPreparedQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `cart_id` = :cart", array('cart' => (int) $cartId));
+			$db->setPreparedQuery("SELECT `prod_id` FROM `#__cbx_cart_positions` WHERE `cart_id` = :cart", array('cart' => (int) $cartId));
 		}
 		else {
 			$ids = array_map('intval', (array) $positionIds);
 			if (!$ids) {
 				return false;
 			}
-			$db->setPreparedQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `cart_id` = :cart AND `id` IN (:ids)", array('cart' => (int) $cartId, 'ids' => $ids));
+			$db->setPreparedQuery("SELECT `prod_id` FROM `#__cbx_cart_positions` WHERE `cart_id` = :cart AND `id` IN (:ids)", array('cart' => (int) $cartId, 'ids' => $ids));
 		}
 
 		return self::productsHidePrices(array_map('intval', (array) $db->loadResultList()));
@@ -175,6 +197,12 @@ class ConfigboxCommerce2DirectOrder {
 	public static function place($spec) {
 
 		$authorPartyId = (int) $spec->authorPartyId;
+
+		$customerBlocker = self::getCustomerBlocker($authorPartyId, (int) $spec->customerPartyId);
+		if ($customerBlocker !== '') {
+			throw new KenedoValidationException($customerBlocker);
+		}
+
 		$mandate = ConfigboxCommerce2Mandate::getMandate($authorPartyId);
 
 		if ($mandate['perOrder'] === null && $mandate['perMonth'] === null) {

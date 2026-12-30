@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCountries::getPropertyDefinitions()
- * Table:      #__configbox_countries
+ * Source:     Rovexo\CbxCore\Store\Models\CountriesModel::getPropertyDefinitions()
+ * Table:      #__cbx_countries
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCountries, not here.
+ * Rovexo\CbxCore\Store\Models\CountriesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_countries record, as returned by
- * ConfigboxModelCountries::getRecord() and ::getRecords().
+ * Shape of one #__cbx_countries record, as returned by
+ * Rovexo\CbxCore\Store\Models\CountriesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -35,10 +35,10 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $custom_4                    Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox. [text NOT NULL]
  * @property ?string $custom_translatable_1       Custom translatable field 1 — Free-text slot carrying one value per active language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $custom_translatable_1_de_DE derived; de-DE text of `custom_translatable_1`
- * @property string  $custom_translatable_1_en_US derived; en-US text of `custom_translatable_1`
+ * @property string  $custom_translatable_1_en_GB derived; en-GB text of `custom_translatable_1`
  * @property ?string $custom_translatable_2       Custom translatable field 2 — Free-text slot carrying one value per active language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $custom_translatable_2_de_DE derived; de-DE text of `custom_translatable_2`
- * @property string  $custom_translatable_2_en_US derived; en-US text of `custom_translatable_2`
+ * @property string  $custom_translatable_2_en_GB derived; en-GB text of `custom_translatable_2`
  * @property int     $id                          ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property string  $in_eu_vat_area              In EU VAT area — Whether the country is inside the EU VAT area. Drives reverse-charge determination, which is why it does not simply follow EU membership - some territories differ. [varchar(1) NOT NULL; logical: boolean]
  * @property int     $ordering                    Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int NOT NULL]

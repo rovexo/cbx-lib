@@ -7,7 +7,7 @@ The conversation journal: the visitors' conversations with the store's AI assist
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:read` |
+| Needs | `conversations:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

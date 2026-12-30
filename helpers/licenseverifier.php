@@ -5,9 +5,8 @@ defined('CB_VALID_ENTRY') or die();
  * Layer 1 of the licence (spec §4.1): checks a signed entitlement or nudge (a compact JWS, EdDSA)
  * and nothing else. Everything around it - storage, refresh, notices - is ConfigboxLicense.
  *
- * PLAINTEXT UNTIL PHASE 5 of the spec moves this into the encoded ConfigboxAddonHelper; from then on
- * this class only delegates. Any gate in plaintext PHP is a fence, not a lock (decision D1): the
- * signature stops forged entitlements, the contract stops a determined edit.
+ * Where the encoded engine verifies itself (ConfigboxAddonHelper::verifyJws(), phase 5 of the spec,
+ * decision D1), this class only delegates.
  *
  * Only signed tokens change state. A token that fails here is discarded and logged by the caller;
  * the stored one stays.
@@ -40,8 +39,8 @@ class ConfigboxLicenseVerifier {
 
 		self::$lastError = null;
 
-		// Phase 5 (decision D1): the encoded engine verifies. An engine from before it has no
-		// verifyJws(), and this plaintext copy stands in.
+		// Phase 5 (decision D1): the encoded engine verifies. With an engine that has no
+		// verifyJws(), this class does.
 		if (self::engineVerifies()) {
 			$payload = ConfigboxAddonHelper::verifyJws($jws, $expect);
 			if ($payload === null) {

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Update 3.6.4 — store RAL colour selections as the bare code.
  *

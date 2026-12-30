@@ -136,10 +136,6 @@
 	min-height:0;
 }
 
-.view-admin .configbox-heading .configbox-logo {
-	display:none;
-}
-
 /* Magento content sits straight on the page - no panel chrome around it. */
 .view-admin .configbox-ajax-target>.kenedo-view {
 	border:0;
@@ -584,12 +580,12 @@
 }
 
 .view-admin .cb-content .cb-field.required .property-label,
-.view-admin .cb-content .property-type-translatable.required .cb-translation-label {
+.view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label {
 	color:var(--cb-mage-text);
 }
 
 .view-admin .cb-content .cb-field.required .property-label:after,
-.view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+.view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label:after {
 	color:var(--cb-mage-error);
 }
 

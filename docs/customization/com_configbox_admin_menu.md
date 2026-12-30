@@ -17,19 +17,25 @@ registered. All paths are relative to the component root `docroot/components/com
 
 ## 1. Where the menu comes from
 
-`ConfigboxAdminMenuHelper` (`helpers/adminmenu.php`) holds the menu: which entries exist, in which
-order, and behind which gates. Everything that shows the menu reads it from there:
+The services in `src/Store/BackOffice/Menu/` hold the menu: which entries exist, in which order, and
+behind which gates. Everything that shows the menu reads it from there:
 
 - the menu column CBX draws beside its screens (`views/adminmainmenu/tmpl/default.php`),
 - Joomla's admin sidebar, which takes that rendered menu over (see the
   [Joomla platform guide](../platform/joomla/com_configbox_joomla_platform_guide.md) §8a),
+- the side bar of the back office on Laravel and Symfony, which prints that rendered menu inside the host
+  package's frame (Laravel: the Blade view `cbx::parts.frame-sidebar`; Symfony: `@Cbx/_frame_sidebar.html.twig`).
+  The packages' templates draw only what is around the menu, so an entry is added the same way as everywhere:
+  with the event of section 4. With the frame switched off (`back_office_frame` in `config/cbx.php`,
+  `cbx.back_office_frame` on Symfony) the menu is CBX's column beside the screen,
 - any host menu that registers entries of its own instead of rendering CBX's markup.
 
 That is why an entry that exists only in a template override does not count: a host menu built
 from the definition never sees it. Change the definition, not the markup.
 
-`ConfigboxAdminMenuHelper::getMenuSections()` returns the menu for the current user on the current
-platform — gated, customized, translated and routed. It is resolved once per request.
+`Cbx::get(MenuSections::class)->getSections()` returns the menu for the current user on the current
+platform — gated, customized, translated and routed. It is resolved once per request. The old name
+`ConfigboxAdminMenuHelper::getMenuSections()` answers the same.
 
 ## 2. Sections
 
@@ -38,22 +44,34 @@ the order they are rendered:
 
 | Section | Holds | Present |
 |---|---|---|
-| `catalog` | Dashboard, Products (the product tree), Product Lists, Calculations, Product Transfer, the Materials group | always (Product Lists not on Magento) |
+| `catalog` | Dashboard, Setup assistant, Products (the product tree), Product Lists, Calculations, Product Transfer, the Materials group | always (Product Lists not on Magento) |
 | `commerce2` | the Commerce group — see below; rendered open (`open`) | only while Commerce is switched on |
-| `shop` | Orders, Customers, Payments, Reviews | only while Commerce is off; not on Magento |
+| `shop` | Orders, Customers, Payments, VAT reports and Tax exemptions while their feature is on, Reviews | only while Commerce is off; not on Magento |
 | `shopsetup` | Customer Fields, Notifications | only while Commerce is off; not on Magento |
-| `assistant` | the AI Assistant group (`adminchatadvisor`): Conversations and Recommendations (for users who may read the conversation journal), Agent activity (`agentactivity`) | always |
-| `automation` | the Automation group (`adminautomation`): API Keys, Webhooks | always |
-| `system` | Store Information (`adminshopdata`; not on Magento), Settings, Conversion tracking (`admintrackingevents`), Staff activity (`adminstaffaudit`, the staff activity log of data protection), Help | always |
+| `assistant` | the AI Assistant group (`adminchatadvisor`): a page per assistant, Conversations (for who may read them), Recommendations, Agent activity (`agentactivity`) | always |
+| `automation` | the Automation group (`adminautomation`): Keys, Webhooks, Customer webhooks | always |
+| `system` | Store Information (`adminshopdata`; not on Magento), Settings, Permissions (`adminpermissions`, for who may open it), Conversion tracking (`admintrackingevents`), Languages (`adminlanguages`), Staff activity (`adminstaffaudit`, the staff activity log of data protection), Help | always |
 | `legacycheckout` | the Legacy checkout group (`adminlegacycheckout`): Orders, Customers, Notifications of the checkout before Commerce | only while Commerce is on; not on Magento |
 
-The `commerce2` section holds one group item, `commerce2`, whose children are: `quotes`,
-`salesorders`, `adminpayments` (Payments; not on Magento), `agentorders` (while agent orders wait or
-the store holds them), `companies`, `invitations`, then either `accountrequests`, `salespartnermap`
-and `regionalsalesmanagers` (while the store works with sales partners) or the single dimmed
-`salespartnersettings` entry (while it does not - it opens the **Settings** screen with its
-**Sales partners** group unfolded), then `parties` (All customers) and `adminuserfields` (Customer
-Fields; not on Magento).
+The `commerce2` section holds one group item, `commerce2`. Its children, in order:
+
+| Item | Entry | Present |
+|---|---|---|
+| `quotes`, `salesorders` | Quotes, Orders | always |
+| `admindispatch` | Dispatch | unless **Settings → Dispatch** is off; not on Magento |
+| `commercepayments`, `admincarrieraccounts`, `adminpaymentproviders` | Payments, Carriers, Payment providers | not on Magento |
+| `adminossreport`, `admintaxexemptions` | VAT reports, Tax exemptions | each while its feature is on (Settings, Legal and tax). In `shop` while Commerce is off |
+| `agentorders` | Agent orders to approve, with their number | for who decides them, while such orders wait or the store holds them |
+| `companies`, `invitations`, `machineaccesses` | Companies, Invitations, System accesses | always |
+| `punchoutadmin` | PunchOut and purchase orders | where the store can do PunchOut |
+| `accountrequests` | Account requests, with their number | while the store takes them or one waits, for who sees them |
+| `salespartnermap`, `regionalsalesmanagers` | Sales territories, Regional sales managers | while the store works with sales partners |
+| `admindealstages` | Deal stages | while sales partners are switched on |
+| `salespartnersettings` | Sales partners, dimmed | while they are switched off: opens their group of the **Settings** screen |
+| `parties` | All customers | always |
+| `adminuserfields`, `adminreviews` | Customer Fields, Reviews | not on Magento |
+
+A regional sales manager has a menu of their own, and the event is not fired for it.
 
 The core items keep their ids wherever they moved: `adminorders`, `admincustomers` and
 `adminnotifications` are in `shop` / `shopsetup` while Commerce is off and in `legacycheckout`
@@ -61,7 +79,7 @@ while it is on; `adminuserfields` is in `shopsetup` or in the Commerce group; `a
 `shop` or the Commerce group; `adminshopdata` is always the first item of `system`, above Settings. An observer that looks an item up should search every section rather than
 assume one (see the example in §4).
 
-Payment methods, shipping and countries are not menu entries: they are lists in folded groups of
+Payment methods, shipping methods and countries are not menu entries: they are lists in folded groups of
 the **Settings** screen. Commerce's payment providers are a second list in the **Payment Methods**
 group of Settings, shown while Commerce is switched on, and since 2026-12-23 also the item
 `adminpaymentproviders` of the Commerce group (`commerce2`), after `commercepayments` - not for a
@@ -102,7 +120,7 @@ What you write in a definition (in the observer):
 An item without a title, or a link that names neither a controller nor a URL, is left out and
 logged as a warning.
 
-What `getMenuSections()` hands a consumer is the same item **resolved**: every key above is set,
+What `getSections()` hands a consumer is the same item **resolved**: every key above is set,
 plus `id`; `title`, `hint` and `note` are translated (not HTML-escaped); `url` is routed and
 unencoded (plain `&` — escape it where you print it) and empty for a group; `children` are resolved
 the same way. `controller` stays in the resolved item because hosts key their menus on something
@@ -116,6 +134,9 @@ and links still controller names at that point.
 
 ```php
 // data/customization/custom_observers/MyMenu.php
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Store\BackOffice\Menu\MenuItems;
+
 class ObserverMyMenu {
 
     function onConfigboxGetAdminMenu(&$sections) {
@@ -123,7 +144,7 @@ class ObserverMyMenu {
         // A screen of the site's own, after Orders - 'shop' is absent on Magento and while Commerce
         // is on (Orders is then in 'legacycheckout'), so check first
         if (isset($sections['shop'])) {
-            ConfigboxAdminMenuHelper::insertItem($sections['shop']['items'], 'adminexports', array(
+            $sections['shop']['items'] = Cbx::get(MenuItems::class)->insertAfter($sections['shop']['items'], 'adminexports', array(
                 'title'      => 'Exports',
                 'controller' => 'adminexports',
             ), 'adminorders');
@@ -147,21 +168,22 @@ class ObserverMyMenu {
 
 Register the observer as described in [events & observers](com_configbox_events_and_observers.md) §2.
 
-### `insertItem()`
+### `insertAfter()`
 
 ```php
-ConfigboxAdminMenuHelper::insertItem(&$items, $id, $item, $afterId = NULL)
+$items = Cbx::get(MenuItems::class)->insertAfter($items, $id, $item, $afterId = null);
 ```
 
-Puts `$item` into `$items` under the key `$id`, right after the item `$afterId` — or at the end
-when `$afterId` is `NULL` or not in the list. `$items` is a section's `items` or a group's
-`children`. An existing item with the same id is replaced and moved, which makes it the way to
+Gives back `$items` with `$item` under the key `$id`, right after the item `$afterId` — or at the end
+when `$afterId` is `null` or not in the list. `$items` is a section's `items` or a group's
+`children`. The old name `ConfigboxAdminMenuHelper::insertItem(&$items, $id, $item, $afterId)`, which
+changes the list in place, keeps working. An existing item with the same id is replaced and moved, which makes it the way to
 **reorder** a core entry as well:
 
 ```php
 // Move Reviews directly after Orders
 $reviews = $sections['shop']['items']['adminreviews'];
-ConfigboxAdminMenuHelper::insertItem($sections['shop']['items'], 'adminreviews', $reviews, 'adminorders');
+$sections['shop']['items'] = Cbx::get(MenuItems::class)->insertAfter($sections['shop']['items'], 'adminreviews', $reviews, 'adminorders');
 ```
 
 To **rename** an entry, overwrite its `title`:
@@ -171,14 +193,31 @@ To add an entry **inside the Commerce group**, write into the group's children:
 
 ```php
 if (isset($sections['commerce2'])) {
-    ConfigboxAdminMenuHelper::insertItem(
-        $sections['commerce2']['items']['commerce2']['children'],
-        'admincontracts',
-        array('title' => 'Contracts', 'controller' => 'admincontracts'),
-        'salesorders'
-    );
+    $group = &$sections['commerce2']['items']['commerce2']['children'];
+    $group = Cbx::get(MenuItems::class)->insertAfter($group, 'admincontracts', array(
+        'title'      => 'Contracts',
+        'controller' => 'admincontracts',
+    ), 'salesorders');
 }
 ```
+
+### Replacing a part of the menu
+
+The event is the way for entries. A store that wants a part made differently for good replaces its class
+at the same path in the customization folder, e.g. `src/Store/BackOffice/Menu/CoreMenu.php` with
+`CbxCustom\Store\BackOffice\Menu\CoreMenu`, and overrides one method (`getCatalog()`, `getSystem()` …):
+
+| Class | What it makes |
+|---|---|
+| `CoreMenu` | the sections and their order; catalogue, automation, system |
+| `CommerceMenu` | the Commerce group |
+| `ClassicCheckoutMenu` | `shop`, `shopsetup`, `legacycheckout` |
+| `AssistantMenu` | the AI Assistant group |
+| `TaxMenuItems` | VAT reports and tax exemptions |
+| `MenuItems` | an entry as a host gets it; `insertAfter()` |
+| `MenuSections` | the whole: gates, event, result |
+
+A regional sales manager's menu is `ManagerScope\ManagerMenu`.
 
 ## 5. Rules to keep
 
@@ -205,7 +244,7 @@ menu built from the definition. Move them to an observer and delete the file —
 
 | What | Where |
 |---|---|
-| The definition, `getMenuSections()`, `insertItem()` | `helpers/adminmenu.php` (`ConfigboxAdminMenuHelper`) |
+| The definition, `getSections()`, `insertAfter()` | `src/Store/BackOffice/Menu/` (old name: `ConfigboxAdminMenuHelper`) |
 | The rendered menu | `views/adminmainmenu/` |
 | The event in the events reference | [events & observers](com_configbox_events_and_observers.md), "Back office" |
 | The Joomla sidebar switch | `ConfigboxViewAdmin::isMenuInHostSidebar()`, the **System - ConfigBox** plugin |

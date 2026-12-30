@@ -65,7 +65,7 @@ class ConfigboxAddressPlace {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_states` WHERE `id` = :state AND `country_id` = :country", array('state' => $stateId, 'country' => $countryId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_states` WHERE `id` = :state AND `country_id` = :country", array('state' => $stateId, 'country' => $countryId));
 
 		return (int) $db->loadResult();
 	}
@@ -82,7 +82,7 @@ class ConfigboxAddressPlace {
 		$db = KenedoPlatform::getDb();
 
 		if ($countyId) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_counties` WHERE `id` = :county AND `state_id` = :state", array('county' => $countyId, 'state' => $stateId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_counties` WHERE `id` = :county AND `state_id` = :state", array('county' => $countyId, 'state' => $stateId));
 			$countyId = (int) $db->loadResult();
 		}
 
@@ -92,8 +92,8 @@ class ConfigboxAddressPlace {
 
 		// A city unpublished since it was chosen still counts for the address that has it
 		$db->setPreparedQuery("SELECT c.`id`, c.`county_id`
-			FROM `#__configbox_cities` AS c
-			JOIN `#__configbox_counties` AS n ON n.`id` = c.`county_id`
+			FROM `#__cbx_cities` AS c
+			JOIN `#__cbx_counties` AS n ON n.`id` = c.`county_id`
 			WHERE n.`state_id` = :state AND (:county = 0 OR n.`id` = :county2) AND TRIM(c.`city_name`) = :name
 			AND ((c.`published` = '1' AND n.`published` = '1') OR c.`id` = :city)
 			ORDER BY c.`id`", array('state' => $stateId, 'county' => $countyId, 'county2' => $countyId, 'name' => $cityName, 'city' => $countyId ? $cityId : 0));
@@ -146,7 +146,7 @@ class ConfigboxAddressPlace {
 	 */
 	protected static function hasLocalRates() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `tax_class_id` FROM `#__configbox_tax_class_rates` WHERE `tax_rate` IS NOT NULL AND (`county_id` IS NOT NULL OR `city_id` IS NOT NULL) LIMIT 1");
+		$db->setQuery("SELECT `tax_class_id` FROM `#__cbx_tax_class_rates` WHERE `tax_rate` IS NOT NULL AND (`county_id` IS NOT NULL OR `city_id` IS NOT NULL) LIMIT 1");
 		return ((int) $db->loadResult() > 0);
 	}
 
@@ -163,8 +163,8 @@ class ConfigboxAddressPlace {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("SELECT s.`iso_code`, n.`id`, n.`county_name`
-			FROM `#__configbox_counties` AS n
-			JOIN `#__configbox_states` AS s ON s.`id` = n.`state_id`
+			FROM `#__cbx_counties` AS n
+			JOIN `#__cbx_states` AS s ON s.`id` = n.`state_id`
 			WHERE n.`published` = '1' AND s.`published` = '1' AND s.`iso_code` <> ''
 			ORDER BY s.`iso_code`, n.`ordering`, n.`county_name`");
 

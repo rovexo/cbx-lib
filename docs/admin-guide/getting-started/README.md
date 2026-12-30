@@ -30,8 +30,8 @@ Later: **[Update CBX](update-cbx.md)**.
 
 ## 1. Pick your platform
 
-CBX runs inside Joomla, WordPress or Magento 2. Read the one article for *your* host and
-ignore the others:
+CBX runs inside Joomla, WordPress, Magento 2, or a Laravel or Symfony application. Read the one article for
+*your* host and ignore the others:
 
 - **[CBX on Joomla](platform/cbx-on-joomla.md)** — logging in at `/administrator`,
   **Components → CBX**, and building your storefront with CBX menu items.
@@ -40,6 +40,10 @@ ignore the others:
 - **[CBX on Magento 2](platform/cbx-on-magento2.md)** — Magento is the shop, CBX is
   the configurator; this pointer page sends you to the guide's dedicated
   [Magento 2 system](../magento2/README.md).
+- **[CBX on Laravel](platform/cbx-on-laravel.md)** — signing in at `/cbx-admin`, the back office
+  around the CBX menu, and the shop at `/shop` inside your website's own layout.
+- **[CBX on Symfony](platform/cbx-on-symfony.md)** — the same for a Symfony application: signing in at
+  `/cbx-admin`, your own sign-in security, and where the shop is on your website.
 
 ## 2. Follow the shared path
 
@@ -72,14 +76,15 @@ Everything past the host article is the same on every platform:
 | **Calculations** | The formulas, code expressions and matrices behind dynamic prices | [Pricing](../pricing/README.md) |
 | **Materials** | Parts, part sources, kits, and the check, preview and history of materials lists | [Materials lists](../materials/README.md) |
 | **Product Transfer** | Export products as a package and import them on another site | [Move products between sites](../products/move-products-between-sites.md) |
-| **Commerce** | Only while Commerce is switched on: **Quotes**, **Orders**, **Payments**, **Companies**, **Invitations**, **System accesses**, **PunchOut and purchase orders**, **Account requests**, **Sales territories**, **Regional sales managers**, **All customers**, **Customer Fields** and **Reviews** - the entries of features you use | [Customers, taxes, shipping & payment](../commerce/README.md), [Quotes](../orders/quotations-and-saved-carts.md) |
+| **Commerce** | Only while Commerce is switched on: **Quotes**, **Orders**, **Dispatch** ([pack and ship](../orders/pack-and-ship.md)), **Payments**, **Carriers** ([live prices](../commerce/show-carriers-prices.md)), **Companies**, **Invitations**, **System accesses**, **PunchOut and purchase orders**, **Account requests**, **Sales territories**, **Regional sales managers**, **All customers**, **Customer Fields** and **Reviews** - the entries of features you use | [Customers, taxes, shipping & payment](../commerce/README.md), [Quotes](../orders/quotations-and-saved-carts.md) |
 | **Orders**, **Customers**, **Payments**, **Reviews** | The store's checkout while Commerce is off: orders, customer records, payments received, review moderation | [Orders](../orders/README.md) |
 | **Store Information** | Your company identity — used on invoices, quotes and emails | [Keep your store information current](../settings/keep-store-information-current.md) |
 | **Customer Fields**, **Notifications** | Which customer fields appear in each flow; the status-triggered emails | [Tailor the customer fields](../settings/tailor-the-customer-fields.md), [Set up order emails](../orders/set-up-order-emails.md) |
 | **AI Assistant** | The **Conversations**, the **Recommendations** and the **Agent activity** of AI assistants | [AI product assistant](../ai-assistant/README.md) |
-| **Automation** | **API Keys** (access for other systems and assistants) and **Webhooks** (messages to other systems when something happens) | [Manage API keys](../settings/manage-api-tokens.md), [Connect webhooks](../settings/connect-webhooks.md) |
+| **Automation** | **Keys** (access for other systems and assistants) and **Webhooks** (messages to other systems when something happens) | [Manage keys](../settings/manage-api-tokens.md), [Connect webhooks](../settings/connect-webhooks.md) |
 | **Settings** | The global configuration screen, in eight sections — including the **Payment Methods**, **Shipping** and **Countries and regions** lists | [Tour the Settings sections](../settings/tour-the-settings-sections.md) |
 | **Conversion tracking** | What visitors did in your store, and the set-up of Google Analytics and Tag Manager | [Follow your conversions](../settings/follow-your-conversions.md) |
+| **Languages** | The languages of your store: add one, have the catalogue translated by AI, check the texts | [Add a language](../settings/add-a-language.md) |
 | **Help** | This guide, inside the back office | — |
 | **Legacy checkout** | Only while Commerce is on: the **Orders**, **Customers** and **Notifications** of the checkout your store used before, folded at the bottom while you move over | [Orders](../orders/README.md) |
 
@@ -89,7 +94,7 @@ are sections of **Settings** now: see [Set up taxes](../commerce/set-up-taxes.md
 [Set up payment methods](../commerce/set-up-payment-methods.md).
 
 > **Platform note (Magento 2):** on Magento-hosted stores the menu has no **Product Lists**,
-> **Orders**, **Customers**, **Payments**, **Reviews**, **Store Information**, **Customer Fields**
+> **Dispatch**, **Carriers**, **Orders**, **Customers**, **Payments**, **Reviews**, **Store Information**, **Customer Fields**
 > or **Notifications**, and **Settings** has no **Payment Methods**, **Shipping** or **Countries and regions**
 > section — Magento itself handles those jobs, so they are deliberately absent, not broken.
 > [CBX on Magento 2](../magento2/README.md) explains who does what.

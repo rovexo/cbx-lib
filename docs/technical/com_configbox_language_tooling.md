@@ -39,7 +39,7 @@ spelled out. This matters more than it looks: PHP's ini parser gives up on the *
 key holding one of these characters, and every text of that language then shows in English, with
 only a log line to say why.
 
-`KText::getIniKey()` (`external/kenedo/classes/KText.php`) applies this table before the lookup,
+`KText::getIniKey()` (`src/Framework/Texts/Text.php`) applies this table before the lookup,
 so a text in the code may contain any of these characters:
 
 | In the text | In the key |
@@ -177,7 +177,7 @@ php -r 'var_dump(count(parse_ini_file("language/de-DE/backend.ini")));'
 
 | What | Where |
 |---|---|
-| Lookup, the key table, the reserved words | `external/kenedo/classes/KText.php` (`_()`, `sprintf()`, `getIniKey()`, `$iniKeyReplacements`, `$iniReservedWords`) |
+| Lookup, the key table, the reserved words | `src/Framework/Texts/Text.php` (`_()`, `sprintf()`, `getIniKey()`, `$iniKeyReplacements`, `$iniReservedWords`) |
 | The audit | `build/language-audit.py` |
 | The language files | `language/<tag>/backend.ini`, `language/<tag>/frontend.ini` |
 | Per-site overrides | [language overrides](../customization/com_configbox_language_overrides.md) |

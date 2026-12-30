@@ -22,7 +22,7 @@ defined('CB_VALID_ENTRY') or die();
  *   NOTICE   worth saying, needs no decision. What will be created, what will be replaced.
  *
  * THE VERSION CHECK covers the customization layer as well as the core, and both come from
- * #__configbox_system_vars rather than from the component's file version - a package cares about the
+ * #__cbx_system_vars rather than from the component's file version - a package cares about the
  * shape of the tables it is going into, and an install with a customization layer has columns and
  * models the exporting install may not have had. A mismatch is a WARNING, never a blocker: the two
  * numbers differing does not mean the package will not fit, only that nobody has promised it will.
@@ -59,34 +59,34 @@ class ConfigboxProductTransferValidationHelper {
 	protected static function getOwnershipQueries() {
 
 		return array(
-			'ConfigboxModelPages' => array(
+			\Rovexo\CbxCore\Catalog\Models\PagesModel::class => array(
 				'label' => 'page',
-				'query' => "SELECT pg.`id`, pg.`product_id` AS owner FROM `#__configbox_pages` pg
+				'query' => "SELECT pg.`id`, pg.`product_id` AS owner FROM `#__cbx_pages` pg
 								WHERE pg.`id` IN (%s) AND pg.`product_id` <> :productId",
 			),
-			'ConfigboxModelQuestions' => array(
+			\Rovexo\CbxCore\Catalog\Models\QuestionsModel::class => array(
 				'label' => 'question',
-				'query' => "SELECT q.`id`, pg.`product_id` AS owner FROM `#__configbox_questions` q
-								JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+				'query' => "SELECT q.`id`, pg.`product_id` AS owner FROM `#__cbx_questions` q
+								JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 								WHERE q.`id` IN (%s) AND pg.`product_id` <> :productId",
 			),
-			'ConfigboxModelAnswers' => array(
+			\Rovexo\CbxCore\Catalog\Models\AnswersModel::class => array(
 				'label' => 'answer',
-				'query' => "SELECT a.`id`, pg.`product_id` AS owner FROM `#__configbox_answers` a
-								JOIN `#__configbox_questions` q ON a.`question_id` = q.`id`
-								JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+				'query' => "SELECT a.`id`, pg.`product_id` AS owner FROM `#__cbx_answers` a
+								JOIN `#__cbx_questions` q ON a.`question_id` = q.`id`
+								JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 								WHERE a.`id` IN (%s) AND pg.`product_id` <> :productId",
 			),
-			'ConfigboxModelProductDetailPanes' => array(
+			\Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel::class => array(
 				'label' => 'detail pane',
-				'query' => "SELECT d.`id`, d.`product_id` AS owner FROM `#__configbox_product_detail_panes` d
+				'query' => "SELECT d.`id`, d.`product_id` AS owner FROM `#__cbx_product_detail_panes` d
 								WHERE d.`id` IN (%s) AND d.`product_id` <> :productId",
 			),
-			'ConfigboxModelCalculations' => array(
+			\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class => array(
 				'label' => 'calculation',
 				// A calculation's product_id is nullable, and a NULL one belongs to no product - which
 				// is not this product either, so it counts. `<>` alone would drop those rows.
-				'query' => "SELECT c.`id`, c.`product_id` AS owner FROM `#__configbox_calculations` c
+				'query' => "SELECT c.`id`, c.`product_id` AS owner FROM `#__cbx_calculations` c
 								WHERE c.`id` IN (%s) AND (c.`product_id` <> :productId OR c.`product_id` IS NULL)",
 			),
 		);
@@ -105,10 +105,13 @@ class ConfigboxProductTransferValidationHelper {
 		$db = KenedoPlatform::getDb();
 		$found = array();
 
+		// A map that was kept by an older version names the models as they were named then
+		$idsByModel = \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys($idsByModel);
+
 		foreach (self::getOwnershipQueries() as $modelClass => $spec) {
 
 			// A calculation may be shared between products
-			if ($modelClass === 'ConfigboxModelCalculations' || empty($idsByModel[$modelClass])) {
+			if ($modelClass === \Rovexo\CbxCore\Configurator\Models\CalculationsModel::class || empty($idsByModel[$modelClass])) {
 				continue;
 			}
 
@@ -564,7 +567,7 @@ class ConfigboxProductTransferValidationHelper {
 		$displayKey = $reference['displayKey'] ?: 'title';
 
 		// A TRANSLATABLE display field IS NOT A COLUMN. A product list's title lives in
-		// #__configbox_strings, so asking the lists table for a `title` column fails outright with
+		// #__cbx_strings, so asking the lists table for a `title` column fails outright with
 		// "Unknown column 'title' in 'where clause'" - which is how this was found. Tax classes and
 		// customer groups keep their title as a real column, so a direct query works for them and is
 		// worth keeping: it is one indexed lookup rather than loading a table.
@@ -733,7 +736,7 @@ class ConfigboxProductTransferValidationHelper {
 		// says nothing about who is using question 4711 here.
 		self::checkIdOwnership($package, $label, $findings, $summary, $reassign, $idConflicts);
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_products` WHERE `id` = :id", array('id' => $productId));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_products` WHERE `id` = :id", array('id' => $productId));
 
 		if ((int)$db->loadResult() === 0) {
 			$findings[] = self::finding(self::LEVEL_NOTICE, self::KIND_OVERWRITE,
@@ -769,7 +772,7 @@ class ConfigboxProductTransferValidationHelper {
 				$label, count($pagesToPrune), count($questionsToPrune), count($answersToPrune)));
 
 		self::checkPruneAgainstCarts($questionsToPrune, $label, $findings);
-		self::checkPruneAgainstCalculations($questionsToPrune, $package['ownedIds']['ConfigboxModelCalculations'] ?? array(), $label, $findings);
+		self::checkPruneAgainstCalculations($questionsToPrune, $package['ownedIds'][\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class] ?? array(), $label, $findings);
 
 	}
 
@@ -821,7 +824,7 @@ class ConfigboxProductTransferValidationHelper {
 
 			// A calculation that belongs to no product but is used by THIS one is the same record, not somebody
 			// else's. Without this a product with such a calculation could not be put back from its own backup.
-			if ($rows && $modelName === 'ConfigboxModelCalculations' && KenedoModel::getModel('ConfigboxModelProducts')->getRecord($productId)) {
+			if ($rows && $modelName === \Rovexo\CbxCore\Configurator\Models\CalculationsModel::class && KenedoModel::getModel('ConfigboxModelProducts')->getRecord($productId)) {
 				$usedIds = ConfigboxProductTransferHelper::getCalculationIds($productId);
 				$rows = array_filter($rows, function($row) use ($usedIds) {
 					return $row->owner !== NULL || !in_array((int) $row->id, $usedIds, true);
@@ -911,7 +914,7 @@ class ConfigboxProductTransferValidationHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery(
-			"SELECT COUNT(*) FROM `#__configbox_cart_position_configurations` WHERE `question_id` IN (:ids)",
+			"SELECT COUNT(*) FROM `#__cbx_cart_position_configurations` WHERE `question_id` IN (:ids)",
 			array('ids' => $questionIds)
 		);
 
@@ -952,8 +955,8 @@ class ConfigboxProductTransferValidationHelper {
 		$written = array_merge(array(0), array_map('intval', $packageCalculationIds));
 
 		$db->setPreparedQuery(
-			"SELECT DISTINCT c.`name` FROM `#__configbox_calculation_matrices` cm
-				JOIN `#__configbox_calculations` c ON c.`id` = cm.`id`
+			"SELECT DISTINCT c.`name` FROM `#__cbx_calculation_matrices` cm
+				JOIN `#__cbx_calculations` c ON c.`id` = cm.`id`
 				WHERE (cm.`column_question_id` IN (:ids) OR cm.`row_question_id` IN (:ids2) OR cm.`multiquestionid` IN (:ids3))
 				  AND c.`id` NOT IN (:written)",
 			array('written' => $written, 'ids' => $questionIds, 'ids2' => $questionIds, 'ids3' => $questionIds)
@@ -962,8 +965,8 @@ class ConfigboxProductTransferValidationHelper {
 		$blocking = $db->loadResultList();
 
 		$db->setPreparedQuery(
-			"SELECT DISTINCT c.`name` FROM `#__configbox_calculation_codes` cc
-				JOIN `#__configbox_calculations` c ON c.`id` = cc.`id`
+			"SELECT DISTINCT c.`name` FROM `#__cbx_calculation_codes` cc
+				JOIN `#__cbx_calculations` c ON c.`id` = cc.`id`
 				WHERE (cc.`question_id_a` IN (:ids) OR cc.`question_id_b` IN (:ids2)
 				   OR cc.`question_id_c` IN (:ids3) OR cc.`question_id_d` IN (:ids4))
 				  AND c.`id` NOT IN (:written)",
@@ -989,11 +992,11 @@ class ConfigboxProductTransferValidationHelper {
 	protected static function getQuestionsToPrune(array $package) {
 
 		return self::getIdsNotInPackage(
-			"SELECT q.`id` FROM `#__configbox_questions` q
-				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+			"SELECT q.`id` FROM `#__cbx_questions` q
+				JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			(int)$package['productId'],
-			$package['ownedIds']['ConfigboxModelQuestions'] ?? array()
+			$package['ownedIds'][\Rovexo\CbxCore\Catalog\Models\QuestionsModel::class] ?? array()
 		);
 
 	}
@@ -1005,12 +1008,12 @@ class ConfigboxProductTransferValidationHelper {
 	protected static function getAnswersToPrune(array $package) {
 
 		return self::getIdsNotInPackage(
-			"SELECT a.`id` FROM `#__configbox_answers` a
-				JOIN `#__configbox_questions` q ON a.`question_id` = q.`id`
-				JOIN `#__configbox_pages` pg ON q.`page_id` = pg.`id`
+			"SELECT a.`id` FROM `#__cbx_answers` a
+				JOIN `#__cbx_questions` q ON a.`question_id` = q.`id`
+				JOIN `#__cbx_pages` pg ON q.`page_id` = pg.`id`
 				WHERE pg.`product_id` = :productId",
 			(int)$package['productId'],
-			$package['ownedIds']['ConfigboxModelAnswers'] ?? array()
+			$package['ownedIds'][\Rovexo\CbxCore\Catalog\Models\AnswersModel::class] ?? array()
 		);
 
 	}
@@ -1022,9 +1025,9 @@ class ConfigboxProductTransferValidationHelper {
 	protected static function getPagesToPrune(array $package) {
 
 		return self::getIdsNotInPackage(
-			"SELECT pg.`id` FROM `#__configbox_pages` pg WHERE pg.`product_id` = :productId",
+			"SELECT pg.`id` FROM `#__cbx_pages` pg WHERE pg.`product_id` = :productId",
 			(int)$package['productId'],
-			$package['ownedIds']['ConfigboxModelPages'] ?? array()
+			$package['ownedIds'][\Rovexo\CbxCore\Catalog\Models\PagesModel::class] ?? array()
 		);
 
 	}

@@ -1,4 +1,3 @@
-/* global define: false */
 /**
  * @module configbox/companyRequestForm
  *
@@ -15,226 +14,228 @@
  *
  * Event on the dialog, bubbling: `cb:company-form-ready` (detail: form, row) once the form is usable.
  */
-define(['cbj', 'bootstrap', 'kenedo', 'configbox/server', 'configbox/formissues', 'configbox/tomselect', 'configbox/phonefield'], function(cbj, bootstrap, kenedo, server, formissues, tomselect, phonefield) {
+import cbj from 'cbj';
+import bootstrap from 'bootstrap';
+import kenedo from 'kenedo';
+import server from 'configbox/server';
+import formissues from 'configbox/formissues';
+import tomselect from 'configbox/tomselect';
+import phonefield from 'configbox/phonefield';
 
-	"use strict";
-
-	/** @returns {Object} the form's values as the conditions of its fields read them */
-	const readRecord = (form) => {
-		const record = JSON.parse(form.dataset.record || '{}');
-		new FormData(form).forEach((value, name) => {
-			if (typeof value === 'string') {
-				record[name.replace(/\[\]$/, '')] = value;
-			}
-		});
-		return record;
-	};
-
-	/** @param {HTMLFormElement} form */
-	const updateVisibility = (form) => {
-		kenedo.setPropertyVisibility(null, readRecord(form), cbj(form));
-		// A group whose fields are all hidden has no heading either.
-		form.querySelectorAll('.cb-company-request-group').forEach((group) => {
-			const fields = Array.from(group.querySelectorAll('.cb-company-request-field'));
-			group.hidden = fields.length > 0 && fields.every((field) => field.style.display === 'none');
-		});
-	};
-
-	/** Shows the county field only while there is something to choose. */
-	const showCounties = (form) => {
-		const county = form.querySelector('select[name="county_id"]');
-		const field = county?.closest('.cb-company-request-field');
-		if (field) {
-			field.classList.toggle('cb-no-counties', county.querySelectorAll('option:not([value="0"]):not([value=""])').length === 0);
+/** @returns {Object} the form's values as the conditions of its fields read them */
+const readRecord = (form) => {
+	const record = JSON.parse(form.dataset.record || '{}');
+	new FormData(form).forEach((value, name) => {
+		if (typeof value === 'string') {
+			record[name.replace(/\[\]$/, '')] = value;
 		}
-	};
+	});
+	return record;
+};
 
-	/** @param {HTMLFormElement} form */
-	const loadCounties = async (form) => {
+/** @param {HTMLFormElement} form */
+const updateVisibility = (form) => {
+	kenedo.setPropertyVisibility(null, readRecord(form), cbj(form));
+	// A group whose fields are all hidden has no heading either.
+	form.querySelectorAll('.cb-company-request-group').forEach((group) => {
+		const fields = Array.from(group.querySelectorAll('.cb-company-request-field'));
+		group.hidden = fields.length > 0 && fields.every((field) => field.style.display === 'none');
+	});
+};
 
-		const state = form.querySelector('select[name="state_id"]');
-		const county = form.querySelector('select[name="county_id"]');
+/** Shows the county field only while there is something to choose. */
+const showCounties = (form) => {
+	const county = form.querySelector('select[name="county_id"]');
+	const field = county?.closest('.cb-company-request-field');
+	if (field) {
+		field.classList.toggle('cb-no-counties', county.querySelectorAll('option:not([value="0"]):not([value=""])').length === 0);
+	}
+};
 
-		if (!state || !county) {
-			return;
+/** @param {HTMLFormElement} form */
+const loadCounties = async (form) => {
+
+	const state = form.querySelector('select[name="state_id"]');
+	const county = form.querySelector('select[name="county_id"]');
+
+	if (!state || !county) {
+		return;
+	}
+
+	const stateId = parseInt(state.value, 10) || 0;
+	county.replaceChildren(new Option(county.options[0]?.textContent || '', '0'));
+
+	if (stateId) {
+		try {
+			const counties = await server.makeRequest('customerform', 'getCounties', { state_id: stateId });
+			// Another state was chosen meanwhile: its own answer fills the list.
+			if ((parseInt(state.value, 10) || 0) !== stateId) {
+				return;
+			}
+			(Array.isArray(counties) ? counties : []).forEach((item) => county.add(new Option(item.county_name, String(item.id))));
 		}
-
-		const stateId = parseInt(state.value, 10) || 0;
-		county.replaceChildren(new Option(county.options[0]?.textContent || '', '0'));
-
-		if (stateId) {
-			try {
-				const counties = await server.makeRequest('customerform', 'getCounties', { state_id: stateId });
-				// Another state was chosen meanwhile: its own answer fills the list.
-				if ((parseInt(state.value, 10) || 0) !== stateId) {
-					return;
-				}
-				(Array.isArray(counties) ? counties : []).forEach((item) => county.add(new Option(item.county_name, String(item.id))));
-			}
-			catch (error) {
-				// Without the list there is no county to choose - the state stands on its own.
-			}
+		catch (error) {
+			// Without the list there is no county to choose - the state stands on its own.
 		}
+	}
 
-		tomselect.refresh(county);
-		showCounties(form);
-	};
+	tomselect.refresh(county);
+	showCounties(form);
+};
 
-	/** @param {HTMLFormElement} form */
-	const init = (form) => {
+/** @param {HTMLFormElement} form */
+const init = (form) => {
 
-		if (form.dataset.companyFormReady === '1') {
-			return;
-		}
-		form.dataset.companyFormReady = '1';
+	if (form.dataset.companyFormReady === '1') {
+		return;
+	}
+	form.dataset.companyFormReady = '1';
 
-		form.querySelectorAll('select').forEach((select) => tomselect.enhance(select));
-		phonefield.init(form);
+	form.querySelectorAll('select').forEach((select) => tomselect.enhance(select));
+	phonefield.init(form);
 
-		// jQuery's change: the country's cascade triggers it that way, and a person's own change arrives as well.
-		cbj(form).on('change', ':input', (event) => {
-			updateVisibility(form);
-			if (event.target.name === 'state_id') {
-				loadCounties(form);
-			}
-		});
-
-		form.addEventListener('click', (event) => {
-			const why = event.target.closest('.cb-company-request-why');
-			if (why) {
-				const hint = why.closest('.cb-company-request-field').querySelector('.cb-company-request-hint');
-				hint.hidden = !hint.hidden;
-				why.setAttribute('aria-expanded', hint.hidden ? 'false' : 'true');
-			}
-		});
-
-		showCounties(form);
+	// jQuery's change: the country's cascade triggers it that way, and a person's own change arrives as well.
+	cbj(form).on('change', ':input', (event) => {
 		updateVisibility(form);
-	};
+		if (event.target.name === 'state_id') {
+			loadCounties(form);
+		}
+	});
+
+	form.addEventListener('click', (event) => {
+		const why = event.target.closest('.cb-company-request-why');
+		if (why) {
+			const hint = why.closest('.cb-company-request-field').querySelector('.cb-company-request-hint');
+			hint.hidden = !hint.hidden;
+			why.setAttribute('aria-expanded', hint.hidden ? 'false' : 'true');
+		}
+	});
+
+	showCounties(form);
+	updateVisibility(form);
+};
+
+/**
+ * @param {HTMLFormElement} form
+ * @param {boolean} busy
+ */
+const setBusy = (form, busy) => {
+	form.toggleAttribute('aria-busy', busy);
+	form.querySelectorAll('.cb-company-request-foot button').forEach((button) => { button.disabled = busy; });
+	form.querySelector('.cb-company-request-submit .spinner-border')?.classList.toggle('d-none', !busy);
+};
+
+export default {
+
+	/** Each time a view is put in place: the company forms in it. */
+	initEach: function() {
+		document.querySelectorAll('form.cb-company-request-form').forEach(init);
+	},
 
 	/**
-	 * @param {HTMLFormElement} form
-	 * @param {boolean} busy
+	 * Opens the form for a request.
+	 *
+	 * @param {HTMLElement} row     The request's row, with data-company-form-url
+	 * @param {string}      message The message to the person written on the row, sent along
+	 * @returns {Promise<Object|null>} the server's answer once the company is created and the person
+	 *                                 approved; null when the dialog was closed without that
+	 * @throws {Error} when the form could not be shown; its message is the server's, or ''
 	 */
-	const setBusy = (form, busy) => {
-		form.toggleAttribute('aria-busy', busy);
-		form.querySelectorAll('.cb-company-request-foot button').forEach((button) => { button.disabled = busy; });
-		form.querySelector('.cb-company-request-submit .spinner-border')?.classList.toggle('d-none', !busy);
-	};
+	open: async function(row, message) {
 
-	return {
+		const response = await fetch(row.dataset.companyFormUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+		const html = await response.text();
+		const content = new DOMParser().parseFromString(html, 'text/html').querySelector('.view-companyrequestform');
 
-		/** Each time a view is put in place: the company forms in it. */
-		initEach: function() {
-			document.querySelectorAll('form.cb-company-request-form').forEach(init);
-		},
+		if (!response.ok || !content) {
+			throw new Error(server.normaliseResponse(response.status, html).errors[0] || '');
+		}
 
-		/**
-		 * Opens the form for a request.
-		 *
-		 * @param {HTMLElement} row     The request's row, with data-company-form-url
-		 * @param {string}      message The message to the person written on the row, sent along
-		 * @returns {Promise<Object|null>} the server's answer once the company is created and the person
-		 *                                 approved; null when the dialog was closed without that
-		 * @throws {Error} when the form could not be shown; its message is the server's, or ''
-		 */
-		open: async function(row, message) {
+		const modal = document.createElement('div');
+		modal.className = 'modal fade cb-modal cb-company-request-modal';
+		modal.tabIndex = -1;
+		modal.innerHTML = '<div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down"><div class="modal-content"></div></div>';
+		modal.querySelector('.modal-content').appendChild(document.importNode(content, true));
+		row.closest('.cb-content').appendChild(modal);
 
-			const response = await fetch(row.dataset.companyFormUrl, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-			const html = await response.text();
-			const content = new DOMParser().parseFromString(html, 'text/html').querySelector('.view-companyrequestform');
+		const form = modal.querySelector('form.cb-company-request-form');
+		const title = form.querySelector('[data-company-form-title]');
+		title.id = 'cb-company-request-title';
+		modal.setAttribute('aria-labelledby', title.id);
 
-			if (!response.ok || !content) {
-				throw new Error(server.normaliseResponse(response.status, html).errors[0] || '');
-			}
+		if (message) {
+			const note = document.createElement('input');
+			note.type = 'hidden';
+			note.name = 'decision_note';
+			note.value = message;
+			form.appendChild(note);
+		}
 
-			const modal = document.createElement('div');
-			modal.className = 'modal fade cb-modal cb-company-request-modal';
-			modal.tabIndex = -1;
-			modal.innerHTML = '<div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down"><div class="modal-content"></div></div>';
-			modal.querySelector('.modal-content').appendChild(document.importNode(content, true));
-			row.closest('.cb-content').appendChild(modal);
+		// The view's own init calls: the fields' scripts, and initEach() above.
+		cbj(document).trigger('cbViewInjected');
+		init(form);
+		formissues.watch(form);
 
-			const form = modal.querySelector('form.cb-company-request-form');
-			const title = form.querySelector('[data-company-form-title]');
-			title.id = 'cb-company-request-title';
-			modal.setAttribute('aria-labelledby', title.id);
+		// A click beside the dialog does not throw away what was typed.
+		const instance = new bootstrap.Modal(modal, { backdrop: 'static' });
 
-			if (message) {
-				const note = document.createElement('input');
-				note.type = 'hidden';
-				note.name = 'decision_note';
-				note.value = message;
-				form.appendChild(note);
-			}
+		return new Promise((resolve) => {
 
-			// The view's own init calls: the fields' scripts, and initEach() above.
-			cbj(document).trigger('cbViewInjected');
-			init(form);
-			formissues.watch(form);
+			let answer = null;
 
-			// A click beside the dialog does not throw away what was typed.
-			const instance = new bootstrap.Modal(modal, { backdrop: 'static' });
-
-			return new Promise((resolve) => {
-
-				let answer = null;
-
-				modal.addEventListener('shown.bs.modal', () => {
-					form.querySelector('input[name="company_name"]')?.focus();
-					modal.dispatchEvent(new CustomEvent('cb:company-form-ready', { bubbles: true, detail: { form, row } }));
-				});
-
-				modal.addEventListener('hidden.bs.modal', (event) => {
-					// Not a dialog a field of the form opened.
-					if (event.target !== modal) {
-						return;
-					}
-					instance.dispose();
-					modal.remove();
-					resolve(answer);
-				});
-
-				modal.addEventListener('click', (event) => {
-					if (event.target.closest('[data-company-form-close]') && !form.hasAttribute('aria-busy')) {
-						instance.hide();
-					}
-				});
-
-				form.addEventListener('submit', async (event) => {
-
-					event.preventDefault();
-
-					if (form.hasAttribute('aria-busy')) {
-						return;
-					}
-
-					setBusy(form, true);
-					let result = null;
-
-					try {
-						result = await server.submitForm(form, { output_mode: 'view_only' });
-					}
-					catch (error) {
-						result = null;
-					}
-
-					setBusy(form, false);
-
-					// An answer that is not a decision's (a session that ended answers with a page) is no success.
-					if (result?.ok && Array.isArray(result.messages) && result.messages.length > 0) {
-						answer = result;
-						instance.hide();
-						return;
-					}
-
-					formissues.show(form, (result && !result.ok) ? (result.data?.issues || {}) : {}, (result && !result.ok && result.errors[0]) || form.dataset.msgFailed || '');
-				});
-
-				instance.show();
+			modal.addEventListener('shown.bs.modal', () => {
+				form.querySelector('input[name="company_name"]')?.focus();
+				modal.dispatchEvent(new CustomEvent('cb:company-form-ready', { bubbles: true, detail: { form, row } }));
 			});
-		},
 
-	};
+			modal.addEventListener('hidden.bs.modal', (event) => {
+				// Not a dialog a field of the form opened.
+				if (event.target !== modal) {
+					return;
+				}
+				instance.dispose();
+				modal.remove();
+				resolve(answer);
+			});
 
-});
+			modal.addEventListener('click', (event) => {
+				if (event.target.closest('[data-company-form-close]') && !form.hasAttribute('aria-busy')) {
+					instance.hide();
+				}
+			});
+
+			form.addEventListener('submit', async (event) => {
+
+				event.preventDefault();
+
+				if (form.hasAttribute('aria-busy')) {
+					return;
+				}
+
+				setBusy(form, true);
+				let result = null;
+
+				try {
+					result = await server.submitForm(form, { output_mode: 'view_only' });
+				}
+				catch (error) {
+					result = null;
+				}
+
+				setBusy(form, false);
+
+				// An answer that is not a decision's (a session that ended answers with a page) is no success.
+				if (result?.ok && Array.isArray(result.messages) && result.messages.length > 0) {
+					answer = result;
+					instance.hide();
+					return;
+				}
+
+				formissues.show(form, (result && !result.ok) ? (result.data?.issues || {}) : {}, (result && !result.ok && result.errors[0]) || form.dataset.msgFailed || '');
+			});
+
+			instance.show();
+		});
+	},
+
+};

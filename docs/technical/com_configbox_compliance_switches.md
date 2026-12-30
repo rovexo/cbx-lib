@@ -10,7 +10,7 @@ How the switches of **Settings › Legal and tax** and the setup assistant's cou
 | Features, groups, dependencies, country answers, recommendations, disclaimer, log | `helpers/compliancerules.php` (`ConfigboxComplianceRules`) |
 | Country rules (data) | `helpers/data/compliance_rules.php`, plus `<customization>/compliance/country_rules.php` |
 | Settings columns and the log table | migration `3.8.460` |
-| Settings section, rows, dependency validation, pairing with the older mode columns, logging on save | `models/config.php` (`addComplianceProperties`, `addComplianceSection`, `prepareComplianceSwitches`, `validateData`, `store`) |
+| Settings section, rows, dependency validation, pairing with the older mode columns, logging on save | `src/Store/Models/ConfigModel.php` (`addComplianceProperties`, `addComplianceSection`, `prepareComplianceSwitches`, `validateData`, `store`) |
 | Row templates | `external/kenedo/properties/tmpl/complianceswitch.php`, `compliancesummary.php` (via `formTemplate`) |
 | Dialogs, busy Save | `assets/javascript/adminComplianceSwitches.js`, `assets/css/compliance.css` |
 | Setup assistant steps | `helpers/setupassistant.php` (`country`, `legal`, `eutax`, `invoices`, `privacy`, `accessibility`), `views/adminsetupassistant/tmpl/country*.php`, `legaltexts.php`, `accessibility.php`, controller task `storeCompliance` |
@@ -55,9 +55,13 @@ the wizard's tick, `profile` for the country step's answers).
 
 ## Presets
 
-The country step shows the presets of the rules only on a store that does not run yet (no orders, no switch or profile
-change in the log: `isRunningStore()`); a running store sees its current values, with "Recommended: on/off" where they
-differ. Nothing is changed until the owner saves the step.
+The country step shows the presets of the rules only on a new store whose country step was not saved yet and whose
+switches nobody changed (`isRunningStore()`); any other store sees its current values, with "Recommended: on/off" where
+they differ. Nothing is changed until the owner saves the step.
+
+Whether a store is new is decided once, when the setup assistant first runs, and remembered in its state (`newStore`,
+`ConfigboxSetupAssistant::isNewStore()`): a saved cart or a test order during the setup changes nothing. A store that was
+upgraded (`seenVersion` from migration 3.8.520) or had placed orders before the assistant ran is not new.
 
 ## Platforms
 

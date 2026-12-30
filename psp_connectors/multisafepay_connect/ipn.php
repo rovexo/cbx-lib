@@ -70,7 +70,7 @@ class IpnMultisafepay_connect {
 	function getOrderId() {
 		
 		$db = KenedoPlatform::getDb();
-		$query = "SELECT `id` FROM `#__cbcheckout_order_records` WHERE `transaction_id` = '".$db->getEscaped($this->getTransactionId())."' LIMIT 1";
+		$query = "SELECT `id` FROM `#__cbx_classic_order_records` WHERE `transaction_id` = '".$db->getEscaped($this->getTransactionId())."' LIMIT 1";
 		KLog::log('Query is: '.$query,'payment');
 		$db->setQuery($query);
 		$orderId = $db->loadResult();

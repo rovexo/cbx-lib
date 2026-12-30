@@ -7,7 +7,7 @@ Change one CBX setting, checked exactly like a save in the admin.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:config:set [--language=<language>] [--] <key> <value>
+php cli/joomla.php configbox:config:set [--language=<tag>] [--] <key> <value>
 ```
 
 | | |

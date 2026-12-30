@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelStaffaudit::getPropertyDefinitions()
- * Table:      #__configbox_staff_audit
+ * Source:     Rovexo\CbxCore\Store\Models\StaffAuditModel::getPropertyDefinitions()
+ * Table:      #__cbx_staff_audit
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelStaffaudit, not here.
+ * Rovexo\CbxCore\Store\Models\StaffAuditModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_staff_audit record, as returned by
- * ConfigboxModelStaffaudit::getRecord() and ::getRecords().
+ * Shape of one #__cbx_staff_audit record, as returned by
+ * Rovexo\CbxCore\Store\Models\StaffAuditModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

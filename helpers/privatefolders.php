@@ -298,7 +298,7 @@ class ConfigboxPrivateFolders {
 	 * The dashboard's item: a warning (live site, a folder reachable or not checked), a tip (development host),
 	 * or null when all is well.
 	 *
-	 * @return object|null key, title, problem / prospect, problemItems, solution, access, fixLink, fixLabel, isWarning
+	 * @return stdClass|null key, title, problem / prospect, problemItems, solution, access, fixLink, fixLabel, isWarning
 	 */
 	public static function getDashboardItem() {
 

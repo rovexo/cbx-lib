@@ -43,6 +43,8 @@ there is nothing to refund (`WITHDRAWAL_AFTER_UNPAID`, `WITHDRAWAL_AFTER_UNPAID_
 | `onConfigboxBeforeMarkRefunded` | `$orderId, &$lineQuantities, &$details` | Before a refund is recorded. `$details`: refundedOn, note, reference, userId. Throw to refuse. |
 | `onConfigboxAfterMarkRefunded` | `$refund, $orderId` | The refund with its lines, its tax reversal recorded. |
 | `onConfigboxAfterRefundRemoved` | `$refund, $orderId` | A refund was taken back. |
+| `onCbxBeforeCommissionDeducted` | `&$amounts, $order, $refund` | A refund is about to take a sales partner's commission back (setting `partner_refund_deduction`). `$amounts`: `commission` and `overage` in the order's currency; change them, or set both to 0 to book nothing. `$refund`: `source` (`refund`, or `host` for a credit memo of the shop), `reference`, `date`. More than is left of what was earned is never booked. |
+| `onCbxCommissionDeducted` | `$amounts, $order, $refund` | The deduction is booked, inside its transaction: an exception takes it back. |
 | `onConfigboxBeforeCreditNoteUpload` | `$refund, $path, $fileName` | Before a credit note PDF is stored. Throw to refuse the file. |
 | `onConfigboxAfterCreditNoteUpload` | `$refund` | The credit note is stored. |
 | `onConfigboxBeforeRefundMail` | `$refund, $order, &$recipient` | The mail "Tell the customer by e-mail". Set `$recipient` to null to send nothing. |
@@ -87,7 +89,7 @@ The progress text takes its words from the `data-label-start` (no percentage yet
   company (`ConfigboxModelCompany`, an application field - the store decides whether the application form asks it) and
   the order (`ConfigboxModelSalesOrder`). The invoice takes the order's, else the customer's, else the company's.
 - The settings (`commerce_invoice_mode`, `einvoice_format`, `einvoice_customer_download`, `peppol_participant_id`) are
-  properties of `ConfigboxModelConfig` stored in `#__configbox_config_invoicing`.
+  properties of `ConfigboxModelConfig` stored in `#__cbx_config_invoicing` (old name `#__configbox_config_invoicing`).
 - Tables: `#__cbx_invoice` (one per order, never deleted), `#__cbx_order_refund` + `#__cbx_order_refund_line` (per
   refund, per line: quantity, net, tax, rate), `#__cbx_tax_reversal` (what a refund took back, per rate and date).
 - Files: `<customer data>/private/invoices` (PDF, XML) and `<customer data>/private/credit_notes` - private folders

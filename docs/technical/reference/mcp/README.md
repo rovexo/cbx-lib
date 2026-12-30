@@ -2,7 +2,7 @@
 
 # MCP server - back office
 
-The tools an AI assistant uses to build the catalogue and run the store. **70 tools.** They act as nobody in particular - what a connection may do is decided by the **scopes** of its API key, not by a person's account. Connect over stdio on the server (`php cli/joomla.php configbox:mcp`, which holds every back-office scope unless `--scope`/`--preset` narrow it) or over HTTP at `POST /cbx-api/mcp` with an API key (`Authorization: Bearer <key>`). How to connect: [the MCP server](../../com_configbox_mcp_server.md); what a scope opens: [API keys and scopes](../../com_configbox_api_tokens_and_scopes.md).
+The tools an AI assistant uses to build the catalogue and run the store. **76 tools.** They act as nobody in particular - what a connection may do is decided by the **scopes** of its API key, not by a person's account. Connect over stdio on the server (`php cli/joomla.php configbox:mcp`, which holds every back-office scope unless `--scope`/`--preset` narrow it) or over HTTP at `POST /cbx-api/mcp` with an API key (`Authorization: Bearer <key>`). How to connect: [the MCP server](../../com_configbox_mcp_server.md); what a scope opens: [API keys and scopes](../../com_configbox_api_tokens_and_scopes.md).
 
 A connection's `tools/list` shows only the tools its scopes open, and a tool's `entity` list only the entities it may read or write. Every page here shows the full picture under every scope.
 
@@ -10,135 +10,146 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_entity`](cbx_describe_entity.md) | a read scope of the entity's area | no | Describe a ConfigBox catalog entity: its fields, their types, which are required, and which of its fields this server cannot represent yet. |
-| [`cbx_list_entities`](cbx_list_entities.md) | a read scope of the entity's area | no | List records of one entity (products, questions, orders, customers, settings - any entity this connection may read), a page at a time. |
-| [`cbx_get_entity`](cbx_get_entity.md) | a read scope of the entity's area | no | Read one record of an entity by id, with every field this server can represent - translatable fields once per active language (title_en_GB, title_de_DE, ...). |
-| [`cbx_create_entity`](cbx_create_entity.md) | a write scope of the entity's area | yes | Create a new record of a ConfigBox catalog entity. |
-| [`cbx_update_entity`](cbx_update_entity.md) | a write scope of the entity's area | yes | Change an existing record of an entity. |
-| [`cbx_delete_entity`](cbx_delete_entity.md) | a write scope of the entity's area | yes, can remove | Delete one record by id. |
-| [`cbx_attach_image`](cbx_attach_image.md) | a write scope of the entity's area | yes | Put an image on a record from a URL - a product's picture, an answer's option image or picker image, whatever image field the entity has. |
+| [`cbx_describe_entity`](cbx_describe_entity.md) | the entity's area at `view` | no | Describe a ConfigBox catalog entity: its fields, their types, which are required, and which of its fields this server cannot represent yet. |
+| [`cbx_list_entities`](cbx_list_entities.md) | the entity's area at `view` | no | List records of one entity (products, questions, orders, customers, settings - any entity this connection may read), a page at a time. |
+| [`cbx_get_entity`](cbx_get_entity.md) | the entity's area at `view` | no | Read one record of an entity by id, with every field this server can represent - translatable fields once per active language (title_en_GB, title_de_DE, ...). |
+| [`cbx_create_entity`](cbx_create_entity.md) | the entity's area at `manage` | yes | Create a new record of a ConfigBox catalog entity. |
+| [`cbx_update_entity`](cbx_update_entity.md) | the entity's area at `manage` | yes | Change an existing record of an entity. |
+| [`cbx_delete_entity`](cbx_delete_entity.md) | the entity's area at `manage` | yes, can remove | Delete one record by id. |
+| [`cbx_attach_image`](cbx_attach_image.md) | the entity's area at `manage` | yes | Put an image on a record from a URL - a product's picture, an answer's option image or picker image, whatever image field the entity has. |
 
 ## Building products
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_authoring`](cbx_describe_authoring.md) | `catalog:read` | no | READ THIS FIRST WHEN YOU ARE GOING TO BUILD OR EDIT A PRODUCT. |
-| [`cbx_describe_customization`](cbx_describe_customization.md) | `catalog:read` | no | What this store has been customized with: custom question types (and which of them describe their own selection format to a client), custom rule conditions, custom calculation terms, added model fields, view/template/system overrides, observers, its own migration track. |
-| [`cbx_describe_rules`](cbx_describe_rules.md) | `catalog:read` | no | Everything needed to write a conditional rule for one product: the rule vocabulary and its JSON Schema, the comparison operators, worked examples, and every question and answer of that product WITH their ids and titles. |
-| [`cbx_describe_calculations`](cbx_describe_calculations.md) | `catalog:read` | no | Everything needed to author a calculation for one product: the three types (formula, matrix, code), the term vocabulary and which term types this install has (including custom ones), the available functions with their parameter counts, the matrix lookup modes, worked examples, and the product's questions and existing calculations with ids and titles. |
-| [`cbx_get_calculation`](cbx_get_calculation.md) | `catalog:read` | no | Read one calculation - its parent row and its body (formula terms, matrix axes and cells, or code) in the same form cbx_set_calculation accepts, so it can be read, edited and sent back. |
-| [`cbx_set_calculation`](cbx_set_calculation.md) | `catalog:write` | yes | Replace a calculation's body. |
-| [`cbx_search_products`](cbx_search_products.md) | `catalog:read` | no | Find products by what they are or offer - a name, an SKU, a material, an option, the words a customer would use - through the store's own catalog search (the site search the storefront uses, with whatever fields and option properties the store indexed), in every language the store has. |
-| [`cbx_verify_product`](cbx_verify_product.md) | `catalog:read` | no | Check whether a product you have authored actually works, and report what is wrong with it. |
-| [`cbx_delete_product_deep`](cbx_delete_product_deep.md) | `catalog:write` | yes, can remove | Delete a product AND everything under it: its configurator pages, their questions, those questions' answers, its detail panes, example configurations, and the calculations that belong to it — plus their translations and uploaded files. |
+| [`cbx_describe_authoring`](cbx_describe_authoring.md) | `catalog:view` | no | READ THIS FIRST WHEN YOU ARE GOING TO BUILD OR EDIT A PRODUCT. |
+| [`cbx_describe_customization`](cbx_describe_customization.md) | `catalog:view` | no | What this store has been customized with: custom question types (and which of them describe their own selection format to a client), custom rule conditions, custom calculation terms, added model fields, view/template/system overrides, observers, its own migration track. |
+| [`cbx_describe_rules`](cbx_describe_rules.md) | `catalog:view` | no | Everything needed to write a conditional rule for one product: the rule vocabulary and its JSON Schema, the comparison operators, worked examples, and every question and answer of that product WITH their ids and titles. |
+| [`cbx_describe_calculations`](cbx_describe_calculations.md) | `catalog:view` | no | Everything needed to author a calculation for one product: the three types (formula, matrix, code), the term vocabulary and which term types this install has (including custom ones), the available functions with their parameter counts, the matrix lookup modes, worked examples, and the product's questions and existing calculations with ids and titles. |
+| [`cbx_get_calculation`](cbx_get_calculation.md) | `catalog:view` | no | Read one calculation - its parent row and its body (formula terms, matrix axes and cells, or code) in the same form cbx_set_calculation accepts, so it can be read, edited and sent back. |
+| [`cbx_set_calculation`](cbx_set_calculation.md) | `catalog:manage` | yes | Replace a calculation's body. |
+| [`cbx_search_products`](cbx_search_products.md) | `catalog:view` | no | Find products by what they are or offer - a name, an SKU, a material, an option, the words a customer would use - through the store's own catalog search (the site search the storefront uses, with whatever fields and option properties the store indexed), in every language the store has. |
+| [`cbx_verify_product`](cbx_verify_product.md) | `catalog:view` | no | Check whether a product you have authored actually works, and report what is wrong with it. |
+| [`cbx_delete_product_deep`](cbx_delete_product_deep.md) | `catalog:manage` | yes, can remove | Delete a product AND everything under it: its configurator pages, their questions, those questions' answers, its detail panes, example configurations, and the calculations that belong to it — plus their translations and uploaded files. |
 
 ## Materials lists
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_resolve_materials`](cbx_resolve_materials.md) | `materials:read` | no | The materials list a configuration of a product gives: one line per part with the quantity, the cut, the attributes and WHY the line is there, the rows that did not apply and why, the problems (an undecided grid cell, a part number the catalogue lacks, a calculation that failed, a group promise broken), the configuration code and the weight and cost totals. |
-| [`cbx_check_materials`](cbx_check_materials.md) | `materials:read` | no | Runs a product's materials checks and reports the findings: its reference configurations run again (each passes, differs, errors or is stale - a difference names the part added, gone or changed), then the list's gaps - rows pointing at obsolete or unconfirmed parts, grids with undecided cells, patterns naming no question, answers no row mentions, rows no reference ever uses, and whether the list is ready for orders at all. |
+| [`cbx_resolve_materials`](cbx_resolve_materials.md) | `materials:view` | no | The materials list a configuration of a product gives: one line per part with the quantity, the cut, the attributes and WHY the line is there, the rows that did not apply and why, the problems (an undecided grid cell, a part number the catalogue lacks, a calculation that failed, a group promise broken), the configuration code and the weight and cost totals. |
+| [`cbx_check_materials`](cbx_check_materials.md) | `materials:view` | no | Runs a product's materials checks and reports the findings: its reference configurations run again (each passes, differs, errors or is stale - a difference names the part added, gone or changed), then the list's gaps - rows pointing at obsolete or unconfirmed parts, grids with undecided cells, patterns naming no question, answers no row mentions, rows no reference ever uses, and whether the list is ready for orders at all. |
 
 ## Moving products between stores
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_export_product`](cbx_export_product.md) | `catalog:write` | yes | Write one or more products, with their pages, questions, answers, calculations, rules and images, into a transfer package on the server. |
-| [`cbx_check_product_package`](cbx_check_product_package.md) | `catalog:read` | no | Read a transfer package and report what importing it WOULD do, changing nothing. |
-| [`cbx_import_product_package`](cbx_import_product_package.md) | `catalog:write` | yes, can remove | Import a transfer package. |
-| [`cbx_list_product_snapshots`](cbx_list_product_snapshots.md) | `catalog:read` | no | List the automatic safety copies that exist for one product, newest first. |
-| [`cbx_restore_product_snapshot`](cbx_restore_product_snapshot.md) | `catalog:write` | yes, can remove | Put a product back as an automatic safety copy left it. |
+| [`cbx_export_product`](cbx_export_product.md) | `catalog:manage` | yes | Write one or more products, with their pages, questions, answers, calculations, rules and images, into a transfer package on the server. |
+| [`cbx_check_product_package`](cbx_check_product_package.md) | `catalog:view` | no | Read a transfer package and report what importing it WOULD do, changing nothing. |
+| [`cbx_import_product_package`](cbx_import_product_package.md) | `catalog:manage` | yes, can remove | Import a transfer package. |
+| [`cbx_list_product_snapshots`](cbx_list_product_snapshots.md) | `catalog:view` | no | List the automatic safety copies that exist for one product, newest first. |
+| [`cbx_restore_product_snapshot`](cbx_restore_product_snapshot.md) | `catalog:manage` | yes, can remove | Put a product back as an automatic safety copy left it. |
 
 ## Finding the way and the documentation
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_backoffice`](cbx_describe_backoffice.md) | a read scope of the entity's area | no | The back office of this store as a map: every screen, what it is for, where it sits in the menu, the admin guide article that explains it, and the entity its records are (so you know which tool writes them). |
-| [`cbx_backoffice_link`](cbx_backoffice_link.md) | a read scope of the entity's area | no | A link that opens the back office exactly where the administrator should look: a screen, one record in its edit form, with named groups of the form unfolded and one field pointed at (scrolled to and highlighted). |
-| [`cbx_search_docs`](cbx_search_docs.md) | a read scope of the entity's area | no | Search the documentation that ships with THIS installation - the admin guide (how to do things in the back office), the feature pages (what CBX can do and what for), the functional and technical references, the customer and customization guides. |
-| [`cbx_read_doc`](cbx_read_doc.md) | a read scope of the entity's area | no | Read one document of the installation's documentation in full, as Markdown. |
-| [`cbx_list_docs`](cbx_list_docs.md) | a read scope of the entity's area | no | The documentation's table of contents. |
+| [`cbx_describe_backoffice`](cbx_describe_backoffice.md) | the entity's area at `view` | no | The back office of this store as a map: every screen, what it is for, where it sits in the menu, the admin guide article that explains it, and the entity its records are (so you know which tool writes them). |
+| [`cbx_backoffice_link`](cbx_backoffice_link.md) | the entity's area at `view` | no | A link that opens the back office exactly where the administrator should look: a screen, one record in its edit form, with named groups of the form unfolded and one field pointed at (scrolled to and highlighted). |
+| [`cbx_search_docs`](cbx_search_docs.md) | the entity's area at `view` | no | Search the documentation that ships with THIS installation - the admin guide (how to do things in the back office), the feature pages (what CBX can do and what for), the functional and technical references, the customer and customization guides. |
+| [`cbx_read_doc`](cbx_read_doc.md) | the entity's area at `view` | no | Read one document of the installation's documentation in full, as Markdown. |
+| [`cbx_list_docs`](cbx_list_docs.md) | the entity's area at `view` | no | The documentation's table of contents. |
 
 ## Quotes, orders, companies
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_commerce`](cbx_describe_commerce.md) | a read scope of the entity's area | no | The Commerce records - quotes, orders, payments, companies, people (parties), addresses, account and agent requests, invitations, sales partner territories and rates, regional sales managers, PunchOut accounts - and what can be done with each: its filters, which fields a create or update takes, and its ACTIONS (release a quote's prices, decline it, set line prices, decide an account request, suspend a company, invite somebody ...) with their arguments. |
-| [`cbx_list_commerce_records`](cbx_list_commerce_records.md) | a read scope of the entity's area | no | List Commerce records of one type, newest first, narrowed by the filters cbx_describe_commerce names for that type (e.g. quotes with status "requested" - the ones waiting for prices). |
-| [`cbx_get_commerce_record`](cbx_get_commerce_record.md) | a read scope of the entity's area | no | One Commerce record, whole - a quote or order with its lines, what was configured on each, its totals, parties and where it stands. |
-| [`cbx_change_commerce_record`](cbx_change_commerce_record.md) | a write scope of the entity's area | yes, can remove | Change Commerce: create, update or delete a record, or run one of its ACTIONS - release a quote's prices, decline or return it, set its line prices, decide an order an AI agent placed, move a sales partner's deal, suspend or reactivate a company, decide an account request, invite somebody ... cbx_describe_commerce lists what each type takes. |
+| [`cbx_describe_commerce`](cbx_describe_commerce.md) | the entity's area at `view` | no | The Commerce records - quotes, orders, payments, companies, people (parties), addresses, account and agent requests, invitations, sales partner territories and rates, regional sales managers, PunchOut accounts - and what can be done with each: its filters, which fields a create or update takes, and its ACTIONS (release a quote's prices, decline it, set line prices, decide an account request, suspend a company, invite somebody ...) with their arguments. |
+| [`cbx_list_commerce_records`](cbx_list_commerce_records.md) | the entity's area at `view` | no | List Commerce records of one type, newest first, narrowed by the filters cbx_describe_commerce names for that type (e.g. quotes with status "requested" - the ones waiting for prices). |
+| [`cbx_get_commerce_record`](cbx_get_commerce_record.md) | the entity's area at `view` | no | One Commerce record, whole - a quote or order with its lines, what was configured on each, its totals, parties and where it stands. |
+| [`cbx_change_commerce_record`](cbx_change_commerce_record.md) | what the change itself needs: the record's area at `manage`, or a right of its own such as `quotes:price` | yes, can remove | Change Commerce: create, update or delete a record, or run one of its ACTIONS - release a quote's prices, decline or return it, set its line prices, decide an order an AI agent placed, move a sales partner's deal, suspend or reactivate a company, decide an account request, invite somebody ... cbx_describe_commerce lists what each type takes. |
 
 ## Conversation insights
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_get_insights`](cbx_get_insights.md) | `conversations:read` | no | What the store learns from its conversations - the figures of the Recommendations screen: how the assistant is doing (per 30-day period: conversations, how many reached the cart, refusals, unanswered requests, errors), whether visitors it judged satisfied really bought more, what moved in the backlog in 30 days (new, completed, came back), the DEMAND LEDGER (what visitors asked for and did not get, grouped and counted, with their words and the products; and what customers' AI agents reported) and the state of the relay to the software vendor. |
-| [`cbx_list_conversations`](cbx_list_conversations.md) | `conversations:read` | no | The conversation journal: the visitors' conversations with the store's AI assistant and the sessions of customers' own AI agents, newest activity first, with what each came to (turns, selections, refusals, wishes, errors, cart) and the totals over the same filter. cbx_get_conversation reads one. |
-| [`cbx_get_conversation`](cbx_get_conversation.md) | `conversations:read` | no | One conversation of the journal, turn by turn: what the visitor (or the customer's agent) wrote, what the assistant answered, what it noted on the way (selections, refusals, wishes, reports) and the lessons learned written afterwards. |
-| [`cbx_fold_in_conversations`](cbx_fold_in_conversations.md) | `conversations:write` | yes | Fold the conversations analysed since the last time into the recommendations backlog - the screen's "Refresh": new evidence on known recommendations, new ones where a gap is new, a completed one reopened when the problem came back. |
+| [`cbx_get_insights`](cbx_get_insights.md) | `conversations:view` | no | What the store learns from its conversations - the figures of the Recommendations screen: how the assistant is doing (per 30-day period: conversations, how many reached the cart, refusals, unanswered requests, errors), whether visitors it judged satisfied really bought more, what moved in the backlog in 30 days (new, completed, came back), the DEMAND LEDGER (what visitors asked for and did not get, grouped and counted, with their words and the products; and what customers' AI agents reported) and the state of the relay to the software vendor. |
+| [`cbx_list_conversations`](cbx_list_conversations.md) | `conversations:view` | no | The conversation journal: the visitors' conversations with the store's AI assistant and the sessions of customers' own AI agents, newest activity first, with what each came to (turns, selections, refusals, wishes, errors, cart) and the totals over the same filter. cbx_get_conversation reads one. |
+| [`cbx_get_conversation`](cbx_get_conversation.md) | `conversations:view` | no | One conversation of the journal, turn by turn: what the visitor (or the customer's agent) wrote, what the assistant answered, what it noted on the way (selections, refusals, wishes, reports) and the lessons learned written afterwards. |
+| [`cbx_fold_in_conversations`](cbx_fold_in_conversations.md) | `conversations:manage` | yes | Fold the conversations analysed since the last time into the recommendations backlog - the screen's "Refresh": new evidence on known recommendations, new ones where a gap is new, a completed one reopened when the problem came back. |
 
 ## Recommendations workflow
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_recommendations`](cbx_describe_recommendations.md) | `conversations:read` | no | How the recommendations workflow is set up and what waits for the caller: the statuses and what each means, the groups (audiences) a recommendation is for, who receives each group, whether a supervisor hands everything out, who reviews what goes to the software vendor, and the caller's own queue (assigned to them, to review, overdue). |
-| [`cbx_list_recommendations`](cbx_list_recommendations.md) | `conversations:read` | no | The recommendations the caller may see, as the Recommendations screen lists them: ready for review first, then by benefit for effort. |
-| [`cbx_get_recommendation`](cbx_get_recommendation.md) | `conversations:read` | no | One recommendation whole: the brief, effect and effort, every piece of evidence with the visitors' words and the conversations it came from, the notes, the history, what goes to the software vendor - and what the caller may do with it now (the statuses they may set, whether they may hand it out). |
-| [`cbx_change_recommendation`](cbx_change_recommendation.md) | `conversations:write` | yes, can remove | Work on a recommendation, as on the Recommendations screen and with the same checks and e-mails. change: "create" (arguments: title, stakeholder = group, body, effect 1-5, effort 1-5, severity low\|medium\|high, blocks_purchase, evidence_notes, assigned_to_id, deadline), "status" (status, note - a note is required to dismiss and to send back from review), "assign" (user_id - 0 clears; deadline, note), "deadline" (deadline Y-m-d, "" clears), "note" (note), and for a recommendation for the software vendor "vendor-revise" (title, body, quotes: a list of the quotes to keep, customer_question), "vendor-send" (sends it to the software vendor's Insights Hub - it leaves the store) and "vendor-keep" (note: why it stays here). |
-| [`cbx_find_people`](cbx_find_people.md) | `conversations:read` | no | Accounts by name or e-mail, as the back office's people picker finds them: their ids, for assigning a recommendation, naming a recipient group's people or a supervisor. |
-| [`cbx_outreach_email`](cbx_outreach_email.md) | `conversations:write` | yes | The e-mail to a group's contact person (Settings: AI Assistant contacts) with what the conversations found for them - written by AI from the open recommendations. action "compose" writes it and changes nothing; action "send" sends a subject and body (normally the composed ones, edited as the administrator wants) and records which recommendations it covered. |
+| [`cbx_describe_recommendations`](cbx_describe_recommendations.md) | `conversations:view` | no | How the recommendations workflow is set up and what waits for the caller: the statuses and what each means, the groups (audiences) a recommendation is for, who receives each group, whether a supervisor hands everything out, who reviews what goes to the software vendor, and the caller's own queue (assigned to them, to review, overdue). |
+| [`cbx_list_recommendations`](cbx_list_recommendations.md) | `conversations:view` | no | The recommendations the caller may see, as the Recommendations screen lists them: ready for review first, then by benefit for effort. |
+| [`cbx_get_recommendation`](cbx_get_recommendation.md) | `conversations:view` | no | One recommendation whole: the brief, effect and effort, every piece of evidence with the visitors' words and the conversations it came from, the notes, the history, what goes to the software vendor - and what the caller may do with it now (the statuses they may set, whether they may hand it out). |
+| [`cbx_change_recommendation`](cbx_change_recommendation.md) | `conversations:manage` | yes, can remove | Work on a recommendation, as on the Recommendations screen and with the same checks and e-mails. change: "create" (arguments: title, stakeholder = group, body, effect 1-5, effort 1-5, severity low\|medium\|high, blocks_purchase, evidence_notes, assigned_to_id, deadline), "status" (status, note - a note is required to dismiss and to send back from review), "assign" (user_id - 0 clears; deadline, note), "deadline" (deadline Y-m-d, "" clears), "note" (note), and for a recommendation for the software vendor "vendor-revise" (title, body, quotes: a list of the quotes to keep, customer_question), "vendor-send" (sends it to the software vendor's Insights Hub - it leaves the store) and "vendor-keep" (note: why it stays here). |
+| [`cbx_find_people`](cbx_find_people.md) | `conversations:manage` | no | Accounts by name or e-mail, as the back office's people picker finds them: their ids, for assigning a recommendation, naming a recipient group's people or a supervisor. |
+| [`cbx_outreach_email`](cbx_outreach_email.md) | `conversations:manage` | yes | The e-mail to a group's contact person (Settings: AI Assistant contacts) with what the conversations found for them - written by AI from the open recommendations. action "compose" writes it and changes nothing; action "send" sends a subject and body (normally the composed ones, edited as the administrator wants) and records which recommendations it covered. |
 
 ## Store setup
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_get_store_health`](cbx_get_store_health.md) | `system:read` | no | Everything the back-office dashboard warns about, each with a stable key and its fix: critical issues and warnings (the server, the licence key, the store's country, a failed upgrade, folders, URL rewriting, the character set, materials lists, part sources, scheduled jobs ...), the setup checklist (ignored items flagged), the licence's notices and performance tips. |
-| [`cbx_fix_store_issue`](cbx_fix_store_issue.md) | `system:write` | yes | Acts on one item of cbx_get_store_health, by its key. action "fix" makes a fix of kind "here" (creates a missing log or temp folder, creates the missing user groups or menu items, switches flagged sales partners to automatic pricing, puts accounts that are in no group into one, checks the licence again, removes a handled notice); "run-job" (item scheduled-jobs, arguments.job) runs a scheduled job once while the server's scheduler is missing - the warning stays until the scheduler runs it; ask first for vendor_relay (sends recommendations to the software vendor), chat_analysis (paid AI calls) and recommendation_reminders (e-mails colleagues); "ignore" / "unignore" hides or shows a setup checklist item for everybody - only on the administrator's explicit request: ignoring is not fixing. |
-| [`cbx_change_setup_step`](cbx_change_setup_step.md) | `store:write` | yes | The setup assistant's steps, as on its screen. action "choose-features" (features: which of shop, quotes, partners, companies, assistant, agents, procurement the store uses - switches on what they need, Commerce at most to evaluation, never anything off); "confirm" a step (after its settings were set with the entity tools, its action ran, or the administrator looked at its links); "skip" a step (its checklist items stay on the dashboard); "finish". cbx_get_store_health lists the steps with their state and the settings each asks for. |
-| [`cbx_get_customer_fields`](cbx_get_customer_fields.md) | `store:read` | no | Which fields of a customer (name, company, address lines, phone, VAT number ...) each form shows and requires: checkout, quote request ("quotation"), saving an order ("saveorder") and the customer's profile. |
-| [`cbx_set_customer_fields`](cbx_set_customer_fields.md) | `store:write` | yes | Changes which customer fields the forms show and require. |
-| [`cbx_list_customer_webhooks`](cbx_list_customer_webhooks.md) | `customers:read` | no | The webhooks customers and sales partner people set up for themselves: whose, where they send, for which events, on or paused (and by whom), and how their deliveries went. |
-| [`cbx_change_customer_webhook`](cbx_change_customer_webhook.md) | `customers:write` | yes, can remove | Pause a customer's webhook (the store's pause: its owner cannot switch it on again), switch it on again, or delete it with its delivery log. |
-| [`cbx_run_part_source`](cbx_run_part_source.md) | `materials:write` | yes | A part source (entity "part-source": an ERP, a feed, a drop folder): "test" asks whether it answers with its settings; "sync" imports its parts now - "full" reads everything, "incremental" only what changed. |
+| [`cbx_get_store_health`](cbx_get_store_health.md) | `system:view` | no | Everything the back-office dashboard warns about, each with a stable key and its fix: critical issues and warnings (the server, the licence key, the store's country, a failed upgrade, folders, URL rewriting, the character set, materials lists, part sources, scheduled jobs ...), the setup checklist (ignored items flagged), the licence's notices and performance tips. |
+| [`cbx_fix_store_issue`](cbx_fix_store_issue.md) | `system:manage` | yes | Acts on one item of cbx_get_store_health, by its key. action "fix" makes a fix of kind "here" (creates a missing log or temp folder, creates the missing user groups or menu items, switches flagged sales partners to automatic pricing, puts accounts that are in no group into one, checks the licence again, removes a handled notice); "run-job" (item scheduled-jobs, arguments.job) runs a scheduled job once while the server's scheduler is missing - the warning stays until the scheduler runs it; ask first for vendor_relay (sends recommendations to the software vendor), chat_analysis (paid AI calls) and recommendation_reminders (e-mails colleagues); "ignore" / "unignore" hides or shows a setup checklist item for everybody - only on the administrator's explicit request: ignoring is not fixing. |
+| [`cbx_change_setup_step`](cbx_change_setup_step.md) | `settings:manage` | yes | The setup assistant's steps, as on its screen. action "choose-features" (features: which of shop, quotes, partners, companies, assistant, agents, procurement the store uses - switches on what they need, Commerce at most to evaluation, never anything off); "confirm" a step (after its settings were set with the entity tools, its action ran, or the administrator looked at its links); "skip" a step (its checklist items stay on the dashboard); "finish". cbx_get_store_health lists the steps with their state and the settings each asks for. |
+| [`cbx_get_customer_fields`](cbx_get_customer_fields.md) | `settings:view` | no | Which fields of a customer (name, company, address lines, phone, VAT number ...) each form shows and requires: checkout, quote request ("quotation"), saving an order ("saveorder") and the customer's profile. |
+| [`cbx_set_customer_fields`](cbx_set_customer_fields.md) | `settings:manage` | yes | Changes which customer fields the forms show and require. |
+| [`cbx_list_customer_webhooks`](cbx_list_customer_webhooks.md) | `customers:view` | no | The webhooks customers and sales partner people set up for themselves: whose, where they send, for which events, on or paused (and by whom), and how their deliveries went. |
+| [`cbx_change_customer_webhook`](cbx_change_customer_webhook.md) | `customers:manage` | yes, can remove | Pause a customer's webhook (the store's pause: its owner cannot switch it on again), switch it on again, or delete it with its delivery log. |
+| [`cbx_run_part_source`](cbx_run_part_source.md) | `materials:manage` | yes | A part source (entity "part-source": an ERP, a feed, a drop folder): "test" asks whether it answers with its settings; "sync" imports its parts now - "full" reads everything, "incremental" only what changed. |
+
+## Translating the catalogue
+
+| Tool | Scope | Changes the store | What it does |
+|---|---|---|---|
+| [`cbx_translation_status`](cbx_translation_status.md) | `catalog:view` or `settings:manage` | no | Translating the catalogue into another language - START HERE when asked to translate the store, add a language or bring translations up to date. |
+| [`cbx_translation_setup`](cbx_translation_setup.md) | `catalog:manage` or `settings:manage` | yes | Prepare a language for translation, or change what was set. |
+| [`cbx_translation_next`](cbx_translation_next.md) | `catalog:manage` or `settings:manage` | yes | Get the first portion of texts to translate, with the rules. |
+| [`cbx_translation_submit`](cbx_translation_submit.md) | `catalog:manage` or `settings:manage` | yes | Hand in translations; the answer has the next portion. |
+| [`cbx_translation_review`](cbx_translation_review.md) | `catalog:manage` or `settings:manage` | yes | The translations a person should look at: with a note, or left out because they were refused. |
+| [`cbx_translation_switch`](cbx_translation_switch.md) | `settings:manage` | yes, can remove | Show a language to customers, or take it out again (its texts stay). |
 
 ## Agent activity and payments
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_list_agent_activity`](cbx_list_agent_activity.md) | `system:read` | no | The agent activity log, as the Agent activity screen lists it: what AI assistants did in this store - MCP clients, customers' own agents and the back-office assistant panel (connection assistant:user:<admin id>, "AI Backend Assistant") - one sentence per entry, with who, which connection, what it concerned, the outcome (ok, parked, refused, error) and why. |
-| [`cbx_list_payments`](cbx_list_payments.md) | `orders:read` | no | The payments of the checkout, as the Payments screen lists them: which order, which provider, state (created, pending, settled, failed, canceled, expired, refunded), amount, the provider's reference. |
-| [`cbx_change_payment`](cbx_change_payment.md) | `orders:write` | yes, can remove | The Payments screen's manual actions: "settle" records that the money arrived (a bank transfer seen on the account, a payment the provider confirmed elsewhere) - the order counts as paid and its e-mails and webhooks (order.paid) go out; "fail" records that it will not come; "note" adds a note to the timeline. |
+| [`cbx_list_agent_activity`](cbx_list_agent_activity.md) | `connections:view` | no | The agent activity log, as the Agent activity screen lists it: what AI assistants did in this store - MCP clients, customers' own agents and the back-office assistant panel (connection assistant:user:<admin id>, "AI Backend Assistant") - one sentence per entry, with who, which connection, what it concerned, the outcome (ok, parked, refused, error) and why. |
+| [`cbx_list_payments`](cbx_list_payments.md) | `payments:view` | no | The payments of the checkout, as the Payments screen lists them: which order, which provider, state (created, pending, settled, failed, canceled, expired, refunded), amount, the provider's reference. |
+| [`cbx_change_payment`](cbx_change_payment.md) | `payments:manage` | yes, can remove | The Payments screen's manual actions: "settle" records that the money arrived (a bank transfer seen on the account, a payment the provider confirmed elsewhere) - the order counts as paid and its e-mails and webhooks (order.paid) go out; "fail" records that it will not come; "note" adds a note to the timeline. |
 
 ## Running the store
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_describe_install`](cbx_describe_install.md) | `system:read` | no | What this ConfigBox install IS: version, host platform, active languages, pending database migrations, table charset conformance, orphaned translation rows, internal system variables, and whether the store is customized. |
-| [`cbx_clear_cache`](cbx_clear_cache.md) | a write scope of the entity's area | yes | Drop ConfigBox's caches (catalog, assignments, rendered strings). |
-| [`cbx_apply_migrations`](cbx_apply_migrations.md) | `system:write` | yes | Run every pending ConfigBox database migration, core and customization - what an update would run on the next page load. |
-| [`cbx_unblock_migrations`](cbx_unblock_migrations.md) | `system:write` | yes, can remove | Clear the failed-migration freeze, and optionally move the version pointer so scripts at or below it are treated as applied. |
-| [`cbx_convert_charset`](cbx_convert_charset.md) | `system:write` | yes | Convert every ConfigBox table that is not already utf8mb4/utf8mb4_unicode_ci. |
-| [`cbx_purge_orphaned_strings`](cbx_purge_orphaned_strings.md) | `system:write` | yes, can remove | Delete the translations whose record no longer exists (rows of configbox_strings left behind by records deleted outside the API). |
-| [`cbx_set_system_var`](cbx_set_system_var.md) | `system:write` | yes, can remove | Set one internal system variable. |
-| [`cbx_set_order_status`](cbx_set_order_status.md) | `orders:write` | yes | Set the status of an order of the store's OLDER checkout (the back office's "Orders" under Legacy checkout, or under Shop where Commerce is off). |
-| [`cbx_poll_payments`](cbx_poll_payments.md) | `orders:write` | yes | Ask every pollable payment provider about the payments still pending here - the recovery path for a customer who never came back from the provider, or a webhook that never arrived. |
-| [`cbx_analyze_conversations`](cbx_analyze_conversations.md) | `conversations:write` | yes | Write the lessons-learned review for chat conversations that have gone idle and have not been analysed yet - what the visitor wanted, where the catalog could not answer, what to fix - and likewise for the sessions of customers' own AI agents (what was refused, where the agent went in circles, what it reported and what feedback it gave). |
+| [`cbx_describe_install`](cbx_describe_install.md) | `system:view` | no | What this ConfigBox install IS: version, host platform, active languages, pending database migrations, table charset conformance, orphaned translation rows, internal system variables, and whether the store is customized. |
+| [`cbx_clear_cache`](cbx_clear_cache.md) | the entity's area at `manage` | yes | Drop ConfigBox's caches (catalog, assignments, rendered strings). |
+| [`cbx_apply_migrations`](cbx_apply_migrations.md) | `system:manage` | yes | Run every pending ConfigBox database migration, core and customization - what an update would run on the next page load. |
+| [`cbx_unblock_migrations`](cbx_unblock_migrations.md) | `system:manage` | yes, can remove | Clear the failed-migration freeze, and optionally move the version pointer so scripts at or below it are treated as applied. |
+| [`cbx_convert_charset`](cbx_convert_charset.md) | `system:manage` | yes | Convert every ConfigBox table that is not already utf8mb4/utf8mb4_unicode_ci. |
+| [`cbx_purge_orphaned_strings`](cbx_purge_orphaned_strings.md) | `system:manage` | yes, can remove | Delete the translations whose record no longer exists (rows of cbx_strings left behind by records deleted outside the API). |
+| [`cbx_set_system_var`](cbx_set_system_var.md) | `system:manage` | yes, can remove | Set one internal system variable. |
+| [`cbx_set_order_status`](cbx_set_order_status.md) | `orders:manage` | yes | Set the status of an order of the store's OLDER checkout (the back office's "Orders" under Legacy checkout, or under Shop where Commerce is off). |
+| [`cbx_poll_payments`](cbx_poll_payments.md) | `payments:manage` | yes | Ask every pollable payment provider about the payments still pending here - the recovery path for a customer who never came back from the provider, or a webhook that never arrived. |
+| [`cbx_analyze_conversations`](cbx_analyze_conversations.md) | `conversations:manage` | yes | Write the lessons-learned review for chat conversations that have gone idle and have not been analysed yet - what the visitor wanted, where the catalog could not answer, what to fix - and likewise for the sessions of customers' own AI agents (what was refused, where the agent went in circles, what it reported and what feedback it gave). |
 
 ## Other
 
 | Tool | Scope | Changes the store | What it does |
 |---|---|---|---|
-| [`cbx_create_api_key`](cbx_create_api_key.md) | `access:write` | yes | Make an API key for the REST API and MCP over HTTP. |
-| [`cbx_create_punchout_account`](cbx_create_punchout_account.md) | `access:write` | yes | Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer's prices. |
-| [`cbx_list_api_keys`](cbx_list_api_keys.md) | `access:read` | no | List the API keys of the store: id, name, scopes, active/expired/revoked, expiry, last use, the customer a key acts as, and how it was made (back office, command line, customer, system access, AI agent). |
-| [`cbx_list_punchout_accounts`](cbx_list_punchout_accounts.md) | `access:read` | no | List the PunchOut accounts purchasing systems (SAP Ariba, Coupa, SAP SRM ...) sign in with: id, OCI or cXML, identity, the customer it shops as, on or off, last use, and the system access it belongs to if the customer set it up themselves. |
-| [`cbx_new_punchout_secret`](cbx_new_punchout_secret.md) | `access:write` | yes, can remove | Give a PunchOut account a new secret. |
-| [`cbx_revoke_api_key`](cbx_revoke_api_key.md) | `access:write` | yes, can remove | Revoke an API key: it stops working on the next request, for good. |
-| [`cbx_revoke_punchout_account`](cbx_revoke_punchout_account.md) | `access:write` | yes, can remove | Turn a PunchOut account off for good: the purchasing system can no longer sign in with it. |
+| [`cbx_create_api_key`](cbx_create_api_key.md) | `connections:manage` | yes | Make a key of the store for the REST API and MCP over HTTP. |
+| [`cbx_create_punchout_account`](cbx_create_punchout_account.md) | `connections:manage` | yes | Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer's prices. |
+| [`cbx_list_api_keys`](cbx_list_api_keys.md) | `connections:view` | no | List the API keys of the store: id, name, scopes, active/expired/revoked, expiry, last use, the customer a key acts as, and how it was made (back office, command line, customer, system access, AI agent). |
+| [`cbx_list_punchout_accounts`](cbx_list_punchout_accounts.md) | `connections:view` | no | List the PunchOut accounts purchasing systems (SAP Ariba, Coupa, SAP SRM ...) sign in with: id, OCI or cXML, identity, the customer it shops as, on or off, last use, and the system access it belongs to if the customer set it up themselves. |
+| [`cbx_new_punchout_secret`](cbx_new_punchout_secret.md) | `connections:manage` | yes, can remove | Give a PunchOut account a new secret. |
+| [`cbx_revoke_api_key`](cbx_revoke_api_key.md) | `connections:manage` | yes, can remove | Revoke an API key: it stops working on the next request, for good. |
+| [`cbx_revoke_punchout_account`](cbx_revoke_punchout_account.md) | `connections:manage` | yes, can remove | Turn a PunchOut account off for good: the purchasing system can no longer sign in with it. |
 
 ## Entities the record tools work on
 
-`cbx_list_entities`, `cbx_get_entity` and `cbx_describe_entity` read every entity below; `cbx_create_entity`, `cbx_update_entity` and `cbx_delete_entity` write the writable ones. The area decides the scope: reading needs `<area>:read`, writing `<area>:write`. A store's customization can add entities of its own; they are not listed here.
+`cbx_list_entities`, `cbx_get_entity` and `cbx_describe_entity` read every entity below; `cbx_create_entity`, `cbx_update_entity` and `cbx_delete_entity` write the writable ones. The area decides the permission: reading needs `<area>:view`, writing `<area>:manage`. A store's customization can add entities of its own; they are not listed here.
 
 | Entity | What it is | Area | Writable |
 |---|---|---|---|
@@ -147,6 +158,7 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `calculation` | Calculation | `catalog` | yes |
 | `calculation-code` | Calculation code | `catalog` | no |
 | `calculation-matrix` | Calculation matrix | `catalog` | no |
+| `carrier-account` | Carrier account | `settings` | yes |
 | `chat-conversation` | Chat conversation | `conversations` | no |
 | `chat-event` | Chat event | `conversations` | no |
 | `chat-outreach` | Chat outreach | `conversations` | no |
@@ -154,16 +166,16 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `chat-recommendation-evidence` | Chat recommendation evidence | `conversations` | no |
 | `chat-recommendation-note` | Chat recommendation note | `conversations` | no |
 | `chat-turn` | Chat turn | `conversations` | no |
-| `city` | City | `store` | yes |
+| `city` | City | `settings` | yes |
 | `company` | Company | `customers` | no |
-| `connector` | Connector | `store` | no |
-| `country` | Country | `store` | yes |
-| `county` | County | `store` | yes |
-| `currency` | Currency | `store` | yes |
+| `connector` | Connector | `code` | no |
+| `country` | Country | `settings` | yes |
+| `county` | County | `settings` | yes |
+| `currency` | Currency | `settings` | yes |
 | `customer` | Customer | `customers` | yes |
-| `customer-group` | Customer group | `store` | yes |
-| `deal-stage` | Deal stage | `orders` | no |
-| `eu-vat-rate` | EU VAT rate | `store` | yes |
+| `customer-group` | Customer group | `settings` | yes |
+| `deal-stage` | Deal stage | `settings` | no |
+| `eu-vat-rate` | EU VAT rate | `settings` | yes |
 | `example` | Product example | `catalog` | yes |
 | `materials-change` | Materials change | `materials` | no |
 | `materials-group` | Materials group | `materials` | yes |
@@ -172,7 +184,7 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `materials-reference` | Reference configuration | `materials` | yes |
 | `materials-row` | Materials row | `materials` | yes |
 | `materials-row-attribute` | Attribute for production | `materials` | yes |
-| `notification` | Notification | `store` | yes |
+| `notification` | Notification | `settings` | yes |
 | `order-line` | Order line | `orders` | no |
 | `order-line-config` | Order line config | `orders` | no |
 | `order-tax-rate` | Order tax rate | `orders` | no |
@@ -182,9 +194,9 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `part-sync-run` | Part sync run | `materials` | no |
 | `party` | Party | `customers` | no |
 | `party-relationship` | Party relationship | `customers` | no |
-| `payment` | Payment | `orders` | no |
-| `payment-method` | Payment method | `store` | yes |
-| `payment-provider` | Payment provider | `store` | no |
+| `payment` | Payment | `payments` | no |
+| `payment-method` | Payment method | `settings` | yes |
+| `payment-provider` | Payment provider | `settings` | no |
 | `product` | Product | `catalog` | yes |
 | `product-detail-pane` | Product detail pane | `catalog` | yes |
 | `product-group-rate` | Product group rate | `customers` | no |
@@ -192,28 +204,26 @@ A connection's `tools/list` shows only the tools its scopes open, and a tool's `
 | `product-list-assignment` | Product list assignment | `catalog` | yes |
 | `product-media` | Product media item | `catalog` | yes |
 | `question` | Question | `catalog` | yes |
-| `quote` | Quote | `orders` | no |
-| `quote-line` | Quote line | `orders` | no |
-| `quote-line-config` | Quote line config | `orders` | no |
-| `quote-tax-rate` | Quote tax rate | `orders` | no |
+| `quote` | Quote | `quotes` | no |
+| `quote-line` | Quote line | `quotes` | no |
+| `quote-line-config` | Quote line config | `quotes` | no |
+| `quote-tax-rate` | Quote tax rate | `quotes` | no |
 | `regional-sales-manager` | Regional sales manager | `customers` | no |
 | `review` | Review | `customers` | yes |
 | `sales-order` | Sales order | `orders` | no |
 | `sales-partner-product` | Sales partner product | `customers` | no |
 | `sales-partner-territory` | Sales partner territory | `customers` | no |
-| `salutation` | Salutation | `store` | yes |
-| `settings` | Store setting | `store` | yes |
-| `shipper` | Shipper | `store` | yes |
-| `shipping-method` | Shipping method | `store` | yes |
-| `staff-activity` | Staff activity | `catalog` | no |
-| `state` | State | `store` | yes |
-| `store` | Store identity | `store` | yes |
-| `tax-class` | Tax class | `store` | yes |
-| `tax-exemption` | Tax exemption | `customers` | yes |
-| `tracking-event` | Tracking event | `catalog` | no |
-| `webhook` | Webhook | `store` | yes |
-| `webhook-delivery` | Webhook delivery | `store` | no |
-| `zone` | Zone | `store` | yes |
+| `salutation` | Salutation | `settings` | yes |
+| `settings` | Store setting | `settings` | yes |
+| `shipper` | Shipper | `settings` | yes |
+| `shipping-method` | Shipping method | `settings` | yes |
+| `state` | State | `settings` | yes |
+| `store` | Store identity | `settings` | yes |
+| `tax-class` | Tax class | `settings` | yes |
+| `tax-exemption` | Tax exemption | `payments` | yes |
+| `webhook` | Webhook | `connections` | yes |
+| `webhook-delivery` | Webhook delivery | `connections` | no |
+| `zone` | Zone | `settings` | yes |
 
 ## Answers, errors and hints
 

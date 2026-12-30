@@ -16,14 +16,14 @@ This is the map. Each surface has its own detailed document; this one says which
 
 | Surface | Entry point | Who calls it | Authenticates with |
 |---|---|---|---|
-| **Browser (admin)** | `index.php?option=com_configbox&controller=admin*&task=…` | The admin UI's own JavaScript | Host session + `core.manage` |
+| **Browser (admin)** | `index.php?option=com_configbox&controller=admin*&task=…` | The admin UI's own JavaScript | Host session + `core.manage` + the screen's permission |
 | **Browser (storefront)** | `/cbx-api/{controller}/{task}` | The storefront's JavaScript | Host session (public tasks) |
 | **HTTP API** | `/cbx-api/v1/{entity}[/{id}]` | Any program, anywhere | Bearer token + `area:level` scopes |
-| **MCP (back office)** | `configbox:mcp` over stdio, or `POST /cbx-api/mcp` | An AI assistant authoring or operating the store | stdio: nothing, shell access is the boundary · HTTP: the same bearer token and scopes as the HTTP API |
-| **MCP (storefront)** | `POST /cbx-api/mcp` | **A customer's own** AI assistant, shopping | Bearer token carrying `storefront:*` — obtained by the customer through OAuth 2.1 (`/cbx-api/oauth/*`, `controllers/oauth.php`), or minted by the store. Acts AS one customer; never holds back-office scopes |
-| **Back-office assistant** | the panel in the admin (`controller=adminassistant`) | An administrator, asking the store's own AI assistant | Host session + `core.manage`; then the store's reach setting, narrowed to what that administrator may do by hand |
+| **MCP (back office)** | `configbox:mcp` over stdio, or `POST /cbx-api/mcp` | An AI assistant authoring or operating the store | stdio: the key in `CBX_KEY` · HTTP: the same keys as the HTTP API |
+| **MCP (storefront)** | `POST /cbx-api/mcp` | **A customer's own** AI assistant, shopping | Bearer token carrying `shop:*` — obtained by the customer through OAuth 2.1 (`/cbx-api/oauth/*`, `src/Api/Controllers/OAuthController.php`), or minted by the store. Acts AS one customer; never holds back-office scopes |
+| **Back-office assistant** | the panel in the admin (`controller=adminassistant`) | An administrator, asking the store's own AI assistant | Host session + `core.manage`; then the person's own permissions, narrowed by Settings › AI |
 | **Chat advisor** | the storefront chat (`controller=chatadvisor`) | A visitor, asking the store's AI advisor | The visitor's session — it acts inside their own request |
-| **CLI** | `configbox:*` commands | Deploys, cron, an operator | Nothing — shell access is the boundary |
+| **CLI** | `configbox:*` commands | Deploys, cron, an operator | The key in `CBX_KEY`, else the server key |
 
 More rows than directions: the browser arrives as an authenticated operator and as an anonymous
 shopper, and each of those can bring an AI assistant along. The two assistants are not surfaces of
@@ -38,7 +38,7 @@ their own below the line — they are callers of the ones above it:
   (`ConfigboxCliHelper::runTask()` within the visitor's request), so it gets exactly what the visitor's
   clicks get. See [the chat advisor](com_configbox_chat_advisor.md).
 
-> Deliberately off this map: `controllers/testautomation.php`, the E2E suite's fixture-seeding
+> Deliberately off this map: `src/Store/Controllers/TestAutomationController.php`, the E2E suite's fixture-seeding
 > surface. It authenticates per request with superuser credentials and exists only for test
 > automation — not a way in that anything besides the suite may use. Release packages (4.0.1 and
 > later) leave it out; on such an install `controller=testautomation` answers 404.
@@ -108,12 +108,12 @@ The rule, stated once: **a surface may translate and may refuse; it may not re-i
 
 | Surface | Adds |
 |---|---|
-| Browser (admin) | `core.manage` check, reads the form post, renders or answers JSON |
+| Browser (admin) | `core.manage` and the screen's permission, reads the form post, renders or answers JSON |
 | Browser (storefront) | Session-scoped cart and configuration, no permission model |
 | HTTP API | Bearer token and scope, HTTP status codes, RFC 9457 problem bodies |
-| MCP | A narrower writable entity set, the token's scopes (HTTP) or `--scope`/`--preset`/`--read-only` (stdio), prose errors instead of typed ones |
-| Back-office assistant | `core.manage`, the reach setting narrowed to the administrator (`getScopeGrant()`), per-person checks in the tools (screens they may open, approvals, the conversation journal), `show_screen` |
-| CLI | Argument parsing, exit codes |
+| MCP | A narrower writable entity set, the permissions of the key (HTTP: the bearer key; stdio: `CBX_KEY`), prose errors instead of typed ones |
+| Back-office assistant | `core.manage`, the person's permissions narrowed by Settings › AI (`AssistantLimit`), per-person checks in the tools, `show_screen` |
+| CLI | Argument parsing, the permissions of `CBX_KEY` or the server key, exit codes |
 
 ---
 
@@ -128,39 +128,32 @@ differences are deliberate.
 `KenedoController::requiresBackOfficeAccess($task)`: the `admin*` name by default, the generic record
 tasks wherever a controller inherits them, and whatever a controller declares by overriding it (the
 Commerce 2 screens do, under names that carry no prefix). See
-[the controller doc §7](com_configbox_kenedo_controller.md).
+[the controller doc §7](com_configbox_kenedo_controller.md). Then `TaskPermissionGate` asks for the permission of the screen
+or task: [permissions](com_configbox_permissions.md) §3.
 
 **Browser (storefront)** — no permission model. The cart and the configuration belong to the session,
 and a foreign cart position answers `404` rather than `403`, because "it exists but is not yours" is
 a way to count the store's carts.
 
-**HTTP API** — a bearer token, checked before anything is read or written, with `area:level` scopes
-(`ConfigboxApiTokenHelper::getAreas()` — see [tokens and scopes](com_configbox_api_tokens_and_scopes.md)). Insufficient scope is `403`, not `401`: the caller *is* authenticated and retrying with the
+**HTTP API** — a bearer token, checked before anything is read or written, with `area:level` permissions
+(`Access\Permissions` — see [keys and permissions](com_configbox_api_tokens_and_scopes.md)). Insufficient scope is `403`, not `401`: the caller *is* authenticated and retrying with the
 same credentials will never help. The `403` carries
 `WWW-Authenticate: Bearer error="insufficient_scope", scope="…"` - on the REST surface, and on
 `/cbx-api/mcp` for a tool call the token's scope does not cover (there with the
 `resource_metadata` pointer, and with the tool error still in the JSON-RPC body).
 
-**MCP** — **scopes, on every transport.** `ConfigboxMcpHelper::executeTool()` checks the tool's scope
-against the granted set before it runs anything. Over HTTP the grant is the bearer token's scopes;
-over stdio it is everything unless `--scope`/`--preset`/`--read-only` narrow it, because whoever can
-start the process already has shell access. **The back-office assistant** holds the grant of the
-store's reach setting, narrowed to what the administrator at the panel may do, and its tools ask the
-person again where a screen would (`ConfigboxMcpBackOfficeHelper::forCurrentUser()`).
+**MCP** — **permissions, on every transport.** The tool's permission is checked against those of the key before anything runs.
+Over HTTP that is the bearer key; over stdio the key in `CBX_KEY`, without which the server does not start. **The back-office
+assistant** has the permissions of the person at the panel, narrowed by Settings › AI, and its tools ask the person again
+where a screen would.
 
-**CLI** — **nothing, deliberately.** The trust boundary is *shell access to the site*: whoever can run a
-`configbox:*` command can already read the database and edit the files; a credential prompt in front
-of that is theatre. This is why `ConfigboxEntityApiHelper` contains no authorization at all — a gate
-there would break that caller while adding nothing to the others, which authorize before they arrive.
+**CLI** — **a key.** Every command runs with the permissions of the key in `CBX_KEY`, or of the server key when none is given
+(`CommandPermissions`). The server key is made at installation and may do everything until somebody narrows it. This is no
+barrier against somebody who can edit the site's files; it says who did what and keeps a job to its own area.
+`ConfigboxEntityApiHelper` contains no authorization: its callers authorize before they arrive.
 
-> **The rule covers the admin gate too — decided 2026-07-31.** This box used to record an
-> incoherence: admin controllers ask the *platform* for `core.manage`, a CLI process has no host
-> session user, so `configbox:run-task` was refused on every `admin*` controller however `--user`
-> was set — while MCP, on the same shell-access boundary, wrote freely. Nobody had decided that;
-> it fell out of `isAuthorized()` consulting a host that has no CLI concept of a user. The
-> decision: **a CLI process passes the admin gate** (`KenedoController::isAuthorized()`), for the
-> same reason MCP carries no gate at all. `--user` is unaffected — it names the acting *customer*,
-> not an admin identity. A CLI test pins the rule so it cannot regress silently.
+> **The host's admin gate.** A console process has no signed-in host user, so it passes `core.manage`
+> (`KenedoController::isAuthorized()`); the key decides instead. `--user` names the acting *customer*, not an admin.
 
 ---
 

@@ -1,4 +1,3 @@
-/* global define: false */
 
 /**
  * @module configbox/savedcarts
@@ -9,68 +8,64 @@
  * The form (data-cb-saved-cart-open) is then sent the plain way and leads to the cart; `replace` says that the person
  * was asked. Without this script the page asks.
  */
-define(['configbox/dialog'], function(dialog) {
+import dialog from 'configbox/dialog';
 
-	"use strict";
+const TEMPLATE_ID = 'cb-dialog-replace-cart';
 
-	const TEMPLATE_ID = 'cb-dialog-replace-cart';
+/**
+ * @param {SubmitEvent} event
+ * @returns {Promise<void>}
+ */
+const onSubmit = async (event) => {
 
-	/**
-	 * @param {SubmitEvent} event
-	 * @returns {Promise<void>}
-	 */
-	const onSubmit = async (event) => {
+	const form = event.target;
 
-		const form = event.target;
+	if (!(form instanceof HTMLFormElement) || !form.matches('form[data-cb-saved-cart-open]')) {
+		return;
+	}
 
-		if (!(form instanceof HTMLFormElement) || !form.matches('form[data-cb-saved-cart-open]')) {
+	event.preventDefault();
+
+	const button = form.querySelector('button[type="submit"]');
+
+	if (button.classList.contains('is-busy')) {
+		return;
+	}
+
+	if (form.dataset.replaces === '1' && form.elements.namedItem('replace').value !== '1') {
+
+		const text = document.getElementById(TEMPLATE_ID).content.querySelector('.cb-dialog-text').dataset.text;
+
+		if (!await dialog.open(TEMPLATE_ID, text)) {
 			return;
 		}
 
-		event.preventDefault();
+		form.elements.namedItem('replace').value = '1';
+	}
 
-		const button = form.querySelector('button[type="submit"]');
+	button.classList.add('is-busy');
+	button.setAttribute('aria-busy', 'true');
+	form.submit();
+};
 
-		if (button.classList.contains('is-busy')) {
+export default {
+
+	/** Once per document: a list put in place after a removal keeps working. */
+	initSavedCarts: function() {
+
+		if (document.documentElement.dataset.cbSavedCarts === '1') {
 			return;
 		}
 
-		if (form.dataset.replaces === '1' && form.elements.namedItem('replace').value !== '1') {
+		document.documentElement.dataset.cbSavedCarts = '1';
+		document.addEventListener('submit', onSubmit);
 
-			const text = document.getElementById(TEMPLATE_ID).content.querySelector('.cb-dialog-text').dataset.text;
-
-			if (!await dialog.open(TEMPLATE_ID, text)) {
-				return;
+		// Back from the cart: the browser shows the page as it was left, with a busy button
+		window.addEventListener('pageshow', (event) => {
+			if (event.persisted && document.querySelector('form[data-cb-saved-cart-open]')) {
+				window.location.reload();
 			}
+		});
+	}
 
-			form.elements.namedItem('replace').value = '1';
-		}
-
-		button.classList.add('is-busy');
-		button.setAttribute('aria-busy', 'true');
-		form.submit();
-	};
-
-	return {
-
-		/** Once per document: a list put in place after a removal keeps working. */
-		initSavedCarts: function() {
-
-			if (document.documentElement.dataset.cbSavedCarts === '1') {
-				return;
-			}
-
-			document.documentElement.dataset.cbSavedCarts = '1';
-			document.addEventListener('submit', onSubmit);
-
-			// Back from the cart: the browser shows the page as it was left, with a busy button
-			window.addEventListener('pageshow', (event) => {
-				if (event.persisted && document.querySelector('form[data-cb-saved-cart-open]')) {
-					window.location.reload();
-				}
-			});
-		}
-
-	};
-
-});
+};

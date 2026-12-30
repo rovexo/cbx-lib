@@ -1,4 +1,8 @@
 <?php
+
+use Rovexo\CbxCore\Catalog\Transfer\PackageClassNames;
+use Rovexo\CbxCore\Cbx;
+
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -113,8 +117,8 @@ class ConfigboxBuilderWorkingCopy {
 
 				// The same place in the lists
 				$db->setPreparedQuery("
-					UPDATE `#__configbox_xref_list_product` AS c
-					INNER JOIN `#__configbox_xref_list_product` AS o ON o.`list_id` = c.`list_id` AND o.`product_id` = ?
+					UPDATE `#__cbx_xref_list_product` AS c
+					INNER JOIN `#__cbx_xref_list_product` AS o ON o.`list_id` = c.`list_id` AND o.`product_id` = ?
 					SET c.`ordering` = o.`ordering`
 					WHERE c.`product_id` = ?", array($productId, $copyId));
 				$db->query();
@@ -164,6 +168,9 @@ class ConfigboxBuilderWorkingCopy {
 	 */
 	public static function import(array $package, $filesDir, array $resolvedReferences, $userId, $conversationId = null) {
 
+		// Every model by its class under the namespace, whichever format the package was written in
+		$package = Cbx::get(PackageClassNames::class)->inNewNames($package);
+
 		$productId = (int) $package['productId'];
 
 		if (self::getByProduct($productId)) {
@@ -171,7 +178,7 @@ class ConfigboxBuilderWorkingCopy {
 		}
 
 		$copyId = self::create($productId, $userId, $conversationId);
-		$copyIds = array_map('array_flip', self::decode(self::getByProduct($productId)->record_map));
+		$copyIds = array_map('array_flip', self::decodeByClass(self::getByProduct($productId)->record_map));
 
 		$db = KenedoPlatform::getDb();
 		$db->startTransaction();
@@ -240,13 +247,13 @@ class ConfigboxBuilderWorkingCopy {
 			$db = KenedoPlatform::getDb();
 			$targetIds = self::getTargetIds($row);
 
-			$db->setPreparedQuery("SELECT `published` FROM `#__configbox_products` WHERE `id` = ?", array($productId));
+			$db->setPreparedQuery("SELECT `published` FROM `#__cbx_products` WHERE `id` = ?", array($productId));
 			$isPublished = (string) $db->loadResult();
 
-			self::prepareTree($package['tree'], self::decode($row->segments), $isPublished);
+			self::prepareTree($package['tree'], self::decodeByClass($row->segments), $isPublished);
 
 			$calculationClass = self::getClass('ConfigboxModelCalculations');
-			$keptCalculations = isset($targetIds[$calculationClass]) ? array_intersect_key($targetIds[$calculationClass], array_flip($package['ownedIds']['ConfigboxModelCalculations'] ?? array())) : array();
+			$keptCalculations = isset($targetIds[$calculationClass]) ? array_intersect_key($targetIds[$calculationClass], array_flip($package['ownedIds'][\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class] ?? array())) : array();
 
 			$db->startTransaction();
 
@@ -335,7 +342,7 @@ class ConfigboxBuilderWorkingCopy {
 			return null;
 		}
 
-		$map = self::decode($row->record_map)[self::getModelClass('page')] ?? array();
+		$map = self::decodeByClass($row->record_map)[self::getModelClass('page')] ?? array();
 		$pages = $isCopy ? $map : array_flip($map);
 		$counterpart = (int) ($isCopy ? $row->product_id : $row->copy_product_id);
 		$pageId = (int) ($pages[(int) $pageId] ?? 0);
@@ -354,7 +361,7 @@ class ConfigboxBuilderWorkingCopy {
 	public static function getIdsForAssistant($copyProductId) {
 
 		$row = self::getByCopy($copyProductId);
-		$map = $row ? self::decode($row->record_map) : array();
+		$map = $row ? self::decodeByClass($row->record_map) : array();
 		$ids = array();
 
 		foreach (array('page', 'question', 'answer') as $entity) {
@@ -414,7 +421,7 @@ class ConfigboxBuilderWorkingCopy {
 
 		if ($removed['question']) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_cart_position_configurations` WHERE `question_id` IN (:ids)", array('ids' => array_values($removed['question'])));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_cart_position_configurations` WHERE `question_id` IN (:ids)", array('ids' => array_values($removed['question'])));
 			$changes['cartRows'] = (int) $db->loadResult();
 		}
 
@@ -454,12 +461,15 @@ class ConfigboxBuilderWorkingCopy {
 	 */
 	protected static function getRecordHashes($productId) {
 
-		$content = ConfigboxProductTransferHelper::getContent($productId);
+		// The hashes are kept with the working copy and compared later. They are made over the content with the
+		// class names as they were before the namespaces, so that a copy made by an older version of the component
+		// does not say "changed" for every record. @see ConfigboxProductTransferHelper::getContentForHashes()
+		$content = ConfigboxProductTransferHelper::getContentForHashes($productId);
 		$entities = array();
 		$hashes = array('product' => array(), 'page' => array(), 'question' => array(), 'answer' => array(), 'calculation' => array());
 
 		foreach (array('product', 'page', 'question', 'answer') as $entity) {
-			$entities[self::getModelClass($entity)] = $entity;
+			$entities[\Rovexo\CbxCore\Framework\Compat\OldNames::ofCore(self::getModelClass($entity))] = $entity;
 		}
 
 		$read = function(array $node) use (&$read, &$hashes, $entities) {
@@ -507,16 +517,14 @@ class ConfigboxBuilderWorkingCopy {
 	}
 
 	/**
-	 * A backup of a product, as the assistant makes one (ConfigboxProductSnapshotHelper).
+	 * A backup of a product, among those the assistant makes. Whoever changes the product was asked for the permission
+	 * before; the backup asks for none of its own.
 	 *
 	 * @param int $productId
 	 * @throws Exception Where it cannot be written; nothing must be changed then
 	 */
 	public static function backUp($productId) {
-		ConfigboxMcpHelper::executeTool('cbx_export_product', array(
-			'product_ids' => array((int) $productId),
-			'out'         => ConfigboxMcpHelper::transferArgument(ConfigboxProductSnapshotHelper::pathFor((int) $productId)),
-		));
+		ConfigboxProductSnapshotHelper::take((int) $productId);
 	}
 
 	/**
@@ -528,19 +536,19 @@ class ConfigboxBuilderWorkingCopy {
 		$db = KenedoPlatform::getDb();
 		$ids = array();
 
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ? ORDER BY `ordering`, `id`", array($productId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ? ORDER BY `ordering`, `id`", array($productId));
 		$ids['page'] = array_map('intval', (array) $db->loadResultList());
 
 		$db->setPreparedQuery("
-			SELECT q.`id` FROM `#__configbox_questions` AS q
-			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			SELECT q.`id` FROM `#__cbx_questions` AS q
+			INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
 			WHERE p.`product_id` = ? ORDER BY p.`ordering`, q.`ordering`, q.`id`", array($productId));
 		$ids['question'] = array_map('intval', (array) $db->loadResultList());
 
 		$db->setPreparedQuery("
-			SELECT a.`id` FROM `#__configbox_answers` AS a
-			INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id`
-			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			SELECT a.`id` FROM `#__cbx_answers` AS a
+			INNER JOIN `#__cbx_questions` AS q ON q.`id` = a.`question_id`
+			INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
 			WHERE p.`product_id` = ? ORDER BY p.`ordering`, q.`ordering`, a.`ordering`, a.`id`", array($productId));
 		$ids['answer'] = array_map('intval', (array) $db->loadResultList());
 
@@ -555,7 +563,7 @@ class ConfigboxBuilderWorkingCopy {
 	 */
 	protected static function getTargetIds($row) {
 
-		$map = self::decode($row->record_map);
+		$map = self::decodeByClass($row->record_map);
 
 		foreach (ConfigboxProductTransferValidationHelper::getIdsOfOtherProducts((int) $row->product_id, $map) as $modelClass => $ids) {
 			$map[$modelClass] = array_diff($map[$modelClass], $ids);
@@ -673,11 +681,11 @@ class ConfigboxBuilderWorkingCopy {
 	 */
 	protected static function ownCalculations($copyProductId, array $created) {
 
-		$ids = array_values($created['ConfigboxModelCalculations'] ?? array());
+		$ids = array_values($created[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class] ?? array());
 
 		if ($ids) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_calculations` SET `product_id` = :product WHERE `id` IN (:ids)", array('product' => (int) $copyProductId, 'ids' => $ids));
+			$db->setPreparedQuery("UPDATE `#__cbx_calculations` SET `product_id` = :product WHERE `id` IN (:ids)", array('product' => (int) $copyProductId, 'ids' => $ids));
 			$db->query();
 		}
 	}
@@ -757,7 +765,19 @@ class ConfigboxBuilderWorkingCopy {
 	 * @return string
 	 */
 	protected static function getClass($modelName) {
-		return get_class(KenedoModel::getModel($modelName));
+		return \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore(KenedoModel::getModel($modelName));
+	}
+
+	/**
+	 * A kept map whose keys are model classes (`record_map`, `segments`), keyed by the classes under the namespace.
+	 * A working copy that was made before the component named its classes that way has the names from before in
+	 * its row (ConfigboxModelPages); both forms are read. @see \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys()
+	 *
+	 * @param string $json
+	 * @return array
+	 */
+	protected static function decodeByClass($json) {
+		return \Rovexo\CbxCore\Framework\Compat\NewNames::inKeys(self::decode($json));
 	}
 
 	/**
@@ -795,8 +815,8 @@ class ConfigboxBuilderWorkingCopy {
 				$db = KenedoPlatform::getDb();
 				$db->setQuery("
 					SELECT w.* FROM `#__cbx_builder_working_copy` AS w
-					INNER JOIN `#__configbox_products` AS p ON p.`id` = w.`product_id`
-					INNER JOIN `#__configbox_products` AS c ON c.`id` = w.`copy_product_id` AND c.`published` = '0'");
+					INNER JOIN `#__cbx_products` AS p ON p.`id` = w.`product_id`
+					INNER JOIN `#__cbx_products` AS c ON c.`id` = w.`copy_product_id` AND c.`published` = '0'");
 				self::$rows = (array) $db->loadObjectList();
 			}
 		}

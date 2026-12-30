@@ -33,7 +33,12 @@ From there the CBX screens are the same as on every other host.
 - **Your CBX menu is shorter.** It has no **Product Lists**, **Orders**, **Customers**,
   **Payments**, **Reviews**, **Store Information**, **Customer Fields** or **Notifications**, and
   **Settings** has no **Payment Methods**, **Shipping** or **Countries and regions** section. Those parts of
-  the menu this section describes are deliberately absent, not broken.
+  the menu this section describes are deliberately absent, not broken. With Commerce switched on, the menu
+  has a **Commerce** group with **Quotes**, **Orders**, **Companies** and **All customers**; **Orders** there
+  are CBX's records of orders placed from a quote or by a purchasing system. The **Automation** group has
+  **Keys**, **Webhooks** and **Customer webhooks**.
+- **With Commerce, your customers have CBX's customer area too.** They sign in with their Magento account,
+  and its **Orders** tab lists the shop's orders when **Show the shop's orders in the customer area** is on.
 - **Protect the private folders on nginx.** CBX keeps the store's own files and documents in
   `pub/media/rovexo/customer/private` and `pub/media/rovexo/store/private`. Magento's nginx
   configuration ignores the `.htaccess` that keeps visitors out - add the rule from

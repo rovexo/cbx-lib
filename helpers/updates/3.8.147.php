@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Account security: ConfigBox's own factor store, for the platforms that have no store a storefront
  * customer's sign-in factors could live in (WordPress, Magento 2 - its two-factor module is for admin

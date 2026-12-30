@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Agent commerce protocols: ACP and UCP checkout sessions, verified agent identities, protocol webhooks.
  *

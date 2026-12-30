@@ -348,7 +348,7 @@ class ConfigboxConditionQuestionProperty extends ConfigboxCondition {
 	protected function questionExists($questionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_questions` WHERE `id` = :id", array('id' => (int) $questionId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_questions` WHERE `id` = :id", array('id' => (int) $questionId));
 
 		return (intval($db->loadResult()) != 0);
 
@@ -362,7 +362,7 @@ class ConfigboxConditionQuestionProperty extends ConfigboxCondition {
 	protected function answerBelongsToQuestion($answerId, $questionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_answers` WHERE `id` = :answerId AND `question_id` = :questionId", array('answerId' => (int) $answerId, 'questionId' => (int) $questionId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_answers` WHERE `id` = :answerId AND `question_id` = :questionId", array('answerId' => (int) $answerId, 'questionId' => (int) $questionId));
 
 		return (intval($db->loadResult()) != 0);
 
@@ -501,7 +501,7 @@ class ConfigboxConditionQuestionProperty extends ConfigboxCondition {
 	protected static function questionTakesAnswers($questionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_answers` WHERE `question_id` = :id", array('id' => (int) $questionId));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_answers` WHERE `question_id` = :id", array('id' => (int) $questionId));
 
 		return (intval($db->loadResult()) != 0);
 

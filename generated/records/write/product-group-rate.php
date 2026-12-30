@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductGroupRates::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel::getPropertyDefinitions()
  * Table:      #__cbx_product_group_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductGroupRates, not here.
+ * Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_product_group_rate record - the storage-data object
- * ConfigboxModelProductGroupRates::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordProductGroupRate.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

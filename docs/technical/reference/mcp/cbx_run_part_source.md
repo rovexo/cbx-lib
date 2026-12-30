@@ -7,7 +7,7 @@ A part source (entity "part-source": an ERP, a feed, a drop folder): "test" asks
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `materials:write` |
+| Needs | `materials:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it acts again; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":true}` |
 

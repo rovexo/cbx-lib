@@ -7,7 +7,7 @@ Clear the failed-migration freeze, and optionally move the version pointer so sc
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:write` |
+| Needs | `system:manage` |
 | What it does to the store | Changes the store; can remove or overwrite data (a host should ask first); repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":true,"idempotentHint":true,"openWorldHint":false}` |
 

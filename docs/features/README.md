@@ -26,11 +26,13 @@ anyone who needs the "why", not yet the "how". For the how: the [Admin Guide](..
 > [the agentic storefront](latest/agentic-storefront.md) ·
 > [the AI assistant](latest/ai-assistant.md) ·
 > [payments & commerce](latest/payments-and-commerce.md) ·
+> [shipping](latest/shipping.md) ·
 > [sales partners](latest/sales-partners.md) ·
 > [companies (B2B accounts)](latest/b2b-companies.md) ·
 > [agentic procurement](latest/agentic-procurement.md) ·
 > [site search](latest/site-search.md) ·
 > [catalog operations](latest/catalog-operations.md) ·
+> [AI translations](latest/translations.md) ·
 > [materials lists](latest/materials-lists.md) ·
 > [webhooks](latest/webhooks.md) ·
 > [prices & tax display](latest/prices-and-tax-display.md) ·
@@ -74,6 +76,10 @@ quotations, invoices, order processing, transactional e-mails, taxes, shipping a
 (extensible PSP connectors). On Magento 2, CBX instead plugs its configurator into Magento's
 own cart/checkout/orders — you choose the commerce brain per platform.
 
+In CBX's Commerce checkout, carriers such as USPS, Canada Post, EasyPost and Sendcloud can give their live price for
+the configured size, and **Dispatch** gets the order out: parcels, papers, labels, tracking.
+
+- [Shipping: carriers' prices, Dispatch and tracking](latest/shipping.md)
 - [Commerce setup: groups, currencies, taxes, shipping, payment](../functional/com_configbox_commerce_setup.md)
 - [Running the shop: orders, customers, notifications](../functional/com_configbox_operations.md)
 - [Admin Guide: commerce](../admin-guide/README.md) ·
@@ -148,6 +154,10 @@ geography-aware rates are built in. Customer **groups** are the B2B policy hub: 
 and tax mode, whether a group sees prices at all, per-group shipping methods, and quotation (RFQ)
 workflows alongside direct orders.
 
+AI can translate the whole catalogue into a language you add, with your store's AI key or through your own AI agent.
+You check the texts in the shop before customers see them *(add-on: AI agents, procurement and API)*.
+
+- [AI translations](latest/translations.md)
 - [Configuration & settings, per option](../functional/com_configbox_configuration.md)
 - [Commerce setup: groups, currencies, tax, geography](../functional/com_configbox_commerce_setup.md)
 
@@ -197,7 +207,8 @@ Not headline capabilities — the everyday friction that gets filed down release
 Agencies and in-house developers get a **supported, upgrade-safe extension layer**: override
 templates, add fields to stock models, write event observers, payment connectors, custom rule
 conditions, custom admin field types, frontend JS/CSS modules — and even **site-specific CLI
-commands** — all in one directory that updates never touch. This is the feature that keeps
+commands** — all in one directory that updates never touch. A single class of the core can be replaced by a small one of
+your own, and a command checks the folder against a new version before you update. This is the feature that keeps
 customized CBX stores updatable for years.
 
 **→ [The customization layer, in full](customization-layer.md)** (this track's deep-dive section)
@@ -206,8 +217,8 @@ customized CBX stores updatable for years.
 
 The sections above describe CBX as it stands. **[Latest features](latest/README.md)** is the other
 cut of the same product: what has landed since the 4.0 line opened — across the storefront, the admin,
-the HTTP API, the CLI, the MCP server, the AI assistant, payments, catalog operations and the extension
-layer — one child article per area, same linking rule.
+the HTTP API, the CLI, the MCP server, the AI assistant, payments, shipping, catalog operations, translations and the
+extension layer — one child article per area, same linking rule.
 
 | Article | In one line |
 |---|---|
@@ -220,17 +231,19 @@ layer — one child article per area, same linking rule.
 | [Agentic procurement](latest/agentic-procurement.md) | Assistants and machine clients that request quotes and order within a mandate; purchasing systems via PunchOut and purchase orders - four end to end, two for the cart |
 | [The AI assistant](latest/ai-assistant.md) | The configurator chat advisor, up to the checkout and the quote request, and the product finder |
 | [Payments & commerce](latest/payments-and-commerce.md) | The payment ledger and state machine, fourteen providers, and the commerce module for quotes, orders and companies |
+| [Shipping](latest/shipping.md) | New in 4.2: carriers' live prices in the checkout, Dispatch for packing, papers and labels, parcels with their status, partly shipped orders |
 | [Sales partners](latest/sales-partners.md) | The dealer channel: requests, approval, company records, commission and overage, automatic or manual quote pricing, prices in layers, partner area, managers, territories and the map |
 | [Companies (B2B accounts)](latest/b2b-companies.md) | Company records, members with roles, spending limits and approvals |
 | [Site search](latest/site-search.md) | The catalog in Joomla's Smart Search, per language, options included |
 | [Catalog operations](latest/catalog-operations.md) | Move, copy and delete a product with its whole graph |
+| [AI translations](latest/translations.md) | New in 4.2: the catalogue translated into a language you add, checked in the shop, then shown to customers |
 | [Materials lists](latest/materials-lists.md) | A bill of materials resolved from the configuration and frozen onto every order |
 | [Webhooks](latest/webhooks.md) | Signed, retried JSON events to other systems |
 | [Prices & tax display](latest/prices-and-tax-display.md) | Net or gross by customer group, the tax rate next to every amount, EU VAT by the document's addresses, documents in the customer's currency, prices on request |
 | [Legal, tax & data protection (GDPR)](latest/legal-and-data-protection.md) | GDPR tools (the customer's data download, export and anonymising on request, staff activity, cookie consent), the legal checkout and withdrawal, the EU One-Stop Shop, invoices and e-invoices, a country guide - not legal or tax advice |
 | [Accounts & sign-in](latest/accounts-and-sign-in.md) | A sign-in page and modal, a second sign-in step and passkeys, invitations, customer and partner areas, one signed-in state |
 | [Documents & branding](latest/documents-and-branding.md) | Logo and store details on every e-mail and A4 PDF, the configuration code on each line |
-| [Platform & extensibility](latest/platform-and-extensibility.md) | Generated types, prepared statements, exceptions, and what the customization layer can extend |
+| [Platform & extensibility](latest/platform-and-extensibility.md) | New in 4.2: services under `src/`, `cbx_` tables, ES modules, a check for customizations. Also generated types, prepared statements, exceptions, and what the customization layer can extend |
 | [The customization layer](customization-layer.md) | The upgrade-safe extension layer, in depth |
 
 **→ [Latest features](latest/README.md)** (this track's what's-new section)

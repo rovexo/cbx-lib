@@ -22,7 +22,7 @@ each one off and write your own subject and text.
 |---|---|---|
 | **Order received** | the customer | as soon as the order exists - also when it is paid by invoice, on account or by bank transfer. It says what happens next and, when the payment is still open, how to pay. When the payment came with the order, it says so: then this is the only e-mail. |
 | **Payment received** | the customer | when the payment arrives later - from the provider, or when you mark the order as paid |
-| **Order shipped** | the customer | when you set the order to Shipped - with the carrier and the tracking number if you entered them. For DHL, UPS, DPD, GLS, FedEx and Austrian Post the number links to the carrier's tracking page |
+| **Order shipped** | the customer | when you set the order to Shipped, or mark its parcels as shipped in [Dispatch](pack-and-ship.md) and leave the e-mail to the customer switched on. If only a part leaves, the e-mail says that a part of the order is on its way and what follows; every further part gets its own. Setting the order to Partly shipped by hand sends nothing. You can also send it when you [add a tracking number](follow-the-parcels-of-an-order.md). It names the carrier and the tracking number if you entered them. For DHL, UPS, DPD, GLS, FedEx and Austrian Post the number links to the carrier's tracking page |
 | **Order cancelled** | the customer | when you set the order to Cancelled |
 | **New order** | you | with every order - the subject starts with the order number |
 | **Payment received** | you | when a payment arrives later |

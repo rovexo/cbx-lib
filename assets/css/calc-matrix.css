@@ -241,7 +241,6 @@
 }
 
 /* Value cells: right-aligned, tabular figures, room to breathe */
-.dragtable-drag-wrapper .cb-matrix-price,
 .view-admincalcmatrix .cb-matrix-table .cb-matrix-price {
 	display:block;
 	width:var(--cb-matrix-cell-width);
@@ -388,44 +387,15 @@
 	display:inline-block;
 }
 
-.dragtable-drag-wrapper {
-	position: absolute;
-	z-index: 1000;
+/* A column that is being moved (configbox/sortable): its cells stand out, the header above the rest */
+.view-admincalcmatrix .cb-matrix-table thead th.cb-sorting {
+	z-index:6;
 }
 
-.dragtable-drag-wrapper .dragtable-drag-col {
-	opacity: 0.7;
-}
-
-.dragtable-col-placeholder {
-	color:var(--cb-text-faint);
-}
-
-.dragtable-col-placeholder th {
-	background:var(--cb-surface-3);
-}
-
-.dragtable-col-placeholder td {
-	background:var(--cb-surface);
-	padding-top:5px;
-
-}
-
-.dragtable-drag-wrapper td {
-	padding-bottom:0px!important;
-}
-
-.dragtable-col-placeholder * {
-	opacity: 0.0;
-	visibility: hidden;
-}
-
-.view-admincalcmatrix .cb-matrix-table .ui-state-highlight {
-	height:calc(2.2 * var(--cbx-rem, 1rem));
-}
-
-.view-admincalcmatrix .cb-matrix-table .ui-sortable-helper td {
-	padding-left:20px;
+.view-admincalcmatrix .cb-matrix-table td.cb-sorting,
+.view-admincalcmatrix .cb-matrix-table th.cb-sorting {
+	background:var(--cb-matrix-head-active);
+	box-shadow:none;
 }
 
 /* The add buttons, at the edge they grow */

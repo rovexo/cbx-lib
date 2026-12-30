@@ -16,6 +16,8 @@ what its detail page, listing tile and configurator look like.
   Composite shows the preview frame straight away, so an empty gap beside the questions means
   the artwork is not uploaded yet. The base image is optional; layers can render over nothing.
 - **Base price** and tax class — the price before any options are chosen.
+- **Size and packing for shipping** — length, width and height of one packed piece, and how many go into one parcel.
+  Carriers give no price without them.
 - **Materials list** — the parts production needs for each configuration: rows, groups and
   reference configurations. New to it? Start with
   [Build your first materials list](../materials/build-your-first-materials-list.md).

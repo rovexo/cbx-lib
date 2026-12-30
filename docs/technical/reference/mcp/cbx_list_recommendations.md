@@ -7,7 +7,7 @@ The recommendations the caller may see, as the Recommendations screen lists them
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:read` |
+| Needs | `conversations:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

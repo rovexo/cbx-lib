@@ -265,6 +265,7 @@ class ConfigboxCommerce2Dashboard {
 		$notes = array(
 			'pending'   => KText::_('DASHBOARD_C2_ORDER_NOTE_PENDING', 'Not confirmed yet'),
 			'confirmed' => KText::_('DASHBOARD_C2_ORDER_NOTE_CONFIRMED', 'To ship'),
+			'partly_shipped' => KText::_('DASHBOARD_C2_ORDER_NOTE_PARTLY', 'The rest is to ship'),
 		);
 
 		foreach (array_keys($labels) as $status) {

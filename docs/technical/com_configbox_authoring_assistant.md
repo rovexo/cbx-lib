@@ -30,8 +30,8 @@ So this is not an authoring feature. It is a **client** of one:
         ┌───────────────────────────┼───────────────────────────┐
         │                           │                           │
    MCP stdio                  MCP over HTTP              the admin panel
-   (shell access              (POST /cbx-api/mcp,        (this page —
-    is the boundary)           OAuth 2.1 bearer)          core.manage)
+   (the key                   (POST /cbx-api/mcp,        (this page —
+    in CBX_KEY)                OAuth 2.1 bearer)          core.manage)
 ```
 
 The panel's tools **are** `ConfigboxMcpHelper::getToolDefinitions()`, mapped three keys wide into
@@ -46,14 +46,14 @@ documentation and Commerce (`cbx_describe_backoffice`, `cbx_backoffice_link`, `c
 assistant in Cowork knows too. The briefing only says when to reach for them.
 
 The two clients are therefore interchangeable in capability. A store that would rather work from
-Cowork mints a `catalog:write` token and gets the same reach; a store that would rather not open an
+Cowork uses a key with `catalog:manage` and gets the same tools; a store that would rather not open an
 HTTP surface at all uses the panel and never mints one.
 
 | | Panel | Cowork / MCP over HTTP |
 |---|---|---|
-| Tools | The registry, minus `cbx_shop_*`, plus `show_screen` | The registry, filtered by the token's scopes |
-| Authorization | Host permission `com_configbox.core.manage` | Bearer token scopes |
-| Reach | The `ai_admin_reach` setting (catalog / store / everything) | Whatever the token was minted with |
+| Tools | The registry, minus `cbx_shop_*`, plus `show_screen` | The registry, filtered by the key's permissions |
+| Authorization | The person's permissions in the back office | The key as a bearer token |
+| Permissions | The person's own, limited by `ai_admin_areas` | The key's |
 | Sees the admin's screen | Yes — it drives it (`show_screen`) and links to it | No — it gives the admin links (`cbx_backoffice_link`) |
 | Model and key | The store's own settings | The client's |
 
@@ -64,25 +64,25 @@ HTTP surface at all uses the panel and never mints one.
 | Path | What it is |
 |---|---|
 | `helpers/adminassistant.php` | `ConfigboxAdminAssistantHelper` — the turn loop, the tool bridge, the safety guarantees, the journal writes |
-| `controllers/adminassistant.php` | The tasks: `startConversation`, `sendMessage`, `getActivity`, `stopTurn`, `listConversations`, `loadConversation`, `deleteConversation`, `uploadImage`. **The permission check lives here** |
+| `src/Assistant/Controllers/Admin/AssistantController.php` | The tasks: `startConversation`, `sendMessage`, `getActivity`, `stopTurn`, `listConversations`, `loadConversation`, `deleteConversation`, `uploadImage`. **The permission check lives here** |
 | `views/adminassistant/` | The panel shell. Every runtime string is a `data-label-*` attribute — this component translates in PHP, never in JavaScript |
-| `assets/javascript/adminassistant.js` | AMD module `configbox/adminassistant` — the transcript, the poll, the navigation |
+| `assets/javascript/adminassistant.js` | Module `configbox/adminassistant` — the transcript, the poll, the navigation |
 | `assets/css/adminassistant.css` | Tokens only (`--cb-*`); local `--cbaa-*` for sizing |
 | `helpers/productsnapshot.php` | `ConfigboxProductSnapshotHelper` — naming, listing and pruning the automatic safety copies |
 | `helpers/imagefetch.php` | `ConfigboxImageFetchHelper` — fetching an image from a URL safely enough to put on a product (SSRF guard, manual redirects, byte sniffing, size cap), and `assertFitsProperty()`: whether the TARGET FIELD takes it, by that field's own allow lists |
 | `helpers/assistantupload.php` | `ConfigboxAssistantUploadHelper` — images an administrator adds to the chat box: kept per administrator, found by id, turned into image blocks and upload lines, pruned with the conversations |
-| `helpers/updates/3.8.34.php`, `3.8.35.php`, `3.8.36.php` | `#__configbox_config_admin_assistant`, the settings side table, its retention column, and the nullability every externally stored settings group needs |
-| `models/config.php` | The settings group `ai_admin_start` … `ai_admin_end` |
+| `helpers/updates/3.8.34.php`, `3.8.35.php`, `3.8.36.php` | `#__cbx_config_admin_assistant` (old name `#__configbox_config_admin_assistant`), the settings side table, its retention column, and the nullability every externally stored settings group needs |
+| `src/Store/Models/ConfigModel.php` | The settings group `ai_admin_start` … `ai_admin_end` |
 
 ---
 
 ## 3. Authorization — the constraint the tool layer deliberately does not carry
 
 `ConfigboxMcpHelper` checks each tool's scope against the granted set, but it does not decide the
-grant: stdio's comes from the command line (shell access is the boundary), the HTTP transport's from
+grant: stdio's comes from the key in `CBX_KEY`, the HTTP transport's from
 the bearer token it authenticated. **A new in-process caller inherits neither.** Without a check of its own, any
 logged-in back-end user — a shop assistant with access to one order screen — would hold
-`catalog:write` through a chat box.
+`catalog:manage` through a chat box.
 
 Two things provide it:
 
@@ -91,57 +91,28 @@ Two things provide it:
    load-bearing, not cosmetic, and every task opens with
    `$this->isAuthorized() or $this->abortUnauthorized();`.
 
-2. **A narrower grant than the admin has by hand.** `getScopeGrant()` reads `ai_admin_reach` and
-   sets the granted scopes for the turn — `catalog` by default, which is *less* than a Super User
-   could do through the normal screens. Storefront scopes are never in the grant, and
-   `getToolDefinitions()` additionally refuses any `cbx_shop_*` tool explicitly: "shop as a
+2. **What the person at the panel may do, narrowed by the store.** `AssistantLimit::getPermissions()` takes the permissions of
+   whoever acts and keeps what the store's setting allows. The setting `ai_admin_areas` has a level per area: nothing, view or
+   manage; `ai_admin_decisions` adds the rights to decide and to price for people who hold them. The limit gives no right to
+   anybody. Customers' areas are never in it, and `getToolDefinitions()` additionally refuses any `cbx_shop_*` tool: "shop as a
    customer" is exactly the capability nobody expects an admin panel to have.
 
-   **What the assistant may also read** (`ai_admin_read_also`, migration 3.8.680) adds scope areas at
-   `read` only on top of `catalog` or `store` (`store` gets the law and tax figures of `cbx_get_store_health` without
-   it): `orders`, `customers`, `system` (`getReadAlsoChoices()`, event
-   `onConfigboxGetAdminAssistantReadAlsoChoices`). The reach still decides what it changes; `everything` reads them
-   all already. `narrowToAdministrator()` drops an area whose screens (`controllers` of the choice) the administrator
-   may not open (`ConfigboxBackOfficePermissions::mayOpenController()`). `describeReach()` names exactly what the
-   model may read and what not, and points to this setting for what is closed - before, its "you may read more than
-   you may change" sent the model into an `orders:read` refusal.
+   `AssistantLimit::CLOSED_AREAS` (`system`, `code`) are not offered, nor is the export of personal data. Permission to run PHP
+   on the server is given to a person by hand and never rides in on a convenience, so the system prompt says it outright:
+   writing or importing a code calculation is refused **by design**; the model builds everything else and tells the admin that
+   part is theirs, offering a formula or a matrix where one would do.
 
-   **The conversations area is in every reach** (December 2026): recommendations say what to improve in
-   the catalog, so the panel reads them and sets their status whatever the reach.
-   `narrowToAdministrator()` takes it away from whoever sees neither the recommendations nor the
-   journal. A screen offers the panel a message with a button carrying `data-cb-assistant-prompt`: the
-   panel opens with the text in the box, not sent.
+   A decision (`AssistantLimit::isDecision()`) is asked for at the panel every time, whoever it works for.
 
-   **Not even `everything` includes `code:write` — decided, 2026-09-14.** The rule the whole scope
-   model rests on is that permission to run PHP on the server is spelled out by hand and never rides
-   in on a convenience — no mint preset includes it — and a three-option dropdown in a settings screen
-   is exactly such a convenience. So the widest reach is `getFullGrant()` minus the code scope, and the
-   option says so in its own words. An administrator writes a code calculation in the calculations
-   screen as before; what they cannot do is hand that to a chat panel by picking the widest-sounding
-   option. This was left open for a second opinion when it was built and has been confirmed since, so
-   the system prompt now says it outright: writing or importing a code calculation is refused **by
-   design**, the model builds everything else and tells the admin that part is theirs, offering a
-   formula or a matrix where one would do.
+   A screen offers the panel a message with a button carrying `data-cb-assistant-prompt`: the panel opens with the text in the
+   box, not sent.
+
+Recommendations are shown to whoever may see them in the workflow (`ConfigboxRecommendationWorkflow::maySeeList()`); the
+transcripts need `conversations:view`. The briefing states in words what the assistant may do and tells the model to say so,
+with a link to the setting, when a request falls outside it. A regional sales manager never reaches the panel:
+`adminassistant` is not among their screens.
 
 ---
-
-3. **Never more than the administrator at the panel may do by hand** (`narrowToAdministrator()`,
-   December 2026). The reach is the store's decision about the assistant, not a promotion for whoever
-   is using it. Without the *Edit ConfigBox settings* permission (`ConfigboxBackOfficePermissions`) the
-   store area is read-only for the turn — they cannot open Settings, so their assistant cannot change
-   it. The conversations area stays for whoever may see the journal (`currentUserMayViewJournal()`) **or**
-   has recommendations on their list (`ConfigboxRecommendationWorkflow::maySeeList()` - a group's
-   recipients, the supervisor, assignees), as the Recommendations screen does; someone with only the
-   latter is refused the transcripts per call - the journal tools and every `chat-*` entity read ask
-   the journal gate again (`ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity()`), and the
-   recommendation tools act as that person in the workflow, with its own checks. Without either the
-   area leaves the grant, as those screens leave their menu. A Commerce change is asked once more per call
-   (`ConfigboxMcpBackOfficeHelper::assertActingUserMayChange()`): deciding an approval needs the
-   person's `approvals` capability, and any change needs the type's screen to be one they may open -
-   the REST actions underneath trust their caller. A regional sales manager never reaches the
-   panel at all: `adminassistant` is not on their screen allow-list. The briefing states the resulting
-   reach in words (`describeReach()`) and tells the model to say so, with a link to the setting, when a
-   request falls outside it.
 
 ## 4. The safety guarantees, and why they are code
 
@@ -182,6 +153,19 @@ a `cbx_create_entity` with half its fields writes without complaint, because a m
 looks unset. The last block is therefore dropped from both the echoed content and the call list when
 `stop_reason` is `max_tokens`; the two must move together, since every `tool_use` sent back needs a
 matching `tool_result`. Verified by forcing a 90-token budget: the API does return the partial block.
+
+### Who is not a full administrator is asked first
+
+For everybody whose `getBackOfficeAccessLevel()` is not `full`, `askFirst()` runs no call that deletes something or changes
+an order, a payment or a customer before the person said yes. The first call is journaled with the outcome
+`waits_for_yes` and answered "NOT DONE YET"; the same call (same tool, same arguments, in any order) runs once the person
+has written again, within 24 hours, once per yes. In an administrator's own Claude app there are no turns: there the call
+runs when it is made a second time, and the app asks in its own window.
+
+Which calls those are is `ConfirmedCalls::needsConfirmation()` (`src/Assistant/BackOffice/Confirmations/`): every change
+in the areas `orders` and `customers`, and every tool annotated destructive, less the uses that delete nothing (a
+`dry_run`, a package imported as a new product, a note on a recommendation). A store replaces the class to ask about more
+or less, see [Customizing the back-office assistant](../customization/com_configbox_back_office_assistant.md#what-it-asks-about-first).
 
 ### The destructive tools still need words
 
@@ -243,14 +227,14 @@ Restoring is itself a write to an existing product, so `ensureSnapshot()` snapsh
 first. That is not circular: it is what makes restoring the *wrong* snapshot recoverable.
 
 **A product with a code calculation could not be restored at all**, and that was the sharpest edge on
-this whole feature. Exporting is `catalog:write`; importing a package that carries PHP wanted
-`code:write`, which no preset grants and the assistant never has. So the products where a mistake is
+this whole feature. Exporting is `catalog:manage`; importing a package that carries PHP wanted
+`code:manage`, which no preset grants and the assistant never has. So the products where a mistake is
 most expensive got a backup with no way back, and the refusal arrived as a complaint about importing
 foreign PHP — which is not what a restore of this install's own copy is. The gate asks a sharper
 question now (`packageInstallsForeignCode()`): an `exact` import whose code calculations are
 byte-identical to the ones already stored under those ids installs nothing and needs nothing extra.
-Code that DIFFERS still needs `code:write`, and so does every `new`-ids import. Pinned by three tests
-in `mcp-product-transfer.spec.ts`, which run under a real `catalog:write`-only grant rather than the
+Code that DIFFERS still needs `code:manage`, and so does every `new`-ids import. Pinned by three tests
+in `mcp-product-transfer.spec.ts`, which run under a real `catalog:manage`-only grant rather than the
 suite's full one.
 
 **In the panel**, a snapshot row carries a **Restore this** button — and it does not restore. It
@@ -566,8 +550,7 @@ one place every caller-supplied reference goes through: it requires the `AADV-` 
 answer — an empty trail — so the endpoint is not an oracle for which references exist.
 
 Note that `user_id` on an authoring conversation holds the **host** account id (the back-office
-user), not a ConfigBox customer id as it does on the storefront. The back office has no customer;
-before this every admin conversation landed on `user_id` 0.
+user), not a ConfigBox customer id as it does on the storefront: the back office has no customer.
 
 Pinned by `tests/specs/backend/assistant-conversation-ownership.spec.ts`, which is token-free.
 
@@ -575,7 +558,7 @@ Pinned by `tests/specs/backend/assistant-conversation-ownership.spec.ts`, which 
 
 ## 9. The journal is shared — and the pipeline over it is not
 
-Conversations, turns and events live in `#__configbox_chat_conversations`, `_turns` and `_events`,
+Conversations, turns and events live in `#__cbx_chat_conversations` (old name `#__configbox_chat_conversations`), `_turns` and `_events`,
 the same tables the storefront advisor uses. The shape fits (`surface`, `reply`, `product_id` and
 `cart_position_id` were already nullable) and a second set would drift.
 
@@ -602,18 +585,18 @@ install-size signal, not a behavioural one, and no content leaves with it.
 
 ## 10. Settings
 
-Their own side table, `#__configbox_config_admin_assistant` (migration `3.8.34`), and their own
+Their own side table, `#__cbx_config_admin_assistant` (migration `3.8.34`), and their own
 group in the settings form. All they share with the storefront advisor is the **API keys**
 — one per provider, see [AI providers](com_configbox_ai_providers.md) — resolved through
 `ConfigboxChatAdvisorHelper::getSettings()`. The model may come from a different provider than the advisor's.
 
 | Field | Default | What it does |
 |---|---|---|
-| `ai_admin_enabled` | `0` | **Off.** It writes to the live catalog with no undo, so an upgrade must not silently acquire an assistant with `catalog:write` |
+| `ai_admin_enabled` | `0` | **Off.** It writes to the live catalog with no undo, so an upgrade must not silently acquire an assistant with `catalog:manage` |
 | `ai_admin_model` | empty — *Recommended, currently Claude Sonnet 5* | Authoring is long-horizon work with many tool calls; a cheaper model loses the thread of a twenty-step build. **Empty is a listed choice**, not a missing one: the settings row exists before anyone opens the group, and an edit form renders what it loaded rather than the declared default — so it used to say "none selected" on a store that was running Sonnet |
 | `ai_admin_max_tokens` | `8000` | See below |
-| `ai_admin_reach` | `catalog` | `catalog`, `store` or `everything` — the scope grant for a turn. None of the three includes `code:write` |
-| `ai_admin_read_also` | empty | Comma-separated scope areas read on top of the reach: `orders`, `customers`, `system` (property type `checkboxes`). Shown for `catalog` and `store` only. |
+| `ai_admin_areas` | `catalog:manage,materials:manage,conversations:manage,settings:view` | One level per area: the most the assistant may do. `none` closes every area. The system, PHP code and personal data are not offered |
+| `ai_admin_decisions` | `0` | Whether it may decide on requests and price quotes, for people who may do that themselves; it asks for a yes before each |
 | `ai_admin_snapshot_keep` | `10` | Automatic safety copies kept per product. 0 means the default, never "delete them all" — `prune()` reads it the same way |
 | `ai_admin_follow_along` | `1` | Default for the panel's own toggle |
 
@@ -660,6 +643,6 @@ process-per-call in general.
 
 - [MCP server](com_configbox_mcp_server.md) — the tool registry, the semantics, `cbx_verify_product`
 - [MCP server internals](com_configbox_mcp_server_internals.md) — transports, dispatch, isolation
-- [API tokens and scopes](com_configbox_api_tokens_and_scopes.md) — what a `catalog:write` token can do
+- [API tokens and scopes](com_configbox_api_tokens_and_scopes.md) — what a `catalog:manage` token can do
 - [Chat advisor](com_configbox_chat_advisor.md) — the storefront assistant and the journal it shares
 - [Admin theming](com_configbox_admin_theming.md) — the `--cb-*` tokens the panel is built from

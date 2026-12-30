@@ -11,8 +11,8 @@ defined('CB_VALID_ENTRY') or die();
  * plaintext against casual reads, and the limitation is documented rather than hidden.
  *
  * Values are self-describing: `enc:v1:<base64(nonce.box)>`. Anything without the prefix reads as
- * plaintext — that is the migration story (pre-encryption blobs keep working; the next save
- * through the settings builder encrypts) and the test-fixture story (seeds may write plaintext).
+ * plaintext and is encrypted by the next save through the settings builder (test seeds may write
+ * plaintext).
  */
 class ConfigboxSecretStore {
 

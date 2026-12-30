@@ -3,7 +3,9 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * @var $this ConfigboxViewCommerce2Checkout
  *
- * The error summary at the top of the checkout: hidden until "Place order" finds something missing or wrong. Then
+ * The error summary: a box that lists what "Place order" found missing or wrong. The stock checkout and quote request
+ * do not render it any more (what is wrong is said at its field, and the first such field is brought into view); a
+ * store's template that renders this part at the top of its form gets the list back. Hidden until then. Then
  * configbox/fielderrors (showSummary()) fills the list - one link per problem, in the order of the page, each moving
  * the focus to its field - writes the heading from data-text-one / data-text-many (%s = the number) and gives the
  * summary the focus, so a screen reader reads it first. Each item goes when its field is put right; the summary goes

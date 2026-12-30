@@ -1,32 +1,28 @@
-/* global define: false */
 
 /**
  * @module configbox/rfq
  *
  * The quotation request (views/rfq): the address, a comment, and Get Quote.
  */
-define(['cbj', 'configbox/customerformpage'], function(cbj, customerFormPage) {
+import cbj from 'cbj';
+import customerFormPage from 'configbox/customerformpage';
 
-	"use strict";
+/**
+ * @exports configbox/rfq
+ */
+const module = {
 
-	/**
-	 * @exports configbox/rfq
-	 */
-	const module = {
+	initRfqPage: function() {
+		cbj(document).on('click', '.view-rfq .trigger-request-quotation', module.onQuoteRequested);
+	},
 
-		initRfqPage: function() {
-			cbj(document).on('click', '.view-rfq .trigger-request-quotation', module.onQuoteRequested);
-		},
+	onQuoteRequested: function() {
+		const view = this.closest('.view-rfq');
+		customerFormPage.submit(this, view, 'rfq', 'processQuotationRequest', {
+			comment: view.querySelector('#comment')?.value ?? '',
+		});
+	}
 
-		onQuoteRequested: function() {
-			const view = this.closest('.view-rfq');
-			customerFormPage.submit(this, view, 'rfq', 'processQuotationRequest', {
-				comment: view.querySelector('#comment')?.value ?? '',
-			});
-		}
+};
 
-	};
-
-	return module;
-
-});
+export default module;

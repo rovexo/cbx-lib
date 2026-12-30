@@ -70,18 +70,14 @@
             "x-configbox-property-type": "id"
         },
         "label": {
-            "description": "URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. Host-dependent: this field only applies where CBX shows the products (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": [
                 "string",
                 "null"
             ],
             "x-configbox-langtype": 19,
             "x-configbox-logical-type": "string",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-shows-products",
             "x-configbox-property-type": "translatable",
             "x-configbox-storage": "derived",
             "x-configbox-translatable": true

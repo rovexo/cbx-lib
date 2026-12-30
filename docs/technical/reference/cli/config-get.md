@@ -7,7 +7,7 @@ Print the value of one CBX setting.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:config:get [--language=<language>] [--] <key>
+php cli/joomla.php configbox:config:get [--language=<tag>] [--] <key>
 ```
 
 | | |

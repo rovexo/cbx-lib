@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 // Deleting domPDF font cache file since older versions use a constant in the file that isn't defined in newer versions.
 $domPdfCacheFiles = array(

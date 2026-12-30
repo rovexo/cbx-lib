@@ -1,0 +1,14 @@
+/* The staff sign-in on the page Approvals (views/staffsignin) and the bar above the page while somebody of the staff works
+   there. Builds on storefront.css, commerce2-partner.css and invitation.css. */
+.cb-staff-signin-view { max-width: 680px; }
+.cb-staff-signin-view .cb-staff-signin { display: flex; flex-direction: column; gap: 16px; }
+.cb-staff-signin-view .cb-staff-signin > p,
+.cb-staff-signin-view .cb-staff-signin h1 { margin: 0; }
+.cb-staff-signin-view .c2p-field { max-width: 360px; margin-bottom: 14px; }
+.cb-staff-signin-view .c2p-field.cb-staff-code { max-width: 260px; }
+.cb-staff-signin-view .cb-staff-error { color: var(--cb-danger); }
+
+.cb-staff-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-bottom: 24px; padding: 8px 16px; border: var(--cb-line-width) solid var(--cb-border); border-radius: var(--cb-radius-control); background: var(--cb-ground); font-size: var(--cb-text-sm); }
+.cb-staff-bar-note { color: var(--cb-text-muted); }
+.cb-staff-bar form { margin: 0 0 0 auto; }
+@media print { .cb-staff-bar { display: none; } }

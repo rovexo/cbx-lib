@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelSalesPartnerProducts::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\SalesPartnerProductsModel::getPropertyDefinitions()
  * Table:      #__cbx_sales_partner_product
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelSalesPartnerProducts, not here.
+ * Rovexo\CbxCore\Customer\Models\SalesPartnerProductsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_sales_partner_product record - the storage-data object
- * ConfigboxModelSalesPartnerProducts::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Customer\Models\SalesPartnerProductsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordSalesPartnerProduct.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

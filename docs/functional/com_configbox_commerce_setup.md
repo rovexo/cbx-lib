@@ -62,8 +62,7 @@ and volume discounts.
 - **Enable Save Order** — whether this group can save a cart for later.
 - **Enable Quotation Request** — whether this group can request a quote (the RFQ flow) instead of
   buying.
-- **Automated quotation download** — whether a requested quote is offered as an immediate PDF
-  download.
+- **Automated quotation download** — whether customers of the group can download their quotes as a PDF.
 - **Quote PDF attachment in notification** — whether the quote PDF is emailed with the notification.
 
 Together these gate the buy-vs-quote experience per segment (e.g. consumers buy; trade customers

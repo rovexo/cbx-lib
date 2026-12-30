@@ -9,11 +9,11 @@ defined('CB_VALID_ENTRY') or die();
  * a weight, a bound on an input, a term inside a rule. There are THREE kinds and they share almost
  * nothing but the parent row:
  *
- *   formula  a sequence of terms, evaluated as an expression      #__configbox_calculation_formulas
- *   matrix   a lookup table with a row and a column parameter     #__configbox_calculation_matrices (+_data)
- *   code     PHP, eval'd                                          #__configbox_calculation_codes
+ *   formula  a sequence of terms, evaluated as an expression      #__cbx_calculation_formulas
+ *   matrix   a lookup table with a row and a column parameter     #__cbx_calculation_matrices (+_data)
+ *   code     PHP, eval'd                                          #__cbx_calculation_codes
  *
- * The parent (`#__configbox_calculations`: name, product_id, type) has ordinary property
+ * The parent (`#__cbx_calculations`: name, product_id, type) has ordinary property
  * definitions. The three bodies do not: their models are bespoke, the formula one has no property
  * metadata at all, and the stored formula is a token stream with positional traps. So a body is
  * written in this vocabulary and translated here, once:
@@ -37,32 +37,6 @@ defined('CB_VALID_ENTRY') or die();
  * @see KenedoPropertyCalculationbody the `body` field of the calculation entity
  */
 class ConfigboxCalculationAuthoringHelper {
-
-	/**
-	 * Whether the current caller may write CODE bodies through the calculation entity's `body` field.
-	 *
-	 * FAIL CLOSED. A code body is PHP the engine evaluates; writing one needs `code:write` on top of
-	 * `catalog:write` (rule 4 of the scope vocabulary). The entity pipeline cannot see the caller's
-	 * token, so the transport says so: the REST controller switches this on for a token that carries
-	 * code:write. Every other way into the entity pipeline (the MCP generic entity tools, an admin
-	 * form) leaves it off, and a code body sent there is refused - cbx_set_calculation has its own
-	 * code:write check.
-	 *
-	 * @var bool
-	 */
-	protected static $codeBodiesAllowed = false;
-
-	/**
-	 * @param bool $allowed
-	 */
-	public static function allowCodeBodies($allowed) {
-		self::$codeBodiesAllowed = (bool) $allowed;
-	}
-
-	/** @return bool */
-	public static function codeBodiesAllowed() {
-		return self::$codeBodiesAllowed;
-	}
 
 	/**
 	 * Why the engine could not evaluate this code, or '' when it can. For the code calculation model's
@@ -316,7 +290,7 @@ class ConfigboxCalculationAuthoringHelper {
 			// the author can still see which term it was.
 			if ($productId !== null) {
 				$db = KenedoPlatform::getDb();
-				$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id", array('id' => $referenced));
+				$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_calculations` WHERE `id` = :id", array('id' => $referenced));
 				$owner = $db->loadResult();
 				if ($owner === null || $owner === false) {
 					$errors[] = 'Calculation ' . $referenced . ' does not exist.';
@@ -765,7 +739,7 @@ class ConfigboxCalculationAuthoringHelper {
 
 		if ($type === 'formula') {
 
-			$db->setQuery("SELECT `calc` FROM `#__configbox_calculation_formulas` WHERE `id` = " . $calculationId);
+			$db->setQuery("SELECT `calc` FROM `#__cbx_calculation_formulas` WHERE `id` = " . $calculationId);
 			$stored = $db->loadResult();
 
 			if ($stored === null || $stored === false) {
@@ -778,7 +752,7 @@ class ConfigboxCalculationAuthoringHelper {
 
 		if ($type === 'code') {
 
-			$db->setQuery("SELECT * FROM `#__configbox_calculation_codes` WHERE `id` = " . $calculationId);
+			$db->setQuery("SELECT * FROM `#__cbx_calculation_codes` WHERE `id` = " . $calculationId);
 			$row = $db->loadObject();
 
 			if (!$row) {
@@ -800,14 +774,14 @@ class ConfigboxCalculationAuthoringHelper {
 
 		if ($type === 'matrix') {
 
-			$db->setQuery("SELECT * FROM `#__configbox_calculation_matrices` WHERE `id` = " . $calculationId);
+			$db->setQuery("SELECT * FROM `#__cbx_calculation_matrices` WHERE `id` = " . $calculationId);
 			$row = $db->loadObject();
 
 			if (!$row) {
 				return null;
 			}
 
-			$db->setQuery("SELECT `x`, `y`, `value` FROM `#__configbox_calculation_matrices_data` WHERE `id` = " . $calculationId . " ORDER BY `y`, `x`");
+			$db->setQuery("SELECT `x`, `y`, `value` FROM `#__cbx_calculation_matrices_data` WHERE `id` = " . $calculationId . " ORDER BY `y`, `x`");
 			$cells = $db->loadObjectList();
 
 			return array('matrix' => self::projectMatrix($row, $cells));
@@ -920,7 +894,7 @@ class ConfigboxCalculationAuthoringHelper {
 		self::writeBody($calculationId, (string) $calculation->type, (int) $calculation->product_id, $body);
 
 		// A calculation is read through the cache at runtime, and nothing below purges it.
-		ConfigboxCacheHelper::purgeCache();
+		ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 		return self::read($calculationId);
 
@@ -1092,7 +1066,7 @@ class ConfigboxCalculationAuthoringHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("DELETE FROM `#__configbox_calculation_formulas` WHERE `id` = " . $calculationId);
+		$db->setQuery("DELETE FROM `#__cbx_calculation_formulas` WHERE `id` = " . $calculationId);
 		$db->query();
 
 		$row = new stdClass();
@@ -1117,6 +1091,12 @@ class ConfigboxCalculationAuthoringHelper {
 
 		self::assertCodeIsAnExpression((string) $code['code']);
 
+		$phpCode = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\PhpCode::class);
+
+		if ($phpCode->mayStore((int) $calculationId, (string) $code['code']) == false) {
+			throw new Exception($phpCode->getRefusal(), 403);
+		}
+
 		$questions = isset($code['questions']) && is_array($code['questions']) ? $code['questions'] : array();
 
 		$ids = array();
@@ -1137,7 +1117,7 @@ class ConfigboxCalculationAuthoringHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("DELETE FROM `#__configbox_calculation_codes` WHERE `id` = " . $calculationId);
+		$db->setQuery("DELETE FROM `#__cbx_calculation_codes` WHERE `id` = " . $calculationId);
 		$db->query();
 
 		$row = new stdClass();
@@ -1149,9 +1129,9 @@ class ConfigboxCalculationAuthoringHelper {
 		$row->question_id_d = $ids['d'];
 
 		// An unused placeholder is NULL, never 0 — see nullifyEmptyForeignKeys().
-		self::nullifyEmptyForeignKeys('#__configbox_calculation_codes', $row);
+		self::nullifyEmptyForeignKeys('#__cbx_calculation_codes', $row);
 
-		$db->insertObject('#__configbox_calculation_codes', $row);
+		$db->insertObject('#__cbx_calculation_codes', $row);
 
 	}
 
@@ -1169,8 +1149,7 @@ class ConfigboxCalculationAuthoringHelper {
 	 * itself.
 	 *
 	 * The check parses the same wrapper the engine builds, with the A-D placeholders substituted by 0
-	 * exactly as the engine substitutes them for an unanswered question. It is a parse, not a run: the
-	 * code goes inside a closure that is defined and never called.
+	 * exactly as the engine substitutes them for an unanswered question. It is a parse, not a run.
 	 *
 	 * @param string $rawCode
 	 * @throws Exception when the code cannot parse
@@ -1208,8 +1187,7 @@ class ConfigboxCalculationAuthoringHelper {
 		}
 
 		try {
-			// Defined, never called: this parses the body without running it.
-			@eval('$cbxCodeProbe = function() { return (' . $probe . '); };');
+			$isOneExpression = self::isOneExpression($probe);
 		}
 		catch (ParseError $e) {
 			throw new Exception('This code is not a valid expression: ' . $e->getMessage() . '. A code calculation '
@@ -1217,8 +1195,46 @@ class ConfigboxCalculationAuthoringHelper {
 				. 'statement like "return A * 2;".');
 		}
 
+		if ($isOneExpression === false) {
+			throw new Exception('This code is not one expression: it closes the bracket the engine puts around it. '
+				. 'Write an expression like "A * 2".');
+		}
+
 	}
 
+
+	/**
+	 * Whether code is one expression between the brackets the engine puts around it. Nothing of it runs.
+	 *
+	 * @param string $code
+	 * @return bool
+	 * @throws ParseError When it is no PHP
+	 */
+	protected static function isOneExpression($code) {
+
+		if (!function_exists('token_get_all')) {
+			return true;
+		}
+
+		$tokens = token_get_all('<?php return (' . $code . ');', TOKEN_PARSE);
+		$depth = 0;
+		$last = count($tokens) - 1;
+
+		foreach ($tokens as $index => $token) {
+			if ($token === '(') {
+				$depth++;
+			}
+			elseif ($token === ')') {
+				$depth--;
+				if ($depth === 0) {
+					return ($index === $last - 1);
+				}
+			}
+		}
+
+		return false;
+
+	}
 
 	/**
 	 * Turns 0 into NULL on any column of $tableName that is a nullable FOREIGN KEY.
@@ -1270,8 +1286,9 @@ class ConfigboxCalculationAuthoringHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		// information_schema needs the REAL table name, so resolve the models' '#__' prefix.
-		$real = str_replace('#__', $db->getPrefix(), $tableName);
+		// information_schema needs the REAL table name. The models' '#__' stays in: the database class puts the
+		// prefix in between the quotes too, and names the table as the database has it (configbox_... or cbx_...)
+		$real = $tableName;
 
 		$query = "
 		SELECT c.COLUMN_NAME
@@ -1319,13 +1336,13 @@ class ConfigboxCalculationAuthoringHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("DELETE FROM `#__configbox_calculation_matrices` WHERE `id` = " . (int) $calculationId);
+		$db->setQuery("DELETE FROM `#__cbx_calculation_matrices` WHERE `id` = " . (int) $calculationId);
 		$db->query();
 
 		// An unused axis is NULL, never 0 — see nullifyEmptyForeignKeys().
-		self::nullifyEmptyForeignKeys('#__configbox_calculation_matrices', $row);
+		self::nullifyEmptyForeignKeys('#__cbx_calculation_matrices', $row);
 
-		$db->insertObject('#__configbox_calculation_matrices', $row);
+		$db->insertObject('#__cbx_calculation_matrices', $row);
 
 		// NULL: the caller left `cells` out - the cells stay as they are.
 		if ($prepared['cells'] !== null) {
@@ -1374,7 +1391,7 @@ class ConfigboxCalculationAuthoringHelper {
 
 		if ($calculationId) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT * FROM `#__configbox_calculation_matrices` WHERE `id` = " . (int) $calculationId);
+			$db->setQuery("SELECT * FROM `#__cbx_calculation_matrices` WHERE `id` = " . (int) $calculationId);
 			$stored = $db->loadObject();
 		}
 
@@ -1597,7 +1614,7 @@ class ConfigboxCalculationAuthoringHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_answers` WHERE `question_id` = :questionId ORDER BY `ordering`, `id`", array('questionId' => (int) $axis['questionId']));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_answers` WHERE `question_id` = :questionId ORDER BY `ordering`, `id`", array('questionId' => (int) $axis['questionId']));
 
 		return array_map('intval', (array) $db->loadResultList());
 
@@ -1618,7 +1635,7 @@ class ConfigboxCalculationAuthoringHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id", array('id' => (int) $referenced));
+		$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_calculations` WHERE `id` = :id", array('id' => (int) $referenced));
 		$owner = $db->loadResult();
 
 		if ($owner === null || $owner === false) {
@@ -1680,7 +1697,7 @@ class ConfigboxCalculationAuthoringHelper {
 	/**
 	 * A stored axis in the shape encodeMatrixAxis() returns ('none' without a stored matrix).
 	 *
-	 * @param object|null $stored The #__configbox_calculation_matrices row
+	 * @param object|null $stored The #__cbx_calculation_matrices row
 	 * @param string $prefix 'row' or 'column'
 	 * @return array {type, questionId, calcId}
 	 */

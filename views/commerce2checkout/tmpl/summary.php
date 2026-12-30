@@ -18,6 +18,9 @@ $treatment = $this->taxTreatment;
 ?>
 <div class="commerce2-summary-figures" data-shipping-address-id="<?php echo (int) $this->summaryShippingAddressId;?>" data-tax-treatment="<?php echo hsc($treatment ? $treatment->kind : '');?>" data-you-pay="<?php echo hsc($this->getYouPayText());?>">
 
+	<?php // The total as it is shown here goes along with the order: placeOrder() asks again when it is another one by then ?>
+	<input type="hidden" name="shown_total" value="<?php echo hsc($this->getShownTotal());?>">
+
 	<?php $this->renderView('summarylines'); ?>
 
 	<dl class="commerce2-summary-totals">
@@ -40,7 +43,7 @@ $treatment = $this->taxTreatment;
 			</div>
 		<?php } ?>
 		<?php // What delivery costs: included, or on top (part 'delivery') ?>
-		<?php $this->renderView('delivery'); ?>
+		<?php $this->renderView($this->deliveryOn ? 'deliverytotal' : 'delivery'); ?>
 		<?php if ($this->showNetPrices) { ?>
 			<div class="commerce2-summary-line commerce2-summary-net">
 				<dt><?php echo KText::_('COMMERCE2_STORE_TOTAL_NET');?></dt>

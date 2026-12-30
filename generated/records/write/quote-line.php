@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelQuoteLine::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\QuoteLineModel::getPropertyDefinitions()
  * Table:      #__cbx_quote_line
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelQuoteLine, not here.
+ * Rovexo\CbxCore\Sales\Models\QuoteLineModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_quote_line record - the storage-data object
- * ConfigboxModelQuoteLine::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Sales\Models\QuoteLineModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordQuoteLine.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

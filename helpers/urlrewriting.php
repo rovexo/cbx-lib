@@ -135,7 +135,7 @@ class ConfigboxUrlRewritingHelper {
 	}
 
 	/**
-	 * What to do about it on this host, in the admin's words.
+	 * What to do about it on this host, in the admin's words. By name: each text names the host's own settings.
 	 *
 	 * @return string
 	 */
@@ -168,7 +168,7 @@ class ConfigboxUrlRewritingHelper {
 	}
 
 	/**
-	 * @return string The address of the help article's section for this host
+	 * @return string The address of the help article's section for this host (by its name)
 	 */
 	public static function getHelpUrl() {
 

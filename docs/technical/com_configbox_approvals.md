@@ -66,29 +66,21 @@ back-office request (`isAdminArea()`) unless somebody is acted for; there `getDe
 (`recordWhereDecided()`), and `getState()` / `getHistory()` name the decider with `getDeciderName()`:
 the back office's users for 1, the website accounts for 0 and for NULL (decisions from before 3.8.710,
 not guessed back). This matters on **Magento**, whose admin users and customers have ids of their own:
-before, a decision in Magento's admin recorded the storefront customer (nobody) and named nobody, or the
-customer with the same number. On Joomla and WordPress both lookups name the same account; the marker is
+an admin user and a customer can have the same number. On Joomla and WordPress both lookups name the same account; the marker is
 set there too. A price release records its own (`released_in_back_office`, 3.8.570, set only where the
-back office has users of its own); a company's order is decided by a party
+back office has users of its own), and so does a declined or returned quote request
+(`declined_in_back_office`, 3.8.962); a company's order is decided by a party
 (`approval_decided_by_party_id`), which needs no marker.
 
 ## The permission
 
-`configbox.approvals` in the admin component's `access.xml` ("Decide approvals"), capability
-`ConfigboxBackOfficePermissions::APPROVALS`. `ConfigboxApprovals::mayDecideStore($userId)` is true
-for an account **listed in any row of the recipients** (`ConfigboxApprovalRecipients::isListed()`,
-3.8.285 - being listed is the entitlement), else it asks the platform's optional
-`canPlatformUser()` - any account, signed in on the website or in the back office. Super Users hold
-it always. The same holds for pricing: `ConfigboxQuotePricing::mayPrice()` is true for an account in
-`quote_pricers`, else the permission **Price quotes** decides.
+Each kind has its right: `customers:approve` for account and sales partner requests and the use of AI agents, `orders:approve` for
+the orders of AI agents, `quotes:price` for prices (`ApprovalTypes::PERMISSIONS`; a kind a store adds names its own).
+`StoreDeciders::mayDecide($accountId, $kind)` is true for whoever holds the right and for whoever is **named for that
+kind** under Permissions › Who handles what. Full administrators always. See [permissions](com_configbox_permissions.md) §4.
 
-**Security note:** an admin who can save Settings can make any account of the site a decider by
-listing it. That is intended - the settings
-are admin-only, and the lists are what the store means by "who decides". Being listed grants the
-store kinds as a whole, like the permission does: a person listed only for "AI agent use" can also
-decide a sales partner request on the page. The rows decide who is **told**. Migration 3.8.162 seeds it once (`seedCapability()`): while the
-action is new, every group that may manage ConfigBox gets it, and the groups Store approvers, Store
-staff and Regional sales managers get it unless the site has a rule about them already.
+- Being named opens that kind only. A person named for AI agent use cannot decide a sales partner request.
+- Only somebody who holds the right themselves can name others for it (`NamingRights`).
 
 ## Recipients
 
@@ -98,7 +90,7 @@ the Commerce settings store: JSON `{row: {users: [ids]}}` - **accounts only sinc
 
 **`price_release` is not told through this setting any more (3.8.190).** `resolve('price_release')`
 delegates to `ConfigboxQuotePricing::getRecipients(null)`, the form has no row for it, and the
-settings **Who prices requested quotes** / **People who price quotes** (Settings › Quotes) decide who
+settings **Who prices requested quotes** / **People who price quotes** (Permissions › Who handles what) decide who
 is told - the partner's RSM or the chosen accounts. `NO_FALLBACK` still names the kind, so a stale
 row could never fall back to **Every kind**.
 
@@ -125,15 +117,16 @@ row could never fall back to **Every kind**.
 
 ### The form
 
-Settings › Approvals, property type `approvalrecipients`
-(`external/kenedo/properties/approvalrecipients.php`, template `tmpl/approvalrecipients.php`): one
+Permissions › Who handles what. On the settings record it is the property type `approvalrecipients`, which the screen Settings
+does not show
+(`src/Framework/Properties/Types/ApprovalrecipientsProperty.php`, template `tmpl/approvalrecipients.php`): one
 list per row - **Every kind**, then the store kinds in use (`inUse`) and any kind that names
 somebody. Each list is the shared partial `tmpl/accountlist.php` (also used by `quotepricers`):
 the accounts with **Remove**, and **Add**, a remote Tom Select (`data-picker-search-url` → admin
 controller `adminpicker`, task `accounts` → `ConfigboxApprovalRecipients::searchAccounts()` →
-the optional platform method `searchPlatformUsers($term, $limit)`, on every platform - Magento searches its
-customers; without the method it filters the accounts that hold the permission). `assets/javascript/properties/accountList.js`
-adds and removes hidden inputs; Save writes. The form posts `[__rows][]` for the rows it shows, so
+the optional platform method `searchPlatformUsers($term, $limit)`, on every platform; without the method it filters the accounts that hold the permission). `assets/javascript/properties/accountList.js`
+adds and removes hidden inputs; Save writes. On Magento the task is `staffaccounts`, which finds the admin users whose role
+opens CBX ([permissions](com_configbox_permissions.md) §4). The form posts `[__rows][]` for the rows it shows, so
 a save keeps the rows of kinds not in use (`getDataFromRequest()` merges); an API write replaces the
 whole map.
 
@@ -202,7 +195,9 @@ Settings › Approvals › **Website group for approvers / sales partners / dire
 approvers** choose the group per role (`store_approvers`, `partners`, `customers`, `approvers`;
 Joomla and WordPress; stored in `setup_platform_group_<role>`). The group of the role `pricers` is
 chosen in Settings › Quotes, **Website group for quote pricing**. The lists put their accounts into
-the `store_approvers` / `pricers` group (see Recipients). An account gets its
+the `store_approvers` / `pricers` group (see Recipients), for the menu item only. Being named decides the one kind and nothing
+else, so a group that gives permissions of its own - as a new store's *Store approvers* does - takes nobody who is only named:
+they join the group *Approvers*, which has none (`ListWebsiteGroups::getKindForNamed()`). An account gets its
 group(s) when it is created (`ConfigboxUserHelper::registerPlatformUser()`, unless
 `$assignGroupsOnCreation` is off - a partner applicant gets none until approved) and at every sign-in
 (`applyToAccount()`): partner employees → partners, company members → customers, a company's
@@ -252,11 +247,7 @@ without the company's fields still makes the company from the request alone. **L
 the pricing page (`ConfigboxQuotePricing::getPageLink($id)`), where the prices can be changed. The setup checklist's menu button
 creates the menu item with the access level Approvers (`ConfigboxSetupMenu`, page `approvals`).
 
-**Magento** has no menu items of this kind: the module adds the links Approvals and Quotes to the header
-menu and the account navigation (`Block/Account/StaffPageLink`, `Model/StaffPages`) for customers whose
-attribute "ConfigBox permissions" holds `approvals` or `price_quotes`. Header pages come from the page
-cache without a session, so the links read the HTTP context value `cbx_staff_pages`
-(`Observer/StaffPagesContext`), which also keeps the cached pages apart.
+**Magento** has no menu items of this kind: customers do not decide there.
 
 ## Setup checks
 
@@ -296,13 +287,43 @@ cbx-wordpress adapter hides the entry from everybody else. The backfill is
 
 ### Magento 2
 
-Not wired. A Magento customer belongs to exactly one customer group, which ConfigBox already uses
-for prices, so website groups are not assigned there and the settings are hidden. To wire the
-permission: an ACL resource `Rovexo_Cbx::approvals` under the module's ACL tree
-(`etc/acl.xml`) and `canPlatformUser()` reading it for admin users; storefront approvers would need
-a customer attribute (for example `cbx_approver`) rather than a group. Quotes waiting for prices need
-`Rovexo_Cbx::price_quotes` in the same file - see
-[Manual pricing](com_configbox_quote_pricing.md#per-platform).
+Admin users decide, in the back office or on the website's Approvals page (below): by the right in their role, or named under Who handles what
+([permissions](com_configbox_permissions.md) §4). A Magento customer belongs to exactly one customer group, which
+ConfigBox already uses for prices, so website groups are not assigned there and the settings are hidden. Customers
+have no rights in CBX. The customer attribute "ConfigBox permissions" of versions before 4.2 gives none; the update names
+on the dashboard who had one and has no admin user who may do the same.
+
+#### The staff sign in on the website
+
+`src/Access/Website/`. The Approvals page and the pricing pages hand their request to
+`StaffSignInController::serve($pageLink, $showPage)`. With `&staff=1`, or while somebody of the staff is signed in, it
+answers in their place; every other visitor gets the page as before.
+
+| Class | Does |
+|---|---|
+| `StaffPage` | The switch (`staff_website_signin` in the Commerce settings, on by default), the page's address, and where a mail to an admin user leads (`getMailUrl()`) |
+| `StaffSignIn` | The steps: password, second step, the right to decide or to price. Outcomes are its constants |
+| `StaffSession` | Who is signed in: ends after 30 minutes without activity, with a new password, with the right gone, when the user or the page is switched off |
+| `StaffLimits` | The limits `signin` (per address), `staff_signin` (per user name) and `signin_second_step` (per user); five wrong codes end a sign-in |
+| `StaffAtWork` | `runAs($userId, $work)`: the request works as this admin user, and nobody is the customer meanwhile |
+
+`DecisionPlace` counts such a request as the back office, so a decision is recorded with the admin user and
+`decided_in_back_office` = 1. The administration stays closed: the sign-in opens these pages only.
+
+The host does the checking, through the optional interface `BackOfficeSignIn`
+([platform interfaces](../customization/com_configbox_platform_interfaces.md)). On Magento
+(`external/kenedo/platforms/magento2/staffsignin.php`):
+
+- A wrong password counts for Magento's own lock (Admin › Security), and a locked user is refused.
+- When Magento wants a CAPTCHA or a new password, the person is asked to sign in to the administration once.
+- The second step is what Magento's two-factor module asks this user for: Google Authenticator (or any such app), the token
+  of Authy, or a security key. A key works when the shop and the administration have the same domain. Duo returns to the
+  administration, so it does not work here; the page says so. Without the module there is no second step.
+- A network restriction of the administration (web server, firewall) does not cover this page.
+
+To change it: the parts `password`, `code`, `refused` and `bar` in `<customization>/templates/staffsignin/`, a class of
+the same path under `CbxCustom\Access\Website\`, and the events `onBeforeCbxStaffSignIn($userId, &$isAllowed)`,
+`onAfterCbxStaffSignIn($userId)` and `onAfterCbxStaffSignOut($userId)`.
 
 ## Tests
 

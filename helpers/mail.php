@@ -221,6 +221,25 @@ class ConfigboxMailHelper {
 	}
 
 	/**
+	 * An address the host made where it did not know its own (a job of the console): moved onto getSiteBase().
+	 *
+	 * @param string $url
+	 * @return string As it is where the host knows its address; '' where nobody does
+	 */
+	public static function toSiteBase($url) {
+
+		$known = self::getPlatformBase();
+
+		if ($url === '' || (preg_match('#^https?://[^/]+#i', $known) && !self::isPlaceholderAddress($known))) {
+			return $url;
+		}
+
+		$base = self::getSiteBase();
+
+		return ($base !== '' && strpos($url, $known) === 0) ? $base.substr($url, strlen($known)) : '';
+	}
+
+	/**
 	 * @return string What the platform says the site's address is, without the back office's path
 	 */
 	protected static function getPlatformBase() {

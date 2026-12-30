@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * The builder on the storefront: which administrator builds in this visitor session.
  *
@@ -77,7 +80,7 @@ class ConfigboxBuilderSession {
 		$db = KenedoPlatform::getDb();
 		$hash = hash('sha256', (string) $secret);
 
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_builder_link` WHERE `token_hash` = ? AND `expires_at` >= ?", array($hash, gmdate('Y-m-d H:i:s')));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_builder_link` WHERE `token_hash` = ? AND `expires_at` >= ? AND `language_tag` = ''", array($hash, gmdate('Y-m-d H:i:s')));
 		$link = $db->loadObject();
 
 		if (!$link) {
@@ -90,6 +93,12 @@ class ConfigboxBuilderSession {
 
 		if ((int) $db->getAffectedRows() !== 1 || self::mayBuild((int) $link->user_id) == false) {
 			return null;
+		}
+
+		// One tool at the top of the shop at a time: the preview of a translation ends
+		$preview = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Catalog\Translation\Preview\PreviewSession::class);
+		if ($preview->isOpen()) {
+			$preview->close();
 		}
 
 		KSession::set(self::SESSION_KEY, array(
@@ -162,7 +171,7 @@ class ConfigboxBuilderSession {
 			return self::$workingFor;
 		}
 
-		if (substr(PHP_SAPI, 0, 3) == 'cli' || KenedoPlatform::p()->isAdminArea()) {
+		if (Cbx::get(Runtime::class)->isConsole() || KenedoPlatform::p()->isAdminArea()) {
 			return 0;
 		}
 
@@ -216,14 +225,14 @@ class ConfigboxBuilderSession {
 	}
 
 	/**
-	 * @return bool Whether this platform can have a builder: its class lets a request work as the link's administrator
+	 * @return bool Whether this platform can have a builder: it lets a request work as the link's administrator
 	 */
 	public static function isOffered() {
-		return method_exists(KenedoPlatform::p(), 'actAsUser');
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\HostUsers::class)->canActAsUser();
 	}
 
 	/**
-	 * Who may build: everybody with access to the CBX back office, where the store has its assistant switched on.
+	 * Who may build: everybody who may change the catalog, where the store has its assistant switched on.
 	 *
 	 * @param int $userId The host's id
 	 * @return bool
@@ -240,13 +249,7 @@ class ConfigboxBuilderSession {
 			return false;
 		}
 
-		// Where the back office has users of its own (Magento), the platform cannot answer for an id on a storefront
-		// request: the same number may be a customer's
-		$may = ConfigboxBackOfficeAccounts::areSeparate()
-			? ConfigboxBackOfficeAccounts::canOpenBackOffice((int) $userId)
-			: (KenedoPlatform::p()->isAuthorized('com_configbox.core.manage', (int) $userId, 20) == true);
-
-		return $may && self::hasAssistant((int) $userId);
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\AccessCheck::class)->mayAccount((int) $userId, 'catalog:manage') && self::hasAssistant((int) $userId);
 	}
 
 	/**

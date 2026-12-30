@@ -51,7 +51,7 @@ class ConfigboxChatOutcomeHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `in_cart_at` = :now WHERE `cart_position_id` = :position AND `in_cart_at` IS NULL",
+			$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `in_cart_at` = :now WHERE `cart_position_id` = :position AND `in_cart_at` IS NULL",
 				array('now' => KenedoTimeHelper::nowUtc(), 'position' => (int) $positionId));
 			$db->query();
 		}
@@ -81,11 +81,11 @@ class ConfigboxChatOutcomeHelper {
 			$db = KenedoPlatform::getDb();
 			$column = ($type === self::QUOTE) ? 'quote_id' : 'order_id';
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_chat_conversations` WHERE `cart_position_id` IN (:positions)", array('positions' => $positionIds));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_chat_conversations` WHERE `cart_position_id` IN (:positions)", array('positions' => $positionIds));
 
 			foreach (array_map('intval', (array) $db->loadResultList()) as $conversationId) {
 
-				$db->setPreparedQuery("INSERT IGNORE INTO `#__configbox_chat_conversation_documents` (`conversation_id`, `".$column."`, `created_at`) VALUES (:conversation, :document, :now)",
+				$db->setPreparedQuery("INSERT IGNORE INTO `#__cbx_chat_conversation_documents` (`conversation_id`, `".$column."`, `created_at`) VALUES (:conversation, :document, :now)",
 					array('conversation' => $conversationId, 'document' => (int) $documentId, 'now' => KenedoTimeHelper::nowUtc()));
 				$db->query();
 
@@ -118,11 +118,11 @@ class ConfigboxChatOutcomeHelper {
 		try {
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_chat_conversations` WHERE `cart_position_id` IN (:positions)", array('positions' => $positionIds));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_chat_conversations` WHERE `cart_position_id` IN (:positions)", array('positions' => $positionIds));
 
 			foreach (array_map('intval', (array) $db->loadResultList()) as $conversationId) {
 
-				$db->setPreparedQuery("INSERT IGNORE INTO `#__configbox_chat_conversation_documents` (`conversation_id`, `host_order_ref`, `host_awaiting_payment`, `created_at`)
+				$db->setPreparedQuery("INSERT IGNORE INTO `#__cbx_chat_conversation_documents` (`conversation_id`, `host_order_ref`, `host_awaiting_payment`, `created_at`)
 					VALUES (:conversation, :ref, :awaiting, :now)",
 					array('conversation' => $conversationId, 'ref' => $hostOrderRef, 'awaiting' => $awaitingPayment ? 1 : 0, 'now' => KenedoTimeHelper::nowUtc()));
 				$db->query();
@@ -147,7 +147,7 @@ class ConfigboxChatOutcomeHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_chat_conversation_documents` SET `host_awaiting_payment` = :awaiting WHERE `host_order_ref` = :ref",
+			$db->setPreparedQuery("UPDATE `#__cbx_chat_conversation_documents` SET `host_awaiting_payment` = :awaiting WHERE `host_order_ref` = :ref",
 				array('awaiting' => $awaitingPayment ? 1 : 0, 'ref' => (string) $hostOrderRef));
 			$db->query();
 		}
@@ -165,7 +165,7 @@ class ConfigboxChatOutcomeHelper {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("DELETE FROM `#__configbox_chat_conversation_documents` WHERE `host_order_ref` = :ref", array('ref' => (string) $hostOrderRef));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_chat_conversation_documents` WHERE `host_order_ref` = :ref", array('ref' => (string) $hostOrderRef));
 			$db->query();
 		}
 		catch (Throwable $e) {
@@ -192,17 +192,17 @@ class ConfigboxChatOutcomeHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT l.`conversation_id`, 'quote' AS `type`, q.`id`, q.`quote_number` AS `number`, l.`created_at` AS `at`
-			FROM `#__configbox_chat_conversation_documents` AS l
+			FROM `#__cbx_chat_conversation_documents` AS l
 			INNER JOIN `#__cbx_quote` AS q ON q.`id` = l.`quote_id`
 			WHERE l.`conversation_id` IN (:quoted)
 			UNION
 			SELECT l.`conversation_id`, 'order' AS `type`, o.`id`, o.`order_number` AS `number`, o.`created_at` AS `at`
-			FROM `#__configbox_chat_conversation_documents` AS l
+			FROM `#__cbx_chat_conversation_documents` AS l
 			INNER JOIN `#__cbx_order` AS o ON o.`id` = l.`order_id` OR (l.`quote_id` IS NOT NULL AND o.`origin_quote_id` = l.`quote_id`)
 			WHERE l.`conversation_id` IN (:ordered) AND o.`awaiting_payment` = 0
 			UNION
 			SELECT l.`conversation_id`, 'host_order' AS `type`, 0 AS `id`, l.`host_order_ref` AS `number`, l.`created_at` AS `at`
-			FROM `#__configbox_chat_conversation_documents` AS l
+			FROM `#__cbx_chat_conversation_documents` AS l
 			WHERE l.`conversation_id` IN (:hosted) AND l.`host_order_ref` IS NOT NULL AND l.`host_awaiting_payment` = 0
 			ORDER BY `at`, `type` DESC, `id`", array('quoted' => $conversationIds, 'ordered' => $conversationIds, 'hosted' => $conversationIds));
 
@@ -218,7 +218,7 @@ class ConfigboxChatOutcomeHelper {
 	}
 
 	/**
-	 * A condition over #__configbox_chat_conversations: whether a conversation got at least as far as a stage.
+	 * A condition over #__cbx_chat_conversations: whether a conversation got at least as far as a stage.
 	 *
 	 * @param int    $stage STAGE_*
 	 * @param string $alias of the conversations table, with its dot
@@ -226,12 +226,12 @@ class ConfigboxChatOutcomeHelper {
 	 */
 	public static function getStageCondition($stage, $alias = 'c.') {
 
-		$linked = "EXISTS (SELECT 1 FROM `#__configbox_chat_conversation_documents` AS sd
+		$linked = "EXISTS (SELECT 1 FROM `#__cbx_chat_conversation_documents` AS sd
 				LEFT JOIN `#__cbx_order` AS so ON so.`id` = sd.`order_id`
 				WHERE sd.`conversation_id` = ".$alias."`id` AND (sd.`quote_id` IS NOT NULL OR so.`awaiting_payment` = 0
 					OR (sd.`host_order_ref` IS NOT NULL AND sd.`host_awaiting_payment` = 0)))";
 
-		$onward = "(".$linked." OR EXISTS (SELECT 1 FROM `#__configbox_chat_events` AS se
+		$onward = "(".$linked." OR EXISTS (SELECT 1 FROM `#__cbx_chat_events` AS se
 				WHERE se.`conversation_id` = ".$alias."`id` AND se.`event_type` = 'open_checkout' AND se.`accepted` = '1'))";
 
 		$cart = "(".$alias."`added_to_cart` = '1' OR ".$alias."`in_cart_at` IS NOT NULL OR ".$onward.")";

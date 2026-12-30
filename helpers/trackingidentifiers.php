@@ -61,8 +61,8 @@ class ConfigboxTrackingIdentifiers {
 	/** Which columns hold them: table, string type of the title, ID column, name column, word for a title without letters */
 	protected static function getKinds() {
 		return array(
-			'product' => array('table' => '#__configbox_products', 'titleType' => 1, 'id' => 'tracking_item_id', 'name' => 'tracking_item_name'),
-			'list'    => array('table' => '#__configbox_lists', 'titleType' => 20, 'id' => 'tracking_list_id', 'name' => 'tracking_list_name'),
+			'product' => array('table' => '#__cbx_products', 'titleType' => 1, 'id' => 'tracking_item_id', 'name' => 'tracking_item_name'),
+			'list'    => array('table' => '#__cbx_lists', 'titleType' => 20, 'id' => 'tracking_list_id', 'name' => 'tracking_list_name'),
 		);
 	}
 
@@ -87,7 +87,7 @@ class ConfigboxTrackingIdentifiers {
 			return;
 		}
 
-		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `text` != '' ORDER BY (`language_tag` = :tag) DESC, `language_tag` LIMIT 1",
+		$db->setPreparedQuery("SELECT `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :id AND `text` != '' ORDER BY (`language_tag` = :tag) DESC, `language_tag` LIMIT 1",
 			array('type' => $spec['titleType'], 'id' => (int) $id, 'tag' => (string) KText::getLanguageTag()));
 		$title = trim(strip_tags((string) $db->loadResult()));
 
@@ -127,7 +127,7 @@ class ConfigboxTrackingIdentifiers {
 
 		if (!empty($data->tracking_group_id) && !isset($issues['tracking_group_id'])) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_products` WHERE `tracking_item_id` = :gid", array('gid' => (string) $data->tracking_group_id));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_products` WHERE `tracking_item_id` = :gid", array('gid' => (string) $data->tracking_group_id));
 			if ((int) $db->loadResult() > 0 || (isset($data->tracking_item_id) && $data->tracking_item_id === $data->tracking_group_id)) {
 				$issues['tracking_group_id'] = KText::_('TRACKING_GROUP_ID_TAKEN', 'This is the Tracking ID of a product. The item group ID has to be a different one.');
 			}
@@ -172,7 +172,7 @@ class ConfigboxTrackingIdentifiers {
 	 * @return string The customer group's name in reports
 	 */
 	public static function getGroupName($groupId) {
-		$group = self::load('#__configbox_groups', $groupId, '`id`, `title`, `tracking_name`');
+		$group = self::load('#__cbx_groups', $groupId, '`id`, `title`, `tracking_name`');
 		if (!$group) {
 			return '';
 		}
@@ -206,7 +206,7 @@ class ConfigboxTrackingIdentifiers {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `published`, `tracking_item_id` FROM `#__configbox_products` WHERE `tracking_item_id` IN (:ids)", array('ids' => $itemIds));
+		$db->setPreparedQuery("SELECT `id`, `published`, `tracking_item_id` FROM `#__cbx_products` WHERE `tracking_item_id` IN (:ids)", array('ids' => $itemIds));
 		$found = array();
 		foreach ((array) $db->loadObjectList() as $row) {
 			$found[(string) $row->tracking_item_id] = $row;

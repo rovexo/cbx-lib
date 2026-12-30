@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelAddress::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\AddressModel::getPropertyDefinitions()
  * Table:      #__cbx_address
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelAddress, not here.
+ * Rovexo\CbxCore\Customer\Models\AddressModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_address record - the storage-data object
- * ConfigboxModelAddress::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Customer\Models\AddressModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordAddress.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

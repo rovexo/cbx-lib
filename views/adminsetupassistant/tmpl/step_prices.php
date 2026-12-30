@@ -4,7 +4,8 @@ defined('CB_VALID_ENTRY') or die();
  * Languages, currencies and prices ($this->stepData, ConfigboxSetupStepPrices::prepare()): the languages, the main
  * currency (searchable), the other currencies with their rate, with or without VAT, and the standard VAT rate.
  *
- * Posted: languages[], base_currency, currency_code[], currency_rate[], price_display (b2b | b2c), vat_rate.
+ * Posted: languages[], base_currency, currency_code[], currency_rate[], price_display[<group id>] (b2b | b2c), vat_rate.
+ * How prices are shown, per customer group, is the part prices_groups.
  * WordPress keeps the languages, Magento the currencies and prices: those parts are left out there
  * (ConfigboxSetupStepPrices::asksLanguages(), asksPrices()).
  * Hooks: .cb-sa-currency-rows, .cb-sa-currency-add, .cb-sa-currency-remove, template.cb-sa-currency-row-template.
@@ -90,18 +91,7 @@ $currencyRow = function ($code, $rate, $choices) use ($data, $disabled) {
 		<div class="cb-sa-field-error text-danger" id="cb-sa-error-currency_code" role="alert"></div>
 	</div>
 
-	<fieldset class="cb-sa-field cb-radio-stacked" data-property="price_display" data-label="<?php echo hsc(KText::_('SETUP_STEP_PRICES_SHOWN', 'How prices are shown'));?>">
-		<legend class="property-label"><?php echo KText::_('SETUP_STEP_PRICES_SHOWN', 'How prices are shown');?></legend>
-		<div class="form-check">
-			<input class="form-check-input" type="radio" name="price_display" value="b2c" id="cb-sa-price-b2c"<?php echo $data['b2b'] ? '' : ' checked';?><?php echo $disabled;?>>
-			<label class="form-check-label" for="cb-sa-price-b2c"><strong><?php echo KText::_('SETUP_STEP_PRICES_WITH_VAT', 'With VAT');?></strong> – <?php echo KText::_('SETUP_STEP_PRICES_WITH_VAT_TEXT', 'for consumers, the price they pay');?></label>
-		</div>
-		<div class="form-check">
-			<input class="form-check-input" type="radio" name="price_display" value="b2b" id="cb-sa-price-b2b"<?php echo $data['b2b'] ? ' checked' : '';?><?php echo $disabled;?>>
-			<label class="form-check-label" for="cb-sa-price-b2b"><strong><?php echo KText::_('SETUP_STEP_PRICES_WITHOUT_VAT', 'Without VAT');?></strong> – <?php echo KText::_('SETUP_STEP_PRICES_WITHOUT_VAT_TEXT', 'for businesses, VAT is added at checkout');?></label>
-		</div>
-		<div class="cb-sa-field-error text-danger" id="cb-sa-error-price_display" role="alert"></div>
-	</fieldset>
+	<?php $this->renderView('prices_groups'); ?>
 
 	<div class="cb-sa-field" data-property="vat_rate" data-label="<?php echo hsc(KText::_('SETUP_STEP_PRICES_VAT_RATE', 'Standard VAT rate'));?>">
 		<label class="form-label property-label" for="cb-sa-vat-rate"><?php echo KText::_('SETUP_STEP_PRICES_VAT_RATE', 'Standard VAT rate');?></label>

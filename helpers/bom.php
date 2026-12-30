@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\BackOfficeUsers;
+
 /**
  * The materials list of a configuration: resolving a product's rows against the selections.
  *
@@ -105,7 +108,7 @@ class ConfigboxBomHelper {
 	public static function resolveForPosition($positionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `prod_id`, `quantity` FROM `#__configbox_cart_positions` WHERE `id` = ".intval($positionId));
+		$db->setQuery("SELECT `prod_id`, `quantity` FROM `#__cbx_cart_positions` WHERE `id` = ".intval($positionId));
 		$position = $db->loadAssoc();
 
 		if (!$position) {
@@ -147,7 +150,7 @@ class ConfigboxBomHelper {
 		$positionQuantity = max(1, (int) $positionQuantity);
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `bom_status`, `bom_revision` FROM `#__configbox_products` WHERE `id` = ".$productId);
+		$db->setQuery("SELECT `bom_status`, `bom_revision` FROM `#__cbx_products` WHERE `id` = ".$productId);
 		$product = $db->loadAssoc();
 
 		$result = array(
@@ -434,7 +437,7 @@ class ConfigboxBomHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `part_id` FROM `#__configbox_bom_item_choices` WHERE `bom_item_id` = ".intval($row['id'])." AND `y` = ".$rowAnswerId." AND `x` = ".$columnAnswerId);
+		$db->setQuery("SELECT `part_id` FROM `#__cbx_bom_item_choices` WHERE `bom_item_id` = ".intval($row['id'])." AND `y` = ".$rowAnswerId." AND `x` = ".$columnAnswerId);
 		$cell = $db->loadAssoc();
 
 		if (!$cell) {
@@ -507,7 +510,7 @@ class ConfigboxBomHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `kit`.`name`, `item`.`part_id`, `item`.`quantity` FROM `#__configbox_bom_kits` AS `kit` LEFT JOIN `#__configbox_bom_kit_items` AS `item` ON `item`.`kit_id` = `kit`.`id` WHERE `kit`.`id` = ".$kitId." ORDER BY `item`.`ordering` ASC, `item`.`id` ASC");
+		$db->setQuery("SELECT `kit`.`name`, `item`.`part_id`, `item`.`quantity` FROM `#__cbx_bom_kits` AS `kit` LEFT JOIN `#__cbx_bom_kit_items` AS `item` ON `item`.`kit_id` = `kit`.`id` WHERE `kit`.`id` = ".$kitId." ORDER BY `item`.`ordering` ASC, `item`.`id` ASC");
 		$items = $db->loadAssocList() ?: array();
 
 		if (!count($items)) {
@@ -742,7 +745,7 @@ class ConfigboxBomHelper {
 		if (!isset($memo[$productId])) {
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `q`.`id`, `q`.`internal_name` FROM `#__configbox_questions` AS `q` INNER JOIN `#__configbox_pages` AS `p` ON `p`.`id` = `q`.`page_id` WHERE `p`.`product_id` = ".intval($productId));
+			$db->setQuery("SELECT `q`.`id`, `q`.`internal_name` FROM `#__cbx_questions` AS `q` INNER JOIN `#__cbx_pages` AS `p` ON `p`.`id` = `q`.`page_id` WHERE `p`.`product_id` = ".intval($productId));
 
 			$memo[$productId] = array();
 
@@ -778,7 +781,7 @@ class ConfigboxBomHelper {
 		if (!isset($memo[$questionId])) {
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `internal_name` FROM `#__configbox_questions` WHERE `id` = ".$questionId);
+			$db->setQuery("SELECT `internal_name` FROM `#__cbx_questions` WHERE `id` = ".$questionId);
 			$name = (string) $db->loadResult();
 
 			if ($name === '' || !CbSettings::getInstance()->get('use_internal_question_names')) {
@@ -820,7 +823,7 @@ class ConfigboxBomHelper {
 
 		if (!isset($memo[$calculationId])) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `name` FROM `#__configbox_calculations` WHERE `id` = ".$calculationId);
+			$db->setQuery("SELECT `name` FROM `#__cbx_calculations` WHERE `id` = ".$calculationId);
 			$name = trim((string) $db->loadResult());
 			$memo[$calculationId] = ($name !== '') ? $name : KText::sprintf('calculation ID %s', $calculationId);
 		}
@@ -914,8 +917,8 @@ class ConfigboxBomHelper {
 	 */
 	protected static function partSelect() {
 		return "SELECT `part`.`id`, `part`.`part_number`, `part`.`title`, `part`.`unit`, `part`.`status`, `part`.`revision`, `part`.`pack_size`, `part`.`weight`, `part`.`unit_cost`, `part`.`external_id`, `source`.`source_key`
-			FROM `#__configbox_parts` AS `part`
-			LEFT JOIN `#__configbox_part_sources` AS `source` ON `source`.`id` = `part`.`source_id`";
+			FROM `#__cbx_bom_parts` AS `part`
+			LEFT JOIN `#__cbx_part_sources` AS `source` ON `source`.`id` = `part`.`source_id`";
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1242,7 +1245,7 @@ class ConfigboxBomHelper {
 			$kitId = !empty($row['kit_id']) ? (int) $row['kit_id'] : 0;
 			if ($kitId && !isset($kitNames[$kitId])) {
 				$db = KenedoPlatform::getDb();
-				$db->setQuery("SELECT `name` FROM `#__configbox_bom_kits` WHERE `id` = ".$kitId);
+				$db->setQuery("SELECT `name` FROM `#__cbx_bom_kits` WHERE `id` = ".$kitId);
 				$kitNames[$kitId] = (string) $db->loadResult();
 			}
 			return KText::sprintf('Kit %s', ($kitId && $kitNames[$kitId] !== '') ? $kitNames[$kitId] : $kitId);
@@ -1302,7 +1305,7 @@ class ConfigboxBomHelper {
 	protected static function loadGroups($productId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `title`, `rules`, `expect`, `published` FROM `#__configbox_bom_groups` WHERE `product_id` = ".intval($productId)." ORDER BY `ordering` ASC, `id` ASC");
+		$db->setQuery("SELECT `id`, `title`, `rules`, `expect`, `published` FROM `#__cbx_bom_groups` WHERE `product_id` = ".intval($productId)." ORDER BY `ordering` ASC, `id` ASC");
 		$rows = $db->loadAssocList();
 
 		$groups = array();
@@ -1328,8 +1331,8 @@ class ConfigboxBomHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
 			SELECT `attribute`.*
-			FROM `#__configbox_bom_item_attributes` AS `attribute`
-			INNER JOIN `#__configbox_bom_items` AS `row` ON `row`.`id` = `attribute`.`bom_item_id`
+			FROM `#__cbx_bom_item_attributes` AS `attribute`
+			INNER JOIN `#__cbx_bom_items` AS `row` ON `row`.`id` = `attribute`.`bom_item_id`
 			WHERE `row`.`product_id` = ".intval($productId)."
 			ORDER BY `attribute`.`bom_item_id` ASC, `attribute`.`ordering` ASC, `attribute`.`id` ASC
 		");
@@ -1362,9 +1365,9 @@ class ConfigboxBomHelper {
 				`part`.`pack_size` AS `part_pack_size`, `part`.`weight` AS `part_weight`,
 				`part`.`unit_cost` AS `part_unit_cost`, `part`.`external_id`,
 				`source`.`source_key`
-			FROM `#__configbox_bom_items` AS `row`
-			LEFT JOIN `#__configbox_parts` AS `part` ON `part`.`id` = `row`.`part_id`
-			LEFT JOIN `#__configbox_part_sources` AS `source` ON `source`.`id` = `part`.`source_id`
+			FROM `#__cbx_bom_items` AS `row`
+			LEFT JOIN `#__cbx_bom_parts` AS `part` ON `part`.`id` = `row`.`part_id`
+			LEFT JOIN `#__cbx_part_sources` AS `source` ON `source`.`id` = `part`.`source_id`
 			WHERE `row`.`product_id` = ".intval($productId)."
 			ORDER BY `row`.`ordering` ASC, `row`.`id` ASC
 		");
@@ -1465,7 +1468,7 @@ class ConfigboxBomHelper {
 
 	/**
 	 * Resolves a cart position's materials and writes them as frozen lines of a legacy order
-	 * position (#__cbcheckout_order_bom_lines). Called inside createOrderRecord()'s transaction.
+	 * position (#__cbx_classic_order_bom_lines). Called inside createOrderRecord()'s transaction.
 	 *
 	 * A product whose list is still in progress freezes NOTHING: a half-built list on an order is
 	 * worse than none, because production would trust it. And a materials problem never blocks a
@@ -1481,7 +1484,7 @@ class ConfigboxBomHelper {
 
 		$keys = array('order_id' => (int) $orderId, 'position_id' => (int) $orderPositionId);
 
-		return self::freezeLines('#__cbcheckout_order_bom_lines', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity), (string) ConfigboxConfigurationCodes::getDocumentColumns($cartPosition)['configuration_code']);
+		return self::freezeLines('#__cbx_classic_order_bom_lines', $keys, (int) $cartPosition->prod_id, (int) $cartPosition->id, max(1, (int) $cartPosition->quantity), (string) ConfigboxConfigurationCodes::getDocumentColumns($cartPosition)['configuration_code']);
 
 	}
 
@@ -1538,7 +1541,7 @@ class ConfigboxBomHelper {
 		$db->setPreparedQuery("
 			SELECT DISTINCT o.`id` FROM `#__cbx_order` AS o
 			JOIN `#__cbx_order_line` AS l ON l.`order_id` = o.`id`
-			JOIN `#__configbox_products` AS p ON p.`id` = l.`product_id` AND p.`bom_status` = 'active'
+			JOIN `#__cbx_products` AS p ON p.`id` = l.`product_id` AND p.`bom_status` = 'active'
 			WHERE o.`created_at` >= :since AND ".ConfigboxCommerce2Provisional::sqlVisible('o.')."
 			AND NOT EXISTS (SELECT 1 FROM `#__cbx_order_line_bom` AS b WHERE b.`order_id` = o.`id`)
 			ORDER BY o.`id`", array('since' => gmdate('Y-m-d H:i:s', (int) $since)));
@@ -1629,7 +1632,7 @@ class ConfigboxBomHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `bom_status`, `bom_revision` FROM `#__configbox_products` WHERE `id` = ".intval($productId));
+		$db->setQuery("SELECT `bom_status`, `bom_revision` FROM `#__cbx_products` WHERE `id` = ".intval($productId));
 		$product = $db->loadAssoc();
 
 		if (!$product || $product['bom_status'] !== 'active') {
@@ -1785,10 +1788,10 @@ class ConfigboxBomHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id`, `product_id`, `quantity`, `price_net`, `weight` FROM `#__cbcheckout_order_positions` WHERE `order_id` = ".intval($orderId)." ORDER BY `id`");
+		$db->setQuery("SELECT `id`, `product_id`, `quantity`, `price_net`, `weight` FROM `#__cbx_classic_order_positions` WHERE `order_id` = ".intval($orderId)." ORDER BY `id`");
 		$positions = $db->loadAssocList() ?: array();
 
-		$db->setQuery("SELECT * FROM `#__cbcheckout_order_bom_lines` WHERE `order_id` = ".intval($orderId)." ORDER BY `position_id`, `ordering`, `id`");
+		$db->setQuery("SELECT * FROM `#__cbx_classic_order_bom_lines` WHERE `order_id` = ".intval($orderId)." ORDER BY `position_id`, `ordering`, `id`");
 		$lines = $db->loadObjectList() ?: array();
 
 		return self::assembleFrozen($orderId, $positions, $lines, 'position_id');
@@ -1992,7 +1995,7 @@ class ConfigboxBomHelper {
 	public static function correctFrozenLine($lineId, $quantity = null, $removed = null) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__cbcheckout_order_bom_lines` WHERE `id` = ".intval($lineId));
+		$db->setQuery("SELECT * FROM `#__cbx_classic_order_bom_lines` WHERE `id` = ".intval($lineId));
 		$line = $db->loadObject();
 
 		if (!$line) {
@@ -2018,7 +2021,7 @@ class ConfigboxBomHelper {
 			$update->is_removed = $removed ? 1 : 0;
 		}
 
-		return (bool) $db->updateObject('#__cbcheckout_order_bom_lines', $update, 'id');
+		return (bool) $db->updateObject('#__cbx_classic_order_bom_lines', $update, 'id');
 
 	}
 
@@ -2034,7 +2037,7 @@ class ConfigboxBomHelper {
 	public static function addFrozenLine($orderId, $positionId, $partId, $quantity) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__cbcheckout_order_positions` WHERE `id` = ".intval($positionId)." AND `order_id` = ".intval($orderId));
+		$db->setQuery("SELECT `id` FROM `#__cbx_classic_order_positions` WHERE `id` = ".intval($positionId)." AND `order_id` = ".intval($orderId));
 
 		if (!$db->loadResult()) {
 			return 0;
@@ -2046,7 +2049,7 @@ class ConfigboxBomHelper {
 			return 0;
 		}
 
-		$db->setQuery("SELECT COALESCE(MAX(`ordering`), -1) + 1 FROM `#__cbcheckout_order_bom_lines` WHERE `position_id` = ".intval($positionId));
+		$db->setQuery("SELECT COALESCE(MAX(`ordering`), -1) + 1 FROM `#__cbx_classic_order_bom_lines` WHERE `position_id` = ".intval($positionId));
 		$ordering = (int) $db->loadResult();
 
 		$row = self::emptyFrozenRow(array('order_id' => (int) $orderId, 'position_id' => (int) $positionId), 0, $ordering);
@@ -2066,7 +2069,7 @@ class ConfigboxBomHelper {
 		$row->edited_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 		$row->reason = KText::_('Added by hand');
 
-		$db->insertObject('#__cbcheckout_order_bom_lines', $row, 'id');
+		$db->insertObject('#__cbx_classic_order_bom_lines', $row, 'id');
 
 		return (int) $row->id;
 
@@ -2218,7 +2221,7 @@ class ConfigboxBomHelper {
 		if (!is_array($expected) || !isset($expected['parts'])) {
 			// The baseline. Adopted, and the run passes by definition.
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_bom_reference_configs` SET `expected` = :expected WHERE `id` = :id", array('expected' => json_encode($actual, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $referenceId));
+			$db->setPreparedQuery("UPDATE `#__cbx_bom_reference_configs` SET `expected` = :expected WHERE `id` = :id", array('expected' => json_encode($actual, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $referenceId));
 			$db->query();
 			$expected = $actual;
 		}
@@ -2246,7 +2249,7 @@ class ConfigboxBomHelper {
 	public static function runReferencesOfProduct($productId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = ".intval($productId)." ORDER BY `ordering` ASC, `id` ASC");
+		$db->setQuery("SELECT `id` FROM `#__cbx_bom_reference_configs` WHERE `product_id` = ".intval($productId)." ORDER BY `ordering` ASC, `id` ASC");
 
 		$results = array();
 
@@ -2318,7 +2321,7 @@ class ConfigboxBomHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_bom_reference_configs` SET `expected` = :expected WHERE `id` = :id", array('expected' => json_encode($diff['actual'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $referenceId));
+		$db->setPreparedQuery("UPDATE `#__cbx_bom_reference_configs` SET `expected` = :expected WHERE `id` = :id", array('expected' => json_encode($diff['actual'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'id' => (int) $referenceId));
 		$db->query();
 
 		ConfigboxBomChangesHelper::recordProductChange((int) $reference->product_id, KText::sprintf('Accepted the new result of %s', $model->describeRecord($reference)), array('expected' => json_decode((string) $reference->expected, true)), array('expected' => $diff['actual']));
@@ -2421,7 +2424,7 @@ class ConfigboxBomHelper {
 	protected static function storeReferenceRun($referenceId, $result, array $diff) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_bom_reference_configs` SET `last_result` = :result, `last_run_at` = :at, `last_diff` = :diff WHERE `id` = :id", array(
+		$db->setPreparedQuery("UPDATE `#__cbx_bom_reference_configs` SET `last_result` = :result, `last_run_at` = :at, `last_diff` = :diff WHERE `id` = :id", array(
 			'result' => $result,
 			'at'     => KenedoTimeHelper::getNormalizedTime('now', 'datetime'),
 			'diff'   => json_encode($diff, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -2443,10 +2446,10 @@ class ConfigboxBomHelper {
 	public static function findRowsNoReferenceTriggers($productId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `selections` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = ".intval($productId));
+		$db->setQuery("SELECT `id`, `selections` FROM `#__cbx_bom_reference_configs` WHERE `product_id` = ".intval($productId));
 		$references = $db->loadAssocList() ?: array();
 
-		$db->setQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `product_id` = ".intval($productId)." AND `published` = 1");
+		$db->setQuery("SELECT `id` FROM `#__cbx_bom_items` WHERE `product_id` = ".intval($productId)." AND `published` = 1");
 		$untouched = array_map('intval', $db->loadResultList() ?: array());
 
 		if (!count($references) || !count($untouched)) {
@@ -2508,7 +2511,7 @@ class ConfigboxBomHelper {
 		$findings = array();
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `bom_status` FROM `#__configbox_products` WHERE `id` = ".$productId);
+		$db->setQuery("SELECT `bom_status` FROM `#__cbx_products` WHERE `id` = ".$productId);
 		$status = (string) $db->loadResult();
 
 		$rows = self::loadRows($productId);
@@ -2590,7 +2593,7 @@ class ConfigboxBomHelper {
 			}
 			elseif ($kind === ConfigboxModelBomItems::KIND_KIT) {
 
-				$db->setQuery("SELECT `part_id` FROM `#__configbox_bom_kit_items` WHERE `kit_id` = ".intval($row['kit_id']));
+				$db->setQuery("SELECT `part_id` FROM `#__cbx_bom_kit_items` WHERE `kit_id` = ".intval($row['kit_id']));
 				$kitPartIds = $db->loadResultList() ?: array();
 
 				if (empty($row['kit_id']) || !count($kitPartIds)) {
@@ -2707,7 +2710,7 @@ class ConfigboxBomHelper {
 		}
 
 		// Groups that promise something but are never checked.
-		$db->setQuery("SELECT COUNT(*) FROM `#__configbox_bom_reference_configs` WHERE `product_id` = ".$productId);
+		$db->setQuery("SELECT COUNT(*) FROM `#__cbx_bom_reference_configs` WHERE `product_id` = ".$productId);
 		$referenceCount = (int) $db->loadResult();
 
 		if (!$referenceCount) {
@@ -2715,7 +2718,7 @@ class ConfigboxBomHelper {
 		}
 		else {
 
-			$db->setQuery("SELECT `id`, `title`, `last_result` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = ".$productId." AND `last_result` <> 'pass' ORDER BY `ordering`");
+			$db->setQuery("SELECT `id`, `title`, `last_result` FROM `#__cbx_bom_reference_configs` WHERE `product_id` = ".$productId." AND `last_result` <> 'pass' ORDER BY `ordering`");
 
 			foreach ($db->loadAssocList() ?: array() as $reference) {
 				$labels = ConfigboxModelBomReferenceConfigs::getResultChoices();
@@ -2779,10 +2782,10 @@ class ConfigboxBomHelper {
 	public static function noteKitChange($kitId, $summaryTemplate) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `name` FROM `#__configbox_bom_kits` WHERE `id` = ".intval($kitId));
+		$db->setQuery("SELECT `name` FROM `#__cbx_bom_kits` WHERE `id` = ".intval($kitId));
 		$name = (string) $db->loadResult();
 
-		$db->setQuery("SELECT DISTINCT `product_id` FROM `#__configbox_bom_items` WHERE `kit_id` = ".intval($kitId));
+		$db->setQuery("SELECT DISTINCT `product_id` FROM `#__cbx_bom_items` WHERE `kit_id` = ".intval($kitId));
 
 		foreach ($db->loadResultList() ?: array() as $productId) {
 			ConfigboxBomChangesHelper::recordProductChange((int) $productId, sprintf($summaryTemplate, $name), array(), array('kit_id' => (int) $kitId));
@@ -2829,7 +2832,7 @@ class ConfigboxBomHelper {
 	public static function checkAllProducts() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `product_id`, COUNT(*) AS `rows` FROM `#__configbox_bom_items` GROUP BY `product_id`");
+		$db->setQuery("SELECT `product_id`, COUNT(*) AS `rows` FROM `#__cbx_bom_items` GROUP BY `product_id`");
 		$counts = $db->loadAssocList() ?: array();
 
 		$products = KenedoModel::getModel('ConfigboxModelProducts');
@@ -2886,10 +2889,10 @@ class ConfigboxBomHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT DISTINCT `product_id` FROM `#__configbox_bom_reference_configs` WHERE `last_result` IN ('differs', 'error')");
+		$db->setQuery("SELECT DISTINCT `product_id` FROM `#__cbx_bom_reference_configs` WHERE `last_result` IN ('differs', 'error')");
 		$products = array_map('intval', $db->loadResultList() ?: array());
 
-		$db->setQuery("SELECT DISTINCT `row`.`product_id` FROM `#__configbox_bom_items` AS `row` INNER JOIN `#__configbox_parts` AS `part` ON `part`.`id` = `row`.`part_id` WHERE `row`.`published` = 1 AND `part`.`status` = '".ConfigboxModelParts::STATUS_OBSOLETE."'");
+		$db->setQuery("SELECT DISTINCT `row`.`product_id` FROM `#__cbx_bom_items` AS `row` INNER JOIN `#__cbx_bom_parts` AS `part` ON `part`.`id` = `row`.`part_id` WHERE `row`.`published` = 1 AND `part`.`status` = '".ConfigboxModelParts::STATUS_OBSOLETE."'");
 		$products = array_merge($products, array_map('intval', $db->loadResultList() ?: array()));
 
 		return array_values(array_unique($products));
@@ -2929,17 +2932,17 @@ class ConfigboxBomHelper {
 
 		try {
 
-			$db->setQuery("SELECT `id`, `product_id` FROM `#__configbox_bom_items` WHERE `part_id` = ".intval($from->id));
+			$db->setQuery("SELECT `id`, `product_id` FROM `#__cbx_bom_items` WHERE `part_id` = ".intval($from->id));
 			$rows = $db->loadAssocList() ?: array();
 
-			$db->setQuery("UPDATE `#__configbox_bom_items` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
+			$db->setQuery("UPDATE `#__cbx_bom_items` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
 			$db->query();
 
-			$db->setQuery("UPDATE `#__configbox_bom_item_choices` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
+			$db->setQuery("UPDATE `#__cbx_bom_item_choices` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
 			$db->query();
 			$cells = $db->getAffectedRows();
 
-			$db->setQuery("UPDATE `#__configbox_bom_kit_items` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
+			$db->setQuery("UPDATE `#__cbx_bom_kit_items` SET `part_id` = ".intval($to->id)." WHERE `part_id` = ".intval($from->id));
 			$db->query();
 			$kitItems = $db->getAffectedRows();
 
@@ -2986,7 +2989,7 @@ class ConfigboxBomHelper {
 		$uses = array();
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `part_id` = ".$partId);
+		$db->setQuery("SELECT `id` FROM `#__cbx_bom_items` WHERE `part_id` = ".$partId);
 		$rowModel = KenedoModel::getModel('ConfigboxModelBomItems');
 
 		foreach ($db->loadResultList() ?: array() as $rowId) {
@@ -2995,7 +2998,7 @@ class ConfigboxBomHelper {
 			}
 		}
 
-		$db->setQuery("SELECT DISTINCT `bom_item_id` FROM `#__configbox_bom_item_choices` WHERE `part_id` = ".$partId);
+		$db->setQuery("SELECT DISTINCT `bom_item_id` FROM `#__cbx_bom_item_choices` WHERE `part_id` = ".$partId);
 
 		foreach ($db->loadResultList() ?: array() as $rowId) {
 			if (!KenedoModel::isBeingDeleted('bomitems', $rowId)) {
@@ -3003,7 +3006,7 @@ class ConfigboxBomHelper {
 			}
 		}
 
-		$db->setQuery("SELECT `kit`.`id`, `kit`.`name` FROM `#__configbox_bom_kit_items` AS `item` INNER JOIN `#__configbox_bom_kits` AS `kit` ON `kit`.`id` = `item`.`kit_id` WHERE `item`.`part_id` = ".$partId);
+		$db->setQuery("SELECT `kit`.`id`, `kit`.`name` FROM `#__cbx_bom_kit_items` AS `item` INNER JOIN `#__cbx_bom_kits` AS `kit` ON `kit`.`id` = `item`.`kit_id` WHERE `item`.`part_id` = ".$partId);
 
 		foreach ($db->loadAssocList() ?: array() as $kit) {
 			if (!KenedoModel::isBeingDeleted('bomkits', $kit['id'])) {
@@ -3013,12 +3016,12 @@ class ConfigboxBomHelper {
 
 		// A pattern row CAN yield the part when the part's number starts with the pattern's fixed
 		// beginning - the best a where-used can say about a number built at resolve time.
-		$db->setQuery("SELECT `part_number` FROM `#__configbox_parts` WHERE `id` = ".$partId);
+		$db->setQuery("SELECT `part_number` FROM `#__cbx_bom_parts` WHERE `id` = ".$partId);
 		$partNumber = (string) $db->loadResult();
 
 		if ($partNumber !== '') {
 
-			$db->setQuery("SELECT `id`, `part_number_pattern` FROM `#__configbox_bom_items` WHERE `kind` = '".ConfigboxModelBomItems::KIND_PATTERN."' AND `part_number_pattern` <> ''");
+			$db->setQuery("SELECT `id`, `part_number_pattern` FROM `#__cbx_bom_items` WHERE `kind` = '".ConfigboxModelBomItems::KIND_PATTERN."' AND `part_number_pattern` <> ''");
 
 			foreach ($db->loadAssocList() ?: array() as $row) {
 				$prefix = (string) strstr((string) $row['part_number_pattern'], '{', true);
@@ -3034,7 +3037,7 @@ class ConfigboxBomHelper {
 
 			if (count($customKinds)) {
 
-				$db->setPreparedQuery("SELECT `id`, `kind`, `kind_settings`, `product_id`, `quantity` FROM `#__configbox_bom_items` WHERE `kind` IN (:kinds)", array('kinds' => $customKinds));
+				$db->setPreparedQuery("SELECT `id`, `kind`, `kind_settings`, `product_id`, `quantity` FROM `#__cbx_bom_items` WHERE `kind` IN (:kinds)", array('kinds' => $customKinds));
 
 				foreach ($db->loadAssocList() ?: array() as $row) {
 					$kindClass = ConfigboxBomRowKindRegistry::getKind($row['kind']);
@@ -3065,7 +3068,7 @@ class ConfigboxBomHelper {
 		$db = KenedoPlatform::getDb();
 		$rowModel = KenedoModel::getModel('ConfigboxModelBomItems');
 
-		$db->setQuery("SELECT DISTINCT `bom_item_id` FROM `#__configbox_bom_item_choices` WHERE `y` = ".$answerId." OR `x` = ".$answerId);
+		$db->setQuery("SELECT DISTINCT `bom_item_id` FROM `#__cbx_bom_item_choices` WHERE `y` = ".$answerId." OR `x` = ".$answerId);
 
 		foreach ($db->loadResultList() ?: array() as $rowId) {
 			if (!KenedoModel::isBeingDeleted('bomitems', $rowId)) {
@@ -3091,7 +3094,7 @@ class ConfigboxBomHelper {
 		$db = KenedoPlatform::getDb();
 		$rowModel = KenedoModel::getModel('ConfigboxModelBomItems');
 
-		$db->setQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `row_question_id` = ".$questionId." OR `column_question_id` = ".$questionId);
+		$db->setQuery("SELECT `id` FROM `#__cbx_bom_items` WHERE `row_question_id` = ".$questionId." OR `column_question_id` = ".$questionId);
 
 		foreach ($db->loadResultList() ?: array() as $rowId) {
 			if (!KenedoModel::isBeingDeleted('bomitems', $rowId)) {
@@ -3099,7 +3102,7 @@ class ConfigboxBomHelper {
 			}
 		}
 
-		$db->setQuery("SELECT `bom_item_id`, `name` FROM `#__configbox_bom_item_attributes` WHERE `question_id` = ".$questionId);
+		$db->setQuery("SELECT `bom_item_id`, `name` FROM `#__cbx_bom_item_attributes` WHERE `question_id` = ".$questionId);
 
 		foreach ($db->loadAssocList() ?: array() as $attribute) {
 			if (!KenedoModel::isBeingDeleted('bomitems', $attribute['bom_item_id'])) {
@@ -3111,14 +3114,14 @@ class ConfigboxBomHelper {
 		// PRODUCT. Internal names are unique per product, not per store: a "width" on the shelving
 		// unit is not the "width" the Workbench's pattern reads, and treating it as such made the
 		// one undeletable while the other's list existed.
-		$db->setQuery("SELECT `q`.`internal_name`, `p`.`product_id` FROM `#__configbox_questions` AS `q` INNER JOIN `#__configbox_pages` AS `p` ON `p`.`id` = `q`.`page_id` WHERE `q`.`id` = ".$questionId);
+		$db->setQuery("SELECT `q`.`internal_name`, `p`.`product_id` FROM `#__cbx_questions` AS `q` INNER JOIN `#__cbx_pages` AS `p` ON `p`.`id` = `q`.`page_id` WHERE `q`.`id` = ".$questionId);
 		$question = $db->loadAssoc();
 		$internalName = $question ? (string) $question['internal_name'] : '';
 		$productId = $question ? (int) $question['product_id'] : 0;
 
 		if ($internalName !== '' && $productId) {
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `product_id` = :product AND `kind` = :kind AND `part_number_pattern` LIKE :placeholder", array('product' => $productId, 'kind' => ConfigboxModelBomItems::KIND_PATTERN, 'placeholder' => '%{'.$internalName.'}%'));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_bom_items` WHERE `product_id` = :product AND `kind` = :kind AND `part_number_pattern` LIKE :placeholder", array('product' => $productId, 'kind' => ConfigboxModelBomItems::KIND_PATTERN, 'placeholder' => '%{'.$internalName.'}%'));
 
 			foreach ($db->loadResultList() ?: array() as $rowId) {
 				if (!KenedoModel::isBeingDeleted('bomitems', $rowId)) {
@@ -3127,7 +3130,7 @@ class ConfigboxBomHelper {
 			}
 
 			// The product's configuration code pattern reads the same placeholders.
-			$db->setPreparedQuery("SELECT `configuration_code_pattern` FROM `#__configbox_products` WHERE `id` = :product AND `configuration_code_generator` = 'pattern' AND `configuration_code_pattern` LIKE :placeholder", array('product' => $productId, 'placeholder' => '%{'.$internalName.'}%'));
+			$db->setPreparedQuery("SELECT `configuration_code_pattern` FROM `#__cbx_products` WHERE `id` = :product AND `configuration_code_generator` = 'pattern' AND `configuration_code_pattern` LIKE :placeholder", array('product' => $productId, 'placeholder' => '%{'.$internalName.'}%'));
 
 			// Not where the whole product goes: its pattern goes with it
 			if ($db->loadResult() && !KenedoModel::isBeingDeleted('products', $productId)) {
@@ -3135,7 +3138,7 @@ class ConfigboxBomHelper {
 			}
 
 			// A custom row kind names questions in its settings (the run length's source).
-			$db->setPreparedQuery("SELECT `id`, `kind`, `kind_settings` FROM `#__configbox_bom_items` WHERE `product_id` = :product AND `kind_settings` LIKE :name", array('product' => $productId, 'name' => '%'.$internalName.'%'));
+			$db->setPreparedQuery("SELECT `id`, `kind`, `kind_settings` FROM `#__cbx_bom_items` WHERE `product_id` = :product AND `kind_settings` LIKE :name", array('product' => $productId, 'name' => '%'.$internalName.'%'));
 
 			foreach ($db->loadAssocList() ?: array() as $row) {
 				if (!ConfigboxBomRowKindRegistry::hasKind((string) $row['kind']) || KenedoModel::isBeingDeleted('bomitems', $row['id'])) {
@@ -3196,7 +3199,7 @@ class ConfigboxBomHelper {
 		$productId = (int) $productId;
 		$db = KenedoPlatform::getDb();
 
-		$db->setQuery("SELECT `id` FROM `#__configbox_products` WHERE `id` = ".$productId);
+		$db->setQuery("SELECT `id` FROM `#__cbx_products` WHERE `id` = ".$productId);
 
 		if (!$db->loadResult()) {
 			throw new KenedoValidationException(KText::_('There is no such product.'));
@@ -3204,9 +3207,9 @@ class ConfigboxBomHelper {
 
 		$db->setQuery("
 			SELECT `a`.`id`, `a`.`question_id`, `a`.`sku`, `a`.`internal_name`
-			FROM `#__configbox_answers` AS `a`
-			INNER JOIN `#__configbox_questions` AS `q` ON `q`.`id` = `a`.`question_id`
-			INNER JOIN `#__configbox_pages` AS `p` ON `p`.`id` = `q`.`page_id`
+			FROM `#__cbx_answers` AS `a`
+			INNER JOIN `#__cbx_questions` AS `q` ON `q`.`id` = `a`.`question_id`
+			INNER JOIN `#__cbx_pages` AS `p` ON `p`.`id` = `q`.`page_id`
 			WHERE `p`.`product_id` = ".$productId." AND `a`.`sku` <> ''
 			ORDER BY `q`.`ordering` ASC, `a`.`ordering` ASC, `a`.`id` ASC
 		");
@@ -3281,20 +3284,18 @@ class ConfigboxBomHelper {
 
 	/**
 	 * Whether the current admin user may see part costs and the cost roll-up. Purchase prices are
-	 * the one thing on a materials list many shops will not show every back-office user, so on the
-	 * hosts with a user hierarchy it is super-user only; a standalone or Magento admin is trusted.
+	 * the one thing on a materials list many shops will not show every back-office user: where everybody has one
+	 * kind of account, only the host's administrators see them. A back office with users of its own (Magento)
+	 * decides who is let in.
 	 *
 	 * @return bool
 	 */
 	public static function currentUserMaySeeCosts() {
 
-		$platform = KenedoPlatform::getName();
+		$backOffice = Cbx::get(BackOfficeUsers::class);
 
-		if ($platform == 'joomla' || $platform == 'wordpress') {
-			return (bool) KenedoPlatform::p()->platformUserIsSuperUser((int) KenedoPlatform::p()->getUserId());
-		}
-
-		return true;
+		return !$backOffice->backOfficeUsersAreStorefrontAccounts()
+			|| $backOffice->platformUserIsSuperUser((int) KenedoPlatform::p()->getUserId());
 
 	}
 

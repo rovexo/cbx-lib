@@ -959,6 +959,109 @@
 	max-width:calc(9 * var(--cbx-rem, 1rem));
 }
 
+/* How prices are shown, per customer group: one question with one group, a row per group with more
+   (prices_groups). The rows are a grid, framed like the accounts list, scrolling past a dozen groups; a proposal
+   of the back-office assistant puts its frame head and "Was" line across the whole row. */
+
+.view-adminsetupassistant .cb-sa-price-groups-help,
+.view-adminsetupassistant .cb-sa-price-gross-too {
+	margin-top:0;
+}
+
+.view-adminsetupassistant .cb-sa-price-groups-list {
+	max-height:calc(30 * var(--cbx-rem, 1rem));
+	overflow:auto;
+	margin-bottom:calc(0.625 * var(--cbx-rem, 1rem));
+	background:var(--cb-surface);
+	border:1px solid var(--cb-border);
+	border-radius:8px;
+}
+
+.view-adminsetupassistant .cb-sa-price-groups-head,
+.view-adminsetupassistant .cb-sa-price-groups-list .cb-sa-price-group {
+	display:grid;
+	grid-template-columns:minmax(0, 1fr) 9.5em 9.5em;
+	align-items:center;
+	padding:calc(0.375 * var(--cbx-rem, 1rem)) calc(0.625 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-price-groups-head {
+	position:sticky;
+	top:0;
+	z-index:1;
+	align-items:end;
+	background:var(--cb-surface-3);
+	color:var(--cb-text-strong);
+	font-size:var(--cb-text-sm);
+	font-weight:600;
+	border-bottom:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-price-groups-list .cb-sa-price-group {
+	max-width:none;
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-price-group + .cb-sa-price-group {
+	border-top:1px solid var(--cb-border-subtle);
+}
+
+.view-adminsetupassistant .cb-sa-price-groups-list .cb-sa-price-group > .cb-assistant-proposal-head,
+.view-adminsetupassistant .cb-sa-price-groups-list .cb-sa-price-group > .cb-assistant-proposal-was {
+	grid-column:1 / -1;
+}
+
+.view-adminsetupassistant .cb-sa-price-choice-col {
+	text-align:center;
+}
+
+.view-adminsetupassistant .cb-sa-price-mode {
+	display:block;
+	font-weight:400;
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-price-group-title {
+	display:block;
+	font-weight:600;
+	color:var(--cb-text-strong);
+}
+
+.view-adminsetupassistant .cb-sa-price-group-default {
+	display:block;
+	font-size:var(--cb-text-sm);
+	color:var(--cb-text-muted);
+}
+
+.view-adminsetupassistant .cb-sa-price-group .cb-sa-field-error:empty {
+	display:none;
+}
+
+/* The whole cell answers a click, not only the radio */
+.cb-content.view-adminsetupassistant .cb-sa-price-choice {
+	display:flex;
+	align-items:center;
+	justify-content:center;
+	align-self:stretch;
+	min-height:calc(2 * var(--cbx-rem, 1rem));
+	margin:0;
+	cursor:pointer;
+}
+
+/* admin.css flattens the generated forms' radios (.cb-content input[type=radio]); this one keeps its circle, as in
+   .cb-radio-stacked, with the unchecked circle in the secondary text colour so it shows in the dark scheme too */
+.cb-content.view-adminsetupassistant .cb-sa-price-choice input[type=radio].form-check-input {
+	float:none;
+	width:1em;
+	height:1em;
+	margin:0;
+	border:var(--bs-border-width) solid var(--bs-border-color);
+}
+
+.cb-content.view-adminsetupassistant .cb-sa-price-choice input[type=radio].form-check-input:not(:checked) {
+	border-color:var(--bs-secondary-color);
+}
+
 /* ---- Footer: Back · Set up later · Save and continue --------------------------------------- */
 
 .view-adminsetupassistant .cb-sa-nav {
@@ -3207,4 +3310,84 @@
 	align-items:center;
 	gap:calc(0.375 * var(--cbx-rem, 1rem));
 	margin-top:calc(0.375 * var(--cbx-rem, 1rem));
+}
+
+/* Your staff: the people with access, and the groups of an updated store with what they may do */
+.view-adminsetupassistant .cb-sa-staff {
+	margin-bottom:calc(1.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-staff-top {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	justify-content:space-between;
+	gap:calc(0.5 * var(--cbx-rem, 1rem));
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-staff-top .cb-sa-card-title {
+	margin:0;
+}
+
+.view-adminsetupassistant .cb-sa-staff-list {
+	list-style:none;
+	margin:0 0 calc(0.75 * var(--cbx-rem, 1rem));
+	padding:0;
+	border:1px solid var(--cb-border);
+	border-radius:var(--cb-sa-radius);
+}
+
+.view-adminsetupassistant .cb-sa-staff-list > li {
+	display:grid;
+	grid-template-columns:minmax(0, 2fr) minmax(0, 3fr) auto;
+	align-items:center;
+	gap:calc(0.5 * var(--cbx-rem, 1rem)) calc(1 * var(--cbx-rem, 1rem));
+	padding:calc(0.625 * var(--cbx-rem, 1rem)) calc(0.875 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-staff-list > li + li {
+	border-top:1px solid var(--cb-border);
+}
+
+.view-adminsetupassistant .cb-sa-staff-who {
+	overflow-wrap:anywhere;
+}
+
+.view-adminsetupassistant .cb-sa-staff-sub {
+	display:block;
+	color:var(--cb-text-muted);
+	font-size:var(--cb-text-sm);
+}
+
+.view-adminsetupassistant .cb-sa-staff-list .badge {
+	white-space:normal;
+	text-align:start;
+}
+
+.view-adminsetupassistant .cb-sa-staff-view {
+	border:1px solid var(--cb-border);
+	background:var(--cb-surface-2);
+	color:var(--cb-text);
+}
+
+.view-adminsetupassistant .cb-sa-staff a {
+	text-decoration:none;
+}
+
+.view-adminsetupassistant .cb-sa-staff-fields {
+	display:grid;
+	grid-template-columns:repeat(auto-fit, minmax(calc(15 * var(--cbx-rem, 1rem)), 1fr));
+	gap:0 calc(1 * var(--cbx-rem, 1rem));
+}
+
+.view-adminsetupassistant .cb-sa-staff-choose .form-check {
+	margin-bottom:calc(0.5 * var(--cbx-rem, 1rem));
+}
+
+@media (max-width: 48rem) {
+	.view-adminsetupassistant .cb-sa-staff-list > li {
+		grid-template-columns:minmax(0, 1fr);
+		justify-items:start;
+	}
 }

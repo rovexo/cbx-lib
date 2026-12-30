@@ -2,6 +2,10 @@
 class ConfigboxWordpressHelper {
 
 	static function renewPages() {
+
+		// A language that became active: records nobody translated need a word there too
+		\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Catalog\Translation\WebAddresses::class)->complete();
+
 		$products = KenedoModel::getModel('ConfigboxModelProducts')->getRecords();
 		foreach ($products as $product) {
 			self::makePageForProduct($product);
@@ -121,8 +125,26 @@ class ConfigboxWordpressHelper {
 	}
 
 	/**
+	 * @param string $word
+	 * @return string What WordPress makes of a word when it stores it as a post's name
+	 */
+	static function toPostName($word) {
+		return (string) sanitize_title($word);
+	}
+
+	/**
+	 * Whether the plugin marks the CBX entry in wp-admin's menu, so that the CBX menu can move under it. A plugin that
+	 * is older than the component does not know about the move: the menu stays in its column then.
+	 *
+	 * @return bool
+	 */
+	static function isMenuInHostSidebar() {
+		return function_exists('configbox_admin_menu_in_host_sidebar') && configbox_admin_menu_in_host_sidebar();
+	}
+
+	/**
 	 * Where an address word leads that a product or list had before it was renamed: the models keep old words in
-	 * #__configbox_oldlabels, for as long as the setting "Old Alias Lifetime" says.
+	 * #__cbx_oldlabels, for as long as the setting "Old Alias Lifetime" says.
 	 *
 	 * @param string $word As it stands in the address
 	 * @param string $languageTag
@@ -142,7 +164,7 @@ class ConfigboxWordpressHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
 		SELECT `type`, `key`
-		FROM `#__configbox_oldlabels`
+		FROM `#__cbx_oldlabels`
 		WHERE `label` = '".$db->getEscaped($word)."' AND `language_tag` = '".$db->getEscaped($languageTag)."' AND `type` IN (".implode(',', array_keys($kinds)).")
 		ORDER BY `created` DESC, `type`");
 

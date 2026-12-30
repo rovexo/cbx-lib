@@ -19,8 +19,8 @@ What comes back is a **downscaled WebP** in the customization assets directory, 
 
 | | |
 |---|---|
-| Client | `assets/javascript/htmleditor.js` (AMD module `configbox/htmleditor`) — the TinyMCE configuration and the upload handler |
-| Endpoint | `controllers/admineditorimages.php` — task `upload` |
+| Client | `assets/javascript/htmleditor.js` (module `configbox/htmleditor`) — the TinyMCE configuration and the upload handler |
+| Endpoint | `src/Store/Controllers/Admin/EditorImagesController.php` — task `upload` |
 | Pipeline | `helpers/editorimage.php` — `ConfigboxEditorImageHelper` |
 | Storage | `data/customization/assets/uploads/editor/<YYYY>/<MM>/` |
 | Test | `tests/specs/backend/editor-image-upload.spec.ts` in the host project |

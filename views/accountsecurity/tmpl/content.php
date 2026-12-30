@@ -32,7 +32,7 @@ $lastUsed = function($factor) {
 			<?php } elseif ($this->setupRequested) { ?>
 				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_AFTER_RESET_TEXT', 'Our staff reset the second step of your account. Please set it up again so that nobody else can sign in with just your password.');?></p>
 			<?php } else { ?>
-				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_TEXT', 'Add a second step to your sign-in: a code from an authenticator app on your phone, or a passkey. Then nobody can sign in with just your password.');?></p>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_PROMPT_SAFER', 'Make your sign-in safer: add a passkey, or a code from an authenticator app on your phone.');?></p>
 			<?php } ?>
 			<?php if ($this->promptMode !== ConfigboxAccountSecurity::POLICY_REQUIRED) { ?>
 				<div class="c2p-actions">
@@ -43,10 +43,12 @@ $lastUsed = function($factor) {
 				</div>
 			<?php } ?>
 		</section>
+	<?php } elseif ($this->usedBackupCode) { ?>
+		<?php $this->renderView('backupused'); ?>
 	<?php } elseif (KRequest::getInt('prompt') === 1 && $isProtected) { ?>
 		<section class="cb-card c2p-card c2p-status cb-account-security-done" id="account-security-prompt">
 			<h2><?php echo KText::_('ACCOUNT_SECURITY_DONE_TITLE', 'Your account is protected');?></h2>
-			<p><?php echo KText::_('ACCOUNT_SECURITY_DONE_TEXT', 'From now on you confirm each sign-in with a second step.');?></p>
+			<p><?php echo $this->asksSecondStep ? KText::_('ACCOUNT_SECURITY_DONE_TEXT', 'From now on you confirm each sign-in with a second step.') : KText::_('ACCOUNT_SECURITY_DONE_PASSKEY_TEXT', 'From now on you can sign in with your passkey.');?></p>
 			<div class="c2p-actions">
 				<a class="cb-btn cb-btn-primary cb-account-security-continue" href="<?php echo hsc($this->urlContinue);?>"><?php echo KText::_('ACCOUNT_SECURITY_CONTINUE', 'Continue');?></a>
 			</div>
@@ -61,7 +63,10 @@ $lastUsed = function($factor) {
 	<?php if ($this->securityAvailable) { ?>
 	<section class="cb-card c2p-card cb-account-security-overview">
 		<div class="cb-account-security-state">
-			<?php if ($isProtected) { ?>
+			<?php if ($isProtected && !$this->asksSecondStep) { ?>
+				<span class="cb-badge cb-badge-strong c2p-badge cb-account-security-badge"><?php echo KText::_('ACCOUNT_SECURITY_STATE_PASSKEY', 'Passkey on');?></span>
+				<p><?php echo KText::_('ACCOUNT_SECURITY_STATE_PASSKEY_TEXT', 'You can sign in with your passkey. Your password still works on its own too. With an authenticator app, it also asks for a code.');?></p>
+			<?php } elseif ($isProtected) { ?>
 				<span class="cb-badge cb-badge-strong c2p-badge cb-account-security-badge"><?php echo KText::_('ACCOUNT_SECURITY_STATE_ON', 'Second step on');?></span>
 				<p><?php echo KText::_('ACCOUNT_SECURITY_STATE_ON_TEXT', 'Signing in needs your password and a second step: a code from your authenticator app, a backup code or a passkey.');?></p>
 			<?php } else { ?>
@@ -135,9 +140,12 @@ $lastUsed = function($factor) {
 			<div class="c2p-card-head">
 				<h2><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_TITLE', 'Backup codes');?></h2>
 			</div>
-			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_TEXT', 'For when you do not have your phone: each backup code works once instead of a code from the app. Keep them somewhere safe - printed, or in your password manager.');?></p>
+			<p class="c2p-muted"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_USE', 'For when your phone or your passkey is not at hand: each backup code works once, after your password. Keep them somewhere safe - printed, or in your password manager.');?></p>
 
-			<?php if ($this->backupCodes && $hasApp) { ?>
+			<?php if ($this->backupCodes && $isProtected && (int) $this->backupCodes['remaining'] <= 3) { ?>
+				<div class="cb-notice cb-account-security-backup-few"><?php echo hsc(KText::_('ACCOUNT_SECURITY_BACKUP_FEW', 'Few backup codes are left. Make new ones now, before you need them.'));?></div>
+			<?php } ?>
+			<?php if ($this->backupCodes && $isProtected) { ?>
 				<p class="cb-account-security-backup-count"><?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_BACKUP_LEFT', '%d of 10 codes left'), (int) $this->backupCodes['remaining']));?><?php if ($this->backupCodes['lastUsedAt'] !== '') { ?> <span class="c2p-muted">&middot; <?php echo hsc(sprintf(KText::_('ACCOUNT_SECURITY_LAST_USED', 'Last used: %s'), $lastUsed($this->backupCodes)));?></span><?php } ?></p>
 			<?php } ?>
 
@@ -150,7 +158,7 @@ $lastUsed = function($factor) {
 				</div>
 			</div>
 
-			<?php if ($hasApp) { ?>
+			<?php if ($isProtected) { ?>
 				<div class="c2p-actions cb-account-security-codes-new-row">
 					<button type="button" class="cb-btn cb-btn-outline cb-account-security-codes-new" data-busy-label="<?php echo hsc(KText::_('ACCOUNT_SECURITY_WORKING', 'One moment...'));?>">
 						<span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
@@ -158,7 +166,7 @@ $lastUsed = function($factor) {
 					</button>
 				</div>
 			<?php } else { ?>
-				<p class="c2p-muted cb-account-security-backup-needs-app"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_NEEDS_APP', 'Backup codes come with an authenticator app. Please set one up first.');?></p>
+				<p class="c2p-muted cb-account-security-backup-needs-app"><?php echo KText::_('ACCOUNT_SECURITY_BACKUP_NEEDS_ONE', 'Backup codes come with an authenticator app or a passkey. Please set one up first.');?></p>
 			<?php } ?>
 		</section>
 	<?php } ?>
@@ -255,7 +263,7 @@ $lastUsed = function($factor) {
 	<?php $this->renderView('yourdata'); ?>
 
 	<?php if ($this->securityAvailable) { ?>
-	<p class="c2p-muted cb-account-security-lost"><?php echo KText::_('ACCOUNT_SECURITY_LOST_ACCESS', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account, and you set it up again.');?></p>
+	<p class="c2p-muted cb-account-security-lost"><?php echo KText::_('ACCOUNT_SECURITY_LOST_HELP', 'If you ever lose your device and your backup codes: sign in with your password and choose "I have none of these any more". The store then helps you.');?></p>
 	<?php } ?>
 
 </div>

@@ -7,7 +7,7 @@ Which fields of a customer (name, company, address lines, phone, VAT number ...)
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `store:read` |
+| Needs | `settings:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

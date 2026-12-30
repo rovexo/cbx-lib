@@ -40,6 +40,10 @@ Alongside orders you manage **customer records** and moderate **reviews**.
    went wrong.
 8. **[Approve orders placed by AI agents](approve-orders-placed-by-ai-agents.md)** — have orders
    from customers' AI assistants wait for your approval.
+9. **[Follow the parcels of an order](follow-the-parcels-of-an-order.md)** — enter tracking numbers, see where every
+   parcel is, and what customers and sales partners see.
+10. **[Pack and ship](pack-and-ship.md)** — what has to go out today: packing, pick lists, packing slips, labels and
+   handing over.
 
 ## The screens
 

@@ -7,7 +7,7 @@ APPROVE or DECLINE an order that waits for an approval (cbx_shop_list_approvals)
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:order` and a connection that belongs to a customer |
+| Needs | `shop:order` and a connection that belongs to a customer |
 | Permission level | Order - within the limits (`orders`) |
 | Offered when | Commerce is on and the store lets assistants use the cart; orders are CBX's own, or the shop system lets agents order |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |

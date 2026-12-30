@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * The MCP tools for what the store learns from its conversations, and for the work that comes of it:
  * the Recommendations screen and the conversation journal, for the back-office panel and every MCP
@@ -67,8 +70,8 @@ class ConfigboxMcpInsightsHelper {
 	public static function getTools() {
 
 		$read = array('readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false);
-		$readConversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_READ);
-		$writeConversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$readConversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$writeConversations = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 		$sources = array(ConfigboxAgentJournalHelper::SOURCE_BOTH, ConfigboxAgentJournalHelper::SOURCE_HUMAN, ConfigboxAgentJournalHelper::SOURCE_AGENT);
 		$sourceArg = array('type' => 'string', 'enum' => $sources, 'description' => 'Whose conversations: "human" (visitors with the store\'s assistant), "agent" (customers\' own AI agents) or "both" (default).');
 
@@ -140,7 +143,7 @@ class ConfigboxMcpInsightsHelper {
 				'required'    => array(),
 				// Names with e-mail addresses of every account, customers included on Joomla: for the
 				// recommendation work, not for any key that happens to read something.
-				'scope'       => $readConversations,
+				'scope'       => $writeConversations,
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runFindPeople'),
 			),
@@ -219,7 +222,7 @@ class ConfigboxMcpInsightsHelper {
 	 */
 	protected static function asCaller(callable $work) {
 
-		$viaToken = !ConfigboxMcpBackOfficeHelper::forCurrentUser() && substr(PHP_SAPI, 0, 3) != 'cli';
+		$viaToken = !ConfigboxMcpBackOfficeHelper::forCurrentUser() && !Cbx::get(Runtime::class)->isTrusted();
 
 		if (!$viaToken) {
 			return $work();
@@ -286,7 +289,7 @@ class ConfigboxMcpInsightsHelper {
 
 		foreach ($movement as $key => $where) {
 			$condition = ConfigboxAgentJournalHelper::getRecommendationCondition($source);
-			$db->setQuery("SELECT COUNT(*) FROM `#__configbox_chat_recommendations` WHERE ".$where." AND ".$condition);
+			$db->setQuery("SELECT COUNT(*) FROM `#__cbx_chat_recommendations` WHERE ".$where." AND ".$condition);
 			$backlog[$key] = (int) $db->loadResult();
 		}
 
@@ -429,7 +432,7 @@ class ConfigboxMcpInsightsHelper {
 		$db = KenedoPlatform::getDb();
 
 		if (!$id && !empty($args['reference'])) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_chat_conversations` WHERE `reference` = :ref", array('ref' => trim((string) $args['reference'])));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_chat_conversations` WHERE `reference` = :ref", array('ref' => trim((string) $args['reference'])));
 			$id = (int) $db->loadResult();
 		}
 
@@ -445,10 +448,10 @@ class ConfigboxMcpInsightsHelper {
 			throw new Exception('There is no conversation with id '.$id.'.');
 		}
 
-		$db->setPreparedQuery("SELECT `id`, `ordering`, `surface`, `visitor_message`, `reply`, `error`, `created_at` FROM `#__configbox_chat_turns` WHERE `conversation_id` = :id ORDER BY `ordering`, `id`", array('id' => $id));
+		$db->setPreparedQuery("SELECT `id`, `ordering`, `surface`, `visitor_message`, `reply`, `error`, `created_at` FROM `#__cbx_chat_turns` WHERE `conversation_id` = :id ORDER BY `ordering`, `id`", array('id' => $id));
 		$turns = (array) $db->loadObjectList();
 
-		$db->setPreparedQuery("SELECT `turn_id`, `event_type`, `tool_name`, `question_id`, `selection`, `accepted`, `outcome`, `category`, `detail` FROM `#__configbox_chat_events` WHERE `conversation_id` = :id ORDER BY `turn_id`, `ordering`, `id`", array('id' => $id));
+		$db->setPreparedQuery("SELECT `turn_id`, `event_type`, `tool_name`, `question_id`, `selection`, `accepted`, `outcome`, `category`, `detail` FROM `#__cbx_chat_events` WHERE `conversation_id` = :id ORDER BY `turn_id`, `ordering`, `id`", array('id' => $id));
 		$events = (array) $db->loadObjectList();
 
 		$byTurn = array();
@@ -577,7 +580,7 @@ class ConfigboxMcpInsightsHelper {
 						: 'Each group\'s people receive its recommendations directly and take them on themselves.',
 					'supervisor'     => $supervisorId ? array('id' => $supervisorId, 'name' => ConfigboxRecommendationWorkflow::getUserName($supervisorId)) : null,
 					'vendorReviewer' => $reviewerId ? array('id' => $reviewerId, 'name' => ConfigboxRecommendationWorkflow::getUserName($reviewerId)) : null,
-					'howToChange'    => 'cbx_update_entity with entity "settings": recommendation_recipients (JSON, e.g. {"catalog": {"users": [12, 15]}, "developers": {"users": [7]}} - every group named is replaced), recommendation_supervised ("1" or "0"), recommendation_supervisor (an account id), recommendation_vendor_reviewer (an account id; 0 means the supervisor). Account ids come from cbx_find_people. Needs store:write.',
+					'howToChange'    => 'cbx_update_entity with entity "settings": recommendation_recipients (JSON, e.g. {"catalog": {"users": [12, 15]}, "developers": {"users": [7]}} - every group named is replaced), recommendation_supervised ("1" or "0"), recommendation_supervisor (an account id), recommendation_vendor_reviewer (an account id; 0 means the supervisor). Account ids come from cbx_find_people. Needs settings:manage.',
 					'settingsLink'   => ConfigboxApprovals::getBackOfficeUrl('index.php?option=com_configbox&controller=adminconfig&open=ai_start&focus=recommendation_recipients'),
 				),
 				'you'        => $me ? array(

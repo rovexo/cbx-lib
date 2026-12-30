@@ -286,7 +286,7 @@ class ConfigboxChatJournalHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT `conversation_id`, IF(`payload` LIKE '%\"ordered\":false%', 'waiting', `tool_name`) AS `tool_name`, COUNT(*) AS `number`
-			FROM `#__configbox_chat_events`
+			FROM `#__cbx_chat_events`
 			WHERE `conversation_id` IN (:ids) AND `event_type` = 'agent_call' AND `outcome` = 'ok'
 			GROUP BY 1, 2", array('ids' => $ids));
 
@@ -297,8 +297,8 @@ class ConfigboxChatJournalHelper {
 
 		$db->setPreparedQuery("
 			SELECT e.`conversation_id`, e.`outcome`
-			FROM `#__configbox_chat_events` AS e
-			INNER JOIN (SELECT MAX(`id`) AS `id` FROM `#__configbox_chat_events` WHERE `conversation_id` IN (:ids) AND `event_type` = 'agent_call' GROUP BY `conversation_id`) AS l ON l.`id` = e.`id`",
+			FROM `#__cbx_chat_events` AS e
+			INNER JOIN (SELECT MAX(`id`) AS `id` FROM `#__cbx_chat_events` WHERE `conversation_id` IN (:ids) AND `event_type` = 'agent_call' GROUP BY `conversation_id`) AS l ON l.`id` = e.`id`",
 			array('ids' => $ids));
 
 		$last = array();

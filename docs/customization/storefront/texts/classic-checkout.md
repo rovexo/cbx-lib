@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Classic checkout':
 
 # Default texts: Classic checkout
 
-179 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
+189 of the texts CBX ships, for the screen [Classic checkout](../classic-checkout.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -17,8 +17,17 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENT_CASCADE_DECIDES` | `decides` | `entscheidet` (German) |
 | `AGENT_CASCADE_RESULT` | `Result: %s (decided by: %s).` | `Ergebnis: %s (entschieden von: %s).` (German) |
 | `AGENT_CASCADE_TITLE` | `How it is decided - the most specific level that says something counts:` | `Как принимается решение — учитывается наиболее конкретный уровень, который что-либо задает:` (Russian) |
+| `AGENT_LEVEL_COMPANY` | `Company "%s"` | `Entreprise « %s »` (French (Canada)) |
+| `AGENT_LEVEL_GROUP` | `Customer group "%s"` | `Groupe de clients « %s »` (French (Canada)) |
+| `AGENT_LEVEL_PARTNER` | `Sales partner "%s"` | `Partenaire commercial « %s »` (French (Canada)) |
+| `AGENT_LEVEL_PERSON` | `The person's own account` | `Собственная учетная запись пользователя` (Russian) |
+| `AGENT_LEVEL_STORE` | `Store setting for %s` | `Impostazione del negozio per %s` (Italian) |
 | `AGENT_MODE_ON_REQUEST` | `On request` | `Mediante solicitação` (Portuguese (Brazil)) |
-| `AGENT_OVERRIDE_INHERIT` | `As the level above` | `Comme le niveau au-dessus` (French (Canada)) |
+| `AGENT_OUTCOME_ALLOWED` | `allowed` | `engedélyezett` (Hungarian) |
+| `AGENT_OUTCOME_MEMBER` | `not allowed - their company does not let this member set up AI agents` | `nem engedélyezett – a cége nem engedi, hogy ez a felhasználó AI-ügynököket állítson be` (Hungarian) |
+| `AGENT_OUTCOME_NONE` | `not allowed` | `nem engedélyezett` (Hungarian) |
+| `AGENT_OUTCOME_OFF` | `not allowed - the store has customers' AI agents switched off` | `no permitido: la tienda tiene desactivados los agentes de IA de los clientes` (Spanish) |
+| `AGENT_OUTCOME_REQUEST` | `not allowed until approved - a request can be sent` | `niet toegestaan tot goedkeuring – er kan een verzoek worden ingediend` (Dutch) |
 | `AGENT_OVERRIDE_INHERIT_WITH` | `As the level above (%s)` | `Comme le niveau au-dessus (%s)` (French (Canada)) |
 | `AGENT_USE_LABEL` | `AI agent use` | – |
 | `AGENT_USE_STORE_OFF` | `The store has customers' AI agents switched off: no agent can act for anybody, whatever is chosen here.` | – |
@@ -100,6 +109,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PAYMENTS_RESULT_TRANSFER_INTRO` | `To complete your order, please transfer the amount below. Your order ships once the payment arrives.` | `Um Ihre Bestellung abzuschließen, überweisen Sie bitte den unten stehenden Betrag. Ihre Bestellung wird versandt, sobald die Zahlung eingegangen ist.` (German) |
 | `PAYMENTS_RESULT_VIEW_ORDER` | `View your order` | `Siparişinizi görüntüleyin` (Turkish) |
 | `PAYMENTS_START_FAILED` | `The payment could not be started. Please try again or choose another payment method.` | `Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es erneut oder wählen Sie eine andere Zahlungsart.` (German) |
+| `PRICES_ON_REQUEST_ORDER_REFUSED` | `Your prices come with a quote, so this cart cannot be ordered directly. Request a quote – once the store has released its prices, you can accept it.` | `Ihre Preise erhalten Sie mit einem Angebot, deshalb kann dieser Warenkorb nicht direkt bestellt werden. Fordern Sie ein Angebot an – sobald der Shop die Preise freigegeben hat, können Sie es annehmen.` (German) |
 | `RECORD_ITEM` | `Item` | `Artículo` (Spanish) |
 | `RECORD_PRICE_EACH` | `%s each` | `%s por unidad` (Spanish) |
 | `RECORD_SUBTOTAL` | `Subtotal` | `Промежуточный итог` (Russian) |

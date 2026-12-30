@@ -54,8 +54,10 @@ $money = function($amount) use ($quote) {
 			$lineRow = isset($this->lineRows[(int) $line['lineId']]) ? $this->lineRows[(int) $line['lineId']] : null;
 			$listUnit = $lineRow ? Commerce2QuoteService::decimal($lineRow->unit_price_net) : '';
 			$own = ($lineRow && $lineRow->price_override_net !== null);
+			// The quote's delivery is set in the box "Delivery" below (part 'delivery'), not priced here
+			$isDelivery = ($lineRow && isset($lineRow->line_kind) && $lineRow->line_kind === 'delivery');
 			$fieldId = $formId.'-'.(int) $line['lineId']; ?>
-			<tr class="cb-quote-line<?php echo $own ? ' cb-quote-line-own' : '';?>">
+			<tr class="cb-quote-line<?php echo $own ? ' cb-quote-line-own' : '';?><?php echo $isDelivery ? ' cb-quote-line-delivery' : '';?>">
 				<td>
 					<div class="fw-semibold"><?php echo hsc($line['title']);?></div>
 					<?php if (!empty($line['sku'])) { ?>
@@ -70,7 +72,7 @@ $money = function($amount) use ($quote) {
 				<td class="text-end"><?php echo (int) $line['quantity'];?></td>
 				<td class="text-end text-nowrap text-body-secondary cb-quote-line-list-price"><?php echo ($listUnit !== '') ? $money($listUnit) : '';?></td>
 				<td class="text-end">
-					<?php if ($this->hasPriceFields) { ?>
+					<?php if ($this->hasPriceFields && !$isDelivery) { ?>
 						<div class="d-flex flex-column align-items-end gap-1">
 							<label class="visually-hidden" for="<?php echo $fieldId;?>"><?php echo KText::_('COMMERCE2_QUOTE_UNIT_PRICE_NET', 'Unit price, net');?></label>
 							<input type="text" inputmode="decimal" class="form-control text-end cb-quote-unit-price"
@@ -84,7 +86,7 @@ $money = function($amount) use ($quote) {
 						<span class="text-nowrap"><?php echo $money($line['unitPriceNet']);?></span>
 					<?php } ?>
 					<?php if ($own) { ?>
-						<div class="small text-body-secondary cb-quote-line-own-note"><?php echo hsc(((float) $lineRow->price_override_net < (float) $lineRow->unit_price_net) ? KText::_('LINE_PRICES_OWN_BELOW_LIST', 'Own price, below the list price') : KText::_('LINE_PRICES_OWN', 'Own price'));?><?php echo !empty($lineRow->approver_price_by_user_id) ? ' · '.hsc(ConfigboxQuotePricing::getUserName($lineRow->approver_price_by_user_id)) : '';?></div>
+						<div class="small text-body-secondary cb-quote-line-own-note"><?php echo hsc(((float) $lineRow->price_override_net < (float) $lineRow->unit_price_net) ? KText::_('LINE_PRICES_OWN_BELOW_LIST', 'Own price, below the list price') : KText::_('LINE_PRICES_OWN', 'Own price'));?><?php echo !empty($lineRow->approver_price_by_user_id) ? ' · '.hsc(\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Pricing\QuotePricing\PricerNames::class)->getLinePricerName($lineRow)) : '';?></div>
 					<?php } ?>
 				</td>
 				<td class="text-end text-nowrap cb-quote-line-total"><?php echo $money($line['lineTotalNet']);?></td>

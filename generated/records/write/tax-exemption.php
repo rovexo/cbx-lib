@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelTaxExemptions::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel::getPropertyDefinitions()
  * Table:      #__cbx_tax_exemption
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelTaxExemptions, not here.
+ * Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_tax_exemption record - the storage-data object
- * ConfigboxModelTaxExemptions::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordTaxExemption.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

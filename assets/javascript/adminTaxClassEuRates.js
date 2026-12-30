@@ -15,146 +15,143 @@
  * - cbTaxClassEuRateSaved (detail {country, row}) - after an override was saved or cleared.
  * - cbTaxClassEuCategorySaved (detail {category}) - after the class's rate was changed, before the reload.
  */
-define(['cbj', 'configbox/server'], function(cbj, server) {
+import cbj from 'cbj';
+import server from 'configbox/server';
 
-	"use strict";
+const VIEW = '[data-cb-taxclass-eurates]';
 
-	const VIEW = '[data-cb-taxclass-eurates]';
+/**
+ * @exports configbox/adminTaxClassEuRates
+ */
+const module = {
+
+	initOnce: function() {
+		cbj(document).on('change', `${VIEW} [data-cb-eurates-class]`, function() {
+			this.form?.requestSubmit();
+		});
+		cbj(document).on('change', `${VIEW} [data-cb-eurates-category]`, module.onCategoryChange);
+		cbj(document).on('change', `${VIEW} [data-cb-eurates-override]`, module.onOverrideChange);
+		cbj(document).on('keydown', `${VIEW} [data-cb-eurates-override]`, function(event) {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				this.blur();
+			}
+		});
+		cbj(document).on('input', `${VIEW} [data-cb-eurates-search]`, function() {
+			module.filter(this.closest(VIEW));
+		});
+	},
 
 	/**
-	 * @exports configbox/adminTaxClassEuRates
+	 * @param {HTMLElement|jQuery} [view]
 	 */
-	const module = {
+	initEach: function(view) {
+		cbj(view || document).find(VIEW).addBack(VIEW).each(function() {
+			module.filter(this);
+		});
+	},
 
-		initOnce: function() {
-			cbj(document).on('change', `${VIEW} [data-cb-eurates-class]`, function() {
-				this.form?.requestSubmit();
-			});
-			cbj(document).on('change', `${VIEW} [data-cb-eurates-category]`, module.onCategoryChange);
-			cbj(document).on('change', `${VIEW} [data-cb-eurates-override]`, module.onOverrideChange);
-			cbj(document).on('keydown', `${VIEW} [data-cb-eurates-override]`, function(event) {
-				if (event.key === 'Enter') {
-					event.preventDefault();
-					this.blur();
-				}
-			});
-			cbj(document).on('input', `${VIEW} [data-cb-eurates-search]`, function() {
-				module.filter(this.closest(VIEW));
-			});
-		},
+	/**
+	 * Shows the rows whose name or code contains the search text.
+	 *
+	 * @param {HTMLElement} view
+	 */
+	filter: function(view) {
+		if (!view) {
+			return;
+		}
+		const text = (view.querySelector('[data-cb-eurates-search]')?.value ?? '').trim().toLowerCase();
+		let shown = 0;
+		view.querySelectorAll('[data-cb-eurates-row]').forEach((row) => {
+			const match = text === '' || row.dataset.name.includes(text) || row.dataset.country.toLowerCase().includes(text);
+			row.hidden = !match;
+			shown += match ? 1 : 0;
+		});
+		const none = view.querySelector('[data-cb-eurates-nomatch]');
+		if (none) {
+			none.hidden = shown > 0;
+		}
+	},
 
-		/**
-		 * @param {HTMLElement|jQuery} [view]
-		 */
-		initEach: function(view) {
-			cbj(view || document).find(VIEW).addBack(VIEW).each(function() {
-				module.filter(this);
-			});
-		},
+	/**
+	 * @param {Event} event
+	 */
+	onCategoryChange: async function(event) {
+		const select = event.currentTarget;
+		const view = select.closest(VIEW);
+		const wrap = select.closest('.cb-taxclass-eurates-busy-wrap');
+		select.disabled = true;
+		wrap?.classList.add('cb-busy');
+		const response = await server.request('admintaxclasseurates', 'setCategory', {class_id: view.dataset.classId, category: select.value});
+		if (!response.ok) {
+			select.disabled = false;
+			wrap?.classList.remove('cb-busy');
+			module.showError(select, response.errors.join(' '));
+			return;
+		}
+		select.dispatchEvent(new CustomEvent('cbTaxClassEuCategorySaved', {bubbles: true, detail: {category: select.value}}));
+		window.location.reload();
+	},
 
-		/**
-		 * Shows the rows whose name or code contains the search text.
-		 *
-		 * @param {HTMLElement} view
-		 */
-		filter: function(view) {
-			if (!view) {
-				return;
-			}
-			const text = (view.querySelector('[data-cb-eurates-search]')?.value ?? '').trim().toLowerCase();
-			let shown = 0;
-			view.querySelectorAll('[data-cb-eurates-row]').forEach((row) => {
-				const match = text === '' || row.dataset.name.includes(text) || row.dataset.country.toLowerCase().includes(text);
-				row.hidden = !match;
-				shown += match ? 1 : 0;
-			});
-			const none = view.querySelector('[data-cb-eurates-nomatch]');
-			if (none) {
-				none.hidden = shown > 0;
-			}
-		},
+	/**
+	 * @param {Event} event
+	 */
+	onOverrideChange: async function(event) {
+		const input = event.currentTarget;
+		const view = input.closest(VIEW);
+		const tableRow = input.closest('[data-cb-eurates-row]');
+		const country = tableRow.dataset.country;
 
-		/**
-		 * @param {Event} event
-		 */
-		onCategoryChange: async function(event) {
-			const select = event.currentTarget;
-			const view = select.closest(VIEW);
-			const wrap = select.closest('.cb-taxclass-eurates-busy-wrap');
-			select.disabled = true;
-			wrap?.classList.add('cb-busy');
-			const response = await server.request('admintaxclasseurates', 'setCategory', {class_id: view.dataset.classId, category: select.value});
-			if (!response.ok) {
-				select.disabled = false;
-				wrap?.classList.remove('cb-busy');
-				module.showError(select, response.errors.join(' '));
-				return;
-			}
-			select.dispatchEvent(new CustomEvent('cbTaxClassEuCategorySaved', {bubbles: true, detail: {category: select.value}}));
-			window.location.reload();
-		},
+		module.showError(input, '');
+		input.readOnly = true;
+		tableRow.classList.add('cb-busy');
+		tableRow.setAttribute('aria-busy', 'true');
 
-		/**
-		 * @param {Event} event
-		 */
-		onOverrideChange: async function(event) {
-			const input = event.currentTarget;
-			const view = input.closest(VIEW);
-			const tableRow = input.closest('[data-cb-eurates-row]');
-			const country = tableRow.dataset.country;
+		const response = await server.request('admintaxclasseurates', 'saveOverride', {class_id: view.dataset.classId, country, rate: input.value});
 
-			module.showError(input, '');
-			input.readOnly = true;
-			tableRow.classList.add('cb-busy');
-			tableRow.setAttribute('aria-busy', 'true');
+		input.readOnly = false;
+		tableRow.classList.remove('cb-busy');
+		tableRow.removeAttribute('aria-busy');
 
-			const response = await server.request('admintaxclasseurates', 'saveOverride', {class_id: view.dataset.classId, country, rate: input.value});
+		if (!response.ok) {
+			input.value = input.dataset.saved ?? '';
+			module.showError(input, response.errors.join(' '));
+			return;
+		}
 
-			input.readOnly = false;
-			tableRow.classList.remove('cb-busy');
-			tableRow.removeAttribute('aria-busy');
+		const row = response.data.row;
+		// The server draws the row again (part row): the value, "shipped N" and the badge as after a reload
+		const html = response.data.rowHtml ?? '';
+		let newRow = tableRow;
+		if (html !== '') {
+			const holder = document.createElement('tbody');
+			holder.innerHTML = html.trim();
+			newRow = holder.querySelector('[data-cb-eurates-row]') ?? tableRow;
+			tableRow.replaceWith(newRow);
+			module.filter(view);
+		}
+		newRow.dispatchEvent(new CustomEvent('cbTaxClassEuRateSaved', {bubbles: true, detail: {country, row}}));
+	},
 
-			if (!response.ok) {
-				input.value = input.dataset.saved ?? '';
-				module.showError(input, response.errors.join(' '));
-				return;
-			}
+	/**
+	 * Shows (or with '' removes) a message under a field.
+	 *
+	 * @param {HTMLElement} field
+	 * @param {string} message
+	 */
+	showError: function(field, message) {
+		const holder = field.closest('td, .cb-taxclass-eurates-field');
+		holder?.querySelector('.cb-taxclass-eurates-error')?.remove();
+		field.classList.toggle('is-invalid', message !== '');
+		if (message !== '' && holder) {
+			const line = document.createElement('div');
+			line.className = 'invalid-feedback d-block cb-taxclass-eurates-error';
+			line.setAttribute('role', 'alert');
+			line.textContent = message;
+			holder.append(line);
+		}
+	},
 
-			const row = response.data.row;
-			// The server draws the row again (part row): the value, "shipped N" and the badge as after a reload
-			const html = response.data.rowHtml ?? '';
-			let newRow = tableRow;
-			if (html !== '') {
-				const holder = document.createElement('tbody');
-				holder.innerHTML = html.trim();
-				newRow = holder.querySelector('[data-cb-eurates-row]') ?? tableRow;
-				tableRow.replaceWith(newRow);
-				module.filter(view);
-			}
-			newRow.dispatchEvent(new CustomEvent('cbTaxClassEuRateSaved', {bubbles: true, detail: {country, row}}));
-		},
+};
 
-		/**
-		 * Shows (or with '' removes) a message under a field.
-		 *
-		 * @param {HTMLElement} field
-		 * @param {string} message
-		 */
-		showError: function(field, message) {
-			const holder = field.closest('td, .cb-taxclass-eurates-field');
-			holder?.querySelector('.cb-taxclass-eurates-error')?.remove();
-			field.classList.toggle('is-invalid', message !== '');
-			if (message !== '' && holder) {
-				const line = document.createElement('div');
-				line.className = 'invalid-feedback d-block cb-taxclass-eurates-error';
-				line.setAttribute('role', 'alert');
-				line.textContent = message;
-				holder.append(line);
-			}
-		},
-
-	};
-
-	return module;
-
-});
+export default module;

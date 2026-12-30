@@ -70,6 +70,9 @@ is the running record of those breaks and the concrete before → after fixes fo
 - **[breaking-changes-log.md](breaking-changes-log.md)** — the **single running index** of every breaking
   change: what broke, why, blast radius, and a one-line pointer to the playbook that fixes it. Append a new
   dated entry here whenever core work introduces another break.
+- **Not CBX 3 → CBX 4: the service architecture.** What the move of the core to services under `src/` changed
+  for custom code is in [the customization track](../customization/cbx_services_breaking_changes.md), with
+  [its own upgrade guide](../customization/cbx_upgrade_to_services.md).
 
 **Playbooks — how to fix customization code** (one per customization kind, with the mechanical transform +
 the cases that need human/AI judgement)

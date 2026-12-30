@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatOutreaches::getPropertyDefinitions()
- * Table:      #__configbox_chat_outreach
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_outreach
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatOutreaches, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_chat_outreach record, as returned by
- * ConfigboxModelChatOutreaches::getRecord() and ::getRecords().
+ * Shape of one #__cbx_chat_outreach record, as returned by
+ * Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

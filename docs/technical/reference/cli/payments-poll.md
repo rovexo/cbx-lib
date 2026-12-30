@@ -7,7 +7,7 @@ Ask the payment providers about pending payments whose return or webhook got los
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:payments:poll [--minutes=<minutes>] [--limit=<limit>]
+php cli/joomla.php configbox:payments:poll [--minutes=<minutes>] [--limit=<count>]
 ```
 
 | | |

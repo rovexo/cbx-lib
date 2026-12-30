@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Kernel;
+
 /**
  * The back-office authoring assistant: an admin describes a product in words, and this runs the
  * model tool loop that builds it - pages, questions, answers, rules, calculations - showing every
@@ -144,7 +147,7 @@ class ConfigboxAdminAssistantHelper {
 	 * about talking to a shopper.
 	 *
 	 * @return array{enabled: bool, apiKey: string, model: string, maxTokens: int, reach: string,
-	 *               readAlso: string[], followAlong: bool}
+	 *               areas: string|null, decisions: bool, followAlong: bool, personalKeysAllowed: bool}
 	 */
 	public static function getSettings() {
 
@@ -165,13 +168,15 @@ class ConfigboxAdminAssistantHelper {
 			'apiKey'      => $shared['apiKey'],
 			'model'       => $read('ai_admin_model'),
 			'maxTokens'   => (int) $read('ai_admin_max_tokens'),
-			'reach'       => $read('ai_admin_reach'),
-			// The scope areas the assistant may READ on top of its reach (getReadAlsoChoices())
-			'readAlso'    => array_values(array_intersect(array_map('trim', explode(',', $read('ai_admin_read_also'))), array_keys(self::getReadAlsoChoices()))),
+			// The store's limit: one level per area (AssistantLimit); null until somebody decided
+			'areas'       => isset($row->ai_admin_areas) ? (string) $row->ai_admin_areas : null,
+			'decisions'   => ($read('ai_admin_decisions') == '1'),
 			'snapshotKeep' => (int) $read('ai_admin_snapshot_keep'),
 			'followAlong' => ($read('ai_admin_follow_along') != '0'),
 			// Administrators' own Claude apps (ConfigboxAssistantApp). They need no AI provider and no enabled panel.
 			'appsAllowed' => ($read('ai_admin_apps_allowed') != '0'),
+			// Personal API keys of staff (KeyRights)
+			'personalKeysAllowed' => ($read('personal_keys_allowed') != '0'),
 		);
 
 		// Sonnet by default - and empty is the Model field's "Recommended" choice, so this is what it
@@ -183,7 +188,6 @@ class ConfigboxAdminAssistantHelper {
 		// hundreds of tokens before any of the six that follow it. At 2000 a build round was cut
 		// before it emitted a single complete block, and the turn ended having done nothing.
 		$settings['maxTokens'] = max(1000, $settings['maxTokens'] ? $settings['maxTokens'] : 8000);
-		$settings['reach'] = in_array($settings['reach'], array('catalog', 'store', 'everything'), true) ? $settings['reach'] : 'catalog';
 
 		// A store that sets this to 0 means "keep the default", not "delete every copy at once" -
 		// prune() reads it the same way, so the two cannot disagree about what an empty field means.
@@ -196,162 +200,63 @@ class ConfigboxAdminAssistantHelper {
 	}
 
 	/**
-	 * The choices of "What the assistant may also read" (ai_admin_read_also): scope areas granted at LEVEL_READ on top
-	 * of the reach, which keeps deciding what the assistant may CHANGE. Each with the controllers an administrator must
-	 * be able to open to read the same by hand (narrowToAdministrator()). The catalog, the materials and the
-	 * conversations are in every reach already, and the store settings are readable by every grant (the floor).
-	 *
-	 * A store adds one or changes the labels through the setting's definition (model_property_customization/
-	 * adminconfig.php) - an area it adds there must be a ConfigboxApiTokenHelper area with a read level, or it grants
-	 * nothing.
-	 *
-	 * @return array<string, array{label: string, note: string, controllers: string[]}>
-	 */
-	public static function getReadAlsoChoices() {
-
-		$choices = array(
-			ConfigboxApiTokenHelper::AREA_ORDERS => array(
-				'label'       => KText::_('AI_ADMIN_READ_ALSO_ORDERS', 'Quotes, orders and payments'),
-				'note'        => KText::_('AI_ADMIN_READ_ALSO_ORDERS_NOTE', 'For questions such as: How many quotes came in this week? Which orders are still unpaid?'),
-				'controllers' => array('quotes', 'salesorders', 'adminorders'),
-			),
-			ConfigboxApiTokenHelper::AREA_CUSTOMERS => array(
-				'label'       => KText::_('AI_ADMIN_READ_ALSO_CUSTOMERS', 'Customers, companies and their people'),
-				'note'        => KText::_('AI_ADMIN_READ_ALSO_CUSTOMERS_NOTE', 'Names, addresses and contact details go to the AI provider when the assistant reads them.'),
-				'controllers' => array('admincustomers', 'companies', 'parties'),
-			),
-			ConfigboxApiTokenHelper::AREA_SYSTEM => array(
-				'label'       => KText::_('AI_ADMIN_READ_ALSO_SYSTEM', 'The store\'s health and the installation'),
-				'note'        => KText::_('AI_ADMIN_READ_ALSO_SYSTEM_NOTE', 'What the dashboard checks, the updates and the system variables - for questions about law and tax and about problems.'),
-				'controllers' => array(),
-			),
-		);
-
-		KenedoObserver::triggerEvent('onConfigboxGetAdminAssistantReadAlsoChoices', array(&$choices));
-
-		return $choices;
-
-	}
-
-	/**
-	 * What the assistant may touch, as MCP scopes.
-	 *
-	 * Narrower than the admin driving it on purpose. Someone who can reach this panel already holds
-	 * `core.manage` and could edit a tax rate by hand; the point is that a *conversation* about
-	 * building a product should not be one misread sentence away from doing so. `catalog` is the
-	 * default and covers everything the assistant exists for.
-	 *
-	 * CODE CALCULATIONS ARE OUT OF REACH ON EVERY SETTING - decided, 2026-09-14, not an open question
-	 * any more. `code:write` is in none of the three grants: `catalog` and `store` never named it, and
-	 * `everything` takes it out explicitly below. The tool layer refuses writing or importing PHP
-	 * without it, and the system prompt tells the model to hand that part to the admin.
+	 * What the assistant may do in this request, as permissions: the person's, and of those what the store's limit lets
+	 * through (AssistantLimit). A Claude app somebody connected has the person's rights. PHP code is in neither.
 	 *
 	 * @return string[]
 	 */
 	public static function getScopeGrant() {
 
-		$reach = self::getSettings()['reach'];
+		$limits = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Assistant\BackOffice\AssistantLimit::class);
 
-		// An administrator's own app has the rights of the account, not the reach of the store's assistant. Code
-		// calculations stay out of it all the same.
-		if ($reach === 'everything' || ConfigboxAssistantApp::isActive()) {
-
-			// EVERYTHING EXCEPT code:write. The rule the whole scope model rests on is that permission
-			// to run PHP on the server is spelled out by hand and never rides in on a convenience - no
-			// mint preset includes it, `everything` included - and a three-option dropdown in the
-			// settings screen is exactly such a convenience. An administrator can still write a code
-			// calculation by hand in the calculations screen; what they cannot do is hand that to a
-			// chat panel by picking the widest-sounding option. Martin's decision, 2026-09-14: this stays.
-			$codeScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_WRITE);
-
-			return self::narrowToAdministrator(array_values(array_diff(ConfigboxMcpHelper::getFullGrant(), array($codeScope))));
-
+		if (ConfigboxAssistantApp::isActive()) {
+			$grant = $limits->getPermissionsOfOwnApp();
+			$mayWorkOnRecommendations = true;
+		}
+		else {
+			$limit = $limits->getLimit(self::getSettings()['areas'], self::getSettings()['decisions']);
+			$grant = $limits->getPermissions($limit);
+			$mayWorkOnRecommendations = $limit->covers('conversations:manage');
 		}
 
-		// The materials list is part of building the product - "add the parts for the four-drawer
-		// option" is authoring, not store administration - so it rides with catalog on every reach.
-		$grant = array(
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_WRITE),
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_WRITE),
-			// The recommendations say what to improve in the catalog, so reading them and setting them
-			// to done goes with it on every reach. narrowToAdministrator() takes the area away from
-			// whoever sees neither the recommendations nor the journal, and the tools ask again per call.
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE),
-		);
-
-		if ($reach === 'store') {
-			$grant[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		}
-
-		// "What the assistant may also read": reading only, the reach still decides what it changes
-		foreach (self::getSettings()['readAlso'] as $area) {
-			$grant[] = ConfigboxApiTokenHelper::scope($area, ConfigboxApiTokenHelper::LEVEL_READ);
-		}
-
-		return self::narrowToAdministrator($grant);
-
-	}
-
-	/**
-	 * The reach setting, cut down to what the administrator in front of the panel may do by hand.
-	 *
-	 * The reach is the STORE's decision about the assistant; it is not a promotion for the person
-	 * using it. An administrator without the "Edit ConfigBox settings" permission cannot open the
-	 * Settings screen or the lists kept in it (ConfigboxBackOfficePermissions), so the assistant they
-	 * talk to cannot change the store's configuration either - it may still read it, to explain it. And
-	 * the visitor conversations are super-user reading (currentUserMayViewJournal()), so they leave
-	 * the grant for everybody else, as they leave the menu.
-	 *
-	 * A regional sales manager never gets here: the panel's controller is not on their screen
-	 * allow-list (ConfigboxCommerce2ManagerScope::SCREENS), so every task of it is refused before this
-	 * runs.
-	 *
-	 * @param string[] $grant
-	 * @return string[]
-	 */
-	protected static function narrowToAdministrator(array $grant) {
-
-		$storeWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$storeRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STORE, ConfigboxApiTokenHelper::LEVEL_READ);
-
-		if (in_array($storeWrite, $grant, true) && !ConfigboxBackOfficePermissions::can(ConfigboxBackOfficePermissions::SETTINGS)) {
-			$grant = array_diff($grant, array($storeWrite));
-			$grant[] = $storeRead;
-		}
-
-		// The updates, the repairs and the system variables have no screen of their own; a system variable can hold any setting
-		if (!ConfigboxBackOfficePermissions::can(ConfigboxBackOfficePermissions::SETTINGS)) {
-			$grant = array_diff($grant, array(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_WRITE)));
-		}
-
-		// What the assistant may also read, only where the administrator could read it by hand: an area whose screens
-		// they may not open leaves the grant, at both levels.
-		foreach (self::getReadAlsoChoices() as $area => $choice) {
-			foreach ($choice['controllers'] as $controller) {
-				if (!ConfigboxBackOfficePermissions::mayOpenController($controller)) {
-					$grant = array_diff($grant, array(
-						ConfigboxApiTokenHelper::scope($area, ConfigboxApiTokenHelper::LEVEL_READ),
-						ConfigboxApiTokenHelper::scope($area, ConfigboxApiTokenHelper::LEVEL_WRITE),
-					));
-					break;
-				}
-			}
-		}
-
-		// The conversations area is two screens with two gates: the journal (the visitors' words) and
-		// the Recommendations made from it, which serve the supervisor, a group's people and assignees
-		// too. Someone with recommendations on their list keeps the area; the journal tools and the
-		// chat-* records ask currentUserMayViewJournal() again per call (ConfigboxMcpInsightsHelper,
-		// ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity()).
-		if (!ConfigboxChatAdvisorHelper::currentUserMayViewJournal() && !ConfigboxRecommendationWorkflow::maySeeList()) {
-			$grant = array_diff($grant, array(
-				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_READ),
-				ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE),
-			));
+		// Whoever has recommendations on their list works on those without the area. The tools for the conversations and
+		// the recommendations ask per call what this person may see (ConfigboxMcpInsightsHelper).
+		if ($mayWorkOnRecommendations && !in_array('conversations:manage', $grant, true) && ConfigboxRecommendationWorkflow::maySeeList()) {
+			$grant[] = 'conversations:manage';
 		}
 
 		return array_values(array_unique($grant));
 
+	}
+
+	/**
+	 * Runs a tool as the person through the assistant: what the services behind it ask is measured by the assistant's
+	 * limit as well, not by the person's rights alone.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @return mixed
+	 */
+	protected static function executeTool($name, array $input) {
+		return self::asAssistant(static fn () => ConfigboxMcpHelper::executeTool($name, $input));
+	}
+
+	/**
+	 * @param callable $work
+	 * @return mixed What the work gives back
+	 */
+	protected static function asAssistant(callable $work) {
+
+		$current = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\CurrentActor::class);
+		$limit = new \Rovexo\CbxCore\Access\PermissionSet(self::getScopeGrant());
+		$before = $current->actAs($current->get()->throughAssistant($limit));
+
+		try {
+			return $work();
+		}
+		finally {
+			$current->actAs($before);
+		}
 	}
 
 	/**
@@ -847,6 +752,9 @@ class ConfigboxAdminAssistantHelper {
 		// again after it.
 		ConfigboxMcpHelper::forgetCachesBetweenToolCalls();
 
+		// As the model sent it: what the builder adds to a call is no other call
+		$asked = $input;
+
 		// On the storefront what is added stays hidden until it is released - in code, not by asking the model
 		$isInBuilder = ConfigboxBuilderAssistant::isOn();
 		$place = null;
@@ -874,8 +782,8 @@ class ConfigboxAdminAssistantHelper {
 		}
 
 		// The assistant does not widen its own reach: what it may change and read, and whether it is on, are the store's
-		// decision in the settings form, never one of its tool calls - also on the reach "store", which may write settings.
-		$ownSettings = array('ai_admin_enabled', 'ai_admin_reach', 'ai_admin_read_also');
+		// decision in the settings form, never one of its tool calls - also where it may change settings.
+		$ownSettings = array('ai_admin_enabled', 'ai_admin_areas', 'ai_admin_decisions', 'ai_admin_apps_allowed', 'personal_keys_allowed');
 		if ($name === 'cbx_update_entity' && isset($input['entity']) && $input['entity'] === 'settings'
 			&& isset($input['fields']) && is_array($input['fields']) && array_intersect($ownSettings, array_keys($input['fields']))) {
 
@@ -887,7 +795,13 @@ class ConfigboxAdminAssistantHelper {
 				'payload'    => self::encodePayload($input),
 			));
 
-			return array('text' => 'You may not change your own settings (ai_admin_enabled, ai_admin_reach, ai_admin_read_also): what you may change and read is the store\'s decision. Give the administrator the link to the setting (cbx_backoffice_link with screen "settings" and focus "ai_admin_reach" or "ai_admin_read_also") and let them change it themselves.', 'isError' => true);
+			return array('text' => 'You may not change your own settings (ai_admin_enabled, ai_admin_areas, ai_admin_decisions, ai_admin_apps_allowed, personal_keys_allowed): what you may change and read is the store\'s decision. Give the administrator the link to the setting (cbx_backoffice_link with screen "settings" and focus "ai_admin_areas" or "ai_admin_decisions") and let them change it themselves.', 'isError' => true);
+		}
+
+		$question = self::askFirst($name, $asked, $conversation, $turnId, $ordering, $round);
+
+		if ($question !== null) {
+			return $question;
 		}
 
 		$refusal = self::ensureSnapshot($name, $input, $conversation, $turnId, $ordering, $round);
@@ -909,8 +823,8 @@ class ConfigboxAdminAssistantHelper {
 			$before = ($name === 'cbx_update_entity') ? self::readBefore($input) : null;
 
 			$result = ($name === 'attach_uploaded_file')
-				? self::attachUploadedFile($input)
-				: ConfigboxMcpHelper::executeTool($name, $input);
+				? self::asAssistant(static fn () => self::attachUploadedFile($input))
+				: self::executeTool($name, $input);
 
 			ConfigboxAgentLogHelper::recordCall($name, $input, $result, null, (int) round((microtime(true) - $started) * 1000));
 
@@ -972,6 +886,141 @@ class ConfigboxAdminAssistantHelper {
 
 		}
 
+	}
+
+	/**
+	 * Somebody who is not a full administrator is asked before anything is deleted and before an order, a payment or
+	 * a customer changes (ConfirmedCalls). In code, not in the prompt, for the reason ensureSnapshot() gives.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @param object $conversation
+	 * @param int    $turnId
+	 * @param int    $ordering by reference
+	 * @param int    $round
+	 * @return array|null What the model reads instead of a result, null when the call may run
+	 */
+	protected static function askFirst($name, array $input, $conversation, $turnId, &$ordering, $round) {
+
+		$calls = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Assistant\BackOffice\Confirmations\ConfirmedCalls::class);
+
+		// A decision about a request, or the prices of a quote: whoever the assistant works for says yes to each one
+		$isDecision = $name === 'cbx_change_commerce_record'
+			&& \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Assistant\BackOffice\AssistantLimit::class)->isDecision(self::getPermissionsOf($input));
+
+		if (!$isDecision && !$calls->isAsked((int) self::getOwnerId())) {
+			return null;
+		}
+
+		if (!$isDecision && !$calls->needsConfirmation($name, $input, self::getAnnotationsOf($name), self::getAreasOf($name, $input))) {
+			return null;
+		}
+
+		// Nobody is asked for a yes to something they may not do: the call runs into its own refusal
+		if (!self::mayMakeCall($name, $input)) {
+			return null;
+		}
+
+		$isApp = ConfigboxAssistantApp::isActive();
+		$fingerprint = $calls->getFingerprint($name, $input);
+
+		if ($calls->findAnswered((int) $conversation->id, (int) $turnId, $name, $fingerprint, $isApp)) {
+			$calls->close((int) $conversation->id, $name, $fingerprint);
+			return null;
+		}
+
+		self::appendEvent($conversation, $turnId, $ordering++, $round, array(
+			'event_type' => 'tool_call',
+			'tool_name'  => $name,
+			'outcome'    => \Rovexo\CbxCore\Assistant\BackOffice\Confirmations\ConfirmedCalls::WAITING,
+			'selection'  => $fingerprint,
+			'detail'     => KText::sprintf('ADMIN_ASSISTANT_WAITS_FOR_YES', self::describeNow($name, $input)),
+			'payload'    => self::encodePayload($input),
+		));
+
+		return array('text' => $calls->getAnswer($isApp), 'isError' => true);
+	}
+
+	/**
+	 * Whether the grant of this turn carries what a call needs: the tool's scope and that of the record it names.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @return bool
+	 */
+	protected static function mayMakeCall($name, array $input) {
+
+		$scopes = ConfigboxMcpHelper::getToolScopes();
+
+		if (isset($scopes[$name]) && !ConfigboxMcpHelper::hasGrant($scopes[$name])) {
+			return false;
+		}
+
+		if ($name === 'cbx_change_commerce_record') {
+			return ConfigboxMcpBackOfficeHelper::mayChangeCommerce(
+				(isset($input['type']) && is_string($input['type'])) ? $input['type'] : '',
+				(isset($input['change']) && is_string($input['change'])) ? trim($input['change']) : ''
+			);
+		}
+
+		if (isset($input['entity']) && is_string($input['entity']) && $input['entity'] !== '') {
+			return ConfigboxMcpHelper::hasGrant(ConfigboxMcpHelper::getScopeForEntity($input['entity'], ConfigboxApiTokenHelper::LEVEL_MANAGE));
+		}
+
+		return true;
+	}
+
+	/**
+	 * @param string $name
+	 * @return array The tool's MCP annotations; this surface's own tools change what the record's area says
+	 */
+	protected static function getAnnotationsOf($name) {
+		$annotations = ConfigboxMcpHelper::getToolAnnotations();
+		return isset($annotations[$name]) ? $annotations[$name] : array();
+	}
+
+	/**
+	 * What a call of cbx_change_commerce_record needs.
+	 *
+	 * @param array $input
+	 * @return string[]
+	 */
+	protected static function getPermissionsOf(array $input) {
+		return ConfigboxApiResources::getPermissionsFor((string) ($input['type'] ?? ''), (string) ($input['change'] ?? ''), (isset($input['arguments']) && is_array($input['arguments'])) ? $input['arguments'] : array());
+	}
+
+	/**
+	 * The areas a call works in: of the scopes its tool needs, and of the entity or Commerce type it names.
+	 *
+	 * @param string $name
+	 * @param array  $input
+	 * @return string[]
+	 */
+	protected static function getAreasOf($name, array $input) {
+
+		$scopes = ConfigboxMcpHelper::getToolScopes();
+		$wanted = isset($scopes[$name]) ? (array) $scopes[$name] : array();
+
+		foreach (array('entity', 'type') as $argument) {
+			if (isset($input[$argument]) && is_string($input[$argument]) && $input[$argument] !== '') {
+				$wanted[] = ConfigboxMcpHelper::getScopeForEntity($input[$argument], ConfigboxApiTokenHelper::LEVEL_MANAGE);
+			}
+		}
+
+		if ($name === 'cbx_change_commerce_record') {
+			$wanted = array_merge($wanted, self::getPermissionsOf($input));
+		}
+
+		$areas = array();
+
+		foreach ($wanted as $scope) {
+			$parsed = ConfigboxApiTokenHelper::parseScope($scope);
+			if ($parsed !== null) {
+				$areas[] = $parsed[0];
+			}
+		}
+
+		return array_values(array_unique($areas));
 	}
 
 	/**
@@ -1040,11 +1089,10 @@ class ConfigboxAdminAssistantHelper {
 				return null;
 			}
 
-			// AND THE CASE THAT MADE THIS TWO STATES. A one-way flag set before the attempt stopped
-			// the export being retried thirty times, which was right, but it also made the SECOND
-			// write to the same product look already-snapshotted - so a store whose product_transfer
-			// directory is unwritable refused one write and then let every following one through
-			// unprotected, silently. Refuse them all, without trying the export again.
+			// WHY THIS IS TWO STATES. The attempt is remembered, so that the export is not retried
+			// thirty times, and so is that it failed: in a store whose product_transfer directory is
+			// unwritable every following write to the same product is refused as well, without trying
+			// the export again.
 			return self::snapshotRefusal($name, $input, $productId,
 				KText::_('the safety snapshot could not be written'),
 				$conversation, $turnId, $ordering, $round);
@@ -1057,7 +1105,7 @@ class ConfigboxAdminAssistantHelper {
 
 			// Named, not left to the exporter's default, so the pruner below can tell an automatic
 			// snapshot from a package a human exported by hand and will never delete theirs.
-			$result = ConfigboxMcpHelper::executeTool('cbx_export_product', array(
+			$result = self::executeTool('cbx_export_product', array(
 				'product_ids' => array($productId),
 				'out'         => ConfigboxMcpHelper::transferArgument(ConfigboxProductSnapshotHelper::pathFor($productId)),
 			));
@@ -1172,13 +1220,13 @@ class ConfigboxAdminAssistantHelper {
 		if ($name === 'cbx_import_product_package') {
 			return array_values(array_filter(ConfigboxMcpHelper::getPackageProductIds($input), function ($id) {
 				// Only products that ALREADY exist here have anything to save.
-				return (bool) self::lookupProductId("SELECT `id` FROM `#__configbox_products` WHERE `id` = :id", $id);
+				return (bool) self::lookupProductId("SELECT `id` FROM `#__cbx_products` WHERE `id` = :id", $id);
 			}));
 		}
 
 		if ($name === 'cbx_set_calculation') {
 			return self::oneTarget(self::lookupProductId(
-				"SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id",
+				"SELECT `product_id` FROM `#__cbx_calculations` WHERE `id` = :id",
 				isset($input['calculation_id']) ? (int) $input['calculation_id'] : 0));
 		}
 
@@ -1194,9 +1242,9 @@ class ConfigboxAdminAssistantHelper {
 		$fields = (isset($input['fields']) && is_array($input['fields'])) ? $input['fields'] : array();
 		$id = isset($input['id']) ? (int) $input['id'] : 0;
 
-		$pageToProduct = "SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id";
-		$questionToProduct = "SELECT p.`product_id` FROM `#__configbox_questions` AS q "
-			."INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE q.`id` = :id";
+		$pageToProduct = "SELECT `product_id` FROM `#__cbx_pages` WHERE `id` = :id";
+		$questionToProduct = "SELECT p.`product_id` FROM `#__cbx_questions` AS q "
+			."INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE q.`id` = :id";
 
 		// A create has no id of its own yet, so the product comes from the parent it names.
 		if (ConfigboxBuilderAssistant::isCreating($name, $input)) {
@@ -1238,21 +1286,21 @@ class ConfigboxAdminAssistantHelper {
 				return self::oneTarget(self::lookupProductId($questionToProduct, $id));
 
 			case 'answer':
-				return self::oneTarget(self::lookupProductId("SELECT p.`product_id` FROM `#__configbox_answers` AS a "
-					."INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id` "
-					."INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE a.`id` = :id", $id));
+				return self::oneTarget(self::lookupProductId("SELECT p.`product_id` FROM `#__cbx_answers` AS a "
+					."INNER JOIN `#__cbx_questions` AS q ON q.`id` = a.`question_id` "
+					."INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE a.`id` = :id", $id));
 
 			case 'calculation':
-				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_calculations` WHERE `id` = :id", $id));
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__cbx_calculations` WHERE `id` = :id", $id));
 
 			case 'example':
-				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_examples` WHERE `id` = :id", $id));
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__cbx_examples` WHERE `id` = :id", $id));
 
 			case 'product-detail-pane':
-				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_product_detail_panes` WHERE `id` = :id", $id));
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__cbx_product_detail_panes` WHERE `id` = :id", $id));
 
 			case 'product-media':
-				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__configbox_product_media` WHERE `id` = :id", $id));
+				return self::oneTarget(self::lookupProductId("SELECT `product_id` FROM `#__cbx_product_media` WHERE `id` = :id", $id));
 
 		}
 
@@ -1298,7 +1346,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db->setPreparedQuery("
 		SELECT `detail`, `payload`
-		FROM `#__configbox_chat_events`
+		FROM `#__cbx_chat_events`
 		WHERE `turn_id` = :turnId AND `event_type` = 'record_written'
 		ORDER BY `id` ASC
 		LIMIT 200", array('turnId' => (int) $turnId));
@@ -1483,6 +1531,8 @@ class ConfigboxAdminAssistantHelper {
 				'tree'  => self::resolveTreeBranch('product-tree', $id),
 				'label' => KText::_('Product tree').($id ? ' #'.$id : ''),
 				'why'   => $why,
+				// What the step's text is made again from, in the language of whoever reads it (describeEvents())
+				'about' => array('kind' => 'tree', 'id' => $id),
 			);
 
 		}
@@ -1510,6 +1560,7 @@ class ConfigboxAdminAssistantHelper {
 			'url'   => self::getScreenUrl($link['link']),
 			'label' => $link['label'],
 			'why'   => $why,
+			'about' => array('kind' => 'screen', 'screen' => $link['screen'], 'id' => $id),
 		);
 
 	}
@@ -1571,7 +1622,7 @@ class ConfigboxAdminAssistantHelper {
 			$questionId = 0;
 
 			if ($screen === 'answer') {
-				$db->setPreparedQuery("SELECT `question_id` FROM `#__configbox_answers` WHERE `id` = :id", array('id' => (int) $id));
+				$db->setPreparedQuery("SELECT `question_id` FROM `#__cbx_answers` WHERE `id` = :id", array('id' => (int) $id));
 				$questionId = (int) $db->loadResult();
 			}
 
@@ -1580,7 +1631,7 @@ class ConfigboxAdminAssistantHelper {
 			}
 
 			if ($questionId) {
-				$db->setPreparedQuery("SELECT `page_id` FROM `#__configbox_questions` WHERE `id` = :id", array('id' => $questionId));
+				$db->setPreparedQuery("SELECT `page_id` FROM `#__cbx_questions` WHERE `id` = :id", array('id' => $questionId));
 				$pageId = (int) $db->loadResult();
 			}
 
@@ -1592,7 +1643,7 @@ class ConfigboxAdminAssistantHelper {
 				return null;
 			}
 
-			$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id", array('id' => $pageId));
+			$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_pages` WHERE `id` = :id", array('id' => $pageId));
 			$productId = (int) $db->loadResult();
 
 			if (!$productId) {
@@ -1891,6 +1942,12 @@ class ConfigboxAdminAssistantHelper {
 			'cbx_list_customer_webhooks' => 'Looked through customers\' webhooks',
 			'cbx_run_part_source'        => 'Ran a part source',
 			'cbx_list_agent_activity'    => 'Read the agent activity log',
+			'cbx_translation_status'     => 'Looked at the translations',
+			'cbx_translation_setup'      => 'Prepared a language for translation',
+			'cbx_translation_next'       => 'Fetched texts to translate',
+			'cbx_translation_submit'     => 'Handed in translations',
+			'cbx_translation_review'     => 'Went through the translations to check',
+			'cbx_translation_switch'     => 'Switched a language on or off',
 			'cbx_list_payments'          => 'Looked through the payments',
 		);
 
@@ -1941,7 +1998,7 @@ class ConfigboxAdminAssistantHelper {
 		$lines[] = '';
 		$lines[] = 'WHAT YOU MAY CHANGE. '.self::describeReach().' If the admin asks for something outside that, do not look for a way round it: '.(ConfigboxAssistantApp::isActive()
 			? 'you have the permissions of their own account and no others, so say that the account may not do it and that somebody with more permissions has to.'
-			: 'say that this store has not given you that, explain how they do it themselves with a link to the screen, and mention that the reach is a setting (cbx_backoffice_link with screen "settings" and focus "ai_admin_reach").');
+			: 'say that this store has not given you that, explain how they do it themselves with a link to the screen, and mention that what you may do is a setting (cbx_backoffice_link with screen "settings" and focus "ai_admin_areas").');
 		$lines[] = '';
 		$lines[] = 'KNOWING HOW THINGS WORK. The documentation of exactly this installation is yours to read: cbx_search_docs finds the right page (the admin guide first - how to do things in the back office; then the feature pages - what CBX can do and what for), cbx_read_doc reads it. Before you explain a feature or advise how to solve a problem, look it up rather than answering from general knowledge - CBX has its own words and its own ways - and say which guide page the answer comes from, with a link (cbx_backoffice_link with screen "adminhelp" and the article opens it in the back office\'s help). cbx_describe_backoffice is the map of the back office: every screen, what it is for, where it is in the menu, the records it edits and the groups of its forms. When there are several ways to solve a problem, recommend one and say why.';
 		$lines[] = '';
@@ -1954,13 +2011,15 @@ class ConfigboxAdminAssistantHelper {
 		$lines[] = '';
 		$lines[] = 'WHAT THE STORE STILL NEEDS. cbx_get_store_health gives everything the dashboard warns about - critical issues, warnings, the setup checklist, the licence, tips - each with a key and its fix, and the setup steps that are still open. A fix of kind "here" is made with cbx_fix_store_issue, which answers whether it is resolved; kind "tool" names the tool and its arguments; kind "setting" is changed with the entity tools - point the admin at it with cbx_backoffice_link. Host, server and developer items you cannot fix: say who can and exactly what (the path, the scheduler line). Ignore a checklist item only when the admin asks to - ignoring is not fixing. Running a job once is harmless for most, but ask first for vendor_relay (sends to the software vendor), chat_analysis (paid AI calls) and recommendation_reminders (e-mails). Setup steps are confirmed, skipped or the features chosen with cbx_change_setup_step. What MCP clients, customers\' agents and this panel did is in cbx_list_agent_activity (this panel as the connection "AI Backend Assistant", one per administrator). Payments of the checkout are read with cbx_list_payments; settling or failing one by hand (cbx_change_payment) tells the customer and cannot be taken back - only on the admin\'s yes. Customer fields (which forms ask for what) change with cbx_set_customer_fields, customers\' webhooks with cbx_change_customer_webhook, a part source is tested or imported with cbx_run_part_source; customer groups are records (entity customer-group).';
 		$lines[] = '';
+		$lines[] = 'TRANSLATING THE CATALOGUE. To add a language or bring translations up to date: cbx_translation_status first; it and the tools it names lead through the work. A language stays hidden until cbx_translation_switch, which needs the admin\'s yes.';
+		$lines[] = '';
 		$lines[] = self::getLawAndTaxBriefing();
 		$lines[] = '';
 		$lines[] = 'BUILDING THE CATALOG - the rest of this briefing is about that, because it is the longest work.';
 		$lines[] = '';
 		$lines[] = 'HOW A CONFIGBOX PRODUCT IS BUILT. A product holds configurator PAGES; a page holds QUESTIONS; a question of an answer-based type holds ANSWERS. Nothing can be created before its parent exists, so the order is always product, then page, then question, then answer. Answer-based questions carry their price on each answer; free-input questions (a size, a length, a date) price through a CALCULATION attached to the question\'s "calcmodel" field. A RULE on a question decides whether the question is asked at all; a rule on an answer decides whether that option can be picked.';
 		$lines[] = '';
-		$lines[] = 'BEFORE YOU WRITE ANYTHING. Call cbx_describe_authoring once - one call giving the order to create records in, the parent field each level needs, what is required, and which fields are translatable on this install. Then call cbx_describe_entity only for an entity whose full field list you actually need - it reports the real field names, which are required, and which this server cannot represent. Translatable fields appear once per active language, keyed like "title_en_GB"; fill in every active language. Call cbx_describe_customization early: this store may run custom question types with their own fields that no general knowledge covers. Call cbx_describe_rules or cbx_describe_calculations before writing a rule or a calculation - they give you the ids you may reference, for this product.';
+		$lines[] = 'BEFORE YOU WRITE ANYTHING. Call cbx_describe_authoring once - one call giving the order to create records in, the parent field each level needs, what is required, and which fields are translatable on this install. Then call cbx_describe_entity only for an entity whose full field list you actually need - it reports the real field names, which are required, and which this server cannot represent. Translatable fields appear once per active language, keyed like "title_en_GB"; the store\'s default language is required, the others may be left out (the shop then shows the default language\'s text) - fill them in when you can. Call cbx_describe_customization early: this store may run custom question types with their own fields that no general knowledge covers. Call cbx_describe_rules or cbx_describe_calculations before writing a rule or a calculation - they give you the ids you may reference, for this product.';
 		$lines[] = '';
 		$lines[] = 'MATERIALS LISTS. A product may carry a materials list - a bill of materials: which PARTS production needs for a configuration, in what quantity. It is written as ROWS on the product (entity materials-row), each saying WHICH PART (kind "part" with part_id; kind "choice" with row_question_id and optionally column_question_id plus a "choices" grid of cells {row_answer_id, column_answer_id, part_id} - part_id null means no part needed; kind "pattern" with part_number_pattern like PRF-{frame}-{width} filled from the chosen answers\' SKUs; kind "kit" with kit_id; or a CUSTOM KIND this install ships - the shipped "runlength" fills a run length with standard segments, joiners and end caps - whose settings are written as fields ksetting_<kind>_<setting>, cbx_describe_customization lists the kinds with their settings), HOW MUCH (quantity or quantity_calculation_id, or measure "cut" with cut_pieces, cut_length, cut_width, cut_unit; scrap_percent; rounding none|whole|pack), and WHEN ("rules", written exactly like a question\'s rule - cbx_describe_rules gives the vocabulary; empty means always). Every row whose condition holds applies - there is no first match; alternatives are a grid, or a materials-group with expect "exactly_one". PARTS live in the catalogue (entity part, keyed by part_number); a part you create is provisional until the store\'s ERP import confirms it - never invent part numbers, use the ones the admin gives you, and say which parts you created as provisional. Kits (materials-kit with materials-kit-item) are shared across products and carry no condition. A materials-row-attribute gives a line a value for production (a colour code from an answer\'s SKU, an engraving the customer typed). The order of creation: parts, kits, groups, rows, attributes, then reference configurations.';
 		$lines[] = '';
@@ -1977,7 +2036,10 @@ class ConfigboxAdminAssistantHelper {
 		}
 		else $lines[] = 'KEEP THE ADMIN IN THE LOOP. This is their store and they are watching. Use show_screen to move their screen to what you have just built - the record itself after changing one, and show_screen product-tree to open its branch in the menu tree beside it. Say in one short sentence what they are looking at. Do it as you go, not only at the end. The menu tree is drawn once when the page loads, so after adding or deleting pages, questions or answers call show_screen product-tree to make it show what is really there.';
 		$lines[] = '';
-		$lines[] = 'WRITES ARE IMMEDIATE, and you have no tool that takes one back. The admin has "Undo all" in the panel: it puts the old values back and deletes what was created; deleted records and actions on quotes, orders and payments stay as they are. You do not have to take backups yourself: before your first change to a product that already existed, this surface exports the whole product to a restorable package on its own, and the admin sees that step. Do not spend a call on cbx_export_product for that reason. What you must not do is delete a product, or import a package in "exact" mode, unless the admin has asked for it in this conversation in so many words - if you think it is needed, say so and wait.';
+		$lines[] = 'WRITES ARE IMMEDIATE, and you have no tool that takes one back. The admin has "Undo all" in the panel: it puts the old values back and deletes what was created; deleted records and actions on quotes, orders and payments stay as they are. You do not have to take backups yourself: before your first change to a product that already existed, this surface exports the whole product to a restorable package on its own, and the admin sees that step. Do not spend a call on cbx_export_product for that reason. What you must not do is delete a product, or import a package in "exact" mode, unless the admin has asked for it in this conversation in so many words - if you think it is needed, say so and wait.'
+			.(\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Assistant\BackOffice\Confirmations\ConfirmedCalls::class)->isAsked((int) self::getOwnerId())
+				? ' For this person every deletion and every change to an order, a payment or a customer needs their yes first: make the call, and it answers NOT DONE YET with what to do. That is no error - ask them, and repeat the same call after their yes.'
+				: '');
 		$lines[] = '';
 		$lines[] = 'PICTURES AND FILES. Two ways to put one on a record. cbx_attach_image fetches a picture from a public URL. attach_uploaded_file uses what the admin added to this chat: a picture shows in their message as a line "[Image upload <id>: <file name>, <width> x <height> px]", and on the message it arrived with you can see it; a video or document shows as "[File upload <id>: <file name>, <size> KB]", and you cannot look inside it. Either way the file is checked against the TARGET FIELD\'S own allowed types and size before anything is stored, and fields differ. If a field refuses it, tell the admin which types and size that field takes; do not look for a way round it. The same upload can go on several records. If the admin has a file but has not added it, tell them they can add it with the paperclip, by pasting or by dropping it on this panel - several at once.';
 		$lines[] = 'WHICH FIELD SHOWS WHERE - pick the one visitors see. Product: prod_image, the main picture; more pictures and videos are the gallery on the product page, entity product-media (media_type image or video, field "file"). Question: el_image, a picture beside the answers. Answer: option_picker_image is the picture to click, on questions of type "images" only - so an answer on another type gets its picture by changing the question\'s type to images first, and say so; visualization_image is a layer of the composite picture, on pages with that visualization only; option_image is shown by none of CBX\'s own templates, so use it only when a template of the store does. A question type of the store\'s own may have its own picture field: cbx_describe_entity names it. When several uploads belong to several answers, match them by what you SEE and by their file names, say which went where, and ask about the ones you cannot tell. A "warning" in the answer means that nobody sees the picture there.';
@@ -2111,79 +2173,76 @@ class ConfigboxAdminAssistantHelper {
 	}
 
 	/**
-	 * What this assistant may change, in the briefing's words - the store's reach setting as
-	 * narrowed to the administrator at the panel (narrowToAdministrator()).
+	 * What this assistant may change and read, in the briefing's words. What it may not read is said exactly: "you may
+	 * read more" makes the model try quotes and run into a refusal.
 	 *
 	 * @return string
 	 */
 	protected static function describeReach() {
 
 		$grant = self::getScopeGrant();
-		$has = function ($area) use ($grant) {
-			return in_array(ConfigboxApiTokenHelper::scope($area, ConfigboxApiTokenHelper::LEVEL_WRITE), $grant, true);
-		};
+		$isApp = ConfigboxAssistantApp::isActive();
+		$permissions = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\Permissions::class);
 
-		$may = array('the catalog (products, pages, questions, answers, rules, calculations, product lists, materials lists)');
-
-		if ($has(ConfigboxApiTokenHelper::AREA_STORE)) {
-			$may[] = 'the store\'s configuration (settings, store information, tax, shipping, payment, currencies, countries, notifications, webhooks)';
-		}
-		if ($has(ConfigboxApiTokenHelper::AREA_CONVERSATIONS)) {
-			$may[] = 'the recommendations (status, notes, who has them, deadlines)';
-		}
-		if ($has(ConfigboxApiTokenHelper::AREA_CUSTOMERS)) {
-			$may[] = 'customers, companies and their people';
-		}
-		if ($has(ConfigboxApiTokenHelper::AREA_ORDERS)) {
-			$may[] = 'quotes, orders and payments';
-		}
-		if ($has(ConfigboxApiTokenHelper::AREA_ACCESS)) {
-			$may[] = 'API keys and PunchOut accounts';
-		}
-		if ($has(ConfigboxApiTokenHelper::AREA_SYSTEM)) {
-			$may[] = 'the installation\'s housekeeping (cache, migrations, charset)';
-		}
-
-		$sentence = 'You may change '.implode('; ', $may).'.';
-
-		// What it may read: every area it may change, the store's settings (every grant reads them) and the areas granted
-		// for reading only. Said exactly - "you may read more" made the model try quotes and run into a refusal.
-		$readable = array(
-			ConfigboxApiTokenHelper::AREA_ORDERS    => 'quotes, orders and payments',
-			ConfigboxApiTokenHelper::AREA_CUSTOMERS => 'customers, companies and their people',
-			ConfigboxApiTokenHelper::AREA_SYSTEM    => 'the store\'s health and the installation (cbx_get_store_health, updates, system variables)',
-			ConfigboxApiTokenHelper::AREA_ACCESS    => 'API keys and PunchOut accounts',
+		$words = array(
+			'catalog'       => 'the catalog (products, pages, questions, answers, rules, calculations, product lists)',
+			'materials'     => 'parts, part sources and materials lists',
+			'quotes'        => 'quotes and the deals on them',
+			'orders'        => 'orders and shipments',
+			'payments'      => 'payments, refunds and invoices',
+			'customers'     => 'customers, companies and their people',
+			'conversations' => 'the recommendations (status, notes, who has them, deadlines)',
+			'settings'      => 'the store\'s configuration (settings, store information, tax, shipping, payment, notifications)',
+			'connections'   => 'API keys, webhooks and PunchOut accounts',
+			'system'        => 'the installation (its health, updates, system variables)',
 		);
-		$reads = array();
-		$readsNot = array();
+
+		$may = $reads = $readsNot = array();
+
+		foreach ($permissions->getAreas() as $area) {
+
+			if ($area->name === 'code') {
+				continue;
+			}
+
+			$word = $words[$area->name] ?? $area->label;
+
+			if (in_array($permissions->of($area->name, 'manage'), $grant, true)) {
+				$may[] = $word;
+			}
+			elseif (in_array($permissions->of($area->name, 'view'), $grant, true)) {
+				$reads[] = $word;
+			}
+			else {
+				$readsNot[] = $word;
+			}
+		}
+
+		$decisions = array_keys(array_intersect(array(
+			'decide on account requests' => 'customers:approve',
+			'decide on orders of AI agents' => 'orders:approve',
+			'set, release and refuse the prices of quotes' => 'quotes:price',
+		), $grant));
+
+		$sentence = $may ? 'You may change '.implode('; ', $may).', and read all of that.' : 'You may change nothing.';
+
+		if ($reads) {
+			$sentence .= ' You may read, but not change, '.implode('; ', $reads).'.';
+		}
 
 		// Whoever may change the store's settings gets the law and tax figures without the rest of the store's health
 		// (ConfigboxMcpStoreSetupHelper::getStoreHealthScope())
-		$systemRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ);
-		if ($has(ConfigboxApiTokenHelper::AREA_STORE) && !ConfigboxApiTokenHelper::grantIncludes($grant, $systemRead)) {
-			$reads[] = 'the store\'s law and tax figures (cbx_get_store_health answers with those alone)';
-			$readable[ConfigboxApiTokenHelper::AREA_SYSTEM] = 'the dashboard\'s warnings and the installation (updates, system variables)';
+		if (in_array('settings:manage', $grant, true) && !array_intersect(array('system:view', 'system:manage'), $grant)) {
+			$sentence .= ' You may read the store\'s law and tax figures (cbx_get_store_health answers with those alone).';
 		}
 
-		foreach ($readable as $area => $words) {
-			if (ConfigboxApiTokenHelper::grantIncludes($grant, ConfigboxApiTokenHelper::scope($area, ConfigboxApiTokenHelper::LEVEL_READ))) {
-				if (!$has($area)) {
-					$reads[] = $words;
-				}
-			}
-			elseif (array_key_exists($area, self::getReadAlsoChoices())) {
-				$readsNot[] = $words;
-			}
-		}
-
-		$sentence .= ' You may read everything you may change, and the store\'s settings'.($reads ? '; besides, you may read (not change) '.implode('; ', $reads) : '').'.';
+		$sentence .= $decisions
+			? ' You may '.implode(', ', $decisions).' - only what the person asked for, and each one after their yes.'
+			: ' You may not decide on requests, release orders of AI agents or price quotes: show the person where they do it.';
 
 		if ($readsNot) {
-			$sentence .= ' You may NOT read '.implode('; ', $readsNot).': do not try, say so'.(ConfigboxAssistantApp::isActive() ? '.' : ', and that "What the assistant may also read" next to the reach in the settings opens them for reading (cbx_backoffice_link with screen "settings" and focus "ai_admin_read_also").');
-		}
-
-		if (!$has(ConfigboxApiTokenHelper::AREA_STORE) && (self::getSettings()['reach'] !== 'catalog' || ConfigboxAssistantApp::isActive())) {
-			$sentence .= ' This administrator may not edit the store settings themselves, so you may not either.';
+			$sentence .= ' You may NOT read or change '.implode('; ', $readsNot).': do not try, say so.'
+				.($isApp ? '' : ' Either the person may not do it themselves, or the store limits you: the limit per area is in the settings (cbx_backoffice_link with screen "settings" and focus "ai_admin_areas"); the installation is never opened to you.');
 		}
 
 		$sentence .= ' Code calculations are never yours to write (see below).';
@@ -2418,7 +2477,7 @@ class ConfigboxAdminAssistantHelper {
 		$row->created_at = KenedoTimeHelper::nowUtc();
 		$row->updated_at = KenedoTimeHelper::nowUtc();
 
-		$db->insertObject('#__configbox_chat_conversations', $row, 'id');
+		$db->insertObject('#__cbx_chat_conversations', $row, 'id');
 
 		return $row;
 
@@ -2447,7 +2506,7 @@ class ConfigboxAdminAssistantHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery("
-		SELECT `id` FROM `#__configbox_chat_turns`
+		SELECT `id` FROM `#__cbx_chat_turns`
 		WHERE `conversation_id` = :conversationId AND `reply` IS NULL
 		ORDER BY `id` DESC
 		LIMIT 1", array('conversationId' => (int) $conversation->id));
@@ -2477,7 +2536,7 @@ class ConfigboxAdminAssistantHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery("
-		SELECT `id` FROM `#__configbox_chat_events`
+		SELECT `id` FROM `#__cbx_chat_events`
 		WHERE `turn_id` = :turnId AND `event_type` = 'stop_requested'
 		LIMIT 1", array('turnId' => (int) $turnId));
 
@@ -2552,7 +2611,7 @@ class ConfigboxAdminAssistantHelper {
 
 			$like = '%'.str_replace(array('!', '%', '_'), array('!!', '!%', '!_'), mb_substr($search, 0, 100)).'%';
 
-			$searchSql = "AND EXISTS (SELECT 1 FROM `#__configbox_chat_turns` t5 WHERE t5.`conversation_id` = c.`id`
+			$searchSql = "AND EXISTS (SELECT 1 FROM `#__cbx_chat_turns` t5 WHERE t5.`conversation_id` = c.`id`
 				AND (t5.`visitor_message` LIKE :searchMessage ESCAPE '!' OR t5.`reply` LIKE :searchReply ESCAPE '!'))";
 
 			$params['searchMessage'] = $like;
@@ -2567,15 +2626,15 @@ class ConfigboxAdminAssistantHelper {
 			c.`reference`,
 			c.`turn_count`,
 			c.`updated_at`,
-			(SELECT t.`visitor_message` FROM `#__configbox_chat_turns` t
+			(SELECT t.`visitor_message` FROM `#__cbx_chat_turns` t
 				WHERE t.`conversation_id` = c.`id` ORDER BY t.`ordering` ASC, t.`id` ASC LIMIT 1) AS `opener`,
 			(SELECT t2.`reply` IS NULL
-				FROM `#__configbox_chat_turns` t2
+				FROM `#__cbx_chat_turns` t2
 				WHERE t2.`conversation_id` = c.`id` ORDER BY t2.`id` DESC LIMIT 1) AS `running`,
-			(SELECT COUNT(*) FROM `#__configbox_chat_turns` t3 WHERE t3.`conversation_id` = c.`id`) AS `turns`
-		FROM `#__configbox_chat_conversations` c
+			(SELECT COUNT(*) FROM `#__cbx_chat_turns` t3 WHERE t3.`conversation_id` = c.`id`) AS `turns`
+		FROM `#__cbx_chat_conversations` c
 		WHERE c.`persona` = :persona AND c.`user_id` = :userId
-		AND EXISTS (SELECT 1 FROM `#__configbox_chat_turns` t4 WHERE t4.`conversation_id` = c.`id`)
+		AND EXISTS (SELECT 1 FROM `#__cbx_chat_turns` t4 WHERE t4.`conversation_id` = c.`id`)
 		".$searchSql."
 		ORDER BY c.`updated_at` DESC, c.`id` DESC
 		LIMIT ".max(1, min(200, (int) $limit)), $params);
@@ -2627,7 +2686,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_chat_conversations`
+		$db->setPreparedQuery("DELETE FROM `#__cbx_chat_conversations`
 			WHERE `persona` = :persona
 			AND COALESCE(`updated_at`, `created_at`) < DATE_SUB(NOW(), INTERVAL ".(int) self::CONVERSATION_RETENTION_DAYS." DAY)",
 			array('persona' => ConfigboxChatAdvisorHelper::PERSONA_AUTHOR));
@@ -2668,7 +2727,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db->setPreparedQuery("
 		SELECT `id`, `visitor_message`, `reply`, `duration_ms`
-		FROM `#__configbox_chat_turns`
+		FROM `#__cbx_chat_turns`
 		WHERE `conversation_id` = :conversationId
 		ORDER BY `ordering` ASC, `id` ASC", array('conversationId' => (int) $conversation->id));
 
@@ -2744,7 +2803,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_chat_conversations` WHERE `id` = :id",
+		$db->setPreparedQuery("DELETE FROM `#__cbx_chat_conversations` WHERE `id` = :id",
 			array('id' => (int) $conversation->id));
 		$db->query();
 
@@ -2759,7 +2818,7 @@ class ConfigboxAdminAssistantHelper {
 	 * assistant, not that they may read every conversation on the store, and the activity endpoint
 	 * takes a reference from the request. Without this, one reference is the whole credential: a
 	 * second back-end user could poll a colleague's trail, payloads and all - and since this journal
-	 * is SHARED WITH THE STOREFRONT ADVISOR, a CADV reference would have served a customer's
+	 * is SHARED WITH THE STOREFRONT ADVISOR, a CADV reference would serve a customer's
 	 * conversation out of an admin endpoint. Both are refused here, in the one place every read of a
 	 * caller-supplied reference goes through.
 	 *
@@ -2783,7 +2842,7 @@ class ConfigboxAdminAssistantHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery("
-		SELECT * FROM `#__configbox_chat_conversations`
+		SELECT * FROM `#__cbx_chat_conversations`
 		WHERE `reference` = :reference AND `persona` = 'author' AND `user_id` = :userId",
 			array('reference' => $reference, 'userId' => $ownerId));
 
@@ -2822,11 +2881,11 @@ class ConfigboxAdminAssistantHelper {
 		$row->duration_ms = 0;
 		$row->created_at = KenedoTimeHelper::nowUtc();
 
-		$db->insertObject('#__configbox_chat_turns', $row, 'id');
+		$db->insertObject('#__cbx_chat_turns', $row, 'id');
 
 		// Whatever ends this request, the turn ends with it: a turn left open would show as working for ever
 		static::$openTurn = array($conversation, (int) $row->id, microtime(true));
-		register_shutdown_function(array(get_called_class(), 'closeOpenTurnAtShutdown'));
+		Cbx::get(Kernel::class)->atEndOfRequest(array(get_called_class(), 'closeOpenTurnAtShutdown'), 'admin assistant: open turn');
 
 		return (int) $row->id;
 
@@ -2840,7 +2899,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__configbox_chat_turns` WHERE `conversation_id` = :conversationId",
+		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__cbx_chat_turns` WHERE `conversation_id` = :conversationId",
 			array('conversationId' => (int) $conversationId));
 
 		return (int) $db->loadResult();
@@ -2872,7 +2931,7 @@ class ConfigboxAdminAssistantHelper {
 			$db = KenedoPlatform::getDb();
 
 			$db->setPreparedQuery("
-			UPDATE `#__configbox_chat_turns`
+			UPDATE `#__cbx_chat_turns`
 			SET `reply` = :reply, `tokens_in` = :tokensIn, `tokens_out` = :tokensOut,
 				`duration_ms` = :duration, `error` = :error
 			WHERE `id` = :turnId", array(
@@ -2887,7 +2946,7 @@ class ConfigboxAdminAssistantHelper {
 			$db->query();
 
 			$db->setPreparedQuery("
-			UPDATE `#__configbox_chat_conversations`
+			UPDATE `#__cbx_chat_conversations`
 			SET `turn_count` = `turn_count` + 1, `tokens_in` = `tokens_in` + :tokensIn,
 				`tokens_out` = `tokens_out` + :tokensOut, `error_count` = `error_count` + :errorCount,
 				`updated_at` = :now
@@ -2961,7 +3020,7 @@ class ConfigboxAdminAssistantHelper {
 
 			$row->created_at = KenedoTimeHelper::nowUtc();
 
-			$db->insertObject('#__configbox_chat_events', $row, 'id');
+			$db->insertObject('#__cbx_chat_events', $row, 'id');
 
 			self::$lastEvent = array('id' => (int) $row->id, 'type' => (string) $row->event_type);
 
@@ -3000,22 +3059,12 @@ class ConfigboxAdminAssistantHelper {
 
 		$db->setPreparedQuery("
 		SELECT `id`, `turn_id`, `round`, `event_type`, `tool_name`, `outcome`, `detail`, `payload`
-		FROM `#__configbox_chat_events`
+		FROM `#__cbx_chat_events`
 		WHERE `conversation_id` = :conversationId AND `id` > :sinceId
 		ORDER BY `id` ASC
 		LIMIT 500", array('conversationId' => (int) $conversation->id, 'sinceId' => (int) $sinceId));
 
-		$rows = $db->loadObjectList();
-
-		$out = array();
-
-		foreach ($rows as $row) {
-
-			$out[] = self::describeEvent($row);
-
-		}
-
-		return $out;
+		return self::describeEvents((array) $db->loadObjectList());
 
 	}
 
@@ -3071,6 +3120,256 @@ class ConfigboxAdminAssistantHelper {
 	}
 
 	/**
+	 * Rows of the journal as people read them: describeEvent() for each, and the steps that name a
+	 * record or a screen worded in the reader's language - the language of this request - rather than
+	 * in the one the call happened to run in.
+	 *
+	 * WHY AT READ TIME. A step's text used to be made once, when the call ran, and stored. The calls of
+	 * an app run in the language its administrator's tab last reported, so a step made a moment before
+	 * a German page's first report came "Product "Oak box"" onto that German page, by the poll and after
+	 * every reload. Now the stored text is only the fallback: the kind of record, the screen's name and
+	 * the record's title are made again here, for the steps of this answer only, each kind's titles in
+	 * one read, through the model - so the same rights apply as in its list, and a record the reader may
+	 * not see is named by its kind and id only.
+	 *
+	 * The stored text stays where nothing better can be said: an event from before this was recorded
+	 * (no `about`), a record that is gone, a kind nobody knows (any more), the app's own words ("why"),
+	 * a record without a title. What the model is sent as its history is not made here and does not
+	 * change.
+	 *
+	 * The one place that does this, for the app's steps (ConfigboxAssistantAppTools::getSteps(),
+	 * getLatestSteps()) and for the chat panel's trail (getEvents()). A store's own entity is named like
+	 * every other: its `label` in ConfigboxMcpHelper::getEntities() and the title, name or label field
+	 * of its model.
+	 *
+	 * @param object[] $rows Rows of #__cbx_chat_events
+	 * @return array[] As describeEvent()
+	 */
+	public static function describeEvents(array $rows) {
+
+		$steps = array();
+		$wanted = array();
+
+		foreach ($rows as $row) {
+
+			$step = self::describeEvent($row);
+			$payload = $row->payload ? json_decode($row->payload, true) : array();
+			$about = self::getStepSubject($step, is_array($payload) ? $payload : array());
+
+			if ($about !== null && $about['model'] !== null) {
+				$wanted[get_class($about['model'])]['model'] = $about['model'];
+				$wanted[get_class($about['model'])]['ids'][$about['id']] = $about['id'];
+			}
+
+			$steps[] = array($step, $about);
+		}
+
+		$titles = self::getRecordTitles($wanted);
+		$out = array();
+
+		foreach ($steps as list($step, $about)) {
+
+			if ($about !== null) {
+				$label = self::getStepLabel($about, $titles);
+				if ($label !== null) {
+					$step['label'] = $label;
+					$step['detail'] = $label;
+					if ($step['type'] === 'record_written' && $step['sentence'] !== '') {
+						$step['sentence'] = self::getChangeSentence($step['verb'], $about['entity'], $about['id'], (string) self::getTitleFrom($about, $titles));
+					}
+				}
+			}
+
+			$out[] = $step;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * What a step names, as describeEvents() words it again: null for a step it leaves as stored.
+	 *
+	 * @param array $step    As describeEvent()
+	 * @param array $payload The event's payload
+	 * @return array{kind: string, entity: string, id: int, screen: array|null, model: KenedoModel|null}|null
+	 */
+	protected static function getStepSubject(array $step, array $payload) {
+
+		$subject = array('kind' => '', 'entity' => '', 'id' => 0, 'screen' => null, 'model' => null);
+
+		try {
+
+			// Created, changed, deleted: a deleted record cannot be read any more, its stored name stays
+			if ($step['type'] === 'record_written') {
+
+				if ($step['entity'] === '' || $step['recordId'] < 1 || $step['verb'] === 'deleted') {
+					return null;
+				}
+
+				$subject['kind'] = 'written';
+				$subject['entity'] = $step['entity'];
+				$subject['id'] = $step['recordId'];
+				$subject['model'] = ConfigboxEntityApiHelper::getModelForEntity($step['entity']);
+
+				return $subject;
+			}
+
+			if ($step['type'] !== 'navigate' || !isset($payload['about']) || !is_array($payload['about'])) {
+				return null;
+			}
+
+			$about = $payload['about'];
+			$subject['kind'] = isset($about['kind']) ? (string) $about['kind'] : '';
+			$subject['id'] = isset($about['id']) ? (int) $about['id'] : 0;
+
+			switch ($subject['kind']) {
+
+				case 'tree':
+					return $subject;
+
+				case 'screen':
+					$subject['screen'] = ConfigboxBackOfficeMap::findScreen(isset($about['screen']) ? (string) $about['screen'] : '', true);
+					if (ConfigboxBackOfficeMap::opensRecord($subject['screen'], $subject['id'])) {
+						$subject['model'] = ConfigboxBackOfficeMap::getModelForScreen($subject['screen']);
+						if ($subject['model'] === null) {
+							return null;
+						}
+					}
+					return $subject;
+
+				case 'record':
+					if ($subject['id'] < 1) {
+						return null;
+					}
+					$subject['entity'] = isset($about['entity']) ? (string) $about['entity'] : '';
+					$subject['model'] = ConfigboxEntityApiHelper::getModelForEntity($subject['entity']);
+					return $subject;
+
+				case 'builder':
+					$subject['entity'] = 'product';
+					$subject['model'] = ($subject['id'] > 0) ? ConfigboxEntityApiHelper::getModelForEntity('product') : null;
+					return $subject;
+			}
+
+		}
+		catch (Throwable $e) {
+			// A screen this reader may not open, an entity that is no more: the stored text
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param array $subject As getStepSubject()
+	 * @param array $titles  As getRecordTitles()
+	 * @return string|null The step's text in the reader's language; null to leave the stored one
+	 */
+	protected static function getStepLabel(array $subject, array $titles) {
+
+		$title = self::getTitleFrom($subject, $titles);
+
+		// Not read: gone since, or nothing to read it with
+		if ($subject['model'] !== null && $title === null) {
+			return null;
+		}
+
+		switch ($subject['kind']) {
+
+			case 'written':
+				return self::getScreenLabel($subject['entity']).(($title !== '') ? ' "'.$title.'"' : ' #'.$subject['id']);
+
+			case 'tree':
+				return KText::_('Product tree').($subject['id'] ? ' #'.$subject['id'] : '');
+
+			case 'screen':
+				return ConfigboxBackOfficeMap::getLinkLabel($subject['screen'], $subject['id'], (string) $title);
+
+			case 'record':
+				return ($title !== '') ? $title : null;
+
+			case 'builder':
+				$builder = KText::_('BUILDER_BAR', 'Builder');
+				return ($subject['id'] > 0 && $title !== '') ? $builder.' · '.$title : (($subject['id'] > 0) ? null : $builder);
+		}
+
+		return null;
+	}
+
+	/**
+	 * @param array $subject As getStepSubject()
+	 * @param array $titles  As getRecordTitles()
+	 * @return string|null The record's title, '' for one the reader may not see or that has none, null
+	 *                     for one that was not found
+	 */
+	protected static function getTitleFrom(array $subject, array $titles) {
+
+		if ($subject['model'] === null) {
+			return '';
+		}
+
+		$class = get_class($subject['model']);
+
+		return isset($titles[$class][$subject['id']]) ? $titles[$class][$subject['id']] : null;
+	}
+
+	/**
+	 * The titles of the records the steps name, in the current language: one read per model, through
+	 * getRecords() and so through the same rights as the model's list.
+	 *
+	 * @param array $wanted Per model class: ['model' => KenedoModel, 'ids' => int[]]
+	 * @return array Per model class, per id: the title; '' where the record has none or this user may
+	 *               not see it. A record that does not exist is not in it.
+	 */
+	protected static function getRecordTitles(array $wanted) {
+
+		$titles = array();
+		$language = KText::getLanguageTag();
+
+		foreach ($wanted as $class => $set) {
+
+			/** @var KenedoModel $model */
+			$model = $set['model'];
+			$ids = array_values(array_map('intval', $set['ids']));
+			$key = $model->getTableKey();
+			$titles[$class] = array();
+
+			try {
+				$records = $model->getRecords(array($model->getModelName().'.'.$key => $ids), array(), array(), $language);
+			}
+			catch (Throwable $e) {
+				continue;
+			}
+
+			foreach ((array) $records as $record) {
+
+				$title = '';
+
+				foreach (array('title', 'name', 'company_name', 'label', 'internal_name') as $field) {
+					if (isset($record->{$field}) && is_scalar($record->{$field}) && trim(strip_tags((string) $record->{$field})) !== '') {
+						$title = trim(strip_tags((string) $record->{$field}));
+						break;
+					}
+				}
+
+				$titles[$class][(int) $record->{$key}] = $title;
+			}
+
+			// A record that exists but is not this user's to see: named by kind and id, never by title
+			$missing = array_diff($ids, array_keys($titles[$class]));
+
+			if ($missing && ConfigboxCommerce2ManagerScope::isRestricted() && $model->getTableName()) {
+				$db = KenedoPlatform::getDb();
+				$db->setQuery("SELECT `".$key."` FROM `".$model->getTableName()."` WHERE `".$key."` IN (".implode(',', array_map('intval', $missing)).")");
+				foreach ((array) $db->loadResultArray() as $id) {
+					$titles[$class][(int) $id] = '';
+				}
+			}
+		}
+
+		return $titles;
+	}
+
+	/**
 	 * Whether the conversation's newest turn is still being worked on, and - once it is not - what it
 	 * answered.
 	 *
@@ -3101,7 +3400,7 @@ class ConfigboxAdminAssistantHelper {
 
 		$db->setPreparedQuery("
 		SELECT *
-		FROM `#__configbox_chat_turns`
+		FROM `#__cbx_chat_turns`
 		WHERE `conversation_id` = :conversationId
 		ORDER BY `id` DESC
 		LIMIT 1", array('conversationId' => (int) $conversation->id));
@@ -3242,7 +3541,7 @@ class ConfigboxAdminAssistantHelper {
 	public static function connectProvider($providerId, $key) {
 
 		if (!ConfigboxBackOfficePermissions::can(ConfigboxBackOfficePermissions::SETTINGS)) {
-			throw new Exception(ConfigboxBackOfficePermissions::getRefusal(ConfigboxBackOfficePermissions::SETTINGS), 403);
+			throw new Exception(\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Access\TaskPermissionGate::class)->getRefusal(array('settings:manage')), 403);
 		}
 
 		$step = ConfigboxSetupStepRegistry::getStep('aihelper');
@@ -3273,7 +3572,7 @@ class ConfigboxAdminAssistantHelper {
 		try {
 
 			if ($hasColumn === null) {
-				$hasColumn = ConfigboxUpdateHelper::tableFieldExists('#__configbox_chat_turns', 'activity_now');
+				$hasColumn = ConfigboxUpdateHelper::tableFieldExists('#__cbx_chat_turns', 'activity_now');
 			}
 
 			if (!$hasColumn || (string) $text === '') {
@@ -3281,7 +3580,7 @@ class ConfigboxAdminAssistantHelper {
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_chat_turns` SET `activity_now` = :now WHERE `id` = :turnId", array(
+			$db->setPreparedQuery("UPDATE `#__cbx_chat_turns` SET `activity_now` = :now WHERE `id` = :turnId", array(
 				'now'    => function_exists('mb_substr') ? mb_substr((string) $text, 0, 500) : substr((string) $text, 0, 500),
 				'turnId' => (int) $turnId,
 			));
@@ -3362,7 +3661,7 @@ class ConfigboxAdminAssistantHelper {
 		}
 
 		try {
-			$current = ConfigboxMcpHelper::executeTool('cbx_get_entity', array('entity' => (string) $input['entity'], 'id' => (int) $input['id']));
+			$current = self::executeTool('cbx_get_entity', array('entity' => (string) $input['entity'], 'id' => (int) $input['id']));
 		}
 		catch (Exception $e) {
 			return array();
@@ -3488,7 +3787,7 @@ class ConfigboxAdminAssistantHelper {
 				if ($event['verb'] === 'created' && $entity !== '' && $id) {
 					if (!isset($deleted[$entity.':'.$id])) {
 						ConfigboxMcpHelper::forgetCachesBetweenToolCalls();
-						ConfigboxMcpHelper::executeTool('cbx_delete_entity', array('entity' => $entity, 'id' => $id));
+						self::executeTool('cbx_delete_entity', array('entity' => $entity, 'id' => $id));
 						$deleted[$entity.':'.$id] = true;
 					}
 					$undone++;
@@ -3509,7 +3808,7 @@ class ConfigboxAdminAssistantHelper {
 						if ($entity === 'settings') {
 							$arguments['confirm_compliance_change'] = true;
 						}
-						ConfigboxMcpHelper::executeTool('cbx_update_entity', $arguments);
+						self::executeTool('cbx_update_entity', $arguments);
 						$undone++;
 						continue;
 					}

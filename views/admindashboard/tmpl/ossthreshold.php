@@ -20,6 +20,7 @@ $money = function($amount) {
 	return '€ '.ConfigboxCurrencyHelper::getFormattedInteger(round($amount));
 };
 $settingsUrl = KLink::getRoute('index.php?option=com_configbox&controller=adminconfig&open=oss_start');
+$mayOpenSettings = ConfigboxBackOfficePermissions::canEditSettings();
 $previousExceeded = ($status->previous > $status->threshold);
 ?>
 <div class="cb-dash-card cb-dash-oss cb-dash-oss-<?php echo $level;?>" data-cb-dash-oss data-level="<?php echo $level;?>">
@@ -45,10 +46,10 @@ $previousExceeded = ($status->previous > $status->threshold);
 			<?php if ($status->exceeded) { ?>
 				<strong class="cb-dash-oss-state-title"><?php echo hsc(KText::_('OSS_DASHBOARD_THRESHOLD_PASSED', 'Threshold passed.'));?></strong>
 				<?php echo hsc(KText::_('OSS_DASHBOARD_EXCEEDED_TEXT', 'From the sale that crossed it, charge the customer\'s country VAT.'));?>
-				<a href="<?php echo $settingsUrl;?>"><?php echo hsc(KText::_('OSS_DASHBOARD_TURN_ON', 'Turn on OSS.'));?></a>
+				<?php if ($mayOpenSettings) { ?><a href="<?php echo $settingsUrl;?>"><?php echo hsc(KText::_('OSS_DASHBOARD_TURN_ON', 'Turn on OSS.'));?></a><?php } ?>
 			<?php } elseif ($status->warn) { ?>
 				<?php echo hsc(KText::_('OSS_DASHBOARD_NEAR_TEXT', 'You are close to the threshold. Once you pass it, the customer\'s country VAT applies -'));?>
-				<a href="<?php echo $settingsUrl;?>"><?php echo hsc(KText::_('OSS_DASHBOARD_REGISTER', 'register for OSS.'));?></a>
+				<?php if ($mayOpenSettings) { ?><a href="<?php echo $settingsUrl;?>"><?php } ?><?php echo hsc(KText::_('OSS_DASHBOARD_REGISTER', 'register for OSS.'));?><?php if ($mayOpenSettings) { ?></a><?php } ?>
 			<?php } else { ?>
 				<?php echo hsc(sprintf(KText::_('OSS_DASHBOARD_BELOW_TEXT', 'Sales to consumers in other EU countries this year. Below %s you may charge your own country\'s VAT.'), $money($status->threshold)));?>
 			<?php } ?>

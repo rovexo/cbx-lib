@@ -7,7 +7,7 @@ Drop ConfigBox's caches (catalog, assignments, rendered strings). Safe and idemp
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a write scope of the entity's area |
+| Needs | the entity's area at `manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

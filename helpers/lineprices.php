@@ -1,9 +1,28 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Pricing\LinePrices\BelowListPrices;
+use Rovexo\CbxCore\Pricing\LinePrices\LinePriceLayers;
+use Rovexo\CbxCore\Pricing\LinePrices\LinePricePermissions;
+use Rovexo\CbxCore\Pricing\LinePrices\LinePriceTotals;
+use Rovexo\CbxCore\Pricing\LinePrices\PartnerCustomerPrices;
+use Rovexo\CbxCore\Pricing\LinePrices\StoreLinePrices;
+
 /**
- * ConfigboxLinePrices — the three prices a quote line can carry, who may set which, and which one a
- * reader sees (3.8.205).
+ * ConfigboxLinePrices - the name from before the namespaces: the three prices a quote line can carry, who may
+ * set which, and which one a reader sees (3.8.205). Every method forwards to a service of
+ * Rovexo\CbxCore\Pricing\LinePrices; new code asks for that:
+ *
+ *   LinePricePermissions   who may set which price: the two settings, the rule of a sales partner, why somebody
+ *                          may not price a quote (staffMaySetPrices(), resolvePartnerRule(), getStaffBlocker() ...)
+ *   StoreLinePrices        the store's own price of a line: checking what was entered, setting it, the quote's
+ *                          figures afterwards (set(), apply(), getPriceProblem(), fieldName(), getFigures())
+ *   LinePriceTotals        what follows on the document once prices changed (refresh(), refreshListTotals())
+ *   LinePriceLayers        the list, approver and partner price of a line, and who reads a document
+ *                          (viewerOf(), getLayer(), getCustomerLayer(), project(), taxOf())
+ *   BelowListPrices        the lines the store priced below their list price (getLines(), describe(), getWarning())
+ *   PartnerCustomerPrices  a sales partner's document as its customer sees it (getCopy(), getRows(), project())
  *
  * THE LAYERS, per line (cbx_quote_line, copied verbatim onto cbx_order_line):
  *   list      what the product's pricing calculated when the line was frozen - never overwritten.
@@ -21,18 +40,6 @@ defined('CB_VALID_ENTRY') or die();
  * every total, the tax per rate, the discount, the order and the invoice read; the layers next to it are
  * what each reader is shown and the record of who changed what.
  *
- * WHO SEES WHICH (displayLayer()):
- *   staff (back office, pricing page, store API, webhooks)  all three
- *   the sales partner that raised the quote                 the store's price (its buy price) and its own
- *   the partner's customer                                  the partner's price, else the store's, with the
- *                                                           store's discount to the partner passed through
- *   a direct customer                                       the store's price - never the list price next
- *                                                           to an approver price
- *
- * TAX OF A LAYER: its net times the line's frozen rate, none on a line that is not taxed - the same rule
- * the line's own tax follows. The partner layer uses the store's rate as well; where the partner
- * invoices its customer under other rules (another country) its own invoice decides, not this figure.
- *
  * THE SETTINGS:
  *   quote_own_line_prices  (store, Settings > Quotes) Approvers and staff may set their own line prices.
  *   partner_line_prices    (store, Settings > Sales partners; customer group; sales partner company)
@@ -40,43 +47,50 @@ defined('CB_VALID_ENTRY') or die();
  *                          deny below the store, the most specific level that says something counts.
  * Both default to allow, which is what the store did before they existed.
  *
+ * What callers always passed (numbers as text, NULL or FALSE for a record that is not there) is cast here.
+ *
  * @see docs/technical/com_configbox_quote_line_prices.md
+ * @see docs/internal/modernization/old-and-new-names.md
  */
 class ConfigboxLinePrices {
 
+	/** Marks a class that only forwards */
+	const CBX_FACADE = true;
+
 	/** Commerce setting: may staff set their own line prices - '1' | '0' */
-	const SETTING_STAFF = 'quote_own_line_prices';
+	const SETTING_STAFF = LinePricePermissions::SETTING_STAFF;
 
-	/** Commerce setting / column on #__configbox_groups and #__cbx_company: may partners change prices */
-	const SETTING_PARTNER = 'partner_line_prices';
+	/** Commerce setting / column on #__cbx_groups and #__cbx_company: may partners change prices */
+	const SETTING_PARTNER = LinePricePermissions::SETTING_PARTNER;
 
-	const INHERIT = 'inherit';
-	const ALLOW = 'allow';
-	const DENY = 'deny';
+	const INHERIT = LinePricePermissions::INHERIT;
+	const ALLOW = LinePricePermissions::ALLOW;
+	const DENY = LinePricePermissions::DENY;
 
-	/** Who reads a document, for displayLayer() */
-	const VIEWER_STAFF = 'staff';
-	const VIEWER_PARTNER = 'partner';
-	const VIEWER_PARTNER_CUSTOMER = 'partner_customer';
-	const VIEWER_DIRECT = 'direct';
+	/** Who reads a document, for viewerOf() */
+	const VIEWER_STAFF = LinePriceLayers::VIEWER_STAFF;
+	const VIEWER_PARTNER = LinePriceLayers::VIEWER_PARTNER;
+	const VIEWER_PARTNER_CUSTOMER = LinePriceLayers::VIEWER_PARTNER_CUSTOMER;
+	const VIEWER_DIRECT = LinePriceLayers::VIEWER_DIRECT;
 
 	/** The largest unit price anybody can enter (the columns hold 16 digits before the point) */
-	const PRICE_MAX = 999999999999;
+	const PRICE_MAX = StoreLinePrices::PRICE_MAX;
 
 	/** Quote states whose line prices can still change */
-	const OPEN_STATUSES = array('requested', 'draft', 'sent');
+	const OPEN_STATUSES = LinePricePermissions::OPEN_STATUSES;
 
 	/**
 	 * Open quote states in which the buyer already has the prices (automatic pricing: draft; manual: sent
 	 * after the release) - they hold until the quote expires: lower only (setStorePrices()).
 	 */
-	const QUOTED_STATUSES = array('draft', 'sent');
+	const QUOTED_STATUSES = LinePricePermissions::QUOTED_STATUSES;
 
 	/**
 	 * @return string Why a price of a quote the buyer already has cannot go up - on the page, in the API.
+	 * @see LinePricePermissions::getQuotedPricesHoldText()
 	 */
 	public static function getQuotedPricesHoldText() {
-		return KText::_('LINE_PRICES_QUOTED_PRICES_HOLD', 'The customer has these prices, and they hold until the quote expires: a price can be lowered, not raised, and the discount raised, not lowered. To price it again, copy it into a new quote.');
+		return Cbx::get(LinePricePermissions::class)->getQuotedPricesHoldText();
 	}
 
 	// ================================================================================================
@@ -85,138 +99,79 @@ class ConfigboxLinePrices {
 
 	/**
 	 * @return bool Whether approvers, pricers and administrators may give a line a price of their own.
+	 * @see LinePricePermissions::staffMaySetPrices()
 	 */
 	public static function staffMaySetPrices() {
-		return ((string) ConfigboxCommerce2Settings::get(self::SETTING_STAFF, '1') !== '0');
+		return Cbx::get(LinePricePermissions::class)->staffMaySetPrices();
 	}
 
 	/**
 	 * @return bool The store's word on sales partners changing prices.
+	 * @see LinePricePermissions::storeLetsPartnersChangePrices()
 	 */
 	public static function storeLetsPartnersChangePrices() {
-		return ((string) ConfigboxCommerce2Settings::get(self::SETTING_PARTNER, '1') !== '0');
+		return Cbx::get(LinePricePermissions::class)->storeLetsPartnersChangePrices();
 	}
 
 	/**
 	 * @param mixed $value
 	 * @return string inherit | allow | deny
+	 * @see LinePricePermissions::normalise()
 	 */
 	public static function normalise($value) {
-		$value = strtolower(trim((string) $value));
-		return in_array($value, array(self::ALLOW, self::DENY), true) ? $value : self::INHERIT;
+		return Cbx::get(LinePricePermissions::class)->normalise(is_scalar($value) ? (string) $value : '');
 	}
 
 	/**
-	 * The choices of the field on a customer group or a company. "As the level above" names what that
-	 * level says, so nobody has to look it up.
-	 *
 	 * @param string|null $above allow | deny - what applies while the field leaves it to the level above;
 	 *                           null: the store's setting
 	 * @return string[]
+	 * @see LinePricePermissions::getChoices()
 	 */
 	public static function getChoices($above = null) {
-
-		if ($above === null) {
-			$above = self::storeLetsPartnersChangePrices() ? self::ALLOW : self::DENY;
-		}
-
-		$labels = self::getRuleLabels();
-
-		return array(
-			self::INHERIT => sprintf(KText::_('LINE_PRICES_INHERIT_WITH', 'As the level above (%s)'), mb_strtolower($labels[$above])),
-			self::ALLOW   => $labels[self::ALLOW],
-			self::DENY    => $labels[self::DENY],
-		);
+		return Cbx::get(LinePricePermissions::class)->getChoices(($above === null) ? null : (string) $above);
 	}
 
 	/**
 	 * @return string[] allow, deny => in words
+	 * @see LinePricePermissions::getRuleLabels()
 	 */
 	public static function getRuleLabels() {
-		return array(
-			self::ALLOW => KText::_('LINE_PRICES_ALLOWED', 'Allowed'),
-			self::DENY  => KText::_('LINE_PRICES_NOT_ALLOWED', 'Not allowed'),
-		);
+		return Cbx::get(LinePricePermissions::class)->getRuleLabels();
 	}
 
 	/**
-	 * Whether a sales partner may change the prices for its customers: the store, then the partner's
-	 * customer group, then the partner itself - the most specific level that says allow or deny counts.
-	 *
 	 * @param object|null $partner A #__cbx_company row (a sales partner)
 	 * @return array allowed (bool), level (store | group | partner), steps (level => inherit|allow|deny)
+	 * @see LinePricePermissions::resolvePartnerRule()
 	 */
 	public static function resolvePartnerRule($partner) {
-
-		$steps = array('store' => self::storeLetsPartnersChangePrices() ? self::ALLOW : self::DENY);
-		$steps['group'] = self::INHERIT;
-		$steps['partner'] = self::INHERIT;
-
-		if ($partner && !empty($partner->customer_group_id)) {
-			$steps['group'] = self::normalise(self::getGroupRule((int) $partner->customer_group_id));
-		}
-
-		if ($partner && isset($partner->partner_line_prices)) {
-			$steps['partner'] = self::normalise($partner->partner_line_prices);
-		}
-
-		$level = 'store';
-		$value = $steps['store'];
-
-		foreach (array('group', 'partner') as $candidate) {
-			if ($steps[$candidate] !== self::INHERIT) {
-				$level = $candidate;
-				$value = $steps[$candidate];
-			}
-		}
-
-		return array('allowed' => ($value === self::ALLOW), 'level' => $level, 'steps' => $steps);
+		return Cbx::get(LinePricePermissions::class)->resolvePartnerRule(is_object($partner) ? $partner : null);
 	}
 
 	/**
 	 * @param object|null $partner
 	 * @return bool
+	 * @see LinePricePermissions::partnerMayChangePrices()
 	 */
 	public static function partnerMayChangePrices($partner) {
-		$rule = self::resolvePartnerRule($partner);
-		return $rule['allowed'];
+		return Cbx::get(LinePricePermissions::class)->partnerMayChangePrices(is_object($partner) ? $partner : null);
 	}
 
-	/** @var string[] group id => rule, for this request */
-	protected static $groupRules = array();
-
 	/**
-	 * @param int $groupId
-	 * @return string The customer group's rule (inherit when it has none, or no such column yet)
+	 * Forget what this request read.
+	 * @see LinePricePermissions::forget()
 	 */
-	protected static function getGroupRule($groupId) {
-
-		if (!isset(self::$groupRules[$groupId])) {
-			$rule = self::INHERIT;
-			if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_groups', 'partner_line_prices')) {
-				$db = KenedoPlatform::getDb();
-				$db->setPreparedQuery("SELECT `partner_line_prices` FROM `#__configbox_groups` WHERE `id` = :id", array('id' => (int) $groupId));
-				$rule = self::normalise($db->loadResult());
-			}
-			self::$groupRules[$groupId] = $rule;
-		}
-
-		return self::$groupRules[$groupId];
-	}
-
-	/** Forget what this request read. */
 	public static function flushCache() {
-		self::$groupRules = array();
+		Cbx::get(LinePricePermissions::class)->forget();
 	}
 
 	/**
-	 * The refusal a partner gets when it may not change prices - the same sentence on the page, in the
-	 * API and to an assistant.
-	 *
-	 * @return string
+	 * @return string The refusal a partner gets when it may not change prices
+	 * @see LinePricePermissions::getPartnerRefusal()
 	 */
 	public static function getPartnerRefusal() {
-		return KText::_('LINE_PRICES_PARTNER_NOT_ALLOWED', 'Prices for your customers cannot be changed here. The store sets them - please contact your sales manager.');
+		return Cbx::get(LinePricePermissions::class)->getPartnerRefusal();
 	}
 
 	// ================================================================================================
@@ -227,43 +182,13 @@ class ConfigboxLinePrices {
 	 * Why the person in this request may NOT set the store's own line prices on a quote - '' when they may.
 	 *
 	 * @param object $quote      A #__cbx_quote row
-	 * @param bool   $backOffice true: the back office (anybody who may open the quote there; a regional
-	 *                           sales manager only for their own partners and while the store lets them
-	 *                           release prices); false: the storefront pricing page (the permission
-	 *                           "Price quotes", ConfigboxQuotePricing::mayPriceQuote())
+	 * @param bool   $backOffice true: the back office; false: the storefront pricing page
 	 * @return string
+	 * @see LinePricePermissions::getStaffBlocker()
 	 */
 	public static function getStaffBlocker($quote, $backOffice) {
-
-		if (!$quote) {
-			return KText::_('QUOTE_NOT_FOUND', 'There is no such quote.');
-		}
-
-		if (self::staffMaySetPrices() == false) {
-			return KText::_('LINE_PRICES_STAFF_OFF', 'Your store does not let anybody set their own line prices: quotes keep the calculated prices (Settings > Quotes).');
-		}
-
-		if (!in_array((string) $quote->status, self::OPEN_STATUSES, true) || !empty($quote->converted_order_id)) {
-			return KText::_('LINE_PRICES_QUOTE_CLOSED', 'This quote is closed - its prices can no longer be changed.');
-		}
-
-		if ($backOffice) {
-			if (ConfigboxCommerce2ManagerScope::isRestricted()) {
-				if (ConfigboxCommerce2ManagerScope::may('release_prices') == false) {
-					return ConfigboxCommerce2ManagerScope::getLockedHint();
-				}
-				if (!in_array((int) $quote->sales_partner_id, ConfigboxCommerce2ManagerScope::getVisiblePartnerIds(), true)) {
-					return KText::_('QUOTE_PRICING_NOT_YOUR_PARTNER', 'This quote is not one of your sales partners\' - it is priced by the administration of your store.');
-				}
-			}
-			return '';
-		}
-
-		if (ConfigboxQuotePricing::mayPriceQuote($quote) == false) {
-			return KText::_('QUOTE_PRICING_NOT_YOURS', 'This quote is not there, or not yours to price.');
-		}
-
-		return '';
+		// No quote is "there is no such quote"; anything else that is no row has no state, so it is closed - as before
+		return Cbx::get(LinePricePermissions::class)->getStaffBlocker(is_object($quote) ? $quote : ($quote ? new stdClass() : null), (bool) $backOffice);
 	}
 
 	// ================================================================================================
@@ -275,44 +200,25 @@ class ConfigboxLinePrices {
 	 *
 	 * @param mixed $value
 	 * @return string
+	 * @see StoreLinePrices::getPriceProblem()
 	 */
 	public static function getPriceProblem($value) {
-
-		$normalised = str_replace(',', '.', trim((string) $value));
-
-		if (preg_match('/^-?(\d+\.?\d*|\.\d+)$/', $normalised) !== 1) {
-			return sprintf(KText::_('COMMERCE2_PARTNER_PRICE_INVALID', '%s is not a price.'), trim((string) $value));
-		}
-
-		if ((float) $normalised < 0) {
-			return KText::_('COMMERCE2_PARTNER_PRICE_NEGATIVE', 'A price cannot be below zero.');
-		}
-
-		if ((float) $normalised > self::PRICE_MAX) {
-			return KText::_('COMMERCE2_PARTNER_PRICE_TOO_HIGH', 'That price is too high. Please check it.');
-		}
-
-		return '';
+		return Cbx::get(StoreLinePrices::class)->getPriceProblem(is_array($value) ? 'Array' : (string) $value);
 	}
 
 	/**
-	 * The name of a line's unit price field on the pricing page and the back-office quote - and the field a
-	 * refusal names.
+	 * The name of a line's unit price field on the pricing page and the back-office quote.
 	 *
 	 * @param int $lineId
 	 * @return string
+	 * @see StoreLinePrices::fieldName()
 	 */
 	public static function fieldName($lineId) {
-		return 'unit_price['.(int) $lineId.']';
+		return Cbx::get(StoreLinePrices::class)->fieldName((int) $lineId);
 	}
 
 	/**
-	 * Sets the store's own unit price of lines of an open quote (or takes it off: the line is at its list
-	 * price again), and the quote's discount in percent. Everything that follows from the prices follows:
-	 * the line's tax, the quote's totals and tax per rate, the discount, what a sales partner earns.
-	 *
-	 * The caller has asked getStaffBlocker() - this checks the store's setting and the quote's state again,
-	 * so no way in (page, back office, API, CLI) can skip them.
+	 * Sets the store's own unit price of lines of an open quote (or takes it off), and the quote's discount in percent.
 	 *
 	 * @param int        $quoteId
 	 * @param array      $unitNetByLineId line id => unit net price; '', null or the list price itself =
@@ -322,157 +228,16 @@ class ConfigboxLinePrices {
 	 * @param string     $reason          Why, stored on the lines given a price
 	 * @return array figures() of the quote afterwards
 	 * @throws KenedoNotFoundException|KenedoValidationException
+	 * @see StoreLinePrices::set()
 	 */
 	public static function setStorePrices($quoteId, array $unitNetByLineId, $byUserId = 0, $discountPct = false, $reason = '') {
-
-		$quoteId = (int) $quoteId;
-		$db = KenedoPlatform::getDb();
-
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = :id", array('id' => $quoteId));
-		$quote = $db->loadObject();
-
-		if (!$quote) {
-			throw new KenedoNotFoundException('There is no quote with ID '.$quoteId.'.');
-		}
-
-		if (self::staffMaySetPrices() == false) {
-			throw new KenedoValidationException(KText::_('LINE_PRICES_STAFF_OFF', 'Your store does not let anybody set their own line prices: quotes keep the calculated prices (Settings > Quotes).'));
-		}
-
-		if (!in_array((string) $quote->status, self::OPEN_STATUSES, true) || !empty($quote->converted_order_id)) {
-			throw new KenedoValidationException(KText::_('LINE_PRICES_QUOTE_CLOSED', 'This quote is closed - its prices can no longer be changed.'));
-		}
-
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = :id ORDER BY `ordering`, `id`", array('id' => $quoteId));
-		$lines = $db->loadObjectList('id');
-		$lines = $lines ? $lines : array();
-
-		$changes = array();
-		$issues = array();
-		$label = KText::_('COMMERCE2_QUOTE_UNIT_PRICE_NET', 'Unit price, net');
-
-		foreach ($unitNetByLineId as $lineId => $value) {
-
-			$lineId = (int) $lineId;
-
-			if (!isset($lines[$lineId])) {
-				$issues[] = array('field' => self::fieldName($lineId), 'label' => $label, 'message' => 'Line '.$lineId.' is not a line of quote '.$quote->quote_number.'.');
-				continue;
-			}
-
-			if ($value === null || trim((string) $value) === '') {
-				$changes[$lineId] = null;
-				continue;
-			}
-
-			$problem = self::getPriceProblem($value);
-
-			if ($problem !== '') {
-				$issues[] = array('field' => self::fieldName($lineId), 'label' => $label, 'message' => $problem);
-				continue;
-			}
-
-			$unit = round((float) str_replace(',', '.', trim((string) $value)), 4);
-
-			// The list price sent back is no price of the store's own - the line is at its list price.
-			$changes[$lineId] = ($unit == round((float) $lines[$lineId]->unit_price_net, 4)) ? null : $unit;
-		}
-
-		if ($discountPct !== false && $discountPct !== null && trim((string) $discountPct) !== '') {
-			$pct = str_replace(',', '.', trim((string) $discountPct));
-			if (!is_numeric($pct) || (float) $pct < 0 || (float) $pct > 100) {
-				$text = KText::_('LINE_PRICES_DISCOUNT_INVALID', 'The discount is a percentage between 0 and 100.');
-				$issues[] = array('field' => 'discount_pct', 'label' => KText::_('LINE_PRICES_DISCOUNT', 'Discount on the quote'), 'message' => $text);
-			}
-		}
-
-		// QUOTED PRICES HOLD until the quote expires (Martin: "the quoted prices are honored until then"):
-		// once the buyer has them - a quote that is not waiting for prices - the store can still lower a
-		// price or raise its discount, never the other way. Pricing it again is a copy (a new quote).
-		if (in_array((string) $quote->status, self::QUOTED_STATUSES, true)) {
-
-			$noRaise = self::getQuotedPricesHoldText();
-
-			foreach ($changes as $lineId => $unit) {
-				$line = $lines[$lineId];
-				$newUnit = ($unit === null) ? round((float) $line->unit_price_net, 4) : $unit;
-				if ($newUnit > round(Commerce2QuoteService::effectiveUnitNet($line), 4)) {
-					$issues[] = array('field' => self::fieldName($lineId), 'label' => $label, 'message' => $noRaise);
-				}
-			}
-
-			if ($discountPct !== false) {
-				$newPct = ($discountPct === null || trim((string) $discountPct) === '') ? 0.0 : round((float) str_replace(',', '.', trim((string) $discountPct)), 2);
-				$oldPct = ($quote->discount_pct === null) ? 0.0 : round((float) $quote->discount_pct, 2);
-				if ($newPct < $oldPct) {
-					$issues[] = array('field' => 'discount_pct', 'label' => KText::_('LINE_PRICES_DISCOUNT', 'Discount on the quote'), 'message' => $noRaise);
-				}
-			}
-		}
-
-		if ($issues) {
-			throw new KenedoValidationException('', $issues);
-		}
-
-		$now = KenedoTimeHelper::getFormattedOnly('now', 'datetime');
-		$changed = array();
-		$before = ConfigboxApiRepresentation::get('quote', $quoteId);
-
-		$db->startTransaction();
-
-		try {
-
-			foreach ($changes as $lineId => $unit) {
-				if (self::applyStorePrice($lines[$lineId], $unit, $byUserId, $now, $reason)) {
-					$changed[] = $lineId;
-				}
-			}
-
-			$discountChanged = false;
-
-			if ($discountPct !== false) {
-				$newPct = ($discountPct === null || trim((string) $discountPct) === '') ? null : round((float) str_replace(',', '.', trim((string) $discountPct)), 2);
-				$oldPct = ($quote->discount_pct === null) ? null : round((float) $quote->discount_pct, 2);
-				if ($newPct === 0.0) {
-					$newPct = null;
-				}
-				if ($newPct !== $oldPct) {
-					$db->setPreparedQuery("UPDATE `#__cbx_quote` SET `discount_pct` = :pct WHERE `id` = :id", array('pct' => $newPct, 'id' => $quoteId));
-					$db->query();
-					$discountChanged = true;
-				}
-			}
-
-			if ($changed || $discountChanged) {
-				self::afterPricesChanged('quote', $quoteId);
-				ConfigboxCommerceTouch::quote($quoteId);
-				if ($changed) {
-					ConfigboxCommerceTouch::quoteLine($changed);
-				}
-			}
-
-			$db->commitTransaction();
-		}
-		catch (Exception $e) {
-			$db->rollbackTransaction();
-			throw $e;
-		}
-
-		if ($changed || $discountChanged) {
-			KLog::log('Quote '.$quote->quote_number.': store prices set by user '.(int) $byUserId.' on line(s) '.implode(', ', $changed).($discountChanged ? ', discount changed' : '').'.', 'debug');
-			$diff = ConfigboxWebhookEvents::diff($before, ConfigboxApiRepresentation::get('quote', $quoteId));
-			if ($diff) {
-				ConfigboxWebhookEvents::emit(ConfigboxWebhookEvents::QUOTE_UPDATED, $quoteId, $diff);
-			}
-			Commerce2QuoteService::tellObservers('onConfigboxCommerceQuotePricesSaved', array((int) $quoteId, array_map('intval', $changed), (int) $byUserId));
-		}
-
-		return self::figures($quoteId);
+		// FALSE and NULL say something of their own (unchanged, no discount); anything else is read as text, as before
+		$discount = ($discountPct === false || $discountPct === null) ? $discountPct : (is_array($discountPct) ? 'Array' : (string) $discountPct);
+		return Cbx::get(StoreLinePrices::class)->set((int) $quoteId, $unitNetByLineId, (int) $byUserId, $discount, (string) $reason);
 	}
 
 	/**
-	 * Writes the store's own unit price onto one line, or takes it off - the line's totals, its tax, its
-	 * frozen tax-rate row and the approver layer. The quote's totals are the caller's (afterPricesChanged()).
+	 * Writes the store's own unit price onto one line, or takes it off.
 	 *
 	 * @param object     $line     A #__cbx_quote_line row
 	 * @param float|null $unit     null: back to the list price
@@ -480,67 +245,10 @@ class ConfigboxLinePrices {
 	 * @param string     $now
 	 * @param string     $reason
 	 * @return bool Whether the line changed
+	 * @see StoreLinePrices::apply()
 	 */
 	public static function applyStorePrice($line, $unit, $byUserId, $now, $reason = '') {
-
-		$db = KenedoPlatform::getDb();
-		$lineId = (int) $line->id;
-		$qty = max(1, (int) $line->quantity);
-		$hadOwn = ($line->price_override_net !== null && $line->price_override_net !== '');
-
-		if ($unit === null) {
-
-			if (!$hadOwn) {
-				return false;
-			}
-
-			// Back to the list price: the frozen list layer (a line from before 3.8.205 without one: unit x qty).
-			$net = ($line->list_line_net !== null) ? round((float) $line->list_line_net, 4) : round((float) $line->unit_price_net * $qty, 4);
-			$tax = ($line->list_tax_amount !== null) ? round((float) $line->list_tax_amount, 4) : self::taxOf($line, $net);
-
-			// updateObject() skips NULLs - written by hand so the approver price really goes.
-			$db->setPreparedQuery("UPDATE `#__cbx_quote_line` SET `price_override_net` = NULL, `override_reason` = NULL, `overridden_by_party_id` = NULL,
-					`approver_line_net` = NULL, `approver_tax_amount` = NULL, `approver_line_gross` = NULL, `approver_price_by_user_id` = NULL, `approver_price_at` = NULL,
-					`line_total_net` = :net, `taxable_amount` = :net2, `tax_amount` = :tax
-				WHERE `id` = :id", array('net' => $net, 'net2' => $net, 'tax' => $tax, 'id' => $lineId));
-			$db->query();
-		}
-		else {
-
-			$unit = round((float) $unit, 4);
-
-			if ($hadOwn && round((float) $line->price_override_net, 4) == $unit) {
-				return false;
-			}
-
-			$net = round($unit * $qty, 4);
-			$tax = self::taxOf($line, $net);
-
-			$db->setPreparedQuery("UPDATE `#__cbx_quote_line` SET `price_override_net` = :unit, `override_reason` = :reason,
-					`approver_line_net` = :net, `approver_tax_amount` = :tax, `approver_line_gross` = :gross, `approver_price_by_user_id` = :by, `approver_price_at` = :now,
-					`line_total_net` = :net2, `taxable_amount` = :net3, `tax_amount` = :tax2
-				WHERE `id` = :id", array(
-				'unit'   => $unit,
-				'reason' => (trim((string) $reason) !== '') ? mb_substr(trim((string) $reason), 0, 255) : null,
-				'net'    => $net,
-				'tax'    => $tax,
-				'gross'  => round($net + $tax, 4),
-				'by'     => $byUserId ? (int) $byUserId : null,
-				'now'    => $now,
-				'net2'   => $net,
-				'net3'   => $net,
-				'tax2'   => $tax,
-				'id'     => $lineId,
-			));
-			$db->query();
-		}
-
-		// The frozen tax-rate row of the line follows its line; a line that has no tax has none.
-		$db->setPreparedQuery("UPDATE `#__cbx_quote_tax_rate` SET `taxable_amount` = :net, `tax_amount` = :tax WHERE `quote_id` = :quote AND `line_id` = :line",
-			array('net' => $net, 'tax' => $tax, 'quote' => (int) $line->quote_id, 'line' => $lineId));
-		$db->query();
-
-		return true;
+		return Cbx::get(StoreLinePrices::class)->apply(is_object($line) ? $line : new stdClass(), ($unit === null) ? null : (float) $unit, (int) $byUserId, (string) $now, (string) $reason);
 	}
 
 	/**
@@ -549,21 +257,10 @@ class ConfigboxLinePrices {
 	 * @param object $line
 	 * @param float  $net
 	 * @return float
+	 * @see LinePriceLayers::taxOf()
 	 */
 	public static function taxOf($line, $net) {
-
-		if ((string) $line->tax_status === 'exempt' || (float) $line->tax_rate == 0.0) {
-			return 0.0;
-		}
-
-		// A line whose calculated price carried no tax (a tax-free store) stays without.
-		if ($line->list_tax_amount !== null && (float) $line->list_tax_amount == 0.0 && $line->list_line_net !== null && (float) $line->list_line_net != 0.0) {
-			return 0.0;
-		}
-
-		// A rate of several taxes (GST + PST): each on its own, rounded to the cent (ConfigboxTaxRates::taxOn())
-		$components = isset($line->tax_components) ? ConfigboxTaxRates::decode($line->tax_components) : null;
-		return ConfigboxTaxRates::taxOn($net, $line->tax_rate, $components, 4);
+		return Cbx::get(LinePriceLayers::class)->taxOf(is_object($line) ? $line : new stdClass(), (float) $net);
 	}
 
 	/**
@@ -572,11 +269,10 @@ class ConfigboxLinePrices {
 	 *
 	 * @param string $docType quote | order
 	 * @param int    $docId
+	 * @see LinePriceTotals::refresh()
 	 */
 	public static function afterPricesChanged($docType, $docId) {
-		self::refreshListTotals($docType, $docId);
-		ConfigboxDocumentCurrency::refreshTotals($docType, $docId);
-		Commerce2CommissionService::applyToDocument($docType, $docId);
+		Cbx::get(LinePriceTotals::class)->refresh((string) $docType, (int) $docId);
 	}
 
 	/**
@@ -584,23 +280,10 @@ class ConfigboxLinePrices {
 	 *
 	 * @param string $docType quote | order
 	 * @param int    $docId
+	 * @see LinePriceTotals::refreshListTotals()
 	 */
 	public static function refreshListTotals($docType, $docId) {
-
-		$isQuote = ($docType === 'quote');
-		$db = KenedoPlatform::getDb();
-
-		$db->setPreparedQuery("SELECT COALESCE(SUM(`list_line_net`), 0) AS `net`, COALESCE(SUM(`list_tax_amount`), 0) AS `tax` FROM `".($isQuote ? '#__cbx_quote_line' : '#__cbx_order_line')."` WHERE `".($isQuote ? 'quote_id' : 'order_id')."` = :id",
-			array('id' => (int) $docId));
-		$sums = $db->loadObject();
-
-		$db->setPreparedQuery("UPDATE `".($isQuote ? '#__cbx_quote' : '#__cbx_order')."` SET `list_total_net` = :net, `list_total_tax` = :tax, `list_total_gross` = :gross WHERE `id` = :id", array(
-			'net'   => round((float) $sums->net, 4),
-			'tax'   => round((float) $sums->tax, 4),
-			'gross' => round((float) $sums->net + (float) $sums->tax, 4),
-			'id'    => (int) $docId,
-		));
-		$db->query();
+		Cbx::get(LinePriceTotals::class)->refreshListTotals((string) $docType, (int) $docId);
 	}
 
 	// ================================================================================================
@@ -613,24 +296,10 @@ class ConfigboxLinePrices {
 	 * @param object   $doc     A #__cbx_quote or #__cbx_order row
 	 * @param int|null $partyId The reader's party; null: the store (staff)
 	 * @return string VIEWER_STAFF | VIEWER_PARTNER | VIEWER_PARTNER_CUSTOMER | VIEWER_DIRECT
+	 * @see LinePriceLayers::viewerOf()
 	 */
 	public static function viewerOf($doc, $partyId) {
-
-		if ($partyId === null) {
-			return self::VIEWER_STAFF;
-		}
-
-		if (empty($doc->sales_partner_id)) {
-			return self::VIEWER_DIRECT;
-		}
-
-		$partner = ConfigboxCommerce2Partner::getPartnerForParty((int) $partyId);
-
-		if ($partner && (int) $partner->id === (int) $doc->sales_partner_id) {
-			return self::VIEWER_PARTNER;
-		}
-
-		return self::VIEWER_PARTNER_CUSTOMER;
+		return Cbx::get(LinePriceLayers::class)->viewerOf(is_object($doc) ? $doc : null, ($partyId === null) ? null : (int) $partyId);
 	}
 
 	/**
@@ -639,33 +308,10 @@ class ConfigboxLinePrices {
 	 * @param object $line A line row
 	 * @param string $layer list | approver | partner | store (what the store charges)
 	 * @return array|null unitNet, net, tax, gross (floats); null where the line has no such layer
+	 * @see LinePriceLayers::getLayer()
 	 */
 	public static function lineLayer($line, $layer) {
-
-		$qty = max(1, (int) $line->quantity);
-
-		switch ($layer) {
-
-			case 'list':
-				$net = ($line->list_line_net !== null) ? (float) $line->list_line_net : round((float) $line->unit_price_net * $qty, 4);
-				$tax = ($line->list_tax_amount !== null) ? (float) $line->list_tax_amount : self::taxOf($line, $net);
-				return array('unitNet' => (float) $line->unit_price_net, 'net' => $net, 'tax' => $tax, 'gross' => $net + $tax);
-
-			case 'approver':
-				if ($line->price_override_net === null || $line->price_override_net === '') {
-					return null;
-				}
-				return array('unitNet' => (float) $line->price_override_net, 'net' => (float) $line->line_total_net, 'tax' => (float) $line->tax_amount, 'gross' => (float) $line->line_total_net + (float) $line->tax_amount);
-
-			case 'partner':
-				if ($line->partner_unit_price_net === null || $line->partner_unit_price_net === '' || $line->partner_line_net === null) {
-					return null;
-				}
-				return array('unitNet' => round((float) $line->partner_line_net / $qty, 4), 'net' => (float) $line->partner_line_net, 'tax' => (float) $line->partner_tax_amount, 'gross' => (float) $line->partner_line_gross);
-
-			default:
-				return array('unitNet' => Commerce2QuoteService::effectiveUnitNet($line), 'net' => (float) $line->line_total_net, 'tax' => (float) $line->tax_amount, 'gross' => (float) $line->line_total_net + (float) $line->tax_amount);
-		}
+		return Cbx::get(LinePriceLayers::class)->getLayer(is_object($line) ? $line : new stdClass(), (string) $layer);
 	}
 
 	/**
@@ -673,10 +319,10 @@ class ConfigboxLinePrices {
 	 *
 	 * @param object $line
 	 * @return array unitNet, net, tax, gross
+	 * @see LinePriceLayers::getCustomerLayer()
 	 */
 	public static function customerLayer($line) {
-		$partner = self::lineLayer($line, 'partner');
-		return $partner ? $partner : self::lineLayer($line, 'store');
+		return Cbx::get(LinePriceLayers::class)->getCustomerLayer(is_object($line) ? $line : new stdClass());
 	}
 
 	/**
@@ -685,158 +331,42 @@ class ConfigboxLinePrices {
 	 *
 	 * @param object $line
 	 * @return array list, approver (null), partner (null)
+	 * @see LinePriceLayers::project()
 	 */
 	public static function projectLayers($line) {
-
-		$format = function($figures) {
-			if ($figures === null) {
-				return null;
-			}
-			return array(
-				'unitNet' => Commerce2QuoteService::decimal($figures['unitNet'], 4),
-				'net'     => Commerce2QuoteService::decimal($figures['net']),
-				'tax'     => Commerce2QuoteService::decimal($figures['tax']),
-				'gross'   => Commerce2QuoteService::decimal($figures['gross']),
-			);
-		};
-
-		$approver = $format(self::lineLayer($line, 'approver'));
-		if ($approver) {
-			$approver['setById'] = !empty($line->approver_price_by_user_id) ? (int) $line->approver_price_by_user_id : null;
-			$approver['setBy'] = !empty($line->approver_price_by_user_id) ? ConfigboxQuotePricing::getUserName($line->approver_price_by_user_id) : null;
-			$approver['setAt'] = !empty($line->approver_price_at) ? (string) $line->approver_price_at : null;
-			// Below the list price is allowed for the store, and flagged: by how much per piece.
-			$gap = round((float) $line->unit_price_net - (float) $line->price_override_net, 4);
-			$approver['belowList'] = ($gap > 0);
-			$approver['belowListBy'] = ($gap > 0) ? Commerce2QuoteService::decimal($gap, 4) : null;
-		}
-
-		$partner = $format(self::lineLayer($line, 'partner'));
-		if ($partner) {
-			$partner['enteredUnitNet'] = Commerce2QuoteService::decimal($line->partner_unit_price_net, 4);
-			$partner['setByPartyId'] = !empty($line->partner_price_by_party_id) ? (int) $line->partner_price_by_party_id : null;
-			$partner['setAt'] = !empty($line->partner_price_at) ? (string) $line->partner_price_at : null;
-		}
-
-		return array(
-			'list'     => $format(self::lineLayer($line, 'list')),
-			'approver' => $approver,
-			'partner'  => $partner,
-		);
+		return Cbx::get(LinePriceLayers::class)->project(is_object($line) ? $line : new stdClass());
 	}
 
 	/**
-	 * A quote's figures after a change, for the page that changed it: per line the list and the store's
-	 * price, the totals per tax rate, the discount and what a partner earns. Staff only.
+	 * A quote's figures after a change, for the page that changed it. Staff only.
 	 *
 	 * @param int $quoteId
 	 * @return array
+	 * @see StoreLinePrices::getFigures()
 	 */
 	public static function figures($quoteId) {
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote` WHERE `id` = :id", array('id' => (int) $quoteId));
-		$quote = $db->loadObject();
-
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = :id ORDER BY `ordering`, `id`", array('id' => (int) $quoteId));
-
-		$lines = array();
-		foreach ((array) $db->loadObjectList() as $line) {
-			$store = self::lineLayer($line, 'store');
-			$list = self::lineLayer($line, 'list');
-			$lines[(int) $line->id] = array(
-				'unitNet'     => Commerce2QuoteService::decimal($store['unitNet']),
-				'listUnitNet' => Commerce2QuoteService::decimal($list['unitNet']),
-				'net'         => Commerce2QuoteService::decimal($store['net']),
-				'tax'         => Commerce2QuoteService::decimal($store['tax']),
-				'own'         => ($line->price_override_net !== null),
-				'belowList'   => ($line->price_override_net !== null && round((float) $line->price_override_net, 4) < round((float) $line->unit_price_net, 4)),
-			);
-		}
-
-		return array(
-			'quoteId'     => (int) $quoteId,
-			'currency'    => (string) $quote->currency,
-			'lines'       => $lines,
-			'listNet'     => Commerce2QuoteService::decimal($quote->list_total_net),
-			'discountPct' => ($quote->discount_pct !== null) ? Commerce2QuoteService::decimal($quote->discount_pct) : null,
-			'discount'    => Commerce2QuoteService::decimal($quote->total_discount),
-			'net'         => Commerce2QuoteService::decimal($quote->total_net),
-			'taxes'       => Commerce2QuoteService::getTaxesByRate('quote', (int) $quoteId),
-			'tax'         => Commerce2QuoteService::decimal($quote->total_tax),
-			'gross'       => Commerce2QuoteService::decimal($quote->total_gross),
-			'earnings'    => Commerce2CommissionService::getEarnings('quote', (int) $quoteId),
-			// The store's own prices below the list price: allowed, and said (getBelowListWarning()).
-			'belowList'   => self::getBelowListLines((int) $quoteId),
-		);
+		return Cbx::get(StoreLinePrices::class)->getFigures((int) $quoteId);
 	}
 
 	/**
-	 * The lines of a quote the store priced below their list price - allowed for approvers and staff
-	 * (Martin: "allowed to approvers, but not sales partners. Issue a warning on save."), and said each time
-	 * the prices are saved or the quote is shown to the store.
+	 * The lines of a quote the store priced below their list price.
 	 *
 	 * @param int $quoteId
 	 * @return array[] lineId, title, quantity, listUnit, unit, perUnit (how much less per piece), total (on the line) - floats
+	 * @see BelowListPrices::getLines()
 	 */
 	public static function getBelowListLines($quoteId) {
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__cbx_quote_line` WHERE `quote_id` = :id ORDER BY `ordering`, `id`", array('id' => (int) $quoteId));
-
-		$out = array();
-
-		foreach ((array) $db->loadObjectList() as $line) {
-
-			if ($line->price_override_net === null || $line->price_override_net === '') {
-				continue;
-			}
-
-			$list = round((float) $line->unit_price_net, 4);
-			$own = round((float) $line->price_override_net, 4);
-
-			if ($own >= $list) {
-				continue;
-			}
-
-			$snapshot = json_decode((string) $line->product_snapshot, true);
-			$qty = max(1, (int) $line->quantity);
-
-			$out[] = array(
-				'lineId'   => (int) $line->id,
-				'title'    => (is_array($snapshot) && isset($snapshot['title'])) ? (string) $snapshot['title'] : '#'.(int) $line->product_id,
-				'quantity' => $qty,
-				'listUnit' => $list,
-				'unit'     => $own,
-				'perUnit'  => round($list - $own, 4),
-				'total'    => round(($list - $own) * $qty, 4),
-			);
-		}
-
-		return $out;
+		return Cbx::get(BelowListPrices::class)->getLines((int) $quoteId);
 	}
 
 	/**
 	 * @param array[] $lines    getBelowListLines()
 	 * @param string  $currency The document's currency (ISO code)
-	 * @return string[] One sentence per line: "Product: € 900.00 instead of € 1,000.00 - € 100.00 less per piece, € 200.00 less on the line"
+	 * @return string[] One sentence per line
+	 * @see BelowListPrices::describe()
 	 */
 	public static function describeBelowList(array $lines, $currency) {
-
-		$out = array();
-
-		foreach ($lines as $line) {
-			$out[] = sprintf(
-				KText::_('LINE_PRICES_BELOW_LIST_ITEM', '%s: %s instead of %s - %s less per piece, %s less on the line'),
-				$line['title'],
-				ConfigboxCurrencyHelper::getFormattedIn($line['unit'], $currency),
-				ConfigboxCurrencyHelper::getFormattedIn($line['listUnit'], $currency),
-				ConfigboxCurrencyHelper::getFormattedIn($line['perUnit'], $currency),
-				ConfigboxCurrencyHelper::getFormattedIn($line['total'], $currency)
-			);
-		}
-
-		return $out;
+		return Cbx::get(BelowListPrices::class)->describe($lines, (string) $currency);
 	}
 
 	/**
@@ -844,233 +374,50 @@ class ConfigboxLinePrices {
 	 *
 	 * @param int $quoteId
 	 * @return string
+	 * @see BelowListPrices::getWarning()
 	 */
 	public static function getBelowListWarning($quoteId) {
-
-		$lines = self::getBelowListLines($quoteId);
-
-		if (!$lines) {
-			return '';
-		}
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `currency` FROM `#__cbx_quote` WHERE `id` = :id", array('id' => (int) $quoteId));
-		$currency = (string) $db->loadResult();
-
-		return KText::_('LINE_PRICES_BELOW_LIST_WARNING', 'Saved - note that these prices are below the list price:').' '.implode('; ', self::describeBelowList($lines, $currency)).'.';
+		return Cbx::get(BelowListPrices::class)->getWarning((int) $quoteId);
 	}
 
 	/**
-	 * THE customer copy of a sales partner's document - what the partner's customer pays, worked out in
-	 * one place for the pages, the PDFs, the storefront MCP, /v1/my and REST.
-	 *
-	 * Lines: the partner's price, else the store's (customerLayer()). The document discount the store gives
-	 * the partner is PASSED THROUGH (Martin: "The discounts on partners are passed through to their
-	 * customers. They see the discount and all."): the customer group's discount the cart carried
-	 * (cart_discount) as the same share of the customer's lines that it was of the lines at list prices,
-	 * plus the quote's own percentage (discount_pct) of the customer's lines - capped at their worth, split over the tax rates by net share (ConfigboxDocumentDiscount::shares()). What the
-	 * partner earns is not changed by it (Commerce2CommissionService - commission on the buy price, overage
-	 * on the difference of the unit prices, both before any discount).
+	 * THE customer copy of a sales partner's document - what the partner's customer pays.
 	 *
 	 * @param object   $doc     The quote or order row
 	 * @param object[] $lines   Its line rows
 	 * @return array lines (line id => unitNet, net, tax), subtotal (lines' net), discount, discountPct (or
 	 *               null), net, tax, gross, taxes (rate key => rate, taxable, amount - after the discount),
 	 *               discountByRate (list of rate, net (the share), tax (what it takes off)) - floats
+	 * @see PartnerCustomerPrices::getCopy()
 	 */
 	public static function customerCopy($doc, array $lines) {
-
-		$byLine = array();
-		$netByRate = array();
-		$taxByRate = array();
-		$rates = array();
-		$sumNet = 0.0;
-		$sumTax = 0.0;
-
-		foreach ($lines as $line) {
-
-			$figures = self::customerLayer($line);
-			$byLine[(int) $line->id] = $figures;
-
-			$key = ConfigboxDiscountSplit::rateKey(((float) $figures['tax'] != 0.0) ? $line->tax_rate : 0);
-			$netByRate[$key] = (isset($netByRate[$key]) ? $netByRate[$key] : 0.0) + (float) $figures['net'];
-			$taxByRate[$key] = (isset($taxByRate[$key]) ? $taxByRate[$key] : 0.0) + (float) $figures['tax'];
-			$rates[$key] = ((float) $figures['tax'] != 0.0) ? (float) $line->tax_rate : 0.0;
-			$sumNet += (float) $figures['net'];
-			$sumTax += (float) $figures['tax'];
-		}
-
-		$pct = (isset($doc->discount_pct) && $doc->discount_pct !== null) ? (float) $doc->discount_pct : 0.0;
-		$decimals = ConfigboxDiscountSplit::MINOR_UNIT_DECIMALS;
-
-		if (isset($doc->cart_discount) && $doc->cart_discount !== null) {
-			// The customer-group discount the cart gave the partner, frozen as an amount on the lines at list
-			// prices: passed on as the same SHARE of the customer's lines - a 10 % group discount is 10 % off
-			// for the customer too (Martin: "They see the discount and all"). Without the list total (a
-			// document from before 3.8.205) the amount itself.
-			$cart = (float) $doc->cart_discount;
-			$listNet = (isset($doc->list_total_net) && $doc->list_total_net !== null) ? (float) $doc->list_total_net : 0.0;
-			$cartPart = ($cart != 0.0 && $listNet > 0.0) ? round($sumNet * $cart / $listNet, $decimals) : round($cart, $decimals);
-			// The store's own discount on the quote: the same percentage of the customer's lines.
-			$wanted = round($cartPart + round($sumNet * $pct / 100, $decimals), $decimals);
-		}
-		else {
-			// From before 3.8.205: total_discount already holds the percentage's share of the store's net -
-			// passed on as that amount, not counted twice.
-			$wanted = round((float) $doc->total_discount, $decimals);
-		}
-
-		$shares = ConfigboxDocumentDiscount::shares($wanted, $netByRate, $taxByRate);
-
-		ksort($rates, SORT_NUMERIC);
-		$taxes = array();
-		$discountByRate = array();
-
-		foreach ($rates as $key => $rate) {
-			$share = isset($shares->rows[$key]) ? $shares->rows[$key] : array('discount' => 0.0, 'taxOff' => 0.0);
-			if ($rate != 0.0) {
-				$taxes[$key] = array(
-					'rate'    => $rate,
-					'taxable' => round($netByRate[$key] - $share['discount'], 4),
-					'amount'  => round($taxByRate[$key] + $share['taxOff'], 4),
-				);
-			}
-			if ($share['discount'] != 0.0) {
-				$discountByRate[] = array('rate' => round($rate, 2), 'net' => round($share['discount'], 2), 'tax' => round(-$share['taxOff'], 2));
-			}
-		}
-
-		$net = round($sumNet - $shares->discount, 4);
-		$tax = round($sumTax + $shares->discountTax, 4);
-
-		return array(
-			'lines'          => $byLine,
-			'subtotal'       => round($sumNet, 4),
-			'discount'       => $shares->discount,
-			'discountPct'    => ($pct != 0.0) ? $pct : null,
-			'net'            => $net,
-			'tax'            => $tax,
-			'gross'          => round($net + $tax, 4),
-			'taxes'          => $taxes,
-			'discountByRate' => $discountByRate,
-		);
+		return Cbx::get(PartnerCustomerPrices::class)->getCopy(is_object($doc) ? $doc : new stdClass(), $lines);
 	}
 
 	/**
-	 * A document's rows as the customer of a sales partner sees them, for the storefront pages that print
-	 * rows (the quote page, the order page): copies of the lines with the customer's unit price, net and tax, a copy of
-	 * the document with its totals and the store's discount passed through (customerCopy()), the tax per
-	 * rate, and the configurations without per-selection prices. The rows themselves are untouched.
+	 * A document's rows as the customer of a sales partner sees them, for the storefront pages that print rows.
 	 *
 	 * @param object  $doc           The quote or order row
 	 * @param object[] $lines         Its line rows
 	 * @param array   $configsByLine line id => config rows
 	 * @return array doc, lines, taxesByRate, configsByLine
+	 * @see PartnerCustomerPrices::getRows()
 	 */
 	public static function customerPricedRows($doc, array $lines, array $configsByLine) {
-
-		$copy = self::customerCopy($doc, $lines);
-		$copies = array();
-
-		foreach ($lines as $key => $line) {
-			$figures = $copy['lines'][(int) $line->id];
-			$lineCopy = clone $line;
-			// The unit price too: what the store charges the partner must not reach its customer
-			$lineCopy->unit_price_net = $figures['unitNet'];
-			$lineCopy->price_override_net = null;
-			$lineCopy->line_total_net = $figures['net'];
-			$lineCopy->tax_amount = $figures['tax'];
-			$copies[$key] = $lineCopy;
-		}
-
-		$taxes = array();
-		foreach ($copy['taxes'] as $tax) {
-			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => Commerce2QuoteService::rateDecimal($tax['rate']), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
-		}
-
-		$docCopy = clone $doc;
-		$docCopy->total_net = $copy['net'];
-		$docCopy->total_tax = $copy['tax'];
-		$docCopy->total_gross = $copy['gross'];
-		$docCopy->total_discount = $copy['discount'];
-
-		$configs = array();
-		foreach ($configsByLine as $lineId => $rows) {
-			foreach ($rows as $index => $config) {
-				$configCopy = clone $config;
-				$configCopy->price_net = 0;
-				$configs[$lineId][$index] = $configCopy;
-			}
-		}
-
-		return array('doc' => $docCopy, 'lines' => $copies, 'taxesByRate' => $taxes, 'configsByLine' => $configs);
+		return Cbx::get(PartnerCustomerPrices::class)->getRows(is_object($doc) ? $doc : new stdClass(), $lines, $configsByLine);
 	}
 
 	/**
 	 * A projection (Commerce2QuoteService::projectQuote() / the storefront order) as the customer of a sales
-	 * partner sees it: the partner's prices, else the store's; the store's discount to the partner passed
-	 * through (customerCopy()); tax per rate at those prices after the discount.
+	 * partner sees it.
 	 *
 	 * @param array  $projection Commerce2QuoteService::projectQuote() shape, with prices
 	 * @param string $docType    quote | order
 	 * @return array
+	 * @see PartnerCustomerPrices::project()
 	 */
 	public static function atCustomerPrices(array $projection, $docType = 'quote') {
-
-		if (!isset($projection['totals'])) {
-			return $projection;
-		}
-
-		$isQuote = ($docType === 'quote');
-		$docId = $isQuote ? (int) $projection['quoteId'] : (int) (isset($projection['orderId']) ? $projection['orderId'] : $projection['quoteId']);
-
-		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `".($isQuote ? '#__cbx_quote' : '#__cbx_order')."` WHERE `id` = :id", array('id' => $docId));
-		$doc = $db->loadObject();
-
-		$db->setPreparedQuery("SELECT * FROM `".($isQuote ? '#__cbx_quote_line' : '#__cbx_order_line')."` WHERE `".($isQuote ? 'quote_id' : 'order_id')."` = :id", array('id' => $docId));
-		$rows = $db->loadObjectList('id');
-		$rows = $rows ? $rows : array();
-
-		if (!$doc) {
-			return $projection;
-		}
-
-		$copy = self::customerCopy($doc, array_values($rows));
-
-		foreach ($projection['lines'] as $index => $line) {
-
-			if (!isset($copy['lines'][(int) $line['lineId']])) {
-				continue;
-			}
-
-			$figures = $copy['lines'][(int) $line['lineId']];
-
-			$projection['lines'][$index]['unitPriceNet'] = Commerce2QuoteService::decimal($figures['unitNet']);
-			$projection['lines'][$index]['lineTotalNet'] = Commerce2QuoteService::decimal($figures['net']);
-			$projection['lines'][$index]['taxAmount'] = Commerce2QuoteService::decimal($figures['tax']);
-
-			// What a single choice costs is the store's figure - it does not add up to the partner's price.
-			foreach ($projection['lines'][$index]['selections'] as $selectionIndex => $selection) {
-				unset($projection['lines'][$index]['selections'][$selectionIndex]['priceNet']);
-			}
-		}
-
-		$taxes = array();
-		foreach ($copy['taxes'] as $tax) {
-			$taxes[] = array('name' => KText::_('COMMERCE2_TAXNAME_DEFAULT'), 'rate' => Commerce2QuoteService::rateDecimal($tax['rate']), 'taxable' => Commerce2QuoteService::decimal($tax['taxable']), 'amount' => Commerce2QuoteService::decimal($tax['amount']));
-		}
-
-		$projection['totals'] = array(
-			'net'            => Commerce2QuoteService::decimal($copy['net']),
-			'tax'            => Commerce2QuoteService::decimal($copy['tax']),
-			'taxes'          => $taxes,
-			'gross'          => Commerce2QuoteService::decimal($copy['gross']),
-			'discount'       => Commerce2QuoteService::decimal($copy['discount']),
-			'discountByRate' => $copy['discountByRate'],
-		);
-
-		return $projection;
+		return Cbx::get(PartnerCustomerPrices::class)->project($projection, (string) $docType);
 	}
 
 }

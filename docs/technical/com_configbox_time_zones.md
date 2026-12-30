@@ -1,7 +1,7 @@
 # Time zones: stored in UTC, shown in the reader's zone
 
 > **Audience:** component developers · **Scope:** how times are written, converted and shown ·
-> **Last reviewed:** 2026-12-13
+> **Last reviewed:** 2026-12-30
 
 **TL;DR** — Every `datetime` CBX writes is **UTC**. Write "now" with `KenedoTimeHelper::nowUtc()`;
 in SQL, `NOW()` is UTC too because ConfigBox's own connection runs at `time_zone = '+00:00'`. Show a
@@ -9,6 +9,11 @@ time with `KenedoTimeHelper::getFormatted()` (the reader's zone, decided by
 `ConfigboxTimeZoneHelper::getReaderZoneName()`), or with `getFormattedIn()` when the reader is not
 the one making the request (an e-mail, a PDF). Machine output - the REST API, webhooks, MCP tools -
 stays UTC and is never localised.
+
+`ConfigboxTimeZoneHelper` is the old static name and forwards to the services in `src/Store/TimeZones/`
+(`ReaderZone`, `CustomerZones`, `PlaceZones`, `BuiltInStateZones`, `BrowserZone`, `StoreZone`, `ZoneNames`,
+`ZoneOptions`, `ZoneSelects`, `PostedZone`); `StoreDays` is new there. A store changes a rule with a class of the same name under
+`CbxCustom\` ([service classes](../customization/com_configbox_service_classes.md)).
 
 ## Writing
 
@@ -25,6 +30,26 @@ UTC, whatever the server's `@@global.time_zone`. No table uses `TIMESTAMP` colum
 
 Date-only columns (`valid_until`, `stat_date`, `session_day`, a material list's validity) are UTC
 days.
+
+## Days
+
+A day is not a UTC day: in Vienna the first of January begins at 23:00 UTC of the 31st of December. Never put
+`' 00:00:00'` behind a day to compare it with a stored time, and never cut a stored time to its first ten characters to
+get its day. `Rovexo\CbxCore\Store\TimeZones\StoreDays` does both:
+
+| Method | Answers |
+|---|---|
+| `today()`, `todayPlus($days)` | the store's day, `Y-m-d` |
+| `getStart($day)`, `getEnd($day)` | the day's first moment and its last second, in UTC |
+| `getStartOfNext($day)` | the first moment of the day after, for a comparison with `<` |
+| `getDayOf($utc)` | the day a stored time belongs to |
+
+Without a zone it is the **store's** day: tax periods (One-Stop Shop, EC Sales List, the distance-selling year), the day
+a tax rate or an exemption applies, "once a day" of the reminder mails. For a list that a person filters by day, name the
+**reader's** zone as the last argument (`KenedoTimeHelper::getOutputTimeZoneName()`): the filters of the quote lists and
+the period of the assistant's conversations do. It is right on the days clocks change, which have 23 or 25 hours.
+
+By design in UTC days: the date-only columns above, and the range of days of the sales territory map.
 
 ## Showing
 
@@ -50,19 +75,19 @@ shown as they are).
 | Reader | Order |
 |---|---|
 | Back office (`isAdminArea()`) | platform user's own zone (`KenedoPlatform::getUserOwnTimezoneName()`) → browser → store default |
-| Storefront, a ConfigBox user in the session | `configbox_users.timezone` → billing state/country map → browser → store default |
+| Storefront, a ConfigBox user in the session | `cbx_users.timezone` (old name `configbox_users`) → billing state/country map → browser → store default |
 | Storefront, a signed-in platform user without a customer record | platform user's own zone → browser → store default |
 | Guest | browser → store default |
 
-- **Browser:** `assets/javascript/timezone.js` (AMD `configbox/timezone`, started from `main.js`)
+- **Browser:** `assets/javascript/timezone.js` (module `configbox/timezone`, started from `main.js`)
   writes `Intl.DateTimeFormat().resolvedOptions().timeZone` into the cookie `cbx_tz` (path `/`, one
   year, `SameSite=Lax`). The server reads it and remembers it in the session
   (`browser_timezone`, context `com_configbox`). The very first request of a visit has no cookie
   yet - and neither do Joomla's own admin login and dashboard, which do not load the script - so
   the back office follows the browser from the first ConfigBox screen on.
-- **Map:** `getZoneForPlace($countryId, $stateId)`: `configbox_states.timezone` → the built-in
+- **Map:** `getZoneForPlace($countryId, $stateId)`: `cbx_states.timezone` (old name `configbox_states`) → the built-in
   table for US/CA/AU/BR/MX/RU (`getBuiltInStateZones()`, keyed by ISO 3166-2 code or normalised
-  name; migration 3.8.97 copies it onto the states) → `configbox_countries.timezone` → the
+  name; migration 3.8.97 copies it onto the states) → `cbx_countries.timezone` (old name `configbox_countries`) → the
   country's only zone (`DateTimeZone::listIdentifiers(PER_COUNTRY)`).
 - **Store default:** setting `timezone_default` (Settings › *Store basics* › Time zones, group
   `timezone_start`, 46-48 - see [Settings screen](com_configbox_settings_screen.md));
@@ -70,7 +95,7 @@ shown as they are).
   (`KenedoPlatform::p()->getSiteTimezoneName()`), else UTC.
 - **E-mails:** `getZoneForEmail($address)` / `getCustomerZoneName($id)` - the same order without
   the browser. `observers/Notifications.php` sets the recipient's zone for each mail; the approval
-  mail (`ConfigboxCommerce2Mandate::notifyApprovers`) and the invitation mail format per recipient.
+  mail (`Sales\Approvals\Company\ApprovalMails::tellApprovers()`) and the invitation mail format per recipient.
 - **PDFs:** the quotation PDF uses the customer's zone (the partner's for the partner layout) and
   names it.
 
@@ -81,9 +106,9 @@ is not one is ignored.
 
 | Column | Holds |
 |---|---|
-| `configbox_users.timezone` | the customer's own choice; NULL = decided by the address |
-| `configbox_countries.timezone`, `configbox_states.timezone` | the map; NULL = automatic |
-| `configbox_config.timezone_default` | the store default; NULL = the website's |
+| `cbx_users.timezone` | the customer's own choice; NULL = decided by the address |
+| `cbx_countries.timezone`, `cbx_states.timezone` | the map; NULL = automatic |
+| `cbx_config.timezone_default` (old name `configbox_config`) | the store default; NULL = the website's |
 
 All `VARCHAR(64) NULL`, utf8mb4_unicode_ci (migration `3.8.97`). The forms post a field `timezone`;
 `ConfigboxTimeZoneHelper::storeFromRequest($cbUserId)` saves it after a registration (on the record
@@ -135,5 +160,5 @@ old `date()` writers wrote in (the 3.8.97 conversion) - never as "the site's zon
 `probeTimeZones` (it reports `siteZone`, the platform layer's answer).
 
 @see ../../helpers/timezone.php
-@see ../../external/kenedo/helpers/time.php
+@see ../../src/Framework/Time/Times.php
 @see ../../helpers/updates/3.8.97.php

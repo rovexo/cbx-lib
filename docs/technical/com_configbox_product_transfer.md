@@ -29,11 +29,21 @@ files/<path>               the images and files, under their data-store-relative
 
 `manifest.json` carries the format version, when it was exported, the source platform, and **both**
 CBX version numbers — `latest_update_version` and `latest_customization_update_version` from
-`#__configbox_system_vars`.
+`#__cbx_system_vars` (old name `#__configbox_system_vars`).
 
 Those come from system_vars rather than from the component's file version deliberately: a package
 cares about the shape of the *tables* it is going into, and an install with a customization layer has
 columns and models the exporting install may not have had.
+
+**Format version 2** (since the namespaces): a package names models by their classes under the namespace
+(`Rovexo\CbxCore\Catalog\Models\ProductsModel`) - `modelName` of every record of the tree, `model` of every
+reference, the keys of `ownedIds`. Version 1 had the names from before (`ConfigboxModelProducts`) and is still
+read: `ConfigboxProductTransferHelper::readProductPackage()` hands out every package with today's names
+(`Rovexo\CbxCore\Catalog\Transfer\PackageClassNames`), so the validation, the import, the builder and the
+sample data compare one form. A site with an older component refuses a version 2 package and says to update.
+The fingerprint of a product and the record hashes of a builder working copy are still made over the names of
+version 1 (`getContentForHashes()`): they are kept in the database and compared with what an older version
+kept.
 
 Each `products/<id>.json` holds:
 
@@ -322,7 +332,7 @@ beforehand rather than afterwards.
 
 ## 6. The polled import job
 
-`ConfigboxProductTransferJobHelper`, table `#__configbox_product_import_jobs` (migration `3.8.5`).
+`ConfigboxProductTransferJobHelper`, table `#__cbx_product_import_jobs` (old name `#__configbox_product_import_jobs`) (migration `3.8.5`).
 
 Importing a product measures at about **0.25 s**, so a product fits comfortably inside one request and
 one transaction. A package of forty does not — that would sit on one request long enough to meet a
@@ -348,7 +358,7 @@ than 24 hours.
 
 ## 7. The screen
 
-`controllers/adminproducttransfer.php`, view `adminproducttransfer`, client
+`src/Catalog/Controllers/Admin/ProductTransferController.php`, view `adminproducttransfer`, client
 `assets/javascript/producttransfer.js` (driving the reusable `configbox/poller`).
 
 Export goes as a **real form submission**, not XHR — the answer is a file download and XHR cannot hand
@@ -437,7 +447,7 @@ prints the answers. Two of them are pinned in `tests/specs/cli/product-transfer-
 
 | Gap | Where |
 |---|---|
-| **Old URL segments are not transferred**, deliberately: `#__configbox_oldlabels` is the source site's SEF redirect history, and those URLs were never live on the target. Noted so it is not mistaken for an oversight. | — |
+| **Old URL segments are not transferred**, deliberately: `#__cbx_oldlabels` (old name `#__configbox_oldlabels`) is the source site's SEF redirect history, and those URLs were never live on the target. Noted so it is not mistaken for an oversight. | — |
 | `extractFiles()` and its zip path-traversal guard are exercised by the round-trip but no test asserts a file landed on disk and was attached to the imported record. | `ConfigboxProductTransferHelper::extractFiles()` |
 | `getParentForeignKey()` is a fixed list of four models — correct for everything a product import creates today, but a customization-added `childentries` relation would get `NULL` and land its records without a parent key. | `ConfigboxProductTransferImportHelper::getParentForeignKey()` |
 
@@ -449,18 +459,18 @@ Every table carrying a product-side foreign key, and what the transfer does with
 
 | Table | Reached | How |
 |---|---|---|
-| `configbox_pages`, `configbox_questions` | yes | child-model chain |
-| `configbox_answers` | yes | the questions' `assignments` childentries property |
-| `configbox_product_detail_panes` | yes | the product's `product_detail_panes` childentries property |
+| `cbx_pages`, `cbx_questions` (old name `configbox_questions`) | yes | child-model chain |
+| `cbx_answers` (old name `configbox_answers`) | yes | the questions' `assignments` childentries property |
+| `cbx_product_detail_panes` (old name `configbox_product_detail_panes`) | yes | the product's `product_detail_panes` childentries property |
 | a customization's child table | yes, unless told otherwise | any `childentries` on the product or below it — see the note under this table |
-| `configbox_calculations` + `_codes` / `_formulas` / `_matrices` / `_matrices_data` | yes | collected via calculation properties, transitively |
-| `configbox_xref_list_product` | yes | the `product_list_ids` multiselect, resolved by name |
-| `configbox_strings` | yes | translatable properties (26 of them across the graph) |
-| `configbox_cart_positions`, `configbox_cart_position_configurations` | **no, by design** | live customer carts |
-| `configbox_reviews` | **no, by design** | customer content |
+| `cbx_calculations` (old name `configbox_calculations`) + `_codes` / `_formulas` / `_matrices` / `_matrices_data` | yes | collected via calculation properties, transitively |
+| `cbx_xref_list_product` (old name `configbox_xref_list_product`) | yes | the `product_list_ids` multiselect, resolved by name |
+| `cbx_strings` (old name `configbox_strings`) | yes | translatable properties (26 of them across the graph) |
+| `cbx_cart_positions` (old name `configbox_cart_positions`), `cbx_cart_position_configurations` (old name `configbox_cart_position_configurations`) | **no, by design** | live customer carts |
+| `cbx_reviews` (old name `configbox_reviews`) | **no, by design** | customer content |
 | `configbox_chat_*` | **no, by design** | visitor conversations and analytics over them |
-| `configbox_examples` | **no, by design** | abandoned work in progress (confirmed 2026-08-05) — nothing points at it, and nothing should |
-| `configbox_oldlabels` | **no, by design** | the source's SEF history |
+| `cbx_examples` (old name `configbox_examples`) | **no, by design** | abandoned work in progress (confirmed 2026-08-05) — nothing points at it, and nothing should |
+| `cbx_oldlabels` | **no, by design** | the source's SEF history |
 
 **A customization's `childentries` is in the package by default, and there are two ways it is not.**
 `'exportWithParent' => false` on the property keeps those records out — for rows that belong with the
@@ -513,7 +523,7 @@ Property coverage across the five exported models — 245 properties in total, e
 > After importing a package from a site with custom layouts, check the pages:
 >
 > ```sql
-> SELECT DISTINCT layoutname FROM `#__configbox_pages` WHERE product_id = <id>;
+> SELECT DISTINCT layoutname FROM `#__cbx_pages` (old name `#__configbox_pages`) WHERE product_id = <id>;
 > ```
 >
 > and either ship a template of that name in the customization layer or clear the column.

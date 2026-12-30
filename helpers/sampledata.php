@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostCommerce;
+use Rovexo\CbxCore\Framework\Platform\SampleData;
+
 /**
  * The sample data seeder - one for Joomla, WordPress and Magento.
  * ===============================================================
@@ -57,10 +61,15 @@ class ConfigboxSampleDataHelper {
 	/** The environment variable that marks a dev or demo site ('1'). */
 	const ENV_SWITCH = 'CB_SAMPLE_DATA';
 
+	/** System variable: JSON, account key => the address of a person's own test account on this site. */
+
+	const ACCOUNT_EMAILS_SYSVAR = 'sample_data_account_emails';
+
+
 	const LAYER_DEMO = 'demo';
 	const LAYER_SUITE = 'suite';
 
-	/** String types in #__configbox_strings this file looks up by. */
+	/** String types in #__cbx_strings this file looks up by. */
 	const STR_PRODUCT_TITLE = 1;
 	const STR_PRODUCT_DESCRIPTION = 11;
 	const STR_QUESTION_TITLE = 4;
@@ -93,9 +102,45 @@ class ConfigboxSampleDataHelper {
 		return is_file(self::getDataDir().'/definition.php');
 	}
 
-	/** @return array The definition, as sampledata/definition.php returns it. */
+	/** @return array The definition, as sampledata/definition.php returns it, with the site's own account addresses. */
 	public static function getDefinition() {
-		return require self::getDataDir().'/definition.php';
+		$data = require self::getDataDir().'/definition.php';
+		return self::withSiteAccountAddresses($data);
+	}
+
+	/**
+	 * The shared test accounts (a layer's accounts in the definition) carry example addresses. A dev site where people sign
+	 * in with their own test accounts names those in the system variable ACCOUNT_EMAILS_SYSVAR - JSON, the
+	 * account's key => its address - so the repository holds no real address. Set by the platform's
+	 * tools/setup-shared-accounts.php; a slot copies it with the database.
+	 *
+	 * @param array $data The definition
+	 * @return array The definition with the accounts' addresses of this site
+	 */
+	protected static function withSiteAccountAddresses(array $data) {
+
+		$json = (string) ConfigboxSystemVars::getVar(self::ACCOUNT_EMAILS_SYSVAR);
+		$own = ($json !== '') ? json_decode($json, true) : null;
+
+		if (!is_array($own)) {
+			return $data;
+		}
+
+		// The accounts are a layer's (demo, suite).
+		foreach (array_keys(self::getLayers()) as $layer) {
+
+			if (empty($data[$layer]['accounts'])) {
+				continue;
+			}
+
+			foreach ($data[$layer]['accounts'] as $index => $account) {
+				if (isset($account['key']) && !empty($own[$account['key']]) && is_string($own[$account['key']])) {
+					$data[$layer]['accounts'][$index]['email'] = trim($own[$account['key']]);
+				}
+			}
+		}
+
+		return $data;
 	}
 
 	/** @return string[] layer => what it is */
@@ -178,10 +223,8 @@ class ConfigboxSampleDataHelper {
 			return false;
 		}
 
-		$platform = KenedoPlatform::p();
-
 		return (getenv(self::ENV_SWITCH) === '1' || getenv('CB_TESTAUTOMATION_CLI') === '1'
-			|| (method_exists($platform, 'sampleDataIsDemoSite') && $platform->sampleDataIsDemoSite()));
+			|| (self::getHostSide() !== null && self::getHostSide()->isDemoSite()));
 	}
 
 	/**
@@ -402,10 +445,8 @@ class ConfigboxSampleDataHelper {
 			}
 		}
 
-		$platform = KenedoPlatform::p();
-
-		if ($report['ok'] && !self::$run['dryRun'] && method_exists($platform, 'sampleDataAfterSeed')) {
-			$platform->sampleDataAfterSeed($report);
+		if ($report['ok'] && !self::$run['dryRun'] && self::getHostSide() !== null) {
+			self::getHostSide()->afterSeed($report);
 		}
 
 		self::$run = null;
@@ -535,7 +576,7 @@ class ConfigboxSampleDataHelper {
 		$db = KenedoPlatform::getDb();
 		$hostTags = array_keys((array) KenedoPlatform::p()->getLanguages());
 
-		$db->setQuery("SELECT `tag` FROM `#__configbox_active_languages`");
+		$db->setQuery("SELECT `tag` FROM `#__cbx_active_languages`");
 		$active = (array) $db->loadResultList();
 
 		$map = array();
@@ -575,8 +616,9 @@ class ConfigboxSampleDataHelper {
 			if (!in_array($target, $active, true)) {
 
 				if (!self::$run['dryRun']) {
-					$db->setPreparedQuery("INSERT INTO `#__configbox_active_languages` (`tag`) VALUES (:tag)", array('tag' => $target));
+					$db->setPreparedQuery("INSERT INTO `#__cbx_active_languages` (`tag`) VALUES (:tag)", array('tag' => $target));
 					$db->query();
+					Cbx::get(\Rovexo\CbxCore\Catalog\Translation\WebAddresses::class)->complete(array($target));
 					ConfigboxCacheHelper::purgeCache();
 				}
 
@@ -838,13 +880,12 @@ class ConfigboxSampleDataHelper {
 
 		$db = KenedoPlatform::getDb();
 		$dry = self::$run['dryRun'];
-		$platform = KenedoPlatform::p();
 
 		foreach (self::getFormerAddresses($data) as $former => $email) {
 
 			$partyId = self::findPartyId($former);
 			$platformUserId = self::findPlatformUserId($former);
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_users` WHERE `billing_email` = :e", array('e' => $former));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_users` WHERE `billing_email` = :e", array('e' => $former));
 			$shopAccounts = (int) $db->loadResult();
 
 			if (!$partyId && !$platformUserId && !$shopAccounts) {
@@ -858,29 +899,31 @@ class ConfigboxSampleDataHelper {
 				continue;
 			}
 
-			if ($platformUserId && !method_exists($platform, 'sampleDataChangeUserEmail')) {
-				self::count('skipped', $what.' - this platform cannot change the address of a host account (no sampleDataChangeUserEmail())');
-				continue;
-			}
-
-			if ($dry) {
+			if ($dry && (!$platformUserId || self::getHostSide() !== null)) {
 				self::count('updated', $what);
 				continue;
 			}
 
-			if ($platformUserId && !$platform->sampleDataChangeUserEmail($platformUserId, $former, $email)) {
+			$changed = ($platformUserId && !$dry && self::getHostSide() !== null) ? self::getHostSide()->changeUserEmail($platformUserId, $former, $email) : null;
+
+			if ($platformUserId && $changed === null) {
+				self::count('skipped', $what.' - this platform cannot change the address of a host account (no sampleDataChangeUserEmail())');
+				continue;
+			}
+
+			if ($platformUserId && !$changed) {
 				self::count('skipped', $what.' - the host did not change its account\'s address');
 				continue;
 			}
 
 			$params = array('email' => $email, 'former' => $former);
 
-			foreach (array('#__cbx_party' => 'email', '#__cbx_address' => 'email', '#__cbx_invitation' => 'email', '#__configbox_users' => 'billing_email') as $table => $column) {
+			foreach (array('#__cbx_party' => 'email', '#__cbx_address' => 'email', '#__cbx_invitation' => 'email', '#__cbx_users' => 'billing_email') as $table => $column) {
 				$db->setPreparedQuery("UPDATE `".$table."` SET `".$column."` = :email WHERE `".$column."` = :former", $params);
 				$db->query();
 			}
 
-			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `shipping_email` = :email WHERE `shipping_email` = :former", $params);
+			$db->setPreparedQuery("UPDATE `#__cbx_users` SET `shipping_email` = :email WHERE `shipping_email` = :former", $params);
 			$db->query();
 
 			// The addresses frozen into documents: JSON with the address as one value
@@ -901,7 +944,7 @@ class ConfigboxSampleDataHelper {
 	/** @return int */
 	protected static function findGroupId($title) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_groups` WHERE `title` = :title ORDER BY `id` LIMIT 1", array('title' => $title));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_groups` WHERE `title` = :title ORDER BY `id` LIMIT 1", array('title' => $title));
 		return (int) $db->loadResult();
 	}
 
@@ -920,14 +963,14 @@ class ConfigboxSampleDataHelper {
 	/** @return int The first product with that SKU, 0 when there is none */
 	protected static function findProductId($sku) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_products` WHERE `sku` = :sku ORDER BY `id` LIMIT 1", array('sku' => $sku));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_products` WHERE `sku` = :sku ORDER BY `id` LIMIT 1", array('sku' => $sku));
 		return (int) $db->loadResult();
 	}
 
 	/** @return int A product that has no SKU and that title (in any language), 0 when there is none */
 	protected static function findProductWithoutSku($title) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT p.`id` FROM `#__configbox_products` AS p JOIN `#__configbox_strings` AS s ON s.`key` = p.`id` AND s.`type` = ".self::STR_PRODUCT_TITLE."
+		$db->setPreparedQuery("SELECT p.`id` FROM `#__cbx_products` AS p JOIN `#__cbx_strings` AS s ON s.`key` = p.`id` AND s.`type` = ".self::STR_PRODUCT_TITLE."
 			WHERE (p.`sku` = '' OR p.`sku` IS NULL) AND s.`text` = :title ORDER BY p.`id` LIMIT 1", array('title' => $title));
 		return (int) $db->loadResult();
 	}
@@ -935,7 +978,7 @@ class ConfigboxSampleDataHelper {
 	/** @return int A product list by its title in any language, 0 when there is none */
 	protected static function findListId($title) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT s.`key` FROM `#__configbox_strings` AS s JOIN `#__configbox_lists` AS l ON l.`id` = s.`key`
+		$db->setPreparedQuery("SELECT s.`key` FROM `#__cbx_strings` AS s JOIN `#__cbx_lists` AS l ON l.`id` = s.`key`
 			WHERE s.`type` = ".self::STR_LIST_TITLE." AND s.`text` = :title ORDER BY s.`key` LIMIT 1", array('title' => $title));
 		return (int) $db->loadResult();
 	}
@@ -978,14 +1021,14 @@ class ConfigboxSampleDataHelper {
 		};
 
 		if (in_array('activity', $sections, true)) {
-			$remove('activity', 'agent activity entries', "SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `connection_key` = :k",
-				"DELETE FROM `#__configbox_agent_log` WHERE `connection_key` = :k", array('k' => self::activityKey()));
+			$remove('activity', 'agent activity entries', "SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `connection_key` = :k",
+				"DELETE FROM `#__cbx_agent_log` WHERE `connection_key` = :k", array('k' => self::activityKey()));
 		}
 
 		if (in_array('reviews', $sections, true)) {
 			foreach ($data['reviews'] as $review) {
-				$remove('reviews', 'review by '.$review['name'], "SELECT COUNT(*) FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n",
-					"DELETE FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n", array('p' => self::findProductId($review['product']), 'n' => $review['name']));
+				$remove('reviews', 'review by '.$review['name'], "SELECT COUNT(*) FROM `#__cbx_reviews` WHERE `product_id` = :p AND `name` = :n",
+					"DELETE FROM `#__cbx_reviews` WHERE `product_id` = :p AND `name` = :n", array('p' => self::findProductId($review['product']), 'n' => $review['name']));
 			}
 		}
 
@@ -1045,11 +1088,11 @@ class ConfigboxSampleDataHelper {
 		$settings = $data['settings'];
 		$dry = self::$run['dryRun'];
 
-		// Store settings of the settings table (#__configbox_config), written on every run.
+		// Store settings of the settings table (#__cbx_config), written on every run.
 		if (!empty($data['config'])) {
 
 			$db = KenedoPlatform::getDb();
-			$columns = ConfigboxUpdateHelper::getColumnNames('#__configbox_config');
+			$columns = ConfigboxUpdateHelper::getColumnNames('#__cbx_config');
 
 			foreach ($data['config'] as $key => $value) {
 
@@ -1058,7 +1101,7 @@ class ConfigboxSampleDataHelper {
 					continue;
 				}
 
-				$db->setQuery("SELECT ".$db->getQuoted($key)." FROM `#__configbox_config` WHERE `id` = 1");
+				$db->setQuery("SELECT ".$db->getQuoted($key)." FROM `#__cbx_config` WHERE `id` = 1");
 				$current = $db->loadResult();
 
 				if ((string) $current === (string) $value) {
@@ -1067,7 +1110,7 @@ class ConfigboxSampleDataHelper {
 				}
 
 				if (!$dry) {
-					$db->setPreparedQuery("UPDATE `#__configbox_config` SET ".$db->getQuoted($key)." = :value WHERE `id` = 1", array('value' => (string) $value));
+					$db->setPreparedQuery("UPDATE `#__cbx_config` SET ".$db->getQuoted($key)." = :value WHERE `id` = 1", array('value' => (string) $value));
 					$db->query();
 					// Cached products carry what a setting decides for them (whether they show reviews)
 					self::$run['catalogChanged'] = true;
@@ -1153,7 +1196,7 @@ class ConfigboxSampleDataHelper {
 
 		foreach ($currencies as $currency) {
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_currencies` WHERE `code` = :code LIMIT 1", array('code' => $currency['code']));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_currencies` WHERE `code` = :code LIMIT 1", array('code' => $currency['code']));
 			$id = (int) $db->loadResult();
 
 			if ($id) {
@@ -1176,10 +1219,10 @@ class ConfigboxSampleDataHelper {
 
 			if (!self::$run['dryRun']) {
 
-				$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__configbox_currencies`");
+				$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__cbx_currencies`");
 				$ordering = (int) $db->loadResult();
 
-				$row = self::recordBase('#__configbox_currencies', null);
+				$row = self::recordBase('#__cbx_currencies', null);
 				$row->code = $currency['code'];
 				$row->symbol = $currency['symbol'];
 				$row->multiplicator = $currency['rate'];
@@ -1218,7 +1261,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_currencies` WHERE `code` = :code AND `published` = 1 LIMIT 1", array('code' => (string) $code));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_currencies` WHERE `code` = :code AND `published` = 1 LIMIT 1", array('code' => (string) $code));
 
 		return (int) $db->loadResult();
 	}
@@ -1254,7 +1297,7 @@ class ConfigboxSampleDataHelper {
 		$folder = KenedoPlatform::p()->getDirDataStore().'/public/shoplogos';
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `shoplogo` FROM `#__configbox_shopdata` WHERE `id` = :id", array('id' => $storeId));
+		$db->setPreparedQuery("SELECT `shoplogo` FROM `#__cbx_shopdata` WHERE `id` = :id", array('id' => $storeId));
 		$current = (string) $db->loadResult();
 		$currentExists = ($current !== '' && is_file($folder.'/'.$current));
 
@@ -1283,7 +1326,7 @@ class ConfigboxSampleDataHelper {
 				throw new KenedoValidationException('Could not copy the logo to '.$folder.'.');
 			}
 
-			$db->setPreparedQuery("UPDATE `#__configbox_shopdata` SET `shoplogo` = :logo WHERE `id` = :id", array('logo' => $fileName, 'id' => $storeId));
+			$db->setPreparedQuery("UPDATE `#__cbx_shopdata` SET `shoplogo` = :logo WHERE `id` = :id", array('logo' => $fileName, 'id' => $storeId));
 			$db->query();
 
 			// The earlier version of the demo logo goes (a logo of the store's own stays in the folder).
@@ -1335,7 +1378,7 @@ class ConfigboxSampleDataHelper {
 		$storeId = (int) ConfigboxStoreHelper::getStoreId();
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_shopdata` WHERE `id` = :id", array('id' => $storeId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_shopdata` WHERE `id` = :id", array('id' => $storeId));
 		$row = $db->loadAssoc();
 
 		if (!$row) {
@@ -1345,7 +1388,7 @@ class ConfigboxSampleDataHelper {
 		$wanted = $data['store'];
 
 		if (isset($wanted['country'])) {
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_countries` WHERE `country_2_code` = :code LIMIT 1", array('code' => (string) $wanted['country']));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_countries` WHERE `country_2_code` = :code LIMIT 1", array('code' => (string) $wanted['country']));
 			$countryId = (int) $db->loadResult();
 			unset($wanted['country']);
 			if ($countryId) {
@@ -1407,7 +1450,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		if (!self::$run['dryRun']) {
-			self::updateColumns('#__configbox_shopdata', $storeId, $changes);
+			self::updateColumns('#__cbx_shopdata', $storeId, $changes);
 			ConfigboxStoreHelper::forgetStoreRecords();
 		}
 
@@ -1439,7 +1482,7 @@ class ConfigboxSampleDataHelper {
 
 		if ($taxClassId) {
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_tax_classes` WHERE `id` = :id", array('id' => $taxClassId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_tax_classes` WHERE `id` = :id", array('id' => $taxClassId));
 			$class = $db->loadAssoc();
 			$columns = array();
 
@@ -1453,7 +1496,7 @@ class ConfigboxSampleDataHelper {
 
 			if ($columns) {
 				if (!self::$run['dryRun']) {
-					self::updateColumns('#__configbox_tax_classes', $taxClassId, $columns);
+					self::updateColumns('#__cbx_tax_classes', $taxClassId, $columns);
 				}
 				$changes[] = 'tax class '.$taxClassId.': '.implode(', ', array_map(function($column, $value) {
 					return $column.' '.$value;
@@ -1465,7 +1508,7 @@ class ConfigboxSampleDataHelper {
 
 		if (in_array($oss, array(ConfigboxOss::MODE_REGISTERED, ConfigboxOss::MODE_THRESHOLD), true) && ConfigboxOss::isOffered() && ConfigboxOss::getMode() === ConfigboxOss::MODE_OFF) {
 			if (!self::$run['dryRun']) {
-				$db->setPreparedQuery("UPDATE `#__configbox_config` SET `oss_enabled` = 1, `oss_mode` = :mode WHERE `id` = 1", array('mode' => $oss));
+				$db->setPreparedQuery("UPDATE `#__cbx_config` SET `oss_enabled` = 1, `oss_mode` = :mode WHERE `id` = 1", array('mode' => $oss));
 				$db->query();
 			}
 			$changes[] = 'the One-Stop Shop: '.$oss;
@@ -1570,7 +1613,7 @@ class ConfigboxSampleDataHelper {
 			$id = self::findGroupId($group['title']);
 			$existed = (bool) $id;
 			$wanted = array_merge(array('title' => $group['title']), $group['fields']);
-			$row = self::recordBase('#__configbox_groups', $id ?: null);
+			$row = self::recordBase('#__cbx_groups', $id ?: null);
 			$changes = self::diff($row, $wanted);
 
 			if ($id && !$changes) {
@@ -1607,7 +1650,6 @@ class ConfigboxSampleDataHelper {
 
 		$dry = self::$run['dryRun'];
 		$db = KenedoPlatform::getDb();
-		$platform = KenedoPlatform::p();
 
 		// Lists first: a product names the lists it is in.
 		foreach ($data['lists'] as $key => $list) {
@@ -1639,7 +1681,7 @@ class ConfigboxSampleDataHelper {
 
 			if (!$dry) {
 
-				$row = self::recordBase('#__configbox_lists', null);
+				$row = self::recordBase('#__cbx_lists', null);
 				$row->published = 1;
 
 				foreach (self::texts('title', $list['title']) as $field => $text) {
@@ -1680,7 +1722,7 @@ class ConfigboxSampleDataHelper {
 
 				// Made before the catalogue had SKUs: the same product, so it gets its SKU instead of a twin.
 				if (!$dry) {
-					$db->setPreparedQuery("UPDATE `#__configbox_products` SET `sku` = :sku WHERE `id` = :id", array('sku' => $sku, 'id' => $id));
+					$db->setPreparedQuery("UPDATE `#__cbx_products` SET `sku` = :sku WHERE `id` = :id", array('sku' => $sku, 'id' => $id));
 					$db->query();
 					self::$run['catalogChanged'] = true;
 				}
@@ -1746,16 +1788,16 @@ class ConfigboxSampleDataHelper {
 					continue;
 				}
 
-				$db->setQuery("SELECT COUNT(*) FROM `#__configbox_xref_list_product` WHERE `list_id` = ".$listId." AND `product_id` = ".$id);
+				$db->setQuery("SELECT COUNT(*) FROM `#__cbx_xref_list_product` WHERE `list_id` = ".$listId." AND `product_id` = ".$id);
 
 				if ((int) $db->loadResult() === 0) {
 
 					if (!$dry) {
 
-						$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 10 FROM `#__configbox_xref_list_product` WHERE `list_id` = ".$listId);
+						$db->setQuery("SELECT COALESCE(MAX(`ordering`), 0) + 10 FROM `#__cbx_xref_list_product` WHERE `list_id` = ".$listId);
 						$ordering = (int) $db->loadResult();
 
-						$db->setQuery("INSERT INTO `#__configbox_xref_list_product` (`list_id`, `product_id`, `ordering`) VALUES (".$listId.", ".$id.", ".$ordering.")");
+						$db->setQuery("INSERT INTO `#__cbx_xref_list_product` (`list_id`, `product_id`, `ordering`) VALUES (".$listId.", ".$id.", ".$ordering.")");
 						$db->query();
 
 						self::$run['catalogChanged'] = true;
@@ -1767,8 +1809,8 @@ class ConfigboxSampleDataHelper {
 				}
 			}
 
-			if (!$dry && method_exists($platform, 'sampleDataAfterProduct')) {
-				$platform->sampleDataAfterProduct($id, $sku, $entry, $isNew);
+			if (!$dry && self::getHostSide() !== null) {
+				self::getHostSide()->afterProduct((int) $id, (string) $sku, $entry, (bool) $isNew);
 			}
 
 			}
@@ -1781,9 +1823,9 @@ class ConfigboxSampleDataHelper {
 
 		self::seedListChoices($data['lists'], $productIds);
 
-		if (!$dry && method_exists($platform, 'sampleDataAfterCatalog')) {
+		if (!$dry && self::getHostSide() !== null) {
 			$listIds = isset(self::$run['ids'][self::$run['layer']]['list']) ? self::$run['ids'][self::$run['layer']]['list'] : array();
-			$platform->sampleDataAfterCatalog($productIds, $listIds, self::$run['layer']);
+			self::getHostSide()->afterCatalog($productIds, $listIds, (string) self::$run['layer']);
 		}
 	}
 
@@ -1797,8 +1839,8 @@ class ConfigboxSampleDataHelper {
 	 */
 	protected static function seedListChoices(array $lists, array $productIds) {
 
-		// Magento's lists, cart and checkout are its own
-		if (KenedoPlatform::getName() === 'magento2') {
+		// Where the host shows the products it has the lists too
+		if (Cbx::get(HostCommerce::class)->hostOwnsProductPages()) {
 			return;
 		}
 
@@ -1810,11 +1852,11 @@ class ConfigboxSampleDataHelper {
 			$title = reset($list['title']);
 
 			if ($listId && !empty($list['featured']) && !empty($productIds[$list['featured']])) {
-				$choices[] = array('#__configbox_lists', 'featured_product_id', $listId, (int) $productIds[$list['featured']], 'product list "'.$title.'" features '.$list['featured']);
+				$choices[] = array('#__cbx_lists', 'featured_product_id', $listId, (int) $productIds[$list['featured']], 'product list "'.$title.'" features '.$list['featured']);
 			}
 
 			if ($listId && !empty($list['continueShopping'])) {
-				$choices[] = array('#__configbox_config', 'continue_list_id', 1, (int) $listId, 'continue shopping leads to "'.$title.'"');
+				$choices[] = array('#__cbx_config', 'continue_list_id', 1, (int) $listId, 'continue shopping leads to "'.$title.'"');
 			}
 		}
 
@@ -1947,7 +1989,7 @@ class ConfigboxSampleDataHelper {
 
 			if ($productId && $taxClassId) {
 				$db = KenedoPlatform::getDb();
-				$db->setPreparedQuery("UPDATE `#__configbox_products` SET `taxclass_id` = :taxClassId WHERE `id` = :id AND `taxclass_id` IS NULL",
+				$db->setPreparedQuery("UPDATE `#__cbx_products` SET `taxclass_id` = :taxClassId WHERE `id` = :id AND `taxclass_id` IS NULL",
 					array('taxClassId' => $taxClassId, 'id' => $productId));
 				$db->query();
 			}
@@ -1987,7 +2029,7 @@ class ConfigboxSampleDataHelper {
 		$db = KenedoPlatform::getDb();
 		$done = array();
 
-		$db->setPreparedQuery("SELECT `taxclass_id`, `prod_image` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT `taxclass_id`, `prod_image` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$row = $db->loadAssoc();
 
 		if (!$row) {
@@ -2000,7 +2042,7 @@ class ConfigboxSampleDataHelper {
 		if (empty($row['taxclass_id']) && $taxClassId) {
 
 			if (!$dry) {
-				$db->setPreparedQuery("UPDATE `#__configbox_products` SET `taxclass_id` = :taxClassId WHERE `id` = :id", array('taxClassId' => $taxClassId, 'id' => (int) $productId));
+				$db->setPreparedQuery("UPDATE `#__cbx_products` SET `taxclass_id` = :taxClassId WHERE `id` = :id", array('taxClassId' => $taxClassId, 'id' => (int) $productId));
 				$db->query();
 			}
 
@@ -2044,7 +2086,7 @@ class ConfigboxSampleDataHelper {
 				if ($image !== '') {
 
 					if (!$dry) {
-						$db->setPreparedQuery("UPDATE `#__configbox_products` SET `prod_image` = :image WHERE `id` = :id", array('image' => $image, 'id' => (int) $productId));
+						$db->setPreparedQuery("UPDATE `#__cbx_products` SET `prod_image` = :image WHERE `id` = :id", array('image' => $image, 'id' => (int) $productId));
 						$db->query();
 					}
 
@@ -2178,7 +2220,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `prod_image` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT `prod_image` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$current = basename((string) $db->loadResult());
 
 		$fileName = strtolower((string) $entry['sku']).'-'.substr(md5_file($source), 0, 8).'.'.strtolower(pathinfo($source, PATHINFO_EXTENSION));
@@ -2204,7 +2246,7 @@ class ConfigboxSampleDataHelper {
 			throw new Exception('Could not copy the picture '.$entry['image'].' to '.$dir.'.');
 		}
 
-		$db->setPreparedQuery("UPDATE `#__configbox_products` SET `prod_image` = :image WHERE `id` = :id", array('image' => $fileName, 'id' => (int) $productId));
+		$db->setPreparedQuery("UPDATE `#__cbx_products` SET `prod_image` = :image WHERE `id` = :id", array('image' => $fileName, 'id' => (int) $productId));
 		$db->query();
 
 		self::$run['catalogChanged'] = true;
@@ -2265,7 +2307,7 @@ class ConfigboxSampleDataHelper {
 	/** @return string A product's translated text in one language, '' when there is none */
 	protected static function productText($type, $productId, $languageTag) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
+		$db->setPreparedQuery("SELECT `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
 			array('type' => (int) $type, 'id' => (int) $productId, 'tag' => (string) $languageTag));
 		return (string) $db->loadResult();
 	}
@@ -2273,7 +2315,7 @@ class ConfigboxSampleDataHelper {
 	/** Writes a product's translated text in one language, replacing what is there. */
 	protected static function writeProductText($type, $productId, $languageTag, $text) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("INSERT INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)
+		$db->setPreparedQuery("INSERT INTO `#__cbx_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)
 			ON DUPLICATE KEY UPDATE `text` = VALUES(`text`)",
 			array('type' => (int) $type, 'id' => (int) $productId, 'tag' => (string) $languageTag, 'text' => (string) $text));
 		$db->query();
@@ -2302,7 +2344,7 @@ class ConfigboxSampleDataHelper {
 		if (!isset(self::$run['fillLanguages'])) {
 
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `tag` FROM `#__configbox_active_languages`");
+			$db->setQuery("SELECT `tag` FROM `#__cbx_active_languages`");
 			$active = (array) $db->loadResultList();
 
 			// On a dry run resolveLanguages() only says it would add a language - it is not active yet,
@@ -2388,13 +2430,14 @@ class ConfigboxSampleDataHelper {
 			return null;
 		}
 
-		if ($modelClass === 'ConfigboxModelProducts') {
+		// The model in either form: a node of a package says the class under the namespace, a caller here the name from before
+		if (\Rovexo\CbxCore\Framework\Compat\NewNames::same($modelClass, 'ConfigboxModelProducts')) {
 			return 'all';
 		}
 
-		if ($modelClass === 'ConfigboxModelPages') {
+		if (\Rovexo\CbxCore\Framework\Compat\NewNames::same($modelClass, 'ConfigboxModelPages')) {
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId);
+			$db->setQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ".(int) $productId);
 			return array_map('intval', (array) $db->loadResultList());
 		}
 
@@ -2419,7 +2462,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
+		$db->setPreparedQuery("SELECT `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
 			array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag));
 		$current = $db->loadResult();
 		$replacing = false;
@@ -2443,7 +2486,7 @@ class ConfigboxSampleDataHelper {
 				$among = " AND `key` IN (".implode(',', array_map('intval', $uniqueAmong)).")";
 			}
 
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = :type AND `language_tag` = :tag AND `text` = :text AND `key` <> :id".$among,
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_strings` WHERE `type` = :type AND `language_tag` = :tag AND `text` = :text AND `key` <> :id".$among,
 				array('type' => (int) $type, 'tag' => (string) $tag, 'text' => $text, 'id' => (int) $key));
 
 			if ((int) $db->loadResult()) {
@@ -2455,7 +2498,7 @@ class ConfigboxSampleDataHelper {
 		if ($replacing) {
 			if (!self::$run['dryRun']) {
 				// Only over the very text read above: one changed in the meantime stays.
-				$db->setPreparedQuery("UPDATE `#__configbox_strings` SET `text` = :text WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag AND `text` = :was",
+				$db->setPreparedQuery("UPDATE `#__cbx_strings` SET `text` = :text WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag AND `text` = :was",
 					array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag, 'text' => $text, 'was' => (string) $current));
 				$db->query();
 			}
@@ -2469,7 +2512,7 @@ class ConfigboxSampleDataHelper {
 
 		if (!self::$run['dryRun']) {
 			// Only into an empty row: a text that appeared in the meantime stays.
-			$db->setPreparedQuery("INSERT INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)
+			$db->setPreparedQuery("INSERT INTO `#__cbx_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :id, :tag, :text)
 				ON DUPLICATE KEY UPDATE `text` = IF(TRIM(`text`) = '', VALUES(`text`), `text`)",
 				array('type' => (int) $type, 'id' => (int) $key, 'tag' => (string) $tag, 'text' => $text));
 			$db->query();
@@ -2586,7 +2629,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
+		$db->setPreparedQuery("SELECT `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :id AND `language_tag` = :tag",
 			array('type' => $properties[$name], 'id' => (int) $id, 'tag' => self::primaryLanguage()));
 		$current = self::plainSpaces($db->loadResult());
 
@@ -2650,7 +2693,7 @@ class ConfigboxSampleDataHelper {
 
 		$modelClass = isset($source['modelName']) ? (string) $source['modelName'] : '';
 
-		if ($modelClass === '' || !isset($site['modelName']) || $site['modelName'] !== $modelClass) {
+		if ($modelClass === '' || !isset($site['modelName']) || !\Rovexo\CbxCore\Framework\Compat\NewNames::same((string) $site['modelName'], $modelClass)) {
 			return;
 		}
 
@@ -2782,7 +2825,7 @@ class ConfigboxSampleDataHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
+		$db->setQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
 
 		self::$run['builderFill'] = array(
 			'productId' => (int) $productId,
@@ -2846,7 +2889,7 @@ class ConfigboxSampleDataHelper {
 			$name = isset($fields['internal_name']) ? trim((string) $fields['internal_name']) : '';
 
 			if ($parentId && $name !== '') {
-				$table = ($entity === 'question') ? '#__configbox_questions' : '#__configbox_answers';
+				$table = ($entity === 'question') ? '#__cbx_questions' : '#__cbx_answers';
 				$db->setPreparedQuery("SELECT `id` FROM `".$table."` WHERE `".$parentColumn."` = :parent AND `internal_name` = :name",
 					array('parent' => $parentId, 'name' => $name));
 				$ids = (array) $db->loadResultList();
@@ -2869,9 +2912,9 @@ class ConfigboxSampleDataHelper {
 		}
 
 		// A product's or page's URL segment the builder leaves to the model: the model makes it from the
-		// title when it saves the record (fillEmptyUrlSegments(); not on Magento), so it is made here the
+		// title when it saves the record (fillEmptyUrlSegments(); not where the host shows the products), so it is made here the
 		// same way for the language that was missing.
-		if (($entity === 'product' || $entity === 'page') && KenedoPlatform::getName() !== 'magento2' && isset(self::translatableProperties($modelClass)['label'])) {
+		if (($entity === 'product' || $entity === 'page') && !Cbx::get(HostCommerce::class)->hostOwnsProductPages() && isset(self::translatableProperties($modelClass)['label'])) {
 			foreach (self::fillLanguages() as $tag) {
 				$labelKey = KenedoLanguageHelper::getTranslationKey('label', $tag);
 				$titleKey = KenedoLanguageHelper::getTranslationKey('title', $tag);
@@ -2898,7 +2941,7 @@ class ConfigboxSampleDataHelper {
 	protected static function announceProductTexts($productId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
+		$db->setQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ".(int) $productId." ORDER BY `ordering`, `id`");
 		$pageIds = array_map('intval', (array) $db->loadResultList());
 
 		self::announceTexts('ConfigboxModelProducts', array((int) $productId));
@@ -3109,11 +3152,13 @@ class ConfigboxSampleDataHelper {
 				continue;
 			}
 
-			$model = strtolower((string) $reference['model']);
+			// The model by its short name (lists, taxclasses, parts, bomkits ...): a package names it by its class under
+			// the namespace or, an older one, by the name from before (ConfigboxModelLists)
+			$model = \Rovexo\CbxCore\Framework\Mvc\ClassNames::slugOf(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore((string) $reference['model']), 'Model');
 			$title = (string) ($reference['displayValue'] ?? '');
 			$target = 0;
 
-			if (strpos($model, 'modellists') !== false) {
+			if (strpos($model, 'lists') === 0) {
 				// The definition says which lists a product is in, not the site the package came from.
 				continue;
 			}
@@ -3129,7 +3174,7 @@ class ConfigboxSampleDataHelper {
 			if ($target) {
 				$resolved[$reference['model']][$reference['id']] = $target;
 			}
-			elseif (strpos($model, 'modelparts') !== false || strpos($model, 'bomkits') !== false) {
+			elseif (strpos($model, 'parts') === 0 || strpos($model, 'bomkits') !== false) {
 				// A materials row without its part is a broken list, and the importer would keep the id the
 				// part had on the site the package came from.
 				throw new Exception('The package refers to the '.(strpos($model, 'bomkits') !== false ? 'kit' : 'part').' "'.$title.'", which is not on this site. Run the materials section first.');
@@ -3255,7 +3300,7 @@ class ConfigboxSampleDataHelper {
 	/** @return int|null The store's first tax class - what a product made by a builder is taxed as. */
 	protected static function firstTaxClassId() {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT MIN(`id`) FROM `#__configbox_tax_classes`");
+		$db->setQuery("SELECT MIN(`id`) FROM `#__cbx_tax_classes`");
 		$id = (int) $db->loadResult();
 		return $id ? $id : null;
 	}
@@ -4093,7 +4138,7 @@ class ConfigboxSampleDataHelper {
 			self::updateColumns('#__cbx_party', (int) $partyId, array('preferred_currency_id' => (int) $currencyId));
 		}
 
-		$db->setPreparedQuery("SELECT `code` FROM `#__configbox_currencies` WHERE `id` = :id", array('id' => (int) $currencyId));
+		$db->setPreparedQuery("SELECT `code` FROM `#__cbx_currencies` WHERE `id` = :id", array('id' => (int) $currencyId));
 		self::count('updated', $what.' buys in '.$db->loadResult());
 	}
 
@@ -4143,7 +4188,7 @@ class ConfigboxSampleDataHelper {
 			}
 
 			// A registered account, not a guest's record: registration reads these off the record.
-			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `billing_email` = :email, `billing_first_name` = :first, `billing_last_name` = :last, `is_temporary` = 0 WHERE `id` = :id",
+			$db->setPreparedQuery("UPDATE `#__cbx_users` SET `billing_email` = :email, `billing_first_name` = :first, `billing_last_name` = :last, `is_temporary` = 0 WHERE `id` = :id",
 				array('email' => $email, 'first' => $first, 'last' => $last, 'id' => $cbUserId));
 			$db->query();
 			ConfigboxUserHelper::resetUserCache($cbUserId);
@@ -4156,7 +4201,7 @@ class ConfigboxSampleDataHelper {
 
 			$platformUserId = (int) $registration->platformUserId;
 
-			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `platform_user_id` = :platform, `is_temporary` = 0 WHERE `id` = :id",
+			$db->setPreparedQuery("UPDATE `#__cbx_users` SET `platform_user_id` = :platform, `is_temporary` = 0 WHERE `id` = :id",
 				array('platform' => $platformUserId, 'id' => $cbUserId));
 			$db->query();
 			ConfigboxUserHelper::resetUserCache($cbUserId);
@@ -4197,10 +4242,10 @@ class ConfigboxSampleDataHelper {
 		// host's, where the host keeps one per account.
 		if ($language !== '' && in_array($language, KenedoLanguageHelper::getActiveLanguageTags(), true) && $out['cbUserId'] && !self::$run['dryRun']) {
 
-			$db->setPreparedQuery("SELECT `language_tag` FROM `#__configbox_users` WHERE `id` = :id", array('id' => $out['cbUserId']));
+			$db->setPreparedQuery("SELECT `language_tag` FROM `#__cbx_users` WHERE `id` = :id", array('id' => $out['cbUserId']));
 
 			if ((string) $db->loadResult() !== $language) {
-				$db->setPreparedQuery("UPDATE `#__configbox_users` SET `language_tag` = :tag WHERE `id` = :id", array('tag' => $language, 'id' => $out['cbUserId']));
+				$db->setPreparedQuery("UPDATE `#__cbx_users` SET `language_tag` = :tag WHERE `id` = :id", array('tag' => $language, 'id' => $out['cbUserId']));
 				$db->query();
 				ConfigboxUserHelper::resetUserCache($out['cbUserId']);
 				$out['language'] = $language;
@@ -4299,14 +4344,14 @@ class ConfigboxSampleDataHelper {
 		$db = KenedoPlatform::getDb();
 		$language = self::primaryLanguage();
 
-		$db->setQuery("SELECT `id`, `sku`, `baseprice`, `taxclass_id`, `prod_image` FROM `#__configbox_products` WHERE `id` = ".(int) $productId);
+		$db->setQuery("SELECT `id`, `sku`, `baseprice`, `taxclass_id`, `prod_image` FROM `#__cbx_products` WHERE `id` = ".(int) $productId);
 		$row = $db->loadObject();
 
 		if (!$row) {
 			return null;
 		}
 
-		$title = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', self::STR_PRODUCT_TITLE, (int) $row->id, $language));
+		$title = trim((string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', self::STR_PRODUCT_TITLE, (int) $row->id, $language));
 
 		if ($title === '') {
 			return null;
@@ -4318,21 +4363,21 @@ class ConfigboxSampleDataHelper {
 		);
 
 		$db->setQuery("SELECT q.`id`, q.`question_type`
-			FROM `#__configbox_questions` AS q
-			JOIN `#__configbox_pages` AS g ON g.`id` = q.`page_id`
+			FROM `#__cbx_questions` AS q
+			JOIN `#__cbx_pages` AS g ON g.`id` = q.`page_id`
 			WHERE g.`product_id` = ".(int) $row->id." AND g.`published` = '1' AND q.`published` = '1'
 			ORDER BY g.`ordering`, q.`ordering`, q.`id`
 			LIMIT 6");
 
 		foreach ((array) $db->loadObjectList() as $question) {
 
-			$questionTitle = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', self::STR_QUESTION_TITLE, (int) $question->id, $language));
+			$questionTitle = trim((string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', self::STR_QUESTION_TITLE, (int) $question->id, $language));
 
-			$db->setQuery("SELECT `id`, `price` FROM `#__configbox_answers` WHERE `question_id` = ".(int) $question->id." AND `published` = '1' ORDER BY `ordering`, `id` LIMIT 6");
+			$db->setQuery("SELECT `id`, `price` FROM `#__cbx_answers` WHERE `question_id` = ".(int) $question->id." AND `published` = '1' ORDER BY `ordering`, `id` LIMIT 6");
 			$answers = array();
 
 			foreach ((array) $db->loadObjectList() as $answer) {
-				$answerTitle = trim((string) ConfigboxCacheHelper::getTranslation('#__configbox_strings', self::STR_ANSWER_TITLE, (int) $answer->id, $language));
+				$answerTitle = trim((string) ConfigboxCacheHelper::getTranslation('#__cbx_strings', self::STR_ANSWER_TITLE, (int) $answer->id, $language));
 				if ($answerTitle !== '') {
 					$answers[] = array('id' => (int) $answer->id, 'title' => $answerTitle, 'price' => (float) $answer->price);
 				}
@@ -4357,9 +4402,9 @@ class ConfigboxSampleDataHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setQuery("SELECT p.`id`
-			FROM `#__configbox_products` AS p
-			JOIN `#__configbox_xref_list_product` AS x ON x.`product_id` = p.`id`
-			JOIN `#__configbox_lists` AS l ON l.`id` = x.`list_id` AND l.`published` = '1'
+			FROM `#__cbx_products` AS p
+			JOIN `#__cbx_xref_list_product` AS x ON x.`product_id` = p.`id`
+			JOIN `#__cbx_lists` AS l ON l.`id` = x.`list_id` AND l.`published` = '1'
 			WHERE p.`published` = '1' AND p.`baseprice` > 0 AND p.`sku` NOT LIKE '%E2E%'
 			GROUP BY p.`id`
 			ORDER BY MIN(l.`id`), MIN(x.`ordering`), p.`id`
@@ -5559,9 +5604,8 @@ class ConfigboxSampleDataHelper {
 
 		$db = KenedoPlatform::getDb();
 		$dry = self::$run['dryRun'];
-		$platform = KenedoPlatform::p();
 		$hostCheckout = self::hostOwnsCheckout();
-		$hook = $hostCheckout && method_exists($platform, 'createHostOrderForSeed');
+		$hook = $hostCheckout && self::getHostSide() !== null && self::getHostSide()->canCreateHostOrder();
 		$documents = $data['documents'];
 
 		if ($hostCheckout && !$hook) {
@@ -5742,7 +5786,7 @@ class ConfigboxSampleDataHelper {
 		$texts = array();
 		$textsOf = function($type, $key) use ($db, &$texts) {
 			if (!isset($texts[$type][$key])) {
-				$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $key));
+				$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $key));
 				$texts[$type][$key] = array();
 				foreach ((array) $db->loadObjectList() as $row) {
 					$texts[$type][$key][(string) $row->language_tag] = (string) $row->text;
@@ -5969,7 +6013,7 @@ class ConfigboxSampleDataHelper {
 		$cbUserId = (int) ConfigboxUserHelper::createNewUser();
 
 		if ($groupId) {
-			$db->setPreparedQuery("UPDATE `#__configbox_users` SET `group_id` = :group WHERE `id` = :id", array('group' => (int) $groupId, 'id' => $cbUserId));
+			$db->setPreparedQuery("UPDATE `#__cbx_users` SET `group_id` = :group WHERE `id` = :id", array('group' => (int) $groupId, 'id' => $cbUserId));
 			$db->query();
 		}
 
@@ -6028,7 +6072,7 @@ class ConfigboxSampleDataHelper {
 		$questionIds = array_map('intval', (array) ConfigboxAssignmentsHelper::getProductQuestionIds($productId));
 
 		if ($questionIds) {
-			$db->setQuery("SELECT `id`, `internal_name`, `question_type`, `drives_cart_quantity` FROM `#__configbox_questions` WHERE `id` IN (".implode(',', $questionIds).")");
+			$db->setQuery("SELECT `id`, `internal_name`, `question_type`, `drives_cart_quantity` FROM `#__cbx_questions` WHERE `id` IN (".implode(',', $questionIds).")");
 			foreach ((array) $db->loadObjectList() as $question) {
 
 				$key = (string) $question->internal_name;
@@ -6038,7 +6082,7 @@ class ConfigboxSampleDataHelper {
 						$selections[(int) $question->id] = (string) $answers[$key];
 						continue;
 					}
-					$db->setPreparedQuery("SELECT `id` FROM `#__configbox_answers` WHERE `question_id` = :question AND `sku` = :sku ORDER BY `ordering`, `id` LIMIT 1", array('question' => (int) $question->id, 'sku' => (string) $answers[$key]));
+					$db->setPreparedQuery("SELECT `id` FROM `#__cbx_answers` WHERE `question_id` = :question AND `sku` = :sku ORDER BY `ordering`, `id` LIMIT 1", array('question' => (int) $question->id, 'sku' => (string) $answers[$key]));
 					$answerId = (int) $db->loadResult();
 					if ($answerId) {
 						$selections[(int) $question->id] = (string) $answerId;
@@ -6143,8 +6187,15 @@ class ConfigboxSampleDataHelper {
 				$prices[(int) $line->id] = round(Commerce2QuoteService::effectiveUnitNet($line) * (1 + (float) $quote['partnerMarkup'] / 100), 2);
 			}
 
-			Commerce2CommissionService::setCustomerPrices($quoteId, (int) $parties['author'], $prices);
-			$said[] = 'partner prices +'.$quote['partnerMarkup'].' %';
+			// A store that keeps partners from setting their own prices (its setting, the partner's group or
+			// the partner) gets the quote without them - finished, not cut off in the middle.
+			try {
+				Commerce2CommissionService::setCustomerPrices($quoteId, (int) $parties['author'], $prices);
+				$said[] = 'partner prices +'.$quote['partnerMarkup'].' %';
+			}
+			catch (ConfigboxLinePricesDeniedException $e) {
+				$said[] = 'no partner prices (the store does not let partners set them)';
+			}
 		}
 
 		// Declined or sent back by the store: its message to the buyer.
@@ -6194,7 +6245,7 @@ class ConfigboxSampleDataHelper {
 				self::updateColumns('#__cbx_quote', $quoteId, array('status' => 'accepted'));
 				$why = '';
 				try {
-					$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $orderCreated);
+					$orderId = self::getHostSide()->createHostOrder((int) $quoteId, (string) $order['status'], !empty($order['paid']), $orderCreated);
 				}
 				catch (Throwable $e) {
 					$orderId = 0;
@@ -6293,7 +6344,7 @@ class ConfigboxSampleDataHelper {
 
 			// The platform says why it placed none by throwing; null alone leaves the reason to its log.
 			try {
-				$orderId = (int) KenedoPlatform::p()->createHostOrderForSeed($quoteId, (string) $order['status'], !empty($order['paid']), $created);
+				$orderId = self::getHostSide()->createHostOrder((int) $quoteId, (string) $order['status'], !empty($order['paid']), $created);
 			}
 			catch (Throwable $e) {
 				throw new Exception('the shop placed no order for it: '.$e->getMessage(), 0, $e);
@@ -6439,7 +6490,7 @@ class ConfigboxSampleDataHelper {
 				continue;
 			}
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_reviews` WHERE `product_id` = :p AND `name` = :n ORDER BY `id` LIMIT 1", array('p' => $productId, 'n' => $review['name']));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_reviews` WHERE `product_id` = :p AND `name` = :n ORDER BY `id` LIMIT 1", array('p' => $productId, 'n' => $review['name']));
 			$row = $db->loadObject();
 
 			$wanted = array('rating' => $review['rating'], 'comment' => $review['comment'], 'language_tag' => $review['language']);
@@ -6452,7 +6503,7 @@ class ConfigboxSampleDataHelper {
 					$changes['date_created'] = self::ago($review['daysAgo'] * 86400);
 				}
 				if (!self::$run['dryRun']) {
-					self::updateColumns('#__configbox_reviews', $row->id, $changes);
+					self::updateColumns('#__cbx_reviews', $row->id, $changes);
 				}
 				self::count($changes ? 'updated' : 'unchanged', $label);
 				continue;
@@ -6465,7 +6516,7 @@ class ConfigboxSampleDataHelper {
 				$new->product_id = $productId;
 				$new->published = '1';
 				$new->date_created = self::ago($review['daysAgo'] * 86400);
-				$db->insertObject('#__configbox_reviews', $new, 'id');
+				$db->insertObject('#__cbx_reviews', $new, 'id');
 			}
 
 			self::count('created', $label);
@@ -6492,7 +6543,7 @@ class ConfigboxSampleDataHelper {
 		$entries = $data['activity']['entries'];
 		$key = self::activityKey();
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `connection_key` = :k", array('k' => $key));
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `connection_key` = :k", array('k' => $key));
 		$have = (int) $db->loadResult();
 
 		if ($have === count($entries)) {
@@ -6505,7 +6556,7 @@ class ConfigboxSampleDataHelper {
 			return;
 		}
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_agent_log` WHERE `connection_key` = :k", array('k' => $key));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_agent_log` WHERE `connection_key` = :k", array('k' => $key));
 		$db->query();
 
 		$currency = (string) ConfigboxCurrencyHelper::getBaseCurrency()->code;
@@ -6561,7 +6612,7 @@ class ConfigboxSampleDataHelper {
 				$row->subject_label = $entry['subjectLabel'];
 			}
 
-			$db->insertObject('#__configbox_agent_log', $row, 'id');
+			$db->insertObject('#__cbx_agent_log', $row, 'id');
 		}
 
 		self::count($have ? 'updated' : 'created', count($entries).' agent activity entries', count($entries));
@@ -6577,13 +6628,17 @@ class ConfigboxSampleDataHelper {
 	 */
 	public static function findPlatformUserId($email) {
 
-		$platform = KenedoPlatform::p();
+		$found = (self::getHostSide() !== null) ? self::getHostSide()->findPlatformUserId((string) $email) : null;
 
-		if (method_exists($platform, 'sampleDataFindPlatformUserId')) {
-			return (int) $platform->sampleDataFindPlatformUserId($email);
-		}
+		return ($found !== null) ? $found : (int) KenedoPlatform::p()->getUserIdByUsername($email);
+	}
 
-		return (int) $platform->getUserIdByUsername($email);
+	/**
+	 * @return \Rovexo\CbxCore\Framework\Platform\SampleData|null What the host does while the demo store is filled; NULL
+	 *                                                             on a host that has nothing to do
+	 */
+	protected static function getHostSide() {
+		return Cbx::container()->has(SampleData::class) ? Cbx::get(SampleData::class) : null;
 	}
 
 	/**
@@ -6693,6 +6748,14 @@ class ConfigboxSampleDataHelper {
 				if (!$platformUserId) {
 					$tell('skipped', $email, 'skipped - the host has no user with that address');
 					continue;
+				}
+				// Where the back office has users of its own (Magento), only those are named for requests
+				if (ConfigboxBackOfficeAccounts::areSeparate()) {
+					$platformUserId = ConfigboxBackOfficeAccounts::findAccountIdByEmail($email);
+					if (!$platformUserId) {
+						$tell('skipped', $email, 'skipped - no administration user who may open CBX has that address');
+						continue;
+					}
 				}
 				$result = self::seedStaffAccount($platformUserId, $account);
 				$tell($result['what'], $email, $result['text']);
@@ -6991,13 +7054,13 @@ class ConfigboxSampleDataHelper {
 			$buyers = !empty($data['history']) ? $in(self::historyBuyerEmails($data['history'])) : "''";
 
 			$counts = array(
-				'customer groups'  => $one("SELECT COUNT(*) FROM `#__configbox_groups` WHERE `title` IN (".$in(array_column($data['groups'], 'title')).")"),
-				'products'         => $one("SELECT COUNT(DISTINCT `sku`) FROM `#__configbox_products` WHERE `sku` IN (".$in(array_column($data['products'], 'sku')).")"),
+				'customer groups'  => $one("SELECT COUNT(*) FROM `#__cbx_groups` WHERE `title` IN (".$in(array_column($data['groups'], 'title')).")"),
+				'products'         => $one("SELECT COUNT(DISTINCT `sku`) FROM `#__cbx_products` WHERE `sku` IN (".$in(array_column($data['products'], 'sku')).")"),
 				'product lists'    => 0,
 				'product reviews'  => array_sum(array_map(function($review) use ($one, $db) {
-					return $one("SELECT COUNT(*) FROM `#__configbox_reviews` AS r JOIN `#__configbox_products` AS p ON p.`id` = r.`product_id` WHERE p.`sku` = '".$db->getEscaped($review['product'])."' AND r.`name` = '".$db->getEscaped($review['name'])."'");
+					return $one("SELECT COUNT(*) FROM `#__cbx_reviews` AS r JOIN `#__cbx_products` AS p ON p.`id` = r.`product_id` WHERE p.`sku` = '".$db->getEscaped($review['product'])."' AND r.`name` = '".$db->getEscaped($review['name'])."'");
 				}, $data['reviews'])),
-				'products with a materials list' => $one("SELECT COUNT(DISTINCT p.`sku`) FROM `#__configbox_products` AS p JOIN `#__configbox_bom_items` AS b ON b.`product_id` = p.`id` WHERE p.`sku` IN (".$in(array_column($data['products'], 'sku')).")"),
+				'products with a materials list' => $one("SELECT COUNT(DISTINCT p.`sku`) FROM `#__cbx_products` AS p JOIN `#__cbx_bom_items` AS b ON b.`product_id` = p.`id` WHERE p.`sku` IN (".$in(array_column($data['products'], 'sku')).")"),
 				'regional sales managers' => $one("SELECT COUNT(*) FROM `#__cbx_regional_sales_manager` WHERE `email` IN (".$in(array_merge(array_column($data['managers'], 'email'), array_column(array_filter($data['accounts'], function($a) { return isset($a['manages']); }), 'email'))).")"),
 				'sales partners'   => $grouped("SELECT CONCAT(`status`, IF(`may_place_orders` = 1, '', ', may not order')) AS k, COUNT(*) AS n FROM `#__cbx_company` WHERE `company_type` = 'sales_partner' AND `company_name` IN (".$names.") GROUP BY k"),
 				'territories'      => $one("SELECT COUNT(*) FROM `#__cbx_sales_partner_territory` AS t JOIN `#__cbx_company` AS c ON c.`id` = t.`sales_partner_id` WHERE c.`company_name` IN (".$names.")"),
@@ -7013,11 +7076,11 @@ class ConfigboxSampleDataHelper {
 				'documents by currency' => $grouped("SELECT `currency` AS k, COUNT(*) AS n FROM (SELECT `currency` FROM `#__cbx_quote` WHERE `quote_number` LIKE '".$quotePrefix."%'
 					UNION ALL SELECT `currency` FROM `#__cbx_order` WHERE `order_number` LIKE '".$orderPrefix."%') AS d GROUP BY k"),
 				'invitations'      => $grouped("SELECT IF(`status` IN ('sent', 'opened') AND `expires_at` < UTC_TIMESTAMP(), 'expired', `status`) AS k, COUNT(*) AS n FROM `#__cbx_invitation` WHERE `email` LIKE ".$domain." GROUP BY k"),
-				'agent activity entries' => $one("SELECT COUNT(*) FROM `#__configbox_agent_log` WHERE `connection_key` = 'sample-data:".$db->getEscaped($layer)."'"),
+				'agent activity entries' => $one("SELECT COUNT(*) FROM `#__cbx_agent_log` WHERE `connection_key` = 'sample-data:".$db->getEscaped($layer)."'"),
 			);
 
 			foreach ($data['lists'] as $list) {
-				$counts['product lists'] += $one("SELECT COUNT(*) FROM `#__configbox_strings` WHERE `type` = ".self::STR_LIST_TITLE." AND `text` = '".$db->getEscaped(reset($list['title']))."'") ? 1 : 0;
+				$counts['product lists'] += $one("SELECT COUNT(*) FROM `#__cbx_strings` WHERE `type` = ".self::STR_LIST_TITLE." AND `text` = '".$db->getEscaped(reset($list['title']))."'") ? 1 : 0;
 			}
 
 			if (!empty($data['history'])) {

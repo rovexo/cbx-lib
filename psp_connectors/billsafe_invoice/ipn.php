@@ -71,7 +71,7 @@ class IpnBillsafe_invoice {
 			$instructions = (array)$response->instruction;
 			$data = json_encode($instructions);
 			$db = KenedoPlatform::getDb();
-			$query = "UPDATE `#__cbcheckout_order_records` SET `transaction_data` = '".$db->getEscaped($data)."' WHERE `id` = ".intval($this->getOrderId());
+			$query = "UPDATE `#__cbx_classic_order_records` SET `transaction_data` = '".$db->getEscaped($data)."' WHERE `id` = ".intval($this->getOrderId());
 			$db->setQuery($query);
 			$db->query();
 			$model = KenedoModel::getModel('ConfigboxModelOrderrecord');
@@ -107,7 +107,7 @@ class IpnBillsafe_invoice {
 			$token = KRequest::getString('token','');
 			
 			$db = KenedoPlatform::getDb();
-			$query = "SELECT `id` FROM `#__cbcheckout_order_records` WHERE `transaction_id` = '".$db->getEscaped($token)."' LIMIT 1";
+			$query = "SELECT `id` FROM `#__cbx_classic_order_records` WHERE `transaction_id` = '".$db->getEscaped($token)."' LIMIT 1";
 			$db->setQuery($query);
 			$this->orderId = $db->loadResult();
 			

@@ -2,7 +2,7 @@
 
 # Webhook payload: `account-request`
 
-What `resource` holds in the events about a account request - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a account request - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 A person's request for a company account: to become a sales partner, or to buy as a company (requestType). Pending until the store approves or declines it; approved, the person belongs to companyId.
 

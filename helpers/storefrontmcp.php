@@ -29,8 +29,8 @@ defined('CB_VALID_ENTRY') or die();
  *
  * WHY THE PUBLIC TIER IS READ-ONLY. All anonymous callers share ONE public user (so the users table
  * is not an unbounded row generator). One user means one cart, so letting the public tier WRITE a
- * cart would let anonymous callers see each other's positions. So storefront:read is browse-and-
- * project (no position, no cart) and storefront:write - configuring and the cart - requires a real
+ * cart would let anonymous callers see each other's positions. So shop:view is browse-and-
+ * project (no position, no cart) and shop:manage - configuring and the cart - requires a real
  * customer-bound token. Enforced in run(), not merely by scope.
  *
  * @see ConfigboxApiTokenHelper  the storefront area, the cb_user_id binding and the isolation rule
@@ -205,8 +205,8 @@ class ConfigboxStorefrontMcpHelper {
 		// the operator simply turned the feature off. What a disabled store owes a caller is a
 		// sentence it can act on, so the switch is applied where it belongs: withheld from
 		// getToolDefinitions() (nothing to offer) and refused in run() (nothing to call).
-		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ);
-		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$read  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		$positionArg = array('type' => 'integer', 'minimum' => 1, 'description' => 'The cart position id from cbx_shop_start_configuration. Identifies the configuration being worked on; it is checked against the acting customer, so another customer\'s position answers "not found".');
 
@@ -792,7 +792,7 @@ class ConfigboxStorefrontMcpHelper {
 
 		$tool = $tools[$name];
 
-		// The bound-customer gate. The scope layer already checked the token holds storefront:write;
+		// The bound-customer gate. The scope layer already checked the token holds shop:manage;
 		// this checks the token is bound to a REAL customer, because a write acts on a cart and the
 		// public tier shares one user. A public token reaching a write tool is refused here rather
 		// than silently writing the shared public cart.
@@ -868,8 +868,8 @@ class ConfigboxStorefrontMcpHelper {
 			return ConfigboxAgentJournalHelper::reportProblem($args);
 		}
 
-		if ($tool['scope'] === ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE) && !self::$bound) {
-			throw new Exception('"'.$name.'" configures or works a cart, which needs a token bound to a specific customer. This connection is the anonymous public tier, which is read-only - it can browse products and read their structure, but not configure them. A store issues a customer-bound token with "'.ConfigboxCliHelper::getCliInvocation('configbox:token:mint').' --scope=storefront:write --for-customer=<id>".');
+		if ($tool['scope'] === ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE) && !self::$bound) {
+			throw new Exception('"'.$name.'" configures or works a cart, which needs a connection bound to a specific customer. This connection is the anonymous public tier, which is read-only - it can browse products and read their structure, but not configure them. A store makes a key for a customer with "'.ConfigboxCliHelper::getCliInvocation('cbx:key:create').' <name> --for-customer=<id> --permission=shop:manage".');
 		}
 
 		// A specification in, a configuration out: tools composed from the single-step ones below, so
@@ -953,7 +953,7 @@ class ConfigboxStorefrontMcpHelper {
 		// A SITE'S OWN TOOL. No controller task behind it and nothing to unwrap: it is the store's own
 		// code, and it runs as this connection's customer the same way the tasks below do (the helper
 		// establishes the acting user for the length of the call). The scope gate above has already
-		// applied - a tool declared `writes` carries storefront:write, so an unbound connection was
+		// applied - a tool declared `writes` carries shop:manage, so an unbound connection was
 		// refused before reaching here.
 		if (!empty($tool['custom'])) {
 
@@ -1140,8 +1140,8 @@ class ConfigboxStorefrontMcpHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT p.`cart_id`, p.`finished`
-			FROM `#__configbox_cart_positions` AS p
-			INNER JOIN `#__configbox_carts` AS c ON c.`id` = p.`cart_id`
+			FROM `#__cbx_cart_positions` AS p
+			INNER JOIN `#__cbx_carts` AS c ON c.`id` = p.`cart_id`
 			WHERE p.`id` = ? AND c.`user_id` = ?", array($positionId, (int) self::$userId));
 		$row = $db->loadObject();
 		$cartId = $row ? (int) $row->cart_id : 0;
@@ -1212,7 +1212,7 @@ class ConfigboxStorefrontMcpHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `cart_id` = ? WHERE `id` = ? AND `cart_id` = ?",
+		$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `cart_id` = ? WHERE `id` = ? AND `cart_id` = ?",
 			array($currentCartId, (int) $result['cartPositionId'], (int) $closure['cartId']));
 		$db->query();
 
@@ -1262,7 +1262,7 @@ class ConfigboxStorefrontMcpHelper {
 
 			$db = KenedoPlatform::getDb();
 
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) self::$userId));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) self::$userId));
 			$cartId = (int) $db->loadResult();
 
 			if (!$cartId) {
@@ -1296,7 +1296,7 @@ class ConfigboxStorefrontMcpHelper {
 	 *
 	 * WHY THIS IS HERE AT ALL. ConfigBox keeps an in-progress configuration in the SESSION
 	 * (`ConfigboxConfiguration::setSelection()` ends in `storeSelectionsInSession()`), and only
-	 * flushes it to `#__configbox_cart_position_configurations` when the position is FINISHED - the
+	 * flushes it to `#__cbx_cart_position_configurations` when the position is FINISHED - the
 	 * `onConfigBoxAddToCart` observer. That works in a browser, where a cookie carries the session
 	 * from one call to the next.
 	 *
@@ -1476,7 +1476,7 @@ class ConfigboxStorefrontMcpHelper {
 
 		if (count($ids)) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id` FROM `#__configbox_products` WHERE `published` = 1 AND `id` IN (:ids)", array('ids' => $ids));
+			$db->setPreparedQuery("SELECT `id` FROM `#__cbx_products` WHERE `published` = 1 AND `id` IN (:ids)", array('ids' => $ids));
 			$published = array_flip(array_map('intval', (array) $db->loadResultList()));
 		}
 
@@ -1698,6 +1698,23 @@ class ConfigboxStorefrontMcpHelper {
 		if ($type === 'colorpicker' && !preg_match('/^#[0-9a-fA-F]{6}$/', $selection)) {
 			throw new Exception($title.' takes a colour as #RRGGBB (e.g. #CC0000). "'.$selection.'" is not in that form.');
 		}
+	}
+
+	/**
+	 * The same check for the assistant in the visitor's browser (Rovexo\CbxCore\Agents\WebMcp).
+	 *
+	 * @param int    $questionId
+	 * @param string $selection
+	 * @return string What is wrong with the form of the selection; '' when nothing is
+	 */
+	public static function getSelectionProblem($questionId, $selection) {
+		try {
+			static::checkSelection('', (int) $questionId, (string) $selection);
+		}
+		catch (Exception $e) {
+			return $e->getMessage();
+		}
+		return '';
 	}
 
 	/**
@@ -2126,7 +2143,7 @@ class ConfigboxStorefrontMcpHelper {
 		try {
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__configbox_cart_positions` WHERE `cart_id` = ? AND `finished` <> '1' ORDER BY `id` DESC LIMIT 20", array((int) $cartId));
+			$db->setPreparedQuery("SELECT `id`, `prod_id` FROM `#__cbx_cart_positions` WHERE `cart_id` = ? AND `finished` <> '1' ORDER BY `id` DESC LIMIT 20", array((int) $cartId));
 			$rows = (array) $db->loadObjectList();
 
 			foreach ($rows as $row) {

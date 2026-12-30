@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 class ObserverSystem {
 
 	function onConfigboxInitialized() {
@@ -13,7 +16,10 @@ class ObserverSystem {
 		// without it, simply booting to run `configbox:migrate --status` would apply the very migrations
 		// the operator asked to merely inspect, and a failure would surface as a raw stack trace from
 		// the bootstrap instead of the command's diagnostics.
-		if (KenedoPlatform::getName() !== 'magento2' && !defined('CB_SUPPRESS_AUTO_UPDATES')) {
+		//
+		// The one place that decides is Runtime::appliesUpdatesAtBoot(): yes, unless the constant is defined or the
+		// host said no in code (Runtime::applyUpdatesAtBoot(false)), because it applies them as a step of its own.
+		if (Cbx::get(Runtime::class)->appliesUpdatesAtBoot()) {
 			ConfigboxUpdateHelper::applyUpdates();
 		}
 
@@ -21,7 +27,7 @@ class ObserverSystem {
 		ConfigboxOverridesHelper::loadOverrideFiles();
 
 		// Run the data cleanup processes
-		if (php_sapi_name() != 'cli') {
+		if (!Cbx::get(Runtime::class)->isConsole()) {
 			KenedoModel::getModel('ConfigboxModelCleanup')->cleanUp();
 			// The day's licence check, when due - after this request's response is sent, never before.
 			ConfigboxLicense::scheduleDailyCheck();

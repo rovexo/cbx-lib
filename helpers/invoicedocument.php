@@ -2,7 +2,7 @@
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * The invoice of a classic-checkout order (`#__cbcheckout_order_records`) - the one place it is made.
+ * The invoice of a classic-checkout order (`#__cbx_classic_order_records`) - the one place it is made.
  *
  * The invoice is a Commerce document like the quote and the order confirmation: it is rendered by the
  * `commerce2quotepdf` view with its `invoice` template, so it has the same letterhead, address blocks,
@@ -71,13 +71,14 @@ class ConfigboxInvoiceDocument {
 	 * translated texts (the order record, the store record) forgotten - and switches back afterwards.
 	 *
 	 * @param int $orderId
-	 * @param callable $fn
-	 * @return mixed What $fn returns
+	 * @template T
+	 * @param callable(): T $fn
+	 * @return T What $fn returns
 	 */
 	public static function inOrderLanguage($orderId, $fn) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `language_tag` FROM `#__cbcheckout_order_users` WHERE `order_id` = :orderId LIMIT 1", array('orderId' => (int) $orderId));
+		$db->setPreparedQuery("SELECT `language_tag` FROM `#__cbx_classic_order_users` WHERE `order_id` = :orderId LIMIT 1", array('orderId' => (int) $orderId));
 		$customerLanguage = (string) $db->loadResult();
 
 		$originalLanguage = KText::getLanguageTag();
@@ -285,7 +286,7 @@ class ConfigboxInvoiceDocument {
 		$db = KenedoPlatform::getDb();
 
 		if ($orderId) {
-			$db->setPreparedQuery("SELECT `flow` FROM `#__configbox_payments` WHERE `order_id` = :id ORDER BY `id` DESC LIMIT 1", array('id' => $orderId));
+			$db->setPreparedQuery("SELECT `flow` FROM `#__cbx_classic_payments` WHERE `order_id` = :id ORDER BY `id` DESC LIMIT 1", array('id' => $orderId));
 			$flow = (string) $db->loadResult();
 			if ($flow !== '') {
 				return $flow;
@@ -296,7 +297,7 @@ class ConfigboxInvoiceDocument {
 			return '';
 		}
 
-		$db->setPreparedQuery("SELECT `provider` FROM `#__configbox_payment_methods` WHERE `id` = :id", array('id' => (int) $payment->id));
+		$db->setPreparedQuery("SELECT `provider` FROM `#__cbx_payment_methods` WHERE `id` = :id", array('id' => (int) $payment->id));
 		$providerKey = (string) $db->loadResult();
 		if ($providerKey === '') {
 			return '';

@@ -8,7 +8,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * - **Stored encrypted** (ConfigboxSecretStore) in cbx_payment_provider.settings - merge(), called from
  *   ConfigboxModelPaymentProvider::prepareForStorage(), so form saves and entity API writes both pass.
- *   Plaintext from before is tolerated on read and encrypted on the next save: no migration.
+ *   A value without the mark of the encryption is read as it is and encrypted on the next save.
  * - **Decrypted in one place only**, Commerce2PaymentService::settingsOf(), the provider-facing read.
  * - **Never echoed.** The form gets the setting blanked (forForm()) and shows "Stored - ends in ‧‧‧‧1234"
  *   with a Replace button (renderField()); the record API leaves `settings` out (apiSensitive).

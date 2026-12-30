@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelWebhooks::getPropertyDefinitions()
- * Table:      #__configbox_webhooks
+ * Source:     Rovexo\CbxCore\Api\Models\WebhooksModel::getPropertyDefinitions()
+ * Table:      #__cbx_webhooks
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelWebhooks, not here.
+ * Rovexo\CbxCore\Api\Models\WebhooksModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_webhooks record - the storage-data object
- * ConfigboxModelWebhooks::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_webhooks record - the storage-data object
+ * Rovexo\CbxCore\Api\Models\WebhooksModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordWebhook.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

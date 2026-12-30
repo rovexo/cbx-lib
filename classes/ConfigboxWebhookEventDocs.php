@@ -74,6 +74,7 @@ class ConfigboxWebhookEventDocs {
 		$converted = array('status' => 'converted', 'acceptable' => false, 'orderId' => 2051);
 		$partner = array('salesPartnerId' => 33,
 			'partner' => array('commission' => array('net' => '280.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'), 'overage' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
+				'deducted' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
 				'partnerTotalNet' => '2520.00', 'partnerTotalTax' => '504.00', 'partnerTotalGross' => '3024.00'));
 		$deal = array('status' => 'open', 'isWon' => false, 'isClosed' => false, 'stageId' => 3, 'stageKey' => 'negotiation', 'stageName' => 'Negotiation',
 			'stagePosition' => 3, 'probability' => 60, 'value' => '2800.00', 'currency' => 'EUR', 'expectedCloseDate' => '2026-12-15', 'lostReason' => null,
@@ -453,7 +454,7 @@ class ConfigboxWebhookEventDocs {
 			),
 
 			'order.status_changed' => array(
-				'summary' => 'An order\'s status changed: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`. `changes.status` has the status before and after.',
+				'summary' => 'An order\'s status changed: `pending`, `confirmed`, `partly_shipped` (some of its parcels have left), `shipped`, `completed` or `cancelled`. `changes.status` has the status before and after.',
 				'fires' => array(
 					'The back office: saving the order with a new status.',
 					'The REST API: `PATCH /cbx-api/v1/commerce/orders/{id}` with `status`; the back-office MCP `cbx_change_commerce_record`.',
@@ -466,7 +467,7 @@ class ConfigboxWebhookEventDocs {
 					'Paying an order that is not pending.',
 				),
 				'uses' => 'Start production when an order is confirmed, tell a shipping tool or the customer\'s ERP when it shipped, cancel it elsewhere. Any status can follow any other from the back office or the API, also back to `pending`.',
-				'changes' => array('status' => array('string', 'Before and after: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`.')),
+				'changes' => array('status' => array('string', 'Before and after: `pending`, `confirmed`, `partly_shipped`, `shipped`, `completed` or `cancelled`.')),
 				'related' => array(
 					'order.paid' => $settle,
 				),
@@ -1102,7 +1103,7 @@ class ConfigboxWebhookEventDocs {
 				'fires' => array(
 					'The customer area, **AI agents** tab: the customer ends the access or withdraws the request.',
 					'The back office: somebody at the store ends it on its card.',
-					'The store revokes the API key of a system access - in the back office under API keys, with the MCP tool `cbx_revoke_api_key` or with `configbox:token:revoke`.',
+					'The store revokes the API key of a system access - in the back office under API keys, with the MCP tool `cbx_revoke_api_key` or with `cbx:key:revoke`.',
 					'A person is taken out of a company or a sales partner\'s team: their personal system accesses end with them.',
 				),
 				'notFired' => array(
@@ -1149,10 +1150,11 @@ class ConfigboxWebhookEventDocs {
 				'fires' => array(
 					'The back office: **Recommendations**, assign one.',
 					'The MCP tool `cbx_change_recommendation` with `change` `assign` (or `create` with an assignee).',
+					'The REST API or the MCP entity tools changing `assigned_to_id` of a recommendation.',
 				),
 				'notFired' => array(
 					'Assigning it to the person who has it already, or only changing its deadline.',
-					'Changing `assigned_to_id` through the REST API or the MCP entity tools.',
+					'Creating a recommendation with an assignee through the REST API or the MCP entity tools: only `recommendation.created` is sent.',
 				),
 				'uses' => $uses.' Notify the new assignee in the tool they work in.',
 				'changes' => array('assigned_to_id' => array('integer or null', 'The back-office user it was assigned to, before and after; `null` is nobody.')),

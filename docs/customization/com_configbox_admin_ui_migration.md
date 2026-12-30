@@ -6,6 +6,12 @@ form & list markup, CSS and JavaScript, and **deliberately introduced breaking c
 HTML structure and CSS class names. This guide tells you exactly what changed and
 how to amend your customizations.
 
+> **This page is about the step from CBX 3 to CBX 4 and stays as it was written for that step.** Since CBX 4.2
+> the component's scripts are ES modules (your own may be ES modules or AMD), the Dragtable library is gone with
+> its classes, and jQuery UI's date picker is replaced by the component's own calendar. For scripts of today
+> read [Assets & JavaScript](com_configbox_assets_and_amd.md), for what changed in 4.2
+> [the breaking changes](cbx_services_breaking_changes.md).
+
 If you only customize the **frontend** (configurator, cart, checkout, customer form), or you do not
 override admin templates / target admin CSS classes, you are very likely unaffected — but skim §1 to be
 sure.
@@ -261,9 +267,7 @@ generic classes (`.key`, `.value`, `.active`, `.opened`, `.flash`, BS grid) are 
 Also: the shared button utility `.backend-button-small` → **`.cb-btn-small`**; `.kenedo-page-title` (in the
 few custom views still using it) → **`.cb-title`**.
 
-> **Kept — do NOT change:** the vendored **dragtable** classes on the calc matrix
-> (`.dragtable-drag-handle`, `.dragtable-drag-boundary`, `.dragtable-col-placeholder`, …) are third-party
-> library API and are unchanged. All `.trigger-*` hooks (`.trigger-add-row`, `.trigger-add-column`,
+> **Kept — do NOT change:** all `.trigger-*` hooks (`.trigger-add-row`, `.trigger-add-column`,
 > `.trigger-remove`, `.trigger-edit-rule`, `.trigger-toggle-sub-items`, …), `.kenedo-popup*`,
 > `.kenedo-new-tab`, and the shared `.item`/`.bracket`/`.operator`/`.parameter`/`.input`/`.selected` calc-item
 > primitives are unchanged.

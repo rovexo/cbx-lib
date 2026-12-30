@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelRegionalSalesManagers::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Customer\Models\RegionalSalesManagersModel::getPropertyDefinitions()
  * Table:      #__cbx_regional_sales_manager
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelRegionalSalesManagers, not here.
+ * Rovexo\CbxCore\Customer\Models\RegionalSalesManagersModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_regional_sales_manager record - the storage-data object
- * ConfigboxModelRegionalSalesManagers::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Customer\Models\RegionalSalesManagersModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordRegionalSalesManager.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

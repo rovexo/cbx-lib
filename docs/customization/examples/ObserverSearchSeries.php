@@ -22,7 +22,7 @@ class ObserverSearchSeries {
 	function onConfigboxGetSearchIndexFields($productId, $languageTag) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `sku`, `product_custom_3` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT `sku`, `product_custom_3` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$product = $db->loadObject();
 
 		if (!$product) {

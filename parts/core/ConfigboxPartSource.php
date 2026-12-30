@@ -106,6 +106,15 @@ abstract class ConfigboxPartSource {
 	}
 
 	/**
+	 * Ready-made settings for well-known systems, for a setting called `preset`: choosing one fills what is still empty.
+	 *
+	 * @return array[] Preset => {title, settings: setting => value}
+	 */
+	public static function getPresets() {
+		return array();
+	}
+
+	/**
 	 * Whether the parts arrive from outside (POST /materials/parts) rather than being fetched. A
 	 * pushed source is skipped by the schedule and has nothing to import on demand.
 	 *
@@ -179,10 +188,11 @@ abstract class ConfigboxPartSource {
 	 * themselves.
 	 *
 	 * @param string $text
+	 * @param string $name A source with several notes gives each a name of its own
 	 * @return array
 	 */
-	protected function infoField($text) {
-		return array('name' => '_about', 'type' => 'info', 'label' => '', 'helpText' => $text);
+	protected function infoField($text, $name = '_about') {
+		return array('name' => $name, 'type' => 'info', 'label' => '', 'helpText' => $text);
 	}
 
 }

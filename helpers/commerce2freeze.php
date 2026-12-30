@@ -4,7 +4,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * Commerce2FreezeService — turn a live cart into a frozen Commerce 2 document (quote or order).
  *
- * Phase 1 reuses the battle-tested legacy live cart (configbox_carts / cart_positions /
+ * Phase 1 reuses the battle-tested legacy live cart (cbx_carts / cart_positions /
  * cart_position_configurations) rather than building a cbx_ cart mirror. This service reads the fully
  * assembled cart details (via ConfigboxModelCart::getCartDetails(), which already resolves products,
  * per-question selections, prices, weights and tax), then FREEZES them into the new document tree:
@@ -102,7 +102,7 @@ class Commerce2FreezeService {
 			// store() throws on failure since the exceptions conversion (which is also when this call
 			// was accidentally dropped ALONG WITH its old === false check - no document row, and every
 			// line insert died on the quote_id/order_id foreign key).
-			$docModel->store($doc);
+			$isQuote ? $docModel->storeMadeFromCart($doc) : $docModel->store($doc);
 			$docId = $doc->id;
 
 			// --- 2. Lines + per-line config -------------------------------------------------------------
@@ -112,6 +112,15 @@ class Commerce2FreezeService {
 			$sums = self::writeLines($cart, $positions, (int) $docId, $isQuote, 0, $treatment);
 			$totalNet = $sums['net'];
 			$totalTax = $sums['tax'];
+
+			// --- 2a. The delivery: a line of its own (Rovexo\CbxCore\Sales\Delivery\DeliveryFreeze - which delivery the
+			// document gets, its line, the order's note of it). Nothing while the store's switch is off. Where no method
+			// fits the order's address and the store takes the order all the same (Settings, Shipping: "When no method fits
+			// the address"), there is no line and the order says that the cost is told later.
+			$frozenDelivery = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Delivery\DeliveryFreeze::class)->freeze($spec, $cart, $doc, $treatment, $isQuote);
+			// As it was written (a store's observer may have changed it: onCbxDeliveryBeforeFreeze)
+			$totalNet += $frozenDelivery ? $frozenDelivery->net : 0.0;
+			$totalTax += $frozenDelivery ? $frozenDelivery->tax : 0.0;
 
 			// --- 3. Roll the frozen line totals up onto the document ------------------------------------
 			$totalDiscount = isset($doc->total_discount) ? (float) $doc->total_discount : 0.0;
@@ -248,7 +257,7 @@ class Commerce2FreezeService {
 		$db = KenedoPlatform::getDb();
 
 		// Locks the cart's row until the transaction ends, and reads what was committed last
-		$db->setPreparedQuery("SELECT `cbx_closed_at`, `cbx_closed_doc_type`, `cbx_closed_doc_id` FROM `#__configbox_carts` WHERE `id` = :id FOR UPDATE", array('id' => (int) $cartId));
+		$db->setPreparedQuery("SELECT `cbx_closed_at`, `cbx_closed_doc_type`, `cbx_closed_doc_id` FROM `#__cbx_carts` WHERE `id` = :id FOR UPDATE", array('id' => (int) $cartId));
 		$cart = $db->loadObject();
 
 		if ($cart && $cart->cbx_closed_at !== null) {
@@ -257,7 +266,7 @@ class Commerce2FreezeService {
 		}
 
 		if ($close) {
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_at` = :at WHERE `id` = :id", array('at' => gmdate('Y-m-d H:i:s'), 'id' => (int) $cartId));
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_closed_at` = :at WHERE `id` = :id", array('at' => gmdate('Y-m-d H:i:s'), 'id' => (int) $cartId));
 			$db->query();
 		}
 	}
@@ -270,7 +279,7 @@ class Commerce2FreezeService {
 	public static function nameCartDocument($cartId, $docType, $docId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_doc_type` = :type, `cbx_closed_doc_id` = :doc WHERE `id` = :id",
+		$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_closed_doc_type` = :type, `cbx_closed_doc_id` = :doc WHERE `id` = :id",
 			array('type' => (string) $docType, 'doc' => (int) $docId, 'id' => (int) $cartId));
 		$db->query();
 	}
@@ -297,7 +306,7 @@ class Commerce2FreezeService {
 
 		try {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_closed_at` = ?, `cbx_closed_doc_type` = ?, `cbx_closed_doc_id` = ? WHERE `id` = ?",
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_closed_at` = ?, `cbx_closed_doc_type` = ?, `cbx_closed_doc_id` = ? WHERE `id` = ?",
 				array(gmdate('Y-m-d H:i:s'), (string) $docType, (int) $docId, (int) $cartId));
 			$db->query();
 
@@ -317,7 +326,7 @@ class Commerce2FreezeService {
 	public static function getCartClosure($cartId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `cbx_closed_at`, `cbx_closed_doc_type`, `cbx_closed_doc_id` FROM `#__configbox_carts` WHERE `id` = ?", array((int) $cartId));
+		$db->setPreparedQuery("SELECT `cbx_closed_at`, `cbx_closed_doc_type`, `cbx_closed_doc_id` FROM `#__cbx_carts` WHERE `id` = ?", array((int) $cartId));
 		$row = $db->loadObject();
 
 		if (!$row || $row->cbx_closed_at === null) {
@@ -711,7 +720,7 @@ class Commerce2FreezeService {
 	}
 
 	/**
-	 * The store's state (#__configbox_states) an address's subdivision names: by its ISO 3166-2 code within
+	 * The store's state (#__cbx_states) an address's subdivision names: by its ISO 3166-2 code within
 	 * the country - written in full (`US-CA`) or without the country (`CA`).
 	 *
 	 * @param int    $countryId       The address's country
@@ -728,8 +737,8 @@ class Commerce2FreezeService {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT s.`id`
-			FROM `#__configbox_states` AS s
-			JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id`
+			FROM `#__cbx_states` AS s
+			JOIN `#__cbx_countries` AS c ON c.`id` = s.`country_id`
 			WHERE s.`country_id` = :country AND (s.`iso_code` = :code OR s.`iso_code` = CONCAT(c.`country_2_code`, '-', :bare))
 			ORDER BY (s.`iso_code` = :exact) DESC, s.`id`
 			LIMIT 1", array('country' => (int) $countryId, 'code' => $code, 'bare' => $code, 'exact' => $code));
@@ -1638,6 +1647,12 @@ class Commerce2FreezeService {
 			'base_price_net' => isset($pd->basePriceNet) ? (float) $pd->basePriceNet : 0,
 			'taxclass_id'    => isset($pd->taxclass_id) ? $pd->taxclass_id : null,
 			'weight'         => isset($position->weight) ? (float) $position->weight : 0,
+			// The size of one piece and how pieces are packed: a quote's shipping is priced from its lines
+			'size'           => isset($position->size) ? array($position->size->length, $position->size->width, $position->size->height) : null,
+			'size_unit'      => (string) CbSettings::getInstance()->get('dimensionunits'),
+			'parcel_pieces'  => isset($pd->parcel_pieces) ? max(1, (int) $pd->parcel_pieces) : 1,
+			'parcel_padding' => isset($pd->parcel_padding) ? (float) $pd->parcel_padding : 0,
+			'parcel_weight'  => isset($pd->parcel_weight) ? (float) $pd->parcel_weight : 0,
 			// What the customer was told: the delivery time and whether the line is made to their specification (no
 			// right of withdrawal) - frozen, so a later change to the product does not rewrite an order
 			'dispatch_time'  => isset($pd->dispatch_time) ? (int) $pd->dispatch_time : 0,

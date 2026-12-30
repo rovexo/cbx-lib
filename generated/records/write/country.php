@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCountries::getPropertyDefinitions()
- * Table:      #__configbox_countries
+ * Source:     Rovexo\CbxCore\Store\Models\CountriesModel::getPropertyDefinitions()
+ * Table:      #__cbx_countries
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCountries, not here.
+ * Rovexo\CbxCore\Store\Models\CountriesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_countries record - the storage-data object
- * ConfigboxModelCountries::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_countries record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\CountriesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCountry.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -29,9 +29,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property string      $custom_3                    Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox.
  * @property string      $custom_4                    Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox.
  * @property string|null $custom_translatable_1_de_DE de-DE text of `custom_translatable_1`; NULL when the request did not carry it
- * @property string|null $custom_translatable_1_en_US en-US text of `custom_translatable_1`; NULL when the request did not carry it
+ * @property string|null $custom_translatable_1_en_GB en-GB text of `custom_translatable_1`; NULL when the request did not carry it
  * @property string|null $custom_translatable_2_de_DE de-DE text of `custom_translatable_2`; NULL when the request did not carry it
- * @property string|null $custom_translatable_2_en_US en-US text of `custom_translatable_2`; NULL when the request did not carry it
+ * @property string|null $custom_translatable_2_en_GB en-GB text of `custom_translatable_2`; NULL when the request did not carry it
  * @property int|string  $id                          Identifies the record on an update; empty or absent on a create.
  * @property bool|string $in_eu_vat_area              In EU VAT area — Whether the country is inside the EU VAT area. Drives reverse-charge determination, which is why it does not simply follow EU membership - some territories differ.
  * @property int|string  $ordering                    Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand.

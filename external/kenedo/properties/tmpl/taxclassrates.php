@@ -11,7 +11,7 @@ defined('CB_VALID_ENTRY') or die();
  * @var $this KenedoPropertyTaxclassrates
  */
 $taxClasses = ConfigboxPrices::getTaxClasses();
-$withSecondTax = ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_class_rates', 'tax2_rate');
+$withSecondTax = ConfigboxUpdateHelper::tableFieldExists('#__cbx_tax_class_rates', 'tax2_rate');
 
 ?>
 <table class="tax-class-rates">

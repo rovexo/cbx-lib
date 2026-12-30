@@ -18,7 +18,7 @@ All paths are relative to `docroot/components/com_configbox/`.
 ## 0. Mental model
 
 A **rule** decides a single boolean: *does this question/answer apply?* It is attached to a
-**question** (`#__configbox_questions.rules`) or to an **answer** (`#__configbox_answers.rules`).
+**question** (`#__cbx_questions.rules` (old name `#__configbox_questions`)) or to an **answer** (`#__cbx_answers.rules` (old name `#__configbox_answers`)).
 
 - For a **question**: rule true ⇒ show the question; with **negation** ⇒ hide it when true.
 - For an **answer**: same, for an individual option.
@@ -40,11 +40,11 @@ custom type lives in `docs/customization/examples/CustomConditionExample.php`; i
 ## 1. Storage — what a rule actually is
 
 A rule is a **JSON string** stored in a single text column:
-- `#__configbox_questions.rules` — question-level rule (`models/questions.php:581`, property `type=>'rule'`).
-- `#__configbox_answers.rules` — answer-level rule (`models/answers.php:508`).
+- `#__cbx_questions.rules` — question-level rule (`src/Catalog/Models/QuestionsModel.php`, property `type=>'rule'`).
+- `#__cbx_answers.rules` — answer-level rule (`src/Catalog/Models/AnswersModel.php`).
 
 The column is wired up as a Kenedo property of type **`rule`**
-(`external/kenedo/properties/rule.php` → `KenedoPropertyRule`). That property class:
+(`src/Framework/Properties/Types/RuleProperty.php` → `KenedoPropertyRule`). That property class:
 - renders the human-readable rule in list cells via `ConfigboxRulesHelper::getRuleHtml(...)`,
 - re-maps IDs when a product is copied (`copyRule()`), and
 - **validates the rule before it is stored** (`check()` → `getRuleErrors()`, §6).
@@ -104,10 +104,10 @@ persisted data and the calc-code DSL's function name.
 ## 2. Creating a rule in the backend (the editor)
 
 ### 2.1 Where the editor lives
-- Controller: `controllers/adminruleeditor.php` — a thin shell; its only job is to return the view.
-- View: `views/adminruleeditor/view.html.php` (`ConfigboxViewAdminRuleeditor`) + `tmpl/default.php`.
+- Controller: `src/Configurator/Controllers/Admin/RuleEditorController.php` — a thin shell; its only job is to return the view.
+- View: `src/Configurator/Views/Admin/RuleEditorView.php` (`ConfigboxViewAdminRuleeditor`) + `tmpl/default.php`.
 - JS module: `assets/javascript/rule-editor.js` (loaded via `configbox/ruleEditor::initRuleEditor`,
-  see `view.html.php:getJsInitCallsEach`).
+  see `getJsInitCallsEach()` in the view class).
 - CSS: `assets/css/editor-picker.css` (the question-first picker, shared with the formula editor) +
   `assets/css/rule-editor.css`.
 
@@ -118,25 +118,25 @@ On a question/answer edit form, the `rule` property renders (`properties/tmpl/ru
 - a read-only HTML rendering of the current rule (`ConfigboxRulesHelper::getRuleHtml($rule, false)`);
 - buttons: Change / Delete / Copy / Paste; and an empty `.rule-editor-modal`.
 
-Clicking **Change** (handler on `.trigger-edit-rule`, `assets/javascript/properties/rule.js:91` —
+Clicking **Change** (handler on `.trigger-edit-rule`, `assets/javascript/properties/rule.js` —
 the rule property's own JS module, no longer `admin.js`) loads the editor view (by
 `data-editor-url`) into a Bootstrap modal and stores a back-reference to the originating form
-property via `modal.data('form-property', ...)` (`rule.js:139`). The current rule JSON is passed
+property via `modal.data('form-property', ...)` (`rule.js`). The current rule JSON is passed
 to the view as the `rule` request param.
 
 ### 2.3 How the editor builds its picker (server side)
-`ConfigboxViewAdminRuleeditor::prepareTemplateVars()` (`view.html.php:125`):
+`ConfigboxViewAdminRuleeditor::prepareTemplateVars()`:
 1. Reads `rule`, `productId`, `pageId`, `usageIn` from the request.
 2. Renders the current rule into editable HTML: `ConfigboxRulesHelper::getRuleHtml($rule)` (§3.4).
 3. Picks the heading text by context ("Show the question if…" vs "Show the answer if…") and the
    negated variants.
-4. `prepareQuestions()` (`:166`): loads the product's questions in page and question order
+4. `prepareQuestions()`: loads the product's questions in page and question order
    (`ConfigboxRulesHelper::getQuestions($productId)`) and, for each one the cache knows, asks the
    generic question condition for the chips that question offers
    (`ConfigboxConditionQuestionProperty::getQuestionConditionsHtml()`, §4.3): one group per field
    group the question's type declares. A product with more than ten questions also gets a page
    filter and a title filter.
-5. `prepareOtherConditions()` (`:214`): enumerates the condition types
+5. `prepareOtherConditions()`: enumerates the condition types
    (`ConfigboxCondition::getConditionTypeNames()`, §5.1) in a fixed order for the stock ones
    (`Calculation`, `DateDifference`, `CustomerGroup`) and then whatever the site added, skips a type whose
    `showPanel()` is false or whose panel is empty, and keeps title (`getTypeTitle()`) and panel
@@ -146,10 +146,10 @@ to the view as the `rule` request param.
 > of the non-question entries is the explicit list in `prepareOtherConditions()`.
 
 ### 2.4 The editing surface (`tmpl/default.php`)
-- A `.cb-rule-area` drop zone (the rule being built) — `tmpl/default.php:29`.
+- A `.cb-rule-area` drop zone (the rule being built) — `tmpl/default.php`.
 - `#combinator-blueprints`: draggable `AND` / `OR` spans
   (`<span class="item combinator" data-type="combinator" data-kind="AND">`).
-- `#condition-picker` (`tmpl/default.php:44`), the question-first picker shared with the formula
+- `#condition-picker` (`tmpl/default.php`), the question-first picker shared with the formula
   editor (`assets/css/editor-picker.css`): on the left a `.cb-editor-question-list` with one `<li>` per
   question (`data-group="question-<id>"`; the page filter and `#question-filter` above it when the
   product is long), then the "Other conditions" `.cb-editor-other-list` with one `<li>` per
@@ -157,12 +157,12 @@ to the view as the `rule` request param.
   `.cb-editor-group` per question and per type (`#cb-editor-group-question-<id>`,
   `#cb-editor-group-type-<Type>`), each holding the draggable `<span class="item condition" …>`
   chips; clicking an entry on the left shows its group and hides the others
-  (`rule-editor.js:325`).
+  (`rule-editor.js`).
 - A `#cb-editor-operator-picker-blueprint` (full = 6 operators, short = is/is-not,
-  `tmpl/default.php:99`) shown when the user clicks a condition's operator; a chip carrying
+  `tmpl/default.php`) shown when the user clicks a condition's operator; a chip carrying
   `cb-rule-condition--short-operators` (a choice or a text field) gets the short one
-  (`rule-editor.js:235`).
-- A negation `<select class="cb-rule-negated">` (Show-if vs Hide-if, `tmpl/default.php:23`).
+  (`rule-editor.js`).
+- A negation `<select class="cb-rule-negated">` (Show-if vs Hide-if, `tmpl/default.php`).
 - Buttons: Put-in-brackets, Remove-selected, Limit-condition-width, Cancel, **Save**.
 
 The editor's own DOM selectors carry a `cb-` prefix (`.cb-rule-area`, `.cb-rule-negated`,
@@ -170,16 +170,16 @@ The editor's own DOM selectors carry a `cb-` prefix (`.cb-rule-area`, `.cb-rule-
 serializer reads.
 
 The user drags conditions and combinators into `.cb-rule-area`, sets operators (click
-`.cb-rule-condition-operator` → pick, `rule-editor.js:226`), types values into `.input` fields, and
-can group selected items into brackets (`putInBrackets`, `rule-editor.js:544`).
+`.cb-rule-condition-operator` → pick, `rule-editor.js`), types values into `.input` fields, and
+can group selected items into brackets (`putInBrackets`, `rule-editor.js`).
 
 ### 2.5 Serializing the DOM back to JSON (`rule-editor.js`)
-**Save** → `storeRule()` (`rule-editor.js:344`):
-1. `getRuleItems(.cb-rule-area)` (`:424`) walks the DOM children with class `.item`:
+**Save** → `storeRule()` (`rule-editor.js`):
+1. `getRuleItems(.cb-rule-area)` walks the DOM children with class `.item`:
    - `bracket` → recurse into children (becomes a nested array);
    - `function` (calc-term functions) → also collect `.parameter` sub-items;
    - everything else → `getItemMetadata(item)`.
-2. `getItemMetadata(item)` (`:489`) builds the condition object by reading **every `data-*`
+2. `getItemMetadata(item)` builds the condition object by reading **every `data-*`
    attribute** of the span (jQuery `.data()` camel-cases them: `data-question-id` → `questionId`,
    `data-field` → `field`, `data-answer-id` → `answerId`), skipping jQuery-UI internals, **plus**
    every child `.input` value keyed by its `data-data-key`. Numeric inputs are normalized: the
@@ -191,7 +191,7 @@ can group selected items into brackets (`putInBrackets`, `rule-editor.js:544`).
    read-only HTML version is copied back into the form. The modal closes.
 
 The rule is now just a pending change in the question/answer form; pressing the form's own Save
-persists `#__configbox_questions.rules` / `#__configbox_answers.rules` through the standard model
+persists `#__cbx_questions.rules` / `#__cbx_answers.rules` through the standard model
 store.
 
 ---
@@ -206,25 +206,24 @@ not part of the distribution, which is why this section documents the evaluation
 ```php
 ConfigboxRulesHelper::ruleIsFollowed($jsonRule, $recordType, $recordId, $cartPositionId = NULL)
 ```
-(`rules.php:62`)
+(`rules.php`)
 - Empty rule (`''` / `'[]'`) ⇒ returns `true` (always applies).
 - Loads the **current selections** for the configuration via
-  `ConfigboxConfiguration::getInstance($cartPositionId)->getSelections()` (`:87`). These already
+  `ConfigboxConfiguration::getInstance($cartPositionId)->getSelections()`. These already
   include **simulated (sim) selections** transparently — critical for the consistency loop (§4.5).
 - Delegates to `getEvaluationResult($jsonRule, $selections)`.
 
-### 3.2 The core: `getEvaluationResult($jsonRule, $selections)` (`rules.php:106`)
+### 3.2 The core: `getEvaluationResult($jsonRule, $selections)` (`rules.php`)
 1. Cache key = `serialize([$jsonRule, $selections])`; results memoized in `self::$resultCache`.
-2. On first use it runs a **license check** (`checkLicense('rules')`, `:113`). (There's a
-   deliberate comment about *not* using `self::` in spots to thwart wrapper-class license bypasses;
-   the license path itself `@eval()`s server-returned code at `rules.php:1350` — a separate concern.)
+2. On first use it runs a **license check** (`checkLicense('rules')`, see
+   [Licensing](com_configbox_licensing.md)).
 3. `getConditions($jsonRule)` = `json_decode($jsonRule, true)`; a decode failure surfaces a system
    message and returns `false`.
 4. `getConditionsCode($conditions, $selections)` (§3.3) builds a PHP boolean **string**.
-5. `$evalCode = 'return ('.$ruleCode.');'` → `@eval($evalCode)` (`:139`), wrapped in a
+5. `$evalCode = 'return ('.$ruleCode.');'` → `@eval($evalCode)`, wrapped in a
    `ParseError` catch that logs the offending eval string and rule.
 
-### 3.3 Building the code: `getConditionsCode($conditions, $selections)` (`rules.php:166`)
+### 3.3 Building the code: `getConditionsCode($conditions, $selections)` (`rules.php`)
 Walks the array and concatenates a string:
 - If the first item is a `negation` ⇒ open with `!( ` and close with ` )` at the end.
 - **bracket** (no `type`, or `type=='bracket'`) ⇒ recurse, wrapped in ` ( … ) `.
@@ -248,15 +247,15 @@ return (  true  AND  ( false )  );
 > *values* are not an injection vector.
 
 ### 3.4 Rendering a rule as HTML
-`getRuleHtml($jsonRule, $forEditing)` (`:380`) → `getConditionsHtml()` (`:416`) mirrors the eval
-walk but emits HTML: brackets → `<span class="bracket item">…`, combinators → `getCombinatorMarkup`
-(`:444`), conditions → `getCondition($type)->getConditionHtml($data, $forEditing)`. `$forEditing`
+`getRuleHtml($jsonRule, $forEditing)` → `getConditionsHtml()` mirrors the eval
+walk but emits HTML: brackets → `<span class="bracket item">…`, combinators → `getCombinatorMarkup`,
+conditions → `getCondition($type)->getConditionHtml($data, $forEditing)`. `$forEditing`
 toggles editable `.input`s vs read-only `.condition-value` spans.
 
 ### 3.5 Caching & performance
 - Per-request memoization keyed on `serialize([$jsonRule, $selections])`.
 - Condition instances are singletons (`ConfigboxCondition::$instances`, `getCondition()` at
-  `ConfigboxCondition.php:38`).
+  `ConfigboxCondition.php`).
 - **Hot path warning:** rules are evaluated on **every selection change**, once per
   question/answer, inside the consistency `do…while` loop — and `QuestionProperty` conditions call
   `ConfigboxQuestion::getQuestion()` and read the field through `getFieldValue()`, which for the
@@ -288,7 +287,7 @@ Every condition type is a subclass of the abstract `classes/ConfigboxCondition.p
   and as `QuestionProperty` does: its chips are listed per question instead).
 - `containsQuestionId / containsAnswerId / containsCalculationId($data, $id): bool` — let the app
   know the condition references an entity, so deletion of that entity can be blocked (used by
-  `ruleContainsQuestion/Answer/Calculation`, `rules.php:210-380`).
+  `ruleContainsQuestion/Answer/Calculation`, `rules.php`).
 - `getCopiedConditionData($conditionData, $copyIds): array` — re-map referenced IDs when a product
   is copied (e.g. `QuestionProperty` remaps `questionId`, `answerId` and, for the `selected` field of
   an answer-taking question, `value` via the `$copyIds` map).
@@ -312,15 +311,15 @@ Every condition type is a subclass of the abstract `classes/ConfigboxCondition.p
   (`normalized()`), so a condition still saying `selectedAnswer.id` or `selection` — from a
   table no migration knows, or a writer that still emits the old names — evaluates as
   `selected`. It has **no panel**
-  (`showPanel()` false, `:37`): the editor lists its chips under each question via
-  `getQuestionConditionsHtml()` (`:174`), grouped by the field's `group`. `getValidationErrors()`
-  (`:235`) refuses a missing question, a field the type does not declare, an operator the field
+  (`showPanel()` false): the editor lists its chips under each question via
+  `getQuestionConditionsHtml()`, grouped by the field's `group`. `getValidationErrors()`
+  refuses a missing question, a field the type does not declare, an operator the field
   cannot take, a value of the wrong kind, and an answer that is not the question's.
-  `remapReferences()` (`:379`) remaps `questionId`, `answerId` and the `value` of `selected` on an
+  `remapReferences()` remaps `questionId`, `answerId` and the `value` of `selected` on an
   answer-taking question, for product copy and transfer alike. The per-type sub-view
   `views/adminruleeditor_questionproperty/` is gone. The runtime API's `explainQuestion`
   projection labels blockers through the same field declaration
-  (`ConfigboxConfiguratorApiHelper::projectCondition()`, `helpers/configuratorapi.php:1345`:
+  (`ConfigboxConfiguratorApiHelper::projectCondition()`, `helpers/configuratorapi.php`:
   `fieldTitle`, `valueLabel`, `currentValueLabel`).
 - **`Calculation`** (`...ConditionCalculation.php`) — runs `ConfigboxCalculation::calculate($calcId, …, $selections)`
   and compares the result; remaps `calcId` on copy.
@@ -361,12 +360,12 @@ and the extension point depends on what the condition is about:
   rest of §5 covers; the full guide is `customization/com_configbox_custom_rule_conditions.md`.
 
 ### 5.1 Discovery mechanism
-`ConfigboxCondition` scans two directories (`ConfigboxCondition.php:74` and `:104`):
+`ConfigboxCondition` scans two directories (`getConditionClassNames()` in `classes/ConfigboxCondition.php`):
 1. `…/com_configbox/classes/rule_condition_types` (shipped types)
 2. `KenedoPlatform::p()->getDirCustomization().'/rule_condition_types'` (your custom types)
 
 On Joomla, `getDirCustomization()` =
-`…/components/com_configbox/data/customization` (`platforms/joomla/general.php:995`). So custom
+`…/components/com_configbox/data/customization` (`Site/JoomlaPaths.php` of the Joomla host). So custom
 condition files go in:
 
 ```
@@ -381,7 +380,7 @@ extension dirs exist: `data/customization/templates`, `…/model_property_custom
 - `getConditionClassNames()` / `getConditionTypeNames()` derive type names by stripping the
   `ConfigboxCondition` / `CustomCondition` prefix from the class/file name.
 - `getCondition($type)` resolves the class by trying **`ConfigboxCondition<Type>` first, then
-  `CustomCondition<Type>`** (`ConfigboxCondition.php:46-58`).
+  `CustomCondition<Type>`** (`ConfigboxCondition.php`).
 
 ### 5.2 Naming rules (must follow exactly)
 - File: `data/customization/rule_condition_types/CustomCondition<Type>.php`
@@ -479,7 +478,7 @@ engine evaluates it on every selection change.
 - **Performance:** `getEvaluationResult` is on the per-keystroke hot path; memoize external lookups.
 - **No effects in the condition** — a condition only returns true/false. To *do* something on a
   selection (auto-select, require, deselect), that's the configurator/consistency engine
-  (`getInconsistencies` / `getAutoSelectItems`, `rules.php:632/1016`) plus the question's
+  (`getInconsistencies` / `getAutoSelectItems`, `rules.php`) plus the question's
   `behavior_on_activation` / `behavior_on_changes` / `behavior_on_inconsistency` settings — not the
   rule type.
 - **i18n:** title via `getTypeTitle()`/`CONDITION_TYPE_<Name>` language key; UI strings via `KText::_`.

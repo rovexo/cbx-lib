@@ -1,4 +1,8 @@
 <?php
+
+use Rovexo\CbxCore\Catalog\Transfer\PackageClassNames;
+use Rovexo\CbxCore\Cbx;
+
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -57,8 +61,16 @@ class ConfigboxProductTransferHelper {
 	/**
 	 * Package format version. Bumped when the on-disk shape changes in a way an older reader could
 	 * not cope with; the importer refuses a package newer than it knows.
+	 *
+	 * Version 2 (CBX 4.2): a package names models by their classes under the namespace
+	 * (Rovexo\CbxCore\Catalog\Models\ProductsModel) where version 1 had the names from before the namespaces
+	 * (ConfigboxModelProducts): `modelName` of every node, `model` of every reference, the keys of `ownedIds`.
+	 * Version 1 is still read - readProductPackage() hands out every package with today's names. A site that
+	 * has not been updated refuses a version 2 package and says to update, as for any newer format.
+	 *
+	 * @see \Rovexo\CbxCore\Catalog\Transfer\PackageClassNames
 	 */
-	const FORMAT_VERSION = 1;
+	const FORMAT_VERSION = 2;
 
 	const MANIFEST_NAME = 'manifest.json';
 
@@ -191,7 +203,7 @@ class ConfigboxProductTransferHelper {
 	/**
 	 * The two version numbers that decide whether a package fits this install.
 	 *
-	 * Both come from #__configbox_system_vars, because those are the numbers that say what the
+	 * Both come from #__cbx_system_vars, because those are the numbers that say what the
 	 * SCHEMA is - the file version of the component says what the code is, and a package cares about
 	 * the shape of the tables it is going into. The customization one matters just as much: a site
 	 * with a customization layer has columns and models the exporting site may not have had.
@@ -309,6 +321,7 @@ class ConfigboxProductTransferHelper {
 			'formatVersion' => self::FORMAT_VERSION,
 			'exportedAt'    => gmdate('c'),
 			'source'        => array(
+				// The host's name, for whoever reads it
 				'platform'      => KenedoPlatform::getName(),
 				'versions'      => self::getVersionInfo(),
 			),
@@ -471,6 +484,7 @@ class ConfigboxProductTransferHelper {
 			'formatVersion' => self::FORMAT_VERSION,
 			'exportedAt'    => gmdate('c'),
 			'source'        => array(
+				// The host's name, for whoever reads it
 				'platform' => KenedoPlatform::getName(),
 				'versions' => self::getVersionInfo(),
 			),
@@ -525,7 +539,7 @@ class ConfigboxProductTransferHelper {
 		$calculations = self::collectCalculations($productId, $tree);
 
 		foreach ($calculations as $calculation) {
-			$ownedIds['ConfigboxModelCalculations'][] = (int)$calculation['record']['id'];
+			$ownedIds[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class][] = (int)$calculation['record']['id'];
 		}
 
 		// Now every reference in the tree can be classified, because we know what is in the package.
@@ -555,7 +569,9 @@ class ConfigboxProductTransferHelper {
 	 * @return string
 	 */
 	public static function getFingerprint($productId) {
-		return hash('sha256', (string) json_encode(self::getContent($productId)));
+		// Over the names as package format 1 had them: a fingerprint is kept (the working copy of the builder)
+		// and compared later, and one made before the update must still match. @see PackageClassNames::inOldNames()
+		return hash('sha256', (string) json_encode(self::getContentForHashes($productId)));
 	}
 
 	/**
@@ -579,6 +595,17 @@ class ConfigboxProductTransferHelper {
 		$clean($content);
 
 		return $content;
+	}
+
+	/**
+	 * getContent() for a hash that is kept and compared later: with the class names as package format 1 had
+	 * them, so that a hash made by an older version of the component matches one made now.
+	 *
+	 * @param int $productId
+	 * @return array
+	 */
+	public static function getContentForHashes($productId) {
+		return Cbx::get(PackageClassNames::class)->inOldNames(self::getContent($productId));
 	}
 
 	/**
@@ -668,7 +695,7 @@ class ConfigboxProductTransferHelper {
 		$calculationIds = array();
 
 		// Owned by the product
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_calculations` WHERE `product_id` = :productId", array('productId' => (int)$productId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_calculations` WHERE `product_id` = :productId", array('productId' => (int)$productId));
 		foreach ($db->loadResultList() as $id) {
 			$calculationIds[(int)$id] = true;
 		}
@@ -719,7 +746,7 @@ class ConfigboxProductTransferHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_calculations` WHERE `id` = :id", array('id' => (int)$calculationId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_calculations` WHERE `id` = :id", array('id' => (int)$calculationId));
 		$record = $db->loadAssoc();
 
 		if (!$record) {
@@ -731,7 +758,7 @@ class ConfigboxProductTransferHelper {
 
 		if ($record['type'] === 'formula') {
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_calculation_formulas` WHERE `id` = :id", array('id' => (int)$calculationId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_calculation_formulas` WHERE `id` = :id", array('id' => (int)$calculationId));
 			$payload['formula'] = $db->loadAssoc();
 
 			if ($payload['formula']) {
@@ -741,10 +768,10 @@ class ConfigboxProductTransferHelper {
 		}
 		elseif ($record['type'] === 'matrix') {
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_calculation_matrices` WHERE `id` = :id", array('id' => (int)$calculationId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_calculation_matrices` WHERE `id` = :id", array('id' => (int)$calculationId));
 			$payload['matrix'] = $db->loadAssoc();
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_calculation_matrices_data` WHERE `id` = :id ORDER BY `ordering`", array('id' => (int)$calculationId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_calculation_matrices_data` WHERE `id` = :id ORDER BY `ordering`", array('id' => (int)$calculationId));
 			$payload['matrixData'] = $db->loadAssocList();
 
 			foreach (array('column_calc_id', 'row_calc_id', 'calcmodel_id_multi') as $key) {
@@ -756,7 +783,7 @@ class ConfigboxProductTransferHelper {
 		}
 		elseif ($record['type'] === 'code') {
 
-			$db->setPreparedQuery("SELECT * FROM `#__configbox_calculation_codes` WHERE `id` = :id", array('id' => (int)$calculationId));
+			$db->setPreparedQuery("SELECT * FROM `#__cbx_calculation_codes` WHERE `id` = :id", array('id' => (int)$calculationId));
 			$payload['code'] = $db->loadAssoc();
 
 			if ($payload['code'] && preg_match_all('/Calculation\(\s*(\d+)\s*\)/i', $payload['code']['code'] ?? '', $matches)) {
@@ -1001,7 +1028,7 @@ class ConfigboxProductTransferHelper {
 				$external[] = array(
 					'path'         => $nodePath,
 					'property'     => $property->propertyName,
-					'model'        => 'ConfigboxModelCustomerGroups',
+					'model'        => \Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::class,
 					'id'           => (int)$override['group_id'],
 					'displayKey'   => 'title',
 					'displayValue' => self::getCustomerGroupName((int)$override['group_id']),
@@ -1081,7 +1108,7 @@ class ConfigboxProductTransferHelper {
 		if ($names === NULL) {
 			$names = array();
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("SELECT `id`, `title` FROM `#__configbox_groups`");
+			$db->setQuery("SELECT `id`, `title` FROM `#__cbx_groups`");
 			foreach ($db->loadObjectList() as $group) {
 				$names[(int)$group->id] = $group->title;
 			}
@@ -1148,7 +1175,7 @@ class ConfigboxProductTransferHelper {
 	 * @return string The readable part, e.g. 'Pages' for ConfigboxModelPages
 	 */
 	public static function getShortModelName($modelName) {
-		return substr($modelName, strpos($modelName, 'Model') + 5);
+		return \Rovexo\CbxCore\Framework\Mvc\ClassNames::nameOf((string) $modelName, 'Model');
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -1158,13 +1185,13 @@ class ConfigboxProductTransferHelper {
 	/**
 	 * Whether importing this package would put PHP on this server that it is not already running.
 	 *
-	 * THE QUESTION THE SCOPE CHECK ACTUALLY ASKS. code:write exists because importing a package can
-	 * install PHP the engine then evaluates, and catalog:write must not cover that. But an EXACT-mode
+	 * THE QUESTION THE SCOPE CHECK ACTUALLY ASKS. code:manage exists because importing a package can
+	 * install PHP the engine then evaluates, and catalog:manage must not cover that. But an EXACT-mode
 	 * import of a package whose code calculations are byte-identical to the ones already stored under
 	 * those same ids installs nothing: the engine runs exactly what it ran a second earlier.
 	 *
 	 * That is not a hypothetical case, it is the ordinary one. The authoring assistant snapshots a
-	 * product before it writes to it, and the snapshot is taken under catalog:write - so a product
+	 * product before it writes to it, and the snapshot is taken under catalog:manage - so a product
 	 * carrying a code calculation got a backup that could never be restored, and the way back was
 	 * closed on precisely the products where a mistake costs most. The refusal even arrived as a
 	 * complaint about importing foreign PHP, which is not what was happening.
@@ -1207,12 +1234,12 @@ class ConfigboxProductTransferHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		foreach ($carried as $calculationId => $code) {
+		foreach ($carried as $calculation) {
 
-			$db->setPreparedQuery("SELECT `code` FROM `#__configbox_calculation_codes` WHERE `id` = :id", array('id' => (int)$calculationId));
+			$db->setPreparedQuery("SELECT `code` FROM `#__cbx_calculation_codes` WHERE `id` = :id", array('id' => $calculation['id']));
 			$stored = $db->loadResult();
 
-			if ($stored === null || (string)$stored !== (string)$code) {
+			if ($stored === null || $calculation['code'] === null || (string) $stored !== $calculation['code']) {
 				return true;
 			}
 
@@ -1223,14 +1250,14 @@ class ConfigboxProductTransferHelper {
 	}
 
 	/**
-	 * The code calculations a package carries, as calculation id => code.
+	 * The code a package carries, each with the calculation it is for.
 	 *
 	 * Structural, unlike packageCarriesCode()'s shape test: it reads the `calculations` list each
 	 * product graph carries, because the answer here has to be WHICH code under WHICH id, and a row
 	 * it cannot place is a row it must not vouch for.
 	 *
 	 * @param string $zipPath
-	 * @return array<int, string>
+	 * @return list<array{id: int, code: string|null}>
 	 * @throws KenedoValidationException if the file is not a readable package
 	 */
 	protected static function collectPackageCodeCalculations($zipPath) {
@@ -1249,20 +1276,8 @@ class ConfigboxProductTransferHelper {
 
 			$graph = json_decode((string) $zip->getFromIndex($i), true);
 
-			foreach ((array) ($graph['calculations'] ?? array()) as $calculation) {
-
-				if (!isset($calculation['record']['type']) || $calculation['record']['type'] !== 'code') {
-					continue;
-				}
-
-				$id = (int) ($calculation['record']['id'] ?? 0);
-
-				if ($id <= 0 || !isset($calculation['payload']['code']['code'])) {
-					continue;
-				}
-
-				$codes[$id] = (string) $calculation['payload']['code']['code'];
-
+			if (is_array($graph)) {
+				$codes = array_merge($codes, Cbx::get(\Rovexo\CbxCore\Catalog\Transfer\PackageCode::class)->collect($graph));
 			}
 
 		}
@@ -1277,10 +1292,10 @@ class ConfigboxProductTransferHelper {
 	 * Whether a package carries any CODE calculation - PHP the engine evaluates - and therefore
 	 * whether importing it is installing code.
 	 *
-	 * Read for the scope check (importing needs code:write on top of catalog:write when this is true),
+	 * Read for the scope check (importing needs code:manage on top of catalog:manage when this is true),
 	 * so it has to be answerable BEFORE anything is imported and without trusting the manifest to say
-	 * so: every product graph in the package is walked, and a calculation row is recognised by its
-	 * shape (a `type` of "code" beside a `product_id`) wherever it sits in the graph. That is
+	 * so: every product graph in the package is walked, and code is recognised by what the import writes
+	 * (PackageCode) wherever it sits in the graph. That is
 	 * deliberately looser than knowing the exact nesting - the check must keep working if the package
 	 * layout changes, and a false positive only asks for a scope the caller may already hold.
 	 *
@@ -1305,7 +1320,7 @@ class ConfigboxProductTransferHelper {
 			$graph = json_decode((string) $zip->getFromIndex($i), true);
 
 			if (is_array($graph)) {
-				$carries = self::graphHasCodeCalculation($graph);
+				$carries = Cbx::get(\Rovexo\CbxCore\Catalog\Transfer\PackageCode::class)->isIn($graph);
 			}
 
 		}
@@ -1313,26 +1328,6 @@ class ConfigboxProductTransferHelper {
 		$zip->close();
 
 		return $carries;
-
-	}
-
-	/**
-	 * @param array $node Any array from a decoded product graph.
-	 * @return bool
-	 */
-	protected static function graphHasCodeCalculation(array $node) {
-
-		if (isset($node['type']) && $node['type'] === 'code' && array_key_exists('product_id', $node)) {
-			return true;
-		}
-
-		foreach ($node as $child) {
-			if (is_array($child) && self::graphHasCodeCalculation($child)) {
-				return true;
-			}
-		}
-
-		return false;
 
 	}
 
@@ -1391,7 +1386,8 @@ class ConfigboxProductTransferHelper {
 			throw new KenedoValidationException(KText::sprintf('The data for product %s in the package is damaged.', $productId));
 		}
 
-		return $package;
+		// Every model by its class under the namespace, whichever format the package was written in
+		return Cbx::get(PackageClassNames::class)->inNewNames($package);
 
 	}
 

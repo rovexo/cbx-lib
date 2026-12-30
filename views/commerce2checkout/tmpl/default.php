@@ -13,8 +13,10 @@ defined('CB_VALID_ENTRY') or die();
  *
  * Each section is a part of its own, overridable alone: 'shipping', 'billing', 'payment', 'review'; within them
  * 'sectionhead', 'savedaddresses' and 'newaddress'. 'errorsummary' is the box above them that lists what "Place order"
- * found missing or wrong, each a link to its field. 'notice' says why the customer is back (a cancelled or failed
- * payment). What each part reads from $this is named in it and in views/commerce2checkout/view.html.php.
+ * found missing or wrong, each a link to its field - not part of this page any more: what is wrong is said at its field,
+ * and the first such field is brought into view with the focus in it (configbox/fielderrors). A store that wants the
+ * list back renders the part at the start of .commerce2-checkout-main. 'notice' says why the customer is back (a
+ * cancelled or failed payment). What each part reads from $this is named in it and in views/commerce2checkout/view.html.php.
  *
  * A visitor who is not signed in gets "Your details" above the sections ($this->guestDetailsHtml, the view
  * commerce2guestdetails); placing the order makes their account (ConfigboxGuestAccount). Its sign-in's forms come after
@@ -70,10 +72,11 @@ $positionCount = $this->hasItems ? count($this->cart->positions) : 0;
 
 			<div class="commerce2-checkout-main">
 				<?php
-				$this->renderView('errorsummary');
 				echo $this->guestDetailsHtml;
 				$this->renderView('shipping');
 				$this->renderView('billing');
+				// Section 3 "Delivery", where the store offers delivery methods in the checkout (nothing otherwise)
+				$this->renderView('deliverymethods');
 				$this->renderView('payment');
 				$this->renderView('review');
 				?>

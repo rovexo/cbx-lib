@@ -39,6 +39,7 @@ class ObserverOrders {
 		
 		switch ($type) {
 			
+			case 'cancelled': 						return 6;
 			case 'refunded': 						return 7;
 			case 'ordered': 						return 2;
 			case 'paid': 							return 3;
@@ -124,7 +125,7 @@ class ObserverOrders {
 	 */
 	function onConfigBoxSetStatus( $orderId, $status ) {
 		
-		$query = "UPDATE `#__cbcheckout_order_records` SET `status` = ".(int)$status." WHERE `id` = ".(int)$orderId;
+		$query = "UPDATE `#__cbx_classic_order_records` SET `status` = ".(int)$status." WHERE `id` = ".(int)$orderId;
 		$db = KenedoPlatform::getDb();
 		$db->setQuery($query);
 		$succ = $db->query();
@@ -171,18 +172,14 @@ class ObserverOrders {
 			$cartId = $cartDetails->id;
 		}
 		
-		$query = "SELECT `status` FROM `#__cbcheckout_order_records` WHERE `cart_id` = ".intval($cartId)." LIMIT 1";
+		$query = "SELECT `status` FROM `#__cbx_classic_order_records` WHERE `cart_id` = ".intval($cartId)." LIMIT 1";
 		$db = KenedoPlatform::getDb();
 		$db->setQuery($query);
 
 		// READ THE RESULT BEFORE DOING ANYTHING ELSE WITH THE DATABASE. onConfigBoxGetStatusCodes()
 		// translates its labels through KText, which reads the strings table on the same connection
-		// - so when it ran between setQuery() and loadResult(), as it used to, it replaced the
-		// pending query and the status came back 0. Only on a COLD string cache, which is what made
-		// it look like nothing: the second call in a request found KText memoized, issued no query,
-		// and returned the right status. The first one in a request did not, and every permission
-		// derived from the status ("this order can still be edited") was then decided on "Not
-		// ordered" for a cart that had long been ordered.
+		// - between setQuery() and loadResult() it would replace the pending query, and the status would
+		// come back 0. What may be done with the order is derived from this status.
 		$cartDetails->status = (int) $db->loadResult();
 
 		$codeStrings = $this->onConfigBoxGetStatusCodes();
@@ -224,7 +221,7 @@ class ObserverOrders {
 	 */
 	function onConfigBoxGetCbOrderId(&$cartDetails) {
 		
-		$query = "SELECT `id` FROM `#__cbcheckout_order_records` WHERE `cart_id` = ".intval($cartDetails->id)." LIMIT 1";
+		$query = "SELECT `id` FROM `#__cbx_classic_order_records` WHERE `cart_id` = ".intval($cartDetails->id)." LIMIT 1";
 		$db = KenedoPlatform::getDb();
 		$db->setQuery($query);
 		$id = $db->loadResult();
@@ -245,7 +242,7 @@ class ObserverOrders {
 		// If we got cart details, take the order address in case we got a matching order record
 		if ($cartDetails) {
 			$db = KenedoPlatform::getDb();
-			$query = "SELECT `id` FROM `#__cbcheckout_order_records` WHERE `cart_id` = ".intval($cartDetails->id)." LIMIT 1";
+			$query = "SELECT `id` FROM `#__cbx_classic_order_records` WHERE `cart_id` = ".intval($cartDetails->id)." LIMIT 1";
 			$db->setQuery($query);
 			$orderRecordId = $db->loadResult();
 			

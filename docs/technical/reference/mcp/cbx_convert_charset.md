@@ -7,7 +7,7 @@ Convert every ConfigBox table that is not already utf8mb4/utf8mb4_unicode_ci. Re
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `system:write` |
+| Needs | `system:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

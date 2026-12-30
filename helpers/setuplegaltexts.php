@@ -231,7 +231,7 @@ class ConfigboxSetupLegalTexts {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :store",
+		$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :store",
 			array('type' => (int) ConfigboxLegalTextVersions::TEXTS[$key]['langType'], 'store' => (int) ConfigboxStoreHelper::getStoreId()));
 
 		foreach ((array) $db->loadObjectList() as $row) {
@@ -492,7 +492,7 @@ class ConfigboxSetupLegalTexts {
 		$storeId = (int) ConfigboxStoreHelper::getStoreId();
 
 		foreach ($texts as $tag => $html) {
-			$db->setPreparedQuery("REPLACE INTO `#__configbox_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :store, :tag, :text)",
+			$db->setPreparedQuery("REPLACE INTO `#__cbx_strings` (`type`, `key`, `language_tag`, `text`) VALUES (:type, :store, :tag, :text)",
 				array('type' => $type, 'store' => $storeId, 'tag' => (string) $tag, 'text' => (string) $html));
 			$db->query();
 		}

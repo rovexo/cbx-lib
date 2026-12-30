@@ -5,6 +5,10 @@ defined('CB_VALID_ENTRY') or die();
  * into, and - where the browser has one - an eyedropper that picks a colour from the screen. The
  * field's data-hex-error is what questions.js shows when it is left with no colour in it.
  *
+ * The picker is drawn by the script module configbox/colorpicker into the panel the swatch names in
+ * aria-controls; the panel's data-color is the colour it starts from, its data-label-* what a screen
+ * reader says for the picker's two parts.
+ *
  * @var $this ConfigboxViewQuestion_Colorpicker
  */
 $questionId = intval($this->question->id);
@@ -33,9 +37,10 @@ $this->labelFor = $inputId;
 		<button type="button" class="cb-field-btn trigger-pick-screen-color" aria-label="<?php echo hsc(KText::_('COLORPICKER_EYEDROPPER', 'Pick a colour from the screen'));?>" hidden <?php echo ($this->disableControl) ? 'disabled' : '';?>><?php echo ConfigboxStorefrontIconHelper::get('eyedropper');?></button>
 	</div>
 
-	<div class="wrapper-flat-spectrum cb-panel" id="color-picker-<?php echo $questionId;?>" hidden>
-		<input class="spectrum-input" value="<?php echo hsc($this->selection);?>" aria-hidden="true" tabindex="-1" />
-	</div>
+	<div class="cb-colorpicker-panel cb-panel" id="color-picker-<?php echo $questionId;?>" hidden
+		data-color="<?php echo hsc($this->selection);?>"
+		data-label-area="<?php echo hsc(KText::_('COLORPICKER_AREA', 'Saturation and brightness'));?>"
+		data-label-hue="<?php echo hsc(KText::_('COLORPICKER_HUE', 'Hue'));?>"></div>
 
 	</div>
 

@@ -11,7 +11,7 @@ description: "What the storefront puts into the dataLayer, which identifiers pro
 > **Story:** D17 (`tests/journeys`)
 
 One event goes to up to three places: the page's `dataLayer` (Tag Manager and every tag in it), the store's own
-record (`#__configbox_tracking_events`) and, if the store chose so, from the server to Google Analytics or a
+record (`#__cbx_tracking_events` (old name `#__configbox_tracking_events`)) and, if the store chose so, from the server to Google Analytics or a
 server-side Tag Manager container.
 
 ## 1. What is in the dataLayer
@@ -192,7 +192,7 @@ function onConfigboxGoogleSetupDefinitions(&$definitions) {
 
 Kinds: `dimension` (`scope` USER or EVENT), `key_event`, `variable`, `trigger`, `tag` (the last three with `body` in the form of
 the Tag Manager API; `trigger` names the entry a tag fires on). Existing entries are recognised by parameter or
-name and never changed. The connection is one row in `#__configbox_tracking_google`; secret and tokens are encrypted, and
+name and never changed. The connection is one row in `#__cbx_tracking_google` (old name `#__configbox_tracking_google`); secret and tokens are encrypted, and
 [a changed site secret](../technical/com_configbox_cli_commands.md) re-encrypts them with the others. Not customizable: the
 sign-in itself.
 

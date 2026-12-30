@@ -31,7 +31,7 @@ defined('CB_VALID_ENTRY') or die();
  * THE SAME RULES AS THE SCREEN. The dashboard lets whoever may change the settings act on these
  * (admindashboard::mayActOnSetupChecks()); in the back-office panel the same is asked here
  * (mayAct()), and creating user groups stays a Super User's. Over an API key the key's scope is
- * the gate (cbx_fix_store_issue needs system:write).
+ * the gate (cbx_fix_store_issue needs system:manage).
  *
  * @see ConfigboxMcpStoreSetupHelper::runStoreHealth(), ::runFixStoreIssue()
  */
@@ -199,7 +199,7 @@ class ConfigboxStoreHealth {
 
 			case 'folder-structure':
 				$db = KenedoPlatform::getDb();
-				$db->setQuery("DELETE FROM `#__configbox_system_vars` WHERE `key` = 'folder_movings'");
+				$db->setQuery("DELETE FROM `#__cbx_system_vars` WHERE `key` = 'folder_movings'");
 				$db->query();
 				return 'Removed the notice.';
 
@@ -407,6 +407,25 @@ class ConfigboxStoreHealth {
 			case 'charset':
 				return array('kind' => 'tool', 'does' => 'Converts the tables one at a time; safe to re-run.', 'tool' => 'cbx_convert_charset', 'arguments' => array());
 
+			case 'table-names-mixed':
+				return array(
+					'kind' => 'tool',
+					'does' => 'Applies the migrations again: the script that renames the tables finishes the ones that still have their old name. Safe to re-run.',
+					'tool' => 'cbx_apply_migrations', 'arguments' => array('clear_failed_flag' => true),
+				);
+
+			case 'table-names-both':
+				return array('kind' => 'server', 'does' => 'Tables are in the database under their old and their new name. Which set holds the current data is a decision for whoever administers the database; no tool drops tables.');
+
+			case 'table-names-views':
+				return array('kind' => 'server', 'does' => 'Views of the store name renamed tables by their old name. Each has to be made again with the cbx_ names by a database account that may: the upgrade log has the statement for a view the update could not make again, and configbox:migrate --status lists them. No tool changes views.');
+
+			case 'table-names-triggers':
+				return array('kind' => 'server', 'does' => 'Triggers of the store name renamed tables by their old name and fail when they fire. Each has to be dropped and made again with the cbx_ names (SHOW CREATE TRIGGER gives the statement). No tool changes triggers.');
+
+			case 'table-names-unlisted':
+				return array('kind' => 'developer', 'does' => 'Information only: tables of the store\'s own code keep their names. Whoever maintains the customization may list them in database/table_names.php.');
+
 			case 'materials-lists':
 				$ids = ConfigboxBomHelper::isAvailable() ? ConfigboxBomHelper::getProductsInTrouble() : array();
 				return array(
@@ -418,7 +437,7 @@ class ConfigboxStoreHealth {
 
 			case 'part-sources-failed':
 				$db = KenedoPlatform::getDb();
-				$db->setQuery("SELECT `id` FROM `#__configbox_part_sources` WHERE `is_active` = 1 AND `last_sync_status` = 'failed'");
+				$db->setQuery("SELECT `id` FROM `#__cbx_part_sources` WHERE `is_active` = 1 AND `last_sync_status` = 'failed'");
 				$ids = array_map('intval', $db->loadResultList() ?: array());
 				return array(
 					'kind' => 'tool',

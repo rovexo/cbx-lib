@@ -1,8 +1,8 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
- * The chosen date in a read-only field, a button that opens the calendar under it (jQuery UI's
- * datepicker in #input-<id>, questions.js), and the earliest and latest date there are. Both hints are
+ * The chosen date in a read-only field, a button that opens the calendar under it (configbox/calendar
+ * in #input-<id>, questions.js), and the earliest and latest date there are. Both hints are
  * always there, hidden while there is no such limit: a calculated one can appear with any answer.
  *
  * @var $this ConfigboxViewQuestion_Calendar

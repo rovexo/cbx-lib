@@ -2,7 +2,7 @@
 
 # Webhook payload: `territory`
 
-What `resource` holds in the events about a territory - as `GET /cbx-api/v1/commerce/territories/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a territory - as `GET /cbx-api/v1/commerce/territories/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/territories/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 Where a sales partner sells: a country, or one region of it. Two partners may hold the same territory.
 

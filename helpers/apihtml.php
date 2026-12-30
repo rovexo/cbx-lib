@@ -12,7 +12,7 @@ defined('CB_VALID_ENTRY') or die();
  * script, no font, no stylesheet fetched from anywhere. Open it, and it works.
  *
  * It also lets the page say the things a generic renderer cannot - that a display value is read-only
- * and you write the id instead, that a create needs every language while a PATCH does not - because
+ * and you write the id instead, that a create needs the default language while a PATCH does not - because
  * those live in the descriptions this component generates rather than in the OpenAPI vocabulary.
  *
  * Field tables sit in <details> elements. With 819 read fields and 612 write fields across 42

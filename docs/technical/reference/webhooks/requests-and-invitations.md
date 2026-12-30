@@ -38,7 +38,7 @@ Somebody asked for an account: to become a sales partner (`requestType` `sales_p
 | | |
 |---|---|
 | Record (`resource`) | [`account-request`](payload-account-request.md) - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -97,7 +97,7 @@ An account request was approved or declined. The store's note is in `resource.de
 | | |
 |---|---|
 | Record (`resource`) | [`account-request`](payload-account-request.md) - as `GET /cbx-api/v1/commerce/account-requests/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/account-requests/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -169,7 +169,7 @@ A customer asked to use an AI agent in the store - who asks, which software, wha
 | | |
 |---|---|
 | Record (`resource`) | [`agent-request`](payload-agent-request.md) - as `GET /cbx-api/v1/commerce/agent-requests/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -229,7 +229,7 @@ A request to use an AI agent was approved or declined. The store's message is `r
 | | |
 |---|---|
 | Record (`resource`) | [`agent-request`](payload-agent-request.md) - as `GET /cbx-api/v1/commerce/agent-requests/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/agent-requests/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | `approved` |
 | Customers may subscribe | no - store webhooks only |
@@ -309,7 +309,7 @@ Somebody was invited to an account, or an invitation was sent again (`timesSentA
 | | |
 |---|---|
 | Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -382,7 +382,7 @@ An invitation was accepted - or somebody who had an account already was added to
 | | |
 |---|---|
 | Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -453,7 +453,7 @@ An invitation was withdrawn; its link stopped working.
 | | |
 |---|---|
 | Record (`resource`) | [`invitation`](payload-invitation.md) - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |

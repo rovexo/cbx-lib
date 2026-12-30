@@ -236,14 +236,14 @@ class ConfigboxMachineAccess {
 	 */
 	public static function getScopesFor($powers, $mayOrder = true) {
 
-		$scopes = array(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ));
+		$scopes = array(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW));
 
 		if ($powers === self::POWER_QUOTES || $powers === self::POWER_ORDERS) {
-			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 		}
 
 		if ($powers === self::POWER_ORDERS && $mayOrder) {
-			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER);
+			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER);
 		}
 
 		return $scopes;
@@ -268,7 +268,7 @@ class ConfigboxMachineAccess {
 		$db->setPreparedQuery("
 			SELECT a.*, u.`billing_first_name`, u.`billing_last_name`, u.`billing_email` AS `requested_by_email`, c.`display_name` AS `company_name`
 			FROM `#__cbx_machine_access` AS a
-			LEFT JOIN `#__configbox_users` AS u ON u.`id` = a.`owner_cb_user_id`
+			LEFT JOIN `#__cbx_users` AS u ON u.`id` = a.`owner_cb_user_id`
 			LEFT JOIN `#__cbx_party` AS c ON c.`id` = a.`company_party_id`
 			WHERE ".$where."
 			ORDER BY a.`id`", $params);
@@ -719,7 +719,7 @@ class ConfigboxMachineAccess {
 
 		ConfigboxUserHelper::linkUserToPlatformUser($cbUserId, $platformUserId, mb_substr((string) $access->name, 0, 255), '', $email, '');
 
-		$db->setPreparedQuery("UPDATE `#__configbox_users` SET `billing_company_name` = :company, `shipping_company_name` = :company, `language_tag` = :lang WHERE `id` = :id",
+		$db->setPreparedQuery("UPDATE `#__cbx_users` SET `billing_company_name` = :company, `shipping_company_name` = :company, `language_tag` = :lang WHERE `id` = :id",
 			array('company' => mb_substr((string) $access->company_name, 0, 255), 'lang' => (string) $access->language_tag, 'id' => $cbUserId));
 		$db->query();
 		ConfigboxUserHelper::resetUserCache($cbUserId);
@@ -866,7 +866,7 @@ class ConfigboxMachineAccess {
 
 			$secret = ConfigboxApiTokenHelper::randomUrlToken(32);
 
-			$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `client_secret_hash` = ?, `client_secret_prev_hash` = ?, `client_secret_prev_until` = ?, `auth_method` = 'client_secret' WHERE `client_id` = ?", array(
+			$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `client_secret_hash` = ?, `client_secret_prev_hash` = ?, `client_secret_prev_until` = ?, `auth_method` = 'client_secret' WHERE `client_id` = ?", array(
 				ConfigboxApiTokenHelper::hashSecret($secret),
 				($until && $client) ? (string) $client->client_secret_hash : null,
 				$until,
@@ -920,7 +920,7 @@ class ConfigboxMachineAccess {
 	 */
 	protected static function revokeClientTokens($access) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_api_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `revoked` = 0 AND `id` <> ?", array((string) $access->client_id, (int) $access->api_key_token_id));
+		$db->setPreparedQuery("UPDATE `#__cbx_api_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `revoked` = 0 AND `id` <> ?", array((string) $access->client_id, (int) $access->api_key_token_id));
 		$db->query();
 	}
 
@@ -936,7 +936,7 @@ class ConfigboxMachineAccess {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_api_tokens` SET `revoked` = 1 WHERE `id` = ?", array((int) $access->api_key_token_id));
+		$db->setPreparedQuery("UPDATE `#__cbx_api_tokens` SET `revoked` = 1 WHERE `id` = ?", array((int) $access->api_key_token_id));
 		$db->query();
 		$db->setPreparedQuery("UPDATE `#__cbx_machine_access` SET `api_key_token_id` = NULL, `api_key_set_at` = NULL WHERE `id` = ?", array((int) $access->id));
 		$db->query();
@@ -1023,7 +1023,7 @@ class ConfigboxMachineAccess {
 			}
 
 			// The secret is replaced by one nobody knows: the client stays a machine client.
-			$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `auth_method` = 'private_key_jwt', `public_key_pem` = ?, `jwks_url` = ?, `jwks_cache` = NULL, `jwks_cached_at` = NULL,
+			$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `auth_method` = 'private_key_jwt', `public_key_pem` = ?, `jwks_url` = ?, `jwks_cache` = NULL, `jwks_cached_at` = NULL,
 				`client_secret_hash` = ?, `client_secret_prev_hash` = NULL, `client_secret_prev_until` = NULL WHERE `client_id` = ?", array(
 				($pem !== '') ? $pem : null,
 				($pem === '' && $jwksUrl !== '') ? $jwksUrl : null,
@@ -1037,7 +1037,7 @@ class ConfigboxMachineAccess {
 		}
 		else {
 
-			$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `auth_method` = 'api_key', `client_secret_hash` = ?, `client_secret_prev_hash` = NULL, `client_secret_prev_until` = NULL WHERE `client_id` = ?", array(
+			$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `auth_method` = 'api_key', `client_secret_hash` = ?, `client_secret_prev_hash` = NULL, `client_secret_prev_until` = NULL WHERE `client_id` = ?", array(
 				ConfigboxApiTokenHelper::hashSecret(ConfigboxApiTokenHelper::randomUrlToken(32)),
 				(string) $access->client_id,
 			));
@@ -1111,7 +1111,7 @@ class ConfigboxMachineAccess {
 				self::writeMemberLimits($access, (int) $access->service_party_id);
 			}
 			else {
-				$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `order_limit_net` = ? WHERE `client_id` = ?", array($access->order_limit_net, (string) $access->client_id));
+				$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `order_limit_net` = ? WHERE `client_id` = ?", array($access->order_limit_net, (string) $access->client_id));
 				$db->query();
 				self::writeConnectionMonthLimit((string) $access->client_id, (int) $access->service_cb_user_id, $access->order_limit_month_net);
 			}
@@ -1329,7 +1329,7 @@ class ConfigboxMachineAccess {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT MAX(GREATEST(COALESCE(`last_used`, `created`), `created`)) FROM `#__configbox_api_tokens` WHERE `client_id` = ?", array((string) $access->client_id));
+		$db->setPreparedQuery("SELECT MAX(GREATEST(COALESCE(`last_used`, `created`), `created`)) FROM `#__cbx_api_tokens` WHERE `client_id` = ?", array((string) $access->client_id));
 		$value = $db->loadResult();
 
 		if (!empty($access->punchout_account_id)) {

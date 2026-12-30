@@ -7,7 +7,7 @@ description: Your customers can shop and configure through the AI assistant they
 # Let customers use their own AI assistant
 
 > **Audience:** store owners and shop managers · **Scope:** letting customers shop your store through
-> their own AI assistant, and what you and they can see and control · **Last reviewed:** 2026-12-13
+> their own AI assistant, and what you and they can see and control · **Last reviewed:** 2026-12-27
 
 **What this does** — Your customers can hand your store to the AI assistant they already use, and say
 things like *"find me a linear luminaire for a 24-foot run in 4000K and put it in my cart."* The
@@ -151,7 +151,7 @@ store sets no limit of its own.
 
 ## What you can see
 
-In **Automation › API Keys** you can see every access that exists, including the ones customers granted to
+In **Automation > Keys**, tab **Customers' keys**, you can see every access of your customers, including the ones they granted to
 their assistants, and you can revoke any of them yourself. Each row names the assistant, the customer
 it acts for, and what it is allowed to do.
 
@@ -170,16 +170,15 @@ the feature already behaved, so you only need this section if you want to narrow
 | **Extra note on the consent screen** | Your own sentence, shown to the customer under the standard explanation when they approve an assistant. One per language, because a customer reads it. Leave empty for the standard text alone. |
 | **House rules for customers' assistants** | Your instructions to every connecting assistant — shop facts, what to emphasise, what never to promise. One per line. Applies on top of the **Advice for AI assistants** you can set on an individual product. |
 | **AI agents for personal accounts** / **for company accounts** / **for sales partners** | Always allowed, On request, or Not allowed - for each kind of customer. A customer group, a company or sales partner and the customer can each say otherwise; the most specific one decides. See [Decide who may use an AI agent](decide-who-may-use-an-ai-agent.md). |
-| **Who decides requests to use an AI agent** | Your store staff, or the customer's regional sales manager. |
 | **Orders placed by AI agents are** | Accepted automatically, or held until you approve them. See [Approve orders placed by AI agents](../orders/approve-orders-placed-by-ai-agents.md). |
-| **Days a connection lasts** | How long an approved assistant stays connected. It renews quietly while in use, so this is really how long an *unused* connection survives before the customer approves it again. |
+| **Days a connection lasts** | How long an approved assistant stays connected. It renews quietly while in use, so this is really how long an *unused* connection survives before the customer approves it again. Left empty, it is 30 days. |
 | **What is recorded of what assistants do** | Orders, quotes, approvals, account requests and deletions only; also cart changes, configurations started and other changes (the default); or everything, also each configurator selection and every look-up. See [See what assistants did](see-what-assistants-did.md). |
 | **Keep agent activity for this many days** | How long entries stay in your Agent activity list and in the customers' lists. 90 unless you change it; 0 keeps them for good. |
 | **Agent activity data retention time** (days; single selections and what was looked at) | The finest entries can go sooner. 14 unless you change it; 0 keeps them as long as the rest. |
 
-Who is told about AI agent requests and agent orders that wait is set in **Settings › Approvals ›
-Who decides**, rows **AI agent use** and **Orders placed by AI agents** (or
-**Every kind**) - see [Decide approvals](../commerce/decide-approvals.md).
+Who is told about AI agent requests and agent orders that wait, and whether the regional sales manager
+is asked first, is set in **Permissions > Who handles what**, rows **AI agent use** and **Orders placed
+by AI agents** - see [Decide approvals](../commerce/decide-approvals.md).
 
 Two things worth knowing about the two text fields:
 

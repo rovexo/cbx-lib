@@ -124,7 +124,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 			<<?php echo $headingTag;?> class="cb-login-title" id="<?php echo $idPrefix;?>second_title"><?php echo KText::_('LOGIN_SECOND_STEP_TITLE', 'Confirm it is you');?></<?php echo $headingTag;?>>
 
 			<form class="cb-login-second-form" method="post" novalidate aria-labelledby="<?php echo $idPrefix;?>second_title">
-				<p class="cb-login-lead cb-login-second-lead" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_APP', 'Open your authenticator app and enter the six-digit code it shows for this shop.'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_BACKUP', 'Enter one of your backup codes. Each code works once.'));?>" data-text-passkey="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_PASSKEY', 'Use your passkey to confirm it is you.'));?>" data-text-elsewhere="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_ELSEWHERE', 'Your account confirms the sign-in on a page of its own. Continue there to finish signing in.'));?>"></p>
+				<p class="cb-login-lead cb-login-second-lead" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_APP', 'Open your authenticator app and enter the six-digit code it shows for this shop.'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_BACKUP', 'Enter one of your backup codes. Each code works once.'));?>" data-text-passkey="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_PASSKEY', 'Use your passkey to confirm it is you.'));?>" data-text-link="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_LINK', 'Your sign-in was reset. Open the link in the e-mail you got to set it up again. If the link does not work any more, ask for help again.'));?>" data-text-elsewhere="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_LEAD_ELSEWHERE', 'Your account confirms the sign-in on a page of its own. Continue there to finish signing in.'));?>"></p>
 				<div class="alert alert-danger cb-login-second-error" role="alert" hidden></div>
 				<div class="cb-login-field cb-login-second-code">
 					<label class="form-label" for="<?php echo $idPrefix;?>second_code" data-text-authenticator="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_CODE_APP', 'Code from your app'));?>" data-text-backup_code="<?php echo hsc(KText::_('LOGIN_SECOND_STEP_CODE_BACKUP', 'Backup code'));?>"><?php echo KText::_('LOGIN_SECOND_STEP_CODE_APP', 'Code from your app');?></label>
@@ -150,7 +150,7 @@ foreach (preg_split('/\s+/', trim($this->signedInName)) as $namePart) {
 				<button type="button" class="btn btn-link cb-login-second-elsewhere" hidden><?php echo KText::_('LOGIN_SECOND_STEP_ELSEWHERE', 'Use another way to confirm');?></button>
 			</div>
 
-			<p class="cb-login-hint cb-login-second-help"><?php echo KText::_('LOGIN_SECOND_STEP_LOST', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account.');?></p>
+			<?php echo $this->getLoginHelpHtml($idPrefix);?>
 
 			<button type="button" class="btn btn-link cb-login-second-back"><?php echo KText::_('LOGIN_BACK_TO_SIGN_IN', 'Back to sign in');?></button>
 

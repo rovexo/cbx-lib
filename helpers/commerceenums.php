@@ -200,6 +200,8 @@ class ConfigboxCommerceEnums {
 		return array(
 			'pending'   => KText::_('COMMERCE2_ORDER_STATUS_PENDING'),
 			'confirmed' => KText::_('COMMERCE2_ORDER_STATUS_CONFIRMED'),
+			// Some parcels are gone, something is still to be sent (Rovexo\CbxCore\Sales\Shipping\Dispatch)
+			'partly_shipped' => KText::_('CBX_ORDER_STATUS_PARTLY_SHIPPED', 'Partly shipped'),
 			'shipped'   => KText::_('COMMERCE2_ORDER_STATUS_SHIPPED'),
 			'completed' => KText::_('COMMERCE2_ORDER_STATUS_COMPLETED'),
 			'cancelled' => KText::_('COMMERCE2_ORDER_STATUS_CANCELLED'),
@@ -211,6 +213,7 @@ class ConfigboxCommerceEnums {
 		return array(
 			'pending'   => 'warning',
 			'confirmed' => 'primary',
+			'partly_shipped' => 'primary',
 			'shipped'   => 'primary',
 			'completed' => 'success',
 			'cancelled' => 'danger',

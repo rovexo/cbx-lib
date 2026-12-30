@@ -72,12 +72,13 @@ where consumers check out and trade customers get quotes and negotiated discount
    priced by the store.
 
    **A group without checkout orders nothing online - not by accepting a quote either.** Its people
-   request quotes, see them and download their PDFs; where the quote would offer **Accept** it says "To
+   request quotes and see them; where the quote would offer **Accept** it says "To
    order, please contact us.", and assistants and the API are refused the same way. The order then
    happens outside the shop. For a sales partner's quote the **customer's** group decides when the
-   customer has one (their account's or their company's), otherwise the partner's own group.
+   customer has one (their account's or their company's), otherwise the partner's own group. A partner cannot order such a customer's cart directly either.
    - **Automated quotation download** / **Quote PDF attachment in notification** — whether a
-     requested quote is instantly downloadable and/or attached to the email.
+     requested quote is instantly downloadable and/or attached to the email. With the download switched off, the
+     customer's account offers no PDF of a quote; staff and approvers still have it.
 4. In **Discount Levels**, add up to five volume tiers — each is "for net order totals starting
    at X: a percentage or a fixed amount off, with a label the customer sees". Regular and
    recurring totals have separate tiers. The **highest tier the cart qualifies for** applies

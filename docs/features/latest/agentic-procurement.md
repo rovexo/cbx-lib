@@ -46,12 +46,13 @@ that cannot be specified and ordered that way is left out of the purchase.
   taken once; **SAP Business Network** through one supplier account; **secure OCI 5.0**; edit and inspect.
 - **System sign-in** by client secret (with an overlap of up to 7 days when it is replaced),
   `private_key_jwt` (PEM or JWKS) or an API key for Power Automate.
-- **Three consent levels** — read, write, order (`storefront:order`) — and **idempotency keys** on
+- **Three consent levels** — read, write, order (`shop:order`) — and **idempotency keys** on
   document-creating calls, so a retry never orders twice.
 - **Product identifiers purchasing systems understand**: GTIN, manufacturer part number, brand,
   ECLASS, UNSPSC, order unit.
-- **Machine discovery**: `/llms.txt`, an MCP server card at `/.well-known/mcp.json`, and an `Offer` in
-  the product page's structured data.
+- **Machine discovery**: a catalogue for assistants at `/.well-known/ai-catalog.json` (Agentic Resource
+  Discovery 1.0) that leads to the MCP server card, `/llms.txt`, and an `Offer` in the product page's
+  structured data.
 - **Configuration codes** turn back into the configuration, and **reorder** repeats an order at
   today's prices.
 
@@ -104,7 +105,8 @@ assistant may spend, and the bridge to purchasing systems that never check out i
 - **A catalogue without a token**, if you opt in: the read tools answer a caller that has not signed
   in, at public prices, read-only and rate limited.
 - **Signposts machines look for**: `/llms.txt` with the endpoint, how to authenticate and the products;
-  an MCP server card at `/.well-known/mcp.json`; and an `Offer` with identifiers in the product page's
+  a catalogue for assistants at `/.well-known/ai-catalog.json` with sample questions, and the MCP server
+  cards; and an `Offer` with identifiers in the product page's
   structured data, shown only to a visitor who may see the price.
 
 ### Let it specify in one step
@@ -122,7 +124,7 @@ assistant may spend, and the bridge to purchasing systems that never check out i
 
 - **Request a quote** from the cart, read quotes and orders, read and save addresses.
 - **Accept a quote** or **place an order** — binding acts, behind their own permission level
-  (`storefront:order`), above the one that fills a cart. A customer who connects an assistant chooses
+  (`shop:order`), above the one that fills a cart. A customer who connects an assistant chooses
   how far it may go.
 - **Document-creating calls take an idempotency key**, so a retry after a timeout does not order twice.
   The key belongs to one connection: two assistants of one person never get each other's answer.

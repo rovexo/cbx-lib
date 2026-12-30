@@ -13,6 +13,8 @@ if ($this->quote) { ?>
 			$this->renderView('buyertype');
 			$this->renderView('notes');
 			$this->renderView('prices');
+			// The quote's delivery, added by the person who prices it
+			$this->renderView('delivery');
 			if ($this->awaitsRelease) {
 				$this->renderView('answer');
 			}

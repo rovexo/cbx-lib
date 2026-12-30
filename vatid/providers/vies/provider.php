@@ -177,8 +177,8 @@ class ConfigboxVatIdProviderVies extends ConfigboxVatIdProvider {
 	 */
 	protected function getMockUrl() {
 		// A host that does not serve the component's directory says where its mock answers (Magento)
-		if (method_exists(KenedoPlatform::p(), 'getViesMockPath')) {
-			return ConfigboxLicense::getSiteUrl().KenedoPlatform::p()->getViesMockPath();
+		if (\Rovexo\CbxCore\Cbx::container()->has(\Rovexo\CbxCore\Framework\Platform\TestPaths::class)) {
+			return ConfigboxLicense::getSiteUrl().\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\TestPaths::class)->getViesMockPath();
 		}
 		return ConfigboxLicense::getSiteUrl().ConfigboxLicense::getComponentUrlPath().self::MOCK_PATH;
 	}

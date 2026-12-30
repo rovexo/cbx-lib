@@ -78,7 +78,7 @@ class ConfigboxProductTransferJobHelper {
 		$job->created = gmdate('Y-m-d H:i:s');
 		$job->modified = $job->created;
 
-		$db->insertObject('#__configbox_product_import_jobs', $job, 'id');
+		$db->insertObject('#__cbx_product_import_jobs', $job, 'id');
 
 		return $job->token;
 
@@ -241,7 +241,7 @@ class ConfigboxProductTransferJobHelper {
 		$job->created = gmdate('Y-m-d H:i:s');
 		$job->modified = $job->created;
 
-		$db->insertObject('#__configbox_product_import_jobs', $job, 'id');
+		$db->insertObject('#__cbx_product_import_jobs', $job, 'id');
 
 		return $job->token;
 
@@ -274,7 +274,7 @@ class ConfigboxProductTransferJobHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery(
-			"SELECT * FROM `#__configbox_product_import_jobs` WHERE `token` = :token",
+			"SELECT * FROM `#__cbx_product_import_jobs` WHERE `token` = :token",
 			array('token' => (string)$token)
 		);
 
@@ -537,7 +537,7 @@ class ConfigboxProductTransferJobHelper {
 		}
 
 		$db->setPreparedQuery(
-			"UPDATE `#__configbox_product_import_jobs` SET ".implode(', ', $sets)." WHERE `id` = :jobId",
+			"UPDATE `#__cbx_product_import_jobs` SET ".implode(', ', $sets)." WHERE `id` = :jobId",
 			$params
 		);
 
@@ -579,7 +579,7 @@ class ConfigboxProductTransferJobHelper {
 		$cutoff = gmdate('Y-m-d H:i:s', time() - (self::KEEP_JOBS_HOURS * 3600));
 
 		$db->setPreparedQuery(
-			"SELECT * FROM `#__configbox_product_import_jobs` WHERE `created` < :cutoff",
+			"SELECT * FROM `#__cbx_product_import_jobs` WHERE `created` < :cutoff",
 			array('cutoff' => $cutoff)
 		);
 
@@ -591,7 +591,7 @@ class ConfigboxProductTransferJobHelper {
 
 		if ($stale) {
 			$db->setPreparedQuery(
-				"DELETE FROM `#__configbox_product_import_jobs` WHERE `created` < :cutoff",
+				"DELETE FROM `#__cbx_product_import_jobs` WHERE `created` < :cutoff",
 				array('cutoff' => $cutoff)
 			);
 			$db->query();

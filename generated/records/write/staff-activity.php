@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelStaffaudit::getPropertyDefinitions()
- * Table:      #__configbox_staff_audit
+ * Source:     Rovexo\CbxCore\Store\Models\StaffAuditModel::getPropertyDefinitions()
+ * Table:      #__cbx_staff_audit
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelStaffaudit, not here.
+ * Rovexo\CbxCore\Store\Models\StaffAuditModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_staff_audit record - the storage-data object
- * ConfigboxModelStaffaudit::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_staff_audit record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\StaffAuditModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordStaffActivity.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

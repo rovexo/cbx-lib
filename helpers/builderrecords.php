@@ -9,9 +9,9 @@ class ConfigboxBuilderRecords {
 
 	/** Entity => table, the column of what it is in, model */
 	const TABLES = array(
-		'page'     => array('#__configbox_pages', 'product_id', 'ConfigboxModelPages'),
-		'question' => array('#__configbox_questions', 'page_id', 'ConfigboxModelQuestions'),
-		'answer'   => array('#__configbox_answers', 'question_id', 'ConfigboxModelAnswers'),
+		'page'     => array('#__cbx_pages', 'product_id', 'ConfigboxModelPages'),
+		'question' => array('#__cbx_questions', 'page_id', 'ConfigboxModelQuestions'),
+		'answer'   => array('#__cbx_answers', 'question_id', 'ConfigboxModelAnswers'),
 	);
 
 	/** Entity => the one it contains */
@@ -198,7 +198,7 @@ class ConfigboxBuilderRecords {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_xref_list_product` WHERE `list_id` = ? ORDER BY `ordering`, `product_id`", array($listId));
+		$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_xref_list_product` WHERE `list_id` = ? ORDER BY `ordering`, `product_id`", array($listId));
 		$all = array_map('intval', (array) $db->loadResultList());
 
 		$moved = array_values(array_intersect($all, self::withCounterpart($id)));
@@ -210,7 +210,7 @@ class ConfigboxBuilderRecords {
 
 		try {
 			foreach ($rest as $index => $productId) {
-				$db->setPreparedQuery("UPDATE `#__configbox_xref_list_product` SET `ordering` = ? WHERE `list_id` = ? AND `product_id` = ?", array(($index + 1) * 10, $listId, $productId));
+				$db->setPreparedQuery("UPDATE `#__cbx_xref_list_product` SET `ordering` = ? WHERE `list_id` = ? AND `product_id` = ?", array(($index + 1) * 10, $listId, $productId));
 				$db->query();
 			}
 			$db->commitTransaction();
@@ -220,7 +220,7 @@ class ConfigboxBuilderRecords {
 			throw $e;
 		}
 
-		ConfigboxAssignmentsHelper::forgetForTable('#__configbox_xref_list_product');
+		ConfigboxAssignmentsHelper::forgetForTable('#__cbx_xref_list_product');
 		ConfigboxCacheHelper::purgeCache();
 
 		return true;

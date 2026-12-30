@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * VAT for customers with a VAT ID follows the EU rules (ConfigboxTaxTreatment): every order and quote
  * records how it was taxed.

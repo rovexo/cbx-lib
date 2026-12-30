@@ -2,7 +2,7 @@
 
 # Webhooks
 
-When something happens in the store - a quote is priced, an order is paid, a company is approved - CBX sends a signed `POST` to the addresses that subscribed to that event. **51 events.** The store's own webhooks are set up under Webhooks in the back office or through the REST API (`webhooks:write`); customers and sales partners can set up their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), [customers' own webhooks](../../com_configbox_customer_webhooks.md), and for store admins [Connect webhooks](../../../admin-guide/settings/connect-webhooks.md).
+When something happens in the store - a quote is priced, an order is paid, a company is approved - CBX sends a signed `POST` to the addresses that subscribed to that event. **51 events.** The store's own webhooks are set up under Webhooks in the back office or through the REST API (`connections:manage`); customers and sales partners can set up their own for their own quotes and orders. Setting them up: [webhooks](../../com_configbox_webhooks.md), [customers' own webhooks](../../com_configbox_customer_webhooks.md), and for store admins [Connect webhooks](../../../admin-guide/settings/connect-webhooks.md).
 
 ## The events
 
@@ -256,7 +256,7 @@ Every other event is skipped for an `acp` or `ucp` webhook. A store webhook can 
 
 ## Customers' and sales partners' own webhooks
 
-A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API (`/v1/my/webhooks`, scope `account:write`), up to 5 by default (the store can allow up to 50). They choose from **15 events** about their own quotes and orders (the last column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:
+A customer or a sales partner's person can set up webhooks of their own in the customer area or through the REST API (`/v1/my/webhooks`, scope `account:manage`), up to 5 by default (the store can allow up to 50). They choose from **15 events** about their own quotes and orders (the last column above); the deal-stage event is for sales partners only. Differences to the store's webhooks:
 
 - The address must be `https` on the public internet; it is checked on every attempt and the certificate is always verified.
 - Only the signed body and the standard headers are sent - no extra headers, no materials, always the `cbx` format.

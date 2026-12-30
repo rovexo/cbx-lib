@@ -47,7 +47,7 @@ class ConfigboxPaymentOrderBinding {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery(
-			"UPDATE `#__cbcheckout_order_records` SET `tracking_fired_at` = :now
+			"UPDATE `#__cbx_classic_order_records` SET `tracking_fired_at` = :now
 			 WHERE `id` = :id AND `tracking_fired_at` IS NULL AND `status` = :paid",
 			array('now' => KenedoTimeHelper::nowUtc(), 'id' => (int) $orderId, 'paid' => self::STATUS_PAID));
 		$db->query();
@@ -72,8 +72,8 @@ class ConfigboxPaymentOrderBinding {
 		// Journey metadata for behaviour tracking (docs §15) — PII-free, GTM maps them as custom
 		// parameters next to the GA4-shaped money fields.
 		$db->setPreparedQuery(
-			"SELECT `provider`, `flow`, (SELECT COUNT(*) FROM `#__configbox_payments` WHERE `order_id` = :id2) AS attempts
-			 FROM `#__configbox_payments` WHERE `order_id` = :id ORDER BY `id` DESC LIMIT 1",
+			"SELECT `provider`, `flow`, (SELECT COUNT(*) FROM `#__cbx_classic_payments` WHERE `order_id` = :id2) AS attempts
+			 FROM `#__cbx_classic_payments` WHERE `order_id` = :id ORDER BY `id` DESC LIMIT 1",
 			array('id' => (int) $orderId, 'id2' => (int) $orderId));
 		$paymentMeta = $db->loadObject();
 

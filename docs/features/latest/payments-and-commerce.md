@@ -125,7 +125,7 @@ still in the code base are not counted.)
 - [Admin Guide: choose a payment provider](../../admin-guide/commerce/payment-providers.md) ·
   [set up payment methods](../../admin-guide/commerce/set-up-payment-methods.md)
 
-## Provider secrets are handled properly
+## Provider secrets are encrypted and write-only
 
 Settings a provider declares as secret are **encrypted at rest**, with the key derived from the host
 platform's own secret — so a database dump alone cannot decrypt them; it takes the config file too.
@@ -134,13 +134,10 @@ Secrets are **write-only**: after saving, the field shows *Stored - ends in ‧�
 field untouched keeps the stored value. Those two halves are one design — shipping only the no-echo
 field would make every save wipe the API key.
 
-The same now holds for the **classic payment connectors** of the classic checkout, and secrets are
-kept **off the orders**: an order used to freeze a copy of its payment method's settings, keys
-included; now it keeps none, and the connector reads the method's current, encrypted settings when it
-needs them. An update encrypted the plaintext keys already stored and cleaned them out of existing
-orders. On the way, logging that could expose payment data was removed — the classic Stripe and
-Paymill forms no longer print card details to the browser console, and IPN handlers no longer write
-settings into the payment log. **`configbox:secrets:rotate`** re-encrypts every stored secret after the
+The same holds for the **classic payment connectors** of the classic checkout, and secrets stay
+**off the orders**: an order keeps no copy of its payment method's settings, and the connector reads
+the method's current, encrypted settings when it needs them. Neither the payment log nor the browser
+console gets card details or keys. **`configbox:secrets:rotate`** re-encrypts every stored secret after the
 site's own secret key changed, and the dashboard's Store setup card lists orders that could no longer
 be paid because their method is gone.
 
@@ -250,6 +247,20 @@ these lists are not shown.
 
 - [Admin Guide: tour the settings sections](../../admin-guide/settings/tour-the-settings-sections.md)
 
+## Delivery methods in the checkout
+
+**New in 4.2:** a store can let buyers choose how their order reaches them. The switch **Offer delivery
+methods in the checkout** (Settings → Shipping, off by default) adds a section "Delivery" to the Commerce
+checkout: the store's shipping methods for the delivery address and the cart's weight, the cheapest one
+chosen at first, a pick-up with the store's address and opening note, and the chosen method in the total
+and on the order as a line with its own tax. Quotes get their delivery from the person who prices them.
+Off, the checkout is unchanged. Carriers' live prices, packing, labels and tracking build on it:
+→ [Shipping](shipping.md)
+
+- [Admin Guide: let buyers choose the delivery method](../../admin-guide/commerce/set-up-shipping.md#let-buyers-choose-the-delivery-method-in-the-checkout)
+- [Customization: delivery methods](../../customization/com_configbox_delivery_methods.md) — own options,
+  four events, the section's parts, the script's event
+
 ## The rest of commerce
 
 Not new in this period, but the ground the above stands on, and worth the link from here:
@@ -266,7 +277,7 @@ Not new in this period, but the ground the above stands on, and worth the link f
 
 ---
 
-*Next: [sales partners](sales-partners.md) · [companies and B2B accounts](b2b-companies.md) ·
+*Next: [shipping](shipping.md) · [sales partners](sales-partners.md) · [companies and B2B accounts](b2b-companies.md) ·
 [catalog operations](catalog-operations.md) ·
 [platform & extensibility](platform-and-extensibility.md) ·
 [back to Latest features](README.md)*

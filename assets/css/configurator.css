@@ -1449,151 +1449,279 @@
 	background: var(--cb-primary);
 }
 
-/* ---- Calendar: jQuery UI's datepicker in the storefront's look --------------------------------- */
+/* ---- Calendar (configbox/calendar) ---------------------------------------------------------------
+ * A panel under the date field. The selectors are a notch more specific than they would need to be:
+ * the calendar keeps jQuery UI's class names beside its own, and a store that loads jQuery UI's
+ * stylesheet for its own widgets must not restyle it. */
 
-.cb-content .question.type-calendar .ui-datepicker {
+.cb-content .cb-cal-open .cb-cal {
+	display: block;
+	box-sizing: border-box;
 	width: 100%;
-	max-width: calc(22.5 * var(--cbx-rem, 1rem));
+	max-width: calc(21 * var(--cbx-rem, 1rem));
 	padding: var(--cb-gap-md);
-	border: var(--cb-line-width) solid var(--cb-text);
-	border-radius: var(--cb-radius-control);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-popover);
 	background: var(--cb-surface);
 	color: var(--cb-text);
 	font: inherit;
-	box-shadow: none;
+	box-shadow: 0 10px 30px rgba(var(--cb-text-rgb), .12);
+	/* Room for the bar with the price and the buttons, which stays at the window's lower edge */
+	scroll-margin: var(--cb-gap-lg) 0 calc(6.5 * var(--cbx-rem, 1rem));
 }
 
-.cb-content .question.type-calendar .ui-datepicker-header {
+/* At the end of the questions the price bar has its place under the field, and no scrolling brings a
+ * panel into sight there: it opens upwards (questions.js decides) */
+.cb-content .cb-panel-field > .cb-panel.cb-panel-up {
+	top: auto;
+	bottom: calc(100% + var(--cb-gap-2xs));
+}
+
+.cb-content .cb-cal .cb-cal-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 0 0 var(--cb-gap-xs);
-	border: 0;
-	background: none;
-	color: var(--cb-text);
+	gap: var(--cb-gap-xs);
+	padding: 0 0 var(--cb-gap-xs) var(--cb-gap-xs);
+}
+
+.cb-content .cb-cal .cb-cal-header .cb-cal-title {
+	margin: 0;
+	font-size: var(--cb-text-base);
 	font-weight: 600;
+	line-height: 1.3;
+	text-align: start;
 }
 
-.cb-content .question.type-calendar .ui-datepicker-title {
-	order: 2;
-	margin: 0;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-prev,
-.cb-content .question.type-calendar .ui-datepicker-next {
-	position: static;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: var(--cb-target);
-	height: var(--cb-target);
-	border: 1px solid var(--cb-field-border);
-	border-radius: var(--cb-radius-control);
-	background: none;
-	color: var(--cb-text);
-	cursor: pointer;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-prev {
-	order: 1;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-next {
-	order: 3;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-prev span,
-.cb-content .question.type-calendar .ui-datepicker-next span {
-	position: static;
-	margin: 0;
-	text-indent: 0;
-	overflow: visible;
-	background: none;
-	font-size: 0;
-}
-
-.cb-content .question.type-calendar .ui-datepicker-prev span::before,
-.cb-content .question.type-calendar .ui-datepicker-next span::before {
-	content: "";
-	display: block;
-	width: 8px;
-	height: 8px;
-	border-left: var(--cb-line-width) solid currentColor;
-	border-bottom: var(--cb-line-width) solid currentColor;
-	transform: translateX(2px) rotate(45deg);
-}
-
-.cb-content .question.type-calendar .ui-datepicker-next span::before {
-	transform: translateX(-2px) rotate(-135deg);
-}
-
-.cb-content .question.type-calendar .ui-datepicker table {
-	width: 100%;
-	margin: 0;
-	font-size: var(--cb-text-sm);
-}
-
-.cb-content .question.type-calendar .ui-datepicker th {
-	padding: var(--cb-gap-2xs) 0;
+.cb-content .cb-cal .cb-cal-year {
 	color: var(--cb-text-muted);
 	font-weight: 500;
 }
 
-.cb-content .question.type-calendar .ui-datepicker td {
-	padding: 2px;
+.cb-content .cb-cal .cb-cal-nav {
+	display: flex;
+	gap: var(--cb-gap-2xs);
 }
 
-.cb-content .question.type-calendar .ui-datepicker td a,
-.cb-content .question.type-calendar .ui-datepicker td span {
-	display: flex;
+.cb-content .cb-cal .cb-cal-nav .cb-cal-prev,
+.cb-content .cb-cal .cb-cal-nav .cb-cal-next {
+	position: static;
+	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	height: calc(2.25 * var(--cbx-rem, 1rem));
+	width: calc(2.5 * var(--cbx-rem, 1rem));
+	height: calc(2.5 * var(--cbx-rem, 1rem));
 	padding: 0;
 	border: 0;
 	border-radius: var(--cb-radius-inner);
 	background: none;
 	color: var(--cb-text);
+	opacity: 1;
+	cursor: pointer;
+}
+
+.cb-content .cb-cal .cb-cal-nav button:hover {
+	background: var(--cb-ground);
+}
+
+.cb-content .cb-cal .cb-cal-nav button:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: 0;
+}
+
+.cb-content .cb-cal .cb-cal-nav button:disabled {
+	background: none;
+	color: var(--cb-text-muted);
+	opacity: .35;
+	cursor: default;
+}
+
+.cb-content .cb-cal .cb-cal-nav .cb-cal-chevron {
+	position: static;
+	display: block;
+	width: 9px;
+	height: 9px;
+	margin: 0;
+	border-left: var(--cb-line-width) solid currentColor;
+	border-bottom: var(--cb-line-width) solid currentColor;
+	transform: translateX(2px) rotate(45deg);
+}
+
+.cb-content .cb-cal .cb-cal-nav .cb-cal-next .cb-cal-chevron,
+.cb-content .cb-cal-rtl .cb-cal-nav .cb-cal-prev .cb-cal-chevron {
+	transform: translateX(-2px) rotate(-135deg);
+}
+
+.cb-content .cb-cal-rtl .cb-cal-nav .cb-cal-next .cb-cal-chevron {
+	transform: translateX(2px) rotate(45deg);
+}
+
+.cb-content .cb-cal .cb-cal-grid {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	table-layout: fixed;
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .cb-cal .cb-cal-grid th {
+	padding: var(--cb-gap-2xs) 0 var(--cb-gap-xs);
+	border: 0;
+	background: none;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 500;
+	text-align: center;
+}
+
+.cb-content .cb-cal .cb-cal-cell {
+	padding: 1px;
+	border: 0;
+	background: none;
+	opacity: 1;
+}
+
+.cb-content .cb-cal .cb-cal-day {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: calc(2.5 * var(--cbx-rem, 1rem));
+	padding: 0;
+	border: 0;
+	border-radius: var(--cb-radius-inner);
+	background: none;
+	color: var(--cb-text);
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
 	text-align: center;
 	text-decoration: none;
 }
 
-.cb-content .question.type-calendar .ui-datepicker td a:hover {
+/* An empty cell keeps the height of its row: every month has six of them, so nothing jumps */
+.cb-content .cb-cal .cb-cal-cell-empty {
+	height: calc(2.5 * var(--cbx-rem, 1rem) + 2px);
+}
+
+.cb-content .cb-cal a.cb-cal-day:hover {
 	background: var(--cb-ground);
 }
 
-.cb-content .question.type-calendar .ui-datepicker .ui-state-disabled span {
-	color: var(--cb-text-muted);
-	opacity: .6;
+.cb-content .cb-cal a.cb-cal-day:focus-visible {
+	outline: var(--cb-focus-ring);
+	outline-offset: -1px;
 }
 
-.cb-content .question.type-calendar .ui-datepicker td a.ui-state-active {
+/* Today: a ring */
+.cb-content .cb-cal .cb-cal-day-today {
+	box-shadow: inset 0 0 0 1px var(--cb-text-muted);
+	font-weight: 600;
+}
+
+/* A day that cannot be picked */
+.cb-content .cb-cal span.cb-cal-day {
+	color: var(--cb-text-muted);
+	opacity: .45;
+	cursor: default;
+}
+
+.cb-content .cb-cal span.cb-cal-day-today {
+	box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* The picked day */
+.cb-content .cb-cal a.cb-cal-day-selected,
+.cb-content .cb-cal a.cb-cal-day-selected:hover {
 	background: var(--cb-primary);
 	color: var(--cb-text-inverse);
+	box-shadow: none;
 	font-weight: 600;
 }
 
 /* ---- Colour pickers --------------------------------------------------------------------------- */
 
+/* The colour question's panel. (.wrapper-flat-spectrum: its name in templates from before
+ * configbox/colorpicker.) */
+.cb-content .question.type-colorpicker .cb-colorpicker-panel[hidden],
 .cb-content .question.type-colorpicker .wrapper-flat-spectrum[hidden] {
 	display: none;
 }
 
-.cb-content .question.type-colorpicker .sp-container {
+/* The picker (configbox/colorpicker): a field of saturation and brightness, a bar of hues under it */
+.cb-content .cb-colorpicker {
 	display: flex;
-	border: var(--cb-line-width) solid var(--cb-border);
-	border-radius: var(--cb-radius-control);
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+	box-sizing: border-box;
+	padding: var(--cb-gap-md);
+	border: 1px solid var(--cb-field-border);
+	border-radius: var(--cb-radius-popover);
 	background: var(--cb-surface);
+	box-shadow: 0 10px 30px rgba(var(--cb-text-rgb), .12);
+	/* Room for the bar with the price and the buttons, which stays at the window's lower edge */
+	scroll-margin: var(--cb-gap-lg) 0 calc(6.5 * var(--cbx-rem, 1rem));
 }
 
-.cb-content .question.type-colorpicker .sp-picker-container {
-	width: 100%;
-	max-width: calc(31.25 * var(--cbx-rem, 1rem));
-	border: 0;
+.cb-content .cb-colorpicker-area,
+.cb-content .cb-colorpicker-hue {
+	position: relative;
+	cursor: crosshair;
+	touch-action: none;
+	user-select: none;
 }
 
-.cb-content .question.type-colorpicker .sp-input-container {
-	display: none;
+.cb-content .cb-colorpicker-area {
+	height: calc(11 * var(--cbx-rem, 1rem));
+	border-radius: var(--cb-radius-inner);
+	background-color: hsl(var(--cb-colorpicker-hue, 0) 100% 50%);
+	background-image: linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+}
+
+.cb-content .cb-colorpicker-hue {
+	height: calc(.875 * var(--cbx-rem, 1rem));
+	/* Half a handle of room at both ends: the handle stays inside the panel */
+	margin: 0 calc(.5 * var(--cbx-rem, 1rem));
+	border-radius: 999px;
+	background: linear-gradient(to right, #f00 0%, #ff0 16.67%, #0f0 33.33%, #0ff 50%, #00f 66.67%, #f0f 83.33%, #f00 100%);
+}
+
+.cb-content .cb-colorpicker-handle {
+	position: absolute;
+	top: var(--cb-colorpicker-y, 0%);
+	left: var(--cb-colorpicker-x, 0%);
+	box-sizing: border-box;
+	width: calc(1.25 * var(--cbx-rem, 1rem));
+	height: calc(1.25 * var(--cbx-rem, 1rem));
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: var(--cb-colorpicker-color, transparent);
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 1px 4px rgba(0, 0, 0, .35);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+
+.cb-content .cb-colorpicker-hue .cb-colorpicker-handle {
+	top: 50%;
+	left: var(--cb-colorpicker-hue-x, 0%);
+	background: hsl(var(--cb-colorpicker-hue, 0) 100% 50%);
+}
+
+.cb-content .cb-colorpicker-area:focus,
+.cb-content .cb-colorpicker-hue:focus {
+	outline: none;
+}
+
+.cb-content .cb-colorpicker-area:focus-visible,
+.cb-content .cb-colorpicker-hue:focus-visible {
+	box-shadow: var(--cb-focus-ring);
+}
+
+.cb-content .cb-colorpicker-active .cb-colorpicker-handle,
+.cb-content .cb-colorpicker-area:focus-visible .cb-colorpicker-handle,
+.cb-content .cb-colorpicker-hue:focus-visible .cb-colorpicker-handle {
+	width: calc(1.5 * var(--cbx-rem, 1rem));
+	height: calc(1.5 * var(--cbx-rem, 1rem));
 }
 
 .cb-content .ral-color-picker-output {

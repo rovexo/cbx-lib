@@ -7,8 +7,8 @@ assistant can work with the catalog through real, typed tools instead of being t
 > lists each tool's input, output, scope and an example. This page explains how the server works.
 
 > **Scope today:** describe / list / get over every registered entity; create / update / delete over
-> the catalog-authoring entities (`catalog:write`) and the store-running ones — settings, tax,
-> shipping, payment, geography (`store:write`), customers, addresses, reviews (`customers:write`);
+> the catalog-authoring entities (`catalog:manage`) and the store-running ones — settings, tax,
+> shipping, payment, geography (`settings:manage`), customers, addresses, reviews (`customers:manage`);
 > rules, calculations and product transfer; nine admin **operations** that have no record to write,
 > each its own tool (cache, migrations, charset, orphaned strings, system vars, order status, the
 > payment poll sweep, the conversation analysis sweep); and
@@ -24,7 +24,7 @@ assistant can work with the catalog through real, typed tools instead of being t
 > **[the storefront MCP server](com_configbox_storefront_mcp.md)**. The same ground without MCP is the
 > [runtime API](com_configbox_runtime_api.md).
 >
-> **Two transports, one server:** stdio (`configbox:mcp`, trust = shell access) and
+> **Two transports, one server:** stdio (`configbox:mcp`, with the key in `CBX_KEY`) and
 > `POST /cbx-api/mcp` (bearer token, scopes decide what it may do). Both call the same
 > `handleMessage()` over the same tool registry, so they cannot drift.
 
@@ -81,10 +81,10 @@ or both. On a containerised dev setup that means invoking through the container:
 ```
 # Claude Code, local DDEV dev site (the container has the ionCube loader and can reach the DB).
 # --read-only is the safe default; drop it when you want the assistant authoring.
-claude mcp add configbox -- ddev exec php docroot/cli/joomla.php configbox:mcp --read-only
+claude mcp add configbox -- ddev exec env CBX_KEY=YOUR-KEY php docroot/cli/joomla.php configbox:mcp --read-only
 
 # A server / non-containerised install, where the system PHP is the site's PHP
-claude mcp add configbox -- php /path/to/site/cli/joomla.php configbox:mcp --read-only
+claude mcp add configbox --env CBX_KEY=YOUR-KEY -- php /path/to/site/cli/joomla.php configbox:mcp --read-only
 ```
 
 Per host platform:
@@ -105,7 +105,7 @@ bearer token, and the token's scopes are what the connection may do:
 
 ```bash
 # Mint one. Grant only what the client actually needs.
-php cli/joomla.php configbox:token:mint "assistant" --preset=author
+php cli/joomla.php cbx:key:create "assistant" --preset=author
 
 curl -X POST https://example.com/cbx-api/mcp \
   -H "Authorization: Bearer cbx_1_..." \
@@ -124,7 +124,7 @@ Schema endpoints take — the document *is* the resource), and `202` for a notif
 
 ```mermaid
 flowchart TB
-  STDIO["stdio — configbox:mcp\ntrust = shell access\ngrant = every scope, or --scope / --preset"]
+  STDIO["stdio — configbox:mcp\ntrust = the key in CBX_KEY, never the server key\ngrant = its permissions, narrowed by --scope / --preset"]
   HTTP["POST /cbx-api/mcp\ntrust = bearer token\ngrant = the token's scopes"]
   STDIO --> HM
   HTTP --> HM
@@ -149,9 +149,9 @@ Options:
 
 | Option | Effect |
 |---|---|
-| `--read-only` | Narrow the grant to every read scope — withhold create/update/delete entirely. Shorthand for `--scope` with every `<area>:read`. Recommended unless you specifically want the assistant authoring. |
-| `--scope` | Narrow the grant to the named `<area>:level` scopes (`catalog:write`, `orders:read`, …; repeat for several). Combines with `--preset`. Defaults to every scope, because a stdio caller already has shell access — this is a self-imposed limit, not a credential check. |
-| `--preset` | A named scope set — `author`, `fulfilment`, `production`, `insights`, `improve`, `operator`, `everything` — expanded when the server starts and combined with `--scope`. No preset includes `code:write`. |
+| `--read-only` | Withhold everything that changes something. Recommended unless you specifically want the assistant authoring. |
+| `--scope` | Narrow the grant to the named `<area>:level` scopes (`catalog:manage`, `orders:view`, …; repeat for several). Combines with `--preset`. Never more than the key in `CBX_KEY` holds. |
+| `--preset` | A named scope set — `author`, `fulfilment`, `production`, `insights`, `improve`, `operator`, `everything` — expanded when the server starts and combined with `--scope`. No preset includes `code:manage`. |
 | `--in-process` | Run tool calls in the server process instead of spawning a worker per call. Much faster, but loses the isolation §5 explains. For debugging, and for the test suite's long-lived client. |
 | `--call` | Internal. Runs one tool call read as JSON from stdin and exits — this is what the server spawns per call. Not for direct use. |
 
@@ -166,75 +166,32 @@ HTTP, or `stdio`), and the granted scopes, **never the arguments** (those can ca
 address) — to the `authorization` KLog category (`configbox_authorization.log`), the same category
 every other who-was-allowed-what decision logs to.
 
-The vocabulary is the **bearer token's**, not a second one — `<area>:<level>`, the same areas and
-levels. The full reference — every entity's area, the presets, refusals on both surfaces, the legacy
-migration — is `com_configbox_api_tokens_and_scopes.md`; `configbox:token:scopes` prints it from the
-running code. The short form:
+The permissions are the **key's**, the same as the roles of the staff: `<area>:<level>` and four separate rights
+([permissions](com_configbox_permissions.md)). Every record's area, the presets and the refusals:
+`com_configbox_api_tokens_and_scopes.md`; `cbx:key:permissions` prints them from the running code. Two things matter most here:
 
-| Area | Holds | Grantable levels |
-|---|---|---|
-| `catalog` | Products, pages, questions, answers, lists, detail panes, media gallery items, examples, rules, formula and matrix calculations. | read, write |
-| `store` | Settings, store identity, currencies, tax classes, shipping, payment methods, notifications, geography. | write only — every token already reads it, see the floor below |
-| `customers` | Customer records, addresses, reviews, parties. | read, write |
-| `orders` | Sales orders, quotes, their lines and tax rates, payments. | read, write |
-| `conversations` | Advisor conversations, turns, events, recommendations, outreaches. | read, write |
-| `code` | PHP the engine evaluates: code calculations, and transfer packages that carry them. | write only — reading a code calculation is reading the catalog |
-| `system` | The install itself: migrations, charset, system variables, orphaned strings. | read, write |
+- **Nothing carries across areas.** `orders:manage,customers:view` is a fulfilment assistant: it reads orders and customers and moves
+  an order on, and no quote, payment or product.
+- **`code:manage` is never enough on its own.** Writing a PHP calculation needs `catalog:manage` and `code:manage`; so does importing
+  a package that would put PHP on the server it is **not already running**. An `exact` import whose code
+  calculations are byte-identical to the stored ones installs nothing and needs `catalog:manage` only: the assistant's
+  safety copies rely on that. `cbx_check_product_package` answers both before anything is written: `carriesCode` (what the package
+  holds), `installsCode` (whether importing it in this mode would install any of it) and `needsScopes`.
 
-Twelve scopes are grantable in total. Four rules are the whole model:
-
-1. **Within an area, write implies read.** `catalog:write` can describe, list and get the catalog
-   the same as `catalog:read` — a token minted to author products can always read what it authors.
-2. **Across areas, nothing implies anything.** Seven independent switches, because the boundary that
-   matters runs by what a token *touches*, not by what it *does*: a catalog importer must not refund
-   an order, and an operations assistant must not touch the catalog, however "write" both are. A
-   wrong product title is a typo someone fixes; a wrong order total is a refund that already went out.
-3. **`store:read` is the floor.** Every token carries it, ungranted and unrevokable — it is not a
-   scope `configbox:token:mint` accepts. Currencies, tax classes, shipping methods, countries: this
-   is the vocabulary every other area is expressed in, and a token that could not read it could not
-   make sense of a price, a product or an address. The floor is safe only because credential-bearing
-   fields (a payment provider's secret, the licence key) are `apiSensitive` and never returned.
-4. **`code:write` is never enough on its own.** Writing a code calculation's PHP needs
-   `catalog:write` AND `code:write`; so does importing a package that would put PHP on the server it
-   is **not already running**. That last qualifier is load-bearing: an `exact`-mode import whose code
-   calculations are byte-identical to the ones already stored under those ids installs nothing, and
-   asking for `code:write` there would close the way back on exactly the products where a mistake
-   costs most — the authoring assistant takes its safety copies under `catalog:write`. A package whose
-   code differs, and every `new`-ids import (fresh rows, expressions rewritten to match), still needs
-   the scope. `cbx_check_product_package` reports both answers before anything is written:
-   `carriesCode` (what the package holds) and `installsCode` (whether importing it in THIS mode would
-   install any of it), with the scopes still needed in `needsScopes`.
-
-Five presets bundle common grants for `configbox:token:mint --preset` and `configbox:mcp --preset`:
-`author` (`catalog:write`), `fulfilment` (`orders:write` + `customers:read`), `insights`
-(`catalog:read` + `conversations:read`), `operator` (`store:write` + `system:write`), `everything`
-(every area but code and access, at write). **No preset includes `code:write`** — permission to run PHP on the
-server is always spelled out by hand, so it never rides in silently on a convenience. Nor `access:write`
-(making credentials), for the same reason.
-
-So `orders:write,customers:read` is a real grant — a fulfilment assistant. Orders are frozen
-checkout snapshots, so no order entity is writable through the generic tools; what `orders:write`
-opens is what moves an order's real-world state — `cbx_set_order_status`, `cbx_poll_payments` and
-the Payments screen's manual actions `cbx_change_payment` (with `cbx_list_payments` to read) — plus
-`cbx_clear_cache`, which any write scope opens. The generic
-writers — whose entity enum would come out empty — are withheld from that token's list entirely
-rather than advertised as usable on nothing. A token holding only `catalog:write` gets
-`cbx_update_entity` with only catalog entities in its enum, and can already read them, by rule 1.
-Neither is a degraded version of a bigger grant; they are different jobs.
+No preset holds `code:manage`, `connections:manage` or a right to decide. The generic writers are withheld from a key that could
+write no record with them, instead of being offered and refused.
 
 Authorization is checked at **two levels** wherever both apply: the tool's scope, and then the
-*entity's own area*. The generic entity writers need **any** write-capable scope to exist at all (a
-write scope in any area), and then the entity's area decides — `product` (catalog) needs
-`catalog:write`, `tax-class` (store) needs `store:write`. That split is what lets one tool serve
+*entity's own area*. The generic entity writers need **any** write-capable scope to exist at all (manage in any area), and then the entity's area decides — `product` needs
+`catalog:manage`, `tax-class` needs `settings:manage`. That split is what lets one tool serve
 every area without one grant leaking into another. Schemas are grant-aware too, so the entity enum a
 caller is handed never invites a call that would be refused.
 
 **Where the credential comes from depends on the transport, and only that.**
 
-- **stdio** grants everything by default, because its trust boundary is *shell access to the site*,
-  identical to every other `configbox:*` command. Anyone who can start the server could already run
-  `configbox:run-task`, read the database or edit the files, so a credential prompt in front of it
-  would be theatre. `--read-only` narrows it to every read scope.
+- **stdio** takes the key in the environment variable `CBX_KEY`, a personal or a store key, and grants what that key may do.
+  Without one the server does not start, and it refuses the server key, which may do everything. `--scope`, `--preset` and
+  `--read-only` narrow it further.
 - **HTTP** authenticates a bearer token (`ConfigboxApiTokenHelper`, the same one the REST surface
   uses) and hands *that token's* scopes to the tool layer as the grant for the request. An HTTP
   caller can only ever hold what its token was minted with.
@@ -320,67 +277,66 @@ why they exist alongside, not instead of, the scope column.
 | `cbx_search_products` | `query`, `limit`?, `include_unpublished`? (default true), `language`? | Products ranked by the store's catalog search (Smart Search on Joomla, built-in scorer otherwise) across all languages, then unpublished ones matching by title or SKU. `{id, title, sku, published, score, matchedBy}`. |
 | `cbx_get_calculation` | `calculation_id` | One calculation, parent and body, in the form `cbx_set_calculation` accepts. |
 | `cbx_set_calculation` | `calculation_id`, one of `formula` / `matrix` / `code` | Replaces the body. A **write** — withheld under `--read-only`. |
-| `cbx_verify_product` | `product_id`, `selections?` | **Whether the product you just authored actually works.** Configures a scratch cart position of its own — a throwaway customer, deleted afterwards, so nothing of the caller's is touched — and reports which questions are reachable and which a rule hides, what can still be selected, what every calculation evaluates to, the price, and a list of findings graded blocker / warning / note. Read (`catalog:read`), so a read-only connection can audit a catalog it may not touch. See §3f. |
+| `cbx_verify_product` | `product_id`, `selections?` | **Whether the product you just authored actually works.** Configures a scratch cart position of its own — a throwaway customer, deleted afterwards, so nothing of the caller's is touched — and reports which questions are reachable and which a rule hides, what can still be selected, what every calculation evaluates to, the price, and a list of findings graded blocker / warning / note. Read (`catalog:view`), so a read-only connection can audit a catalog it may not touch. See §3f. |
 | `cbx_export_product` | `product_ids`, `out?` | Writes a transfer package and reports its path, size and what is **not** in it. A **write** — it puts a copy of the catalogue on disk — so it is withheld under `--read-only`. |
 | `cbx_check_product_package` | `path`, `mode?`, `new_ids?` | What importing that package would do: the findings graded blocker / warning / notice, the warning kinds, whether it can proceed, and a `nextStep` sentence. Changes nothing, and stays available under `--read-only`. |
 | `cbx_import_product_package` | `path`, `mode?`, `new_ids?`, `acknowledge_warnings?`, `keep_hidden?` | Imports it — see §3d, which is the part that matters. A **write**. With `keep_hidden` it stays hidden until it is released in the [storefront builder](com_configbox_storefront_builder.md#6-hidden-imports). |
 | `cbx_describe_install` | — | What this install IS: version, host platform, active languages, both migration tracks, table charset conformance, orphaned translation rows, system variables, and whether it is customized. Read. Call it before proposing an operation, so the proposal is about *this* install. |
-| `cbx_describe_customization` | — | The customization layer across every seam — see §3e. Read (needs `catalog:read`). Call it **early**. |
+| `cbx_describe_customization` | — | The customization layer across every seam — see §3e. Read (needs `catalog:view`). Call it **early**. |
 | `cbx_attach_image` | `entity`, `id` or `fields`, `field`, `url` | Puts an image on a record from a URL — a product's picture, an answer's option or picker image, any field of type image. The server fetches it and stores it exactly as an administrator's upload would be, resizes included, so it also **replaces and deletes** whatever the field held. Write; needs the entity's own area at write level. **The URL is the security surface, not the image** — see §3g. |
-| `cbx_describe_authoring` | — | The build order with the real parent field, the required and translatable fields per level, and the traps that fail silently. Read (needs `catalog:read`). One call in place of the five or six `cbx_describe_entity` calls a build otherwise opens with — generated from the same property definitions, so it cannot drift from what a write accepts. |
-| `cbx_list_product_snapshots` | `product_id` | The automatic safety copies that exist for a product, newest first — the ones the back-office authoring assistant takes before it changes a product that already exists. A package a human exported by hand is never among them. Read (needs `catalog:read`). |
-| `cbx_restore_product_snapshot` | `product_id`, `snapshot`, `acknowledge_warnings` | Puts one back by delegating to `cbx_import_product_package` in `exact` mode — so it **prunes**: every page, question and answer created since that snapshot is deleted, and saved cart rows go with any question that does. Destructive; needs `catalog:write`. A named snapshot that does not exist is an error, never a quiet fallback to the newest. |
+| `cbx_describe_authoring` | — | The build order with the real parent field, the required and translatable fields per level, and the traps that fail silently. Read (needs `catalog:view`). One call in place of the five or six `cbx_describe_entity` calls a build otherwise opens with — generated from the same property definitions, so it cannot drift from what a write accepts. |
+| `cbx_list_product_snapshots` | `product_id` | The automatic safety copies that exist for a product, newest first — the ones the back-office authoring assistant takes before it changes a product that already exists. A package a human exported by hand is never among them. Read (needs `catalog:view`). |
+| `cbx_restore_product_snapshot` | `product_id`, `snapshot`, `acknowledge_warnings` | Puts one back by delegating to `cbx_import_product_package` in `exact` mode — so it **prunes**: every page, question and answer created since that snapshot is deleted, and saved cart rows go with any question that does. Destructive; needs `catalog:manage`. A named snapshot that does not exist is an error, never a quiet fallback to the newest. |
 | `cbx_clear_cache` | — | Drops the catalog, assignment and rendered-string caches; the next request rebuilds lazily. Idempotent. Needs **any** write scope — belongs to whoever just wrote something, not to `system`. |
-| `cbx_apply_migrations` | `clear_failed_flag?` | Runs every pending ConfigBox migration, core and customization; reports which ran. Idempotent. Needs `system:write`. |
-| `cbx_unblock_migrations` | `set_version?`, `track?` | Clears the failed-migration freeze and, if `set_version` is given, moves that track's version pointer so every script at or below it counts as applied **without running** — the same loaded gun as the CLI's `--skip-version`. Needs `system:write`. |
-| `cbx_convert_charset` | — | Converts every non-conforming table to `utf8mb4`/`utf8mb4_unicode_ci`. Idempotent; does nothing if `cbx_describe_install` already reports every table conforming. Needs `system:write`. |
-| `cbx_purge_orphaned_strings` | — | Deletes `configbox_strings` rows whose owning record no longer exists; reports how many per type. Needs `system:write`. |
-| `cbx_set_system_var` | `key`, `value` | Sets one internal bookkeeping variable (a version pointer, a flag) — **not** a store setting; write `settings` with `cbx_update_entity` for that. Needs `system:write`. |
-| `cbx_set_order_status` | `order_id`, `status` | Sets the status of an order of the **older checkout** (`#__cbcheckout_*`, the back office's *Orders* under *Legacy checkout*) through the order model, so status rules and any side effects still run. Refuses an unknown `order_id` by name rather than reporting a silent success. **Not** for a Commerce order — the `sales-order` entity is another table with other ids; its status changes through `cbx_change_commerce_record` (type `order`). Until December 2026 the description pointed at `sales-order` ids while the code wrote legacy orders. Needs `orders:write`. |
-| `cbx_poll_payments` | `minutes?`, `limit?` | Re-asks every pollable provider about the payments still pending here — the recovery for a customer who never came back from the provider, or a webhook that never arrived. Amounts are verified and every outcome lands on the payment's timeline, exactly as a webhook's would. Reports `polledCount` and `changedCount` separately, because "12 polled" and "3 settled" are different news. Idempotent. Needs `orders:write`. |
-| `cbx_analyze_conversations` | `idle_minutes?`, `max?`, `source?` (`both`, `human`, `agent`) | Writes the lessons-learned review for chat conversations that have gone quiet — what the visitor wanted, where the catalogue could not answer — which is what the Insights report reads. Prunes the journal to its retention setting first. One API call per conversation on the store's own key, so `max` is a budget. Reports `configured` and `autoAnalyze` alongside the results, so "nothing was due" cannot be confused with "the feature is off". Needs `conversations:write`. |
-| `cbx_list_punchout_accounts` | `only_on?` | The PunchOut accounts: id, protocol, identity, the customer, on/off, last use, the system access it belongs to. Never a secret. Read-only. Needs `access:read`. |
-| `cbx_create_punchout_account` | `customer_id`, `protocol` (`oci`, `cxml`), `identity`, `title?` | Sets up an account for one customer - `ConfigboxPunchoutHelper::createAccount()`, what the back office's *New PunchOut account* and `configbox:punchout:account` run. The answer carries `secret` **once** and `handOff` (address, sign-in fields). Needs `access:write` **and** `customers:write` - the account shops as that customer. |
-| `cbx_new_punchout_secret` | `account_id`, `overlap_hours?` (0-168) | A new secret, once; the old one keeps working for the overlap. Refused for an account of a system access (the customer re-keys that one). Destructive. Needs `access:write` and `customers:write`. |
-| `cbx_revoke_punchout_account` | `account_id` | Turns the account off for good; refused for an account of a system access (ended under System accesses, so the customer is told). Destructive. Needs `access:write`. |
-| `cbx_list_api_keys` | `status?` (`active`, `expired`, `revoked`, `all`) | The store's API keys as the back office lists them: scopes, status, expiry, last use, the customer a key acts as, `madeVia`. Never a key. Read-only. Needs `access:read`. |
-| `cbx_create_api_key` | `name`, `scopes?`, `preset?`, `expires?`, `customer_id?`, `order_limit?` | `ConfigboxApiTokenHelper::mint()`, like the back office and `configbox:token:mint`. **No key wider than its maker:** every scope asked for must be one this connection holds itself; a key acting as a customer (storefront/account/partner scopes) also needs `customers:write`. The answer carries `token` **once**; the key is recorded as made by `agent`. Needs `access:write`. |
+| `cbx_apply_migrations` | `clear_failed_flag?` | Runs every pending ConfigBox migration, core and customization; reports which ran. Idempotent. Needs `system:manage`. |
+| `cbx_unblock_migrations` | `set_version?`, `track?` | Clears the failed-migration freeze and, if `set_version` is given, moves that track's version pointer so every script at or below it counts as applied **without running** — the same loaded gun as the CLI's `--skip-version`. Needs `system:manage`. |
+| `cbx_convert_charset` | — | Converts every non-conforming table to `utf8mb4`/`utf8mb4_unicode_ci`. Idempotent; does nothing if `cbx_describe_install` already reports every table conforming. Needs `system:manage`. |
+| `cbx_purge_orphaned_strings` | — | Deletes `cbx_strings` (old name `configbox_strings`) rows whose owning record no longer exists; reports how many per type. Needs `system:manage`. |
+| `cbx_set_system_var` | `key`, `value` | Sets one internal bookkeeping variable (a version pointer, a flag) — **not** a store setting; write `settings` with `cbx_update_entity` for that. Needs `system:manage`. |
+| `cbx_set_order_status` | `order_id`, `status` | Sets the status of an order of the **older checkout** (`#__cbx_classic_order_*`, the back office's *Orders* under *Legacy checkout*) through the order model, so status rules and any side effects still run. Refuses an unknown `order_id` by name rather than reporting a silent success. **Not** for a Commerce order — the `sales-order` entity is another table with other ids; its status changes through `cbx_change_commerce_record` (type `order`). Until December 2026 the description pointed at `sales-order` ids while the code wrote legacy orders. Needs `orders:manage`. |
+| `cbx_poll_payments` | `minutes?`, `limit?` | Re-asks every pollable provider about the payments still pending here — the recovery for a customer who never came back from the provider, or a webhook that never arrived. Amounts are verified and every outcome lands on the payment's timeline, exactly as a webhook's would. Reports `polledCount` and `changedCount` separately, because "12 polled" and "3 settled" are different news. Idempotent. Needs `orders:manage`. |
+| `cbx_analyze_conversations` | `idle_minutes?`, `max?`, `source?` (`both`, `human`, `agent`) | Writes the lessons-learned review for chat conversations that have gone quiet — what the visitor wanted, where the catalogue could not answer — which is what the Insights report reads. Prunes the journal to its retention setting first. One API call per conversation on the store's own key, so `max` is a budget. Reports `configured` and `autoAnalyze` alongside the results, so "nothing was due" cannot be confused with "the feature is off". Needs `conversations:manage`. |
+| `cbx_list_punchout_accounts` | `only_on?` | The PunchOut accounts: id, protocol, identity, the customer, on/off, last use, the system access it belongs to. Never a secret. Read-only. Needs `connections:view`. |
+| `cbx_create_punchout_account` | `customer_id`, `protocol` (`oci`, `cxml`), `identity`, `title?` | Sets up an account for one customer - `ConfigboxPunchoutHelper::createAccount()`, what the back office's *New PunchOut account* and `configbox:punchout:account` run. The answer carries `secret` **once** and `handOff` (address, sign-in fields). Needs `connections:manage` **and** `customers:manage` - the account shops as that customer. |
+| `cbx_new_punchout_secret` | `account_id`, `overlap_hours?` (0-168) | A new secret, once; the old one keeps working for the overlap. Refused for an account of a system access (the customer re-keys that one). Destructive. Needs `connections:manage` and `customers:manage`. |
+| `cbx_revoke_punchout_account` | `account_id` | Turns the account off for good; refused for an account of a system access (ended under System accesses, so the customer is told). Destructive. Needs `connections:manage`. |
+| `cbx_list_api_keys` | `status?` (`active`, `expired`, `revoked`, `all`) | The store's API keys as the back office lists them: scopes, status, expiry, last use, the customer a key acts as, `madeVia`. Never a key. Read-only. Needs `connections:view`. |
+| `cbx_create_api_key` | `name`, `scopes?`, `preset?`, `expires?`, `customer_id?`, `order_limit?` | `ConfigboxApiTokenHelper::mint()`, like the back office and `cbx:key:create`. **No key wider than its maker:** every scope asked for must be one this connection holds itself; a key acting as a customer (`shop`, `account`, `company`, `partner`) also needs `customers:manage`. The answer carries `token` **once**; the key is recorded as made by `agent`. Needs `connections:manage`. |
 | `cbx_describe_backoffice` | `screen?` | The back office as a map — every screen, what it is for, its place in the menu, the admin guide article that explains it and the entity its records are; with `screen`, the groups of its form with their fields (the names `cbx_backoffice_link` takes). See §3h. Read; any back-office read scope. |
 | `cbx_backoffice_link` | `screen`, `id?`, `open?`, `focus?`, `article?` | An absolute link into the back office: a screen, a record in its edit form, named groups unfolded, one field pointed at. Answers `url`, `label` (the record's title where it has one) and a ready `markdown` link. Refuses an unknown screen, group or field with the names that exist. Read; any back-office read scope. |
 | `cbx_search_docs` | `query`, `collection?`, `limit?` | The documentation that ships with this install — admin guide, features, functional and technical reference, customer and customization guides — ranked, with an excerpt and the name `cbx_read_doc` takes. Never `docs/internal`. Read; any back-office read scope. |
 | `cbx_read_doc` | `doc`, `offset?` | One document as Markdown, in parts of 40 000 characters (`nextOffset`); an admin guide article also answers with its address in the back office's own help. Read. |
 | `cbx_list_docs` | `collection?` | The collections and what each is for; with `collection`, every document's name, title and description. Read. |
 | `cbx_describe_commerce` | `type?` | The Commerce record types of the REST API's commerce resources (`ConfigboxApiResources`) — quotes, orders, payments, companies, parties, addresses, requests, invitations, territories, rates, regional managers, PunchOut accounts — with their filters, writable fields and **actions** with arguments. Read. |
-| `cbx_list_commerce_records` | `type`, `filters?`, `limit?`, `offset?` | Records of one type, newest first, whole (a quote with its lines and totals) — the REST listing. Needs the type's area at read level (`orders:read` for a quote). |
+| `cbx_list_commerce_records` | `type`, `filters?`, `limit?`, `offset?` | Records of one type, newest first, whole (a quote with its lines and totals) — the REST listing. Needs `view` on the type's area (`quotes:view` for a quote). |
 | `cbx_get_commerce_record` | `type`, `id` | One record, whole. Needs the type's area at read level. |
 | `cbx_change_commerce_record` | `type`, `change`, `id?`, `arguments?` | `create`, `update`, `delete` or one of the type's actions — `ConfigboxApiResourceActions::run()`, the call the REST endpoint makes, which runs the service the back-office screen runs. E-mails and webhooks go out as they would from the screen. Destructive, open-world. Needs the type's area at write level. |
-| `cbx_get_insights` | `days?`, `source?` | What the conversations showed, as on the Recommendations screen: the assistant's 30-day periods (cart, refusal, stuck, error rates) and satisfaction, the backlog's movement, the demand ledger (`ConfigboxModelChatConversations::getDemandLedger()`, which the screen now calls too) and the vendor relay's state. Needs `conversations:read`. |
-| `cbx_list_conversations` | `filters?`, `limit?`, `offset?` | The conversations (`getJournalList()`): who, which product, turns, refusals, wishes, errors, cart, analysed - with the sums over the filter. Needs `conversations:read`. |
-| `cbx_get_conversation` | `id` or `reference` | One conversation turn by turn with what the assistant noted in each, and its analysis. Needs `conversations:read`. |
-| `cbx_fold_in_conversations` | `max?` | `ConfigboxChatReconcilerHelper::reconcile()`: analyses new conversations and opens or attaches recommendations, as the screen's button does. Calls the AI vendor (costs). Open-world. Needs `conversations:write`. |
-| `cbx_describe_recommendations` | — | The statuses and what they mean, the groups with who receives each, the routing (supervised or direct, supervisor, vendor reviewer, the settings that change it) and what the caller may do. Needs `conversations:read`. |
-| `cbx_find_people` | `query`, `limit?` | Accounts by name or e-mail as the people picker finds them (`ConfigboxBackOfficeAccounts::searchAccounts()` - on Joomla that is every site account, customers included), for a hand-out. Needs `conversations:read`, not any back-office scope, for that reason. |
-| `cbx_list_recommendations` | `status?`, `audience?`, `assignee?`, `overdue?`, `vendor_pending?`, `source?`, `limit?`, `offset?` | `ConfigboxRecommendationWorkflow::getList()`, so the caller sees what the screen would show them. Needs `conversations:read`. |
-| `cbx_get_recommendation` | `id` | One recommendation with its evidence (quotes unless redacted), notes, history, vendor state and what the caller may do with it. Needs `conversations:read`. |
-| `cbx_change_recommendation` | `change`, `id?`, `arguments?` | `create`, `status`, `assign`, `deadline`, `note`, `vendor-revise`, `vendor-send`, `vendor-keep` - each the workflow call the screen makes, with its permission checks, history and e-mails. A status set here is recorded with source `agent`. `vendor-send` posts to the Insights Hub. Destructive, open-world. Needs `conversations:write`. |
-| `cbx_outreach_email` | `action`, `stakeholder`, `subject?`, `body?`, `recommendation_ids?` | Compose, then send, the e-mail to a stakeholder group's contact about its recommendations (`ConfigboxChatOutreachHelper`). Open-world. Needs `conversations:write`. |
-| `cbx_get_store_health` | — | Everything the dashboard warns about — critical issues, warnings, the setup checklist, the licence's notices, tips — each with a stable `key` and its `fix` (kind `here`, `tool`, `setting`, `host`, `server`, `developer`); the setup assistant's steps with what is open and the settings each asks for; the scheduled jobs (§3j). Needs `system:read`; the back office's assistant gets `legalAndTax` alone with `store:write`. |
-| `cbx_fix_store_issue` | `key`, `action`, `arguments?` | `fix` an item whose fix is kind `here`, `run-job` once for the `scheduled-jobs` item, `ignore` / `unignore` a checklist item (only on the admin's request). Answers whether it is resolved. Open-world. Needs `system:write`. |
-| `cbx_change_setup_step` | `action`, `step?`, `features?` | The setup assistant: choose the features, confirm or skip a step (a required step cannot be skipped; keys of earlier versions such as `groups` or `approvals` name the step that took them in), finish. Needs `store:write`. |
-| `cbx_get_customer_fields` | — | Which customer fields each form (checkout, quotation, saveorder, profile) shows and requires. Needs `store:read` (every key). |
-| `cbx_set_customer_fields` | `fields` | Changes only the switches named; required implies shown, hidden drops the requirement. Stores through `ConfigboxModelUserFields::store()`. Needs `store:write`. |
-| `cbx_list_customer_webhooks` | `id?` | The webhooks customers set up for themselves (`ConfigboxCustomerWebhooks`), with deliveries for one. Needs `customers:read`. |
-| `cbx_change_customer_webhook` | `id`, `action` | `pause` (the store's pause - the owner cannot undo it), `resume`, `delete`. Destructive. Needs `customers:write`. |
-| `cbx_run_part_source` | `id`, `action`, `mode?` | `test` a part source's connection or `sync` it now (`ConfigboxPartSyncHelper::run()`, recorded as a `part-sync-run`). Open-world. Needs `materials:write`. |
-| `cbx_list_agent_activity` | `period?`, `outcome?`, `tool?`, `actor?`, `connection?`, `subject?`, `q?`, `limit?`, `offset?` | The agent activity log as its screen lists it: one sentence per entry, with who, the connection, the outcome and why. Untrusted text. Needs `system:read`. |
-| `cbx_list_payments` | `id?`, `order_id?`, `state?`, `limit?`, `offset?` | The checkout's payments; with `id`, one with its timeline. Needs `orders:read`. |
-| `cbx_change_payment` | `payment_id`, `action`, `note?` | The Payments screen's manual actions: `settle`, `fail`, `note` — through the payment's state machine; settling sends the order's e-mails and webhooks. Destructive, open-world. Needs `orders:write`. |
-| `cbx_revoke_api_key` | `key_id`, `reason?` | `ConfigboxApiTokenHelper::revokeAsStore()`, like the back office's *Revoke* and `configbox:token:revoke`: a system access's key ends the access. Destructive. Needs `access:write`. |
+| `cbx_get_insights` | `days?`, `source?` | What the conversations showed, as on the Recommendations screen: the assistant's 30-day periods (cart, refusal, stuck, error rates) and satisfaction, the backlog's movement, the demand ledger (`ConfigboxModelChatConversations::getDemandLedger()`, which the screen now calls too) and the vendor relay's state. Needs `conversations:view`. |
+| `cbx_list_conversations` | `filters?`, `limit?`, `offset?` | The conversations (`getJournalList()`): who, which product, turns, refusals, wishes, errors, cart, analysed - with the sums over the filter. Needs `conversations:view`. |
+| `cbx_get_conversation` | `id` or `reference` | One conversation turn by turn with what the assistant noted in each, and its analysis. Needs `conversations:view`. |
+| `cbx_fold_in_conversations` | `max?` | `ConfigboxChatReconcilerHelper::reconcile()`: analyses new conversations and opens or attaches recommendations, as the screen's button does. Calls the AI vendor (costs). Open-world. Needs `conversations:manage`. |
+| `cbx_describe_recommendations` | — | The statuses and what they mean, the groups with who receives each, the routing (supervised or direct, supervisor, vendor reviewer, the settings that change it) and what the caller may do. Needs `conversations:view`. |
+| `cbx_find_people` | `query`, `limit?` | Accounts by name or e-mail as the people picker finds them (`ConfigboxBackOfficeAccounts::searchAccounts()` - on Joomla that is every site account, customers included), for a hand-out. Needs `conversations:view`, not any back-office scope, for that reason. |
+| `cbx_list_recommendations` | `status?`, `audience?`, `assignee?`, `overdue?`, `vendor_pending?`, `source?`, `limit?`, `offset?` | `ConfigboxRecommendationWorkflow::getList()`, so the caller sees what the screen would show them. Needs `conversations:view`. |
+| `cbx_get_recommendation` | `id` | One recommendation with its evidence (quotes unless redacted), notes, history, vendor state and what the caller may do with it. Needs `conversations:view`. |
+| `cbx_change_recommendation` | `change`, `id?`, `arguments?` | `create`, `status`, `assign`, `deadline`, `note`, `vendor-revise`, `vendor-send`, `vendor-keep` - each the workflow call the screen makes, with its permission checks, history and e-mails. A status set here is recorded with source `agent`. `vendor-send` posts to the Insights Hub. Destructive, open-world. Needs `conversations:manage`. |
+| `cbx_outreach_email` | `action`, `stakeholder`, `subject?`, `body?`, `recommendation_ids?` | Compose, then send, the e-mail to a stakeholder group's contact about its recommendations (`ConfigboxChatOutreachHelper`). Open-world. Needs `conversations:manage`. |
+| `cbx_get_store_health` | — | Everything the dashboard warns about — critical issues, warnings, the setup checklist, the licence's notices, tips — each with a stable `key` and its `fix` (kind `here`, `tool`, `setting`, `host`, `server`, `developer`); the setup assistant's steps with what is open and the settings each asks for; the scheduled jobs (§3j). Needs `system:view`; the back office's assistant gets `legalAndTax` alone with `settings:manage`. |
+| `cbx_fix_store_issue` | `key`, `action`, `arguments?` | `fix` an item whose fix is kind `here`, `run-job` once for the `scheduled-jobs` item, `ignore` / `unignore` a checklist item (only on the admin's request). Answers whether it is resolved. Open-world. Needs `system:manage`. |
+| `cbx_change_setup_step` | `action`, `step?`, `features?` | The setup assistant: choose the features, confirm or skip a step (a required step cannot be skipped; keys of earlier versions such as `groups` or `approvals` name the step that took them in), finish. Needs `settings:manage`. |
+| `cbx_get_customer_fields` | — | Which customer fields each form (checkout, quotation, saveorder, profile) shows and requires. Needs `settings:view`. |
+| `cbx_set_customer_fields` | `fields` | Changes only the switches named; required implies shown, hidden drops the requirement. Stores through `ConfigboxModelUserFields::store()`. Needs `settings:manage`. |
+| `cbx_list_customer_webhooks` | `id?` | The webhooks customers set up for themselves (`ConfigboxCustomerWebhooks`), with deliveries for one. Needs `customers:view`. |
+| `cbx_change_customer_webhook` | `id`, `action` | `pause` (the store's pause - the owner cannot undo it), `resume`, `delete`. Destructive. Needs `customers:manage`. |
+| `cbx_run_part_source` | `id`, `action`, `mode?` | `test` a part source's connection or `sync` it now (`ConfigboxPartSyncHelper::run()`, recorded as a `part-sync-run`). Open-world. Needs `materials:manage`. |
+| `cbx_list_agent_activity` | `period?`, `outcome?`, `tool?`, `actor?`, `connection?`, `subject?`, `q?`, `limit?`, `offset?` | The agent activity log as its screen lists it: one sentence per entry, with who, the connection, the outcome and why. Untrusted text. Needs `system:view`. |
+| `cbx_list_payments` | `id?`, `order_id?`, `state?`, `limit?`, `offset?` | The checkout's payments; with `id`, one with its timeline. Needs `payments:view`. |
+| `cbx_change_payment` | `payment_id`, `action`, `note?` | The Payments screen's manual actions: `settle`, `fail`, `note` — through the payment's state machine; settling sends the order's e-mails and webhooks. Destructive, open-world. Needs `payments:manage`. |
+| `cbx_revoke_api_key` | `key_id`, `reason?` | `ConfigboxApiTokenHelper::revokeAsStore()`, like the back office's *Revoke* and `cbx:key:revoke`: a system access's key ends the access. Destructive. Needs `connections:manage`. |
 
-**The access area.** `access:read` / `access:write` (December 2026) cover the credentials themselves - API
+**The access area.** `connections:view` / `connections:manage` (December 2026) cover the credentials themselves - API
 keys and PunchOut accounts. The area is in **no preset**, so a key handed out before it existed does not
-start minting keys; the stdio server's full grant and the back-office assistant at reach *Everything*
-hold it. A secret is returned by the call that makes it and never again: the listings carry none, and
+start minting keys; an unlimited key and the back-office assistant at reach *Everything* hold it. A secret is returned by the call that makes it and never again: the listings carry none, and
 the agent activity log withholds `secret` and `token` fields (`ConfigboxAgentLogHelper::isWithheldKey()`).
 The assistant is told in the tool description to show it once and not repeat it.
 
@@ -478,12 +434,12 @@ What varies is whether the host has the concept: a product's `baseprice` means n
 where the Magento product owns the price. Such a field is hidden in the admin form there, can never
 be `required` there, and nothing reads it — but writing it still succeeds and the value round-trips.
 
-`cbx_describe_entity` tells you twice: `x-configbox-platforms` lists the hosts the field applies to,
+`cbx_describe_entity` tells you twice: `x-configbox-only-where` says what the host has to be,
 and the field's `description` says so in prose. If you are writing on Magento and a value seems to
-have no effect, check that list before assuming a bug.
+have no effect, check that before assuming a bug.
 
 A few of those fields also start a **newly created** record at a different value on the host where
-they do not apply — `x-configbox-platform-defaults` names it beside the schema's `default`. It only
+they do not apply — `x-configbox-default-elsewhere` names it beside the schema's `default`. It only
 bites if you **omit** the field on create; a value you send is the value you get, everywhere.
 
 (Until 2026-08, describe advertised the union of all platforms while the write path accepted only
@@ -623,9 +579,9 @@ on an input, a term inside a rule. Three kinds, sharing nothing but the parent r
 
 | Type | Body | Stored in |
 |---|---|---|
-| `formula` | a sequence of terms evaluated as an expression | `#__configbox_calculation_formulas` |
-| `matrix` | a lookup table with a row and a column parameter | `#__configbox_calculation_matrices` + `_data` |
-| `code` | PHP, evaluated | `#__configbox_calculation_codes` |
+| `formula` | a sequence of terms evaluated as an expression | `#__cbx_calculation_formulas` (old name `#__configbox_calculation_formulas`) |
+| `matrix` | a lookup table with a row and a column parameter | `#__cbx_calculation_matrices` (old name `#__configbox_calculation_matrices`) + `_data` |
+| `code` | PHP, evaluated | `#__cbx_calculation_codes` (old name `#__configbox_calculation_codes`) |
 
 The **parent** (`name`, `product_id`, `type`) is an ordinary entity — create it with
 `cbx_create_entity` on `calculation`. The **body** goes through `cbx_get_calculation` /
@@ -715,11 +671,11 @@ saying what to write instead.
 **On authoring PHP at all.** A code calculation is arbitrary PHP that runs on every price calculation
 for its product, so writing one is materially "run this code on the site". It is exposed anyway,
 because it does not move the trust boundary this server already documents in §1: whoever can start it
-can already run `configbox:run-task` or edit the files. It needs **`catalog:write` AND `code:write`**
-together — `code:write` alone is never enough (rule 4, §1) — and no preset grants `code:write`, so it
+can already run `configbox:run-task` or edit the files. It needs **`catalog:manage` AND `code:manage`**
+together — `code:manage` alone is never enough (rule 4, §1) — and no preset grants `code:manage`, so it
 has to be given by name. `--read-only` withholds it along with everything else, and the tool
 description says plainly what it is. If you want an assistant authoring formulas and matrices but not
-PHP, grant `catalog:write` and simply never grant `code:write`: everything else in the area still
+PHP, grant `catalog:manage` and simply never grant `code:manage`: everything else in the area still
 works, and only `cbx_set_calculation`'s `code` body and a package import that carries code are
 refused.
 
@@ -908,7 +864,7 @@ catches rules that arrived another way — the rule editor's older data, an impo
 And it configures as a fresh anonymous customer, so prices and availability are the ones a new
 visitor sees; a product priced differently for a trade group verifies against the default group.
 
-It needs only `catalog:read` and it changes nothing: the scratch customer, cart and position it
+It needs only `catalog:view` and it changes nothing: the scratch customer, cart and position it
 configures in are deleted afterwards (the customer row cascades to both), and the session's own cart
 position is saved and put back. A read-only connection can therefore audit a catalog it may not
 touch.
@@ -973,7 +929,7 @@ back-office panel and for Claude Cowork. **Anything that lived only in the panel
 exist for an MCP client**, which is why none of it does.
 
 **The map** (`ConfigboxBackOfficeMap`, `helpers/backofficemap.php`) is not a list kept by hand. It is
-the back-office menu (`ConfigboxAdminMenuHelper::getMenuSections()` — gated per platform and licence,
+the back-office menu (`Store\BackOffice\Menu\MenuSections` — gated per platform and licence,
 with a site's own entries) plus the help system's screen map (`ConfigboxHelpHelper::getScreenArticleMap()`)
 for the screens behind others: a page, a question, the lists kept inside Settings. Each screen names
 the guide article that explains it and, where it edits records of an MCP entity, the entity. A form's
@@ -985,7 +941,7 @@ knows each platform's back office. A link may carry `open=<group>,<group>` — u
 (`KenedoPropertyGroupstart::isOpenedByRequest()`) — and `focus=<field>`, which `kenedo.showRequestedField()`
 scrolls to and marks after a page load and after every subview; naming a field adds its group to
 `open`, because a field in a folded group is a field nobody sees. On the console (stdio) the site's
-address is Joomla's placeholder `joomla.invalid`; over HTTP it is the real one.
+address is the one its visitors use (Joomla's placeholder `joomla.invalid` while nobody has opened it yet).
 
 **Whose screens.** An MCP connection acts as its key, not as a person, so the map lists every screen
 there is; the back office checks again when the administrator opens the link. In the panel the map
@@ -1030,7 +986,7 @@ with administrator rights, as the REST endpoint does. A status set through MCP i
 **Two gates in the panel.** The conversations area serves two screens with two permissions: the
 journal (the visitors' own words) and the Recommendations screen, which also serves a group's
 recipients, the supervisor and assignees. The panel keeps the area for anyone who may see either
-(`ConfigboxAdminAssistantHelper::narrowToAdministrator()`); the journal tools and the `chat-*`
+(`ConfigboxAdminAssistantHelper::getScopeGrant()`); the journal tools and the `chat-*`
 entity reads ask `currentUserMayViewJournal()` again per call
 (`ConfigboxMcpBackOfficeHelper::assertActingUserMayReadEntity()`), and the recommendation tools ask
 the workflow's own `maySee*` / `mayManage` checks. `cbx_analyze_conversations` asks the journal gate
@@ -1047,8 +1003,8 @@ default. The tool description and the panel briefing require the admin's explici
 **From the list to done in one go.** `ConfigboxMcpInsightsHelper::getWorkLoop()` is the one wording of
 how an agent works through the recommendations (list, read with evidence, propose, change and check,
 note and status). `cbx_describe_recommendations` returns it as `howToWorkThem` and the back-office
-panel's briefing carries it. The server's `instructions` for a connection with `conversations:write`
-only point there: clients cut long instructions off. The key preset `improve` (`catalog:write`, `store:write`, `conversations:write`) is made for
+panel's briefing carries it. The server's `instructions` for a connection with `conversations:manage`
+only point there: clients cut long instructions off. The key preset `improve` (`catalog:manage`, `settings:manage`, `conversations:manage`) is made for
 it; the Recommendations screen (part `agent.php`) links to a new key with that preset
 (`controller=adminapitokens&task=edit&id=0&preset=improve`).
 
@@ -1092,25 +1048,52 @@ features (`ConfigboxSetupAssistant::chooseFeatures()` — switches on, never off
 evaluation), confirms or skips a step, or finishes. Roles (who decides requests, who prices quotes)
 hand out permissions and stay on the step's screen.
 
-**Agent activity.** `cbx_list_agent_activity` reads `#__configbox_agent_log` through
+**Agent activity.** `cbx_list_agent_activity` reads `#__cbx_agent_log` (old name `#__configbox_agent_log`) through
 `ConfigboxAgentLogHelper::find()` with the screen's own filters (period, outcome, tool, actor,
 connection, subject, words): one sentence per entry with who, the connection, the outcome and why.
 Arguments and reasons were partly written by customers' agents — the answer says they are data.
-Needs `system:read`.
+Needs `system:view`.
 
-**Payments of the checkout** (`#__configbox_payments`). `cbx_list_payments` lists them, or one with its
-timeline (`#__configbox_payment_events`); `cbx_change_payment` does what the Payments screen's buttons do:
+**Payments of the checkout** (`#__cbx_classic_payments` (old name `#__configbox_payments`)). `cbx_list_payments` lists them, or one with its
+timeline (`#__cbx_classic_payment_events` (old name `#__configbox_payment_events`)); `cbx_change_payment` does what the Payments screen's buttons do:
 `settle` and `fail` build a manual `ConfigboxPaymentOutcome` and go through
 `ConfigboxPaymentService::applyOutcome()`, so the state machine refuses what it refuses on the screen
 and a settled payment sends the order's e-mails and `order.paid` webhooks; `note` appends to the
 timeline. The actor on the timeline is the administrator the panel acts for, or the API key. Settling
 and failing are not taken back: destructive, open-world, and the briefing asks for the
-administrator's yes. Needs `orders:write` (`orders:read` to list).
+administrator's yes. Needs `payments:manage` (`payments:view` to list).
 
 Pinned by `tests/specs/api/mcp-backoffice-insights.spec.ts` (BO-SET-04…06, BO-OPS-01, and BO-INS-02 for
 the panel's per-person journal gate).
 
 ---
+
+## 3k. Translating the catalogue
+
+An agent translates the whole catalogue with its own model, so the store pays no AI tokens for it. The store
+does everything that needs no model: it finds the texts, leaves the HTML out, copies what has no words, gives
+the same word out once, checks every answer and stores it.
+
+| Tool | What it does |
+|---|---|
+| `cbx_translation_status` | The languages, how many texts are open, and the next step. The start of every session. |
+| `cbx_translation_setup` | Prepares a language: source, kinds of texts, form of address, what the shop sells, fixed terms. |
+| `cbx_translation_next` | The first portion, with the rules. |
+| `cbx_translation_submit` | Takes translations and answers with the next portion, until `finished`. |
+| `cbx_translation_review` | What a person should look at: texts with a note, and refused ones. `accept` approves. |
+| `cbx_translation_switch` | Shows the language to customers, or hides it. Only on the administrator's yes. |
+
+- **One call per portion.** Handing in brings the next one. A damaged translation comes back under `fix` with
+  the reason; after three refusals it is left to a person.
+- **Several helpers can work at once.** Each calls `cbx_translation_next` and gets texts of its own. They are
+  reserved for 10 minutes; what nobody hands in is given out again, so a session can stop at any time.
+- **Texts a person sent back** in the back office or in the shop's preview are open again (`sentBack` in the status). They
+  come under `sentBack` in a portion, with the translation nobody liked and what was `wanted`.
+- **Access.** The key preset `translate` (catalogue and store, writing) is enough. A key for the catalogue alone
+  is given the catalogue's texts only. The tools belong to the AI add-on.
+- **The answers are compact JSON**, without indentation.
+
+A store's own fields take part: [Translating the catalogue](../customization/com_configbox_catalogue_translation.md).
 
 ## 4. How writes work (and the traps in it)
 
@@ -1185,14 +1168,15 @@ never notices because it posts every field.
 
 ## 5. Architecture
 
-The same core/wrapper split as the CLI suite: the whole implementation is platform-agnostic, and each
-host contributes only the few lines that are genuinely host-specific.
+The whole implementation is in the component. A host contributes how its console is called
+(`Framework\Console\CommandLine`), which is what a worker process is started with.
 
 ```
-host repo   thin console wrapper           Joomla: administrator/components/com_configbox/
-                                                   src/Console/McpCommand.php
-              │ boots Kenedo
-              │ supplies the argv to re-invoke this host's CLI for a worker
+host        its console, through the adapter of src/Framework/Console
+              │ starts CBX
+              ▼
+component   src/Api/Commands/McpCommand.php
+              │ src/Api/Mcp/ToolProcess.php: a worker process per tool call
               ▼
 component   helpers/mcp.php  (ConfigboxMcpHelper)
               ├─ JSON-RPC 2.0 / MCP: initialize, ping, tools/list, tools/call, server/discover (stateless)
@@ -1212,10 +1196,10 @@ Correctness, not performance:
    reaching one of those would take a long-running dispatcher down with it.
 2. A fatal error inside one tool call kills the whole server; a child process contains it.
 
-Three earlier reasons no longer apply, and are recorded here so nobody re-derives them from old
-notes. `KenedoController::ajaxDelete()` used to end in `die()` in the base class (the JSON tasks now
-echo and return). `runTask()` used to leak its injected parameters and the impersonated user into the
-next call (it now snapshots and restores both). And the strongest of them — that models memoised
+Calls in one process are kept apart as well: `runTask()` snapshots the request's parameters and the
+acting user and restores both after each call. Two earlier reasons no longer apply, and are recorded
+here so nobody re-derives them from old notes. `KenedoController::ajaxDelete()` used to end in `die()`
+in the base class (the JSON tasks now echo and return). And the stronger one — that models memoised
 their query results per call signature, so a long-running server would answer a repeated read with
 rows that a write had since changed — went away when **record memoization was removed**:
 `getRecord()`/`getRecords()` query every time, and every write path (`store()`, `delete()`,

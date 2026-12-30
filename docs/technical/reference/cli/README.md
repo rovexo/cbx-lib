@@ -2,20 +2,28 @@
 
 # CLI commands
 
-The `configbox:*` console commands: **48 commands** for deploys, cron, support and development. These pages are generated from the Joomla console. The WordPress and Magento wrappers mirror the suite with the same work underneath; how each is called is below, and which commands each host offers is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-reuse-on-wordpress--magento):
+The console commands of CBX: **54 commands** for deploys, cron, support and development. Every platform runs the same commands; how each calls them is below, and how a host gets them is in [the CLI suite, section 5](../../com_configbox_cli_commands.md#5-the-other-hosts):
 
 | Platform | How to call `configbox:cache:clear` |
 |---|---|
 | Joomla | `php cli/joomla.php configbox:cache:clear` (from the site root) |
 | Magento | `bin/magento configbox:cache:clear` |
 | WordPress | `wp configbox cache-clear` (WP-CLI: the name after `configbox:`, colons as dashes) |
+| Laravel | `php artisan configbox:cache:clear` |
+| Symfony | `php bin/console configbox:cache:clear` |
 
-The pages show the Joomla form. The commands in context, recipes and the wrappers: [the CLI suite](../../com_configbox_cli_commands.md).
+The pages show the Joomla form. The commands in context, recipes and how they are built: [the CLI suite](../../com_configbox_cli_commands.md).
 
 ## The commands
 
 | Command | What it does | Needs `--live-site` |
 |---|---|---|
+| [`cbx:key:create`](key-create.md) | Make a key for the API, an AI or a command (shown once) |  |
+| [`cbx:key:list`](key-list.md) | List the keys: what each may do, for whom, and when it was last used |  |
+| [`cbx:key:permissions`](key-permissions.md) | List the permissions a key can hold, the presets, and what the current key may do |  |
+| [`cbx:key:revoke`](key-revoke.md) | End a key: it stops working on the next request |  |
+| [`cbx:key:server`](key-server.md) | Check the server key, or replace it with --reset |  |
+| [`cbx:signin:reset`](signin-reset.md) | Reset the sign-in of an account that no colleague can reset | yes |
 | [`configbox:agentlog:link`](agentlog-link.md) | Link earlier agent activity to the quotes and orders it led to |  |
 | [`configbox:agentlog:prune`](agentlog-prune.md) | Remove the agent activity entries older than the store keeps them |  |
 | [`configbox:agentpay:refund`](agentpay-refund.md) | Refund a payment an AI agent made, or cancel one still waiting for the buyer |  |
@@ -30,6 +38,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:config:set`](config-set.md) | Change one CBX setting, checked exactly like a save in the admin |  |
 | [`configbox:configurationlinks:prune`](configurationlinks-prune.md) | Tidy up the short links to a configuration whose time is up |  |
 | [`configbox:custom`](custom.md) | Run, or list, the site's own commands from the customization layer |  |
+| [`configbox:customization:check`](customization-check.md) | Check that the customization folder fits this version of CBX |  |
 | [`configbox:docs:reference`](docs-reference.md) | Write the reference pages for the MCP tools, webhook events and CLI commands (--check to verify) |  |
 | [`configbox:engine:status`](engine-status.md) | Show which engine this install runs and whether its encoded bundles match it |  |
 | [`configbox:generate-types`](generate-types.md) | Regenerate the record classes, JSON schemas and TypeScript types (--check to verify) |  |
@@ -44,6 +53,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:migrate`](migrate.md) | Apply the CBX database updates that have not run yet (--status to only report) |  |
 | [`configbox:migrate:unblock`](migrate-unblock.md) | Lift the freeze a failed database update leaves, so updates can run again |  |
 | [`configbox:payments:poll`](payments-poll.md) | Ask the payment providers about pending payments whose return or webhook got lost |  |
+| [`configbox:platform:check`](platform-check.md) | Check that this website system gives CBX what it needs from it |  |
 | [`configbox:product:export`](product-export.md) | Export products into a transfer package for another install |  |
 | [`configbox:product:import`](product-import.md) | Import a product transfer package (--dry-run to check it first) |  |
 | [`configbox:punchout:account`](punchout-account.md) | Set up, list or turn off PunchOut accounts (OCI / cXML) for purchasing systems |  |
@@ -51,16 +61,14 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 | [`configbox:run-task`](run-task.md) | Run a CBX controller task from the CLI, as the /cbx-api/ endpoint runs it | yes |
 | [`configbox:sampledata:seed`](sampledata-seed.md) | Fill a dev or demo store with the sample data every platform shares | yes |
 | [`configbox:secrets:rotate`](secrets-rotate.md) | Re-encrypt the stored payment and part-source credentials after the site secret changed |  |
+| [`configbox:shipments:update`](shipments-update.md) | Ask the carriers for the status of shipments |  |
 | [`configbox:strings:check`](strings-check.md) | Check that every translatable field has a language type of its own |  |
 | [`configbox:strings:purge`](strings-purge.md) | Remove translation rows whose record no longer exists |  |
 | [`configbox:sysvar:get`](sysvar-get.md) | Print one internal system variable (bookkeeping, not a setting) |  |
 | [`configbox:sysvar:list`](sysvar-list.md) | List the internal system variables (bookkeeping, not settings) |  |
 | [`configbox:sysvar:set`](sysvar-set.md) | Write one internal system variable - for support and recovery only |  |
-| [`configbox:token:list`](token-list.md) | List the API keys with their scopes, state, expiry and last use |  |
-| [`configbox:token:mint`](token-mint.md) | Issue an API key for the REST API and MCP over HTTP (shown once) |  |
-| [`configbox:token:revoke`](token-revoke.md) | Turn an API key off for good |  |
-| [`configbox:token:scopes`](token-scopes.md) | Show the scopes an API key can hold: the areas, the presets and the rules |  |
 | [`configbox:tracking:send`](tracking-send.md) | Send the conversion events that are waiting to Google Analytics or your server container |  |
+| [`configbox:translation:run`](translation-run.md) | Go on translating the catalogue with the AI of the store |  |
 | [`configbox:uploads:sweep`](uploads-sweep.md) | Remove the upload files no cart position, order or session names any more |  |
 | [`configbox:vatids:recheck`](vatids-recheck.md) | Check the VAT IDs of quotes and orders again whose VIES check got no answer |  |
 | [`configbox:webhooks:deliver`](webhooks-deliver.md) | Send the webhook deliveries that are due (queued, and failed ones up for a retry) |  |
@@ -69,7 +77,7 @@ The pages show the Joomla form. The commands in context, recipes and the wrapper
 
 | Option | What it does |
 |---|---|
-| `--live-site=<url>` | The store's address, e.g. `https://www.example.com`. A console has no web address of its own, so a command that prints or sends links, builds documents or identifies the store needs it (or a real `$live_site` in `configuration.php`); the table above says which. Joomla only - WordPress and Magento know their address. |
+| `--live-site=<url>` | The store's address, e.g. `https://www.example.com`. A console has no web address of its own, so a command that prints or sends links, builds documents or identifies the store needs it (or a real `$live_site` in `configuration.php`); the table above says which. A slash at its end makes no difference, a port is kept as typed. Laravel and Symfony take the address from the application's settings and this option for another one; WordPress and Magento know theirs (WP-CLI: `--url`). |
 | `-h`, `--help` | The command's help: what the pages here show. |
 | `-q`, `--quiet` | No output. |
 | `-v`, `-vv`, `-vvv`, `--verbose` | More output. |
@@ -98,4 +106,4 @@ The CLI itself is part of every CBX installation. A command that only makes sens
 | [`configbox:mcp`](mcp.md) | AI agents, procurement and API (`ai`) |
 | [`configbox:punchout:account`](punchout-account.md) | AI agents, procurement and API (`ai`) |
 | [`configbox:recommendations:remind`](recommendations-remind.md) | AI agents, procurement and API (`ai`) |
-| [`configbox:token:mint`](token-mint.md) | AI agents, procurement and API (`ai`) |
+| [`configbox:translation:run`](translation-run.md) | AI agents, procurement and API (`ai`) |

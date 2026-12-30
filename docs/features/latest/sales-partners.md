@@ -82,7 +82,6 @@ checkout; the partner quote page renders.
 - [The account requests queue](img/account-requests.webp) — dark version too
 - [Account requests on the dashboard](../../admin-guide/getting-started/img/dashboard-account-requests.webp) — dark version too
 - [A regional sales manager's home page](../../admin-guide/commerce/img/regional-manager-home.webp)
-- [The sales partner settings](../../admin-guide/commerce/img/sales-partner-settings.webp) — dark version too
 
 ![The Sales territories screen: a world map coloured by sales partner, with the figures per territory](img/sales-territories-map.webp)
 
@@ -343,11 +342,11 @@ direct customers, customers of sales partners, or the customers of one partner.
 - **The applicant gets an e-mail when they apply** — that the request has arrived — and one when you
   decline, carrying your message to them. The welcome e-mail goes out on approval, if you switch
   that on, or when you send it from the company's card. The store is told only if recipients
-  are named under **Settings › Approvals › Who decides**.
+  are named under **Permissions > Who handles what**.
 - **Territories describe, they do not route.** A territory does not send quotes or leads to a partner.
 - **Regional sales managers get no notifications.** A manager's record can be linked to a back-office
-  user, who then gets their own narrowed view (see above); what that user may change is set by eight
-  "Regional sales managers may" switches in the settings.
+  user, who then gets their own narrowed view (see above); what that user may change is set on the role
+  **Regional sales managers** under **Permissions**.
 - **Partners do not add colleagues themselves** — the store adds a colleague's shop account to the
   company, or sends them an [invitation](../../admin-guide/commerce/invite-a-sales-partners-employee-or-a-customer.md)
   that creates the account already in the company.

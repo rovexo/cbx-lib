@@ -104,7 +104,8 @@ class ConfigboxTypeGenerator {
 		// decides), and the entity key deduplicates it here.
 		// A stock build ($ignoreCustomization) walks the component models only - customization
 		// models must not put entities into a release's artifacts.
-		$componentFiles = glob($this->componentDir.'/models/*.php') ?: array();
+		// (The component's models by short name: a model that moved under the namespace is one of them.)
+		$componentFiles = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Mvc\ClassLocator::class)->getCoreShortNames('model');
 		$customFiles = $this->ignoreCustomization ? array() : (glob(KenedoPlatform::p()->getDirCustomization().'/models/*.php') ?: array());
 		$this->customModelBases = array();
 
@@ -170,7 +171,7 @@ class ConfigboxTypeGenerator {
 		// entity its id points at in terms the artifacts themselves use.
 		$entityByModelClass = array();
 		foreach ($models as $targetEntity => $targetModel) {
-			$entityByModelClass[strtolower(get_class($targetModel))] = $targetEntity;
+			$entityByModelClass[strtolower(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($targetModel))] = $targetEntity;
 		}
 
 		foreach ($models as $entity => $model) {
@@ -306,7 +307,7 @@ class ConfigboxTypeGenerator {
 					// the platform that is running - 'platforms' drops `required` where the field does
 					// not apply - so reading it here made the artifacts differ per host: generate on
 					// WordPress and 34 files came out different from the committed set, because
-					// settings.active_languages and its kind are required on Joomla and not there.
+					// a required field of one platform (settings.active_languages, then) was not required there.
 					// Committed artifacts describe every platform at once, so they must state the
 					// declaration and let x-configbox-platforms carry the exception. Same reasoning as
 					// `default` below, and the same raw read.
@@ -325,7 +326,10 @@ class ConfigboxTypeGenerator {
 					// Declared platform limitation, or null for "everywhere". Sorted so the artifact
 					// bytes do not depend on declaration order.
 					'platforms' => $this->normalisePlatforms(isset($definition['platforms']) ? $definition['platforms'] : null),
-					// The translatable's slot in #__configbox_strings.
+					// What the host has to be like for the field to have a place (OnlyWhere), or null.
+					'onlyWhere' => (isset($definition['platforms']) && is_string($definition['platforms']) && $definition['platforms'] !== '') ? $definition['platforms'] : null,
+					'defaultElsewhere' => array_key_exists('defaultElsewhere', $definition) ? $definition['defaultElsewhere'] : null,
+					// The translatable's slot in #__cbx_strings.
 					'langType' => (($property instanceof KenedoPropertyTranslatable) && !empty($definition['langType'])) ? (int) $definition['langType'] : null,
 					// What a join/calculation id points AT, in artifact terms.
 					'references' => $this->resolveReference($type, $definition, $entityByModelClass),
@@ -373,11 +377,11 @@ class ConfigboxTypeGenerator {
 				'languages' => KenedoLanguageHelper::getActiveLanguageTags(),
 				'className' => $this->getRecordClassName($entity),
 				'writeClassName' => $this->getWriteClassName($entity),
-				'model' => get_class($model),
-				'modelBase' => strtolower(substr(get_class($model), strpos(get_class($model), 'Model') + 5)),
+				'model' => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model),
+				'modelBase' => \Rovexo\CbxCore\Framework\Mvc\ClassNames::slugOf(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model), 'Model'),
 				'table' => $model->getTableName(),
 				'key' => $model->getTableKey(),
-				'origin' => isset($this->customModelBases[strtolower(substr(get_class($model), strpos(get_class($model), 'Model') + 5))]) ? 'customization' : 'stock',
+				'origin' => isset($this->customModelBases[\Rovexo\CbxCore\Framework\Mvc\ClassNames::slugOf(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model), 'Model')]) ? 'customization' : 'stock',
 				'fields' => $fields,
 				// Keys a getRecord() override adds imperatively - declared by the model, since no
 				// select list can reveal them. @see KenedoModel::getAugmentedRecordKeys()
@@ -532,6 +536,14 @@ class ConfigboxTypeGenerator {
 
 		if ($field['platforms'] !== null) {
 			$parts[] = 'platforms: '.implode(', ', $field['platforms']);
+		}
+
+		if ($field['onlyWhere'] !== null) {
+			$parts[] = 'only where '.$this->describePlace($field['onlyWhere']);
+		}
+
+		if ($field['defaultElsewhere'] !== null) {
+			$parts[] = 'default elsewhere '.(is_scalar($field['defaultElsewhere']) ? (string) $field['defaultElsewhere'] : 'null');
 		}
 
 		if ($field['platformDefaults'] !== null) {
@@ -871,6 +883,14 @@ class ConfigboxTypeGenerator {
 	}
 
 	/**
+	 * @param string $place A constant of OnlyWhere
+	 * @return string "CBX shows the products (not in Magento)"
+	 */
+	protected function describePlace($place) {
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\OnlyWhere::class)->describe($place);
+	}
+
+	/**
 	 * A definition's 'platforms' list, sorted and de-duplicated, or null meaning every platform.
 	 *
 	 * @param mixed $platforms
@@ -933,6 +953,9 @@ class ConfigboxTypeGenerator {
 			return null;
 		}
 
+		// A definition names its target as it was written, often by the name from before the namespaces: both
+		// forms mean one class, and the reference carries today's name
+		$modelClass = \Rovexo\CbxCore\Framework\Compat\NewNames::of($modelClass);
 		$entity = isset($entityByModelClass[strtolower($modelClass)]) ? $entityByModelClass[strtolower($modelClass)] : null;
 
 		return array(
@@ -969,7 +992,7 @@ class ConfigboxTypeGenerator {
 	 *
 	 * Extracted because it was NOT cross-cutting before and quietly should have been: each branch
 	 * repeated its own `appliesWhen` block, so when `platforms` was added it landed on the scalar
-	 * branch alone and `settings.active_languages` - a multiselect, platform-scoped, and REQUIRED
+	 * branch alone and `settings.active_languages` - a multiselect, platform-scoped then, and REQUIRED
 	 * where it applies - was described on WordPress with no hint that it does not apply there.
 	 * One place to add the next one.
 	 *
@@ -990,6 +1013,20 @@ class ConfigboxTypeGenerator {
 				.'Platform-dependent: this field only applies on '.implode(', ', $field['platforms'])
 				.'. Writes are accepted everywhere, but elsewhere the value is inert - the admin '
 				.'form hides it, it is never required, and nothing reads it.';
+		}
+
+		if ($field['onlyWhere'] !== null) {
+
+			$out['x-configbox-only-where'] = $field['onlyWhere'];
+
+			$out['description'] = (isset($out['description']) ? rtrim($out['description'], ' .').'. ' : '')
+				.'Host-dependent: this field only applies where '.$this->describePlace($field['onlyWhere'])
+				.'. Writes are accepted everywhere, but elsewhere the value is inert - the admin '
+				.'form hides it, it is never required, and nothing reads it.';
+		}
+
+		if ($field['defaultElsewhere'] !== null) {
+			$out['x-configbox-default-elsewhere'] = $field['defaultElsewhere'];
 		}
 
 		// See the read schema: `default` is the declaration, this is where a new record starts
@@ -1091,7 +1128,7 @@ class ConfigboxTypeGenerator {
 					.'Write one language per key, in the flat form `'.$name.'_<language>` - the same keys an '
 					.'admin form posts and the same ones a read returns. '
 					.($unconditionallyRequired
-						? 'On create every ACTIVE language must be present; an update may send a subset. '
+						? 'On create the store\'s DEFAULT language must be present, the others are optional; an update may send a subset. '
 						: 'An omitted language is left as it was. ')
 					.'This plain key holds one language\'s text on a read; writing it alone is not how a '
 					.'translation is set. Which languages are active is a property of the store - the served '
@@ -2250,6 +2287,21 @@ class ConfigboxTypeGenerator {
 
 			}
 
+			if ($field['onlyWhere'] !== null) {
+
+				$schema['x-configbox-only-where'] = $field['onlyWhere'];
+
+				$schema['description'] = (isset($schema['description']) ? rtrim($schema['description'], ' .').'. ' : '')
+					.'Host-dependent: this field only applies where '.$this->describePlace($field['onlyWhere'])
+					.'. It is stored and writable on every host, but elsewhere it is hidden in the '
+					.'admin form, never required, and nothing reads it.';
+
+			}
+
+			if ($field['defaultElsewhere'] !== null) {
+				$schema['x-configbox-default-elsewhere'] = $field['defaultElsewhere'];
+			}
+
 			// `default` above is what the definition declares; these hosts start a NEW record with
 			// something else. The column and its DB-level default are the same everywhere.
 			if ($field['platformDefaults'] !== null) {
@@ -2942,7 +2994,7 @@ class ConfigboxTypeGenerator {
 
 		// Stock types live in the component; anything else came from a customization.
 		$file = (new ReflectionClass($class))->getFileName();
-		$stockDir = $this->componentDir.'/external/kenedo/properties';
+		$stockDir = $this->componentDir.'/src/Framework/Properties/Types';
 
 		if ($file && strpos($file, $stockDir) === 0) {
 			return;
@@ -2951,7 +3003,7 @@ class ConfigboxTypeGenerator {
 		$declares = false;
 
 		foreach (array('getStorageKind', 'getDefaultDataType') as $method) {
-			if ((new ReflectionMethod($class, $method))->getDeclaringClass()->getName() !== 'KenedoProperty') {
+			if (\Rovexo\CbxCore\Framework\Compat\NewNames::of((new ReflectionMethod($class, $method))->getDeclaringClass()->getName()) !== \Rovexo\CbxCore\Framework\Properties\Property::class) {
 				$declares = true;
 				break;
 			}

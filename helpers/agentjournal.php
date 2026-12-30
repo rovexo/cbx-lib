@@ -10,7 +10,7 @@ defined('CB_VALID_ENTRY') or die();
  * tools. Its "conversation" is a SESSION - one connection on one day.
  *
  * IT LIVES IN THE CONVERSATION JOURNAL'S TABLES, on purpose. A session is a row of
- * #__configbox_chat_conversations with persona `agent`, so the journal list, the review, the
+ * #__cbx_chat_conversations with persona `agent`, so the journal list, the review, the
  * reconciler, the recommendations and the vendor relay work on it without a second copy of any of
  * them - and "Humans / Agents / Both" on those screens is a filter on one column.
  *
@@ -45,7 +45,7 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxAgentJournalHelper {
 
-	/** The persona of a session row in #__configbox_chat_conversations. */
+	/** The persona of a session row in #__cbx_chat_conversations. */
 	const PERSONA = 'agent';
 
 	const SOURCE_HUMAN = 'human';
@@ -303,13 +303,13 @@ class ConfigboxAgentJournalHelper {
 			if (KenedoPlatform::p()->hostOwnsCart()) {
 
 				if (!empty($args['cart_position_id'])) {
-					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__configbox_cart_positions` AS p JOIN `#__configbox_carts` AS c ON c.`id` = p.`cart_id`
+					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__cbx_cart_positions` AS p JOIN `#__cbx_carts` AS c ON c.`id` = p.`cart_id`
 						WHERE p.`id` = ? AND c.`user_id` = ?", array((int) $args['cart_position_id'], (int) $cbUserId));
 				}
 				else {
 					// The newest line of the newest cart. Not getOpenCartId(): it may start a cart, and this only reads.
-					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__configbox_cart_positions` AS p
-						WHERE p.`cart_id` = (SELECT MAX(c.`id`) FROM `#__configbox_carts` AS c WHERE c.`user_id` = ? AND COALESCE(c.`cbx_closed_doc_type`, '') <> 'saved')
+					$db->setPreparedQuery("SELECT p.`id`, p.`cart_id` FROM `#__cbx_cart_positions` AS p
+						WHERE p.`cart_id` = (SELECT MAX(c.`id`) FROM `#__cbx_carts` AS c WHERE c.`user_id` = ? AND COALESCE(c.`cbx_closed_doc_type`, '') <> 'saved')
 						ORDER BY p.`id` DESC LIMIT 1", array((int) $cbUserId));
 				}
 
@@ -325,10 +325,10 @@ class ConfigboxAgentJournalHelper {
 			}
 
 			if (!empty($args['cart_id'])) {
-				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
+				$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `id` = ? AND `user_id` = ?", array((int) $args['cart_id'], (int) $cbUserId));
 			}
 			else {
-				$db->setPreparedQuery("SELECT `id` FROM `#__configbox_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
+				$db->setPreparedQuery("SELECT `id` FROM `#__cbx_carts` WHERE `user_id` = ? AND COALESCE(`cbx_closed_doc_type`, '') <> 'saved' ORDER BY `id` DESC LIMIT 1", array((int) $cbUserId));
 			}
 
 			$cartId = (int) $db->loadResult();
@@ -549,10 +549,10 @@ class ConfigboxAgentJournalHelper {
 		$positionAsText = 'CAST(p.`id` AS CHAR CHARACTER SET '.ConfigboxUpdateHelper::TARGET_CHARSET.') COLLATE '.ConfigboxUpdateHelper::TARGET_COLLATION;
 
 		$db->setPreparedQuery("
-			SELECT p.`id` FROM `#__configbox_cart_positions` AS p
+			SELECT p.`id` FROM `#__cbx_cart_positions` AS p
 			WHERE p.`cart_id` = ? AND p.`finished` = '1'
 				AND NOT EXISTS (
-					SELECT 1 FROM `#__configbox_chat_events` AS e
+					SELECT 1 FROM `#__cbx_chat_events` AS e
 					WHERE e.`event_type` IN ('agent_feedback', 'agent_rebuilt') AND e.`selection` = ".$positionAsText."
 				)", array((int) $cartId));
 
@@ -567,7 +567,7 @@ class ConfigboxAgentJournalHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT 1 FROM `#__configbox_chat_events`
+		$db->setPreparedQuery("SELECT 1 FROM `#__cbx_chat_events`
 			WHERE `event_type` IN ('agent_feedback', 'agent_rebuilt') AND `selection` = ? LIMIT 1", array((string) (int) $positionId));
 
 		return (bool) $db->loadResult();
@@ -594,7 +594,7 @@ class ConfigboxAgentJournalHelper {
 	 */
 	public static function getTools() {
 
-		$read = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ);
+		$read = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW);
 
 		return array(
 
@@ -686,7 +686,7 @@ class ConfigboxAgentJournalHelper {
 
 		if ($kind !== 'praise') {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `wish_count` = `wish_count` + 1 WHERE `id` = ?", array((int) $session->id));
+			$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `wish_count` = `wish_count` + 1 WHERE `id` = ?", array((int) $session->id));
 			$db->query();
 		}
 
@@ -771,7 +771,7 @@ class ConfigboxAgentJournalHelper {
 			$db = KenedoPlatform::getDb();
 
 			$db->setPreparedQuery("
-				UPDATE `#__configbox_chat_conversations` SET
+				UPDATE `#__cbx_chat_conversations` SET
 					`turn_count` = `turn_count` + 1,
 					`selection_count` = `selection_count` + ?,
 					`refusal_count` = `refusal_count` + ?,
@@ -903,7 +903,7 @@ class ConfigboxAgentJournalHelper {
 		$day = gmdate('Y-m-d');
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_conversations` WHERE `connection_key` = ? AND `session_day` = ? AND `persona` = ? ORDER BY `id` DESC LIMIT 1",
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_conversations` WHERE `connection_key` = ? AND `session_day` = ? AND `persona` = ? ORDER BY `id` DESC LIMIT 1",
 			array($key, $day, self::PERSONA));
 		$row = $db->loadObject();
 
@@ -924,7 +924,7 @@ class ConfigboxAgentJournalHelper {
 			$row->created_at = KenedoTimeHelper::nowUtc();
 			$row->updated_at = KenedoTimeHelper::nowUtc();
 
-			$db->insertObject('#__configbox_chat_conversations', $row, 'id');
+			$db->insertObject('#__cbx_chat_conversations', $row, 'id');
 
 			$row->last_call_hash = null;
 			$row->repeat_run = 0;
@@ -952,7 +952,7 @@ class ConfigboxAgentJournalHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__configbox_chat_turns` WHERE `conversation_id` = ?", array((int) $session->id));
+		$db->setPreparedQuery("SELECT COALESCE(MAX(`ordering`), 0) + 1 FROM `#__cbx_chat_turns` WHERE `conversation_id` = ?", array((int) $session->id));
 		$ordering = (int) $db->loadResult();
 
 		$turn = new stdClass();
@@ -965,9 +965,9 @@ class ConfigboxAgentJournalHelper {
 		// UTC, like the agent activity log's `occurred`: the session view sorts the two together.
 		$turn->created_at = gmdate('Y-m-d H:i:s');
 
-		$db->insertObject('#__configbox_chat_turns', $turn, 'id');
+		$db->insertObject('#__cbx_chat_turns', $turn, 'id');
 
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `updated_at` = ? WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $session->id));
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `updated_at` = ? WHERE `id` = ?", array(KenedoTimeHelper::nowUtc(), (int) $session->id));
 		$db->query();
 
 		return (int) $turn->id;
@@ -1002,7 +1002,7 @@ class ConfigboxAgentJournalHelper {
 			$event->{$name} = $value;
 		}
 
-		KenedoPlatform::getDb()->insertObject('#__configbox_chat_events', $event, 'id');
+		KenedoPlatform::getDb()->insertObject('#__cbx_chat_events', $event, 'id');
 	}
 
 	/**
@@ -1030,7 +1030,7 @@ class ConfigboxAgentJournalHelper {
 			// one fault, not five.
 			if (!empty($finding['once'])) {
 
-				$db->setPreparedQuery("SELECT `id`, `payload` FROM `#__configbox_chat_events` WHERE `conversation_id` = ? AND `event_type` = 'agent_finding' AND `selection` = ? ORDER BY `id` LIMIT 1",
+				$db->setPreparedQuery("SELECT `id`, `payload` FROM `#__cbx_chat_events` WHERE `conversation_id` = ? AND `event_type` = 'agent_finding' AND `selection` = ? ORDER BY `id` LIMIT 1",
 					array((int) $session->id, $mark));
 				$first = $db->loadObject();
 
@@ -1058,7 +1058,7 @@ class ConfigboxAgentJournalHelper {
 						$where[] = $entry['step'].' ('.$entry['tool'].')';
 					}
 
-					$db->setPreparedQuery("UPDATE `#__configbox_chat_events` SET `detail` = ?, `payload` = ? WHERE `id` = ?", array(
+					$db->setPreparedQuery("UPDATE `#__cbx_chat_events` SET `detail` = ?, `payload` = ? WHERE `id` = ?", array(
 						(isset($payload['first']) ? (string) $payload['first'] : '').' The same happened again in step'.(count($where) > 1 ? 's' : '').' '.implode(', ', $where).'.',
 						self::toJson($payload),
 						(int) $first->id,
@@ -1083,7 +1083,7 @@ class ConfigboxAgentJournalHelper {
 		}
 
 		if ($kept) {
-			$db->setPreparedQuery("UPDATE `#__configbox_chat_conversations` SET `finding_count` = `finding_count` + ? WHERE `id` = ?", array($kept, (int) $session->id));
+			$db->setPreparedQuery("UPDATE `#__cbx_chat_conversations` SET `finding_count` = `finding_count` + ? WHERE `id` = ?", array($kept, (int) $session->id));
 			$db->query();
 			$session->finding_count = (isset($session->finding_count) ? (int) $session->finding_count : 0) + $kept;
 		}
@@ -1323,7 +1323,7 @@ class ConfigboxAgentJournalHelper {
 	protected static function getProductTitleOfPosition($positionId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `prod_id` FROM `#__configbox_cart_positions` WHERE `id` = ?", array((int) $positionId));
+		$db->setPreparedQuery("SELECT `prod_id` FROM `#__cbx_cart_positions` WHERE `id` = ?", array((int) $positionId));
 		$productId = (int) $db->loadResult();
 
 		if (!$productId) {
@@ -1346,7 +1346,7 @@ class ConfigboxAgentJournalHelper {
 	 * A session from before calls were kept as turns has no `agent_call` events; its calls come from
 	 * the agent activity log's rows of that connection and day, as far as the log's level kept them.
 	 *
-	 * @param object $session A row of #__configbox_chat_conversations with persona `agent`.
+	 * @param object $session A row of #__cbx_chat_conversations with persona `agent`.
 	 * @return array[] Each: time (UTC), type (call | agent_finding | agent_feedback | agent_report |
 	 *                 agent_failure | agent_repeat), step (the call's number, 0 without one), tool,
 	 *                 kind, outcome, summary (the activity log's sentence), reason, words, args,
@@ -1358,8 +1358,8 @@ class ConfigboxAgentJournalHelper {
 
 		$db->setPreparedQuery("
 			SELECT e.*, t.`created_at`, t.`visitor_message`, t.`reply`, t.`ordering` AS `turn_ordering`
-			FROM `#__configbox_chat_events` AS e
-			INNER JOIN `#__configbox_chat_turns` AS t ON t.`id` = e.`turn_id`
+			FROM `#__cbx_chat_events` AS e
+			INNER JOIN `#__cbx_chat_turns` AS t ON t.`id` = e.`turn_id`
 			WHERE e.`conversation_id` = ?
 			ORDER BY e.`id`", array((int) $session->id));
 
@@ -1373,7 +1373,7 @@ class ConfigboxAgentJournalHelper {
 
 			$db->setPreparedQuery("
 				SELECT `id`, `occurred`, `tool`, `kind`, `level`, `outcome`, `summary`, `reason`
-				FROM `#__configbox_agent_log`
+				FROM `#__cbx_agent_log`
 				WHERE `connection_key` = ? AND `occurred` >= ? AND `occurred` < DATE_ADD(?, INTERVAL 1 DAY)
 				ORDER BY `id`
 				LIMIT 2000",
@@ -1742,7 +1742,7 @@ class ConfigboxAgentJournalHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT DISTINCT `source` FROM `#__configbox_chat_recommendation_evidence` WHERE `recommendation_id` = ?", array((int) $recommendationId));
+		$db->setPreparedQuery("SELECT DISTINCT `source` FROM `#__cbx_chat_recommendation_evidence` WHERE `recommendation_id` = ?", array((int) $recommendationId));
 		$sources = array_map('strval', (array) $db->loadResultList());
 
 		$hasAgent = in_array(self::SOURCE_AGENT, $sources, true);
@@ -1750,7 +1750,7 @@ class ConfigboxAgentJournalHelper {
 
 		$source = ($hasAgent && $hasHuman) ? self::SOURCE_BOTH : ($hasAgent ? self::SOURCE_AGENT : self::SOURCE_HUMAN);
 
-		$db->setPreparedQuery("UPDATE `#__configbox_chat_recommendations` SET `source` = ?, `updated_at` = NOW() WHERE `id` = ? AND `source` <> ?", array($source, (int) $recommendationId, $source));
+		$db->setPreparedQuery("UPDATE `#__cbx_chat_recommendations` SET `source` = ?, `updated_at` = NOW() WHERE `id` = ? AND `source` <> ?", array($source, (int) $recommendationId, $source));
 		$db->query();
 
 		return $source;

@@ -37,9 +37,10 @@ deployed safely, updated unattended or automated. Teams end up editing the datab
 - Site-specific commands of your own, safe across updates.
 
 **Proof points:**
-- **34 `configbox:*` commands** on Joomla (plus your own under `custom`), the same suite on WordPress
+- **51 `configbox:*` commands** on Joomla, `custom` for your own among them, the same suite on WordPress
   (`wp configbox …`) and Magento 2 (`bin/magento configbox:…`).
-  → [The CLI commands](../../technical/com_configbox_cli_commands.md)
+  → [The CLI commands](../../technical/com_configbox_cli_commands.md) ·
+  [one page per command](../../technical/reference/cli/README.md)
 - **Deploy gates**: `configbox:migrate --status`, `configbox:charset --status` and
   `configbox:generate-types --check` exit non-zero while something is pending, frozen or drifted.
 - **Every Joomla command's help ends with its exit codes.**
@@ -65,15 +66,18 @@ verified on Joomla only.
 | **Cache** | `configbox:cache:clear` |
 | **Schema** | `configbox:migrate` (`--status`), `configbox:migrate:unblock`, `configbox:charset` |
 | **Settings** | `configbox:config:get` / `set` / `list`, `configbox:sysvar:get` / `set` / `list` |
-| **API** | `configbox:token:mint` / `list` / `revoke` / `scopes`, `configbox:api:export` |
+| **API** | `cbx:key:create` / `list` / `revoke` / `permissions` / `server`, `configbox:api:export` |
 | **Buying by software** | `configbox:client:create` (a machine client that orders for one customer), `configbox:punchout:account` (an OCI or cXML account for a purchasing system) |
 | **Types** | `configbox:generate-types` (`--check`, `--schema-drift`) |
+| **Customizations** | `configbox:customization:check` (new in 4.2: does the customization folder fit this version?) |
 | **Content** | `configbox:strings:purge`, `configbox:uploads:sweep`, `configbox:sampledata:seed` (demo catalog and data; refuses on a live store; development checkouts only - release packages leave the sample data out) |
 | **Materials** | `configbox:materials:sync`, `configbox:materials:verify` |
 | **Webhooks** | `configbox:webhooks:deliver` |
 | **Engine** | `configbox:engine:status` |
 | **Products** | `configbox:product:export`, `configbox:product:import` |
 | **Payments** | `configbox:payments:poll` |
+| **Shipping** | `configbox:shipments:update` (new in 4.2: asks the carriers where the parcels are) |
+| **Translations** | `configbox:translation:run` (new in 4.2: goes on translating the catalogue) |
 | **AI** | `configbox:mcp`, `configbox:chatadvisor:analyze`, `configbox:chatadvisor:relay`, `configbox:agentlog:prune` |
 | **Anything else** | `configbox:run-task` — exercise any controller task headlessly, as any user |
 | **Yours** | the reserved `custom` namespace |
@@ -130,13 +134,14 @@ One file in the customization layer declares site-specific commands, and they ap
 import: anything you would otherwise script against the database directly, but with CBX booted and every
 helper at hand.
 
-The contract, loader and runner are shared core, so **the same commands file surfaces unchanged on all
-three hosts**. On Joomla the declared commands additionally appear individually in `list` and get their
-own `--help`, with the bare dispatcher kept as the always-available fallback — a broken `commands.php`
-costs the site its custom commands and nothing else, `configbox:migrate` above all.
+**The same file works unchanged on all three hosts.** Its commands appear in the list of commands with
+their own help, and a broken `commands.php` costs the site its custom commands and nothing else. A class
+in the customization folder adds a command with a name and checked options of its own, or replaces one of
+CBX.
 
 - [Custom CLI commands: the contract, a worked example, the conventions](../../customization/com_configbox_custom_cli_commands.md)
-- [The architecture, and why dispatch is lazy](../../technical/com_configbox_cli_commands.md#5-reuse-on-wordpress--magento)
+- [The architecture](../../technical/com_configbox_cli_commands.md#2-architecture--where-the-code-lives) ·
+  [the other hosts](../../technical/com_configbox_cli_commands.md#5-the-other-hosts)
 
 ## Accounts for software that buys
 

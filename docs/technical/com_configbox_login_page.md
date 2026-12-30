@@ -10,13 +10,13 @@ storefront sends people to ConfigBox's page or to the platform's login.
 
 | Piece | Where |
 |---|---|
-| Setting `login_page` (`configbox` \| `platform`) | `#__configbox_config`, migration `3.8.69`; form: Settings > Customer sign-in (`models/config.php`, group `login_page_start`, positions 855-857, section *Customers and sales partners*) |
+| Setting `login_page` (`configbox` \| `platform`) | `#__cbx_config` (old name `#__configbox_config`), migration `3.8.69`; form: Settings > Customer sign-in (`src/Store/Models/ConfigModel.php`, group `login_page_start`, positions 855-857, section *Customers and sales partners*) |
 | One helper for links, return URLs and the sign-in itself | `helpers/login.php` - `ConfigboxLoginHelper` |
 | The card (page and modal) | `views/user/tmpl/loginform.php`; the page is `views/user/tmpl/login.php` (route `view=user&layout=login`) |
 | Tasks | `user/loginUser` (sign in, JSON), `user/getLoginForm` (the card for the modal), `user/logoutUser`, `user/sendPasswordChangeVerificationCode` + `user/changePasswordWithCode` (forgot password) |
 | Scripts | `configbox/loginForm` (card behaviour), `configbox/loginModal` (`ensureLoggedIn()`), `configbox/server` (LOGIN_REQUIRED → modal → retry) |
 | Styles | `assets/css/login.css`, scoped under `.cb-login`, `--cb-*` tokens with fallbacks |
-| Joomla only | system plugin `sendGuestsToConfigboxLogin()` (outer repo), `cassiopeia_cbx` mod_login override |
+| Joomla only | `Accounts/SignInPage.php` of the Joomla host, `cassiopeia_cbx` mod_login override |
 
 ## ConfigboxLoginHelper
 
@@ -97,11 +97,11 @@ so the configuration on the page is the one that goes in.
 
 ## Joomla wiring
 
-- `KenedoPlatformJoomla::login($username, $remember = false)` dispatches `onUserAfterLogin` after
+- `HostUsers::login($username, $remember = false)` (`Accounts/SignIn.php` of the Joomla host) dispatches `onUserAfterLogin` after
   `onUserLogin` (what `CMSApplication::login()` does): the cookie authentication plugin sets "Remember
   me", the action log records the sign-in. `supportsRememberedLogin()` = plugin
   `authentication/cookie` enabled.
-- System plugin `onAfterRoute` → `sendGuestsToConfigboxLogin()` (setting = `configbox`, GET, guest,
+- System plugin `onAfterRoute` → `SignInPage::sendGuestsThere()` of the Joomla host (setting = `configbox`, GET, guest,
   HTML): an unauthorised menu item (access level) → ConfigBox's page with the item as return;
   `com_users` `view=login` → ConfigBox's page with its base64 `return` or the remembered
   `users.login.form.data.return`; `view=registration` → the customer account link. POSTs (com_users'

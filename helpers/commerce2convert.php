@@ -111,6 +111,10 @@ class Commerce2ConvertService {
 				}
 			}
 
+			// --- 4a. The quote's delivery line came with the lines: the order's own row names the method too (the
+			//         orders list's column "Delivery" - Rovexo\CbxCore\Sales\Delivery\DeliveryLines)
+			\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Delivery\DeliveryLines::class)->noteOnOrder($orderId);
+
 			// --- 4b. Taxed for the address it goes to, where the quote named none ------------------------
 			if ($treatment) {
 				Commerce2QuoteService::retaxForAddress('order', $orderId, $treatment);

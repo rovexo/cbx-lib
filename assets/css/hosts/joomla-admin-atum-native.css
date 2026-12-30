@@ -82,10 +82,6 @@ body.admin.com_configbox,
 	min-height:0;
 }
 
-.view-admin .configbox-heading .configbox-logo {
-	display:none;
-}
-
 /* ConfigBox has no Joomla toolbar — its task buttons live with each view — so Atum's subhead row
  * would be an empty white strip above the content. */
 body.admin.com_configbox #subhead-container {
@@ -709,15 +705,15 @@ body.admin.com_configbox #subhead-container {
  * placeholder). The .view-admin prefix outranks the per-property stylesheets, which load later. */
 .view-admin .cb-content .cb-field.required .property-label,
 .view-admin .cb-content .cb-field.required .property-label:after,
-.view-admin .cb-content .property-type-translatable.required .cb-translation-label,
-.view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+.view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label,
+.view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label:after {
 	color:var(--template-special-color, #001b4c);
 }
 
 [data-color-scheme="dark"] .view-admin .cb-content .cb-field.required .property-label,
 [data-color-scheme="dark"] .view-admin .cb-content .cb-field.required .property-label:after,
-[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .cb-translation-label,
-[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .cb-translation-label:after {
+[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label,
+[data-color-scheme="dark"] .view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label:after {
 	color:var(--body-color);
 }
 

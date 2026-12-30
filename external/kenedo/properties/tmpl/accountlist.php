@@ -20,13 +20,15 @@ defined('CB_VALID_ENTRY') or die();
 $accountListPickerId = $accountListDomId.'-add';
 $accountListRemove = KText::_('ACCOUNT_LIST_REMOVE', 'Remove');
 $accountListBackOfficeHint = !empty($accountListBackOfficeHint);
-$accountListSearchUrl = $accountListBackOfficeHint ? ConfigboxBackOfficeAccounts::getSearchUrl() : KLink::getRoute('index.php?option=com_configbox&controller=adminpicker&task=accounts&output_mode=view_only', false);
+// Where the back office has users of its own (Magento), only those can be named
+$accountListStaffOnly = ConfigboxBackOfficeAccounts::areSeparate();
+$accountListSearchUrl = ($accountListBackOfficeHint || $accountListStaffOnly) ? ConfigboxBackOfficeAccounts::getSearchUrl() : KLink::getRoute('index.php?option=com_configbox&controller=adminpicker&task=accounts&output_mode=view_only', false);
 ?>
 <div class="cb-account-list" id="<?php echo hsc($accountListDomId);?>" data-input-name="<?php echo hsc($accountListInput);?>" data-text-remove="<?php echo hsc($accountListRemove);?>">
 
 	<ul class="list-group cb-account-list-items" aria-label="<?php echo hsc($accountListLabel);?>">
 		<?php foreach ($accountListIds as $accountListUserId) {
-			$accountListAccount = $accountListBackOfficeHint ? ConfigboxBackOfficeAccounts::getAccount($accountListUserId) : ConfigboxApprovalRecipients::getAccount($accountListUserId);
+			$accountListAccount = ($accountListBackOfficeHint || $accountListStaffOnly) ? ConfigboxBackOfficeAccounts::getAccount($accountListUserId) : ConfigboxApprovalRecipients::getAccount($accountListUserId);
 			$accountListName = $accountListAccount ? ($accountListAccount->name !== '' ? $accountListAccount->name : $accountListAccount->email) : sprintf(KText::_('ACCOUNT_LIST_GONE', 'Account %s - no longer on the website'), $accountListUserId);
 			?>
 			<li class="list-group-item cb-account-list-item" data-id="<?php echo hsc($accountListUserId);?>">
@@ -36,7 +38,7 @@ $accountListSearchUrl = $accountListBackOfficeHint ? ConfigboxBackOfficeAccounts
 					<?php if ($accountListAccount && $accountListAccount->email !== '' && $accountListAccount->name !== '') { ?>
 						<span class="cb-account-list-email"><?php echo hsc($accountListAccount->email);?></span>
 					<?php } ?>
-					<?php if ($accountListBackOfficeHint && $accountListAccount && !$accountListAccount->blocked && !ConfigboxBackOfficeAccounts::canOpenBackOffice($accountListAccount->id)) { ?>
+					<?php if (($accountListBackOfficeHint || $accountListStaffOnly) && $accountListAccount && !$accountListAccount->blocked && !ConfigboxBackOfficeAccounts::canOpenBackOffice($accountListAccount->id)) { ?>
 						<span class="badge text-bg-warning cb-account-list-no-backoffice" title="<?php echo hsc(KText::_('ACCOUNT_LIST_NO_BACKOFFICE_HINT', 'The e-mails link to the back office, and this account cannot sign in there. Give it back-office access, or pick somebody who has it.'));?>"><?php echo KText::_('ACCOUNT_LIST_NO_BACKOFFICE', 'Cannot open the back office');?></span>
 					<?php } ?>
 					<?php if ($accountListAccount && $accountListAccount->blocked) { ?>
@@ -58,5 +60,9 @@ $accountListSearchUrl = $accountListBackOfficeHint ? ConfigboxBackOfficeAccounts
 			<option value=""><?php echo KText::_('ACCOUNT_LIST_PICK', 'Type a name or e-mail address');?></option>
 		</select>
 	</div>
+
+	<?php if ($accountListStaffOnly && !$accountListBackOfficeHint) { ?>
+		<p class="form-text"><?php echo hsc(ConfigboxBackOfficeAccounts::getOfferedNote());?></p>
+	<?php } ?>
 
 </div>

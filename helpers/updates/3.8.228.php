@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * #__cbx_punchout_session.host_cart_id: where the host shop has the cart (Magento), the host cart a PunchOut
  * session fills. Magento takes a customer's newest active cart for THEIR cart; a session's cart belongs to

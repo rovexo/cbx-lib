@@ -148,7 +148,7 @@ abstract class ConfigboxPaymentProvider {
 	/**
 	 * Ask the PSP for the current truth about a pending payment (admin button + CLI sweep).
 	 *
-	 * @param object   $payment the #__configbox_payments row
+	 * @param object   $payment the #__cbx_classic_payments row
 	 * @param KStorage $settings
 	 * @return ConfigboxPaymentOutcome
 	 */

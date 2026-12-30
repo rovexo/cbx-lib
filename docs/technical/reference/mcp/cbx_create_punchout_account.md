@@ -2,12 +2,12 @@
 
 # cbx_create_punchout_account
 
-Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer's prices. The answer carries the secret ONCE - show it to the person to pass on to the customer and do not repeat it later; it cannot be read again (cbx_new_punchout_secret makes a new one). It also carries what to enter in the purchasing system: the address and the sign-in fields. Find the customer id with cbx_list_entities on the "customer" entity. Needs customers:write besides access:write - the account shops as that customer.
+Set up a PunchOut account for one customer: whoever arrives through it shops as that customer, at that customer's prices. The answer carries the secret ONCE - show it to the person to pass on to the customer and do not repeat it later; it cannot be read again (cbx_new_punchout_secret makes a new one). It also carries what to enter in the purchasing system: the address and the sign-in fields. Find the customer id with cbx_list_entities on the "customer" entity. Needs customers:manage besides connections:manage - the account shops as that customer.
 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:write` |
+| Needs | `connections:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}` |
 

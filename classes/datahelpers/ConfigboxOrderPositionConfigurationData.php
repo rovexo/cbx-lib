@@ -6,6 +6,10 @@ class ConfigboxOrderPositionConfigurationData {
 	public $question_id = '33';
 	public $question_type = 'dropdown';
 	public $weight = 0.000;
+	/** @var float|int|string As stored; getOrderRecord() gives basePriceNet and basePriceRecurringNet in the place of these two */
+	public $price_net = 0;
+	/** @var float|int|string */
+	public $price_recurring_net = 0;
 	public $answer_id = '74';
 	public $value = '74';
 	public $output_value = 'Medium Tower black/silver';

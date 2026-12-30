@@ -6,7 +6,7 @@ sent anywhere again: not to the form, not to the record API, not to a listing.
 **Storage kind:** `column` · **Column:** `varchar(255)`, inherited from [`string`](string.md). Give it an
 explicit `dataType` when the value is longer, and see `encrypted` below for how long a ciphertext gets.
 
-Class `KenedoPropertySecret` (`external/kenedo/properties/secret.php`) extends `KenedoPropertyString`.
+Class `KenedoPropertySecret` (`src/Framework/Properties/Types/SecretProperty.php`) extends `KenedoPropertyString`.
 
 ```php
 $propDefs['ai_api_key'] = array(
@@ -74,7 +74,8 @@ Everything [`string`](string.md) takes, plus:
 ## The same look for secrets inside a settings blob
 
 Secrets that are not a property of their own use the same rendering through
-`KenedoPropertySecret::renderSecretInput($id, $name, $state, $multiline, $removable)`:
+`KenedoPropertySecret::renderSecretInput($id, $name, $state, $multiline, $removable)` (the service behind it:
+`Framework\Properties\Forms\SecretInput`):
 
 - the Commerce 2 payment providers' secret settings (`Commerce2ProviderSecrets::renderField()`;
   stored encrypted in the provider's settings JSON);
@@ -92,7 +93,7 @@ Secrets that are not a property of their own use the same rendering through
 | Field | `encrypted` | Notes |
 |---|---|---|
 | `config.ai_api_key` | yes | A `chatadvisor.json` override file is read in plain text, as before. |
-| `config.maxmind_license_key` | yes | Since 3.8.740; a key stored before is plain until the settings are saved with a new one. |
+| `config.maxmind_license_key` | yes | Since 3.8.740; a key entered before is encrypted once it is entered again. |
 | `config.product_key` (licence key) | no | The licence check and the dashboard read it in plain text. |
 | `webhook.secret` | yes | `showOnNew`; not removable (empty generates a new one). |
 | `webhook.headers` | yes | `USE_TEXTAREA`. |

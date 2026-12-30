@@ -23,7 +23,7 @@ $punchout = $this->punchout;
 		<p class="cb-sa-punchout-accounts"><?php echo KText::_('SETUP_PUNCHOUT_NONE', 'No purchasing system is connected yet.');?></p>
 	<?php } ?>
 
-	<?php if ($this->mayAct) { ?>
+	<?php if ($this->mayAct && $punchout['mayConnect']) { ?>
 		<button type="button" class="btn btn-primary cb-sa-dialog-open" data-dialog="cb-sa-punchout-dialog"><span class="fa fa-plus" aria-hidden="true"></span> <?php echo KText::_('SETUP_PUNCHOUT_CONNECT', 'Connect a purchasing system');?></button>
 		<?php $this->renderView('procurement_dialog'); ?>
 	<?php } ?>

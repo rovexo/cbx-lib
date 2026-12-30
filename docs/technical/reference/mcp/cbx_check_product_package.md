@@ -7,7 +7,7 @@ Read a transfer package and report what importing it WOULD do, changing nothing.
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:read` |
+| Needs | `catalog:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

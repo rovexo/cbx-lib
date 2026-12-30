@@ -7,10 +7,10 @@ description: The setup assistant - one procedure in six phases, from your licenc
 # Set up the store
 
 > **Audience:** store admins setting up a new store, or taking up a new feature · **Scope:** the
-> setup assistant, from the welcome to the end · **Last reviewed:** 2026-12-23
+> setup assistant, from the welcome to the end · **Last reviewed:** 2026-12-27
 
 **TL;DR** — The **setup assistant** is one procedure in six phases: **Your store**, **Legal and tax**,
-**Selling**, **Customers and partners**, **AI** and **Go live**. It opens by itself the first time you
+**Selling**, **People**, **AI** and **Go live**. It opens by itself the first time you
 open CBX. The steps of *Your store* are **required**, *Payment and shipping* when you sell online, and
 the store is ready to sell only once the legal texts its checkout shows are written (no **[fill in]**
 left); everything else can be **set up later** - your shop works without it, and the dashboard's
@@ -50,7 +50,7 @@ Coming back after that, the assistant opens on its **overview**: where each phas
 | **Your store** | Your AI helper · Your licence · Your business · Languages, currencies and prices · What will you use? | all required except the AI helper; *What will you use?* decides which of the following steps your store sees |
 | **Legal and tax** | Your country and the law · Legal texts and withdrawal · Taxes in the EU · Invoices and e-invoices · Data protection | follow from your country and whom you sell to |
 | **Selling** | Payment and shipping · Quotes and their prices · Purchasing systems · Bill of materials | each for the feature that brings it; *Payment and shipping* is required when you sell online |
-| **Customers and partners** | Customer accounts · Sales partners · Who handles what | website groups and company accounts; who decides requests and prices quotes |
+| **People** | Accounts and website groups · Sales partners · Your staff · Who handles what | website groups and company accounts; who works in the back office and what they may do; who decides requests and prices quotes |
 | **AI** | AI assistant · Customers' AI agents | on your website, and your customers' own agents |
 | **Go live** | Menu items · Scheduled jobs · All set? | the end shows whether your store is ready to sell |
 
@@ -111,15 +111,16 @@ people of each role; **Change** opens the choices:
   the list to find them; before you type it offers the back office (Super Users, administrators,
   managers, your store staff) and the people named already. Whoever you choose is named in the
   setting - which lets them decide (or price) - and put into the website group of the role,
-  **Store approvers** or **Quote pricing**, which shows them the menu item.
+  **Store approvers**, which shows them the menu item. Only somebody with the right for a kind can
+  choose its people.
 - **Keep as it is** - shown when the setting already names several people; nothing changes.
 - **Decide later** - nobody is chosen now. The step counts as **Set up later**, and the dashboard keeps
   the item until somebody is chosen.
 
 For account requests, **Somebody else for one kind of request** opens a list per
 kind your store has (sales partner account requests, company account requests ...): **The same as
-for every kind**, or a person of its own - searchable the same way. Several people for one kind are
-set in **Settings › Approvals** (**All approval settings**).
+for every kind**, or a person of its own - searchable the same way. The same choice is on
+**Permissions > Who handles what**.
 
 Putting somebody into the group needs the group itself (the step **Customer accounts** makes it); without it they are named and may decide all the same, only the menu item is
 not shown to them yet. A Super User chosen by somebody who is none is named, but left out of the
@@ -190,11 +191,11 @@ ones come in their place.
   settings). Creating user groups needs a Super User.
 - **Setting up later is not ignoring.** The items of a step you set up later stay on the dashboard; an item you
   **Ignore** on the dashboard leaves it. See [Set up the store: the checklist](set-up-the-store-the-checklist.md).
-- **Languages, currencies and prices** writes the VAT rate into every tax class and the price display into
-  every customer group. Goods taxed differently, or a customer group with its own display, are changed
-  afterwards in **Settings** and **Customer groups**.
-- **Choosing a person never takes anybody out of a group.** To take a role away, remove the person
-  from the website group (**Users › Groups**) and from the setting in **Settings**.
+- **Languages, currencies and prices** writes the VAT rate into every tax class, and each customer group's
+  price display (with or without VAT) into that group. Goods taxed differently are changed afterwards in
+  **Settings**, the other settings of a group in **Customer groups**.
+- **To let somebody no longer decide**, take them off the list under **Permissions > Who handles what**. They
+  leave the website group as well if CBX had put them there.
 
 ## Troubleshooting
 

@@ -2,7 +2,7 @@
 
 # Webhook payload: `machine-access`
 
-What `resource` holds in the events about a system access - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a system access - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An access for a purchasing or ERP system (ConfigboxMachineAccess): the request and the access are one row - which system, for which company, what it may do, its limits and status. Never carries a secret.
 

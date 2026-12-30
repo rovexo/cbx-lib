@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelTaxClasses::getPropertyDefinitions()
- * Table:      #__configbox_tax_classes
+ * Source:     Rovexo\CbxCore\Pricing\Models\TaxClassesModel::getPropertyDefinitions()
+ * Table:      #__cbx_tax_classes
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelTaxClasses, not here.
+ * Rovexo\CbxCore\Pricing\Models\TaxClassesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_tax_classes record - the storage-data object
- * ConfigboxModelTaxClasses::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_tax_classes record - the storage-data object
+ * Rovexo\CbxCore\Pricing\Models\TaxClassesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordTaxClass.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

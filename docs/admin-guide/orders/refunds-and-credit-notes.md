@@ -48,6 +48,12 @@ a **correction** of that quarter in the return of the refund's quarter, with exa
 rate; a refund in the order's own quarter reduces that quarter's figures.
 → [VAT reports](../commerce/set-up-taxes.md)
 
+## The sales partner's commission
+
+For an order of a sales partner you decide in the settings whether a refund takes the partner's commission back:
+**Settings**, section **Sales partners**, **Deduct commission after a refund**.
+→ [When an order is refunded](../commerce/work-with-sales-partners.md#when-an-order-is-refunded)
+
 ## Good to know
 
 - The amounts come from the order as it was placed - its prices, tax rates and discount - not from today's prices.

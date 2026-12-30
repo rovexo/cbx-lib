@@ -8,6 +8,18 @@ storage and filtering all derive from one property-definition array).
 Paths are relative to `docroot/components/com_configbox/`; the framework lives under
 `external/kenedo/`.
 
+> **Where the classes are.** The framework's classes are under `src/Framework/` (`KenedoModel` is
+> `Rovexo\CbxCore\Framework\Mvc\Model`), and the component's controllers, models and view classes under
+> `src/<Area>/Controllers/`, `Models/` and `Views/` (back office: `Admin/` below; `ConfigboxModelCountries` is
+> `Rovexo\CbxCore\Store\Models\CountriesModel`). **Every old class name is an alias of the same class and
+> stays**: this page uses the old names. The old class files in `external/kenedo/{classes,helpers,properties}/`,
+> `controllers/`, `models/` and `views/<name>/view.html.php` are gone (a class is loaded by its name; a
+> `require` of an old path fails: `cbx_services_breaking_changes.md#bc-core-file-paths`); templates and XML files
+> are where they were (`views/<name>/tmpl/`, `external/kenedo/tmpl/`). A
+> customization's own classes stay in its `controllers/`, `models/`, `views/` folders, or are namespaced
+> classes under its `src/`. Lists: `compat/map.php` (`aliases`), `compat/mvc-map.php`; how to ask them:
+> `docs/customization/cbx_upgrade_to_services.md#look-up-an-old-name`.
+
 ---
 
 ## 0. What Kenedo is
@@ -33,44 +45,50 @@ session, user, document, routing and filesystem to the host (auto-detected at ru
 > overview first, then descend into whichever layer you're working on.
 
 **Naming conventions** drive autoloading-by-convention:
-- Controller class `ConfigboxController<Name>` ↔ file `controllers/<name>.php`.
-- Model class `ConfigboxModel<Thing>` ↔ file `models/<thing>.php`.
-- View class `ConfigboxView<Name>` ↔ folder `views/<name>/view.html.php` + `tmpl/`.
-- Property class `KenedoProperty<Type>` ↔ file `external/kenedo/properties/<type>.php`.
+- Controller class `ConfigboxController<Name>`, short name `<name>` ↔ `src/<Area>/Controllers/…Controller.php`.
+- Model class `ConfigboxModel<Thing>`, short name `<thing>` ↔ `src/<Area>/Models/…Model.php`.
+- View class `ConfigboxView<Name>`, short name `<name>` ↔ `src/<Area>/Views/…View.php`; its templates are in
+  `views/<name>/tmpl/`.
+- Property class `KenedoProperty<Type>` ↔ `src/Framework/Properties/Types/…Property.php`.
+
+`compat/mvc-map.php` and `compat/map.php` give the class for each of these names. A store's own classes can
+follow the old file rule in the customization folder: `controllers/<name>.php`, `models/<thing>.php`,
+`views/<name>/view.html.php`, `properties/<type>.php`.
 
 Note the asymmetry on the admin side: **model files and classes lost the `admin` prefix**
-(`models/countries.php` / `ConfigboxModelCountries`), while **controllers and views keep it**
+(`src/Store/Models/CountriesModel.php` / `ConfigboxModelCountries`), while **controllers and views keep it**
 (`ConfigboxControllerAdmincountries`, `ConfigboxViewAdmincountries`) — the prefix is what the admin
 permission gate keys on (§2.3). A shim in `KenedoModel::getModel()` rewrites old
-`ConfigboxModelAdmin*` names with a deprecation log (`KenedoModel.php:215-226`), and the CB4 renames
+`ConfigboxModelAdmin*` names with a line in the deprecation log, and the CB4 renames
 alias through the same chokepoint (`Adminelements`→`Questions`,
-`Adminoptions`/`Adminoptionassignments`/`Adminxrefelementoptions`→`Answers`, `:186-200`), so old
+`Adminoptions`/`Adminoptionassignments`/`Adminxrefelementoptions`→`Answers`), so old
 customization code keeps resolving — but write new code against the new names.
 
 Each factory looks in both the **customization folder** and the **system folder**, which is how
 white-label overrides work (see §7). The *direction* differs by kind: properties are customization-first
 (your file shadows core), while the class loaders — controllers, models, and view classes — are
 **core-first** (the customization folder only loads a class with a name core doesn't define, i.e. a *new*
-one). To change an *existing* core class you use `system_overrides/`, not a same-named file in
-`controllers/`/`models/`/`views/`.
+one). To change an *existing* core class you extend it with a class under `CbxCustom` (§7), not with a
+same-named file in `controllers/`/`models/`/`views/`.
 
 ---
 
 ## 1. The request lifecycle
 
-Entry file `configbox.php`:
+The entry file `configbox.php` boots the framework and hands the request to the kernel
+(`src/Framework/Kernel.php`):
 1. `initKenedo('com_configbox')` boots the framework (autoload, platform singleton, error handlers,
    Composer + app helpers).
 2. Reads `option` / `controller` / `view` / `task` from the request (`KRequest::getKeyword`).
 3. `KenedoController::getControllerClass($component, $controllerName, $viewName)` computes the class
    name: `ucfirst(component-without-com_) . 'Controller' . ucfirst(name)` →
-   e.g. `ConfigboxControllerAdmincalculations` (`KenedoController.php:207`).
-4. `getController($class)` loads + singletons it (system path → custom path; core-first, `:79`).
+   e.g. `ConfigboxControllerAdmincalculations`.
+4. `getController($class)` loads + singletons it (core-first; §7).
 5. `ob_start()`, then `$controller->execute($task)` (default task `display`).
 6. The buffered output is passed through the `onBeforeRender` observer and handed to
    `KenedoPlatform::p()->renderOutput()`. If the task set a `redirectUrl`, it redirects instead.
 
-`execute($task)` (`KenedoController.php:251`) is a **reflection-guarded dispatcher**: it verifies
+`execute($task)` (`src/Framework/Mvc/Controller.php`) is a **reflection-guarded dispatcher**: it verifies
 the task is an existing **public** method (else logs + throws "Task not found"), then calls
 `$this->$task()`. So "a task" is literally a public method on the controller.
 
@@ -90,27 +108,27 @@ class then provides a complete CRUD task set out of the box.
 
 | Task (method) | What it does |
 |---------------|--------------|
-| `display()` | Authorizes, gets `getDefaultView()`, sets `$view->listing = true`, wraps & renders the **list**. (`:312`) |
-| `edit()` | Authorizes, gets `getDefaultViewForm()`, sets `listing = false`, renders the **edit form**. (`:336`) |
-| `store()` | The canonical save (see §2.2). (`:371`) |
-| `apply()` | Calls `store()`; the client JS decides to stay on the (now-saved) edit form. (`:680`) |
-| `storeAndNew()` | Calls `store()`; JS then opens a blank form. (`:689`) |
-| `afterStore($success)` | Empty hook for subclasses to extend save behavior. (`:698`) |
-| `getRecord()` / `getRecords()` | JSON reads: one record / a page of records (`{items, total, offset, limit}`, limit clamped 1–200, default 50), projected into API shape via `ConfigboxApiRecord`. (`:715`, `:764`) |
-| `delete()` / `ajaxDelete()` | Delete one (`id`) or many (`ids`) via the shared `deleteManyForModel()` pipeline; always JSON, refusals answer `409 RECORD_IN_USE`. `ajaxDelete` is a deprecated alias. (`:836`, `:809`) |
-| `copy()` | Deep-clones a record (and child models, rules, calculations); `201 {ids, newId, redirectUrl}`, `404`/`409` refusals. (`:898`) |
-| `publish()` / `unpublish()` | Flip a published flag for `id`/`ids`, purge cache, answer `{ids, published}`. (`:1076`, `:1125`) |
-| `ajaxPublish()` / `ajaxUnpublish()` | Deprecated aliases for `publish()`/`unpublish()`. (`:1059`, `:1066`) |
-| `storeOrdering()` | Persist drag-reordered list positions from a JSON `updates` map; answers `{ordered: n}`. (`:1136`) |
-| `cancel()` | Redirect back (to `return` URL or the list). (`:1198`) |
-| `save()` / `remove()` / `ajaxRemove()` | Deprecated aliases for `store` / `delete` / `ajaxDelete`. (`:1453`) |
+| `display()` | Authorizes, gets `getDefaultView()`, sets `$view->listing = true`, wraps & renders the **list**. |
+| `edit()` | Authorizes, gets `getDefaultViewForm()`, sets `listing = false`, renders the **edit form**. |
+| `store()` | The canonical save (see §2.2). |
+| `apply()` | Calls `store()`; the client JS decides to stay on the (now-saved) edit form. |
+| `storeAndNew()` | Calls `store()`; JS then opens a blank form. |
+| `afterStore($success)` | Empty hook for subclasses to extend save behavior. |
+| `getRecord()` / `getRecords()` | JSON reads: one record / a page of records (`{items, total, offset, limit}`, limit clamped 1–200, default 50), projected into API shape via `ConfigboxApiRecord`. |
+| `delete()` / `ajaxDelete()` | Delete one (`id`) or many (`ids`) via the shared `deleteManyForModel()` pipeline; always JSON, refusals answer `409 RECORD_IN_USE`. `ajaxDelete` is a deprecated alias. |
+| `copy()` | Deep-clones a record (and child models, rules, calculations); `201 {ids, newId, redirectUrl}`, `404`/`409` refusals. |
+| `publish()` / `unpublish()` | Flip a published flag for `id`/`ids`, purge cache, answer `{ids, published}`. |
+| `ajaxPublish()` / `ajaxUnpublish()` | Deprecated aliases for `publish()`/`unpublish()`. |
+| `storeOrdering()` | Persist drag-reordered list positions from a JSON `updates` map; answers `{ordered: n}`. |
+| `cancel()` | Redirect back (to `return` URL or the list). |
+| `save()` / `remove()` / `ajaxRemove()` | Deprecated aliases for `store` / `delete` / `ajaxDelete`. |
 
 Router helpers (`getUrlSegments`, `getViewNameFromUrlSegments`, `getSegmentMatching`,
 `getSegmentParsing`) support Joomla SEF routing.
 
 ### 2.2 The `store()` flow (the spine of all saving)
-`store()` (`KenedoController.php:371`) reads the request, then runs the **shared store pipeline** —
-`ConfigboxEntityApiHelper::runStorePipeline()` (`helpers/entityapi.php:649`), the same call the REST
+`store()` reads the request, then runs the **shared store pipeline** —
+`ConfigboxEntityApiHelper::runStorePipeline()` (`helpers/entityapi.php`), the same call the REST
 controller and the MCP tools make:
 ```
 isAuthorized() ─► seedRequestFromExistingRecord()        // updates: "not sent" means "unchanged"
@@ -128,7 +146,7 @@ every field the caller did not send is seeded from the stored record. Saves trav
 XHR** (`assets/javascript/server.js`, `submitForm()`) — the hidden-iframe submit is gone.
 
 ### 2.3 Output modes & authorization
-- `wrapViewAndDisplay($view)` (`:1265`) selects wrapping by `KenedoPlatform::p()->getOutputMode()`:
+- `wrapViewAndDisplay($view)` selects wrapping by `KenedoPlatform::p()->getOutputMode()`:
   `view_only` (bare view, used for AJAX), `in_html_doc` (component-embed), or — for `admin*` views —
   wraps the content in the `ConfigboxViewAdmin` chrome (menu + shell).
 - Authorization is intentionally coarse and splits in two: `requiresBackOfficeAccess($task)` says
@@ -137,7 +155,7 @@ XHR** (`assets/javascript/server.js`, `submitForm()`) — the hidden-iframe subm
   host for `com_configbox.core.manage` when it is. `execute()` runs both before dispatching;
   `abortUnauthorized()` logs and throws a 403. (Fine-grained per-record ACL is *not* implemented —
   ownership is the storefront task's own job.)
-- **A CLI SAPI passes the admin gate automatically** (`:1228-1236`, decided 2026-07-31): whoever can
+- **A CLI SAPI passes the admin gate automatically** (decided 2026-07-31): whoever can
   run `cli/joomla.php` can already read and edit the database directly, so the host's logged-in-admin
   check — which a CLI process can never satisfy — only refused the honest front door. Web requests are
   never CLI; the `core.manage` check is untouched for them.
@@ -157,22 +175,23 @@ descriptors). Everything else — reading, writing, validating, listing, filteri
 assembled generically by looping over the properties.
 
 ### 3.1 From definitions to property objects
-`getProperties()` (`KenedoModel.php:1243`):
+`getProperties()` (`src/Framework/Mvc/Model.php`):
 1. `getPropertyDefinitions()` (the model's own array) +
 2. `getCustomPropertyDefinitions()` (merged-in overrides from
-   `data/customization/model_property_customization/<model>.php`, `:1169`),
+   `data/customization/model_property_customization/<model>.php`),
 3. `array_merge`d, `uasort`ed by **`positionForm`**,
-4. **not** filtered by platform (`:1584`) — every property exists on every host, and the **`platforms`**
-   key (`'platforms' => array('joomla', 'wordpress')`; absent means everywhere) says where it *applies*,
+4. **not** filtered by platform — every property exists on every host, and the **`platforms`**
+   key (`'platforms' => OnlyWhere::CBX_SHOWS_PRODUCTS`; absent means everywhere) says where it *applies*,
    which hides it in the form and drops its `required` (see §4.1),
-5. each turned into a `KenedoProperty<Type>` object via `getPropertyObject()` (`:1364`) — which
-   resolves the property class file from the customization folder, then `external/kenedo/properties`.
+5. each turned into a `KenedoProperty<Type>` object via `getPropertyObject()` — which
+   takes the store's `properties/<type>.php` where there is one, else the component's type from
+   `src/Framework/Properties/Types/`.
 
 Results are memoized (`memoGetProperties`). Type generation reads definitions rather than this method
-(`getPropertiesForAllPlatforms()`, `:1617`), so the committed artifacts describe every platform at once.
+(`getPropertiesForAllPlatforms()`), so the committed artifacts describe every platform at once.
 
 ### 3.2 Reading: `getRecord()` / `getRecords()`
-`getRecord($id, $languageTag)` (`:1616`) builds the SELECT by **asking every property for its
+`getRecord($id, $languageTag)` builds the SELECT by **asking every property for its
 contributions**:
 ```php
 foreach ($props as $prop) {
@@ -183,30 +202,30 @@ foreach ($props as $prop) {
 $record = $db->loadObject();
 foreach ($props as $prop) { $prop->appendDataForGetRecord($record); } // post-load enrichment
 ```
-`getRecords()` (`:1694`) does the same for lists, additionally folding in **filters** (each
+`getRecords()` does the same for lists, additionally folding in **filters** (each
 property's `getWheres()`), pagination, sort specs, language, and an optional count-only mode.
 Records are **not cached** — record memoization was removed 2026-07-26, so every call is a query
 (the `forgetRecord`/`forgetRecords` methods survive as documented no-ops; see
 `com_configbox_kenedo_model.md` §4.1).
 
 ### 3.3 Writing: `store()`
-`store($data)` (`:476`) runs in a DB transaction:
+`store($data)` runs in a DB transaction:
 1. Build the **base-table row** by asking each property `getDataKeysForBaseTable($data)` (properties
    stored elsewhere return `[]`), then `insertObject()` (insert or update on the primary key).
 2. Loop properties and call `$property->store($data)` — each persists its own side data (external
    tables, translations, child rows). A `false` rolls back.
 3. Invalidate what the write can stale — `ConfigboxAssignmentsHelper::forgetForTable()` +
-   `KenedoPropertyTranslatable::forget()` (`:568-575`; record data itself is never cached) — then
+   `KenedoPropertyTranslatable::forget()` (record data itself is never cached) — then
    `afterStore(id, wasInsert)` hook, commit, fire `onAfterStoreRecord` observer.
 
-`getDataFromRequest()`, `prepareForStorage()`, `validateData()` (`:329`–`:429`) likewise just loop
+`getDataFromRequest()`, `prepareForStorage()`, `validateData()` likewise just loop
 the properties, delegating to each property's `getDataFromRequest()`, `prepareForStorage()`, and
-`check()`. `initData()` (`:1476`) builds an empty record honoring `default` and `prefill_<name>`
+`check()`. `initData()` builds an empty record honoring `default` and `prefill_<name>`
 request values.
 
 ### 3.4 Other model operations
-`delete()`/`canDelete()` (`:1970`/`:2093`), `publish()` (`:1924`), `storeOrdering()` (`:2126`),
-`copy()` (`:649`, recursive deep-clone of base + child models + rules/calcs), `getRecordUsage()`
+`delete()`/`canDelete()`, `publish()`, `storeOrdering()`,
+`copy()` (recursive deep-clone of base + child models + rules/calcs), `getRecordUsage()`
 (reverse-reference reporting). All are generic and driven by the same property set.
 
 ---
@@ -218,7 +237,7 @@ request values.
 > and filters. This is the single most important concept in Kenedo.
 
 ### 4.1 A property definition is an associative array
-Example (from `models/calculations.php`):
+Example (from `src/Configurator/Models/CalculationsModel.php`):
 ```php
 $propDefs['name'] = array(
     'name'             => 'name',                 // DB column + request key
@@ -253,12 +272,12 @@ Common definition keys: `name`, `type`, `label`, `tooltip`, `required`, `default
 `positionList`, `canSortBy`, `addSearchBox`, `addDropdownFilter`, `makeEditLink`, `listCellWidth`, `listHideBelow`,
 `hideAdminLabel`, `tooltipAsText` (childentries), `choices` (radio/dropdown), `propNameKey`/`propNameDisplay`/`modelClass`/`modelMethod`/`parent`
 (join), `options` (space-separated flags → `optionTags`, e.g. `ALLOW_RAW`, `ALLOW_HTML`),
-**`platforms`** (an array naming the platforms the property exists on — absent means all;
-`getProperties()` drops excluded ones at runtime, `KenedoModel.php:1263-1267`, and `store()` fills
+**`platforms`** (where the property applies: a constant of `OnlyWhere`, or an array of host names — absent means all;
+elsewhere it is hidden in the form and never required, and `store()` fills
 their declared default on INSERT so the column stays valid everywhere — see
 `com_configbox_property_definition_settings.md` §11), and the
 **external-storage trio** `storeExternally` + `foreignTableName`/`foreignTableAlias`/`foreignTableKey`.
-`modernizeOldPropertySettings()` (`KenedoProperty.php:110`) silently upgrades legacy key names
+`modernizeOldPropertySettings()` (`src/Framework/Properties/Property.php`) silently upgrades legacy key names
 (e.g. `listing`→`positionList`, `filter`→`addDropdownFilter`).
 
 ### 4.2 The property lifecycle hooks (what the model loops call)
@@ -283,8 +302,8 @@ So adding a property automatically wires it into **all** of these — the payoff
 ### 4.3 External storage (`storeExternally`)
 A property whose data lives in a side table sets `storeExternally` + the `foreignTable*` keys.
 `store()` then does an `INSERT … ON DUPLICATE KEY UPDATE` into that table
-(`KenedoProperty.php:366`) and `getJoinsForGetRecord()` adds the matching `LEFT JOIN`
-(`:1151`). This is how 1:1 satellite data attaches without bloating the base table, and it is the
+(`KenedoProperty::store()`) and `getJoinsForGetRecord()` adds the matching `LEFT JOIN`.
+This is how 1:1 satellite data attaches without bloating the base table, and it is the
 main tool for adding fields to a stock entity without altering a stock table.
 
 > Full treatment — which types support it, what happens on delete and copy, and the constraints the
@@ -292,7 +311,7 @@ main tool for adding fields to a stock entity without altering a stock table.
 > *not* an example of this: it is a `derived` property with its own EAV storage, and
 > `storeExternally` does not apply to it.
 
-### 4.4 The property type catalog (`external/kenedo/properties/`)
+### 4.4 The property type catalog (`src/Framework/Properties/Types/`)
 ~30 types, each `KenedoProperty<Type>` + a `tmpl/<type>.php` render partial. What follows is the
 one-paragraph map; **the reference is
 [`com_configbox_property_types.md`](com_configbox_property_types.md)**, which carries the shared
@@ -301,7 +320,7 @@ settings, the three storage kinds, a "which type do I want" table, and one artic
 
 - **Scalars/UI:** `id`, `string`, `radio`, `dropdown`, `multiselect`, `boolean`, `published`,
   `datetime`, `json`, `ordering`.
-- **`translatable`** — i18n: stores/reads text in the polymorphic `#__configbox_strings`
+- **`translatable`** — i18n: stores/reads text in the polymorphic `#__cbx_strings` (old name `#__configbox_strings`)
   (`type`,`key`,`language_tag`,`text`) table via per-language joins; the language comes from
   `getRecord($id, $languageTag)`.
 - **`join`** — relations. Recursively builds `LEFT JOIN`s up parent chains and exposes related
@@ -326,13 +345,13 @@ settings, the three storage kinds, a "which type do I want" table, and one artic
 
 `KenedoView` renders PHP templates and is itself property-aware for lists/forms.
 
-- `getView($class)` resolves the view file custom→system (`KenedoView.php:181`).
+- `getView($class)` finds the view class (`src/Framework/Mvc/View.php`; the order is in §7).
 - `display()` → `getHtml()` → `renderView()`.
-- **Template resolution** (`renderView`, `:459`) tries, in order: the **Joomla template override**
+- **Template resolution** (`renderView`) tries, in order: the **Joomla template override**
   path → `data/customization/templates/<view>/<tmpl>.php` → the view's own `tmpl/<tmpl>.php`. The
   first match is `include()`d with `$this` bound to the view. (`<tmpl>` defaults to `default`, or
   the `layout` request param.)
-- `prepareTemplateVarsForm()` (`:375`) loads the record (`getRecord($id)` or `initData()`) and
+- `prepareTemplateVarsForm()` loads the record (`getRecord($id)` or `initData()`) and
   `$this->properties = $model->getProperties()`. The shared **`tmpl/default-form.php`** then
   iterates those properties and emits each one's widget:
   ```php
@@ -343,8 +362,8 @@ settings, the three storage kinds, a "which type do I want" table, and one artic
   ```
   So the form is literally a render of the model's property list — same source of truth as the SQL
   and validation. Lists use `default-list.php` / `default-table.php` analogously.
-- `getViewAttributes()` (`:906`) emits the wrapper `<div>` with `data-init-calls-once/each` and
-  `data-stylesheets`, which the AMD loader (`main.js`) reads to lazily wire up JS modules. Views
+- `getViewAttributes()` emits the wrapper `<div>` with `data-init-calls-once/each` and
+  `data-stylesheets`, which the script loader (`main.js`) reads to lazily wire up JS modules. Views
   declare their JS via `getJsInitCallsEach()/Once()`.
 
 ---
@@ -371,11 +390,12 @@ deterministically. Concretely: add the property def to the model **and** add an 
 Everything resolves against `getDirCustomization()` = `…/com_configbox/data/customization` (gitignored,
 upgrade-safe). Whether your file **shadows** core or only loads as a **new** addition depends on the kind:
 the class loaders (controllers, models, views) are **core-first** (new classes only), while templates,
-properties, rule conditions and PSP connectors are **customization-first** (they shadow core). To change an
-*existing* core class, use `system_overrides/`.
+properties and PSP connectors are **customization-first** (they shadow core). To change an *existing* core
+controller, model, view class or service, write a class at its path under `CbxCustom` in
+`data/customization/src/` that extends it (`../customization/cbx_upgrade_to_services.md`, r-mvc-override).
 
 - **Controllers** — `data/customization/controllers/<name>.php` (a **new** controller; core-first, does not
-  shadow a core controller — change an existing one via `system_overrides/`).
+  shadow a core controller).
 - **Models** — `data/customization/models/<name>.php` (a **new** model; core-first, same as controllers).
 - **View templates** — `data/customization/templates/<view>/<tmpl>.php` (or a Joomla template override).
 - **Add/override property defs on a model** — `data/customization/model_property_customization/<model>.php`
@@ -402,20 +422,20 @@ mostly property definitions.
 - **No DI / pervasive statics & singletons** (`getController`/`getModel`/`getView` registries,
   `KenedoPlatform::p()`, `KText`, `KSession`) — almost everything is globally reachable and hard to
   unit-test in isolation.
-- **No namespaces / PSR-4**; loading relies on naming conventions + a hand-maintained autoload map.
+- **Two names for most classes**: the namespaced one in `src/` and the old one, an alias from the generated
+  lists in `compat/`.
 - **Manual string-built SQL** across the existing code (an opt-in prepared statement layer,
   `KenedoDatabase::setPreparedQuery()`, exists since 2026-08 for new queries); IDs are `intval`-cast and
   most values escaped, but identifiers/sort columns derived from metadata are interpolated more loosely.
   The database layer — `setQuery`/`getQuoted`/`getEscaped` discipline, `setPreparedQuery`, the
   savepoint-emulated transactions — has its own reference: **`com_configbox_kenedo_database.md`**.
-- **God classes** (`KenedoModel` ~2.2k LOC, `KenedoProperty` ~1.5k, `KenedoController` ~1.5k) and
+- **Large classes** (`KenedoModel`, `KenedoProperty`, `KenedoController`: over 2,000 lines each) and
   long-lived legacy-compat branches (`MERGELEGACY`, `modernizeOldPropertySettings`,
   `KLog::logLegacyCall`).
-- **Coarse authorization** (admin = `core.manage`, no per-task ACL) — and under a **CLI SAPI the admin
-  gate passes automatically** (§2.3): shell access already implies DB access, so the CLI is trusted the
-  way MCP is. Anything that must not be reachable from a site's shell does not belong behind
-  `isAuthorized()` alone.
+- **Authorization** happens before a task runs: the host's right to open CBX (`isAuthorized()`), then the permission of the
+  screen or task (`TaskPermissionGate`, see `com_configbox_permissions.md`). A console process passes the first; its commands
+  run with the rights of a key.
 
 The realistic modernization anchors are exactly the two best ideas here: the **platform interface**
-(swap a PDO/query-builder behind `InterfaceKenedoDatabase`) and the **property-definition metadata**
+(swap a PDO/query-builder behind the database interface, `Rovexo\CbxCore\Framework\Database\Database`) and the **property-definition metadata**
 (keep the declarative model, give properties typed contracts and a DI-resolved registry).

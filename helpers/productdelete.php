@@ -81,7 +81,7 @@ class ConfigboxProductDeleteHelper {
 	 * declaration whose only reader is the cascade belongs here, where it says so.
 	 *
 	 * `'first' => true` IS A FOREIGN KEY SPEAKING, not a preference. Every key into
-	 * `configbox_questions` from the calculation tables is NO ACTION - three columns on
+	 * `cbx_questions` from the calculation tables is NO ACTION - three columns on
 	 * `calculation_matrices` (multiquestionid, column_question_id, row_question_id) and four on
 	 * `calculation_codes` (question_id_a..question_id_d). While calculations went last, a product
 	 * priced by a lookup table could not be deleted at all: the questions level died on MySQL errno
@@ -99,9 +99,9 @@ class ConfigboxProductDeleteHelper {
 	 *   this array
 	 */
 	const EXTRA_EDGES = array(
-		'ConfigboxModelProducts' => array(
-			array('model' => 'ConfigboxModelCalculations', 'foreignKey' => 'product_id', 'first' => true),
-			array('model' => 'ConfigboxModelExamples',     'foreignKey' => 'product_id'),
+		\Rovexo\CbxCore\Catalog\Models\ProductsModel::class => array(
+			array('model' => \Rovexo\CbxCore\Configurator\Models\CalculationsModel::class, 'foreignKey' => 'product_id', 'first' => true),
+			array('model' => \Rovexo\CbxCore\Catalog\Models\ExamplesModel::class,     'foreignKey' => 'product_id'),
 		),
 	);
 
@@ -116,14 +116,14 @@ class ConfigboxProductDeleteHelper {
 	 * and only has to be stable within a request.
 	 */
 	const LEVEL_KEYS = array(
-		'ConfigboxModelCalculations'       => 'calculations',
-		'ConfigboxModelAnswers'            => 'answers',
-		'ConfigboxModelQuestions'          => 'questions',
-		'ConfigboxModelPages'              => 'pages',
-		'ConfigboxModelProductDetailPanes' => 'detailPanes',
-		'ConfigboxModelProductMedia'       => 'media',
-		'ConfigboxModelExamples'           => 'examples',
-		'ConfigboxModelProducts'           => 'products',
+		\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class       => 'calculations',
+		\Rovexo\CbxCore\Catalog\Models\AnswersModel::class            => 'answers',
+		\Rovexo\CbxCore\Catalog\Models\QuestionsModel::class          => 'questions',
+		\Rovexo\CbxCore\Catalog\Models\PagesModel::class              => 'pages',
+		\Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel::class => 'detailPanes',
+		\Rovexo\CbxCore\Catalog\Models\ProductMediaModel::class       => 'media',
+		\Rovexo\CbxCore\Catalog\Models\ExamplesModel::class           => 'examples',
+		\Rovexo\CbxCore\Catalog\Models\ProductsModel::class           => 'products',
 	);
 
 	/** @var array|null Memo for getLevels() - the graph cannot change within a request. */
@@ -177,7 +177,7 @@ class ConfigboxProductDeleteHelper {
 
 		if (self::$memoLevels === NULL) {
 			$levels = array();
-			self::collectLevels('ConfigboxModelProducts', array(), $levels);
+			self::collectLevels(\Rovexo\CbxCore\Catalog\Models\ProductsModel::class, array(), $levels);
 			self::$memoLevels = $levels;
 		}
 
@@ -283,13 +283,16 @@ class ConfigboxProductDeleteHelper {
 	 */
 	protected static function getLevelKey($modelClass) {
 
+		// The levels are keyed by the classes under the namespace; a name from before means the same level
+		$modelClass = \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore((string) $modelClass);
+
 		if (isset(self::LEVEL_KEYS[$modelClass])) {
 			return self::LEVEL_KEYS[$modelClass];
 		}
 
 		$position = strpos($modelClass, 'Model');
 
-		return lcfirst($position === false ? $modelClass : substr($modelClass, $position + 5));
+		return lcfirst($position === false ? $modelClass : \Rovexo\CbxCore\Framework\Mvc\ClassNames::nameOf($modelClass, 'Model'));
 
 	}
 
@@ -400,10 +403,10 @@ class ConfigboxProductDeleteHelper {
 
 		$products = array();
 
-		foreach ($plan['ConfigboxModelProducts'] as $productId) {
+		foreach ($plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class] as $productId) {
 			$products[] = array(
 				'id'    => $productId,
-				'title' => ConfigboxCacheHelper::getTranslation('#__configbox_strings', 1, $productId),
+				'title' => ConfigboxCacheHelper::getTranslation('#__cbx_strings', 1, $productId),
 			);
 		}
 
@@ -613,7 +616,7 @@ class ConfigboxProductDeleteHelper {
 	 */
 	protected static function getSharedCalculationBlockers(array $plan) {
 
-		$calculationIds = $plan['ConfigboxModelCalculations'];
+		$calculationIds = $plan[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class];
 
 		if (!$calculationIds) {
 			return array();
@@ -628,8 +631,8 @@ class ConfigboxProductDeleteHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
 		SELECT `f`.`id`, `f`.`calc`, `c`.`name`
-		FROM `#__configbox_calculation_formulas` AS `f`
-		INNER JOIN `#__configbox_calculations` AS `c` ON `c`.`id` = `f`.`id`");
+		FROM `#__cbx_calculation_formulas` AS `f`
+		INNER JOIN `#__cbx_calculations` AS `c` ON `c`.`id` = `f`.`id`");
 		$formulas = $db->loadObjectList();
 
 		$blockers = array();
@@ -745,11 +748,11 @@ class ConfigboxProductDeleteHelper {
 			// ConfigboxModelCalculations::canDelete() still finds it through getRecordUsage() and the
 			// whole cascade refuses rather than removing a calculation somebody else reads. That check
 			// reads the tables directly, so rows deleted here are already invisible to it.
-			KenedoModel::getModel('ConfigboxModelCalculations')->deleteTypeRows($plan['ConfigboxModelCalculations']);
+			KenedoModel::getModel('ConfigboxModelCalculations')->deleteTypeRows($plan[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class]);
 
 			// The materials rows read the product's questions and calculations, so they go before those.
 			// They would go with the product anyway (ON DELETE CASCADE), only too late.
-			$db->setPreparedQuery("DELETE FROM `#__configbox_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan['ConfigboxModelProducts']));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class]));
 			$db->query();
 
 			$deleted = array();
@@ -783,21 +786,23 @@ class ConfigboxProductDeleteHelper {
 			}
 
 			if ($e instanceof KenedoException) {
-				$e->addContext('cascading delete of product '.implode(', ', $plan['ConfigboxModelProducts']));
+				$e->addContext('cascading delete of product '.implode(', ', $plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class]));
 			}
 
 			if ($e instanceof KenedoValidationException || $e instanceof KenedoSystemException) {
 				throw $e;
 			}
 
-			throw KenedoSystemException::fromException($e, 'Cascading delete of products '.implode(', ', $plan['ConfigboxModelProducts']));
+			throw KenedoSystemException::fromException($e, 'Cascading delete of products '.implode(', ', $plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class]));
 
 		}
 		finally {
 			KenedoModel::endDeletionScope();
 		}
 
-		ConfigboxCacheHelper::purgeCache();
+		// What was made from the tables the deletion changed goes; entries of other tables (orders, settings,
+		// customers) stay. The transaction has ended, so the cache is told once more by the database class too.
+		ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 		foreach (array_keys(self::getLevels()) as $modelClass) {
 			KenedoModel::getModel($modelClass)->forgetRecords();
@@ -805,7 +810,7 @@ class ConfigboxProductDeleteHelper {
 
 		return array(
 			'deleted'  => $deleted,
-			'products' => $plan['ConfigboxModelProducts'],
+			'products' => $plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class],
 		);
 
 	}
@@ -832,7 +837,7 @@ class ConfigboxProductDeleteHelper {
 
 		$scope = $plan;
 
-		$calculationIds = $plan['ConfigboxModelCalculations'];
+		$calculationIds = $plan[\Rovexo\CbxCore\Configurator\Models\CalculationsModel::class];
 
 		if ($calculationIds) {
 			$calculationModel = KenedoModel::getModel('ConfigboxModelCalculations');
@@ -842,8 +847,8 @@ class ConfigboxProductDeleteHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan['ConfigboxModelProducts']));
-		$scope['ConfigboxModelBomItems'] = array_map('intval', (array) $db->loadResultList());
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_bom_items` WHERE `product_id` IN (:ids)", array('ids' => $plan[\Rovexo\CbxCore\Catalog\Models\ProductsModel::class]));
+		$scope[\Rovexo\CbxCore\Catalog\Models\BomItemsModel::class] = array_map('intval', (array) $db->loadResultList());
 
 		return $scope;
 

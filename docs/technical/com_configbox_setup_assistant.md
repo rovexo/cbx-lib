@@ -1,7 +1,7 @@
 # The setup assistant - and how a check declares its step
 
 > **Audience:** developers · **Code:** `helpers/setupassistant.php` (`ConfigboxSetupAssistant`),
-> `helpers/setupchecks.php` (`ConfigboxSetupChecks::CHECKS`), `controllers/adminsetupassistant.php`,
+> `helpers/setupchecks.php` (`ConfigboxSetupChecks::CHECKS`), `src/Assistant/Controllers/Admin/SetupAssistantController.php`,
 > `views/adminsetupassistant`, `assets/javascript/setupAssistant.js`, `assets/css/setupassistant.css`
 > · **Specs:** `tests/specs/backend/setup-assistant.spec.ts`, `setup-assistant-shortcuts.spec.ts`,
 > `setup-assistant-recommendations.spec.ts`, `setup-assistant-ai-provider.spec.ts`, `setup-assistant-guide.spec.ts`,
@@ -152,8 +152,8 @@ each checklist item under the step that names it (`step` in `ConfigboxSetupCheck
 A step's `roles` ask for PEOPLE, not for a Settings field: `approvals` (the step *Who decides
 account requests* - named so it is not taken for quote and order requests; replaces the
 `approval_recipients` field there) and `pricers` (on *Quotes and their prices*; replaces
-`quote_pricers`). Since 3.8.285 being named is what lets an account decide or price, as in the
-Settings lists.
+`quote_pricers`). Since 3.8.285 being named is what lets an account decide or price, as under
+Permissions › Who handles what. Where the back office has users of its own (Magento), every role offers those.
 
 | | |
 |---|---|
@@ -196,7 +196,7 @@ deleted or back-office ones. The checklist item `groups-backfill` counts the sam
 account placed in the website's own user list leaves too. Details (`getAccountDetails()`): the host's
 `getPlatformUserDates()` (Joomla `registerDate` / `lastvisitDate` with `lastVisitKnown` = an empty
 last visit means never; WordPress `user_registered`, no last sign-in; Magento `created_at`), the
-host's groups of the account, and the newest non-temporary `#__configbox_users` row (customer group,
+host's groups of the account, and the newest non-temporary `#__cbx_users` (old name `#__configbox_users`) row (customer group,
 `billing_company_name`, `billing_country_id`) - else the company the party works at. No order or
 quote counts: the backfill left exactly the accounts that have none.
 

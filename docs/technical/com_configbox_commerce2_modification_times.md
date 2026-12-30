@@ -15,7 +15,8 @@ syncs, webhooks. Quotes and orders have an index on it (`idx_quote_updated_at`, 
 Inserts (the freeze, the conversion, sample data, model stores) set `updated_at` together with
 `created_at`. Everything after that goes through **`ConfigboxCommerceTouch`**
 (`helpers/commercetouch.php`): `quote()`, `order()`, `quoteLine()`, `orderLine()`, `document()`,
-`line()`. The line, line-config, tax-rate and payment models call `child()` from `afterStore()` and
+`line()` - the old static names of `Sales\Commerce\ChangeTimes\DocumentChangeTimes` and
+`ChildRecordChangeTimes` in `src/`, where the work is done. The line, line-config, tax-rate and payment models call `child()` from `afterStore()` and
 `beforeChildDelete()` around `delete()`, so writes through the REST API and the back office are covered
 without the caller knowing.
 

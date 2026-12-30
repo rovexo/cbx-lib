@@ -15,7 +15,7 @@ signed-in customers.
 
 | | Where it lives | What it is for |
 |---|---|---|
-| **ConfigBox user** | a `#__configbox_users` row, remembered as `user_id` in ConfigBox's **own** session (`KSession`, the `cb_…` cookie backed by `#__configbox_session` — independent of the host's session) | owns carts, cart positions and orders; carries the address data, the customer group (pricing, permissions), the language |
+| **ConfigBox user** | a `#__cbx_users` (old name `#__configbox_users`) row, remembered as `user_id` in ConfigBox's **own** session (`KSession`, the `cb_…` cookie backed by `#__cbx_session` (old name `#__configbox_session`) — independent of the host's session; it starts with the first write, see [A new visitor's session](../customization/storefront/configurator.md#a-new-visitors-session)) | owns carts, cart positions and orders; carries the address data, the customer group (pricing, permissions), the language |
 | **Platform user** | a Joomla user, a WordPress user, a Magento customer | the host's account: login, password, the host's own profile |
 
 The link between them is the row's **`platform_user_id`**. A row without one is a **temporary
@@ -67,11 +67,8 @@ the session is cleared, so a logout observer still sees a signed-in customer.
 **Two sessions, two clocks.** The host's session (Joomla: Global Configuration → *Session
 Lifetime*) and ConfigBox's own (`KSession`, 24 hours since the last request) run out
 independently, and a host tells nobody when its session times out - Joomla's
-`onUserAfterLogout` only fires for a real log-out. Before Joomla called the sync, a customer whose
-Joomla session had run out still counted as signed in for ConfigBox: the top bar offered "Log
-in", and the sign-in page answered "You are already signed in". The reverse too: ConfigBox's
-session expired first and the sign-in page asked a customer Joomla still had signed in to sign
-in. **The host's session decides**; the per-request sync makes ConfigBox follow it either way
+`onUserAfterLogout` only fires for a real log-out. Without the sync the two can disagree about
+who is signed in, in either direction. **The host's session decides**; the per-request sync makes ConfigBox follow it either way
 (rows 2 and 4 of the table). The sign-in page also asks the platform (`isLoggedIn` there is
 "signed in for the host AND a registered ConfigBox user"), and when it says "already signed in" it
 shows `getSignedInBarHtml()` - who is signed in, and Log out, which ends both sessions.
@@ -124,6 +121,7 @@ template as `templates/loginrequired/default.php` in the customization folder.
 | `getUserName()` | the customer's e-mail | the username |
 | `getUserFullName()` | "First Last" from the customer repository | the host's name |
 | `getUserProfile()` *(optional, not in the interface)* | first name, last name, e-mail apart | — (the sync falls back to the full name) |
+| `getGroupIdForNewAccounts()` *(optional, not in the interface)* | — | Joomla: the group of Users > Options > New User Registration Group, for an account of a customer group that names no website group. WordPress: — |
 | `getPlatformLoginLink()` | `customer/account/login` with the referer — the current page on a GET (Magento's own rule), the request's `Referer` header on an XHR POST when it is the store's own origin | the host's login route |
 | `platformUserEditFormIsReachable()`, `userCanEditPlatformUsers()`, `getPlatformUserEditUrl()` | in the admin area: the admin's customer form, gated on `Magento_Customer::manage` | the host's user edit form |
 
@@ -135,3 +133,25 @@ template as `templates/loginrequired/default.php` in the customization folder.
   other customer owned stays theirs (the session only drops its `cart_id`).
 - The platform's customer **group** is not mapped onto the ConfigBox customer group here; a new
   ConfigBox user gets the store's default group, as `createNewUser()` always did.
+
+## 6. The services behind the old names (4.2)
+
+`ConfigboxUserHelper` is a forwarding class: every public static method works as before and calls a
+service under `Rovexo\CbxCore\Customer`. A store changes one method with a class of its own in the
+customization folder's `src/Customer/` ([Service classes](../customization/com_configbox_service_classes.md)).
+
+| Question | Service |
+|---|---|
+| Who does the request act as; is somebody signed in on the website; is this the back office | `RequestCustomer` - the only class that reads the session and asks the host for it. A host with another notion of "the request's user" replaces this one class |
+| A customer's record, a customer by address or account, a new one | `Customers`, `NewCustomerRecords`, `AddressDetails` |
+| The per-request binding of section 2, and what follows a sign-in, a stored or a deleted account | `HostAccountSync`. `sync()` never redirects: `getPageToAskAgain()` names the page a suspended person is sent to again, and `ConfigboxUserHelper::syncWithPlatformUser()` does the redirect |
+| Password check, signing in and out | `SignIns`, `Passwords` |
+| A website account for a customer, and the mail about it | `AccountRegistration` (`composeMail()` writes the mail without sending it) |
+| The address a classic order keeps | `OrderAddresses` (read), `OrderAddressWriter` (write) |
+| Customer groups, salutations, the address form's fields | `CustomerGroups`, `Salutations`, `CustomerFields` |
+| What went wrong | `CustomerErrors`; `ConfigboxUserHelper::$error` and `$errors` are copies made by the old methods |
+
+What the services remember for a request (the customers read, the order addresses, the salutations, the
+field definitions, the website groups, "the sync ran") is in the service objects, each with a `forget()`.
+The old class's statics `$users`, `$orderAddresses`, `$salutations`, `$userFields` and
+`$memoizedPlatformGroupIds` are still declared and no longer filled.

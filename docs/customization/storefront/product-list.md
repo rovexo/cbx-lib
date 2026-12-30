@@ -14,7 +14,7 @@ product. US-1.1, US-1.4.
 | **Leads to** | The [product page](product-page.md), the [configurator](configurator.md), the [cart](cart.md) (Buy), the [reviews](product-page.md#the-reviews) on the product page, the [product advisor](configurator.md#the-product-advisor) as product finder: see [How it connects](#how-it-connects) |
 | **Exists when** | Always, except on Magento, which shows its own catalog |
 | **Look** | Storefront design: `storefront.css` components, layout in `productlist.css` |
-| **Templates** | `views/productlist/tmpl/default.php` (the page), `filter.php` (the row of tabs), `notfound.php` (list missing, sent with HTTP 410); view class `views/productlist/view.html.php`. A list's **Template** field names another file in `templates/productlist/`. |
+| **Templates** | `views/productlist/tmpl/default.php` (the page), `filter.php` (the row of tabs), `notfound.php` (list missing, sent with HTTP 410); view class `src/Catalog/Views/ProductListView.php`. A list's **Template** field names another file in `templates/productlist/`. |
 | **Root element** | `div.cb-content.kenedo-view.view-productlist[data-cb-plist]`; parts `.cb-plist-head`, `.cb-plist-filter` (`.cb-chips`, the tabs), `.cb-plist-featured`, `.cb-plist-grid` > `.cb-plist-item` > `article.cb-product-card`, `.cb-plist-more`; swapped regions carry `data-cb-plist-region` |
 | **Styles** | `assets/css/storefront.css` (tokens and `cb-*` components), `assets/css/productlist.css`; `chatadvisor.css` when the product finder is on |
 | **Scripts** | Once: `configbox/productlist::initListPage` (`assets/javascript/productlist.js`), `configbox/cart::initLinkTasks` (Buy); each: `configbox/chatadvisor::initPanel` (finder on). Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
@@ -156,7 +156,7 @@ link.
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Every product list template
-reads from `$this`, the view object; `views/productlist/view.html.php` declares each property with a
+reads from `$this`, the view object; `src/Catalog/Views/ProductListView.php` declares each property with a
 doc comment, so that file is the list of what a template can use.
 
 | On `$this` | What it holds | Comes from | Shape |

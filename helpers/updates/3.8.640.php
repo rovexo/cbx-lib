@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.640 - "Days for delivery" (#__configbox_config.withdrawal_delivery_days): for goods the withdrawal period starts when
@@ -6,8 +7,7 @@ defined('CB_VALID_ENTRY') or die();
  * as shipped, plus these days for the way to the customer (ConfigboxWithdrawal::getDeliveryDays()).
  *
  * Default 7: no law sets a number (the period runs from the actual receipt), so the allowance errs on the customer's side -
- * a few days more than a parcel usually takes, weekends and a cross-border delivery included. Existing stores get it too:
- * before, the button closed up to a delivery's days early.
+ * a few days more than a parcel usually takes, weekends and a cross-border delivery included. Existing stores get it too.
  *
  * Guarded; can run again. (Numbered against every branch on 2026-12-23: the highest was 3.8.610.)
  */

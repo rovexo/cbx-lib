@@ -183,7 +183,7 @@ class ConfigboxVisualization {
 
 		if (!isset(self::$rows[$productId])) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id`, `sku`, `visualization_type`, `visualization_renderer`, `visualization_settings` FROM `#__configbox_products` WHERE `id` = :id", array('id' => $productId));
+			$db->setPreparedQuery("SELECT `id`, `sku`, `visualization_type`, `visualization_renderer`, `visualization_settings` FROM `#__cbx_products` WHERE `id` = :id", array('id' => $productId));
 			$row = $db->loadObject();
 			if (!$row) {
 				return null;
@@ -516,7 +516,7 @@ class ConfigboxVisualization {
 	 */
 	public static function getSampleProductId() {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_products` WHERE `published` = '1'
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_products` WHERE `published` = '1'
 			ORDER BY (`visualization_type` = :type AND `visualization_renderer` = :store) DESC, `id` LIMIT 1", array('type' => self::TYPE, 'store' => self::STORE));
 		return (int) $db->loadResult();
 	}

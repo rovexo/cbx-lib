@@ -81,10 +81,6 @@
 	margin-right:0;
 }
 
-.view-admin .configbox-heading .configbox-logo {
-	display:none;
-}
-
 /* Panels: the postbox — white, a 1px #c3c4c7 border, a hairline shadow, square corners. */
 .view-admin .configbox-mainmenu,
 .view-admin .configbox-ajax-target>.kenedo-view {
@@ -410,7 +406,7 @@
 }
 
 .view-admin .cb-content .cb-field.required .property-label,
-.view-admin .cb-content .property-type-translatable.required .cb-translation-label {
+.view-admin .cb-content .property-type-translatable.required .is-required .cb-translation-label {
 	color:#1d2327;
 }
 

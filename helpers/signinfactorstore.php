@@ -8,10 +8,10 @@ defined('CB_VALID_ENTRY') or die();
  * section "Account security") delegate here one by one; Joomla does not use it (Joomla's own MFA and
  * passkeys).
  *
- * One table, #__configbox_signin_factors (migration 3.8.147), one row per factor:
+ * One table, #__cbx_signin_factors (migration 3.8.147), one row per factor:
  *   - authenticator: the TOTP secret, ENCRYPTED (ConfigboxSecretStore: sodium secretbox, key derived
  *     from the platform's own secret - WordPress AUTH_KEY, Magento's crypt key); `last_step` - the
- *     time step of the last accepted code, so a code is good once (Joomla's TOTP has no such check);
+ *     time step of the last accepted code, so a code is good once;
  *   - backup_codes: ten codes as keyed hashes (HMAC-SHA256 with a key derived from the same secret) -
  *     a database dump alone cannot be brute-forced; a used code's hash is blanked;
  *   - passkey: the credential id and the PUBLIC key (PEM), the signature counter. Nothing secret.
@@ -25,7 +25,7 @@ defined('CB_VALID_ENTRY') or die();
  */
 class ConfigboxSignInFactorStore {
 
-	const TABLE = '#__configbox_signin_factors';
+	const TABLE = '#__cbx_signin_factors';
 	const FACTOR_PREFIX = 'own:';
 	const BACKUP_CODE_COUNT = 10;
 
@@ -129,8 +129,8 @@ class ConfigboxSignInFactorStore {
 
 		$this->deleteRow($row->id);
 
-		// The backup codes go with the last app (as on Joomla): they stand in for an app.
-		if ($row->kind === 'authenticator' && !$this->getRowsOfKind($platformUserId, 'authenticator')) {
+		// The backup codes go with the last app or passkey: they stand in for one.
+		if (!$this->getRowsOfKind($platformUserId, 'authenticator') && !$this->getRowsOfKind($platformUserId, 'passkey')) {
 			foreach ($this->getRowsOfKind($platformUserId, 'backup_codes') as $codes) {
 				$this->deleteRow($codes->id);
 			}

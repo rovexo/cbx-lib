@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCities::getPropertyDefinitions()
- * Table:      #__configbox_cities
+ * Source:     Rovexo\CbxCore\Store\Models\CitiesModel::getPropertyDefinitions()
+ * Table:      #__cbx_cities
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCities, not here.
+ * Rovexo\CbxCore\Store\Models\CitiesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_cities record - the storage-data object
- * ConfigboxModelCities::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_cities record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\CitiesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCity.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

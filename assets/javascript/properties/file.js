@@ -12,48 +12,44 @@
  *
  * @module configbox/properties/file
  */
-define(['cbj'], function(cbj) {
+import cbj from 'cbj';
 
-	"use strict";
+/**
+ * @exports configbox/properties/file
+ */
+let file = {
 
-	/**
-	 * @exports configbox/properties/file
-	 */
-	let file = {
+	initOnce: function() {
 
-		initOnce: function() {
+		// Reveal the file input, hide the current-file/delete/upload rows.
+		cbj(document).on('click', '.trigger-show-file-uploader', function(event) {
 
-			// Reveal the file input, hide the current-file/delete/upload rows.
-			cbj(document).on('click', '.trigger-show-file-uploader', function(event) {
+			event.preventDefault();
 
-				event.preventDefault();
+			// Store a pristine clone of the empty input so 'cancel' can reset it (prevents an unwanted upload).
+			let inputField = cbj(this).closest('.property-body').find('.cb-file-upload-field').clone();
+			cbj(this).data('inputfield', inputField);
 
-				// Store a pristine clone of the empty input so 'cancel' can reset it (prevents an unwanted upload).
-				let inputField = cbj(this).closest('.property-body').find('.cb-file-upload-field').clone();
-				cbj(this).data('inputfield', inputField);
+			cbj(this).closest('.property-body').find('.cb-file-uploader').slideDown(300);
+			cbj(this).closest('.property-body').find('.cb-file-current, .cb-file-delete, .cb-file-upload').slideUp(300);
 
-				cbj(this).closest('.property-body').find('.cb-file-uploader').slideDown(300);
-				cbj(this).closest('.property-body').find('.cb-file-current, .cb-file-delete, .cb-file-upload').slideUp(300);
+		});
 
-			});
+		// Hide the file input again and restore the pristine (empty) input.
+		cbj(document).on('click', '.trigger-file-upload-cancel', function(event) {
 
-			// Hide the file input again and restore the pristine (empty) input.
-			cbj(document).on('click', '.trigger-file-upload-cancel', function(event) {
+			event.preventDefault();
 
-				event.preventDefault();
+			cbj(this).closest('.property-body').find('.cb-file-uploader').slideUp(300);
+			cbj(this).closest('.property-body').find('.cb-file-current, .cb-file-delete, .cb-file-upload').slideDown(300);
 
-				cbj(this).closest('.property-body').find('.cb-file-uploader').slideUp(300);
-				cbj(this).closest('.property-body').find('.cb-file-current, .cb-file-delete, .cb-file-upload').slideDown(300);
+			let inputField = cbj(this).closest('.property-body').find('.trigger-show-file-uploader').data('inputfield');
+			cbj(this).closest('.property-body').find('.cb-file-upload-field').replaceWith(inputField);
 
-				let inputField = cbj(this).closest('.property-body').find('.trigger-show-file-uploader').data('inputfield');
-				cbj(this).closest('.property-body').find('.cb-file-upload-field').replaceWith(inputField);
+		});
 
-			});
+	}
 
-		}
+};
 
-	};
-
-	return file;
-
-});
+export default file;

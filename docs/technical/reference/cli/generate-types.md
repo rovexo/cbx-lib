@@ -7,7 +7,7 @@ Regenerate the record classes, JSON schemas and TypeScript types (--check to ver
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:generate-types [--check] [--schema-drift] [--ignore-customization] [--output-dir=<output-dir>]
+php cli/joomla.php configbox:generate-types [--check] [--schema-drift] [--ignore-customization] [--output-dir=<dir>]
 ```
 
 | | |
@@ -22,7 +22,7 @@ php cli/joomla.php configbox:generate-types [--check] [--schema-drift] [--ignore
 | `--check` | none (a switch) | Verify the committed artifacts match the definitions and exit non-zero if not. Writes nothing. |  |
 | `--schema-drift` | none (a switch) | Report properties whose declared dataType/nullable disagrees with the live table, then exit. |  |
 | `--ignore-customization` | none (a switch) | Build from stock definitions only — no model_property_customization merge, no customization models. What the release packagers use. |  |
-| `--output-dir` | required | Write the artifacts to this directory instead of components/com_configbox/generated/ (for packaging; not combinable with --check). |  |
+| `--output-dir` | required | Write the artifacts to this directory instead of the component's folder generated/ (for packaging; not combinable with --check). |  |
 
 ## Details
 
@@ -34,7 +34,7 @@ php cli/joomla.php configbox:generate-types
 
 Which models take part is decided by `KenedoModel::getEntityName()`: a model that returns a name is generated under that name, and one that returns '' is skipped. Output is deterministic — fields are emitted alphabetically and nothing carries a timestamp — so re-running with no definition change produces no diff.
 
-`ONE ARTIFACT SET, COMMITTED, CUSTOMIZATION BAKED IN.` The command writes to `components/com_configbox/generated/` from the EFFECTIVE definitions: `model_property_customization` merged in, and customization models under `data/customization/models/` included (they opt in like any model, via getEntityName()). Generated artifacts are shipped code: changing what they say is a codebase change. If your customization changes shapes, re-run this command and commit the updated artifacts with it — `--check` fails until you do. Entities and fields a customization adds are marked with `x-configbox-origin`. Nothing is ever generated into the writable `data/` tree.
+`ONE ARTIFACT SET, COMMITTED, CUSTOMIZATION BAKED IN.` The command writes to the component's folder `generated/` from the EFFECTIVE definitions: `model_property_customization` merged in, and customization models under `data/customization/models/` included (they opt in like any model, via getEntityName()). Generated artifacts are shipped code: changing what they say is a codebase change. If your customization changes shapes, re-run this command and commit the updated artifacts with it — `--check` fails until you do. Entities and fields a customization adds are marked with `x-configbox-origin`. Nothing is ever generated into the writable `data/` tree.
 
 `STOCK BUILDS — WHAT A RELEASE SHIPS.` A dev checkout usually has a customization layer installed, and an official release must not carry that install's amendments in its artifacts. `--ignore-customization` builds from the stock definitions only: no customization merge, no customization models. The release packagers run exactly this, with `--output-dir` pointing into their staging area, so the package ships a stock set while the checkout's committed set stays untouched:
 

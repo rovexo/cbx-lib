@@ -22,8 +22,8 @@ spelled out, or "on request" where you quote individually.
 customer.
 
 **Problem it solves:** A store that sells to trade and to consumers shows one of them the wrong figure.
-A store that quotes individually still leaks list prices through the product page, its search engine
-data or an AI assistant. And a configurable product whose base price is 0 reads as "free".
+A store that quotes individually wants no list price anywhere: not on the product page, not in the search
+engine data, not from an AI assistant. And a configurable product whose base price is 0 reads as "free".
 
 **Key benefits:**
 - Net prices for business customers, gross for consumers — decided by the customer group.

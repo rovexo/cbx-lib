@@ -7,7 +7,7 @@ Changes which customer fields the forms show and require. Send only the fields a
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `store:write` |
+| Needs | `settings:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

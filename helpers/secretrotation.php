@@ -166,7 +166,32 @@ class ConfigboxSecretRotation {
 			AND (".implode(' OR ', $likes).")
 			ORDER BY `TABLE_NAME`, `ORDINAL_POSITION`", $params);
 
-		return (array) $db->loadObjectList();
+		$columns = (array) $db->loadObjectList();
+
+		// A table that is there under both names of a renamed pair (the table kept for old releases after the
+		// rename to cbx_...) is read once: a statement naming the old one reaches the new one, so listing both
+		// would count and rewrite every value in it twice.
+		$present = array();
+		foreach ($columns as $column) {
+			$present[strtolower($column->table_name)] = true;
+		}
+
+		$tableNames = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Database\TableNames::class);
+		$prefix = strtolower($db->getPrefix());
+
+		foreach ($columns as $i => $column) {
+			$name = strtolower($column->table_name);
+			if ($prefix !== '' && strpos($name, $prefix) !== 0) {
+				continue;
+			}
+			$bare = substr($name, strlen($prefix));
+			$renamed = $tableNames->toNew($bare);
+			if ($renamed !== $bare && isset($present[$prefix.strtolower($renamed)])) {
+				unset($columns[$i]);
+			}
+		}
+
+		return array_values($columns);
 	}
 
 }

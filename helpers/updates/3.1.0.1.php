@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 // Why 3.1.0.1? Chances are there will be plenty of DB changes over an extended period of time the 3.1.0 release.

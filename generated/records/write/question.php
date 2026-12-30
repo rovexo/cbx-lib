@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelQuestions::getPropertyDefinitions()
- * Table:      #__configbox_questions
+ * Source:     Rovexo\CbxCore\Catalog\Models\QuestionsModel::getPropertyDefinitions()
+ * Table:      #__cbx_questions
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelQuestions, not here.
+ * Rovexo\CbxCore\Catalog\Models\QuestionsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_questions record - the storage-data object
- * ConfigboxModelQuestions::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_questions record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\QuestionsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordQuestion.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -45,7 +45,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $default_value                        Default value — Pre-filled value for a free-input question, applied when the configuration starts. Only used when `prefill_on_init` is set. For an answer-based question use the answer's own default flag instead.
  * @property string          $desc_display_method                  Description placement — How the question's description is presented - inline under the title, or behind a tooltip.
  * @property string|null     $description_de_DE                    de-DE text of `description`; NULL when the request did not carry it
- * @property string|null     $description_en_US                    en-US text of `description`; NULL when the request did not carry it
+ * @property string|null     $description_en_GB                    en-GB text of `description`; NULL when the request did not carry it
  * @property string          $display_while_disabled               Rendering while inapplicable — Whether a question whose rule does not hold is hidden entirely or shown greyed out. Affects the storefront only - the API always reports it with `applies:false`.
  * @property bool|string     $drives_cart_quantity                 Entry is the quantity ordered — Text box only. When set, the entry (a whole number, at least 1) is the cart line's quantity: the cart line follows it, a quantity change in the cart writes it back through the engine, and calculations read it as the question's number. Prices stay per piece; the cart multiplies by the quantity.
  * @property string          $el_image                             Image — Illustration shown with the question. The record also carries `el_image_href` and `el_image_path`, both read-only. Server-set: replaced with the stored filename, or with the uploaded file's name on save.
@@ -62,19 +62,19 @@ defined('CB_VALID_ENTRY') or die();
  * @property int|string      $info_decimals_5                      Decimal places of {result5} — How many decimal places `{result5}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.
  * @property int|string      $info_decimals_weight                 Decimal places of {weight} — How many decimal places `{weight}` shows (0-10, `calculatedinfo` only). Null: as many as the value needs, up to 4.
  * @property string|null     $info_text_de_DE                      de-DE text of `info_text`; NULL when the request did not carry it
- * @property string|null     $info_text_en_US                      en-US text of `info_text`; NULL when the request did not carry it
+ * @property string|null     $info_text_en_GB                      en-GB text of `info_text`; NULL when the request did not carry it
  * @property string|null     $info_unit_1_de_DE                    de-DE text of `info_unit_1`; NULL when the request did not carry it
- * @property string|null     $info_unit_1_en_US                    en-US text of `info_unit_1`; NULL when the request did not carry it
+ * @property string|null     $info_unit_1_en_GB                    en-GB text of `info_unit_1`; NULL when the request did not carry it
  * @property string|null     $info_unit_2_de_DE                    de-DE text of `info_unit_2`; NULL when the request did not carry it
- * @property string|null     $info_unit_2_en_US                    en-US text of `info_unit_2`; NULL when the request did not carry it
+ * @property string|null     $info_unit_2_en_GB                    en-GB text of `info_unit_2`; NULL when the request did not carry it
  * @property string|null     $info_unit_3_de_DE                    de-DE text of `info_unit_3`; NULL when the request did not carry it
- * @property string|null     $info_unit_3_en_US                    en-US text of `info_unit_3`; NULL when the request did not carry it
+ * @property string|null     $info_unit_3_en_GB                    en-GB text of `info_unit_3`; NULL when the request did not carry it
  * @property string|null     $info_unit_4_de_DE                    de-DE text of `info_unit_4`; NULL when the request did not carry it
- * @property string|null     $info_unit_4_en_US                    en-US text of `info_unit_4`; NULL when the request did not carry it
+ * @property string|null     $info_unit_4_en_GB                    en-GB text of `info_unit_4`; NULL when the request did not carry it
  * @property string|null     $info_unit_5_de_DE                    de-DE text of `info_unit_5`; NULL when the request did not carry it
- * @property string|null     $info_unit_5_en_US                    en-US text of `info_unit_5`; NULL when the request did not carry it
+ * @property string|null     $info_unit_5_en_GB                    en-GB text of `info_unit_5`; NULL when the request did not carry it
  * @property string|null     $info_unit_weight_de_DE               de-DE text of `info_unit_weight`; NULL when the request did not carry it
- * @property string|null     $info_unit_weight_en_US               en-US text of `info_unit_weight`; NULL when the request did not carry it
+ * @property string|null     $info_unit_weight_en_GB               en-GB text of `info_unit_weight`; NULL when the request did not carry it
  * @property string          $input_restriction                    Accepted input — What a free-input question accepts: `integer`, `decimal`, or `plaintext` for unrestricted text. Only enforced when `validate` is set.
  * @property string          $internal_name                        Internal name — Stable identifier for this question, used in calculation formulas and rule conditions instead of the numeric id. Not shown to customers. Changing it breaks any formula that refers to it.
  * @property float|string    $maxval                               Maximum value — Highest value accepted, when `set_max_value` is `static`.
@@ -90,9 +90,9 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $question_custom_3                    Custom field 3 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `question_custom_3`.
  * @property string          $question_custom_4                    Custom field 4 — Free-text slot for integrations. Not interpreted by ConfigBox; readable as `question_custom_4`.
  * @property string|null     $question_custom_translatable_1_de_DE de-DE text of `question_custom_translatable_1`; NULL when the request did not carry it
- * @property string|null     $question_custom_translatable_1_en_US en-US text of `question_custom_translatable_1`; NULL when the request did not carry it
+ * @property string|null     $question_custom_translatable_1_en_GB en-GB text of `question_custom_translatable_1`; NULL when the request did not carry it
  * @property string|null     $question_custom_translatable_2_de_DE de-DE text of `question_custom_translatable_2`; NULL when the request did not carry it
- * @property string|null     $question_custom_translatable_2_en_US en-US text of `question_custom_translatable_2`; NULL when the request did not carry it
+ * @property string|null     $question_custom_translatable_2_en_GB en-GB text of `question_custom_translatable_2`; NULL when the request did not carry it
  * @property string          $question_type                        Input type — Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file; `calculatedinfo` takes nothing, it shows `info_text` with calculated values in it. This list may be extended by installed CUSTOM types (their values come from the customization's views/question_* folders); a custom type declares its own selection semantics — read the question projection's `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others. Fixed once the question is saved: a saved question can only change to a type that reads the same kind of selection and declares the same fields - `radiobuttons`, `dropdown`, `images` and `checkbox` among themselves, `textbox`, `textarea` and `choices` among themselves, a custom type whatever its class declares - because the question's rules, formulas and settings are written against what its selection is. Any other change is refused; create a new question instead.
  * @property bool|string     $required                             Required — Whether the configuration can be completed while this question is unanswered. A required question that a rule has disabled does not block completion - only questions that currently apply do.
  * @property string|array    $rules                                Visibility rule — Condition deciding whether this question applies. Empty means it always applies. Send the nested authoring form, not the stored token stream: `{"all": [{"question": 11, "operator": "==", "value": 22}]}`, with `any` and `not` available. Read `GET /configuratorpage/explainQuestion` to see why a rule currently holds or fails. Authoring form (nested array) or the stored token stream.
@@ -100,14 +100,18 @@ defined('CB_VALID_ENTRY') or die();
  * @property string          $set_min_value                        Minimum source — Where the lower bound comes from. `static` uses `minval`; `calculated` uses the calculation in `calcmodel_id_min_val` and is re-evaluated as other answers change; `none` sets no lower bound.
  * @property bool|string     $show_in_overview                     Show in summaries — Whether this question appears in cart lines, quotes and order confirmations. `GET /cart/getCart` returns only the questions with this set - read `getConfiguration` for the complete configuration.
  * @property bool|string     $show_unit                            Show unit — Whether the `unit` text is rendered next to the input.
+ * @property int|string|null $size_height_calc                     Height calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.
+ * @property int|string|null $size_length_calc                     Length calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.
+ * @property string          $size_mode                            Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`.
+ * @property int|string|null $size_width_calc                      Width calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping.
  * @property float|string    $slider_steps                         Slider step — Increment the slider moves in. With a range of 0-100 and a step of 25 the customer can pick 0, 25, 50, 75 or 100.
  * @property bool|string     $text_calcmodel                       Show in configurator — Whether this question is rendered at all. Off makes it a computed value that still prices and still participates in rules, but that the customer never sees.
  * @property int|string      $textarea_rows                        Lines shown — How many lines high a `textarea` question's field is (1-50). It does not limit what is typed. Null: the usual height. Presentation only.
  * @property string|null     $title_de_DE                          de-DE text of `title`; NULL when the request did not carry it
- * @property string|null     $title_en_US                          en-US text of `title`; NULL when the request did not carry it
+ * @property string|null     $title_en_GB                          en-GB text of `title`; NULL when the request did not carry it
  * @property string          $title_display                        Title placement — Where the question's title is rendered relative to its input, or whether it is rendered at all.
  * @property string|null     $unit_de_DE                           de-DE text of `unit`; NULL when the request did not carry it
- * @property string|null     $unit_en_US                           en-US text of `unit`; NULL when the request did not carry it
+ * @property string|null     $unit_en_GB                           en-GB text of `unit`; NULL when the request did not carry it
  * @property string          $upload_extensions                    Allowed extensions — Comma-separated file extensions accepted by an `upload` question, e.g. `gif, jpg, png`. Empty allows any extension - validate on your own side if that matters.
  * @property string          $upload_mime_types                    Allowed MIME types — Comma-separated MIME types accepted by an `upload` question, e.g. `image/gif, image/jpeg`. Checked in addition to the extension list.
  * @property float|string    $upload_size_mb                       Maximum upload size — Largest accepted file, in megabytes. 0 or empty means no limit from ConfigBox - the host's PHP upload limits still apply and are usually lower.

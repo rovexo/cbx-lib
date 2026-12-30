@@ -363,8 +363,8 @@ Quotes and orders (storefront MCP `get_quote` / `get_order`) carry the same in `
 (question does not currently apply, bad upload). A wrong answer id, a rule-disabled answer and an
 out-of-bounds value each carry their own code above, refused before the engine sees them.
 
-**A cart position that is not yours is a `404`, not a `403`.** "It exists but is not yours" would let
-a stranger count the store's carts.
+**A cart position that is not yours is a `404`, not a `403`.** The answer is the
+same as for a position that does not exist.
 
 Every failure here is the same `application/problem+json` body as on `/v1` (`type`, `title`,
 `status`, `code`, `detail`, `errors[]`, `validationIssues[]`). `CONFIGURATION_INCOMPLETE` lists the
@@ -419,9 +419,9 @@ guards: the position must be the caller's, and the cart's order status must stil
 | | |
 |---|---|
 | Projections | `helpers/configuratorapi.php` — `ConfigboxConfiguratorApiHelper` |
-| Configurator tasks | `controllers/configuratorpage.php` |
+| Configurator tasks | `src/Configurator/Controllers/ConfiguratorPageController.php` |
 | Discovery test | `tests/specs/api/configurator-discovery.spec.ts` (outer repo) |
-| Cart tasks | `controllers/cart.php` |
+| Cart tasks | `src/Sales/Controllers/CartController.php` |
 | Machine-readable catalog | `helpers/runtimeapicatalog.php` — the hand-written twin of this page, rendered into the OpenAPI document. **A task added or changed moves it in the same commit** |
 | The envelope | `classes/ConfigboxApiResponse.php` |
 | End-to-end test | `tests/specs/api/headless-configurator.journey.spec.ts` (outer repo) |

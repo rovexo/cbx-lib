@@ -1,0 +1,18 @@
+/* The steps after an invitation (views/welcome). Builds on storefront.css, commerce2-partner.css, accountsecurity.css
+   and invitation.css. */
+/* Two classes: the page's own rules for lists and headings come from .commerce2-partner-view */
+.commerce2-partner-view .cb-welcome-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.cb-welcome-step { padding: 2px 10px; border: var(--cb-line-width) solid var(--cb-border); border-radius: 999px; font-size: var(--cb-text-sm); font-weight: 600; color: var(--cb-text-muted); }
+.cb-welcome-step.is-current { border-color: var(--cb-primary); background: var(--cb-primary); color: var(--cb-text-inverse); }
+.cb-welcome-step.is-done { border-color: currentColor; color: var(--cb-primary); }
+.cb-welcome-card h1 { margin: 0 0 12px; font-size: calc(1.875 * var(--cbx-rem, 1rem)); line-height: 1.2; }
+.cb-welcome-card h2 { margin: 0 0 4px; font-size: calc(1 * var(--cbx-rem, 1rem)); font-weight: 600; }
+.cb-welcome-made + h2 { margin-top: 20px; }
+.commerce2-partner-view .cb-welcome-roles { margin: 0 0 16px; padding: 0; list-style: none; }
+.cb-welcome-note { margin: 0 0 20px; padding: 12px 16px; border: var(--cb-line-width) solid var(--cb-border); border-radius: var(--cb-radius-control); background: var(--cb-ground); font-size: inherit; }
+.cb-welcome-way { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: var(--cb-line-width) solid var(--cb-border); }
+.cb-welcome-way > div:first-child { flex: 1 1 calc(16 * var(--cbx-rem, 1rem)); }
+.cb-welcome-way p { margin: 0; }
+.cb-welcome-next { margin-top: 20px; }
+.commerce2-partner-view .cb-welcome-card .c2p-actions { justify-content: flex-start; }
+@media print { .cb-welcome-steps, .cb-welcome-way, .cb-welcome-next { display: none; } }

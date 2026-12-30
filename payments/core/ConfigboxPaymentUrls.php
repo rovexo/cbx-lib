@@ -32,14 +32,42 @@ class ConfigboxPaymentUrls {
 	 * displays it for registration at the PSP, and a provider that signs over the URL (Square)
 	 * reconstructs it — the two must be byte-identical or verification can never pass.
 	 *
+	 * On a host with a path of its own for such messages (Framework\Platform\LastingEndpoints) it is that path with the
+	 * provider's key. Build on the result with withParams(), and name the controller here: the address has no fixed form.
+	 *
 	 * @param string $providerKey
 	 * @param string $controller paymentgateway (the classic checkout) | commerce2payment (Commerce)
 	 * @return string
 	 */
 	public static function canonicalWebhookUrl($providerKey, $controller = 'paymentgateway') {
 
-		return self::publicWebhookUrl(self::siteBase().'/index.php?option=com_configbox&controller='.$controller.'&task=webhook&output_mode=view_only&provider_key='.rawurlencode($providerKey));
+		$own = self::webhookUrlOfHost($controller);
+		$url = ($own !== '') ? $own.'?' : self::siteBase().'/index.php?option=com_configbox&controller='.$controller.'&task=webhook&output_mode=view_only&';
 
+		return self::publicWebhookUrl($url.'provider_key='.rawurlencode($providerKey));
+
+	}
+
+	/**
+	 * The webhook URL without a provider's key, at the public address for payment messages where one is set.
+	 *
+	 * @param string $controller paymentgateway (the classic checkout) | commerce2payment (Commerce)
+	 * @param string $routedUrl  The address the host's router gives, for the hosts without a path of their own for it
+	 * @return string
+	 */
+	public static function sharedWebhookUrl($controller, $routedUrl) {
+		$own = self::webhookUrlOfHost($controller);
+		return self::publicWebhookUrl(($own !== '') ? $own : $routedUrl);
+	}
+
+	/**
+	 * @param string $controller
+	 * @return string Absolute, without a query; '' where the host has no path of its own for messages from outside
+	 */
+	protected static function webhookUrlOfHost($controller) {
+		$urls = \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\Urls::class);
+		$path = ($urls instanceof \Rovexo\CbxCore\Framework\Platform\LastingEndpoints) ? $urls->getLastingEndpointPath($controller, 'webhook') : '';
+		return ($path === '') ? '' : self::siteBase().$path;
 	}
 
 	/** The setting "Public address for payment messages" (Settings, Payment Methods) */

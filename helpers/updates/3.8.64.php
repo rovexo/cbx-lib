@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Product media gallery: the table behind a product's slideshow of images, videos, YouTube videos
  * and simple embeds.

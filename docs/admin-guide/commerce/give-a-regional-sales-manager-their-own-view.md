@@ -6,7 +6,7 @@ description: Let a regional sales manager sign in to the back office and see onl
 
 # Give a regional sales manager their own view
 
-> **Audience:** store admins · **Scope:** Commerce › Regional sales managers, the field **Back-office user**, and what the manager sees after signing in · **Platform:** Joomla (WordPress and Magento: not yet) · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** Commerce › Regional sales managers, the field **Back-office user**, and what the manager sees after signing in · **Platform:** Joomla, WordPress and Magento · **Last reviewed:** 2026-12-27
 
 > **Add-on:** Regional sales managers are part of the add-on **Sales partner portal**. Without it their screens are hidden and their data is kept. See [Your licence and add-ons](../settings/your-licence-and-add-ons.md).
 
@@ -23,16 +23,12 @@ none of your settings, your catalog or anybody else's partners.
 
 ## Steps
 
-1. **Give the person a user for the administration.** In Joomla, create the user and put them in a
-   group that may sign in to the administrator and open ConfigBox. The clean way is a group of its
-   own with three permissions and nothing else:
-   - *Administrator Login* (Global Configuration › Permissions),
-   - *Access Administration Interface* for ConfigBox (ConfigBox › Permissions),
-   - **Regional sales manager only** for ConfigBox (same place).
+1. **Give the person the role.** Open **Permissions**, click **Give somebody access**, enter name and
+   e-mail address and choose the role **Regional sales managers**. Somebody who has an account already
+   gets the role at once. See [Decide who may do what](../settings/decide-who-may-do-what.md).
 
-   Add the group to the viewing access level **Special**, or the administrator shows them no menu.
-   A user with **Regional sales manager only** is narrowed from the first sign-in and sees no sales
-   partner until step 2 is done.
+   The role narrows them from the first sign-in: they see no sales partner until step 2 is done. Their
+   page under **Permissions > People** says what else they need and puts it in place.
 
 2. **Link the user.** Open **Commerce › Regional sales managers**, open the manager, choose their
    user under **Back-office user** and save. A user can be linked to one manager. **Does not sign
@@ -65,28 +61,30 @@ leads to somebody else's record answers "This record was not found among your sa
 
 ## Decide what managers may change
 
-Open **Settings**, the group **Sales partners**, and there **Regional sales managers may**. Each
-switch is one thing a manager can do for their own sales partners:
+Open **Permissions > Roles > Regional sales managers**. The role's areas and rights say what managers
+work on: **Approve accounts** lets them decide account requests of their partners, **Price quotes** lets
+them price their partners' quotes - release, return for changes or decline - in the back office and on
+the website's **Quotes** page, see
+[Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing).
 
-| Switch | Off means |
+Under **What they may change on a sales partner**, each box is one thing a manager can do for their own
+sales partners:
+
+| Box | Unticked means |
 |---|---|
 | Change a sales partner's commission | The commission on the company record and per product shows as text |
 | Change a sales partner's share of the overage | The same for the share of the overage |
 | Change a sales partner's prices and conditions | Customer group, pricing (automatic or manual), may place orders and naming customers show as text |
 | Suspend a sales partner and set it active again | The status shows as text |
 | Assign sales territories | Territories show as text, on the record and on the map |
-| Approve and decline account requests | The manager sees the requests; an administrator decides |
-| Release the prices of quotes | The manager sees that a quote waits; an administrator sets the prices. On, the manager prices their partners' quotes - releases, returns for changes or declines them - in the back office and on the website's **Quotes** page (with the permission **Price quotes**, which managers get at install), see [Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing) |
 | Invite people to a sales partner's account | No **Invite** buttons; invitations already sent stay visible |
+| Reset the second sign-in step of a sales partner's people | Only the administration resets it |
 
-All are on until you switch them off. A locked field carries the line "Only the administration of
-your store can change this." The switches do not limit administrators.
+All are ticked until you untick them, except the last one. A locked field carries the line "Only the
+administration of your store can change this." The boxes do not limit administrators.
 
-**The settings are closed to managers.** Opening Settings needs the permission **Edit ConfigBox
-settings** (Joomla: ConfigBox > Options > Permissions). After the update every group that could
-manage ConfigBox has it, except the regional managers' group, which is denied it. Take it away from
-a group to keep its members out of Settings, payment and shipping methods, countries, currencies and
-the other lists kept there; they then have no Settings entry in the menu.
+**The rest stays closed.** Whatever other roles a manager has, they work for their own sales partners
+only and never open the settings or the catalogue.
 
 **Account requests.** A manager sees the requests for their partners' companies, and requests that
 name no company yet when the country given is one where one of their partners has a territory. A
@@ -96,14 +94,14 @@ request without a country is seen by administrators only.
 
 - **Super Users are never narrowed.** A Super User who is linked to a manager's record gets the
   button **My sales partners** on the companies list, which filters the list to their companies.
-- **An ordinary administrator** (one without **Regional sales manager only**) is narrowed for as
+- **An ordinary administrator** (one without the role **Regional sales managers**) is narrowed for as
   long as they are linked to a manager, and sees everything again once the link is removed.
-- **Removing the link** from a user with **Regional sales manager only** takes their partners
+- **Removing the link** from a user with the role **Regional sales managers** takes their partners
   away; it does not open the rest of the back office to them.
-- API keys belong to the store, not to a user; a manager cannot create one.
+- A manager has no assistant and no keys of their own.
 
 ## Related
 
 - [Work with sales partners](work-with-sales-partners.md)
 - Technical: [the regional sales manager scope](../../technical/com_configbox_regional_manager_scope.md),
-  [back-office permissions](../../technical/com_configbox_backoffice_permissions.md)
+  [back-office permissions](../../technical/com_configbox_permissions.md)

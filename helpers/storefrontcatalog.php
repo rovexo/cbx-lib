@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\MenuPages;
+
 /**
  * ConfigboxStorefrontCatalogHelper — the catalogue as a machine reads it.
  *
@@ -79,7 +82,7 @@ class ConfigboxStorefrontCatalogHelper {
 		$words = array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim((string) $query))), 'strlen'));
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_products` WHERE `published` = 1 ORDER BY `id`");
+		$db->setQuery("SELECT `id` FROM `#__cbx_products` WHERE `published` = 1 ORDER BY `id`");
 		$ids = $db->loadResultList();
 
 		$matches = array();
@@ -659,16 +662,16 @@ class ConfigboxStorefrontCatalogHelper {
 
 	/**
 	 * The store's main product list: the one the "Products" entry of its menu shows. Its tabs are on the
-	 * pages of the lists that share products with it, and on Joomla their addresses hang off its menu item.
+	 * pages of the lists that share products with it, and with pages in the menu (Joomla) their addresses hang off its item.
 	 *
-	 * Joomla: the list of the menu item KenedoRouterHelper::getMainListMenuItemId() finds. Elsewhere, and
-	 * on a Joomla site without any list in its menu: "Product List for continue shopping", else the list with the most products.
+	 * With pages in the menu: the list of the item KenedoRouterHelper::getMainListMenuItemId() finds. Elsewhere, and
+	 * without any list in the menu: "Product List for continue shopping", else the list with the most products.
 	 *
 	 * @return int 0 for none
 	 */
 	public static function getMainListId() {
 
-		if (KenedoPlatform::getName() == 'joomla') {
+		if (Cbx::container()->has(MenuPages::class)) {
 			$item = KenedoRouterHelper::getJoomlaMenuItemData(KenedoRouterHelper::getMainListMenuItemId());
 			if ($item && !empty($item->query['list_id'])) {
 				return (int) $item->query['list_id'];
@@ -678,8 +681,8 @@ class ConfigboxStorefrontCatalogHelper {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT l.`id`
-			FROM `#__configbox_lists` AS l
-			LEFT JOIN `#__configbox_xref_list_product` AS x ON x.`list_id` = l.`id`
+			FROM `#__cbx_lists` AS l
+			LEFT JOIN `#__cbx_xref_list_product` AS x ON x.`list_id` = l.`id`
 			WHERE l.`published` = '1'
 			GROUP BY l.`id`
 			ORDER BY (l.`id` = :continueListId) DESC, COUNT(x.`product_id`) DESC, l.`id`
@@ -762,7 +765,7 @@ class ConfigboxStorefrontCatalogHelper {
 		try {
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `id`, `option_picker_image`, `option_image` FROM `#__configbox_answers` WHERE `id` IN (:ids) AND (`option_picker_image` <> '' OR `option_image` <> '')", array('ids' => $answerIds));
+			$db->setPreparedQuery("SELECT `id`, `option_picker_image`, `option_image` FROM `#__cbx_answers` WHERE `id` IN (:ids) AND (`option_picker_image` <> '' OR `option_image` <> '')", array('ids' => $answerIds));
 
 			$store = rtrim((string) KenedoPlatform::p()->getUrlDataStore(), '/');
 
@@ -1033,7 +1036,7 @@ class ConfigboxStorefrontCatalogHelper {
 		$publicTools = array();
 		$tools = array();
 
-		$readScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ);
+		$readScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW);
 
 		foreach (ConfigboxStorefrontMcpHelper::getTools() as $name => $tool) {
 

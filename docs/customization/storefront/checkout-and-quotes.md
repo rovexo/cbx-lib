@@ -117,11 +117,12 @@ One page, two columns from 992px:
 2. After a payment the customer left or that failed, a notice above the form: "You cancelled the payment.
    No money was taken." or "The payment did not go through. No money was taken." (`cb-notice`). The
    addresses and the method of that payment are chosen again.
-3. Four numbered sections (`cb-section`), all open, one under the other - plain headings, no steps, no
+3. Four numbered sections, five where the store offers delivery methods (`cb-section`), all open, one under the other - plain headings, no steps, no
    **Continue**:
    - **Shipping address**: contact e-mail, saved addresses as option rows ("Use a saved address",
      "Your company's addresses"), "Add a new address" (open from the start when there are none);
    - **Billing address**: "Billing address same as shipping";
+   - **Delivery**, only where the store offers delivery methods: see [Delivery](#delivery) below;
    - **Payment**: one option row per payment provider;
    - **Review & place order**: Ship to and Bill to (a saved address as "Billing · Lagergasse 57, 8020 Graz", the country only where it is not the store's: the card's `data-review-text` from `getAddressReviewText()`, which a view class of the store's own can override), Payment - until filled the rows say where: "Enter in step 1" / "Enter in step 2", "Choose in step 3" (`reviewAddressNoneShipping`, `reviewAddressNoneBilling`, `reviewPaymentNone`, on `data-review-none`) - and, once a method is chosen, a note that changes with the provider
      ("You won't be charged now — this order is billed by invoice.", "Your order is placed once the
@@ -131,6 +132,27 @@ One page, two columns from 992px:
 4. **Order summary** on the right (`cb-summary-card`, stays in view while scrolling): "N items", the
    lines, subtotal, discount, net total, tax per rate, total, a tax-exempt note where it applies,
    and "Your details are handled securely."
+
+### Delivery
+
+With **Offer delivery methods in the checkout** on (**Settings → Shipping**), section 3 is **Delivery**, and Payment and Review are 4 and 5.
+It lists the store's shipping methods and the live prices of its carriers for the delivery address, each with
+its delivery time and price, pick-ups last. The chosen one is a row of the review and of the order summary, and is in the total.
+
+- **No address yet:** a line asks for it. **While prices are asked for:** "Getting the delivery prices for your
+  address…" with carriers, "Finding delivery options…" without. The section and the summary are asked for again
+  whenever the address or the choice changes.
+- **One method** is shown without a choice; the checkout of a quote shows the quote's delivery, fixed.
+- **No method fits:** the section offers a quote request and the contact link, or the order can be placed and the
+  store tells the cost later, as the store's rule says.
+
+Parts: `deliverymethods` (the section), `deliverybody` (what is asked for again), `deliveryoption`, `deliverysingle`, `deliverypickup`,
+`deliverynone`, `deliverylater`, `deliverygone`, `deliveryhint`, `deliverytotal` (the summary's row) and `reviewdelivery`. Hooks: `[data-cbx-delivery]`,
+`input[name="delivery_option"]` and the event `cbxDeliveryChanged`. How to change the methods, prices and parts:
+[Delivery methods in the checkout](../com_configbox_delivery_methods.md); a carrier of your own:
+[Carriers and shipments](../cbx_carriers_and_shipments.md).
+
+### Your details, errors and small screens
 
 A visitor gets **Your details** above the sections (view `commerce2guestdetails`), with the
 [sign-in](#the-sign-in-in-your-details) in the same card. A customer who is signed in gets "Signed in as **name** ·
@@ -392,9 +414,9 @@ form posts as it is, and the server checks everything again.
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Each template reads from `$this`,
-its view object; the view classes (`views/commerce2exit/`, `views/commerce2customerpicker/`,
-`views/commerce2checkout/`, `views/commerce2payment/`, `views/commerce2addresses/`, each
-`view.html.php`) declare their properties with doc comments, so they are the list of what a template can
+its view object; the view classes (`src/Sales/Views/Commerce2ExitView.php` and `Commerce2CheckoutView.php`,
+`src/Customer/Views/Commerce2CustomerPickerView.php` and `Commerce2AddressesView.php`,
+`src/Payment/Views/Commerce2PaymentView.php`) declare their properties with doc comments, so they are the list of what a template can
 use.
 
 ### Data: Checkout & quotes
@@ -620,7 +642,7 @@ Where a coding agent looks:
   });
   ```
 - PostFinance Checkout in the shop is the part `postfinance.php` of `commerce2payment`: a `.commerce2-postfinance-method` per method with its radio button `postfinance_method` and the place for PostFinance's fields, `.commerce2-postfinance-fields[data-method]` (needs an `id`). The methods are in `$this->clientPayload['methods']` (`id`, `title`, `description`, `image`). The fields are in PostFinance's frame, where `custom.css` doesn't reach; their look is set in PostFinance.
-- **A provider's own form on the payment page** is the flow `form`. The provider's `getClientAssets()` returns `config.part` (a template part of `commerce2payment`, with `$this->methods` and the rest of the payload) and `config.module` (an AMD module with `init(page)`). The module opens the Pay button, and on a press calls the page's `confirm()` with what the provider needs. A provider with steps of its own between the press and the end (Redsys: 3-D Secure) calls `page.send(credential)` for each step - it posts to `/confirm` and answers what came back, `null` when nothing did - and hands the last answer to `page.handleAnswer(answer)`, which shows it as `confirm()` would. `/confirm` takes a free-form `data` field besides `intent_id`, `token`, `nonce` and `method`: the provider reads it in `confirmPayment()` as `$client['data']` (Redsys sends JSON there). Mollie and Redsys are built this way; a provider in the customization folder can use it, too. Its `handleCallback()` may answer the webhook with a page instead of plain text - for a frame that a bank posts into, as Redsys's 3-D Secure frames: set `ackBody` and `ackContentType = 'text/html; charset=utf-8'` on the `Commerce2PaymentOutcome` (only `text/plain` and `text/html` are sent; anything else goes out as `text/plain`).
+- **A provider's own form on the payment page** is the flow `form`. The provider's `getClientAssets()` returns `config.part` (a template part of `commerce2payment`, with `$this->methods` and the rest of the payload) and `config.module` (a script module with `init(page)`). The module opens the Pay button, and on a press calls the page's `confirm()` with what the provider needs. A provider with steps of its own between the press and the end (Redsys: 3-D Secure) calls `page.send(credential)` for each step - it posts to `/confirm` and answers what came back, `null` when nothing did - and hands the last answer to `page.handleAnswer(answer)`, which shows it as `confirm()` would. `/confirm` takes a free-form `data` field besides `intent_id`, `token`, `nonce` and `method`: the provider reads it in `confirmPayment()` as `$client['data']` (Redsys sends JSON there). Mollie and Redsys are built this way; a provider in the customization folder can use it, too. Its `handleCallback()` may answer the webhook with a page instead of plain text - for a frame that a bank posts into, as Redsys's 3-D Secure frames: set `ackBody` and `ackContentType = 'text/html; charset=utf-8'` on the `Commerce2PaymentOutcome` (only `text/plain` and `text/html` are sent; anything else goes out as `text/plain`).
 - **Mollie** is the part `mollie.php` (override it in `templates/commerce2payment/`): the methods are radios `input[name="method"]` in `.commerce2-mollie-methods` with a `[data-method]` on each label; `.commerce2-mollie-card` holds the card's fields, a `[data-mollie-field="cardHolder|cardNumber|expiryDate|verificationCode"]` each, with `.cb-hosted-field-input` for Mollie's frame and an `.cb-error-text`. Leave a field out by leaving out its box. The methods themselves come from the event `onCbxMollieMethods`.
 - **Braintree** is the part `braintree.php` of `commerce2payment` (override it in `templates/commerce2payment/`): the test-mode notice `.commerce2-braintree-testhint` and `[data-braintree-dropin]`, where `configbox/payments/braintreedropin` mounts Braintree's Drop-in with the attempt's client token (`$this->clientPayload['clientToken']`). The Drop-in's own markup takes the `--cb-*` tokens in `payment.css` (`.commerce2-braintree-dropin .braintree-…`); the card's inputs are in Braintree's frames, where `custom.css` doesn't reach. `cbx:braintree-options` bubbles from `[data-braintree-dropin]` before the Drop-in is made (again when the page turns light or dark): `event.detail.options` are the options of `braintree.dropin.create()` (`card.overrides.styles` starts with the page's colours; add `paypal`, `googlePay`, `card.cardholderName.required` and so on; leave `authorization` and `container` alone). `cbx:braintree-request` bubbles before each Pay: `event.detail.options` are those of `requestPaymentMethod()`, with `threeDSecure` (`amount`, `email`, `billingAddress` from the order; add `additionalInformation`). A bank that could not confirm the buyer gets no charge. On the server, `onCbxBraintreeChargeRequest(&$input, $ctx)` changes the input of the charge (`chargePaymentMethod`: `paymentMethodId`, `transaction`; keep `amount` and `orderId`), and `onCbxBraintreeNotification($kind, $subject, $orderId)` fires for every verified webhook (`$subject` is the notification's `SimpleXMLElement`, `$orderId` 0 where the transaction is not this store's) - for a store's own handling of disputes:
 
@@ -661,7 +683,7 @@ Where a coding agent looks:
   });
   ```
 
-- **Another processor for Apple Pay:** a folder `applepay_processors/<key>/` in the customization folder with a `processor.php`, whose class `Commerce2ApplepayProcessor<Key>` extends `Commerce2PaymentProviderBase` (`getKey()` returns `applepay`). `getTitle()` and `renderSettings($settings)` are its choice and its fields in the settings, `getSettingKeys()` the names of those fields, `getClientAssets()` names in `config.module` the AMD module that puts the button into its place, and `startPayment()`, `confirmPayment()` and `handleCallback()` are a provider's. `ownsWebhook(Commerce2PaymentCallback $req)` says which webhook calls are its own. A folder with the key `stripe` or `mollie` replaces ours.
+- **Another processor for Apple Pay:** a folder `applepay_processors/<key>/` in the customization folder with a `processor.php`, whose class `Commerce2ApplepayProcessor<Key>` extends `Commerce2PaymentProviderBase` (`getKey()` returns `applepay`). `getTitle()` and `renderSettings($settings)` are its choice and its fields in the settings, `getSettingKeys()` the names of those fields, `getClientAssets()` names in `config.module` the script module that puts the button into its place, and `startPayment()`, `confirmPayment()` and `handleCallback()` are a provider's. `ownsWebhook(Commerce2PaymentCallback $req)` says which webhook calls are its own. A folder with the key `stripe` or `mollie` replaces ours.
 - **Which methods of a provider the store offers:** a provider that returns a list from `getMethodChoices()` (`id => {title, default, help}`) gets the tick list with `renderMethodChoices($settings)` in its settings, stores it as `method_<id>` (add `getMethodSettingKeys()` to `getSettingKeys()`) and asks `isMethodOffered($id, $settings)`. A provider in the customization folder can use it. To add a method to the list of a shipped one, extend its class there.
 - **Redsys** is the part `redsys.php` (override it in `templates/commerce2payment/`): the methods are radios `input[name="method"]` (`card`, `bizum`, or `redsys` for Redsys's page) in `.commerce2-redsys-methods` with a `[data-method]` on each label; `.commerce2-redsys-card` holds the card's fields, a `[data-redsys-field="card-number|card-expiration|cvv"]` each, with the element `#redsys-card-number`, `#redsys-card-expiration`, `#redsys-cvv` for Redsys's frame. Keep those ids, the hidden `#redsys-token` and `#redsys-error` (Redsys's script writes into them) and `#redsys-pay-button`, where Redsys's own pay button sits hidden: the page's Pay presses it. Redsys's error codes of the fields show in `.commerce2-redsys-field-error`, in the texts of the panel's `data-errors` (keys `COMMERCE2_PAYMENT_REDSYS_ERROR_*`).
 - **The look of Redsys's card fields:** Redsys takes CSS text for its frames, which `configbox/payments/redsysinsite` makes from the `--cb-*` tokens. `cbx:redsys-options` bubbles from `.commerce2-redsys-card` before the fields are made (for every try, and when the page turns light or dark): `event.detail.styles` holds `box` (the card number's container), `input` (the card number), `field` (expiry and code) and `button` (Redsys's hidden button), `event.detail.placeholders` holds `number`, `expiry` and `cvv`. Each frame's page keeps the browser's 8 px margin, which the default styles take back with `margin:-8px`. Register the listener on `document` before the payment page's script runs:
@@ -717,8 +739,8 @@ in the customer's account. `Commerce2FreezeService::documentTreatment()` decides
 - **To change the rate**, use the back office's rates per country, state, county and city. There is no event for a
   line's tax: the same rate is asked for by the cart, the checkout, the quote and the order, and an event in one
   of them would show a tax the stored order does not have. A store that gets its rates elsewhere replaces the
-  whole class `ConfigboxPrices` (`findRateForPlace()`) in
-  [`system_overrides/`](../com_configbox_system_overrides_and_boot_hooks.md#3-overriding-a-class-via-system_overrides).
+  method behind `ConfigboxPrices::findRateForPlace()`, `findRate()` of the service `Pricing\Tax\PlaceTaxes`
+  ([Service classes](../com_configbox_service_classes.md)).
   Classic orders read the rates stored with the order, so such a store needs Commerce or writes its rates into the
   back office.
 - **Do not** change `tax_rate`, `tax_amount` or the totals of a stored quote or order, or calculate a tax in a
@@ -740,6 +762,7 @@ The override paths per platform are in [Overriding views and templates](../com_c
 | Payment providers | Settings › Payment Methods | The Payment section; a provider that pays online makes the button **Pay** and the order wait for the payment |
 | **Company accounts may order without paying first** (`order_on_account`) | Customer group | People ordering for a company account of the group order on account: no payment method, the order is invoiced. Sales partners always do |
 | `provisional_order_retention_days` | Commerce settings (`ConfigboxCommerce2Settings`, default 7) | How long a payment that was never made keeps its hidden row |
+| **Offer delivery methods in the checkout** (`checkout_delivery_methods`), carriers under Commerce › Carriers | Settings › Shipping; Commerce › Carriers | The section Delivery and what it offers |
 | **Customer fields**, Account column | Settings › Customer fields | Address fields |
 
 ## Easy to overlook

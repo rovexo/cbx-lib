@@ -25,7 +25,7 @@ class ConfigboxBuilderRelease {
 		'product'       => 'ConfigboxModelProducts',
 	);
 
-	/** Entity => type of its title in #__configbox_strings */
+	/** Entity => type of its title in #__cbx_strings */
 	const TITLE_TYPES = array('product' => 1, 'page' => 3, 'question' => 4, 'answer' => 5);
 
 	/**
@@ -144,7 +144,7 @@ class ConfigboxBuilderRelease {
 	protected static function hasPrices($productId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT 1 FROM `#__configbox_products` WHERE `id` = ? AND (`baseprice` <> 0 OR `baseprice_recurring` <> 0)", array($productId));
+		$db->setPreparedQuery("SELECT 1 FROM `#__cbx_products` WHERE `id` = ? AND (`baseprice` <> 0 OR `baseprice_recurring` <> 0)", array($productId));
 
 		if ($db->loadResult()) {
 			return true;
@@ -152,9 +152,9 @@ class ConfigboxBuilderRelease {
 
 		$db->setPreparedQuery("
 			SELECT 1
-			FROM `#__configbox_questions` AS q
-			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
-			LEFT JOIN `#__configbox_answers` AS a ON a.`question_id` = q.`id`
+			FROM `#__cbx_questions` AS q
+			INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
+			LEFT JOIN `#__cbx_answers` AS a ON a.`question_id` = q.`id`
 			WHERE p.`product_id` = ? AND (q.`calcmodel` > 0 OR q.`calcmodel_recurring` > 0 OR a.`price` <> 0 OR a.`price_recurring` <> 0 OR a.`calcmodel` > 0 OR a.`calcmodel_recurring` > 0)
 			LIMIT 1", array($productId));
 
@@ -172,18 +172,18 @@ class ConfigboxBuilderRelease {
 		$db = KenedoPlatform::getDb();
 		$ids = array('product' => array((int) $productId));
 
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ?", array($productId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ?", array($productId));
 		$ids['page'] = array_map('intval', (array) $db->loadResultList());
 
 		$db->setPreparedQuery("
-			SELECT q.`id` FROM `#__configbox_questions` AS q
-			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE p.`product_id` = ?", array($productId));
+			SELECT q.`id` FROM `#__cbx_questions` AS q
+			INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE p.`product_id` = ?", array($productId));
 		$ids['question'] = array_map('intval', (array) $db->loadResultList());
 
 		$db->setPreparedQuery("
-			SELECT a.`id` FROM `#__configbox_answers` AS a
-			INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id`
-			INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE p.`product_id` = ?", array($productId));
+			SELECT a.`id` FROM `#__cbx_answers` AS a
+			INNER JOIN `#__cbx_questions` AS q ON q.`id` = a.`question_id`
+			INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE p.`product_id` = ?", array($productId));
 		$ids['answer'] = array_map('intval', (array) $db->loadResultList());
 
 		$missing = array();
@@ -199,7 +199,7 @@ class ConfigboxBuilderRelease {
 				}
 
 				$db->setPreparedQuery("
-					SELECT COUNT(*) FROM `#__configbox_strings`
+					SELECT COUNT(*) FROM `#__cbx_strings`
 					WHERE `type` = :type AND `language_tag` = :tag AND `text` <> '' AND `key` IN (:ids)", array('type' => $type, 'tag' => $language->tag, 'ids' => $ids[$entity]));
 				$count += count($ids[$entity]) - (int) $db->loadResult();
 			}
@@ -221,8 +221,8 @@ class ConfigboxBuilderRelease {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT l.`id`, l.`published`, MAX(x.`id`) AS `assignment`
-			FROM `#__configbox_lists` AS l
-			LEFT JOIN `#__configbox_xref_list_product` AS x ON x.`list_id` = l.`id` AND x.`product_id` = ?
+			FROM `#__cbx_lists` AS l
+			LEFT JOIN `#__cbx_xref_list_product` AS x ON x.`list_id` = l.`id` AND x.`product_id` = ?
 			GROUP BY l.`id`, l.`published`
 			ORDER BY l.`id`", array($productId));
 
@@ -264,12 +264,12 @@ class ConfigboxBuilderRelease {
 
 			if ($isWanted && !$list['isChosen']) {
 				$db->setPreparedQuery("
-					INSERT INTO `#__configbox_xref_list_product` (`list_id`, `product_id`, `ordering`)
-					SELECT ?, ?, COALESCE(MAX(`ordering`), 0) + 10 FROM `#__configbox_xref_list_product` WHERE `list_id` = ?", array($list['id'], $productId, $list['id']));
+					INSERT INTO `#__cbx_xref_list_product` (`list_id`, `product_id`, `ordering`)
+					SELECT ?, ?, COALESCE(MAX(`ordering`), 0) + 10 FROM `#__cbx_xref_list_product` WHERE `list_id` = ?", array($list['id'], $productId, $list['id']));
 				$db->query();
 			}
 			elseif (!$isWanted && $list['isChosen']) {
-				$db->setPreparedQuery("DELETE FROM `#__configbox_xref_list_product` WHERE `list_id` = ? AND `product_id` = ?", array($list['id'], $productId));
+				$db->setPreparedQuery("DELETE FROM `#__cbx_xref_list_product` WHERE `list_id` = ? AND `product_id` = ?", array($list['id'], $productId));
 				$db->query();
 			}
 		}

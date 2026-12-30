@@ -35,7 +35,7 @@ A company was added: a sales partner, or a company that buys for itself (`type` 
 | | |
 |---|---|
 | Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `accountRequestId` |
 | Customers may subscribe | no - store webhooks only |
@@ -119,7 +119,7 @@ A company's details changed. `changes` lists every field that differs, before an
 | | |
 |---|---|
 | Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | *any field of the company* |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |
@@ -202,7 +202,7 @@ A company was suspended or made active again (`approved`). A suspended company's
 | | |
 |---|---|
 | Record (`resource`) | [`company`](payload-company.md) - as `GET /cbx-api/v1/commerce/companies/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/companies/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | `note` |
 | Customers may subscribe | no - store webhooks only |
@@ -299,7 +299,7 @@ A person was added to a company - a buyer, approver or administrator of a compan
 | | |
 |---|---|
 | Record (`resource`) | [`member`](payload-member.md) - as `GET /cbx-api/v1/commerce/members/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `byPartyId` |
 | Customers may subscribe | no - store webhooks only |
@@ -373,7 +373,7 @@ A person's role, order limits or partner role in a company changed, or they were
 | | |
 |---|---|
 | Record (`resource`) | [`member`](payload-member.md) - as `GET /cbx-api/v1/commerce/members/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | *any field of the member* |
 | `context` | `byPartyId` |
 | Customers may subscribe | no - store webhooks only |
@@ -453,7 +453,7 @@ A person was taken out of a company. `resource` is `null`; `context.before` is t
 | | |
 |---|---|
 | Record (`resource`) | [`member`](payload-member.md) - `resource` is `null`, the record is gone; `context.before` holds it as it was |
-| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/members/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `byPartyId`, `before` |
 | Customers may subscribe | no - store webhooks only |

@@ -3,15 +3,18 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * The filter panel of the quotes list, folded behind the list's Filters button like any list's filters
  * (KenedoView::$listFiltersHtml, set in ConfigboxViewQuotes::prepareTemplateVarsList()). Every field is
- * qp[name], a name ConfigboxQuotePricing::cleanFilters() knows. Filters of a store's own fields are not here
- * but in a row of their own below (ConfigboxViewQuotes::getFilterInputs()); the same button folds both.
+ * qp[key] of one filter (Rovexo\CbxCore\Sales\Quotes\QuoteListFilter): the list's own and those a store added
+ * in its customization folder (src/Sales/Quotes/Filters/), in the order of their positions. Filters of a store's
+ * own fields are not here but in a row of their own below (ConfigboxViewQuotes::getFilterInputs()); the same
+ * button folds both.
  *
- * Uses $this->quoteFilters, filterChoices, urlList, urlReset.
+ * Uses $this->quotePanelFilters, quoteFilters, urlList, urlReset.
  *
  * @var $this ConfigboxViewQuotes
  */
+use Rovexo\CbxCore\Sales\Quotes\QuoteListFilter;
+
 $f = $this->quoteFilters;
-$choices = $this->filterChoices;
 $select = function($name, $label, array $options, $anyLabel) use ($f) { ?>
 	<div class="col-sm-6 col-lg-3">
 		<label class="form-label mb-1" for="cb-quote-filter-<?php echo $name;?>"><?php echo hsc($label);?></label>
@@ -44,33 +47,36 @@ $any = KText::_('QUOTE_FILTER_ANY', 'All');
 		<input type="hidden" name="qp_apply" value="1" />
 		<div class="row g-3 mb-3 align-items-end cb-filter-grid">
 			<?php
-			$select('pricing', KText::_('QUOTE_FILTER_PRICING', 'Pricing'), array('auto' => KText::_('QUOTE_PRICING_AUTOMATIC', 'Automatic pricing'), 'on_request' => KText::_('QUOTE_PRICING_MANUAL', 'Manual pricing')), $any);
-			$select('from', KText::_('QUOTE_FILTER_FROM', 'From'), array('partners' => KText::_('QUOTE_FILTER_FROM_PARTNERS', 'Sales partners'), 'direct' => KText::_('QUOTE_FILTER_FROM_DIRECT', 'Direct customers')), $any);
-			$select('status', KText::_('Status'), ConfigboxCommerceEnums::quoteStatus(), $any);
-			if ($choices['managers']) {
-				$select('manager', KText::_('QUOTE_FACT_MANAGER', 'Regional sales manager'), $choices['managers'], $any);
+			foreach ($this->quotePanelFilters as $name => $filter) {
+				switch ($filter->getInput()) {
+					case QuoteListFilter::INPUT_CHECKBOX:
+						// With the buttons, below
+						break;
+					case QuoteListFilter::INPUT_SELECT:
+						$select($name, $filter->getLabel(), $filter->getChoices(), $any);
+						break;
+					case QuoteListFilter::INPUT_SEARCH:
+						$input($name, $filter->getLabel(), 'search');
+						break;
+					case QuoteListFilter::INPUT_DATE:
+						$input($name, $filter->getLabel(), 'date');
+						break;
+					case QuoteListFilter::INPUT_AMOUNT:
+						$input($name, $filter->getLabel(), 'text', ' inputmode="decimal"');
+						break;
+					default:
+						$input($name, $filter->getLabel());
+				}
 			}
-			$select('partner', KText::_('QUOTE_FACT_PARTNER', 'Sales partner'), $choices['partners'], $any);
-			$input('customer', KText::_('QUOTE_FILTER_CUSTOMER', 'Customer or company'));
-			$input('q', KText::_('QUOTE_FILTER_SEARCH', 'Quote number or partner code'), 'search');
-			$select('released_by', KText::_('COMMERCE2_QUOTE_LABEL_RELEASED_BY', 'Prices released by'), $choices['releasedBy'], $any);
-			$input('requested_from', KText::_('QUOTE_FILTER_REQUESTED_FROM', 'Requested from'), 'date');
-			$input('requested_to', KText::_('QUOTE_FILTER_REQUESTED_TO', 'Requested until'), 'date');
-			$input('released_from', KText::_('QUOTE_FILTER_RELEASED_FROM', 'Released from'), 'date');
-			$input('released_to', KText::_('QUOTE_FILTER_RELEASED_TO', 'Released until'), 'date');
-			$input('amount_min', KText::_('QUOTE_FILTER_AMOUNT_MIN', 'Net amount from'), 'text', ' inputmode="decimal"');
-			$input('amount_max', KText::_('QUOTE_FILTER_AMOUNT_MAX', 'Net amount up to'), 'text', ' inputmode="decimal"');
-			if ($choices['countries']) {
-				$select('country', KText::_('QUOTE_FILTER_COUNTRY', 'Sales partner\'s country'), $choices['countries'], $any);
-			}
-			$input('reference', KText::_('COMMERCE2_LABEL_CUSTOMER_REFERENCE', 'Customer reference'));
-			$input('cost_center', KText::_('COMMERCE2_LABEL_COST_CENTER', 'Cost centre'));
 			?>
 		</div>
 		<div class="d-flex flex-wrap align-items-center gap-2">
 			<?php
-			$check('awaiting', KText::_('QUOTE_FILTER_AWAITING', 'Price requested only'));
-			$check('overdue', KText::_('QUOTE_FILTER_OVERDUE', 'Past their validity only'));
+			foreach ($this->quotePanelFilters as $name => $filter) {
+				if ($filter->getInput() === QuoteListFilter::INPUT_CHECKBOX) {
+					$check($name, $filter->getLabel());
+				}
+			}
 			?>
 			<div class="ms-auto d-flex gap-2">
 				<a class="btn btn-outline-secondary cb-quote-filter-reset" href="<?php echo hsc($this->urlReset);?>"><?php echo KText::_('QUOTE_FILTER_RESET', 'Reset');?></a>

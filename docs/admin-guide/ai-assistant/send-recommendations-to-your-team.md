@@ -9,7 +9,7 @@ description: The list of what your assistant's conversations say your store shou
 > **Audience:** store owners, shop managers and the people recommendations are handed to ·
 > **Scope:** the Recommendations screen — the list and its filters, several at once, the page of one
 > recommendation, handing out, deadlines and notes, your own recommendations, the dashboard panel and the e-mails ·
-> **Last reviewed:** 2026-12-22
+> **Last reviewed:** 2026-12-27
 
 **AI Assistant → Recommendations** is what the conversations with your AI assistant say your store
 should do — and who is doing it. The list keeps itself up to date: as conversations are analysed,
@@ -57,8 +57,8 @@ If one of them cannot be changed, the others are, and the screen says which one 
 - **The assistant in this back office** — **Work through them** opens the
   [AI Backend Assistant](run-your-store-with-the-backend-assistant.md) with the message already in the
   box. Send it, and it proposes a change for each recommendation, makes it when you agree and completes
-  the recommendation. What it may change is the setting **What the assistant may change**: with the
-  recommended choice the catalog, not the store settings. Shown when that assistant is switched on.
+  the recommendation. What it may change is what you may change, limited by the setting **What the assistant may do**: at
+  first the catalogue, not the store settings. Shown when that assistant is switched on.
 - **Your own AI agent** — it can deal with all the recommendations for you. The panel shows the MCP address
   to connect it to; **Use your own agent** adds a key and the message to give your agent. See
   [Work through the recommendations](connect-your-own-ai-assistant.md#work-through-the-recommendations).
@@ -159,7 +159,7 @@ conversations, which sends them too) there are no reminders.
 - **For the software vendor** — wishes for CBX itself, which your team cannot do. See
   [Review what goes to the software vendor](review-what-goes-to-the-software-vendor.md).
 
-People who may read the conversations (Super Users) also see:
+People who may read the conversations (their role has **Conversations**) also see:
 
 - **What visitors asked for** — what visitors wanted and the assistant could not do, in their own words,
   grouped by kind. **Asked 5 times** means five visitors. Switch between the last 30 days, 90 days and all
@@ -178,8 +178,8 @@ adds them at once.
 ## Troubleshooting
 
 **Somebody does not see the Recommendations menu item.** They are named for nothing: no group, not
-the supervisor, nothing handed to them. Add them in the Settings, hand them a recommendation, or give
-their group the permission **See all recommendations**.
+the supervisor, nothing handed to them, and their role does not have **Conversations**. Name them under
+**Permissions > Who handles what**, hand them a recommendation, or give their role **Conversations**.
 
 **A link in an e-mail does not open.** The account cannot sign in to the back office — see
 [Decide who acts on recommendations](decide-who-acts-on-recommendations.md).

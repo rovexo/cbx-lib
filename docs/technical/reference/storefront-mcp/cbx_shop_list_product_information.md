@@ -7,7 +7,7 @@ What EXTRA information this store holds about a product, beyond the configurator
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:read` - also open to the public catalogue (no customer) |
+| Needs | `shop:view` - also open to the public catalogue (no customer) |
 | Permission level | See products and prices (`read`) |
 | What it does | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |

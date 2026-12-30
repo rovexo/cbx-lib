@@ -9,56 +9,50 @@
  * `detail.authorize` (options of Klarna.Payments.load() and authorize()). See
  * docs/customization/storefront/checkout-and-quotes.md.
  */
-define([], function() {
+const INSTANCE = 'cbx-klarna';
 
-	"use strict";
+/**
+ * @exports configbox/payments/klarna
+ */
+const module = {
 
-	const INSTANCE = 'cbx-klarna';
+	/** @type {Object} options of authorize() */
+	authorizeOptions: {},
 
 	/**
-	 * @exports configbox/payments/klarna
+	 * @param {HTMLElement} slot
+	 * @param {{clientToken: string, categories: string[]}} payload
+	 * @returns {Promise<boolean>} false when Klarna offers the customer nothing
 	 */
-	const module = {
+	mount: async function(slot, payload) {
 
-		/** @type {Object} options of authorize() */
-		authorizeOptions: {},
+		const options = {
+			load: { container: slot, payment_method_categories: payload.categories, instance_id: INSTANCE },
+			authorize: { payment_method_categories: payload.categories, instance_id: INSTANCE }
+		};
+		slot.dispatchEvent(new CustomEvent('cbx:klarna-options', { bubbles: true, detail: options }));
+		module.authorizeOptions = options.authorize;
 
-		/**
-		 * @param {HTMLElement} slot
-		 * @param {{clientToken: string, categories: string[]}} payload
-		 * @returns {Promise<boolean>} false when Klarna offers the customer nothing
-		 */
-		mount: async function(slot, payload) {
+		window.Klarna.Payments.init({ client_token: payload.clientToken });
 
-			const options = {
-				load: { container: slot, payment_method_categories: payload.categories, instance_id: INSTANCE },
-				authorize: { payment_method_categories: payload.categories, instance_id: INSTANCE }
-			};
-			slot.dispatchEvent(new CustomEvent('cbx:klarna-options', { bubbles: true, detail: options }));
-			module.authorizeOptions = options.authorize;
+		const answer = await new Promise((resolve) => { window.Klarna.Payments.load(options.load, resolve); });
+		return answer?.show_form === true;
 
-			window.Klarna.Payments.init({ client_token: payload.clientToken });
+	},
 
-			const answer = await new Promise((resolve) => { window.Klarna.Payments.load(options.load, resolve); });
-			return answer?.show_form === true;
-
-		},
-
-		/**
-		 * Opens Klarna's window. To be called from the click itself, or the browser blocks it.
-		 *
-		 * @returns {Promise<string>} approved | cancelled (the customer closed it, and can try again) | refused
-		 */
-		authorize: async function() {
-			const answer = await new Promise((resolve) => { window.Klarna.Payments.authorize(module.authorizeOptions, resolve); });
-			if (answer?.approved === true && answer.authorization_token) {
-				return 'approved';
-			}
-			return (answer?.show_form === true) ? 'cancelled' : 'refused';
+	/**
+	 * Opens Klarna's window. To be called from the click itself, or the browser blocks it.
+	 *
+	 * @returns {Promise<string>} approved | cancelled (the customer closed it, and can try again) | refused
+	 */
+	authorize: async function() {
+		const answer = await new Promise((resolve) => { window.Klarna.Payments.authorize(module.authorizeOptions, resolve); });
+		if (answer?.approved === true && answer.authorization_token) {
+			return 'approved';
 		}
+		return (answer?.show_form === true) ? 'cancelled' : 'refused';
+	}
 
-	};
+};
 
-	return module;
-
-});
+export default module;

@@ -200,23 +200,23 @@ Register the type or the page dies: a question whose type is unregistered **thro
 boilerplate:
 
 ```js
-// assets/javascript/questiontypes/mytype.js  (AMD id: configbox/custom/questiontypes/mytype)
-define(['cbj', 'configbox/configurator'], function ($, configurator) {
-	'use strict';
+// assets/javascript/questiontypes/mytype.js  (module name: configbox/custom/questiontypes/mytype)
+import configurator from 'configbox/configurator';
 
-	return configurator.defineQuestionType('mytype', {
+export default configurator.defineQuestionType('mytype', {
 
-		initEach: function () {
-			// bind widgets; guard against double-init with a marker class
-		},
+	initEach: function () {
+		// bind widgets; guard against double-init with a marker class
+	},
 
-		onSystemSelectionChange: function (event, questionId, selection) {
-			// re-seed the widget from an authoritative selection (rule change, restore)
-		}
+	onSystemSelectionChange: function (event, questionId, selection) {
+		// re-seed the widget from an authoritative selection (rule change, restore)
+	}
 
-	});
 });
 ```
+
+A script in the AMD format (`define(['configbox/configurator'], function (configurator) { … })`) works too.
 
 `defineQuestionType(type, methods)` fills every unspecified handler with a no-op and gives the
 two validation-message handlers the standard implementation (mark `.form-group`, fill/clear
@@ -334,7 +334,7 @@ field) when rules or pricing need parts of the selection.
 `tmpl/default.php` emitting the standard wrapper (`data-question-type` comes with it) and a
 `.validation-message-target`.
 
-**JS**: one AMD module per type, `defineQuestionType`, `data('selection')` mirroring, listed in
+**JS**: one script module per type, `defineQuestionType`, `data('selection')` mirroring, listed in
 `custom_questions.js`.
 
 **Admin**: per-type fields via `model_property_customization/questions.php` gated with

@@ -24,7 +24,7 @@ Every property answers three questions. Two have per-definition overrides; one d
 
 - **`column`** — a real column of the model's own table. The default.
 - **`derived`** — appears on records but is not a column here: `translatable` (lives in
-  `#__configbox_strings`), `multiselect` and `childentries` (their own tables), `taxclassrates` - and any property that declares `loadValue` or `storeValue`
+  `#__cbx_strings` (old name `#__configbox_strings`)), `multiselect` and `childentries` (their own tables), `taxclassrates` - and any property that declares `loadValue` or `storeValue`
   (§13), whatever its type.
 - **`layout`** — form chrome that never reaches a record: `groupstart`, `groupend`, `note`. These
   appear in **no** generated artifact.
@@ -74,7 +74,7 @@ Defaults in force:
 
 **255, not wider.** utf8mb4 charges 4 bytes per character, so `varchar(1000)` costs 4000 bytes of
 MySQL's 65535-byte row limit. The wide tables exhaust it long before every column is converted —
-`#__configbox_questions` alone would need ~132000. This was tried; it fails with "Row size too
+`#__cbx_questions` (old name `#__configbox_questions`) alone would need ~132000. This was tried; it fails with "Row size too
 large".
 
 **Signedness is not derived from `signed`.** The `signed` key on a `number` governs *form
@@ -356,7 +356,7 @@ Declaring it changes three things, all derived from the one key:
 
 - **Every API read strips the field** — single reads, lists, HTTP and MCP alike. The strip lives in
   the shared projection (`ConfigboxApiRecord::project()` and the listing path), so no surface can
-  disagree. A read-scope token can no longer retrieve a secret that a write-scope token stored.
+  disagree. A key that may store a secret cannot read it back.
 - **The generated read schema marks it `writeOnly: true`** — the JSON Schema member that means
   exactly this — and drops it from `required`, so a real response still validates.
 - **The write schema keeps it writable** and says in prose that the value will never come back for
@@ -374,11 +374,32 @@ type: it is always `apiSensitive`.
 ## 11. `platforms` — a property that only *applies* on some platforms
 
 ```php
-'platforms' => array('joomla', 'wordpress'),
+'platforms' => OnlyWhere::CBX_SHOWS_PRODUCTS,
 ```
 
-Names the platforms the property applies on. **Absent means all platforms** — the overwhelmingly
-common case.
+Says where the property applies. **Absent means everywhere** — the overwhelmingly common case.
+
+The core names what the host has to be, never the host: a host that is new to CBX needs no change in a
+model. The constants of `Rovexo\CbxCore\Framework\Platform\OnlyWhere`:
+
+| Constant | The field applies |
+|---|---|
+| `CBX_SHOWS_PRODUCTS` | not where the host has the product pages, their lists and prices (Magento) |
+| `CBX_HAS_CHECKOUT` | not where the host has the checkout, the orders and the invoices (Magento) |
+| `CBX_SETS_PRICES` | not where the host has the currencies and the taxes of prices (Magento) |
+| `HOST_HAS_CHECKOUT` | where the host has the checkout and the orders (Magento) |
+| `HOST_HAS_ACCOUNTS` | where the host has accounts people sign in to |
+| `HOST_HAS_SIGN_IN_PAGE` | where the host has a sign-in page of its own for customers (not Laravel and Symfony) |
+| `HOST_HAS_GROUPS` | where CBX puts accounts into groups of the website (Joomla, WordPress) |
+| `HOST_HAS_ACCOUNT_GROUPS` | where a customer group stands for a group of the host (Joomla, Magento) |
+| `HOST_KEEPS_PAGES` | where the host keeps a page for each product and list (WordPress) |
+| `HOST_ROUTES_ENDPOINTS` | where the host passes addresses under `/cbx-api/` on |
+| `SHOP_ADDRESS_IS_ASKED` | where the owner has to say the shop's address (Joomla) |
+| `LANGUAGES_ARE_ASKED` | where the shop's languages are chosen in CBX (not on WordPress) |
+
+**In a store's own field** a constant works as well. So does a list of names, for a store that means certain
+systems: `'platforms' => array('joomla', 'wordpress')`. A store that needs another answer replaces
+`OnlyWhere` (`src/Framework/Platform/OnlyWhere.php` in the customization folder) and answers in `decide()`.
 
 **It does not decide whether the property exists.** Every property exists on every host: stored,
 readable, writable, one schema, one set of migrations. What the key governs is **presentation**,
@@ -404,18 +425,19 @@ create then refused it. One shape everywhere is what keeps those surfaces honest
 
 Type generation reads definitions rather than the runtime set (`getPropertiesForAllPlatforms()`), so
 the **committed artifacts describe every platform at once** and mark the exceptions: read and write
-schemas both carry `x-configbox-platforms` plus a sentence of prose, and the PHP record stubs note
-`platforms: …` in the field docblock.
+schemas both carry `x-configbox-only-where` (`x-configbox-platforms` for a list of names) plus a sentence of
+prose, and the PHP record stubs note it in the field docblock.
 
-## 12. `platformDefaults` — a different starting value on one platform
+## 12. `defaultElsewhere` and `platformDefaults` — a different starting value where a field does not apply
 
 ```php
-'platforms'        => array('joomla', 'wordpress', 'standalone'),
-'platformDefaults' => array('magento2' => 0),
+'platforms'        => OnlyWhere::CBX_SHOWS_PRODUCTS,
+'defaultElsewhere' => 0,
 ```
 
-The companion to `platforms`: it names hosts where a **new record starts with something other than
-the declared `default`**. It exists because the old per-platform if-blocks did two things at once —
+The companion to `platforms`: where the property does not apply, a **new record starts with this instead of
+the declared `default`**. A store that names hosts writes `'platformDefaults' => array('magento2' => 0)`; for
+a host in that map it comes first. It exists because the old per-platform if-blocks did two things at once —
 `['invisible'] = true` **and** `['default'] = 0` — and only the first has a presentational meaning.
 `product.page_nav_block_on_missing_selections`, for instance, declares `'default' => 2` ("use the global setting")
 but must start **off** on Magento, where the product form does not offer it.
@@ -429,7 +451,8 @@ blank record — `initData()`, `setDeclaredDefault()`, the strict-mode INSERT fi
 the test-automation seeders — gets the right answer without each having to know the key exists.
 Code that wants the platform-neutral declaration (type generation, API examples) reads
 `$definition['default']` from the array directly and is unaffected; the artifacts therefore keep
-showing the declared `default` and add `x-configbox-platform-defaults` beside it.
+showing the declared `default` and add `x-configbox-default-elsewhere` (or `x-configbox-platform-defaults`)
+beside it.
 
 Only meaningful on hosts where the property is hidden — if a field is visible and editable, give it
 one `default` and let the admin change it.

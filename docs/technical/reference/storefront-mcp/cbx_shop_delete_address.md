@@ -7,7 +7,7 @@ Remove an address from the address book: your own, or - with customer_id - one o
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and request quotes (`quotes`) |
 | Offered when | Commerce is on and the store lets assistants use the cart |
 | What it does | Changes the store; can remove or overwrite data (a host should ask first); repeating it acts again; stays inside this store. |

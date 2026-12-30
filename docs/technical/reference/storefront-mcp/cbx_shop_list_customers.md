@@ -7,7 +7,7 @@ Sales partners only: the customers this company keeps - the people and companies
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | Commerce is on and the store lets assistants use the cart; the store works with sales partners |
 | What it does | Reads only; stays inside this store. |

@@ -65,7 +65,9 @@
                 "order",
                 "party",
                 "quote",
-                "salesorder"
+                "role",
+                "salesorder",
+                "staff"
             ],
             "type": "string",
             "x-configbox-logical-type": "enum",

@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\HostCommerce;
+use Rovexo\CbxCore\Framework\Platform\RecordPages;
+
 /**
  * The URL segment a title gives when the admin leaves the segment empty (products, pages and product
  * lists, fillEmptyUrlSegments()): letters written in plain Latin, spaces as hyphens, lower case.
@@ -34,7 +38,7 @@ class ConfigboxUrlSegmentHelper {
 
 	/**
 	 * A segment as typed, made usable: an address has no spaces, slashes, question marks or hashes in a
-	 * word. On WordPress it is what WordPress itself would store as the post's name.
+	 * word. Where the host keeps a page per record it is what the host itself would store as the page's name.
 	 *
 	 * @param string $segment
 	 * @return string
@@ -43,8 +47,8 @@ class ConfigboxUrlSegmentHelper {
 
 		$segment = trim((string) $segment);
 
-		if (KenedoPlatform::getName() == 'wordpress' && function_exists('sanitize_title')) {
-			return (string) sanitize_title($segment);
+		if (Cbx::container()->has(RecordPages::class)) {
+			return Cbx::get(RecordPages::class)->toAddressWord($segment);
 		}
 
 		return trim(preg_replace('#[\s/\\\\?\#&]+#u', '-', $segment), '-');
@@ -74,6 +78,25 @@ class ConfigboxUrlSegmentHelper {
 		}
 
 		return $candidate;
+	}
+
+	/**
+	 * The segment for a language the record has no title in: made from the title in the store's default language, which
+	 * is what the shop shows there. For a product and a product list it is one that is free in that language: nobody
+	 * entered it, so nobody should have to correct it.
+	 *
+	 * @param int    $type TYPE_PRODUCT, TYPE_PAGE or TYPE_LIST
+	 * @param object $data The record as it is stored, with its titles per language
+	 * @param string $languageTag
+	 * @return string '' when nothing is left of the title
+	 */
+	public static function fromMainTitle($type, $data, $languageTag) {
+
+		$titleKey = KenedoLanguageHelper::getTranslationKey('title', KenedoLanguageHelper::getMainLanguageTag());
+		$title = trim((string) ($data->$titleKey ?? ''));
+		$segment = ((int) $type === self::TYPE_LIST && $title !== '') ? self::fromListTitle($title, $languageTag) : self::fromTitle($title, $languageTag);
+
+		return ($segment === '' || (int) $type === self::TYPE_PAGE) ? (string) $segment : self::getFreeSegment($type, $segment, $languageTag, (int) ($data->id ?? 0));
 	}
 
 	/**
@@ -173,7 +196,7 @@ class ConfigboxUrlSegmentHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__configbox_strings` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $recordId));
+		$db->setPreparedQuery("SELECT `language_tag`, `text` FROM `#__cbx_strings` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $recordId));
 
 		$segments = array();
 
@@ -201,7 +224,7 @@ class ConfigboxUrlSegmentHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT `key` FROM `#__configbox_strings`
+			SELECT `key` FROM `#__cbx_strings`
 			WHERE `type` = :type AND `language_tag` = :languageTag AND `text` = :segment AND `key` != :exceptId
 			ORDER BY `key` LIMIT 1", array('type' => (int) $type, 'languageTag' => (string) $languageTag, 'segment' => (string) $segment, 'exceptId' => (int) $exceptId));
 
@@ -209,7 +232,7 @@ class ConfigboxUrlSegmentHelper {
 	}
 
 	/**
-	 * Keeps account of the words a record had (#__configbox_oldlabels), so that its old addresses lead to the
+	 * Keeps account of the words a record had (#__cbx_oldlabels), so that its old addresses lead to the
 	 * new one. Every word it ever had, for as long as the setting "Old Alias Lifetime" says.
 	 *
 	 * Called by the property that writes the segment (KenedoPropertyTranslatable::store()), in the same
@@ -223,8 +246,8 @@ class ConfigboxUrlSegmentHelper {
 	 */
 	public static function keepFormerSegment($type, $recordId, $languageTag, $former, $current) {
 
-		// Magento has addresses of its own
-		if (KenedoPlatform::getName() == 'magento2' || $former === $current) {
+		// Where the host shows the products they have addresses of its own
+		if (Cbx::get(HostCommerce::class)->hostOwnsProductPages() || $former === $current) {
 			return;
 		}
 
@@ -239,19 +262,19 @@ class ConfigboxUrlSegmentHelper {
 				$productId = (int) $recordId;
 			}
 			elseif ((int) $type === self::TYPE_PAGE) {
-				$db->setPreparedQuery("SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = :id", array('id' => (int) $recordId));
+				$db->setPreparedQuery("SELECT `product_id` FROM `#__cbx_pages` WHERE `id` = :id", array('id' => (int) $recordId));
 				$productId = (int) $db->loadResult();
 			}
 
 			// A word that is there already counts from now again
 			$db->setPreparedQuery("
-				REPLACE INTO `#__configbox_oldlabels` (`type`, `key`, `language_tag`, `label`, `created`, `prod_id`)
+				REPLACE INTO `#__cbx_oldlabels` (`type`, `key`, `language_tag`, `label`, `created`, `prod_id`)
 				VALUES (:type, :key, :languageTag, :label, :created, :productId)", $params + array('label' => $former, 'created' => time(), 'productId' => $productId));
 			$db->query();
 		}
 
 		if ($current !== '') {
-			$db->setPreparedQuery("DELETE FROM `#__configbox_oldlabels` WHERE `type` = :type AND `key` = :key AND `language_tag` = :languageTag AND `label` = :label", $params + array('label' => $current));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_oldlabels` WHERE `type` = :type AND `key` = :key AND `language_tag` = :languageTag AND `label` = :label", $params + array('label' => $current));
 			$db->query();
 		}
 	}
@@ -264,7 +287,7 @@ class ConfigboxUrlSegmentHelper {
 	 */
 	public static function forgetFormerSegments($type, $recordId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("DELETE FROM `#__configbox_oldlabels` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $recordId));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_oldlabels` WHERE `type` = :type AND `key` = :key", array('type' => (int) $type, 'key' => (int) $recordId));
 		$db->query();
 	}
 
@@ -287,10 +310,10 @@ class ConfigboxUrlSegmentHelper {
 		$params = array('types' => array_map('intval', $types), 'segment' => (string) $segment, 'languageTag' => (string) $languageTag);
 		$query = "
 			SELECT former.`type`, former.`key`
-			FROM `#__configbox_oldlabels` AS former
-			LEFT JOIN `#__configbox_products` AS product ON former.`type` = ".self::TYPE_PRODUCT." AND product.`id` = former.`key`
-			LEFT JOIN `#__configbox_pages` AS page ON former.`type` = ".self::TYPE_PAGE." AND page.`id` = former.`key`
-			LEFT JOIN `#__configbox_lists` AS list ON former.`type` = ".self::TYPE_LIST." AND list.`id` = former.`key`
+			FROM `#__cbx_oldlabels` AS former
+			LEFT JOIN `#__cbx_products` AS product ON former.`type` = ".self::TYPE_PRODUCT." AND product.`id` = former.`key`
+			LEFT JOIN `#__cbx_pages` AS page ON former.`type` = ".self::TYPE_PAGE." AND page.`id` = former.`key`
+			LEFT JOIN `#__cbx_lists` AS list ON former.`type` = ".self::TYPE_LIST." AND list.`id` = former.`key`
 			WHERE former.`type` IN (:types) AND former.`label` = :segment AND former.`language_tag` = :languageTag
 				AND COALESCE(product.`published`, page.`published`, list.`published`, 0) = 1";
 
@@ -320,8 +343,8 @@ class ConfigboxUrlSegmentHelper {
 	 */
 	public static function fillMissingListSegments($listIds = null, $getWanted = null) {
 
-		// Magento has the shop's lists
-		if (KenedoPlatform::getName() == 'magento2' || ($listIds !== null && !count($listIds))) {
+		// Where the host shows the products it has the lists too
+		if (Cbx::get(HostCommerce::class)->hostOwnsProductPages() || ($listIds !== null && !count($listIds))) {
 			return 0;
 		}
 
@@ -330,9 +353,9 @@ class ConfigboxUrlSegmentHelper {
 
 		$query = "
 			SELECT l.`id`, title.`language_tag`, title.`text` AS `title`
-			FROM `#__configbox_lists` AS l
-			INNER JOIN `#__configbox_strings` AS title ON title.`key` = l.`id` AND title.`type` = :titleType
-			LEFT JOIN `#__configbox_strings` AS segment ON segment.`key` = l.`id` AND segment.`type` = :segmentType AND segment.`language_tag` = title.`language_tag`
+			FROM `#__cbx_lists` AS l
+			INNER JOIN `#__cbx_strings` AS title ON title.`key` = l.`id` AND title.`type` = :titleType
+			LEFT JOIN `#__cbx_strings` AS segment ON segment.`key` = l.`id` AND segment.`type` = :segmentType AND segment.`language_tag` = title.`language_tag`
 			WHERE (segment.`text` IS NULL OR segment.`text` = '')";
 
 		if ($listIds !== null) {
@@ -351,7 +374,7 @@ class ConfigboxUrlSegmentHelper {
 				$segment = self::getFreeSegment(self::TYPE_LIST, self::fromListTitle($row->title, $row->language_tag), $row->language_tag, (int) $row->id);
 			}
 
-			$db->setPreparedQuery("REPLACE INTO `#__configbox_strings` SET `type` = :type, `key` = :key, `language_tag` = :languageTag, `text` = :text",
+			$db->setPreparedQuery("REPLACE INTO `#__cbx_strings` SET `type` = :type, `key` = :key, `language_tag` = :languageTag, `text` = :text",
 				array('type' => self::TYPE_LIST, 'key' => (int) $row->id, 'languageTag' => (string) $row->language_tag, 'text' => $segment));
 			$db->query();
 		}
@@ -387,7 +410,7 @@ class ConfigboxUrlSegmentHelper {
 	 */
 	public static function renewLegacySegments($productIds = null) {
 
-		if (KenedoPlatform::getName() == 'magento2' || ($productIds !== null && !count($productIds))) {
+		if (Cbx::get(HostCommerce::class)->hostOwnsProductPages() || ($productIds !== null && !count($productIds))) {
 			return array();
 		}
 
@@ -395,15 +418,15 @@ class ConfigboxUrlSegmentHelper {
 		$renewed = array();
 
 		// Product titles are string type 1, page titles type 3
-		foreach (array(array('product', self::TYPE_PRODUCT, 1, '#__configbox_products', 'id'), array('page', self::TYPE_PAGE, 3, '#__configbox_pages', 'product_id')) as $kind) {
+		foreach (array(array('product', self::TYPE_PRODUCT, 1, '#__cbx_products', 'id'), array('page', self::TYPE_PAGE, 3, '#__cbx_pages', 'product_id')) as $kind) {
 
 			list($name, $segmentType, $titleType, $table, $productColumn) = $kind;
 
 			$query = "
 				SELECT r.`id`, r.`".$productColumn."` AS `product_id`, title.`language_tag`, title.`text` AS `title`, segment.`text` AS `segment`
 				FROM `".$table."` AS r
-				INNER JOIN `#__configbox_strings` AS title ON title.`key` = r.`id` AND title.`type` = :titleType
-				INNER JOIN `#__configbox_strings` AS segment ON segment.`key` = r.`id` AND segment.`type` = :segmentType AND segment.`language_tag` = title.`language_tag`
+				INNER JOIN `#__cbx_strings` AS title ON title.`key` = r.`id` AND title.`type` = :titleType
+				INNER JOIN `#__cbx_strings` AS segment ON segment.`key` = r.`id` AND segment.`type` = :segmentType AND segment.`language_tag` = title.`language_tag`
 				WHERE segment.`text` <> ''";
 			$params = array('titleType' => $titleType, 'segmentType' => $segmentType);
 
@@ -434,7 +457,7 @@ class ConfigboxUrlSegmentHelper {
 					$new = self::getFreeSegment(self::TYPE_PRODUCT, $new, $row->language_tag, (int) $row->id);
 				}
 				else {
-					$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_strings` AS s INNER JOIN `#__configbox_pages` AS p ON p.`id` = s.`key`
+					$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_strings` AS s INNER JOIN `#__cbx_pages` AS p ON p.`id` = s.`key`
 						WHERE s.`type` = :type AND s.`language_tag` = :tag AND s.`text` = :text AND p.`product_id` = :productId AND p.`id` <> :id",
 						array('type' => self::TYPE_PAGE, 'tag' => (string) $row->language_tag, 'text' => $new, 'productId' => (int) $row->product_id, 'id' => (int) $row->id));
 					if ((int) $db->loadResult() > 0) {
@@ -442,7 +465,7 @@ class ConfigboxUrlSegmentHelper {
 					}
 				}
 
-				$db->setPreparedQuery("UPDATE `#__configbox_strings` SET `text` = :text WHERE `type` = :type AND `key` = :key AND `language_tag` = :tag",
+				$db->setPreparedQuery("UPDATE `#__cbx_strings` SET `text` = :text WHERE `type` = :type AND `key` = :key AND `language_tag` = :tag",
 					array('text' => $new, 'type' => $segmentType, 'key' => (int) $row->id, 'tag' => (string) $row->language_tag));
 				$db->query();
 
@@ -455,9 +478,9 @@ class ConfigboxUrlSegmentHelper {
 		if ($renewed) {
 			// Texts are cached
 			ConfigboxCacheHelper::purgeCache();
-			// WordPress keeps the words as the names of the hidden posts of products and pages
-			if (KenedoPlatform::getName() == 'wordpress') {
-				ConfigboxWordpressHelper::renewPages();
+			// The host may keep the words as the names of its pages
+			if (Cbx::container()->has(RecordPages::class)) {
+				Cbx::get(RecordPages::class)->renewPages();
 			}
 		}
 

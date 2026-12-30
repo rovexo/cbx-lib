@@ -168,12 +168,12 @@ tests are unchanged.
 | API-REST-01 | Discovery lists the entities, every listed entity and schema URL is served, and the OpenAPI document is 3.1 with unique operation ids. | L | | api/entity-api (3) | | |
 | API-REST-02 | Bad requests are refused precisely: unknown entity, record or endpoint 404; bad id and unknown field 400 with the name; wrong method 405 with what is allowed. | L | | api/entity-api (5) | | |
 | API-REST-03 | Create, read, partial update and delete work with translations intact, for JSON and form bodies, with method override, paging, filters, singletons, and the same result as the same write through MCP. | L | | api/entity-api (9) | | |
-| API-REST-04 | A product tree can be seeded over the API; the write pipeline fills defaults; a parent with children cannot be deleted; a required translatable needs every active language. | L | | api/entity-api-seeding (4) | | |
+| API-REST-04 | A product tree can be seeded over the API; the write pipeline fills defaults; a parent with children cannot be deleted; a required translatable needs the default language. | L | | api/entity-api-seeding (4) | | |
 | API-REST-05 | A zero or false the caller sends is stored as sent; an omitted field gets its declared default; create and update agree. | L | | api/entity-api-falsy-values (6) | | |
 | API-REST-06 | A saved question may change type only within its compatible family. | L | | api/question-type-lock (3) | | |
 | API-REST-07 | The generated record classes and JSON schemas agree with the records the API really returns. | L | | api/record-shape-contract (2) | | |
 | API-REST-08 | Copy, delete and export follow child entries (detail panes) through their parent, once. | L | | api/childentries-walks (5) | | |
-| API-REST-09 | A calculation is created and updated with its body - a matrix with its cells, a formula, code (with code:write) - in one transaction, and the configurator prices with it. | L | | api/calculation-body (4) | | |
+| API-REST-09 | A calculation is created and updated with its body - a matrix with its cells, a formula, code (with code:manage) - in one transaction, and the configurator prices with it. | L | | api/calculation-body (4) | | |
 | API-KEY-01 | A customer's own API key reaches /cbx-api/v1/my (and the MCP endpoint) and nothing else: every back-office REST path - entities, commerce, materials - answers 403 CUSTOMER_KEY_NOT_ALLOWED, decided at the one authentication point. | S | | api/customer-api-keys (1) | | |
 | API-KEY-02 | A customer key never reads another customer's quote or order: 404, not 403, and the id is not in its list. | S | | api/customer-api-keys (1) | | |
 | API-KEY-03 | A sales partner's key reads and changes its own customers only: another company answers 404 on read and write; a key without the partner scope gets 403. | S | | api/customer-api-keys (1) | | |
@@ -190,7 +190,7 @@ tests are unchanged.
 | API-SHAPE-01 | The response shapes of the legacy controller tasks are what clients rely on today (characterization). | L | | api/response-shapes.characterization (6) | | |
 | API-SHAPE-02 | The target response contract: one envelope, problem details on refusals, no redirects on API calls (partly `fixme` until built). | L | | api/response-shapes.contract (8) | | |
 | API-SESS-01 | Overlapping requests on one ConfigBox session lose nothing, run in parallel, and expired sessions are neither handed back nor kept. | L | | api/session-concurrency (10) | | |
-| API-CSRF-01 | A task that changes something answers only a POST carrying the session's form token: the reported GET `user/removeOrder&cid[0]=<id>` (as an image or a link from another site) and a POST without or with a forged token are refused (405 / 303 away / 403 `FORM_TOKEN_INVALID` with the current token in `meta.formToken`) and the order stays; the account page's Remove form with the token removes it. | L | CHK | api/request-guards (1) | | |
+| API-CSRF-01 | A task that changes something answers only a POST carrying the session's form token: a GET (`user/removeOrder&cid[0]=<id>`), a request that another site starts and a POST without the session's token are refused (405 / 303 away / 403 `FORM_TOKEN_INVALID` with the current token in `meta.formToken`) and the order stays; the account page's Remove form with the token removes it. | L | CHK | api/request-guards (1) | | |
 | API-CSRF-02 | Storefront and back-office tasks that change something (a table of 22 storefront and 18 back-office tasks) refuse a GET (405 `METHOD_NOT_ALLOWED`) and a POST without the token (403 `FORM_TOKEN_INVALID`). | L | | api/request-guards (2) | | |
 | API-CSRF-03 | The runtime API keeps working for an API client with a cookie jar and no token, and refuses the same POST from a browser on another site; the add-to-cart link works on the shop and is refused from another site; the page's script sends the token and recovers from a stale one by sending again with the token the refusal brings. | L | | api/request-guards (3) | | |
 | API-CSRF-04 | The storefront customer form saves the visitor's own record only: a posted record id, host account link or customer group is ignored (`user/store`, `rfq`, `saveorder`, `checkout/storeOrderAddress`). | L | | api/request-guards (1) | | |
@@ -234,7 +234,7 @@ tests are unchanged.
 | API-MCP-11 | Rules authored through MCP are honoured by the configurator; compound and negated rules round-trip; meaningless rules are refused. | L | | api/mcp-rules (6) | | |
 | API-MCP-12 | Formula, matrix and code calculations authored through MCP evaluate correctly; invalid code and unfit matrix axes are refused. | L | | api/mcp-calculations (9) | | |
 | API-MCP-13 | Product verification reports reachability, blockers and silent-zero calculations, and leaves no scratch data behind. | L | | api/mcp-product-verification (6) | | |
-| API-MCP-14 | Product transfer over MCP: export, check, import with acknowledged warnings, id clashes, and `code:write` required exactly when code would change. | L | | api/mcp-product-transfer (9) | | |
+| API-MCP-14 | Product transfer over MCP: export, check, import with acknowledged warnings, id clashes, and `code:manage` required exactly when code would change. | L | | api/mcp-product-transfer (9) | | |
 | API-MCP-15 | An image is attached from a URL only from the public internet, over http(s), when the bytes are an image the field accepts, without disturbing the record. | L | | api/mcp-attach-image (6) | shared | |
 | API-MCP-16 | The customer entity speaks the current field names and belongs to the customers area. | L | | api/mcp-customer-entity (3) | | |
 | API-MCP-17 | The materials tools resolve a configuration and check a list, as reads. | L | | api/mcp-materials (4) | shared | |
@@ -386,7 +386,7 @@ tests are unchanged.
 | CFG-SAVE-01 | A failed makeSelection is repeated once by itself; a newer answer to the same question replaces it (CFG-SAVE-03). | S | | frontend/selection-not-saved (2) | | |
 | CFG-SAVE-02 | An answer that could not be saved stays on the screen, the question says so, and nothing is carted until the server has it - on Magento too, whose own button carts the stored configuration. | S | | frontend/selection-not-saved (2) | | |
 | CFG-SAVE-04 | After a lost session the question asks to reload the page; the request is not repeated and nothing is carted. | S | | frontend/selection-not-saved (1) | | |
-| CFG-TXT-01 | A free-text answer (or a quotation request comment) with markup or a PDF script shows as text on the cart, configurator and admin order pages, in mails and in the quotation, slip and Commerce 2 documents; no script in it runs while a PDF is made. | L | CHK | api/text-answer-injection (3) | | |
+| CFG-TXT-01 | A free-text answer (or a quotation request comment) shows as text, whatever characters it has, on the cart, configurator and admin order pages, in mails and in the quotation, slip and Commerce 2 documents; a PDF is made without running a script. | L | CHK | api/text-answer-injection (3) | | |
 | CFG-CUST-01 | A custom question type declares its fields to rules, formulas and the model; stores a compound selection; a rule and a formula can read its fields. | L | CUST | api/customization (4) | | |
 | CFG-CUST-02 | A custom question type renders its own inputs in the configurator and combines them into one selection. | S | CUST | frontend/customization-dimensions (2) | | |
 | CFG-CUST-03 | The Beta Calco custom types render, register their modules, convert units, compose their code segments, and report server-side bounds. | S | CUST | frontend/customization-betacalco-types (5) | | |
@@ -677,7 +677,7 @@ without checkout is the Magento sales-partner design and is for that session to 
 | C2-QP-07 | The internal note is for the store only: never on the buyer's pages, PDFs, e-mails, storefront MCP, `/v1/my` (customer and partner keys) or webhooks. | L | C2 | frontend/quote-pricing (2) | | |
 | C2-QP-08 | Answering a quote request is guarded and single: the back-office tasks need the form token and keep regional managers to their own partners; the REST release / decline take the approvals lock, so of two answers at once exactly one wins; quote.returned / quote.declined webhooks are sent. | L | C2 | frontend/quote-pricing (2) | | |
 | C2-QP-09 | An agent amends a returned quote through MCP (`cbx_shop_amend_quote`, then `cbx_shop_request_quote`): same number, next revision; refused while the cart holds anything else. | L | C2 | frontend/quote-pricing (1) | | |
-| C2-AGENT-01 | The buying tools are offered only with Commerce 2, and the binding ones only with `storefront:order`. | L | C2 | api/mcp-storefront-commerce (2) | | |
+| C2-AGENT-01 | The buying tools are offered only with Commerce 2, and the binding ones only with `shop:order`. | L | C2 | api/mcp-storefront-commerce (2) | | |
 | C2-AGENT-02 | An assistant reads the account, turns the cart into a priced quote once per idempotency key, accepts it once, or orders the cart directly. | L | C2 | api/mcp-storefront-commerce (5) | | |
 | C2-AGENT-03 | A quote on request withholds every price until the store releases it. | L | C2 | api/mcp-storefront-commerce (1) | | |
 | C2-AGENT-04 | A sales partner applies and is approved, the partner keeps customers and quotes for them, earns commission and overage at the most specific percentage, orders or is limited to quotes, and names its customer unless allowed not to; with partners off the tools are gone. | L | C2 | api/mcp-storefront-commerce (6) | | |
@@ -980,7 +980,7 @@ without checkout is the Magento sales-partner design and is for that session to 
 | CLI-HELP-01 | Every `configbox:*` command's help ends with its exit codes (0 and 1 at least, in the shared format), and the CLI doc names every stock command. | L | | cli/cli-commands (1) | | |
 | CLI-HELP-02 | A wrong command line (unknown option, missing argument) exits 1, and `chatadvisor:analyze --source=<wrong>` exits 2, as the helps say. | L | | cli/cli-commands (1) | | |
 | CLI-EXPORT-01 | `api:export` refuses an unknown format, normalises its paths, stamps the live site as base URL, and warns when none is given. | L | | cli/cli-commands (5) | | |
-| CLI-TOKEN-01 | `token:mint` works by preset and by legacy scope (with a warning) and refuses an unknown scope; `token:scopes` prints the whole vocabulary, and `--json` agrees. | L | | cli/cli-commands (4) | | |
+| CLI-TOKEN-01 | `cbx:key:create` works by preset and by permission and refuses an unknown one; `cbx:key:permissions` prints the whole vocabulary, and `--json` agrees. | L | | cli/cli-commands (4) | | |
 | CLI-XFER-01 | `product:export` and `product:import`: export by SKU, refuse an ambiguous SKU, refuse warnings without `--force` (and `--force` alone never asks), block an id clash unless `--new-ids`, name what failed and what was kept, and an exact import onto the same product keeps materials groups, calculation links and picture names. | L | | cli/product-transfer-cli (11) | | |
 | CLI-SEED-01 | `sampledata:seed` refuses a site not marked as dev or demo unless forced, and names a wrong layer or section. | L | C2 | cli/sample-data-seed (2) | | |
 | CLI-SEED-02 | `sampledata:seed` writes nothing on a dry run, seeds both layers, and leaves everything alone on the second run. | L | C2 | cli/sample-data-seed (2) | | |
@@ -1121,7 +1121,7 @@ test title and no assertion was found; where the feature is only touched in pass
 | CLI-STRINGS-01 | `strings:purge --status` reports orphans and `strings:purge` removes exactly those. | as above | L |
 | CLI-CACHE-01 | `cache:clear` clears, and a change made behind the cache shows afterwards. | as above | L |
 | CLI-CONFIG-02 | `config:set` stores a valid value, refuses an invalid one and a non-editable setting. | as above | L |
-| CLI-TOKEN-02 | `token:list` shows the effective state; `token:revoke` takes effect on the next request. Both run only as helpers today. | as above | L |
+| CLI-TOKEN-02 | `cbx:key:list` shows the effective state; `cbx:key:revoke` takes effect on the next request. Both run only as helpers today. | as above | L |
 | CLI-CLIENT-01 | `client:create` creates a machine client whose secret works at the token endpoint, and `--revoke` turns it off. | as above | L, `C2` for ordering |
 | CLI-PUNCH-01 | `punchout:account` creates, lists and revokes. Used as set-up only today. | as above | L |
 | CLI-MAT-01 | `materials:verify` exits non-zero on a differing reference; `materials:sync` runs one source and the schedule. | as above | L |

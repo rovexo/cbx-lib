@@ -178,7 +178,7 @@ class ConfigboxPaymentProviderAuthorizenet extends ConfigboxPaymentProvider {
 		if (ctype_digit($invoice)) {
 			$db = KenedoPlatform::getDb();
 			$db->setPreparedQuery(
-				"SELECT `id` FROM `#__configbox_payments` WHERE `order_id` = :oid AND `provider` = 'authorizenet' ORDER BY `id` DESC LIMIT 1",
+				"SELECT `id` FROM `#__cbx_classic_payments` WHERE `order_id` = :oid AND `provider` = 'authorizenet' ORDER BY `id` DESC LIMIT 1",
 				array('oid' => (int) $invoice));
 			$result->paymentId = (int) $db->loadResult();
 		}

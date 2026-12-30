@@ -325,17 +325,29 @@ class ConfigboxAgentCommerce {
 		// accepted; else the lines become a quote now.
 		if (empty($session->quote_id)) {
 
+			// Somebody who may order and not ask for quotes: the quote is only the step to the order then, so
+			// what the shop's checkout asks is asked first and nothing is left behind when it says no.
+			$isStep = (ConfigboxCommerce2DirectOrder::getQuoteRequestBlocker((int) $session->cb_user_id) !== '');
+
+			if ($isStep) {
+				self::assertMayOrderDirectly($session);
+			}
+
 			$addressId = self::saveAddress($session);
 			$cartId = self::isolateLines($session);
 
-			$quote = self::tool('cbx_shop_request_quote', array_filter(array(
+			$quoteArgs = array_filter(array(
 				'cart_id'             => $cartId,
 				'shipping_address_id' => $addressId ?: null,
 				'billing_address_id'  => ($addressId && !self::partyDefault($session, 'default_billing_address_id')) ? $addressId : null,
 				'customer_reference'  => $args['customer_reference'],
 				'cost_center'         => $args['cost_center'],
 				'note'                => self::buyerNote($session),
-			), function ($v) { return $v !== null && $v !== ''; }));
+			), function ($v) { return $v !== null && $v !== ''; });
+
+			$quote = $isStep
+				? ConfigboxStorefrontCommerceHelper::withQuoteAsStep(function () use ($quoteArgs) { return self::tool('cbx_shop_request_quote', $quoteArgs); })
+				: self::tool('cbx_shop_request_quote', $quoteArgs);
 
 			self::restoreOtherLines($session);
 
@@ -398,6 +410,30 @@ class ConfigboxAgentCommerce {
 		self::store($session);
 
 		return $session;
+	}
+
+	/**
+	 * What the shop's checkout asks before an order (ConfigboxCommerce2DirectOrder): the customer may order, and
+	 * no line of the session hides its price.
+	 *
+	 * @param object $session
+	 * @throws ConfigboxAgentCommerceError with the shop's reason
+	 */
+	protected static function assertMayOrderDirectly($session) {
+
+		$userId = (int) $session->cb_user_id;
+		$blocker = ConfigboxCommerce2DirectOrder::getBlocker(null, (int) $session->party_id, $userId);
+
+		if ($blocker === '') {
+			$positionIds = array_map('intval', array_column($session->state['items'], 'positionId'));
+			if (ConfigboxCommerce2DirectOrder::positionsHidePrices(ConfigboxStorefrontCommerceHelper::getOpenCartId($userId), $positionIds)) {
+				$blocker = ConfigboxCommerce2DirectOrder::getPricesOnRequestSentence();
+			}
+		}
+
+		if ($blocker !== '') {
+			throw new ConfigboxAgentCommerceError(400, 'invalid_request', 'invalid', $blocker);
+		}
 	}
 
 	// ---------------------------------------------------------------------------------------------
@@ -958,7 +994,7 @@ class ConfigboxAgentCommerce {
 			$openCart = ConfigboxStorefrontCommerceHelper::getOpenCartId($ctx['cbUserId']);
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT p.`id`, p.`prod_id`, p.`finished`, p.`cart_id` FROM `#__configbox_cart_positions` p JOIN `#__configbox_carts` c ON c.`id` = p.`cart_id` WHERE p.`id` = ? AND c.`user_id` = ?", array($positionId, $ctx['cbUserId']));
+			$db->setPreparedQuery("SELECT p.`id`, p.`prod_id`, p.`finished`, p.`cart_id` FROM `#__cbx_cart_positions` p JOIN `#__cbx_carts` c ON c.`id` = p.`cart_id` WHERE p.`id` = ? AND c.`user_id` = ?", array($positionId, $ctx['cbUserId']));
 			$position = $db->loadObject();
 
 			if (!$position) {
@@ -1012,7 +1048,7 @@ class ConfigboxAgentCommerce {
 	protected static function setQuantity(array $item, $quantity) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `quantity` FROM `#__configbox_cart_positions` WHERE `id` = ?", array((int) $item['positionId']));
+		$db->setPreparedQuery("SELECT `quantity` FROM `#__cbx_cart_positions` WHERE `id` = ?", array((int) $item['positionId']));
 		$current = (int) $db->loadResult();
 
 		if ($current !== (int) $quantity) {
@@ -1378,12 +1414,12 @@ class ConfigboxAgentCommerce {
 		$session->state['previousCartId'] = $openCart;
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("INSERT INTO `#__configbox_carts` SET `user_id` = ?, `created_time` = ?", array($userId, KenedoTimeHelper::getFormattedOnly('NOW', 'datetime')));
+		$db->setPreparedQuery("INSERT INTO `#__cbx_carts` SET `user_id` = ?, `created_time` = ?", array($userId, KenedoTimeHelper::getFormattedOnly('NOW', 'datetime')));
 		$db->query();
 		$cartId = (int) $db->insertid();
 
 		foreach ($session->state['items'] as $item) {
-			$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `cart_id` = ? WHERE `id` = ? AND `cart_id` = ?", array($cartId, (int) $item['positionId'], $openCart));
+			$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `cart_id` = ? WHERE `id` = ? AND `cart_id` = ?", array($cartId, (int) $item['positionId'], $openCart));
 			$db->query();
 		}
 
@@ -1409,7 +1445,7 @@ class ConfigboxAgentCommerce {
 
 		if ($current && $current !== $previous) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_cart_positions` SET `cart_id` = ? WHERE `cart_id` = ?", array($current, $previous));
+			$db->setPreparedQuery("UPDATE `#__cbx_cart_positions` SET `cart_id` = ? WHERE `cart_id` = ?", array($current, $previous));
 			$db->query();
 			KenedoModel::getModel('ConfigboxModelCart')->forgetMemoizedData();
 		}

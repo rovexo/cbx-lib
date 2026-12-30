@@ -27,12 +27,12 @@ class ConfigboxDraftVisibility {
 
 	/** Entity (its name in the entity API and the MCP tools) => table. These are the records that can be drafts. */
 	const TABLES = array(
-		'product'       => '#__configbox_products',
-		'product-list'  => '#__configbox_lists',
-		'page'          => '#__configbox_pages',
-		'question'      => '#__configbox_questions',
-		'answer'        => '#__configbox_answers',
-		'product-media' => '#__configbox_product_media',
+		'product'       => '#__cbx_products',
+		'product-list'  => '#__cbx_lists',
+		'page'          => '#__cbx_pages',
+		'question'      => '#__cbx_questions',
+		'answer'        => '#__cbx_answers',
+		'product-media' => '#__cbx_product_media',
 	);
 
 	/** @var bool|null What runWith() set, null outside of it */
@@ -228,8 +228,9 @@ class ConfigboxDraftVisibility {
 	 * present() for a list of records, without the ones this request does not see.
 	 *
 	 * @param string   $entity Key of TABLES
-	 * @param object[] $records
-	 * @return object[] Keys kept
+	 * @template T of object
+	 * @param T[] $records
+	 * @return T[] Keys kept
 	 */
 	public static function filterVisible($entity, array $records) {
 
@@ -411,11 +412,11 @@ class ConfigboxDraftVisibility {
 	protected static function findProductId($entity, $recordId) {
 
 		$queries = array(
-			'product'       => "SELECT `id` FROM `#__configbox_products` WHERE `id` = ?",
-			'page'          => "SELECT `product_id` FROM `#__configbox_pages` WHERE `id` = ?",
-			'question'      => "SELECT p.`product_id` FROM `#__configbox_questions` AS q INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE q.`id` = ?",
-			'answer'        => "SELECT p.`product_id` FROM `#__configbox_answers` AS a INNER JOIN `#__configbox_questions` AS q ON q.`id` = a.`question_id` INNER JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id` WHERE a.`id` = ?",
-			'product-media' => "SELECT `product_id` FROM `#__configbox_product_media` WHERE `id` = ?",
+			'product'       => "SELECT `id` FROM `#__cbx_products` WHERE `id` = ?",
+			'page'          => "SELECT `product_id` FROM `#__cbx_pages` WHERE `id` = ?",
+			'question'      => "SELECT p.`product_id` FROM `#__cbx_questions` AS q INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE q.`id` = ?",
+			'answer'        => "SELECT p.`product_id` FROM `#__cbx_answers` AS a INNER JOIN `#__cbx_questions` AS q ON q.`id` = a.`question_id` INNER JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id` WHERE a.`id` = ?",
+			'product-media' => "SELECT `product_id` FROM `#__cbx_product_media` WHERE `id` = ?",
 		);
 
 		if (isset($queries[$entity]) == false) {

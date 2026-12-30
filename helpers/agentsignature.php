@@ -191,14 +191,14 @@ class ConfigboxAgentSignature {
 			// Once per request: the columns come with the agent commerce migration.
 			static $hasColumns = null;
 			if ($hasColumns === null) {
-				$hasColumns = ConfigboxUpdateHelper::tableFieldExists('#__configbox_agent_log', 'agent_protocol');
+				$hasColumns = ConfigboxUpdateHelper::tableFieldExists('#__cbx_agent_log', 'agent_protocol');
 			}
 			if (!$hasColumns) {
 				return;
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_agent_log` SET `agent_protocol` = ?, `agent_identity` = ?, `agent_verified` = ? WHERE `id` = ?", array(
+			$db->setPreparedQuery("UPDATE `#__cbx_agent_log` SET `agent_protocol` = ?, `agent_identity` = ?, `agent_verified` = ? WHERE `id` = ?", array(
 				($protocol !== '') ? $protocol : null,
 				!empty($o['signed']) ? mb_substr(self::describe(), 0, 255) : null,
 				!empty($o['signed']) ? (!empty($o['verified']) ? 1 : 0) : null,

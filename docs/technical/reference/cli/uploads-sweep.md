@@ -7,7 +7,7 @@ Remove the upload files no cart position, order or session names any more.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:uploads:sweep [--dry-run] [--min-age=<min-age>]
+php cli/joomla.php configbox:uploads:sweep [--dry-run] [--min-age=<hours>]
 ```
 
 | | |
@@ -24,7 +24,7 @@ php cli/joomla.php configbox:uploads:sweep [--dry-run] [--min-age=<min-age>]
 
 ## Details
 
-The `configbox:uploads:sweep` command removes files from the upload folder (data/customer/public/file_uploads) that no stored selection names any more.
+The `configbox:uploads:sweep` command removes files from the upload folder (the folder public/file_uploads of the customers' data) that no stored selection names any more.
 
 An upload question keeps the customer's file there and a record naming its path as the selection. The file follows its cart position - copied with a copied line, deleted with a removed one - but a configuration that is never finished keeps its selections in the session only, which expires, and every install that ran before those hooks existed carries the files of every position removed since it went live.
 

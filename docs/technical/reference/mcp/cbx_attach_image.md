@@ -7,7 +7,7 @@ Put an image on a record from a URL - a product's picture, an answer's option im
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | a write scope of the entity's area |
+| Needs | the entity's area at `manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

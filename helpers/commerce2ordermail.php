@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Kernel;
+use Rovexo\CbxCore\Framework\Platform\Urls;
+
 /**
  * ConfigboxCommerce2OrderMail - the e-mails of a Commerce order (#__cbx_order).
  *
@@ -305,11 +309,10 @@ class ConfigboxCommerce2OrderMail {
 
 			self::$queue[$orderId][$what] = $value;
 
-			if (!self::$flushRegistered) {
-				self::$flushRegistered = true;
-				// PHP's own: the platforms' registerShutdownFunction() is a no-op on some (Magento). KSession does the same.
-				register_shutdown_function(array('ConfigboxCommerce2OrderMail', 'flush'));
-			}
+			// The kernel's queue, which the platforms' registerShutdownFunction() feeds too, but under a name.
+			// KSession does the same. Under its name it waits once, however many orders this request touches.
+			self::$flushRegistered = true;
+			Cbx::get(Kernel::class)->atEndOfRequest(array('ConfigboxCommerce2OrderMail', 'flush'), 'order mails');
 		};
 
 		// The creation inside a transaction counts once it is committed; everything else at once
@@ -326,7 +329,7 @@ class ConfigboxCommerce2OrderMail {
 	// ================================================================================================
 
 	/**
-	 * Sends the mails of everything that happened to orders in this request. Runs at shutdown; may be called
+	 * Sends the mails of everything that happened to orders in this request. Runs at the end of the request; may be called
 	 * earlier (the CLI, tests) - what it sent is not sent again.
 	 */
 	public static function flush() {
@@ -430,7 +433,9 @@ class ConfigboxCommerce2OrderMail {
 			case self::STORE_PAID:
 				return (int) $order->paid === 1;
 			case self::CUSTOMER_SHIPPED:
-				return in_array((string) $order->status, array('shipped', 'completed'), true);
+				// A part of the order may be on its way before the whole order counts as shipped
+				return in_array((string) $order->status, array('partly_shipped', 'shipped', 'completed'), true)
+					|| ((string) $order->status !== 'cancelled' && Cbx::get(\Rovexo\CbxCore\Sales\Shipping\Shipments\Shipments::class)->getOfOrder((int) $order->id));
 			case self::CUSTOMER_CANCELLED:
 				return (string) $order->status === 'cancelled';
 			default:
@@ -776,7 +781,7 @@ class ConfigboxCommerce2OrderMail {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `language_tag` FROM `#__configbox_users` WHERE `id` IN (".implode(',', array_map('intval', $cbUserIds)).") AND `language_tag` != '' ORDER BY `id` LIMIT 1");
+		$db->setQuery("SELECT `language_tag` FROM `#__cbx_users` WHERE `id` IN (".implode(',', array_map('intval', $cbUserIds)).") AND `language_tag` != '' ORDER BY `id` LIMIT 1");
 
 		return (string) $db->loadResult();
 	}
@@ -937,6 +942,8 @@ class ConfigboxCommerce2OrderMail {
 			'ups'         => 'https://www.ups.com/track?tracknum={number}',
 			'dpd'         => 'https://tracking.dpd.de/status/en_US/parcel/{number}',
 			'gls'         => 'https://gls-group.com/track/{number}',
+			'usps'        => 'https://tools.usps.com/go/TrackConfirmAction?tLabels={number}',
+			'canadapost'  => 'https://www.canadapost-postescanada.ca/track-reperage/en#/details/{number}',
 			'fedex'       => 'https://www.fedex.com/fedextrack/?trknbr={number}',
 			'post'        => 'https://www.post.at/s/sendungsdetails?snr={number}',
 			'postat'      => 'https://www.post.at/s/sendungsdetails?snr={number}',
@@ -993,17 +1000,7 @@ class ConfigboxCommerce2OrderMail {
 
 		$link = 'index.php?option=com_configbox&controller=salesorders&task=edit&id='.(int) $order->id;
 
-		if (method_exists(KenedoPlatform::p(), 'getBackOfficeUrl')) {
-			return (string) KenedoPlatform::p()->getBackOfficeUrl($link);
-		}
-
-		if (KenedoPlatform::getName() !== 'joomla') {
-			return '';
-		}
-
-		$base = ConfigboxMailHelper::getSiteBase();
-
-		return ($base !== '') ? $base.'/administrator/'.$link : '';
+		return ConfigboxMailHelper::toSiteBase(Cbx::get(Urls::class)->getBackOfficeUrl($link));
 	}
 
 }

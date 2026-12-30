@@ -8,7 +8,7 @@
  * Regenerate: php cli/joomla.php configbox:generate-types
  */
 
-/** One #__cbx_address record, as ConfigboxModelAddress::getRecord() returns it. */
+/** One #__cbx_address record, as Rovexo\CbxCore\Customer\Models\AddressModel::getRecord() returns it. */
 interface ConfigboxRecordAddress {
 	/** City — City or town name. [varchar(255) NOT NULL] */
 	city: string;
@@ -47,7 +47,7 @@ interface ConfigboxRecordAddress {
 	updated_at: string | null;
 }
 
-/** One #__configbox_answers record, as ConfigboxModelAnswers::getRecord() returns it. */
+/** One #__cbx_answers record, as Rovexo\CbxCore\Catalog\Models\AnswersModel::getRecord() returns it. */
 interface ConfigboxRecordAnswer {
 	/** Custom field 1 (this question only) — Free-text slot scoped to this answer's use in this question. Not interpreted by ConfigBox; readable in templates and formulas as `assignment_custom_1`. [varchar(255) NOT NULL] */
 	assignment_custom_1: string;
@@ -77,7 +77,7 @@ interface ConfigboxRecordAnswer {
 	/** Description — Explanatory text shown with the answer, rendered inline or as a tooltip depending on `desc_display_method`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
+	description_en_GB: string;
 	/** Block when out of stock — Whether an unavailable answer is unselectable or merely marked. Off lets a customer order it anyway. [varchar(1) NOT NULL; logical: boolean; applies when available in [1]] */
 	disable_non_available: string;
 	/** Rendering while inapplicable — Whether an answer whose rule does not hold is hidden entirely (`hide`), shown greyed out (`grey_out`), or treated like its question (`like_question`). New answers default to `grey_out`. Storefront only - the API always reports it with `applies:false`. [varchar(50) NOT NULL; logical: enum] */
@@ -97,11 +97,11 @@ interface ConfigboxRecordAnswer {
 	/** Global custom field 5 — Free-text slot carrying one value per active language. Readable as `option_custom_5`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	option_custom_5: string | null;
 	option_custom_5_de_DE: string;
-	option_custom_5_en_US: string;
+	option_custom_5_en_GB: string;
 	/** Global custom field 6 — Free-text slot carrying one value per active language. Readable as `option_custom_6`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	option_custom_6: string | null;
 	option_custom_6_de_DE: string;
-	option_custom_6_en_US: string;
+	option_custom_6_en_GB: string;
 	/** Answer Image — Not used in the built-in templates. You can use the data for custom templates. [varchar(255) NOT NULL] */
 	option_image: string;
 	option_image_href: string;
@@ -116,17 +116,17 @@ interface ConfigboxRecordAnswer {
 	price: number;
 	/** Price is calculated — Which set of one-off price fields applies. 0 (the default) prices the answer with the static `price` and its group overrides. 1 prices it with the `calcmodel` calculation and its calculation overrides, and the static amount is ignored. Set it to 1 whenever you set `calcmodel` on an existing answer - a calculation on an answer priced statically is stored but never runs. On a create it is inferred from the calculation sent. The recurring price has its own switch, `price_recurring_calculated`. [tinyint(1) unsigned NOT NULL; logical: boolean] */
 	price_calculated: string;
-	/** Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress; applies when price_calculated in [1]] */
+	/** Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. [text NOT NULL; logical: json; only where CBX has the currencies and taxes (not in Magento); applies when price_calculated in [1]] */
 	price_calculation_overrides: string;
-	/** Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress; applies when price_calculated not ['1']] */
+	/** Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. [text NOT NULL; logical: json; only where CBX has the currencies and taxes (not in Magento); applies when price_calculated not ['1']] */
 	price_overrides: string;
 	/** Recurring price — Amount added to the recurring (subscription) total when this answer is selected. Only used when the product has recurring pricing enabled, and only while `price_recurring_calculated` is 0. [decimal(20,4) NOT NULL; applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1] and price_recurring_calculated not ['1']] */
 	price_recurring: number;
 	/** Recurring price is calculated — Which set of recurring price fields applies, independently of `price_calculated`. 0 (the default) prices the answer's recurring share with the static `price_recurring` and its group overrides. 1 prices it with the `calcmodel_recurring` calculation and its calculation overrides, and the static amount is ignored. Set it to 1 whenever you set `calcmodel_recurring` on an existing answer. On a create it is inferred from the calculation sent. Only meaningful when the product uses recurring pricing. [tinyint(1) unsigned NOT NULL; logical: boolean; applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1]] */
 	price_recurring_calculated: string;
-	/** Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress; applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1] and price_recurring_calculated in [1]] */
+	/** Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. [text NOT NULL; logical: json; only where CBX has the currencies and taxes (not in Magento); applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1] and price_recurring_calculated in [1]] */
 	price_recurring_calculation_overrides: string;
-	/** Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress; applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1] and price_recurring_calculated not ['1']] */
+	/** Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. [text NOT NULL; logical: json; only where CBX has the currencies and taxes (not in Magento); applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing in [1] and price_recurring_calculated not ['1']] */
 	price_recurring_overrides: string;
 	/** Enable this answer? — You can disable this answer temporarily. [int unsigned NOT NULL; logical: boolean] */
 	published: string;
@@ -144,12 +144,29 @@ interface ConfigboxRecordAnswer {
 	question_type: string | null;
 	/** Visibility rule — Condition deciding whether this answer applies. Empty means it always applies. A question can apply while one of its answers does not, which is the case that most often needs explaining - `GET /configuratorpage/explainQuestion` reports both. [longtext NOT NULL; logical: json] */
 	rules: string;
+	/** Height — What this answer does to the height of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_height_calc` when one is set. [decimal(20,4) NOT NULL] */
+	size_height: number;
+	/** Height calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. [int unsigned NULL; references calculation] */
+	size_height_calc: number | null;
+	size_height_calc_display_value: string | null;
+	/** Length — What this answer does to the length of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_length_calc` when one is set. [decimal(20,4) NOT NULL] */
+	size_length: number;
+	/** Length calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. [int unsigned NULL; references calculation] */
+	size_length_calc: number | null;
+	size_length_calc_display_value: string | null;
+	/** Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`. [varchar(16) NOT NULL; logical: enum] */
+	size_mode: string;
+	/** Width — What this answer does to the width of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_width_calc` when one is set. [decimal(20,4) NOT NULL] */
+	size_width: number;
+	/** Width calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. [int unsigned NULL; references calculation] */
+	size_width_calc: number | null;
+	size_width_calc_display_value: string | null;
 	/** SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. [varchar(60) NOT NULL] */
 	sku: string;
 	/** Title — The answer as the customer reads it, in the input and in summaries. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Visualization Image — This image will be inserted into the composite image once this answer gets selected. Please mind the stacking order value below. [varchar(255) NULL; applies when joinedby_question_id_to_questions_joinedby_page_id_to_pages_visualization_type in [composite]] */
 	visualization_image: string | null;
 	visualization_image_href: string;
@@ -164,9 +181,9 @@ interface ConfigboxRecordAnswer {
 	weight: number;
 }
 
-/** One #__configbox_calculations record, as ConfigboxModelCalculations::getRecord() returns it. */
+/** One #__cbx_calculations record, as Rovexo\CbxCore\Configurator\Models\CalculationsModel::getRecord() returns it. */
 interface ConfigboxRecordCalculation {
-	/** Calculation body — What the calculation computes, keyed by `type`: `{"formula": {"terms": [...]}}`, `{"matrix": {"rows": ..., "columns": ..., "lookup": ..., "cells": [...]}}` or `{"code": {"code": "A * 2", "questions": {"a": 11}}}`. NULL while there is none. Send it on a create to make the calculation complete in one request, or on an update to replace the body; leave it out to keep the body as it is. A refused body (a question of another product, a cell coordinate that is not an answer of the axis question, a code expression that does not parse) refuses the whole request with 422. Writing a `code` body needs the `code:write` scope as well. [derived, a shape the property declares - see the JSON schema] */
+	/** Calculation body — What the calculation computes, keyed by `type`: `{"formula": {"terms": [...]}}`, `{"matrix": {"rows": ..., "columns": ..., "lookup": ..., "cells": [...]}}` or `{"code": {"code": "A * 2", "questions": {"a": 11}}}`. NULL while there is none. Send it on a create to make the calculation complete in one request, or on an update to replace the body; leave it out to keep the body as it is. A refused body (a question of another product, a cell coordinate that is not an answer of the axis question, a code expression that does not parse) refuses the whole request with 422. Writing a `code` body needs the `code:manage` scope as well. [derived, a shape the property declares - see the JSON schema] */
 	body: { formula?: { terms?: Array<{  }>; raw?: string; reason?: string }; matrix?: { rows?: { question?: number; calculation?: number } | null; columns?: { question?: number; calculation?: number } | null; lookup?: "exact" | "nextHigher" | "nextLower"; round?: number | null; multiplicator?: number; quantityQuestion?: number | null; multiplierCalculation?: number | null; cells?: Array<{ row?: number; column?: number; value: number | string }> }; code?: { code: string; questions?: { a?: number; b?: number; c?: number; d?: number } } } | null;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -179,7 +196,7 @@ interface ConfigboxRecordCalculation {
 	type: string;
 }
 
-/** One #__configbox_calculation_codes record, as ConfigboxModelCalcCodes::getRecord() returns it. */
+/** One #__cbx_calculation_codes record, as Rovexo\CbxCore\Configurator\Models\CalcCodesModel::getRecord() returns it. */
 interface ConfigboxRecordCalculationCode {
 	/** Code — The PHP expression evaluated to produce the result. Runs on the server for every price calculation, so keep it side-effect free. [text NOT NULL] */
 	code: string;
@@ -199,7 +216,7 @@ interface ConfigboxRecordCalculationCode {
 	question_id_d_display_value: string | null;
 }
 
-/** One #__configbox_calculation_matrices record, as ConfigboxModelCalcMatrices::getRecord() returns it. */
+/** One #__cbx_calculation_matrices record, as Rovexo\CbxCore\Configurator\Models\CalcMatricesModel::getRecord() returns it. */
 interface ConfigboxRecordCalculationMatrix {
 	/** Calculated multiplier — Calculation producing the multiplier, used instead of the fixed `multiplicator` when set. [int unsigned NULL; references calculation] */
 	calcmodel_id_multi: number | null;
@@ -233,7 +250,34 @@ interface ConfigboxRecordCalculationMatrix {
 	row_type: string;
 }
 
-/** One #__configbox_chat_conversations record, as ConfigboxModelChatConversations::getRecord() returns it. */
+/** One #__cbx_carrier_accounts record, as Rovexo\CbxCore\Sales\Models\CarrierAccountsModel::getRecord() returns it. */
+interface ConfigboxRecordCarrierAccount {
+	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
+	id: number;
+	/** Active — Whether the checkout and quotes ask this account for prices. [varchar(1) NOT NULL; logical: boolean] */
+	is_active: string;
+	/** Test mode — Whether the carrier's test system is asked. Its prices are not real. [varchar(1) NOT NULL; logical: boolean] */
+	is_test: string;
+	/** Markup per order — Added once per order after the percentage, net, in the store's base currency. [decimal(20,4) NOT NULL] */
+	markup_fixed: number;
+	/** Markup in percent — Added to the carrier's price; negative for a discount. [decimal(10,4) NOT NULL] */
+	markup_percent: number;
+	/** Carrier module — Which module asks for prices: `usps`, `canadapost`, `easypost`, `sendcloud`, or one the store added. The module's own settings are posted as `carriersetting_<module>_<field>`. [varchar(60) NOT NULL; form-required; logical: enum] */
+	module_key: string;
+	/** Ordering — The place of the account among the others. [int NOT NULL] */
+	ordering: number;
+	/** Services offered — The carrier's service codes offered to buyers, one per line. Empty for all. [text NULL] */
+	services: string | null;
+	/** Settings — The module's settings together. Write-only: post the fields as `carriersetting_<module>_<field>` instead. [mediumtext NULL; sensitive - on this server-side record, but stripped from every API read] */
+	settings: string | null;
+	/** Tax class — Tax class applied to the carrier's prices. [int unsigned NULL; references tax-class] */
+	taxclass_id: number | null;
+	taxclass_id_display_value: string | null;
+	/** Title — How the account is named in the back office. Buyers do not see it. [varchar(200) NOT NULL; form-required] */
+	title: string;
+}
+
+/** One #__cbx_chat_conversations record, as Rovexo\CbxCore\Assistant\Models\ChatConversationsModel::getRecord() returns it. */
 interface ConfigboxRecordChatConversation {
 	/** Reached the cart — Whether the configuration was added to the cart during or after the conversation. [varchar(1) NOT NULL; logical: boolean] */
 	added_to_cart: string;
@@ -302,7 +346,7 @@ interface ConfigboxRecordChatConversation {
 	wish_count: number;
 }
 
-/** One #__configbox_chat_events record, as ConfigboxModelChatEvents::getRecord() returns it. */
+/** One #__cbx_chat_events record, as Rovexo\CbxCore\Assistant\Models\ChatEventsModel::getRecord() returns it. */
 interface ConfigboxRecordChatEvent {
 	/** Accepted — Whether the engine accepted the change. [varchar(1) NULL; logical: boolean] */
 	accepted: string | null;
@@ -341,7 +385,7 @@ interface ConfigboxRecordChatEvent {
 	turn_id_display_value: string | null;
 }
 
-/** One #__configbox_chat_outreach record, as ConfigboxModelChatOutreaches::getRecord() returns it. */
+/** One #__cbx_chat_outreach record, as Rovexo\CbxCore\Assistant\Models\ChatOutreachesModel::getRecord() returns it. */
 interface ConfigboxRecordChatOutreach {
 	/** Body — The message exactly as it went out - edits included. [mediumtext NULL] */
 	body: string | null;
@@ -359,7 +403,7 @@ interface ConfigboxRecordChatOutreach {
 	subject: string;
 }
 
-/** One #__configbox_chat_recommendations record, as ConfigboxModelChatRecommendations::getRecord() returns it. */
+/** One #__cbx_chat_recommendations record, as Rovexo\CbxCore\Assistant\Models\ChatRecommendationsModel::getRecord() returns it. */
 interface ConfigboxRecordChatRecommendation {
 	/** Assigned to (user id) — Platform user id of the account working on it - NULL while unassigned. Writing it hands the recommendation over like the back office does: the assignee is e-mailed and sees it in their dashboard, and the history gets a row. The assignee may set it in progress, ready for review and add notes. [int unsigned NULL] */
 	assigned_to_id: number | null;
@@ -431,7 +475,7 @@ interface ConfigboxRecordChatRecommendation {
 	vendor_reviewed_by_name: string;
 }
 
-/** One #__configbox_chat_recommendation_evidence record, as ConfigboxModelChatRecommendationEvidence::getRecord() returns it. */
+/** One #__cbx_chat_recommendation_evidence record, as Rovexo\CbxCore\Assistant\Models\ChatRecommendationEvidenceModel::getRecord() returns it. */
 interface ConfigboxRecordChatRecommendationEvidence {
 	/** Conversation — The journal row, while it still exists - NULL once retention pruning deleted it. [int unsigned NULL; references chat-conversation] */
 	conversation_id: number | null;
@@ -451,7 +495,7 @@ interface ConfigboxRecordChatRecommendationEvidence {
 	recommendation_id_display_value: string | null;
 }
 
-/** One #__configbox_chat_recommendation_notes record, as ConfigboxModelChatRecommendationNotes::getRecord() returns it. */
+/** One #__cbx_chat_recommendation_notes record, as Rovexo\CbxCore\Assistant\Models\ChatRecommendationNotesModel::getRecord() returns it. */
 interface ConfigboxRecordChatRecommendationNote {
 	/** Created at — When the note was written. [datetime NULL] */
 	created_at: string | null;
@@ -468,7 +512,7 @@ interface ConfigboxRecordChatRecommendationNote {
 	user_name: string;
 }
 
-/** One #__configbox_chat_turns record, as ConfigboxModelChatTurns::getRecord() returns it. */
+/** One #__cbx_chat_turns record, as Rovexo\CbxCore\Assistant\Models\ChatTurnsModel::getRecord() returns it. */
 interface ConfigboxRecordChatTurn {
 	/** Conversation — The conversation this exchange belongs to. [int unsigned NULL; form-required; references chat-conversation] */
 	conversation_id: number | null;
@@ -501,7 +545,7 @@ interface ConfigboxRecordChatTurn {
 	visitor_message: string | null;
 }
 
-/** One #__configbox_cities record, as ConfigboxModelCities::getRecord() returns it. */
+/** One #__cbx_cities record, as Rovexo\CbxCore\Store\Models\CitiesModel::getRecord() returns it. */
 interface ConfigboxRecordCity {
 	/** Name — The city or town name. [varchar(255) NOT NULL; form-required] */
 	city_name: string;
@@ -537,7 +581,7 @@ interface ConfigboxRecordCity {
 	tax_rate_tcr_1: string | null;
 }
 
-/** One #__cbx_company record, as ConfigboxModelCompany::getRecord() returns it. */
+/** One #__cbx_company record, as Rovexo\CbxCore\Customer\Models\CompanyModel::getRecord() returns it. */
 interface ConfigboxRecordCompany {
 	/** Street — First line of the company's address. [varchar(255) NULL] */
 	address_line1: string | null;
@@ -652,7 +696,7 @@ interface ConfigboxRecordCompany {
 	welcome_sent_at: string | null;
 }
 
-/** One #__configbox_connectors record, as ConfigboxModelConnectors::getRecord() returns it. */
+/** One #__cbx_connectors record, as Rovexo\CbxCore\Store\Models\ConnectorsModel::getRecord() returns it. */
 interface ConfigboxRecordConnector {
 	/** Runs after — Which system event the connector fires on. [varchar(1) NOT NULL; logical: boolean] */
 	after_system: string;
@@ -669,7 +713,7 @@ interface ConfigboxRecordConnector {
 	published: string;
 }
 
-/** One #__configbox_countries record, as ConfigboxModelCountries::getRecord() returns it. */
+/** One #__cbx_countries record, as Rovexo\CbxCore\Store\Models\CountriesModel::getRecord() returns it. */
 interface ConfigboxRecordCountry {
 	/** ISO alpha-2 — ISO 3166-1 alpha-2 code, e.g. `DE`. What addresses store. [varchar(2) NOT NULL; form-required] */
 	country_2_code: string;
@@ -688,11 +732,11 @@ interface ConfigboxRecordCountry {
 	/** Custom translatable field 1 — Free-text slot carrying one value per active language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	custom_translatable_1: string | null;
 	custom_translatable_1_de_DE: string;
-	custom_translatable_1_en_US: string;
+	custom_translatable_1_en_GB: string;
 	/** Custom translatable field 2 — Free-text slot carrying one value per active language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	custom_translatable_2: string | null;
 	custom_translatable_2_de_DE: string;
-	custom_translatable_2_en_US: string;
+	custom_translatable_2_en_GB: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** In EU VAT area — Whether the country is inside the EU VAT area. Drives reverse-charge determination, which is why it does not simply follow EU membership - some territories differ. [varchar(1) NOT NULL; logical: boolean] */
@@ -715,7 +759,7 @@ interface ConfigboxRecordCountry {
 	zones: number[];
 }
 
-/** One #__configbox_counties record, as ConfigboxModelCounties::getRecord() returns it. */
+/** One #__cbx_counties record, as Rovexo\CbxCore\Store\Models\CountiesModel::getRecord() returns it. */
 interface ConfigboxRecordCounty {
 	/** Name — The county or district name. [varchar(255) NOT NULL; form-required] */
 	county_name: string;
@@ -748,7 +792,7 @@ interface ConfigboxRecordCounty {
 	tax_rate_tcr_1: string | null;
 }
 
-/** One #__configbox_currencies record, as ConfigboxModelCurrencies::getRecord() returns it. */
+/** One #__cbx_currencies record, as Rovexo\CbxCore\Pricing\Models\CurrenciesModel::getRecord() returns it. */
 interface ConfigboxRecordCurrency {
 	/** Base currency — Whether this is the currency prices are stored in. Exactly one currency carries it. [varchar(1) NOT NULL; logical: boolean] */
 	base: string;
@@ -767,10 +811,10 @@ interface ConfigboxRecordCurrency {
 	/** Name — The currency's name as shown to customers. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__configbox_users record, as ConfigboxModelCustomers::getRecord() returns it. */
+/** One #__cbx_users record, as Rovexo\CbxCore\Customer\Models\CustomersModel::getRecord() returns it. */
 interface ConfigboxRecordCustomer {
 	/** AI agent use — The customer's own level in the decision whether an AI agent (a connected assistant, a machine client, a PunchOut account) may act for them: `inherit` - as the levels above say (the store setting for the customer's kind `agent_access_personal` / `agent_access_company` / `agent_access_partners`, then the customer group's `agent_access`, then the company's or sales partner's `agent_access`); `everyone` - allowed; `on_request` - not until a request is approved; `none` - not allowed. The most specific level that is not `inherit` decides. Before 3.8.95 the values were `default`, `enabled` and `blocked`; they are still accepted and read as `inherit`, `everyone` and `none`. Takes effect on the agent's next call; connections are not ended. [varchar(16) NOT NULL; logical: enum] */
 	agent_use: string;
@@ -867,7 +911,7 @@ interface ConfigboxRecordCustomer {
 	vat_number: string;
 }
 
-/** One #__configbox_groups record, as ConfigboxModelCustomerGroups::getRecord() returns it. */
+/** One #__cbx_groups record, as Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::getRecord() returns it. */
 interface ConfigboxRecordCustomerGroup {
 	/** AI agent use — The customer group's level in the decision whether an AI agent may act for a customer: `inherit` - as the store setting for the customer's kind says; `everyone` - allowed; `on_request` - not until a request is approved; `none` - not allowed. The customer's company or sales partner (`agent_access`) and the customer (`agent_use`) can say otherwise; the most specific level that is not `inherit` decides. For members of a company the company's customer group is the one read. [varchar(16) NULL; logical: enum] */
 	agent_access: string | null;
@@ -971,7 +1015,7 @@ interface ConfigboxRecordCustomerGroup {
 	enable_see_pricing: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
-	/** Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. [int unsigned NULL; form-required; references ConfigboxModelPlatformGroups; platforms: joomla, magento2] */
+	/** Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. [int unsigned NULL; form-required; references Rovexo\CbxCore\Customer\Models\PlatformGroupsModel; only where a customer group stands for a group of the host (Joomla, Magento)] */
 	joomla_user_group_id: number | null;
 	/** Company accounts may order without paying first — 1: people ordering for a company account (a direct-customer company) of this customer group place the Commerce order at once, on account - no payment step; the order is unpaid with an invoice to follow. 0: they pay online first where an online payment method is offered (the order exists once the payment went through). Approved sales partners always order on account; private customers of the group never do. An observer of `onConfigboxCommerceOrderOnAccount` can change the answer per order. [varchar(1) NOT NULL; logical: boolean] */
 	order_on_account: string;
@@ -988,48 +1032,48 @@ interface ConfigboxRecordCustomerGroup {
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_1: string | null;
 	title_discount_1_de_DE: string;
-	title_discount_1_en_US: string;
+	title_discount_1_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_2: string | null;
 	title_discount_2_de_DE: string;
-	title_discount_2_en_US: string;
+	title_discount_2_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_3: string | null;
 	title_discount_3_de_DE: string;
-	title_discount_3_en_US: string;
+	title_discount_3_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_4: string | null;
 	title_discount_4_de_DE: string;
-	title_discount_4_en_US: string;
+	title_discount_4_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_5: string | null;
 	title_discount_5_de_DE: string;
-	title_discount_5_en_US: string;
+	title_discount_5_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_recurring_1: string | null;
 	title_discount_recurring_1_de_DE: string;
-	title_discount_recurring_1_en_US: string;
+	title_discount_recurring_1_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_recurring_2: string | null;
 	title_discount_recurring_2_de_DE: string;
-	title_discount_recurring_2_en_US: string;
+	title_discount_recurring_2_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_recurring_3: string | null;
 	title_discount_recurring_3_de_DE: string;
-	title_discount_recurring_3_en_US: string;
+	title_discount_recurring_3_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_recurring_4: string | null;
 	title_discount_recurring_4_de_DE: string;
-	title_discount_recurring_4_en_US: string;
+	title_discount_recurring_4_en_GB: string;
 	/** Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title_discount_recurring_5: string | null;
 	title_discount_recurring_5_de_DE: string;
-	title_discount_recurring_5_en_US: string;
+	title_discount_recurring_5_en_GB: string;
 	/** Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title. [varchar(36) NULL] */
 	tracking_name: string | null;
 }
 
-/** One #__cbx_deal_stage record, as ConfigboxModelDealstages::getRecord() returns it. */
+/** One #__cbx_deal_stage record, as Rovexo\CbxCore\Sales\Models\DealStagesModel::getRecord() returns it. */
 interface ConfigboxRecordDealStage {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -1044,10 +1088,10 @@ interface ConfigboxRecordDealStage {
 	/** Stage name — The stage as sales partners read it, per language. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__cbx_eu_vat_rate record, as ConfigboxModelEuVatRates::getRecord() returns it. */
+/** One #__cbx_eu_vat_rate record, as Rovexo\CbxCore\Pricing\Models\EuVatRatesModel::getRecord() returns it. */
 interface ConfigboxRecordEuVatRate {
 	/** Rate category — Which of the country's rates: `standard`, `reduced`, `reduced_low` (the lower of two reduced rates), `super_reduced`, `zero` or `parking`. Tax classes name one (their EU rate category). [varchar(50) NOT NULL; form-required; logical: enum] */
 	category: string;
@@ -1067,12 +1111,12 @@ interface ConfigboxRecordEuVatRate {
 	valid_from: string | null;
 }
 
-/** One #__configbox_examples record, as ConfigboxModelExamples::getRecord() returns it. */
+/** One #__cbx_examples record, as Rovexo\CbxCore\Catalog\Models\ExamplesModel::getRecord() returns it. */
 interface ConfigboxRecordExample {
 	/** Description — Explanatory text shown with the example. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
+	description_en_GB: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int unsigned NOT NULL] */
@@ -1085,10 +1129,10 @@ interface ConfigboxRecordExample {
 	/** Title — Name of the example, shown to customers as a starting point. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__configbox_bom_changes record, as ConfigboxModelBomChanges::getRecord() returns it. */
+/** One #__cbx_bom_changes record, as Rovexo\CbxCore\Catalog\Models\BomChangesModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsChange {
 	/** Action — `create`, `update` or `delete`. [varchar(10) NOT NULL] */
 	action: string;
@@ -1112,7 +1156,7 @@ interface ConfigboxRecordMaterialsChange {
 	user_id: number | null;
 }
 
-/** One #__configbox_bom_groups record, as ConfigboxModelBomGroups::getRecord() returns it. */
+/** One #__cbx_bom_groups record, as Rovexo\CbxCore\Catalog\Models\BomGroupsModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsGroup {
 	/** Expectation — What the group promises about its rows for any configuration: empty (nothing), `exactly_one` or `at_least_one`. A configuration that breaks the promise is reported, never silently accepted. [varchar(20) NOT NULL; logical: enum] */
 	expect: string;
@@ -1132,7 +1176,7 @@ interface ConfigboxRecordMaterialsGroup {
 	title: string;
 }
 
-/** One #__configbox_bom_kits record, as ConfigboxModelBomKits::getRecord() returns it. */
+/** One #__cbx_bom_kits record, as Rovexo\CbxCore\Catalog\Models\BomKitsModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsKit {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -1144,7 +1188,7 @@ interface ConfigboxRecordMaterialsKit {
 	ordering: number;
 }
 
-/** One #__configbox_bom_kit_items record, as ConfigboxModelBomKitItems::getRecord() returns it. */
+/** One #__cbx_bom_kit_items record, as Rovexo\CbxCore\Catalog\Models\BomKitItemsModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsKitItem {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -1165,7 +1209,7 @@ interface ConfigboxRecordMaterialsKitItem {
 	quantity: number;
 }
 
-/** One #__configbox_bom_reference_configs record, as ConfigboxModelBomReferenceConfigs::getRecord() returns it. */
+/** One #__cbx_bom_reference_configs record, as Rovexo\CbxCore\Catalog\Models\BomReferenceConfigsModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsReference {
 	/** Expected result — The accepted purchasing list and problems: `{"parts": [{"partNumber", "unit", "quantity"}], "problems": []}`. Empty on create means the first run adopts its own result as the baseline. [text NULL] */
 	expected: string | null;
@@ -1189,7 +1233,7 @@ interface ConfigboxRecordMaterialsReference {
 	title: string;
 }
 
-/** One #__configbox_bom_items record, as ConfigboxModelBomItems::getRecord() returns it. */
+/** One #__cbx_bom_items record, as Rovexo\CbxCore\Catalog\Models\BomItemsModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsRow {
 	/** Grid — For kind `choice`: the cells, one per answer (or pair of answers) - `{row_answer_id, column_answer_id, part_id}`. `column_answer_id` is 0 without a second question. A `part_id` of null says the combination needs no part; an answer with no cell is undecided and resolves to a problem line. Sending the field replaces every cell; leaving it out keeps them. [derived, a shape the property declares - see the JSON schema; applies when kind in [choice]] */
 	choices: Array<{ row_answer_id: number; column_answer_id: number; part_id: number | null }>;
@@ -1273,7 +1317,7 @@ interface ConfigboxRecordMaterialsRow {
 	valid_to: string | null;
 }
 
-/** One #__configbox_bom_item_attributes record, as ConfigboxModelBomItemAttributes::getRecord() returns it. */
+/** One #__cbx_bom_item_attributes record, as Rovexo\CbxCore\Catalog\Models\BomItemAttributesModel::getRecord() returns it. */
 interface ConfigboxRecordMaterialsRowAttribute {
 	/** Materials row — The row this attribute belongs to. [int unsigned NULL; form-required; references materials-row] */
 	bom_item_id: number | null;
@@ -1296,16 +1340,16 @@ interface ConfigboxRecordMaterialsRowAttribute {
 	value: string;
 }
 
-/** One #__configbox_notifications record, as ConfigboxModelNotifications::getRecord() returns it. */
+/** One #__cbx_notifications record, as Rovexo\CbxCore\Store\Models\NotificationsModel::getRecord() returns it. */
 interface ConfigboxRecordNotification {
 	/** Customer body — Body of the message sent to the customer. Accepts HTML and placeholders. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when send_customer in [1]] */
 	body: string | null;
 	body_de_DE: string;
-	body_en_US: string;
+	body_en_GB: string;
 	/** Manager body — Body of the copy sent to the store's managers. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when send_manager in [1]] */
 	bodymanager: string | null;
 	bodymanager_de_DE: string;
-	bodymanager_en_US: string;
+	bodymanager_en_GB: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** Name — Identifies the notification in the admin. Not sent to anyone. [varchar(255) NOT NULL; form-required] */
@@ -1319,14 +1363,14 @@ interface ConfigboxRecordNotification {
 	/** Customer subject — Subject line of the message sent to the customer. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when send_customer in [1]] */
 	subject: string | null;
 	subject_de_DE: string;
-	subject_en_US: string;
+	subject_en_GB: string;
 	/** Manager subject — Subject line of the copy sent to the store's managers. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when send_manager in [1]] */
 	subjectmanager: string | null;
 	subjectmanager_de_DE: string;
-	subjectmanager_en_US: string;
+	subjectmanager_en_GB: string;
 }
 
-/** One #__cbx_order_line record, as ConfigboxModelOrderLine::getRecord() returns it. */
+/** One #__cbx_order_line record, as Rovexo\CbxCore\Sales\Models\OrderLineModel::getRecord() returns it. */
 interface ConfigboxRecordOrderLine {
 	/** Created — When this record was first written. Set once, on insert, and maintained automatically - never send it. [datetime NULL] */
 	created_at: string | null;
@@ -1373,7 +1417,7 @@ interface ConfigboxRecordOrderLine {
 	updated_at: string | null;
 }
 
-/** One #__cbx_order_line_config record, as ConfigboxModelOrderLineConfig::getRecord() returns it. */
+/** One #__cbx_order_line_config record, as Rovexo\CbxCore\Sales\Models\OrderLineConfigModel::getRecord() returns it. */
 interface ConfigboxRecordOrderLineConfig {
 	/** Answer — The answer chosen, for answer-based questions. Empty for free input. [int unsigned NULL] */
 	answer_id: number | null;
@@ -1402,7 +1446,7 @@ interface ConfigboxRecordOrderLineConfig {
 	weight: number;
 }
 
-/** One #__cbx_order_tax_rate record, as ConfigboxModelOrderTaxRate::getRecord() returns it. */
+/** One #__cbx_order_tax_rate record, as Rovexo\CbxCore\Sales\Models\OrderTaxRateModel::getRecord() returns it. */
 interface ConfigboxRecordOrderTaxRate {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -1424,20 +1468,20 @@ interface ConfigboxRecordOrderTaxRate {
 	taxable_amount: number;
 }
 
-/** One #__configbox_pages record, as ConfigboxModelPages::getRecord() returns it. */
+/** One #__cbx_pages record, as Rovexo\CbxCore\Catalog\Models\PagesModel::getRecord() returns it. */
 interface ConfigboxRecordPage {
 	/** CSS classes — Space-separated classes added to the page's wrapper element in the storefront. Presentation only. [varchar(255) NOT NULL] */
 	css_classes: string;
 	/** Intro content — Rich text rendered above the page's questions. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
+	description_en_GB: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
-	/** URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	/** URL segment — The page's slug in configurator URLs. Generated from the title when left empty; must be unique within the product. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	label: string | null;
 	label_de_DE: string;
-	label_en_US: string;
+	label_en_GB: string;
 	/** Template — If you have custom templates for configurator pages set you can choose one here to display the page in a custom design. [varchar(100) NULL] */
 	layoutname: string | null;
 	/** Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int NOT NULL] */
@@ -1454,10 +1498,10 @@ interface ConfigboxRecordPage {
 	/** Title — The page heading, and its label in the configurator's step navigation. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__configbox_parts record, as ConfigboxModelParts::getRecord() returns it. */
+/** One #__cbx_bom_parts record, as Rovexo\CbxCore\Catalog\Models\PartsModel::getRecord() returns it. */
 interface ConfigboxRecordPart {
 	/** Created at — When the part was first recorded. [datetime NULL] */
 	created_at: string | null;
@@ -1494,7 +1538,7 @@ interface ConfigboxRecordPart {
 	weight: number | null;
 }
 
-/** One #__configbox_part_sources record, as ConfigboxModelPartSources::getRecord() returns it. */
+/** One #__cbx_part_sources record, as Rovexo\CbxCore\Catalog\Models\PartSourcesModel::getRecord() returns it. */
 interface ConfigboxRecordPartSource {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -1516,7 +1560,7 @@ interface ConfigboxRecordPartSource {
 	title: string;
 }
 
-/** One #__configbox_part_sync_log record, as ConfigboxModelPartSyncRuns::getRecord() returns it. */
+/** One #__cbx_part_sync_log record, as Rovexo\CbxCore\Catalog\Models\PartSyncRunsModel::getRecord() returns it. */
 interface ConfigboxRecordPartSyncRun {
 	/** Adopted — How many parts the run adopted. [int NOT NULL] */
 	adopted_count: number;
@@ -1545,7 +1589,7 @@ interface ConfigboxRecordPartSyncRun {
 	updated_count: number;
 }
 
-/** One #__cbx_party record, as ConfigboxModelParty::getRecord() returns it. */
+/** One #__cbx_party record, as Rovexo\CbxCore\Customer\Models\PartyModel::getRecord() returns it. */
 interface ConfigboxRecordParty {
 	/** Company name — The company a person buys for, given with buyer type `company`. Copied onto the billing address of new orders and quotes. Not the name of a company account (see companies). [varchar(255) NULL; applies when kind in [person]] */
 	buyer_company_name: string | null;
@@ -1593,7 +1637,7 @@ interface ConfigboxRecordParty {
 	updated_at: string | null;
 }
 
-/** One #__cbx_party_relationship record, as ConfigboxModelPartyRelationship::getRecord() returns it. */
+/** One #__cbx_party_relationship record, as Rovexo\CbxCore\Customer\Models\PartyRelationshipModel::getRecord() returns it. */
 interface ConfigboxRecordPartyRelationship {
 	/** Created — When this record was first written. Set once, on insert, and maintained automatically - never send it. [datetime NULL] */
 	created_at: string | null;
@@ -1615,7 +1659,7 @@ interface ConfigboxRecordPartyRelationship {
 	valid_to: string | null;
 }
 
-/** One #__cbx_payment record, as ConfigboxModelCommercePayment::getRecord() returns it. */
+/** One #__cbx_payment record, as Rovexo\CbxCore\Payment\Models\CommercePaymentModel::getRecord() returns it. */
 interface ConfigboxRecordPayment {
 	/** Amount — The amount of this payment, as a decimal in `currency`. [decimal(20,4) NOT NULL] */
 	amount: number;
@@ -1639,7 +1683,7 @@ interface ConfigboxRecordPayment {
 	updated_at: string | null;
 }
 
-/** One #__configbox_payment_methods record, as ConfigboxModelPaymentMethods::getRecord() returns it. */
+/** One #__cbx_payment_methods record, as Rovexo\CbxCore\Payment\Models\PaymentMethodsModel::getRecord() returns it. */
 interface ConfigboxRecordPaymentMethod {
 	/** Legacy connector — Choose from one of the installed payment classes. After saving you will see additional specific settings at the bottom of the form. [varchar(100) NULL; applies when provider in []] */
 	connector_name: string | null;
@@ -1650,7 +1694,7 @@ interface ConfigboxRecordPaymentMethod {
 	/** Description — Explanatory text shown with the option at checkout. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	desc: string | null;
 	desc_de_DE: string;
-	desc_en_US: string;
+	desc_en_GB: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int NOT NULL] */
@@ -1675,10 +1719,10 @@ interface ConfigboxRecordPaymentMethod {
 	/** Name — The payment option as customers read it at checkout. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__cbx_payment_provider record, as ConfigboxModelPaymentProvider::getRecord() returns it. */
+/** One #__cbx_payment_provider record, as Rovexo\CbxCore\Payment\Models\PaymentProviderModel::getRecord() returns it. */
 interface ConfigboxRecordPaymentProvider {
 	/** Created — When this record was first written. Set once, on insert, and maintained automatically - never send it. [datetime NULL] */
 	created_at: string | null;
@@ -1697,24 +1741,24 @@ interface ConfigboxRecordPaymentProvider {
 	/** Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string | null;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Last changed — When this record was last written. Maintained automatically - never send it. [datetime NULL] */
 	updated_at: string | null;
 }
 
-/** One #__configbox_products record, as ConfigboxModelProducts::getRecord() returns it. */
+/** One #__cbx_products record, as Rovexo\CbxCore\Catalog\Models\ProductsModel::getRecord() returns it. */
 interface ConfigboxRecordProduct {
 	/** AI assistant advice — Free-text guidance for an AI assistant configuring this product, surfaced in the storefront MCP tools as `aiAdvice`. For what is specific to THIS product and not derivable from its questions and rules - a sensible order to ask in, which answers usually decide the rest, a constraint the rules cannot express, vocabulary a customer is likely to use. Empty for most products; the generic advice about how a configurator behaves is already given to assistants. [text NOT NULL] */
 	ai_agent_advice: string | null;
-	/** Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. [decimal(20,4) unsigned NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Base price — Starting price of the configuration before any answer or calculation adds to it, in the store's base currency and net of tax. [decimal(20,4) unsigned NOT NULL; only where CBX shows the products (not in Magento)] */
 	baseprice: number;
-	/** Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress] */
+	/** Base price overrides — Per customer-group base prices, as a JSON array. Empty is `[]`, never an empty string - a blank here is what once produced a 500 on the product list. [text NOT NULL; logical: json; only where CBX shows the products (not in Magento)] */
 	baseprice_overrides: string;
-	/** Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. [decimal(20,4) unsigned NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Recurring base price — Starting recurring (subscription) price. Only used when `use_recurring_pricing` is set. [decimal(20,4) unsigned NOT NULL; only where CBX shows the products (not in Magento)] */
 	baseprice_recurring: number;
-	/** Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. [text NOT NULL; logical: json; platforms: joomla, standalone, wordpress] */
+	/** Recurring base price overrides — Per customer-group recurring base prices, as a JSON array. Empty is `[]`, never an empty string. [text NOT NULL; logical: json; only where CBX shows the products (not in Magento)] */
 	baseprice_recurring_overrides: string;
-	/** Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. [decimal(20,4) unsigned NOT NULL; platforms: joomla, standalone, wordpress; default differs on magento2: 0] */
+	/** Base weight — Weight of the configuration before any answer adds to it, in the store's weight unit. [decimal(20,4) unsigned NOT NULL; only where CBX shows the products (not in Magento); default elsewhere 0] */
 	baseweight: number;
 	/** Materials list revision — Read-only. Incremented by every change to the product's rows, groups or references; frozen onto order lines. [int NOT NULL] */
 	bom_revision: number;
@@ -1728,58 +1772,68 @@ interface ConfigboxRecordProduct {
 	configuration_code_pattern: string;
 	/** Configuration code settings — The settings of the chosen generator. Write-only: post them as `csetting_<generator>_<setting>` instead of this. [mediumtext NULL; sensitive - on this server-side record, but stripped from every API read] */
 	configuration_code_settings: string | null;
-	/** Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	/** Custom Price Text — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	custom_price_text: string | null;
 	custom_price_text_de_DE: string;
-	custom_price_text_en_US: string;
-	/** Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	custom_price_text_en_GB: string;
+	/** Custom Price Text Recurring Price — A custom text to display instead of the base price, e.g. 100-600 Euro. Use %s as placeholder for the price or use [100] to change 100 in the current currency. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	custom_price_text_recurring: string | null;
 	custom_price_text_recurring_de_DE: string;
-	custom_price_text_recurring_en_US: string;
-	/** Description — Rich text shown on the product's own page. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	custom_price_text_recurring_en_GB: string;
+	/** Made in — ID of the country the product is made in. Goes on the customs papers. [int unsigned NULL; references country] */
+	customs_origin_country: number | null;
+	/** Customs tariff number — The HS or tariff number of the product, digits only. Goes on the customs papers of parcels that leave the customs area. [varchar(20) NOT NULL] */
+	customs_tariff_number: string;
+	/** Description — Rich text shown on the product's own page. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
-	/** Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. [int unsigned NULL; platforms: joomla, standalone, wordpress] */
+	description_en_GB: string;
+	/** Dispatch time — Delivery lead time shown to customers, as free text. Display only; it does not affect any calculation. [int unsigned NULL; only where CBX shows the products (not in Magento)] */
 	dispatch_time: number | null;
 	/** ECLASS code — Classification code in the ECLASS standard, e.g. 21-01-04-90. [varchar(255) NULL] */
 	eclass_code: string | null;
-	/** Reviews — Whether customer reviews are shown and accepted for this product. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Reviews — Whether customer reviews are shown and accepted for this product. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	enable_reviews: string;
-	/** External reviews id — Identifier used by a third-party review provider to match this product. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress; applies when enable_reviews in [1, 2]] */
+	/** External reviews id — Identifier used by a third-party review provider to match this product. [varchar(255) NOT NULL; only where CBX shows the products (not in Magento); applies when enable_reviews in [1, 2]] */
 	external_reviews_id: string;
-	/** Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. [varchar(8) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Gallery picture shape — The aspect ratio of the product page slideshow's picture boxes and small pictures: `4-3` (the default), `3-2`, `16-9` or `1-1`. A picture of another shape is trimmed to fill the box; the large view in the dialog shows it whole. Presentation only. [varchar(8) NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	gallery_ratio: string;
 	/** GTIN — Global Trade Item Number (EAN/UPC), 8 to 14 digits. Published in the catalogue and in the product page's structured data. [varchar(255) NULL] */
 	gtin: string | null;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
-	/** URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	/** URL segment — The product's slug in storefront URLs. Generated from the title when left empty; must be unique. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	label: string | null;
 	label_de_DE: string;
-	label_en_US: string;
-	/** Layout — Template override used to render this product's configurator. Empty uses the store default. [varchar(100) NULL; platforms: joomla, standalone, wordpress; applies when product_details_page_type in [configbox_page]] */
+	label_en_GB: string;
+	/** Layout — Template override used to render this product's configurator. Empty uses the store default. [varchar(100) NULL; only where CBX shows the products (not in Magento); applies when product_details_page_type in [configbox_page]] */
 	layoutname: string | null;
-	/** Long description — Secondary rich text for a product detail pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress; applies when product_details_page_type in [configbox_page]] */
+	/** Long description — Secondary rich text for a product detail pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento); applies when product_details_page_type in [configbox_page]] */
 	longdescription: string | null;
 	longdescription_de_DE: string;
-	longdescription_en_US: string;
-	/** Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. [tinyint unsigned NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	longdescription_en_GB: string;
+	/** Made to specification — Whether the product is made to the customer's specification or clearly personalised, so the consumer's right of withdrawal does not apply (Art. 16(c) Directive 2011/83/EU): 1 = yes, 0 = no, 2 = follow the store setting `made_to_spec_default`. The checkout shows a notice for such products and the withdrawal button leaves them out. [tinyint unsigned NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	made_to_spec: string;
 	/** Manufacturer part number — The manufacturer's own part number, where it differs from the SKU. [varchar(255) NULL] */
 	mpn: string | null;
 	/** Order unit — Unit of measure as a UN/ECE Recommendation 20 code (C62 = piece). Empty means piece. [varchar(255) NULL] */
 	order_unit: string | null;
-	/** Configurator page layout — Where the product picture (`visualization`), the selections overview (`overview`) and the questions (`configurator`) go on the configurator page, per screen size: a preset by name, or `custom` with `desktop`, `tablet` and `phone`. `{"preset":"default"}` uses the store's default (settings `page_layout`). Normalised on write: the questions are always visible, each block appears once, a left column width outside 3-9 becomes 7. A block hidden at every size is not rendered. Not used on Magento. [text NULL; platforms: joomla, standalone, wordpress] */
+	/** Configurator page layout — Where the product picture (`visualization`), the selections overview (`overview`) and the questions (`configurator`) go on the configurator page, per screen size: a preset by name, or `custom` with `desktop`, `tablet` and `phone`. `{"preset":"default"}` uses the store's default (settings `page_layout`). Normalised on write: the questions are always visible, each block appears once, a left column width outside 3-9 becomes 7. A block hidden at every size is not rendered. Not used on Magento. [text NULL; only where CBX shows the products (not in Magento)] */
 	page_layout: { preset: "default" | "standard" | "configurator-left" | "picture-top" | "one-column" | "no-picture" | "custom"; desktop?: { left?: number; blocks?: Array<{ block: "visualization" | "overview" | "configurator"; place: "top" | "left" | "right"; visible: boolean }> }; tablet?: { left?: number; blocks?: Array<{ block: "visualization" | "overview" | "configurator"; place: "top" | "left" | "right"; visible: boolean }> }; phone?: { blocks?: Array<{ block: "visualization" | "overview" | "configurator"; visible: boolean }> } };
-	/** Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress; default differs on magento2: 0] */
+	/** Block Navigation if selections are missing. — Choose yes to force the customer to make all required selections before moving to the next page. Adding to the cart is always blocked until all selections are made. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento); default elsewhere 0] */
 	page_nav_block_on_missing_selections: string;
-	/** Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress; default differs on magento2: 0; applies when page_nav_show_buttons in [1, 2]] */
+	/** Show cart button only on last page — When you choose yes, the add-to-cart button shows only on the last page. Otherwise it will show on all pages. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento); default elsewhere 0; applies when page_nav_show_buttons in [1, 2]] */
 	page_nav_cart_button_last_page_only: string;
 	/** Show page navigation with next and previous buttons — Choose yes to show next and previous buttons below the page questions. [varchar(50) NOT NULL; logical: enum] */
 	page_nav_show_buttons: string;
 	/** Show page navigation using tabs — Choose yes to show page tabs above the page questions. [varchar(50) NOT NULL; logical: enum] */
 	page_nav_show_tabs: string;
+	/** Packaging on each side — Thickness of the packaging on every side of a parcel, in the store's length unit. Added twice to each side. [decimal(20,4) NOT NULL] */
+	parcel_padding: number;
+	/** Pieces per parcel — How many pieces go into one parcel. The ordered quantity is split by it; pieces are stacked on their shortest side. [int unsigned NOT NULL] */
+	parcel_pieces: number;
+	/** Weight of the packaging — What the packaging of one parcel weighs, in the store's weight unit. [decimal(20,4) NOT NULL] */
+	parcel_weight: number;
 	/** Sales partner commission — Commission a sales partner earns on this product, as a percentage of its net value. Empty = the partner's or the store's percentage applies. A sales-partner-product row wins over this. [decimal(5,2) NULL] */
 	partner_commission_percent: number | null;
 	/** Sales partner overage share — The share of the overage (what a partner sells for above the store's price) a sales partner keeps on this product, as a percentage. Empty = the partner's or the store's percentage applies. [decimal(5,2) NULL] */
@@ -1820,15 +1874,15 @@ interface ConfigboxRecordProduct {
 	pm_show_payment_options: string;
 	/** Overview shown first — Which of the two selection overviews (one-off and recurring prices) comes first on configurator pages: 1 one-off, 0 recurring, 2 the shop-wide setting. Only relevant when `use_recurring_pricing` is set. [varchar(50) NOT NULL; logical: enum; applies when use_recurring_pricing in [1]] */
 	pm_show_regular_first: string;
-	/** Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress; applies when use_recurring_pricing in [1]] */
+	/** Price Label — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento); applies when use_recurring_pricing in [1]] */
 	pricelabel: string | null;
 	pricelabel_de_DE: string;
-	pricelabel_en_US: string;
-	/** Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	pricelabel_en_GB: string;
+	/** Price Label Recurring — Use this text to explain the purpose of the price. E.g. Setup cost, downpayment etc. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	pricelabel_recurring: string | null;
 	pricelabel_recurring_de_DE: string;
-	pricelabel_recurring_en_US: string;
-	/** Product image — Image shown in product lists and on the product page. Unrelated to the configurator visualisation - that uses `visualization_base_image`. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	pricelabel_recurring_en_GB: string;
+	/** Product image — Image shown in product lists and on the product page. Unrelated to the configurator visualisation - that uses `visualization_base_image`. [varchar(255) NOT NULL; only where CBX shows the products (not in Magento)] */
 	prod_image: string;
 	prod_image_href: string;
 	prod_image_path: string;
@@ -1843,49 +1897,55 @@ interface ConfigboxRecordProduct {
 	/** Custom Field 5 — You can access this field with the key product_custom_5. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	product_custom_5: string | null;
 	product_custom_5_de_DE: string;
-	product_custom_5_en_US: string;
+	product_custom_5_en_GB: string;
 	/** Custom Field 6 — You can access this field with the key product_custom_6. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	product_custom_6: string | null;
 	product_custom_6_de_DE: string;
-	product_custom_6_en_US: string;
-	/** Show product detail panes in configurator pages — See the section product detail panes below. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	product_custom_6_en_GB: string;
+	/** Show product detail panes in configurator pages — See the section product detail panes below. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	product_detail_panes_in_configurator_steps: string;
-	/** Show product detail panes in product pages — See the section product detail panes below. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress; applies when product_details_page_type in [configbox_page]] */
+	/** Show product detail panes in product pages — See the section product detail panes below. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento); applies when product_details_page_type in [configbox_page]] */
 	product_detail_panes_in_product_pages: string;
-	/** Product panes display method — Choose the way the product detail panes should be displayed. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Product panes display method — Choose the way the product detail panes should be displayed. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	product_detail_panes_method: string;
-	/** Details page — Which kind of product detail page is rendered before the configurator, if any. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Details page — Which kind of product detail page is rendered before the configurator, if any. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	product_details_page_type: string;
-	/** Details URL — External URL used when the details page type points elsewhere. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress; applies when product_details_page_type in [cms_page]] */
+	/** Details URL — External URL used when the details page type points elsewhere. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento); applies when product_details_page_type in [cms_page]] */
 	product_details_url: string | null;
 	product_details_url_de_DE: string;
-	product_details_url_en_US: string;
-	/** In which product lists do you want to show this product? — Manage product lists in the menu to the left. [derived array of assigned ids, from the xref table; references product-list; platforms: joomla, standalone, wordpress] */
+	product_details_url_en_GB: string;
+	/** In which product lists do you want to show this product? — Manage product lists in the menu to the left. [derived array of assigned ids, from the xref table; references product-list; only where CBX shows the products (not in Magento)] */
 	product_list_ids: number[];
-	/** Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Published — Whether the product is live. An unpublished product stays readable through the API but cannot be configured or bought. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	published: string;
-	/** Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	/** Recurring Interval — The interval recurring prices are due. E.g. 'monthly'. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	recurring_interval: string | null;
 	recurring_interval_de_DE: string;
-	recurring_interval_en_US: string;
-	/** Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	recurring_interval_en_GB: string;
+	/** Offer to buy it as shown — For a configurable product with `show_buy_button` on: whether the product list and the product page offer Buy beside Configure when the preset answers already make a complete configuration. Off, the customer always goes through the configurator. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	show_buy_as_shown: string;
-	/** Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show buy button — Whether the product list and the product page offer Buy. Off, neither does; for a configurable product `show_buy_as_shown` decides as well. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	show_buy_button: string;
-	/** Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show a product details button on product list page? — Be sure to make appropriate settings at Display on Product detail pages. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	show_product_details_button: string;
-	/** SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress; default differs on magento2: 0] */
+	/** Height — The height of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then. [decimal(20,4) NOT NULL] */
+	size_height: number;
+	/** Length — The length of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then. [decimal(20,4) NOT NULL] */
+	size_length: number;
+	/** Width — The width of one piece before any choice changes it, in the store's length unit. 0 means not known: carriers give no price then. [decimal(20,4) NOT NULL] */
+	size_width: number;
+	/** SKU — Stock keeping unit for the product. Carried onto order lines, so it is what an ERP or fulfilment integration matches on. [varchar(255) NOT NULL; only where CBX shows the products (not in Magento); default elsewhere 0] */
 	sku: string;
-	/** Tax class — Tax class applied to the one-off total. [int unsigned NULL; references tax-class; platforms: joomla, standalone, wordpress] */
+	/** Tax class — Tax class applied to the one-off total. [int unsigned NULL; references tax-class; only where CBX shows the products (not in Magento)] */
 	taxclass_id: number | null;
 	taxclass_id_display_value: string | null;
-	/** Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. [int unsigned NULL; references tax-class; platforms: joomla, standalone, wordpress] */
+	/** Recurring tax class — Tax class applied to the recurring total, which may differ from the one-off rate. [int unsigned NULL; references tax-class; only where CBX shows the products (not in Magento)] */
 	taxclass_recurring_id: number | null;
 	taxclass_recurring_id_display_value: string | null;
 	/** Title — The product name as customers read it, in listings, the configurator and summaries. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Tracking category — Levels separated by ` > `, five at most: `item_category` to `item_category5`, `product_type` in Google feeds. [varchar(500) NULL] */
 	tracking_category: string | null;
 	/** Google product category — Numeric ID of the Google product taxonomy. [varchar(16) NULL] */
@@ -1900,7 +1960,7 @@ interface ConfigboxRecordProduct {
 	tracking_linkedin_id: string | null;
 	/** UNSPSC code — Classification code in the UNSPSC standard, eight digits. [varchar(255) NULL] */
 	unspsc_code: string | null;
-	/** Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Recurring pricing — Whether this product carries a second, recurring total alongside the one-off one. Off makes every `*_recurring` field inert. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	use_recurring_pricing: string;
 	/** Base image — Bottom layer of a `composite` visualisation, over which the selected answers' images are stacked. Ignored for the other visualisation types. The record also carries read-only `visualization_base_image_href` and `visualization_base_image_path`. [varchar(255) NOT NULL; applies when visualization_type in [composite]] */
 	visualization_base_image: string;
@@ -1912,24 +1972,24 @@ interface ConfigboxRecordProduct {
 	visualization_settings: string | null;
 	/** Visualisation — Which viewer the configurator renders beside the questions. `none` shows no visualisation; `composite` stacks the selected answers' images over `visualization_base_image`, ordered by each answer's `visualization_stacking`; `generated` shows the image or 3D model that `visualization_renderer` makes of the selections. [varchar(50) NOT NULL; logical: enum] */
 	visualization_type: string;
-	/** Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. [decimal(20,4) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Reference price — Struck-through price shown beside the total to indicate a reduction. Display only; never enters a total. [decimal(20,4) NOT NULL; only where CBX shows the products (not in Magento)] */
 	was_price: number;
-	/** Recurring reference price — Struck-through recurring price. Display only; never enters a total. [decimal(20,4) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Recurring reference price — Struck-through recurring price. Display only; never enters a total. [decimal(20,4) NOT NULL; only where CBX shows the products (not in Magento)] */
 	was_price_recurring: number;
 }
 
-/** One #__configbox_product_detail_panes record, as ConfigboxModelProductDetailPanes::getRecord() returns it. */
+/** One #__cbx_product_detail_panes record, as Rovexo\CbxCore\Catalog\Models\ProductDetailPanesModel::getRecord() returns it. */
 interface ConfigboxRecordProductDetailPane {
 	/** Content — Rich text shown in the pane. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	content: string | null;
 	content_de_DE: string;
-	content_en_US: string;
+	content_en_GB: string;
 	/** CSS classes — Space-separated classes added to the pane's wrapper element. Presentation only. [varchar(255) NOT NULL] */
 	css_classes: string;
 	/** Heading — The pane's title, shown as its tab or accordion label. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	heading: string;
 	heading_de_DE: string;
-	heading_en_US: string;
+	heading_en_GB: string;
 	/** Heading Icon — The symbol is decorative and will be displayed next to the heading. [varchar(255) NOT NULL] */
 	heading_icon_filename: string;
 	heading_icon_filename_href: string;
@@ -1945,7 +2005,7 @@ interface ConfigboxRecordProductDetailPane {
 	product_title: string | null;
 }
 
-/** One #__cbx_product_group_rate record, as ConfigboxModelProductGroupRates::getRecord() returns it. */
+/** One #__cbx_product_group_rate record, as Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel::getRecord() returns it. */
 interface ConfigboxRecordProductGroupRate {
 	/** Commission — The commission sales partners of this customer group earn on this product, as a percentage. Empty = no override. [decimal(5,2) NULL] */
 	commission_percent: number | null;
@@ -1965,21 +2025,21 @@ interface ConfigboxRecordProductGroupRate {
 	updated_at: string | null;
 }
 
-/** One #__configbox_lists record, as ConfigboxModelLists::getRecord() returns it. */
+/** One #__cbx_lists record, as Rovexo\CbxCore\Catalog\Models\ListsModel::getRecord() returns it. */
 interface ConfigboxRecordProductList {
 	/** Description — Rich text rendered above the products. Accepts HTML. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
+	description_en_GB: string;
 	/** Featured product — The product shown large above the cards of the unfiltered list. Null for none. Shown only while the product is published and assigned to this list. [int unsigned NULL; references product] */
 	featured_product_id: number | null;
 	featured_product_id_display_value: string | null;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
-	/** URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: joomla, standalone, wordpress] */
+	/** URL segment — The list's slug in its storefront address. Generated from the title when left empty. A word that is taken (by another list, a product or a page of the shop) gets a number behind it; the returned record has the final one. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where CBX shows the products (not in Magento)] */
 	label: string | null;
 	label_de_DE: string;
-	label_en_US: string;
+	label_en_GB: string;
 	/** Template — If you created special templates for product overviews you can choose it here. [varchar(100) NULL] */
 	layoutname: string | null;
 	/** Ordering — The list's place among the product lists. The category chips of a product list follow it where the store setting `product_list_chip_order` is `ordering`. [int NOT NULL] */
@@ -1991,7 +2051,7 @@ interface ConfigboxRecordProductList {
 	/** Title — The product list's name, shown as the heading of its storefront page. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Tracking category — Category path for products without one of their own. [varchar(500) NULL] */
 	tracking_category: string | null;
 	/** Tracking ID — `item_list_id` in GA4. Generated from the title when empty. [varchar(50) NULL] */
@@ -2000,7 +2060,7 @@ interface ConfigboxRecordProductList {
 	tracking_list_name: string | null;
 }
 
-/** One #__configbox_xref_list_product record, as ConfigboxModelProductListAssignments::getRecord() returns it. */
+/** One #__cbx_xref_list_product record, as Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel::getRecord() returns it. */
 interface ConfigboxRecordProductListAssignment {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -2014,12 +2074,12 @@ interface ConfigboxRecordProductListAssignment {
 	product_id_display_value: string | null;
 }
 
-/** One #__configbox_product_media record, as ConfigboxModelProductMedia::getRecord() returns it. */
+/** One #__cbx_product_media record, as Rovexo\CbxCore\Catalog\Models\ProductMediaModel::getRecord() returns it. */
 interface ConfigboxRecordProductMedia {
 	/** Alternative text — What the item shows, for screen readers, search engines and agents. Falls back to the title, then the product title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	alt: string | null;
 	alt_de_DE: string;
-	alt_en_US: string;
+	alt_en_GB: string;
 	/** Embed address — An https address shown in a sandboxed frame (for example https://player.vimeo.com/video/76979871). Loaded only when the visitor presses play. [varchar(255) NOT NULL; applies when media_type in [embed]] */
 	embed_url: string;
 	/** File — File name of the uploaded picture or video in the public data store (product_media/). Upload it through the admin form; `file_href` is its URL. [varchar(255) NOT NULL; applies when media_type in [image, video]] */
@@ -2044,16 +2104,16 @@ interface ConfigboxRecordProductMedia {
 	/** Title — Caption shown below the slide. Optional. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string | null;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** YouTube video id — The 11-character YouTube video id. Any YouTube address sent here (watch, share, shorts, embed) is reduced to the id on save. [varchar(255) NOT NULL; applies when media_type in [youtube]] */
 	youtube_id: string;
 }
 
-/** One #__configbox_questions record, as ConfigboxModelQuestions::getRecord() returns it. */
+/** One #__cbx_questions record, as Rovexo\CbxCore\Catalog\Models\QuestionsModel::getRecord() returns it. */
 interface ConfigboxRecordQuestion {
 	/** Answer layout — How a `radiobuttons` or `images` question lays out its answers in the configurator. `grid` (the default): tiles side by side, as many in a row as the column fits. `row`: one answer per row with the price at the right edge. `compact`: small buttons as wide as their text. `pictures`: large pictures, one to three in a row; a question without answer pictures shows as `grid`. Presentation only. [varchar(16) NOT NULL; logical: enum; applies when question_type in [images, radiobuttons]] */
 	answer_layout: string;
-	/** Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress; applies when question_type not ['calculatedinfo']] */
+	/** Use as product title — Whether the selected answer replaces the product name in cart lines, quotes and order confirmations. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento); applies when question_type not ['calculatedinfo']] */
 	asproducttitle: string;
 	/** On becoming applicable — What the engine does to this question's selection when its rule starts holding: `none` leaves it unanswered, `select_default` picks the answer flagged default, `select_any` picks the first available one. [varchar(50) NOT NULL; logical: enum; applies when question_type not ['calculatedinfo'] and rules is set] */
 	behavior_on_activation: string;
@@ -2107,7 +2167,7 @@ interface ConfigboxRecordQuestion {
 	/** Description — Explanatory text shown with the question in the configurator. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	description: string | null;
 	description_de_DE: string;
-	description_en_US: string;
+	description_en_GB: string;
 	/** Rendering while inapplicable — Whether a question whose rule does not hold is hidden entirely or shown greyed out. Affects the storefront only - the API always reports it with `applies:false`. [varchar(50) NOT NULL; logical: enum; applies when rules is set] */
 	display_while_disabled: string;
 	/** Entry is the quantity ordered — Text box only. When set, the entry (a whole number, at least 1) is the cart line's quantity: the cart line follows it, a quantity change in the cart writes it back through the engine, and calculations read it as the question's number. Prices stay per piece; the cart multiplies by the quantity. [varchar(1) NOT NULL; logical: boolean; applies when question_type in [textbox]] */
@@ -2148,31 +2208,31 @@ interface ConfigboxRecordQuestion {
 	/** Text with placeholders — What a `calculatedinfo` question shows, as HTML. `{result1}` stands for the result of `info_calculation_1`, `{result2}` for `info_calculation_2` and so on, `{weight}` for the weight of one piece as configured, each followed by its unit (`info_unit_1` ..., `info_unit_weight`). The values follow every selection. A placeholder without its calculation is refused. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when question_type in [calculatedinfo]] */
 	info_text: string | null;
 	info_text_de_DE: string;
-	info_text_en_US: string;
+	info_text_en_GB: string;
 	/** Unit of {result1} — The unit shown after the value of `{result1}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when info_calculation_1 is set and question_type in [calculatedinfo]] */
 	info_unit_1: string | null;
 	info_unit_1_de_DE: string;
-	info_unit_1_en_US: string;
+	info_unit_1_en_GB: string;
 	/** Unit of {result2} — The unit shown after the value of `{result2}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when info_calculation_2 is set and question_type in [calculatedinfo]] */
 	info_unit_2: string | null;
 	info_unit_2_de_DE: string;
-	info_unit_2_en_US: string;
+	info_unit_2_en_GB: string;
 	/** Unit of {result3} — The unit shown after the value of `{result3}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when info_calculation_3 is set and question_type in [calculatedinfo]] */
 	info_unit_3: string | null;
 	info_unit_3_de_DE: string;
-	info_unit_3_en_US: string;
+	info_unit_3_en_GB: string;
 	/** Unit of {result4} — The unit shown after the value of `{result4}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when info_calculation_4 is set and question_type in [calculatedinfo]] */
 	info_unit_4: string | null;
 	info_unit_4_de_DE: string;
-	info_unit_4_en_US: string;
+	info_unit_4_en_GB: string;
 	/** Unit of {result5} — The unit shown after the value of `{result5}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when info_calculation_5 is set and question_type in [calculatedinfo]] */
 	info_unit_5: string | null;
 	info_unit_5_de_DE: string;
-	info_unit_5_en_US: string;
+	info_unit_5_en_GB: string;
 	/** Unit of {weight} — The unit shown after the value of `{weight}`, e.g. `m³` or `kg` (`calculatedinfo` only). Display only - it converts nothing. Empty: the number alone. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when question_type in [calculatedinfo]] */
 	info_unit_weight: string | null;
 	info_unit_weight_de_DE: string;
-	info_unit_weight_en_US: string;
+	info_unit_weight_en_GB: string;
 	/** Accepted input — What a free-input question accepts: `integer`, `decimal`, or `plaintext` for unrestricted text. Only enforced when `validate` is set. [varchar(50) NOT NULL; logical: enum; applies when validate in [1]] */
 	input_restriction: string;
 	/** Internal name — Stable identifier for this question, used in calculation formulas and rule conditions instead of the numeric id. Not shown to customers. Changing it breaks any formula that refers to it. [varchar(255) NOT NULL] */
@@ -2211,11 +2271,11 @@ interface ConfigboxRecordQuestion {
 	/** Custom translatable field 1 — Free-text slot carrying one value per active language. Not interpreted by ConfigBox. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	question_custom_translatable_1: string | null;
 	question_custom_translatable_1_de_DE: string;
-	question_custom_translatable_1_en_US: string;
+	question_custom_translatable_1_en_GB: string;
 	/** Custom translatable field 2 — Free-text slot carrying one value per active language. Not interpreted by ConfigBox. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	question_custom_translatable_2: string | null;
 	question_custom_translatable_2_de_DE: string;
-	question_custom_translatable_2_en_US: string;
+	question_custom_translatable_2_en_GB: string;
 	/** Input type — Which input the configurator renders, and therefore what a selection means. `radiobuttons`, `dropdown`, `images` and `checkbox` take an answer id; `textbox`, `textarea`, `slider`, `calendar`, `colorpicker`, `ralcolorpicker` and `choices` take a literal value; `upload` takes a file; `calculatedinfo` takes nothing, it shows `info_text` with calculated values in it. This list may be extended by installed CUSTOM types (their values come from the customization's views/question_* folders); a custom type declares its own selection semantics — read the question projection's `selectionFormat`/`selectionSchema` for the exact value shape. Fields that apply only to one type are ignored for the others. Fixed once the question is saved: a saved question can only change to a type that reads the same kind of selection and declares the same fields - `radiobuttons`, `dropdown`, `images` and `checkbox` among themselves, `textbox`, `textarea` and `choices` among themselves, a custom type whatever its class declares - because the question's rules, formulas and settings are written against what its selection is. Any other change is refused; create a new question instead. [varchar(50) NOT NULL; logical: enum] */
 	question_type: string;
 	/** Required — Whether the configuration can be completed while this question is unanswered. A required question that a rule has disabled does not block completion - only questions that currently apply do. [varchar(1) NOT NULL; logical: boolean; applies when question_type not ['calculatedinfo']] */
@@ -2230,6 +2290,17 @@ interface ConfigboxRecordQuestion {
 	show_in_overview: string;
 	/** Show unit — Whether the `unit` text is rendered next to the input. [varchar(1) NOT NULL; logical: boolean; applies when question_type in [choices, slider, textarea, textbox]] */
 	show_unit: string;
+	/** Height calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping. [int unsigned NULL; references calculation; applies when question_type in [slider, textarea, textbox]] */
+	size_height_calc: number | null;
+	size_height_calc_display_value: string | null;
+	/** Length calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping. [int unsigned NULL; references calculation; applies when question_type in [slider, textarea, textbox]] */
+	size_length_calc: number | null;
+	size_length_calc_display_value: string | null;
+	/** Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`. [varchar(16) NOT NULL; logical: enum; applies when question_type in [slider, textarea, textbox]] */
+	size_mode: string;
+	/** Width calculation — Calculation producing what this question does to this side of one piece (see `size_mode`), in the store's length unit, used for shipping. [int unsigned NULL; references calculation; applies when question_type in [slider, textarea, textbox]] */
+	size_width_calc: number | null;
+	size_width_calc_display_value: string | null;
 	/** Slider step — Increment the slider moves in. With a range of 0-100 and a step of 25 the customer can pick 0, 25, 50, 75 or 100. [float unsigned NOT NULL; applies when question_type in [slider]] */
 	slider_steps: number;
 	/** Show in configurator — Whether this question is rendered at all. Off makes it a computed value that still prices and still participates in rules, but that the customer never sees. [varchar(1) NOT NULL; logical: boolean; applies when calcmodel is set] */
@@ -2239,13 +2310,13 @@ interface ConfigboxRecordQuestion {
 	/** Title — The question as the customer reads it, shown as its heading and in summaries. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Title placement — Where the question's title is rendered relative to its input, or whether it is rendered at all. [varchar(50) NOT NULL; logical: enum] */
 	title_display: string;
 	/** Unit of measurement — Unit rendered beside the input, e.g. `mm` or `kg`. Display only - it does not convert or validate anything. Shown only when `show_unit` is set. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when show_unit in [1]] */
 	unit: string | null;
 	unit_de_DE: string;
-	unit_en_US: string;
+	unit_en_GB: string;
 	/** Allowed extensions — Comma-separated file extensions accepted by an `upload` question, e.g. `gif, jpg, png`. Empty allows any extension - validate on your own side if that matters. [varchar(255) NOT NULL; applies when question_type in [upload]] */
 	upload_extensions: string;
 	/** Allowed MIME types — Comma-separated MIME types accepted by an `upload` question, e.g. `image/gif, image/jpeg`. Checked in addition to the extension list. [varchar(255) NOT NULL; applies when question_type in [upload]] */
@@ -2256,7 +2327,7 @@ interface ConfigboxRecordQuestion {
 	validate: string;
 }
 
-/** One #__cbx_quote record, as ConfigboxModelQuote::getRecord() returns it. */
+/** One #__cbx_quote record, as Rovexo\CbxCore\Sales\Models\QuoteModel::getRecord() returns it. */
 interface ConfigboxRecordQuote {
 	/** Raised by — The party that authored the quote. [int unsigned NULL; form-required; references party] */
 	author_party_id: number | null;
@@ -2382,7 +2453,7 @@ interface ConfigboxRecordQuote {
 	vat_id_not_verified: string;
 }
 
-/** One #__cbx_quote_line record, as ConfigboxModelQuoteLine::getRecord() returns it. */
+/** One #__cbx_quote_line record, as Rovexo\CbxCore\Sales\Models\QuoteLineModel::getRecord() returns it. */
 interface ConfigboxRecordQuoteLine {
 	/** Created — When this record was first written. Set once, on insert, and maintained automatically - never send it. [datetime NULL] */
 	created_at: string | null;
@@ -2425,7 +2496,7 @@ interface ConfigboxRecordQuoteLine {
 	updated_at: string | null;
 }
 
-/** One #__cbx_quote_line_config record, as ConfigboxModelQuoteLineConfig::getRecord() returns it. */
+/** One #__cbx_quote_line_config record, as Rovexo\CbxCore\Sales\Models\QuoteLineConfigModel::getRecord() returns it. */
 interface ConfigboxRecordQuoteLineConfig {
 	/** Answer — The answer chosen, for answer-based questions. Empty for free input. [int unsigned NULL] */
 	answer_id: number | null;
@@ -2454,7 +2525,7 @@ interface ConfigboxRecordQuoteLineConfig {
 	weight: number;
 }
 
-/** One #__cbx_quote_tax_rate record, as ConfigboxModelQuoteTaxRate::getRecord() returns it. */
+/** One #__cbx_quote_tax_rate record, as Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel::getRecord() returns it. */
 interface ConfigboxRecordQuoteTaxRate {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -2476,7 +2547,7 @@ interface ConfigboxRecordQuoteTaxRate {
 	taxable_amount: number;
 }
 
-/** One #__cbx_regional_sales_manager record, as ConfigboxModelRegionalSalesManagers::getRecord() returns it. */
+/** One #__cbx_regional_sales_manager record, as Rovexo\CbxCore\Customer\Models\RegionalSalesManagersModel::getRecord() returns it. */
 interface ConfigboxRecordRegionalSalesManager {
 	/** Created at — When the record was created (UTC). [datetime NULL] */
 	created_at: string | null;
@@ -2502,7 +2573,7 @@ interface ConfigboxRecordRegionalSalesManager {
 	updated_at: string | null;
 }
 
-/** One #__configbox_reviews record, as ConfigboxModelReviews::getRecord() returns it. */
+/** One #__cbx_reviews record, as Rovexo\CbxCore\Store\Models\ReviewsModel::getRecord() returns it. */
 interface ConfigboxRecordReview {
 	/** Comment — The review text. [text NOT NULL; form-required] */
 	comment: string;
@@ -2523,7 +2594,7 @@ interface ConfigboxRecordReview {
 	rating: number;
 }
 
-/** One #__cbx_order record, as ConfigboxModelSalesOrder::getRecord() returns it. */
+/** One #__cbx_order record, as Rovexo\CbxCore\Sales\Models\SalesOrderModel::getRecord() returns it. */
 interface ConfigboxRecordSalesOrder {
 	/** Raised by — The party that authored the order. [int unsigned NULL; form-required; references party] */
 	author_party_id: number | null;
@@ -2565,6 +2636,10 @@ interface ConfigboxRecordSalesOrder {
 	customer_reference: string | null;
 	/** Customer not disclosed — True when a sales partner raised the document for a customer of its own without naming them. `customer_party_id` then names the partner's own person, not the end customer. Set when the document is raised. [tinyint(1) NOT NULL; logical: boolean] */
 	customer_undisclosed: string;
+	/** Delivery method key — How the order goes to its customer, as the checkout decided it: `method-<id>` for one of the store's shipping methods, the key of an option from a store's own source, `custom` for a delivery staff wrote in their own words on the quote, or `later` for an order taken without a method, whose delivery cost the store tells the buyer before it ships (setting `checkout_delivery_none`). Null for an order without a delivery. Written with the order's delivery line (`lineKind` `delivery`), which holds the amounts; read-only in practice. [varchar(64) NULL] */
+	delivery_key: string | null;
+	/** Delivery method title — The title of the delivery method as the buyer saw it when the order was placed, in the order's language. It stays when the method is renamed or deleted later. Null for an order without a delivery line. [varchar(255) NULL] */
+	delivery_title: string | null;
 	/** Discount — The quote's own discount in percent, copied from the quote the order was made from; total_discount already includes it. [decimal(5,2) NULL] */
 	discount_pct: number | null;
 	/** Handed over at — When the order was handed over to a company administrator (see `handedOverFromPartyId`), UTC. Null when it never was. [datetime NULL] */
@@ -2633,7 +2708,7 @@ interface ConfigboxRecordSalesOrder {
 	vat_id_not_verified: string;
 }
 
-/** One #__cbx_sales_partner_product record, as ConfigboxModelSalesPartnerProducts::getRecord() returns it. */
+/** One #__cbx_sales_partner_product record, as Rovexo\CbxCore\Customer\Models\SalesPartnerProductsModel::getRecord() returns it. */
 interface ConfigboxRecordSalesPartnerProduct {
 	/** Commission — This partner's commission on this product, as a percentage. Empty = no override. [decimal(5,2) NULL] */
 	commission_percent: number | null;
@@ -2653,7 +2728,7 @@ interface ConfigboxRecordSalesPartnerProduct {
 	updated_at: string | null;
 }
 
-/** One #__cbx_sales_partner_territory record, as ConfigboxModelSalesPartnerTerritories::getRecord() returns it. */
+/** One #__cbx_sales_partner_territory record, as Rovexo\CbxCore\Customer\Models\SalesPartnerTerritoriesModel::getRecord() returns it. */
 interface ConfigboxRecordSalesPartnerTerritory {
 	/** Country — The country of the territory, as an ISO 3166-1 alpha-2 code (AT, DE, US). [char(2) NOT NULL; form-required] */
 	country_code: string;
@@ -2670,7 +2745,7 @@ interface ConfigboxRecordSalesPartnerTerritory {
 	updated_at: string | null;
 }
 
-/** One #__configbox_salutations record, as ConfigboxModelSalutations::getRecord() returns it. */
+/** One #__cbx_salutations record, as Rovexo\CbxCore\Customer\Models\SalutationsModel::getRecord() returns it. */
 interface ConfigboxRecordSalutation {
 	/** Gender — Gender this salutation implies, used to select the right form of address in generated documents. [varchar(50) NOT NULL; logical: enum] */
 	gender: string;
@@ -2679,52 +2754,52 @@ interface ConfigboxRecordSalutation {
 	/** Salutation — The form of address as it appears in documents and forms. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__configbox_config record, as ConfigboxModelConfig::getRecord() returns it. */
+/** One #__cbx_config record, as Rovexo\CbxCore\Store\Models\ConfigModel::getRecord() returns it. */
 interface ConfigboxRecordSettings {
-	/** Agentic Commerce Protocol — `1`: the ACP endpoints answer (/.well-known/acp.json, /cbx-api/acp/checkout_sessions, the product feed). `0` (default): they answer 404. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, wordpress] */
+	/** Agentic Commerce Protocol — `1`: the ACP endpoints answer (/.well-known/acp.json, /cbx-api/acp/checkout_sessions, the product feed). `0` (default): they answer 404. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the host passes addresses under /cbx-api/ on] */
 	acp_enabled: string;
-	/** Active Languages — Choose the languages you like to have translations for. Use this to enter translations before you activate the language in your platform. Missing translations result in empty titles etc. if the customer can choose that language. [derived array of assigned ids, from the xref table; form-required; references ConfigboxModelLanguages; platforms: joomla, magento2, standalone] */
+	/** Active Languages — The languages you can enter your texts in. You can choose a language here and translate it before you switch it on in your website. [derived array of assigned ids, from the xref table; form-required; references Rovexo\CbxCore\Store\Models\LanguagesModel] */
 	active_languages: string[];
 	/** Loading method for requirejs — "Immediately" leads to earlier readiness of JS functionality. "At onload" safeguards against problems with anonymous define modules. [varchar(50) NOT NULL; logical: enum] */
 	add_requirejs_onload: string | null;
-	/** AI agents for company accounts — The same as `agent_access_personal`, for the members of an approved company account (a direct-customer company). Kept in the Commerce settings store (key `agent_access_company`). [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** AI agents for company accounts — The same as `agent_access_personal`, for the members of an approved company account (a direct-customer company). Kept in the Commerce settings store (key `agent_access_company`). [derived, not a column of this table; form-required; logical: enum] */
 	agent_access_company: string;
-	/** AI agents for sales partners — The same as `agent_access_personal`, for the people of an approved sales partner. Kept in the Commerce settings store (key `agent_access_partners`). [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** AI agents for sales partners — The same as `agent_access_personal`, for the people of an approved sales partner. Kept in the Commerce settings store (key `agent_access_partners`). [derived, not a column of this table; form-required; logical: enum; applies when partners_enabled in [1]] */
 	agent_access_partners: string;
-	/** AI agents for personal accounts — What the decision whether an AI agent may act for a customer starts with, for customers who neither belong to an approved company account nor work for an approved sales partner: `everyone` (always allowed), `on_request` (not until a request is approved) or `none` (not allowed). The customer group (`agent_access`), the company or sales partner (`agent_access`) and the customer (`agent_use`) can each say otherwise; the most specific one that says something decides. Kept in the Commerce settings store (key `agent_access_personal`; before 3.8.95 `agent_access_mode` for everybody). [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** AI agents for personal accounts — What the decision whether an AI agent may act for a customer starts with, for customers who neither belong to an approved company account nor work for an approved sales partner: `everyone` (always allowed), `on_request` (not until a request is approved) or `none` (not allowed). The customer group (`agent_access`), the company or sales partner (`agent_access`) and the customer (`agent_use`) can each say otherwise; the most specific one that says something decides. Kept in the Commerce settings store (key `agent_access_personal`; before 3.8.95 `agent_access_mode` for everybody). [derived, not a column of this table; form-required; logical: enum] */
 	agent_access_personal: string;
 	/** Agent activity: days kept — How many days entries of the agent activity log are kept before the clean-up removes them. 0 keeps them for good. Default 90. [int unsigned NOT NULL] */
 	agent_activity_retention_days: number | null;
 	/** Allow browsing without a customer account — Lets an assistant that is not signed in as anybody look at your catalog - products and their structure, priced exactly as your default customer group is allowed to see them (Customer Groups decides that, including whether prices are shown at all). It is READ-ONLY and always will be: everyone browsing anonymously shares one account, so configuring or using a cart would let them see each other's work. Turn this off to require a signed-in customer for everything. [varchar(1) NOT NULL; logical: boolean] */
 	agent_allow_anonymous: string | null;
-	/** Agent payments — `1` (default): ACP and UCP offer the payment handlers derived from the published payment providers that charge delegated credentials, and completing a checkout with one charges it. `0`: only invoice is offered. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; platforms: joomla, wordpress] */
+	/** Agent payments — `1` (default): ACP and UCP offer the payment handlers derived from the published payment providers that charge delegated credentials, and completing a checkout with one charges it. `0`: only invoice is offered. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	agent_card_payments: string;
 	/** Days a connection lasts — How long an assistant stays connected after the customer approves it. It renews quietly while in use, so this is really "how long an unused connection survives before the customer has to approve it again". The customer can always turn one off sooner from their account page. Must be at least 1; for one that effectively never lapses, use a large number such as 3650. [int unsigned NOT NULL] */
 	agent_connection_days: number | null;
 	/** Extra note on the consent screen — Shown to the customer on the screen where they approve an assistant, under the standard explanation of what it will be able to do. Leave empty for the standard text alone. This one is per language, because a customer reads it. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	agent_consent_note: string | null;
 	agent_consent_note_de_DE: string;
-	agent_consent_note_en_US: string;
+	agent_consent_note_en_GB: string;
 	/** Let customers connect their own AI assistant — Opens this store to a customer's own AI assistant, which can then browse your catalog, configure products through your rules and fill that customer's cart. Turning it off closes the door for everyone: existing connections stop working on their next call, and no new one can be granted. It does not affect the assistant on your own configurator pages, nor an AI assistant you connect to the back office. [varchar(1) NOT NULL; logical: boolean] */
 	agent_enabled: string | null;
 	/** Agent feedback before adding to the cart — Whether an AI agent has to say how configuring went before it adds a configuration to the cart or asks for a quote. `1` (default): the adding tools refuse a call without a `feedback` object (ease 1-5, foundWhatWasNeeded yes/partly/no, problems, missing, confidence 1-5). `0`: the argument is optional. [varchar(1) NOT NULL; logical: boolean] */
 	agent_feedback_required: string | null;
-	/** AI agents may place shop orders — Magento only. `1`: a quote an AI agent accepts becomes a Magento order by itself (at staff approval when agent orders are held), with `agent_host_payment_method` and `agent_host_shipping_method`; it needs both, and the customer a Magento account. `0` (default): the agent prepares a quote and the customer checks out in the shop. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: magento2] */
+	/** AI agents may place shop orders — Magento only. `1`: a quote an AI agent accepts becomes a Magento order by itself (at staff approval when agent orders are held), with `agent_host_payment_method` and `agent_host_shipping_method`; it needs both, and the customer a Magento account. `0` (default): the agent prepares a quote and the customer checks out in the shop. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; only where the host has the checkout (Magento)] */
 	agent_host_orders: string;
-	/** Payment method for agent orders — Magento only. The code of an enabled offline payment method (`purchaseorder`, `banktransfer`, `checkmo`, `cashondelivery`) used for orders AI agents place. The quote's customer reference becomes the purchase order number. Kept in the Commerce settings store. [derived, not a column of this table; platforms: magento2; applies when agent_host_orders in [1]] */
+	/** Payment method for agent orders — Magento only. The code of an enabled offline payment method (`purchaseorder`, `banktransfer`, `checkmo`, `cashondelivery`) used for orders AI agents place. The quote's customer reference becomes the purchase order number. Kept in the Commerce settings store. [derived, not a column of this table; only where the host has the checkout (Magento); applies when agent_host_orders in [1]] */
 	agent_host_payment_method: string;
-	/** Shipping method for agent orders — Magento only. The carrier_method code (e.g. `flatrate_flatrate`) used for orders AI agents place. Kept in the Commerce settings store. [derived, not a column of this table; platforms: magento2; applies when agent_host_orders in [1]] */
+	/** Shipping method for agent orders — Magento only. The carrier_method code (e.g. `flatrate_flatrate`) used for orders AI agents place. Kept in the Commerce settings store. [derived, not a column of this table; only where the host has the checkout (Magento); applies when agent_host_orders in [1]] */
 	agent_host_shipping_method: string;
 	/** House rules for customers' assistants — Your own instructions, added to the briefing every connecting assistant receives - shop-specific facts, what to emphasise, what never to promise. One per line. Applies on top of the "Advice for AI assistants" you can set per product. Deliberately not per language: an assistant reads this, not a customer, and it applies your instructions whatever language it then speaks. Write "answer in the customer's language" here if that is what you want. A change reaches an assistant on its NEXT connection, not mid-conversation. [text NULL] */
 	agent_house_rules: string | null;
-	/** Invoice through agent commerce protocols — `companies` (default: company and sales partner accounts), `everyone`, or `nobody`. Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; platforms: joomla, magento2, wordpress] */
+	/** Invoice through agent commerce protocols — `companies` (default: company and sales partner accounts), `everyone`, or `nobody`. Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; only where the host passes addresses under /cbx-api/ on] */
 	agent_invoice_for: string;
 	/** Agent journal — Whether sessions of AI agents are journalled next to the visitor conversations: per connection and day the counts, the feedback, the problems the agent reported and the refused or failed calls the agent activity log did not keep. `1` (default) or `0`. Turned off, the tool `cbx_shop_report_problem` is refused and nothing is collected. [varchar(1) NOT NULL; logical: boolean] */
 	agent_journal_enabled: string | null;
-	/** Trusted agent key directories — https URLs of JWK sets (Web Bot Auth key directories, UCP profiles), one per line; {keyid} is replaced with the key id for a store with one address per key. Only these are fetched. Kept in the Commerce settings store. [derived, not a column of this table; platforms: joomla, magento2, wordpress; applies when agent_signatures in [require, verify]] */
+	/** Trusted agent key directories — https URLs of JWK sets (Web Bot Auth key directories, UCP profiles), one per line; {keyid} is replaced with the key id for a store with one address per key. Only these are fetched. Kept in the Commerce settings store. [derived, not a column of this table; only where the host passes addresses under /cbx-api/ on; applies when agent_signatures in [require, verify]] */
 	agent_key_directories: string;
 	/** Agent activity: days the finest entries are kept — How many days the entries only the third recording choice writes (single configurator selections, previews, look-ups) are kept. 0 keeps them as long as the rest; never longer than the rest. Default 14. [int unsigned NOT NULL] */
 	agent_log_detail_retention_days: number | null;
@@ -2732,20 +2807,24 @@ interface ConfigboxRecordSettings {
 	agent_log_level: string | null;
 	/** Assistants may use the customer's cart — With this off an assistant can still browse and configure, and tell the customer what a configuration costs, but adding to the cart and everything after it - quantities, copying a line, removing one, saving a cart - is withheld. The customer finishes in the shop themselves. [varchar(1) NOT NULL; logical: boolean] */
 	agent_may_use_cart: string | null;
-	/** Card network agent tokens — `1`: UCP offers a `<store>.network_token` handler when a published payment provider charges network tokens. `0` (default): not offered. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; platforms: joomla, wordpress; applies when agent_card_payments in [1]] */
+	/** Card network agent tokens — `1`: UCP offers a `<store>.network_token` handler when a published payment provider charges network tokens. `0` (default): not offered. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the checkout is the one of CBX (not in Magento); applies when agent_card_payments in [1]] */
 	agent_network_tokens: string;
-	/** Recipients of AI agent requests and waiting agent orders (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `ai_agent` of `approval_recipients`, separated by line breaks; writing it sets the rows `ai_agent`, `agent_order` and `machine_access` (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress] */
+	/** Recipients of AI agent requests and waiting agent orders (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `ai_agent` of `approval_recipients`, separated by line breaks; writing it sets the rows `ai_agent`, `agent_order` and `machine_access` (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. [derived, not a column of this table] */
 	agent_notify_emails: string;
-	/** Orders placed by AI agents — What happens to an order an AI agent places: `auto` - it is accepted like any order; `hold` - it waits as a quote until staff approve it. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Orders placed by AI agents — What happens to an order an AI agent places: `auto` - it is accepted like any order; `hold` - it waits as a quote until staff approve it. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	agent_order_approval: string;
-	/** Payment terms for agent commerce — `immediate`, `net_15`, `net_30` (default), `net_60` or `net_90`. Announced in ACP checkouts and as UCP payment terms; a longer term an agent asks for is refused. Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; platforms: joomla, magento2, wordpress] */
+	/** Payment terms for agent commerce — `immediate`, `net_15`, `net_30` (default), `net_60` or `net_90`. Announced in ACP checkouts and as UCP payment terms; a longer term an agent asks for is refused. Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; only where the host passes addresses under /cbx-api/ on] */
 	agent_payment_terms: string;
-	/** Who decides requests to use an AI agent — Who is told about a request to use an AI agent and decides it: `staff` (default) - the recipients in `agent_notify_emails`; `manager` - the regional sales manager of the account's company (falls back to `staff` where the company has none or the manager has no e-mail address). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Who decides requests to use an AI agent — Who is told about a request to use an AI agent and decides it: `staff` (default) - the recipients in `agent_notify_emails`; `manager` - the regional sales manager of the account's company (falls back to `staff` where the company has none or the manager has no e-mail address). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	agent_request_approver: string;
-	/** Agent signatures — `off` (default), `verify` (check signed requests, refuse bad ones, record the agent) or `require` (ACP and UCP checkouts need a valid RFC 9421 signature). Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; platforms: joomla, magento2, wordpress] */
+	/** Agent signatures — `off` (default), `verify` (check signed requests, refuse bad ones, record the agent) or `require` (ACP and UCP checkouts need a valid RFC 9421 signature). Kept in the Commerce settings store. [derived, not a column of this table; logical: enum; only where the host passes addresses under /cbx-api/ on] */
 	agent_signatures: string;
 	/** Administrators may connect their own Claude app — Whether administrators may connect Claude Code or the Claude app to the back office. A connected app works as the administrator's account. Off stops every connected app until it is on again. [varchar(1) NOT NULL; logical: boolean] */
 	ai_admin_apps_allowed: string | null;
+	/** What the back-office assistant may do — Comma-separated permissions (`catalog:manage,orders:view`): the most the back-office assistant may do in each area. It never does more than the person it works for may do. An area that is missing is closed to it; `none` closes every area. [varchar(255) NOT NULL] */
+	ai_admin_areas: string;
+	/** The assistant may decide on requests and price quotes — Whether the back-office assistant may decide on account requests and orders of AI agents and set, release or refuse the prices of quotes, for people who may do that themselves. It asks for a yes before every decision. [varchar(1) NOT NULL; logical: boolean] */
+	ai_admin_decisions: string | null;
 	/** Enable the authoring assistant — Adds an assistant panel to every ConfigBox admin screen. Describe a product and it builds it - pages, questions, answers, rules and prices - showing each step and opening what it just changed. It writes to your live store immediately and there is no undo, so it is off until you switch it on. It also needs the key of the provider of its model, under AI providers. Only users who may manage ConfigBox can see or use it. [varchar(1) NOT NULL; logical: boolean] */
 	ai_admin_enabled: string | null;
 	/** Let the assistant move your screen — While the assistant works, your admin screen follows it to whatever it has just built or changed, so you watch the work happen in the real interface instead of reading about it. Each step is listed with a link either way, and the panel has its own switch for this that you can flip mid-conversation. [varchar(1) NOT NULL; logical: boolean] */
@@ -2754,10 +2833,6 @@ interface ConfigboxRecordSettings {
 	ai_admin_max_tokens: number | null;
 	/** Model — Building a product is long work with many steps in a row. Smaller models lose the thread of a twenty-step build more often; the setting is here for simple catalogs and for trying. [varchar(50) NOT NULL; logical: enum] */
 	ai_admin_model: string | null;
-	/** What the assistant may change — Deliberately narrower than what you can change by hand. Anyone who can open this panel could already edit a tax rate themselves; the point is that a conversation about building a product should not be one misread sentence away from doing so. Catalog covers everything the assistant exists for. Code calculations are outside all three - PHP the engine runs is not something a dropdown grants. [varchar(50) NOT NULL; logical: enum] */
-	ai_admin_reach: string | null;
-	/** What the back-office assistant may also read — Comma-separated scope areas the back-office assistant may read on top of its reach (`ai_admin_reach`), which still decides what it may change: `orders` (quotes, orders, payments), `customers` (customers, companies, their people), `system` (store health, updates, system variables). Empty (default): none. Ignored with the reach `everything`, which reads them all. Each area is read only where the administrator using the assistant may open its screens. [varchar(255) NOT NULL; applies when ai_admin_reach in [catalog, store]] */
-	ai_admin_read_also: string;
 	/** Safety copies to keep per product — Before the assistant changes a product that already exists, it exports the whole product to a package you can import back. One is kept per conversation turn that touches the product, and older ones are deleted once there are more than this. Packages you exported yourself from the Product Transfer screen are never touched. [decimal(20,4) NOT NULL] */
 	ai_admin_snapshot_keep: number | null;
 	/** Corner of the product advisor — The corner of the window in which the product advisor's button floats on the product list, the product page, the configurator and the cart, and from which its chat window opens: `bottom_right` (default), `bottom_left`, `top_right` or `top_left`. A visitor who moved the window to the other side keeps that side. [varchar(50) NOT NULL; logical: enum] */
@@ -2797,7 +2872,7 @@ interface ConfigboxRecordSettings {
 	/** Greeting — The first message in the panel, in each language you run. Leave empty for the built-in greeting, which is already translated. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	ai_greeting: string | null;
 	ai_greeting_de_DE: string;
-	ai_greeting_en_US: string;
+	ai_greeting_en_GB: string;
 	/** House rules for the assistant — Your own instructions, added to the assistant's briefing - shop-specific facts, what to emphasise, what never to promise. One per line. [text NULL] */
 	ai_house_rules: string | null;
 	/** Keep the diagnostic journal — Records every conversation with its reasoning, actions and outcomes for the Chat Advisor journal. Turning it off blinds the journal and the lessons-learned analysis. [varchar(1) NOT NULL; logical: boolean] */
@@ -2836,21 +2911,23 @@ interface ConfigboxRecordSettings {
 	ai_persona: string | null;
 	/** Messages per visitor per hour — A lid on API spend. A visitor who reaches it is asked to wait a while. [decimal(20,4) NOT NULL] */
 	ai_rate_limit_per_hour: number | null;
+	/** Model for translations — The AI model that translates the catalogue when CBX does it itself. Empty is the recommended one. An agent that translates over MCP uses its own model. [varchar(50) NOT NULL; logical: enum] */
+	ai_translation_model: string | null;
 	/** Send vendor recommendations to the software vendor — After each analysis run, sends the recommendations addressed to the software vendor - feature proposals and capability gaps, including the visitor quotes that back them - to the endpoint below. Each send also names this site's address and its usage totals (orders, conversations, products), so the vendor can weigh a request against the size of the shop. This helps the vendor build what your visitors actually asked for. Off by default; nothing leaves this site until you turn it on. [varchar(1) NOT NULL; logical: boolean] */
 	ai_vendor_relay: string | null;
 	/** Vendor endpoint URL — Where the vendor recommendations are sent - an https:// address. Leave at the default unless the vendor tells you otherwise. [varchar(255) NOT NULL] */
 	ai_vendor_relay_url: string | null;
 	/** Include the visitor quotes — Sends the visitors' own words alongside each recommendation - what someone actually typed when they hit the gap, and the question that sums it up. Without them the vendor still gets the recommendation and the numbers behind it, but not the wording that makes the case. Turn this off if your privacy policy does not cover sharing customer wording with the software vendor; recommendations already sent are then sent again without it, which replaces the wording the vendor holds. [varchar(1) NOT NULL; logical: boolean] */
 	ai_vendor_relay_verbatim: string | null;
-	/** Show delivery address fields by default — Choose yes to show delivery address form by default, customers can select -same as billing- to hide it. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show delivery address fields by default — Choose yes to show delivery address form by default, customers can select -same as billing- to hide it. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	alternate_shipping_preset: string;
 	/** Answer prices — What the configurator shows as an answer's price. `full` (the default): its own price. `surcharge`: the difference to the answer chosen now ("+ € 370.00", "− € 330.00", "same price"; the chosen answer says "selected"). The overview, the price bar, the cart and all documents keep the full prices. Where a customer may not see prices, neither is shown. [varchar(16) NOT NULL; logical: enum] */
 	answer_price_display: string;
-	/** AP2 checkout mandates — `1`: UCP checkouts carry ap2.merchant_authorization and completing needs ap2.checkout_mandate (AP2 v0.2). `0` (default): no mandates. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, wordpress; applies when ucp_enabled in [1]] */
+	/** AP2 checkout mandates — `1`: UCP checkouts carry ap2.merchant_authorization and completing needs ap2.checkout_mandate (AP2 v0.2). `0` (default): no mandates. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the host passes addresses under /cbx-api/ on; applies when ucp_enabled in [1]] */
 	ap2_enabled: string;
-	/** Approval recipients — Who decides the store's approvals and is told about them, per kind: row => {users}. The row `default` stands for every kind that names nobody of its own (not for `price_release`). Users are platform user ids - any account of the site; being listed lets the account decide, and puts it into the website group for approvers (`website_group_store_approvers`). Groups and e-mail addresses are refused (since 3.8.285). Writing replaces the whole map. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; platforms: joomla, magento2, standalone, wordpress] */
+	/** Approval recipients — Who decides the store's approvals and is told about them, per kind: row => {users}. The row `default` stands for every kind that names nobody of its own (not for `price_release`). Users are platform user ids - any account of the site; being listed lets the account decide, and puts it into the website group for approvers (`website_group_store_approvers`). Groups and e-mail addresses are refused (since 3.8.285). Writing replaces the whole map. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema] */
 	approval_recipients: {  };
-	/** Show gross prices to B2B customers too — Whether customer groups in B2B mode see gross prices too (`1`) or net prices with the tax added on top (`0`, the default). B2C groups always see gross prices. Decides the displayed price everywhere, including `formatted` in the runtime API. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show gross prices to B2B customers too — Whether customer groups in B2B mode see gross prices too (`1`) or net prices with the tax added on top (`0`, the default). B2C groups always see gross prices. Decides the displayed price everywhere, including `formatted` in the runtime API. [varchar(1) NOT NULL; logical: boolean; only where CBX has the currencies and taxes (not in Magento)] */
 	b2b_show_gross: string;
 	/** Materials list email status — The order status at which the shop manager notification carries the materials list as CSV attachments; 0 for never. [int NOT NULL] */
 	bom_email_status: number;
@@ -2858,15 +2935,21 @@ interface ConfigboxRecordSettings {
 	bom_push_status: number;
 	/** Who buys from the store — `consumers`, `businesses` or `both` - the answer to the setup assistant's "Who buys from you?". The legal and tax recommendations read it; the checkout shows the buyer-type choice only for `both`. Not the price display (net or gross), which the customer groups decide. [varchar(50) NOT NULL; logical: enum] */
 	buyer_types: string;
-	/** Delivery costs in the checkout — `included`: the checkout says delivery is included in the total; `extra`: it says delivery costs come on top and links to the delivery information. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Delivery costs in the checkout — `included`: the checkout says delivery is included in the total; `extra`: it says delivery costs come on top and links to the delivery information. [varchar(50) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento); applies when checkout_delivery_methods in [0]] */
 	checkout_delivery_costs: string;
-	/** Invoices for Commerce orders — When a Commerce order gets its invoice: `paid` as soon as it is paid, `manual` only when the store issues it on the order, `off` never. Commerce invoices share the number series (prefix, start), the payment term and "send invoice via email" with the classic invoices. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Delivery methods in the checkout — Whether the Commerce checkout offers the store's shipping methods for the delivery address and adds the chosen one to the order as a line of its own. Off (the default): the checkout says what `checkout_delivery_costs` says. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
+	checkout_delivery_methods: string;
+	/** When no delivery method fits the address — With `checkout_delivery_methods` on, what the checkout does for a delivery address that no method covers: `quote` (the default) refuses the order and offers a quote request and the contact link; `later` takes the order without a delivery line - its `delivery_key` is `later` - and tells the buyer that the delivery cost follows before the goods are shipped. [varchar(16) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento); applies when checkout_delivery_methods in [1]] */
+	checkout_delivery_none: string;
+	/** Delivery method chosen at first — With `checkout_delivery_methods` on: `cheapest` chooses the cheapest method that is no pick-up, `first` the first in the store's order, `none` leaves the choice to the buyer, who must make it. [varchar(16) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento); applies when checkout_delivery_methods in [1]] */
+	checkout_delivery_preselect: string;
+	/** Invoices for Commerce orders — When a Commerce order gets its invoice: `paid` as soon as it is paid, `manual` only when the store issues it on the order, `off` never. Commerce invoices share the number series (prefix, start), the payment term and "send invoice via email" with the classic invoices. [varchar(50) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento)] */
 	commerce_invoice_mode: string | null;
-	/** Invoices for checkout orders — Whether Commerce orders get invoices (`commerce_invoice_mode` says when). `0`: no new invoices, `commerce_invoice_mode` is kept; existing invoices stay downloadable. Switching on while the mode is `off` sets it to `paid`. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Invoices for checkout orders — Whether Commerce orders get invoices (`commerce_invoice_mode` says when). `0`: no new invoices, `commerce_invoice_mode` is kept; existing invoices stay downloadable. Switching on while the mode is `off` sets it to `paid`. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	commerce_invoices_enabled: string;
-	/** Company accounts for direct customers — How a customer who buys for themselves gets a company account: `open` lets any signed-in customer set one up at once, `request` makes them apply and wait for staff to approve the request in the Account requests queue. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when customers_enabled in [1]] */
+	/** Company accounts for direct customers — How a customer who buys for themselves gets a company account: `open` lets any signed-in customer set one up at once, `request` makes them apply and wait for staff to approve the request in the Account requests queue. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when customers_enabled in [1]] */
 	company_accounts_mode: string;
-	/** Recipients of new company account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `direct_customer` of `approval_recipients`, separated by line breaks; writing it sets that row (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when company_accounts_mode in [request] and customers_enabled in [1]] */
+	/** Recipients of new company account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `direct_customer` of `approval_recipients`, separated by line breaks; writing it sets that row (an address of no account is refused, 3.8.285). Empty: those of the row `default` are told. Kept for clients of before - use `approval_recipients`. [derived, not a column of this table; applies when company_accounts_mode in [request] and customers_enabled in [1]] */
 	company_request_notify_emails: string;
 	/** Copy link button — Whether the configurator shows the button "Copy link", which copies a link that holds all selections and never expires. [varchar(1) NOT NULL; logical: boolean] */
 	configuration_link_button: string;
@@ -2880,70 +2963,80 @@ interface ConfigboxRecordSettings {
 	configurator_requires_login: string;
 	/** Wait for cookie consent — When on, statistics (Google Analytics), external media and maps load only after the visitor granted the matching category through the configbox/consent module (window event cbx:consent). [varchar(1) NOT NULL; logical: boolean] */
 	consent_required: string | null;
-	/** Product List for continue shopping — Choose a product list to which customers go when they click continue shopping links. [int unsigned NULL; references product-list; platforms: joomla, standalone, wordpress] */
+	/** Product List for continue shopping — Choose a product list to which customers go when they click continue shopping links. [int unsigned NULL; references product-list; only where CBX shows the products (not in Magento)] */
 	continue_list_id: number | null;
 	continue_list_id_display_value: string | null;
-	/** Customer webhooks — Whether customers and sales partner people may register their own webhooks (AI agents tab, /cbx-api/v1/my/webhooks). `1` (default) or `0`. Needs the account to be allowed AI agents and API keys too. Off, their webhooks get no deliveries and none can be added. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress] */
+	/** Shop orders in the customer area — Where the host runs the checkout (Magento) only. `1` (default): the customer area's Orders tab lists the host's orders of the customer's account and of their colleagues in the same buying company. `0`: the tab opens the host's own page of the account's orders. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; only where the host has the checkout (Magento); applies when customers_enabled in [1]] */
+	customer_area_shop_orders: string;
+	/** Customer webhooks — Whether customers and sales partner people may register their own webhooks (AI agents tab, /cbx-api/v1/my/webhooks). `1` (default) or `0`. Needs the account to be allowed AI agents and API keys too. Off, their webhooks get no deliveries and none can be added. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean] */
 	customer_webhooks: string;
-	/** Customer webhooks per person — How many webhooks one customer or sales partner person may have, 1 to 50. Default 5. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when customer_webhooks in [1]] */
+	/** Customer webhooks per person — How many webhooks one customer or sales partner person may have, 1 to 50. Default 5. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; applies when customer_webhooks in [1]] */
 	customer_webhooks_max: string;
-	/** Direct customers enabled — Whether the store sells to direct customers - people and companies who buy for themselves, not through a sales partner (`1`) - or through its sales partners only (`0`). Switched off, company accounts are neither set up nor requested any more and the storefront stops offering to open a customer account; existing customers, their companies, quotes and orders stay as they are. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress] */
+	/** Direct customers enabled — Whether the store sells to direct customers - people and companies who buy for themselves, not through a sales partner (`1`) - or through its sales partners only (`0`). Switched off, company accounts are neither set up nor requested any more and the storefront stops offering to open a customer account; existing customers, their companies, quotes and orders stay as they are. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean] */
 	customers_enabled: string;
 	/** Customers may switch currency — Whether the storefront offers the currency switcher. Off, a signed-in customer sees their preferred currency (company first, then account) and everybody else the default currency. [varchar(1) NOT NULL; logical: boolean] */
 	customers_may_switch_currency: string;
-	/** Default Country — Choose the country a new customer should have, when automatic determination failed or is not available. [int unsigned NULL; references country; platforms: joomla, standalone, wordpress] */
+	/** Default Country — Choose the country a new customer should have, when automatic determination failed or is not available. [int unsigned NULL; references country; only where the checkout is the one of CBX (not in Magento)] */
 	default_country_id: number | null;
 	default_country_id_display_value: string | null;
-	/** Default Customer Group — Choose the customer group a new customer should be put in. [int unsigned NULL; references customer-group; platforms: joomla, standalone, wordpress] */
+	/** Default Customer Group — Choose the customer group a new customer should be put in. [int unsigned NULL; references customer-group; only where the checkout is the one of CBX (not in Magento)] */
 	default_customer_group_id: number | null;
 	default_customer_group_id_display_value: string | null;
-	/** Default Product Image — The product image to be displayed in lists when no specific image is uploaded. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Default Product Image — The product image to be displayed in lists when no specific image is uploaded. [varchar(255) NOT NULL; only where CBX shows the products (not in Magento)] */
 	defaultprodimage: string | null;
 	defaultprodimage_href: string;
 	defaultprodimage_path: string;
 	/** Where the store delivers — Comma-separated: `home` (the store's own country - for Canada and the US its province or state), `region` (other EU countries for an EU store, other provinces or states), `world` (beyond). Empty while never answered. [varchar(255) NOT NULL] */
 	delivery_areas: string;
-	/** Disable Shipping — Choose yes to disable shipping functionality in the system. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Length unit — The unit every size in the store is given in: mm, cm, m, in or ft. [varchar(16) NOT NULL; logical: enum] */
+	dimensionunits: string;
+	/** Disable Shipping — Choose yes to disable shipping functionality in the system. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	disable_delivery: string;
-	/** Offer the e-invoice XML to customers — Whether the customer's order page offers the e-invoice XML next to the invoice PDF (`1`) or only the PDF (`0`). [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Pack and ship orders in CBX — Whether the back office has the screen Dispatch (orders to ship, pick lists, packing slips, hand-over). Off for stores that ship with another program. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
+	dispatch_enabled: string;
+	/** Text on the packing slip — The store's own text at the end of every packing slip, per language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where the checkout is the one of CBX (not in Magento); applies when dispatch_enabled in [1]] */
+	dispatch_slip_text: string | null;
+	dispatch_slip_text_de_DE: string;
+	dispatch_slip_text_en_GB: string;
+	/** Offer the e-invoice XML to customers — Whether the customer's order page offers the e-invoice XML next to the invoice PDF (`1`) or only the PDF (`0`). [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	einvoice_customer_download: string | null;
-	/** E-invoice format — The structured invoice made with every invoice (EN 16931): `` none (PDF only), `facturx` (ZUGFeRD / Factur-X EN 16931, the XML inside the PDF/A-3), `xrechnung` (XRechnung 3.0, CII XML), `peppol` (Peppol BIS Billing 3.0, UBL XML), or the key of a format from the customization folder (einvoice_formats/<key>/). [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** E-invoice format — The structured invoice made with every invoice (EN 16931): `` none (PDF only), `facturx` (ZUGFeRD / Factur-X EN 16931, the XML inside the PDF/A-3), `xrechnung` (XRechnung 3.0, CII XML), `peppol` (Peppol BIS Billing 3.0, UBL XML), or the key of a format from the customization folder (einvoice_formats/<key>/). [varchar(50) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento)] */
 	einvoice_format: string | null;
-	/** E-invoices — Whether invoices get an e-invoice file (`einvoice_format` says which). Needs `commerce_invoices_enabled`. `0`: no XML is made, `einvoice_format` is kept; stored e-invoices stay downloadable. Switching on without a format sets `facturx`. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** E-invoices — Whether invoices get an e-invoice file (`einvoice_format` says which). Needs `commerce_invoices_enabled`. `0`: no XML is made, `einvoice_format` is kept; stored e-invoices stay downloadable. Switching on without a format sets `facturx`. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	einvoices_enabled: string;
-	/** Enable IP Geolocation tracking — Whether a new visitor's city, postal code and country are preset from their IP address (through the service in `geolocation_type`), so taxes and delivery can be estimated before they enter an address. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Enable IP Geolocation tracking — Whether a new visitor's city, postal code and country are preset from their IP address (through the service in `geolocation_type`), so taxes and delivery can be estimated before they enter an address. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	enable_geolocation: string;
-	/** Enable Invoicing — Choose yes to offer invoices for download by the customer in the customer account page. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Enable Invoicing — Choose yes to offer invoices for download by the customer in the customer account page. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	enable_invoicing: string;
 	/** Enable profiling for selection XHR calls — Choose yes to display various analytical information in the JSON response of configurator selection XHR calls. Do not leave it activated on production sites for performance and security reasons. [varchar(1) NOT NULL; logical: boolean] */
 	enable_performance_tracking: string;
-	/** Reviews for Products — Choose yes to to let customers review products. You can override this setting for selected products at the product edit screen. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Reviews for Products — Choose yes to to let customers review products. You can override this setting for selected products at the product edit screen. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	enable_reviews_products: string;
 	/** VAT-free sales to businesses in other EU countries — Whether a delivery to a business in another EU member state is VAT-free (Article 138 Directive 2006/112/EC) when VIES confirms its VAT ID - for a store established in the EU. `0`: every EU business pays VAT like a consumer, no VIES check is made, the recheck job and the EC Sales List rest; stored checks stay on their documents. [varchar(1) NOT NULL; logical: boolean] */
 	eu_b2b_exemption: string;
-	/** Explicit agreement to refund policy — Choose yes to let the customer agree to the refund policy before placing an order. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Explicit agreement to refund policy — Choose yes to let the customer agree to the refund policy before placing an order. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	explicit_agreement_rp: string;
-	/** Explicit agreement to terms — Choose yes to let the customer agree to the terms and conditions before placing an order. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Explicit agreement to terms — Choose yes to let the customer agree to the terms and conditions before placing an order. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	explicit_agreement_terms: string;
-	/** Geolocation service settings — The settings of the geolocation services. Write-only: post them as `gsetting_<service>_<setting>` instead of this. [mediumtext NULL; platforms: joomla, standalone, wordpress; sensitive - on this server-side record, but stripped from every API read] */
+	/** Geolocation service settings — The settings of the geolocation services. Write-only: post them as `gsetting_<service>_<setting>` instead of this. [mediumtext NULL; only where the checkout is the one of CBX (not in Magento); sensitive - on this server-side record, but stripped from every API read] */
 	geolocation_settings: string | null;
-	/** Geolocation service — Which service locates a visitor by IP address: `maxmind_geoip2_db` (database file on the server), `maxmind_geoip2_web`, `ipinfo`, `ip2location`, `cloudflare` (the headers Cloudflare adds) or the key of a provider this store added in its customization folder. Its settings are written as fields `gsetting_<service>_<setting>`. [varchar(32) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Geolocation service — Which service locates a visitor by IP address: `maxmind_geoip2_db` (database file on the server), `maxmind_geoip2_web`, `ipinfo`, `ip2location`, `cloudflare` (the headers Cloudflare adds) or the key of a provider this store added in its customization folder. Its settings are written as fields `gsetting_<service>_<setting>`. [varchar(32) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	geolocation_type: string;
-	/** Google Pay merchant ID — The merchant id announced in the UCP com.google.pay handler (merchant_info.merchant_id). Optional in test mode. Kept in the Commerce settings store. [derived, not a column of this table; platforms: joomla, wordpress; applies when agent_card_payments in [1]] */
+	/** Google Pay merchant ID — The merchant id announced in the UCP com.google.pay handler (merchant_info.merchant_id). Optional in test mode. Kept in the Commerce settings store. [derived, not a column of this table; only where the checkout is the one of CBX (not in Magento); applies when agent_card_payments in [1]] */
 	google_pay_merchant_id: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** Maintenance Intervals — Intervals to run the maintenance scripts. [varchar(255) NOT NULL; form-required] */
 	intervals: string | null;
-	/** Invitation validity in days — How many days the link of a newly sent invitation works, 1 to 90. Invitations already sent keep the expiry they were sent with. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; platforms: joomla, magento2, standalone, wordpress] */
+	/** Invitation validity in days — How many days the link of a newly sent invitation works, 1 to 90. Invitations already sent keep the expiry they were sent with. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required] */
 	invitation_validity_days: number;
-	/** Invoice Generation — Automatic means that the system generates the invoice and offers it as soon as the order has the status PAID. Automatic after Clearance means that the shop manager has to set clearance in the order details page for the order. After Manual Upload means that the shop manager uploads a PDF before the invoice is offered. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Invoice Generation — Automatic means that the system generates the invoice and offers it as soon as the order has the status PAID. Automatic after Clearance means that the shop manager has to set clearance in the order details page for the order. After Manual Upload means that the shop manager uploads a PDF before the invoice is offered. [varchar(50) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento)] */
 	invoice_generation: string;
-	/** Invoice Number Prefix — A text that is prepended to the invoice number. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Invoice Number Prefix — A text that is prepended to the invoice number. [varchar(255) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	invoice_number_prefix: string;
-	/** Invoice Number Start — The invoice number the system should start with. [decimal(20,4) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Invoice Number Start — The invoice number the system should start with. [decimal(20,4) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	invoice_number_start: number;
-	/** Invoice payment term in days — Days between the invoice date and the due date printed on an invoice of an order that is not paid yet. `0` prints no due date: the invoice asks for payment on receipt. [decimal(20,4) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Invoice payment term in days — Days between the invoice date and the due date printed on an invoice of an order that is not paid yet. `0` prints no due date: the invoice asks for payment on receipt. [decimal(20,4) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	invoice_payment_days: number;
 	/** Label for custom answer field 1 — The name of the answer custom field 1 (`assignment_custom_1`, kept per question an answer is used in) in the answer form. Empty keeps the field under its generic name. [varchar(255) NOT NULL] */
 	label_assignment_custom_1: string | null;
@@ -2991,9 +3084,9 @@ interface ConfigboxRecordSettings {
 	label_question_custom_translatable_2: string | null;
 	/** Old Alias Lifetime — How long old aliases should be remembered. Recommended time is the interval of search engine indexings. If you are not sure, use 21 days. [varchar(255) NOT NULL; form-required] */
 	labelexpiry: string | null;
-	/** Shop Manager default language — Choose a language that is used when the language for the shop manager cannot be determined. For instance for email notifications. [varchar(5) NULL; references ConfigboxModelLanguages; platforms: joomla, standalone, wordpress] */
+	/** Default language — Language tag of the store's default language. A required text must be there in this language; the others may be empty, and the shop then shows this one. [varchar(5) NULL; references Rovexo\CbxCore\Store\Models\LanguagesModel] */
 	language_tag: number | null;
-	/** Acceptance of the terms at the checkout — Whether the Commerce checkout asks the customer to tick a box accepting the terms, the privacy notice and the withdrawal policy - checked again on the server when the order is placed. Every order records the acceptance either way, with the versions of the texts accepted. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Acceptance of the terms at the checkout — Whether the Commerce checkout asks the customer to tick a box accepting the terms, the privacy notice and the withdrawal policy - checked again on the server when the order is placed. Every order records the acceptance either way, with the versions of the texts accepted. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	legal_acceptance_required: string;
 	/** License Manager Satellites — Part of the licence check. Leave as shipped. [varchar(255) NOT NULL; form-required] */
 	license_manager_satellites: string | null;
@@ -3001,39 +3094,43 @@ interface ConfigboxRecordSettings {
 	log_max_size_mb: number | null;
 	/** Log file retention (days) — Rotated log files older than this are removed by the daily clean-up. 0 keeps them. [decimal(20,4) NOT NULL] */
 	log_retention_days: number | null;
-	/** Sign-in page — Which page customers are sent to when they need to sign in: `configbox` is ConfigBox's own sign-in page (view user, layout login), which signs into the host platform too; `platform` is the host platform's own login page (Joomla com_users, WordPress wp-login, Magento customer login). Every login link, login redirect and LOGIN_REQUIRED answer follows it. A platform without a login page of its own always uses ConfigBox's. [varchar(50) NOT NULL; form-required; logical: enum; platforms: joomla, magento2, wordpress] */
+	/** Sign-in page — Which page customers are sent to when they need to sign in: `configbox` is ConfigBox's own sign-in page (view user, layout login), which signs into the host platform too; `platform` is the host platform's own login page (Joomla com_users, WordPress wp-login, Magento customer login). Every login link, login redirect and LOGIN_REQUIRED answer follows it. A platform without a login page of its own always uses ConfigBox's. [varchar(50) NOT NULL; form-required; logical: enum; only where the host has a sign-in page of its own] */
 	login_page: string;
-	/** Made to specification by default — Whether a product counts as made to the customer's specification (no right of withdrawal, Art. 16(c) Directive 2011/83/EU) unless the product says otherwise (`made_to_spec` on the product). [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Made to specification by default — Whether a product counts as made to the customer's specification (no right of withdrawal, Art. 16(c) Directive 2011/83/EU) unless the product says otherwise (`made_to_spec` on the product). [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	made_to_spec_default: string;
-	/** Regional sales managers may: commission — Whether a back-office user who is a regional sales manager may change a sales partner's own commission, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: commission — Whether a back-office user who is a regional sales manager may change a sales partner's own commission, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_commission: string;
-	/** Regional sales managers may: conditions — Whether a back-office user who is a regional sales manager may change a sales partner's customer group, quote pricing, whether it may place orders and whether it must name its customers (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: conditions — Whether a back-office user who is a regional sales manager may change a sales partner's customer group, quote pricing, whether it may place orders and whether it must name its customers (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_conditions: string;
-	/** Regional sales managers may: invite — Whether a back-office user who is a regional sales manager may send, re-send and withdraw invitations into a sales partner's account (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: invite — Whether a back-office user who is a regional sales manager may send, re-send and withdraw invitations into a sales partner's account (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_invite: string;
-	/** Regional sales managers may: overage — Whether a back-office user who is a regional sales manager may change the share of the overage a sales partner keeps, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: overage — Whether a back-office user who is a regional sales manager may change the share of the overage a sales partner keeps, on its record and per product (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_overage: string;
-	/** Regional sales managers may: release prices — Whether a back-office user who is a regional sales manager may release the prices of a quote that waits for them (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
-	manager_may_release_prices: string;
-	/** Regional sales managers may: requests — Whether a back-office user who is a regional sales manager may approve and decline account requests (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
-	manager_may_requests: string;
-	/** Regional sales managers may: security reset — Whether a back-office user who is a regional sales manager may reset the second sign-in step (authenticator apps, backup codes, passkeys) of a sales partner's people; off by default (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: security reset — Whether a back-office user who is a regional sales manager may reset the second sign-in step (authenticator apps, backup codes, passkeys) of a sales partner's people; off by default (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_security_reset: string;
-	/** Regional sales managers may: status — Whether a back-office user who is a regional sales manager may suspend a sales partner and set it active again (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: status — Whether a back-office user who is a regional sales manager may suspend a sales partner and set it active again (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_status: string;
-	/** Regional sales managers may: territories — Whether a back-office user who is a regional sales manager may assign and remove a sales partner's territories (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Regional sales managers may: territories — Whether a back-office user who is a regional sales manager may assign and remove a sales partner's territories (`1`) or only sees it (`0`). Applies to the manager's own sales partners; administrators are not limited. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	manager_may_territories: string;
-	/** MaxMind licence key — The licence key of the MaxMind account, for the MaxMind web service and the database download. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress; sensitive - on this server-side record, but stripped from every API read] */
+	/** MaxMind licence key — The licence key of the MaxMind account, for the MaxMind web service and the database download. Accepted on writes, never returned; stored encrypted; empty on an update keeps the stored one. [varchar(255) NOT NULL; only where the checkout is the one of CBX (not in Magento); sensitive - on this server-side record, but stripped from every API read] */
 	maxmind_license_key: string;
-	/** MaxMind account ID — The MaxMind account ID (formerly user ID), used with the licence key by the MaxMind web service and the database download. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** MaxMind account ID — The MaxMind account ID (formerly user ID), used with the licence key by the MaxMind web service and the database download. [varchar(255) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	maxmind_user_id: string | null;
-	/** Order e-mails — The e-mails of Commerce orders, per kind (`customer_received`, `customer_paid`, `customer_shipped`, `customer_cancelled`, `store_new_order`, `store_paid`): `{"customer_received": {"enabled": "1", "texts": {"en-GB": {"subject": "...", "text": "..."}}}}`. `enabled` `0` switches a mail off; a kind never set is on. An empty subject or text sends the built-in one. Placeholders {order_number}, {name}, {customer}, {total} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; platforms: joomla, standalone, wordpress] */
+	/** Order e-mails — The e-mails of Commerce orders, per kind (`customer_received`, `customer_paid`, `customer_shipped`, `customer_cancelled`, `store_new_order`, `store_paid`): `{"customer_received": {"enabled": "1", "texts": {"en-GB": {"subject": "...", "text": "..."}}}}`. `enabled` `0` switches a mail off; a kind never set is on. An empty subject or text sends the built-in one. Placeholders {order_number}, {name}, {customer}, {total} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; only where the checkout is the one of CBX (not in Magento)] */
 	order_mails: {  };
 	/** Order retention (years) — Orders younger than this keep their personal data when a customer is anonymised (statutory retention of business records). [int NOT NULL] */
 	order_retention_years: number | null;
 	/** EU One-Stop Shop — Whether the One-Stop Shop rules apply (`oss_mode` says how). `0`: as with `oss_mode` off - the delivery country's rate as entered; `oss_mode` is kept for switching back on. Switching on while `oss_mode` is off sets it to `threshold`. [varchar(1) NOT NULL; logical: boolean] */
 	oss_enabled: string;
-	/** Default configurator page layout — The configurator page layout of every product whose own `page_layout` is `{"preset":"default"}`: a preset by name, or `custom` with `desktop`, `tablet` and `phone` (see the product field). Empty means the `standard` preset - picture and overview left, questions right. [text NULL; platforms: joomla, standalone, wordpress] */
+	/** Keep EU consumer gross prices — Whether consumers in other EU states pay the same gross price as at home (net prices adjusted by (1 + home rate) / (1 + destination rate)); the store's margin changes by that factor. Only for prices entered net, and only where the destination country's rate is charged. [varchar(1) NOT NULL; logical: boolean] */
+	oss_keep_gross: string;
+	/** VAT on EU distance sales — Which VAT a sale to a consumer in another EU member state is charged. `registered`: the store is registered for the One-Stop Shop - the destination country's rate (from `oss_registered_since` on, when set). `threshold`: the store's own rate until its cross-border consumer sales pass EUR 10,000 in the current or previous calendar year, then the destination's. `off` (default): the rate entered for the delivery country, as before 3.8.406. The settings form shows registered/threshold as the Yes/No `oss_registered` once the store left `off`. [varchar(50) NOT NULL; logical: enum] */
+	oss_mode: string;
+	/** Registered for the One-Stop Shop — The settings form's Yes/No over `oss_mode`: true = `registered`, false = `threshold`. Writing false leaves a store on `off` as it is. [derived, not a column of this table; logical: boolean] */
+	oss_registered: string;
+	/** Registered for OSS since — The day (Y-m-d) the store's One-Stop Shop registration took effect, or null. Before that day a store with `oss_mode` registered is taxed like `threshold`. [date NULL; applies when oss_mode in [registered]] */
+	oss_registered_since: string | null;
+	/** Default configurator page layout — The configurator page layout of every product whose own `page_layout` is `{"preset":"default"}`: a preset by name, or `custom` with `desktop`, `tablet` and `phone` (see the product field). Empty means the `standard` preset - picture and overview left, questions right. [text NULL; only where CBX shows the products (not in Magento)] */
 	page_layout: { preset: "standard" | "configurator-left" | "picture-top" | "one-column" | "no-picture" | "custom"; desktop?: { left?: number; blocks?: Array<{ block: "visualization" | "overview" | "configurator"; place: "top" | "left" | "right"; visible: boolean }> }; tablet?: { left?: number; blocks?: Array<{ block: "visualization" | "overview" | "configurator"; place: "top" | "left" | "right"; visible: boolean }> }; phone?: { blocks?: Array<{ block: "visualization" | "overview" | "configurator"; visible: boolean }> } };
 	/** Block continuing if selections are missing — Choose yes to disable the next and finish button if there are required unselected questions on the configurator page. This setting can be overridden for each configuration page. [varchar(1) NOT NULL; logical: boolean] */
 	page_nav_block_on_missing_selections: string;
@@ -3043,46 +3140,50 @@ interface ConfigboxRecordSettings {
 	page_nav_show_buttons: string;
 	/** Show page navigation using tabs — Choose yes to show page tabs above the page questions. [varchar(1) NOT NULL; logical: boolean] */
 	page_nav_show_tabs: string;
-	/** Partner application fields — Which company data a sales partner application asks for: company field name => `required`, `optional` or `hidden`. A field left out follows its default, and the company name is always required. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Partner application fields — Which company data a sales partner application asks for: company field name => `required`, `optional` or `hidden`. A field left out follows its default, and the company name is always required. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; applies when partners_enabled in [1]] */
 	partner_application_fields: {  };
-	/** Partner area product list — The id of the product list the partner area's "Configure a product" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Partner area product list — The id of the product list the partner area's "Configure a product" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; only where CBX shows the products (not in Magento); applies when partners_enabled in [1]] */
 	partner_area_list_id: number;
-	/** Approve colleagues invited by a supervisor — Whether somebody a sales partner's supervisor invited joins at once on accepting (`0`, default) or waits under Account requests for the store's approval (`1`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Approve colleagues invited by a supervisor — Whether somebody a sales partner's supervisor invited joins at once on accepting (`0`, default) or waits under Account requests for the store's approval (`1`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	partner_colleague_approval: string;
-	/** Store-wide partner commission (percent) — The commission a sales partner earns on the net value of what it sells at the store's prices, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Store-wide partner commission (percent) — The commission a sales partner earns on the net value of what it sells at the store's prices, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; applies when partners_enabled in [1]] */
 	partner_commission_percent: number;
-	/** Partner customer disclosure — Whether a sales partner's quote or order has to name the customer it is for: `required` or `optional`. A partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Partner customer disclosure — Whether a sales partner's quote or order has to name the customer it is for: `required` or `optional`. A partner company can override this on its own record. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when partners_enabled in [1]] */
 	partner_customer_disclosure: string;
-	/** What a sales partner's employees see — The store's default for what a sales partner's employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves) or `all` (every document of the partner). Default `own`. A partner company overrides it with `employee_visibility`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** What a sales partner's employees see — The store's default for what a sales partner's employees (not its supervisors) see: `own` (the quotes and orders they raised or bought themselves) or `all` (every document of the partner). Default `own`. A partner company overrides it with `employee_visibility`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when partners_enabled in [1]] */
 	partner_employee_visibility: string;
-	/** Sales partners may change prices for their customers — The store's word on whether sales partners may set what they charge their customers per quote line (`1`) or not (`0`). Default `1`. A customer group (`partner_line_prices` of the group) and a sales partner company (`partner_line_prices`) can say `allow` or `deny` instead; the most specific level that is not `inherit` decides. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Sales partners may change prices for their customers — The store's word on whether sales partners may set what they charge their customers per quote line (`1`) or not (`0`). Default `1`. A customer group (`partner_line_prices` of the group) and a sales partner company (`partner_line_prices`) can say `allow` or `deny` instead; the most specific level that is not `inherit` decides. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	partner_line_prices: string;
-	/** Dealer locator contact form — Whether visitors can send a listed sales partner a message from the dealer locator (`1`, the default) or not (`0`). The message goes to every employee of the partner whose account is not suspended, else to the company e-mail. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
+	/** Dealer locator contact form — Whether visitors can send a listed sales partner a message from the dealer locator (`1`, the default) or not (`0`). The message goes to every employee of the partner whose account is not suspended, else to the company e-mail. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
 	partner_locator_contact: string;
-	/** Dealer locator enabled — Whether the storefront dealer locator page exists (`1`) or answers 404 (`0`, the default). Needs sales partners switched on. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Dealer locator enabled — Whether the storefront dealer locator page exists (`1`) or answers 404 (`0`, the default). Needs sales partners switched on. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	partner_locator_enabled: string;
-	/** Dealer locator geocoding service — The service that turns addresses and postal codes into coordinates: `osm` (OpenStreetMap Nominatim, the default), `google` (the Google Geocoding API with `partner_locator_google_key`; falls back to OpenStreetMap when Google refuses) or `none` (coordinates are entered by hand; postal codes are matched against the partners' own). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
+	/** Dealer locator geocoding service — The service that turns addresses and postal codes into coordinates: `osm` (OpenStreetMap Nominatim, the default), `google` (the Google Geocoding API with `partner_locator_google_key`; falls back to OpenStreetMap when Google refuses) or `none` (coordinates are entered by hand; postal codes are matched against the partners' own). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
 	partner_locator_geocoder: string;
-	/** Google Maps API key — The Google Maps API key the dealer locator loads Google Maps with, and the Google geocoder asks with. Not secret: it is part of the storefront page - restrict it to the site in the Google Cloud console. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when partner_locator_enabled in [1] and partner_locator_map in [google] and partners_enabled in [1]] */
+	/** Google Maps API key — The Google Maps API key the dealer locator loads Google Maps with, and the Google geocoder asks with. Not secret: it is part of the storefront page - restrict it to the site in the Google Cloud console. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; applies when partner_locator_enabled in [1] and partner_locator_map in [google] and partners_enabled in [1]] */
 	partner_locator_google_key: string;
-	/** Dealer locator map — Which map the dealer locator shows: `own` (the built-in SVG world map, the default) or `google` (Google Maps, which needs `partner_locator_google_key`; without a key the built-in map shows). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
+	/** Dealer locator map — Which map the dealer locator shows: `own` (the built-in SVG world map, the default) or `google` (Google Maps, which needs `partner_locator_google_key`; without a key the built-in map shows). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when partner_locator_enabled in [1] and partners_enabled in [1]] */
 	partner_locator_map: string;
-	/** Recipients of new partner account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `default` of `approval_recipients`, separated by line breaks; writing it sets that row - each address becomes the account with that address, an address of no account is refused (3.8.285). Kept for clients of before - use `approval_recipients`. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Recipients of new partner account requests (before 3.8.150) — Since 3.8.150 the addresses of the accounts in the row `default` of `approval_recipients`, separated by line breaks; writing it sets that row - each address becomes the account with that address, an address of no account is refused (3.8.285). Kept for clients of before - use `approval_recipients`. [derived, not a column of this table; applies when partners_enabled in [1]] */
 	partner_notify_emails: string;
-	/** Store-wide partner share of the overage (percent) — The share a sales partner keeps of what it sells for above the store's price, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Store-wide partner share of the overage (percent) — The share a sales partner keeps of what it sells for above the store's price, in percent (0 to 100), unless the partner, the product or the pair of both carries a rate of its own. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; applies when partners_enabled in [1]] */
 	partner_overage_percent: number;
-	/** Sales territories enabled — Whether sales partners are assigned territories - countries, or single states and provinces (`1`) - or not (`0`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Deduct commission after a refund — Whether a refund of a sales partner's order books a deduction of the commission and the overage share of what was refunded (`1`) or the partner keeps them (`0`, default). Refunds recorded while it is off are not deducted later. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
+	partner_refund_deduction: string;
+	/** Sales territories enabled — Whether sales partners are assigned territories - countries, or single states and provinces (`1`) - or not (`0`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	partner_territories_enabled: string;
-	/** Send the partner welcome e-mail on approval — Whether the welcome e-mail goes out by itself when a company is approved as a sales partner (`1`), or only when staff send it from the company record (`0`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Send the partner welcome e-mail on approval — Whether the welcome e-mail goes out by itself when a company is approved as a sales partner (`1`), or only when staff send it from the company record (`0`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */
 	partner_welcome_auto: string;
-	/** Partner welcome e-mail texts — Subject and body of the sales partner welcome e-mail per active language: `{"en-GB": {"subject": "...", "body": "..."}}`. An empty subject or body sends the built-in text. Placeholders such as {company}, {contact_name}, {portal_url} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Partner welcome e-mail texts — Subject and body of the sales partner welcome e-mail per active language: `{"en-GB": {"subject": "...", "body": "..."}}`. An empty subject or body sends the built-in text. Placeholders such as {company}, {contact_name}, {portal_url} and {shop_name} are replaced on sending. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; applies when partners_enabled in [1]] */
 	partner_welcome_texts: {  };
-	/** Sales partners enabled — Whether the store works with sales partners at all (`1`) or not (`0`). Switched off, nobody can apply, the partner screens and tools are withheld, and what is stored about partners is kept. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress] */
+	/** Sales partners enabled — Whether the store works with sales partners at all (`1`) or not (`0`). Switched off, nobody can apply, the partner screens and tools are withheld, and what is stored about partners is kept. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean] */
 	partners_enabled: string;
-	/** Public address for payment messages — The scheme, host and optional base path that replace the site's own in the webhook address ConfigBox hands to payment providers (and shows for registering at them), for a site that the providers cannot reach under its own address. An absolute http(s) URL without query or fragment, stored without a trailing slash, e.g. `https://pay.example.com` or `https://example.com/shop`. Empty (default): the site's own address. Return and cancel addresses are not changed. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Public address for payment messages — The scheme, host and optional base path that replace the site's own in the webhook address ConfigBox hands to payment providers (and shows for registering at them), for a site that the providers cannot reach under its own address. An absolute http(s) URL without query or fragment, stored without a trailing slash, e.g. `https://pay.example.com` or `https://example.com/shop`. Empty (default): the site's own address. Return and cancel addresses are not changed. [varchar(255) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	payment_public_address: string;
-	/** Peppol participant ID — The store's Peppol endpoint as `<scheme>:<identifier>` (e.g. `9930:DE123456789`), written as the seller's EndpointID of Peppol BIS invoices. Without it the seller's endpoint is its e-mail address of Store information (scheme EM). [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Peppol participant ID — The store's Peppol endpoint as `<scheme>:<identifier>` (e.g. `9930:DE123456789`), written as the seller's EndpointID of Peppol BIS invoices. Without it the seller's endpoint is its e-mail address of Store information (scheme EM). [varchar(255) NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	peppol_participant_id: string | null;
+	/** Staff may have personal keys — Whether staff may make API keys that work with their own rights. Off stops every personal key until it is on again. [varchar(1) NOT NULL; logical: boolean] */
+	personal_keys_allowed: string | null;
 	/** Expand Configurator Pages — Whether the page groups in the overview of the recurring prices start opened. The store default; a product can decide otherwise. [varchar(50) NOT NULL; logical: enum] */
 	pm_recurring_expand_categories: string;
 	/** Show Configurator Pages — Whether the overview of the recurring prices groups its lines by configurator page. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean] */
@@ -3111,11 +3212,11 @@ interface ConfigboxRecordSettings {
 	pm_regular_show_questions: string;
 	/** Show taxes — Whether the overview of the one-off (regular) prices shows the tax lines. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean] */
 	pm_regular_show_taxes: string;
-	/** Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show delivery option — Whether the price overview on the configurator page shows the delivery (shipping) line. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	pm_show_delivery_options: string | null;
 	/** Show net in B2C mode — Whether the price overview shows net amounts as well in a store that shows gross prices (B2C mode). The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean] */
 	pm_show_net_in_b2c: string;
-	/** Show payment option — Whether the price overview shows the payment line. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show payment option — Whether the price overview shows the payment line. The store default; a product can decide otherwise. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	pm_show_payment_options: string | null;
 	/** Overview to show first — The order in which to show the 2 overviews. [varchar(50) NOT NULL; logical: enum] */
 	pm_show_regular_first: string;
@@ -3131,29 +3232,29 @@ interface ConfigboxRecordSettings {
 	privacy_policy_url: string | null;
 	/** Licence key — The ConfigBox licence key of this store. Accepted on writes, never returned; empty on an update keeps the stored one. [varchar(255) NOT NULL; sensitive - on this server-side record, but stripped from every API read] */
 	product_key: string | null;
-	/** Order of the category chips — The order of a product list's category chips. `name` (the default): alphabetical. `ordering`: the product lists' own order (the lists' `ordering` field). [varchar(16) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Order of the category chips — The order of a product list's category chips. `name` (the default): alphabetical. `ordering`: the product lists' own order (the lists' `ordering` field). [varchar(16) NOT NULL; logical: enum; only where CBX shows the products (not in Magento)] */
 	product_list_chip_order: string;
-	/** Products per page in product lists — How many product cards a product list page shows at first, and how many each "Show more" adds (4 to 96). [int NOT NULL; form-required; platforms: joomla, standalone, wordpress] */
+	/** Products per page in product lists — How many product cards a product list page shows at first, and how many each "Show more" adds (4 to 96). [int NOT NULL; form-required; only where CBX shows the products (not in Magento)] */
 	product_list_page_size: number;
-	/** Customers can sort by name — Whether the product lists offer "Name" as a sort choice. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Customers can sort by name — Whether the product lists offer "Name" as a sort choice. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	product_list_sort_name: string;
-	/** Customers can sort by price — Whether the product lists offer "Price, low to high" as a sort choice. "Recommended" (the list's own order) is always offered; with no other choice the sort field is left out. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Customers can sort by price — Whether the product lists offer "Price, low to high" as a sort choice. "Recommended" (the list's own order) is always offered; with no other choice the sort field is left out. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	product_list_sort_price: string;
-	/** Purchase orders from purchasing systems become shop orders — Magento only. `1`: a cXML OrderRequest for a PunchOut cart becomes a Magento order, with `punchout_host_payment_method` and `punchout_host_shipping_method`; it needs both. `0` (default): an OrderRequest is answered 450. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: magento2] */
+	/** Purchase orders from purchasing systems become shop orders — Magento only. `1`: a cXML OrderRequest for a PunchOut cart becomes a Magento order, with `punchout_host_payment_method` and `punchout_host_shipping_method`; it needs both. `0` (default): an OrderRequest is answered 450. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; only where the host has the checkout (Magento)] */
 	punchout_host_orders: string;
-	/** Payment method for purchase orders — Magento only. The code of an enabled offline payment method used for the orders purchasing systems send; with `purchaseorder` the order number of the purchasing system is the purchase order number. Kept in the Commerce settings store. [derived, not a column of this table; platforms: magento2; applies when punchout_host_orders in [1]] */
+	/** Payment method for purchase orders — Magento only. The code of an enabled offline payment method used for the orders purchasing systems send; with `purchaseorder` the order number of the purchasing system is the purchase order number. Kept in the Commerce settings store. [derived, not a column of this table; only where the host has the checkout (Magento); applies when punchout_host_orders in [1]] */
 	punchout_host_payment_method: string;
-	/** Shipping method for purchase orders — Magento only. The carrier_method code (e.g. `freeshipping_freeshipping`) used for the orders purchasing systems send. Its cost comes on top of the purchase order's total. Kept in the Commerce settings store. [derived, not a column of this table; platforms: magento2; applies when punchout_host_orders in [1]] */
+	/** Shipping method for purchase orders — Magento only. The carrier_method code (e.g. `freeshipping_freeshipping`) used for the orders purchasing systems send. Its cost comes on top of the purchase order's total. Kept in the Commerce settings store. [derived, not a column of this table; only where the host has the checkout (Magento); applies when punchout_host_orders in [1]] */
 	punchout_host_shipping_method: string;
-	/** Approvers and staff may set their own line prices — Whether pricers, approvers and back-office users may set their own unit price on quote lines and a quote discount (`1`) or quotes always keep the calculated (list) prices (`0`). Default `1`. The list price is kept on each line either way. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, standalone, wordpress] */
+	/** Approvers and staff may set their own line prices — Whether pricers, approvers and back-office users may set their own unit price on quote lines and a quote discount (`1`) or quotes always keep the calculated (list) prices (`0`). Default `1`. The list price is kept on each line either way. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean] */
 	quote_own_line_prices: string;
-	/** People who price quotes — Platform user ids of the accounts told about quotes that wait for prices (see `quote_pricers_mode`) - any account of the site; being listed lets the account price quotes and puts it into the website group for quote pricing. Writing replaces the list. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; platforms: joomla, magento2, standalone, wordpress] */
+	/** People who price quotes — Platform user ids of the accounts told about quotes that wait for prices (see `quote_pricers_mode`) - any account of the site; being listed lets the account price quotes and puts it into the website group for quote pricing. On Magento: admin users whose role opens CBX, no customers. Writing replaces the list. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema] */
 	quote_pricers: Array<number>;
-	/** Who prices requested quotes — Who is told about a quote that waits for prices (manual pricing): `manager` = the regional sales manager of the quote's sales partner when they may price quotes, else (and for quotes without a sales partner) the accounts in `quote_pricers`; `accounts` = always the accounts in `quote_pricers`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Who prices requested quotes — Who is told about a quote that waits for prices (manual pricing): `manager` = the regional sales manager of the quote's sales partner when they may price quotes, else (and for quotes without a sales partner) the accounts in `quote_pricers`; `accounts` = always the accounts in `quote_pricers`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	quote_pricers_mode: string;
-	/** Quote pricing mode — How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record, a customer group with its `quote_pricing_mode`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Quote pricing mode — How a new quote gets its prices: `auto` (automatic pricing) shows the calculated prices to the customer at once, `on_request` (manual pricing) withholds them until staff set and release them on the quote. A sales partner company can override this on its own record, a customer group with its `quote_pricing_mode`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	quote_pricing_mode: string;
-	/** Quote validity in days — How many days a newly issued quote stays valid, 1 to 3650. Existing quotes keep the expiry date they were issued with. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; platforms: joomla, magento2, standalone, wordpress] */
+	/** Quote validity in days — How many days a newly issued quote stays valid, 1 to 3650. Existing quotes keep the expiry date they were issued with. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required] */
 	quote_validity_days: number;
 	/** Recommendation recipients — Per audience (catalog, product-owner, developers, team), the accounts that get its recommendations: audience => {users: [platform user ids]}. Without a supervisor they see, take, work on and complete them and get a daily e-mail of new ones; with one they are who the supervisor hands them to. The software vendor's recommendations go to the Insights Hub relay, not to people. Writing replaces the whole map. Kept in the Commerce settings store. [derived, a shape the property declares - see the JSON schema] */
 	recommendation_recipients: {  };
@@ -3163,33 +3264,35 @@ interface ConfigboxRecordSettings {
 	recommendation_supervisor: number | string;
 	/** Vendor recommendation reviewer — While `ai_vendor_relay` is 0, the account that reviews, edits and sends the software vendor's recommendations by hand. 0: the supervisor (when `recommendation_supervised` is 1), else Super Users and holders of the permission to see all recommendations. [derived, a shape the property declares - see the JSON schema; applies when ai_vendor_relay not ['1']] */
 	recommendation_vendor_reviewer: number | string;
-	/** Review notification email address — The system sends a notification to this email address when a new review was created. [varchar(255) NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Review notification email address — The system sends a notification to this email address when a new review was created. [varchar(255) NOT NULL; only where CBX shows the products (not in Magento)] */
 	review_notification_email: string;
-	/** Selections shown before "Show all" — How many of a line's selections quote, order and cart pages show before a "Show all" button reveals the rest, 0 to 999 (6 until it is set); 0 shows every selection. Mails show the same number and name how many more there are; PDF documents always list every selection. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; platforms: joomla, magento2, standalone, wordpress] */
+	/** Selections shown before "Show all" — How many of a line's selections quote, order and cart pages show before a "Show all" button reveals the rest, 0 to 999 (6 until it is set); 0 shows every selection. Mails show the same number and name how many more there are; PDF documents always list every selection. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required] */
 	selections_shown_limit: number;
-	/** Send invoice via email — Choose yes to send the invoice to the customer via email. The email is sent as soon as the invoice is released. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Send invoice via email — Choose yes to send the invoice to the customer via email. The email is sent as soon as the invoice is released. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	send_invoice: string;
-	/** Show configuration codes to customers — Whether the cart, quote and order pages, quote, order and invoice PDFs and the order overview in e-mails show each line's configuration code (`1`) or not (`0`). The product's `configuration_code_generator` says how the code is made; lines of products without one have none either way. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, magento2, standalone, wordpress] */
+	/** Show configuration codes to customers — Whether the cart, quote and order pages, quote, order and invoice PDFs and the order overview in e-mails show each line's configuration code (`1`) or not (`0`). The product's `configuration_code_generator` says how the code is made; lines of products without one have none either way. [varchar(1) NOT NULL; logical: boolean] */
 	show_configuration_code: string;
-	/** Display conversion table — Choose yes to display a currency conversion table below the currency module. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Display conversion table — Choose yes to display a currency conversion table below the currency module. [varchar(1) NOT NULL; logical: boolean; only where CBX has the currencies and taxes (not in Magento)] */
 	show_conversion_table: string;
-	/** Show recurring customer login — Choose yes to show a login form in forms for quotation requests and save order forms. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show recurring customer login — Choose yes to show a login form in forms for quotation requests and save order forms. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	show_recurring_login_cart: string;
-	/** Wrong passwords that lock an account — How many wrong passwords within signin_lockout_window_minutes lock an account (or an e-mail address without one) for signin_lockout_minutes; the right password is refused while locked, a password reset ends the lock. 0 switches the lock off. 0 to 1000, default 10. Counted per account, beside the per-address rate limit rate_limit_signin. Stored as the system variable signin_lockout_attempts. [derived, not a column of this table; form-required; platforms: joomla, magento2, wordpress] */
+	/** Wrong passwords that lock an account — How many wrong passwords within signin_lockout_window_minutes lock an account (or an e-mail address without one) for signin_lockout_minutes; the right password is refused while locked, a password reset ends the lock. 0 switches the lock off. 0 to 1000, default 10. Counted per account, beside the per-address rate limit rate_limit_signin. Stored as the system variable signin_lockout_attempts. [derived, not a column of this table; form-required; only where the host has accounts] */
 	signin_lockout_attempts: number;
-	/** Minutes an account stays locked — How long an account locked after wrong passwords refuses every password, the right one included. Passkey sign-in is not affected. 1 to 1440, default 15. Stored as the system variable signin_lockout_minutes. [derived, not a column of this table; form-required; platforms: joomla, magento2, wordpress] */
+	/** Minutes an account stays locked — How long an account locked after wrong passwords refuses every password, the right one included. Passkey sign-in is not affected. 1 to 1440, default 15. Stored as the system variable signin_lockout_minutes. [derived, not a column of this table; form-required; only where the host has accounts] */
 	signin_lockout_minutes: number;
-	/** Minutes in which wrong passwords are counted — The wrong passwords counted toward signin_lockout_attempts must come within this many minutes; an older one starts the count over, and a right password resets it. 1 to 1440, default 15. Stored as the system variable signin_lockout_window_minutes. [derived, not a column of this table; form-required; platforms: joomla, magento2, wordpress] */
+	/** Minutes in which wrong passwords are counted — The wrong passwords counted toward signin_lockout_attempts must come within this many minutes; an older one starts the count over, and a right password resets it. 1 to 1440, default 15. Stored as the system variable signin_lockout_window_minutes. [derived, not a column of this table; form-required; only where the host has accounts] */
 	signin_lockout_window_minutes: number;
-	/** Second sign-in step: company — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Members of a direct customer's company account. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Second sign-in step: company — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Members of a direct customer's company account. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	signin_second_step_company: string;
-	/** Second sign-in step: partner — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. People of a sales partner. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress; applies when partners_enabled in [1]] */
+	/** Second sign-in step: partner — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. People of a sales partner. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; applies when partners_enabled in [1]] */
 	signin_second_step_partner: string;
-	/** Second sign-in step: personal — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Every other customer account. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Second sign-in step: personal — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Every other customer account. Default `optional`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	signin_second_step_personal: string;
-	/** Second sign-in step: staff — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. Back-office users signing in on the storefront. Default `recommended`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum; platforms: joomla, magento2, standalone, wordpress] */
+	/** Second sign-in step: staff — Whether a second sign-in step (authenticator app or passkey) is `optional` (offered under Account security), `recommended` (suggested after signing in, can be dismissed) or `required` (must be set up before anything else) for this kind of account. People who work for the store, signing in to the back office or on the website. Default `recommended`. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; form-required; logical: enum] */
 	signin_second_step_staff: string;
-	/** Show SKU in checkout record — Choose yes to show the product SKU and SKUs of selected options in the checkout page, order overview in notification emails and the shop manager order overview. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Shop address — What the links in e-mails sent by scheduled jobs start with, on Joomla, whose command line does not know the site's address. An absolute http(s) URL without login, query or fragment, stored without a trailing slash, e.g. `https://www.example.com` or `https://www.example.com/shop`. Empty (default): the address of the last visit where it belongs to the domain of the website in Store information, else that website. `--live-site`, `live_site` in configuration.php and the environment's `HTTP_HOST` come before it. [varchar(255) NOT NULL; only where the host does not know the shop's address by itself (Joomla)] */
+	site_address: string;
+	/** Show SKU in checkout record — Choose yes to show the product SKU and SKUs of selected options in the checkout page, order overview in notification emails and the shop manager order overview. [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	sku_in_order_record: string;
 	/** Staff activity log — Whether back-office access to customer records is logged (the staff activity log: who looked at or changed which record, and when). [varchar(1) NOT NULL; logical: boolean] */
 	staff_audit_enabled: string | null;
@@ -3197,9 +3300,9 @@ interface ConfigboxRecordSettings {
 	staff_audit_retention_days: number | null;
 	/** Colour scheme of the storefront — The colour scheme of the storefront pages (configurator, product list, product page, cart, checkout, order page). `host` follows the website's `data-bs-theme` and is light without one; `light` and `dark` win over the website; `device` follows the visitor's system setting unless the website sets `data-bs-theme`. [varchar(50) NOT NULL; logical: enum] */
 	storefront_color_scheme: string;
-	/** Show Structured Data on Shop-Pages — Structured Data helps search engines to understand your products better and can improve your ranking and presentation in search engine results. [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Show Structured Data on Shop-Pages — Structured Data helps search engines to understand your products better and can improve your ranking and presentation in search engine results. [varchar(1) NOT NULL; logical: boolean; only where CBX shows the products (not in Magento)] */
 	structureddata: string;
-	/** Where should the system show product structured data — According to best practices, each product's structured data should be shown on one central page. This is to give clarity what the most relevant URL for each product is. Choose here to either show the structured data on configurator pages or product detail pages. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress; applies when structureddata in [1]] */
+	/** Where should the system show product structured data — According to best practices, each product's structured data should be shown on one central page. This is to give clarity what the most relevant URL for each product is. Choose here to either show the structured data on configurator pages or product detail pages. [varchar(50) NOT NULL; logical: enum; only where CBX shows the products (not in Magento); applies when structureddata in [1]] */
 	structureddata_in: string;
 	/** Tax-exempt customers — Whether customers' and customer groups' tax exemptions (entity tax-exemption) apply. `0`: tax is charged to everybody, the exemptions are kept, their screen and fields are hidden. [varchar(1) NOT NULL; logical: boolean] */
 	tax_exemptions_enabled: string;
@@ -3235,18 +3338,18 @@ interface ConfigboxRecordSettings {
 	tracking_server_url: string | null;
 	/** Trusted proxies — IP addresses or CIDR ranges of reverse proxies whose X-Forwarded-For header is believed. Empty: REMOTE_ADDR only. [text NULL] */
 	trusted_proxies: string | null;
-	/** Universal Commerce Protocol — `1`: the UCP endpoints answer (/.well-known/ucp, /cbx-api/ucp/checkout-sessions, /cbx-api/ucp/orders). `0` (default): they answer 404. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; platforms: joomla, magento2, wordpress] */
+	/** Universal Commerce Protocol — `1`: the UCP endpoints answer (/.well-known/ucp, /cbx-api/ucp/checkout-sessions, /cbx-api/ucp/orders). `0` (default): they answer 404. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the host passes addresses under /cbx-api/ on] */
 	ucp_enabled: string;
 	/** Unordered Orders Lifetime — Time for unordered orders before deletion. [varchar(255) NOT NULL; form-required] */
 	unorderedtime: string | null;
-	/** URL Segment for Cart Page — Enter how the URL to your cart page should be like. Use only characters that can be in a URL. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: wordpress] */
+	/** URL Segment for Cart Page — Enter how the URL to your cart page should be like. Use only characters that can be in a URL. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where the host keeps a page for each product and list (WordPress)] */
 	url_segment_cart: string | null;
 	url_segment_cart_de_DE: string;
-	url_segment_cart_en_US: string;
-	/** URL Segment for Account Page — Enter how the URL to your account page should be like. Use only characters that can be in a URL. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; platforms: wordpress] */
+	url_segment_cart_en_GB: string;
+	/** URL Segment for Account Page — Enter how the URL to your account page should be like. Use only characters that can be in a URL. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; only where the host keeps a page for each product and list (WordPress)] */
 	url_segment_user: string | null;
 	url_segment_user_de_DE: string;
-	url_segment_user_en_US: string;
+	url_segment_user_en_GB: string;
 	/** Use assets cache buster query string — Be sure to keep this enabled on production systems. Sole purpose of this setting is JavaScript debugging with disabled browser cache. [varchar(1) NOT NULL; logical: boolean] */
 	use_assets_cache_buster: string;
 	/** Show internal answer names in backend. — Whether the admin lists and the calculation editors show answers by their internal name instead of their title. [varchar(1) NOT NULL; logical: boolean] */
@@ -3267,29 +3370,33 @@ interface ConfigboxRecordSettings {
 	visualization_renderer: string;
 	/** Visualization settings — The settings of the chosen renderer. Write-only: post them as `vsetting_<renderer>_<setting>` instead of this. [mediumtext NULL; sensitive - on this server-side record, but stripped from every API read] */
 	visualization_settings: string | null;
-	/** Website group for company approvers — The platform group company approvers and administrators are added to, on account creation and sign-in; the Approvals menu item's access level includes it. Empty: none. Stored as the system variable setup_platform_group_approvers. [derived, not a column of this table; platforms: joomla, wordpress] */
+	/** Offer the configurator page to the assistant in the visitor's browser (experimental) — Whether the configurator page registers its tools with the browser (WebMCP, an experiment of the browsers' makers), so that the assistant in the visitor's browser can read the configuration, choose answers and add to the cart. `0` by default. Needs the add-on `ai`; does not depend on `agent_enabled`. The cart tool also needs `agent_may_use_cart`. [varchar(1) NOT NULL; logical: boolean] */
+	webmcp_enabled: string | null;
+	/** Trial tokens for WebMCP — The store's own origin trial tokens for WebMCP, one per line. The configurator page shows them to the browser. Public by nature: they are bound to the store's domain. [text NULL; applies when webmcp_enabled in [1]] */
+	webmcp_trial_tokens: string | null;
+	/** Website group for company approvers — The platform group company approvers and administrators are added to, on account creation and sign-in; the Approvals menu item's access level includes it. Empty: none. Stored as the system variable setup_platform_group_approvers. [derived, not a column of this table; only where CBX puts accounts into groups of the website (Joomla, WordPress)] */
 	website_group_approvers: string;
-	/** Website group for direct customers — The platform group direct customers are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_customers. [derived, not a column of this table; platforms: joomla, wordpress] */
+	/** Website group for direct customers — The platform group direct customers are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_customers. [derived, not a column of this table; only where CBX puts accounts into groups of the website (Joomla, WordPress)] */
 	website_group_customers: string;
-	/** Website group for sales partners — The platform group (Joomla user group, WordPress role) the people of approved sales partners are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_partners. [derived, not a column of this table; platforms: joomla, wordpress; applies when partners_enabled in [1]] */
+	/** Website group for sales partners — The platform group (Joomla user group, WordPress role) the people of approved sales partners are added to, on account creation and sign-in. Empty: none. Not a ConfigBox customer group. Stored as the system variable setup_platform_group_partners. [derived, not a column of this table; only where CBX puts accounts into groups of the website (Joomla, WordPress); applies when partners_enabled in [1]] */
 	website_group_partners: string;
-	/** Website group for quote pricing — The platform group (Joomla user group, WordPress role) the accounts in `quote_pricers` are added to - only for showing them the pricing menu item; being listed is what lets them price. The access level "Quote pricing" includes it. Empty: none. Stored as the system variable setup_platform_group_pricers. [derived, not a column of this table; platforms: joomla, wordpress] */
+	/** Website group for quote pricing — The platform group (Joomla user group, WordPress role) the accounts in `quote_pricers` are added to - only for showing them the pricing menu item; being listed is what lets them price. The access level "Quote pricing" includes it. Empty: none. Stored as the system variable setup_platform_group_pricers. [derived, not a column of this table; only where CBX puts accounts into groups of the website (Joomla, WordPress)] */
 	website_group_pricers: string;
-	/** Website group for approvers — The platform group (Joomla user group, WordPress role) the accounts listed in `approval_recipients` are added to - only for showing them the Approvals menu item; being listed is what lets them decide. The access level "Approvers" includes it. Empty: none. Stored as the system variable setup_platform_group_store_approvers. [derived, not a column of this table; platforms: joomla, wordpress] */
+	/** Website group for approvers — The platform group (Joomla user group, WordPress role) the accounts listed in `approval_recipients` are added to - only for showing them the Approvals menu item; being listed is what lets them decide. The access level "Approvers" includes it. Empty: none. Stored as the system variable setup_platform_group_store_approvers. [derived, not a column of this table; only where CBX puts accounts into groups of the website (Joomla, WordPress)] */
 	website_group_store_approvers: string;
 	/** Weight Unit — The unit every weight in the store is given in, e.g. kg or lb - product and answer weights, and the weights shipping rates are matched against. [varchar(255) NOT NULL] */
 	weightunits: string | null;
-	/** Days for delivery — For goods (`withdrawal_period_start` = `delivery`): the days added to the day an order was marked as shipped before the withdrawal period starts - the store's estimate of the way to the customer, 0 to 365 (7 by default). The law starts the period when the customer actually receives the goods and sets no number of days for delivery; choose enough for the slowest delivery. The event `onConfigboxWithdrawalDeliveryDays` can decide it per order. [smallint unsigned NOT NULL; form-required; platforms: joomla, standalone, wordpress; applies when withdrawal_period_start in [delivery]] */
+	/** Days for delivery — For goods (`withdrawal_period_start` = `delivery`): the days added to the day an order was marked as shipped before the withdrawal period starts - the store's estimate of the way to the customer, 0 to 365 (7 by default). The law starts the period when the customer actually receives the goods and sets no number of days for delivery; choose enough for the slowest delivery. The event `onConfigboxWithdrawalDeliveryDays` can decide it per order. [smallint unsigned NOT NULL; form-required; only where the checkout is the one of CBX (not in Magento); applies when withdrawal_period_start in [delivery]] */
 	withdrawal_delivery_days: number;
-	/** Withdrawal button — Whether the customer area offers consumers a "Withdraw from contract" button on their Commerce orders during the withdrawal period (EU Directive 2023/2673). [varchar(1) NOT NULL; logical: boolean; platforms: joomla, standalone, wordpress] */
+	/** Withdrawal button — Whether the customer area offers consumers a "Withdraw from contract" button on their Commerce orders during the withdrawal period (EU Directive 2023/2673). [varchar(1) NOT NULL; logical: boolean; only where the checkout is the one of CBX (not in Magento)] */
 	withdrawal_enabled: string;
-	/** Withdrawal period — The withdrawal period in days (14 by default). [smallint unsigned NOT NULL; platforms: joomla, standalone, wordpress] */
+	/** Withdrawal period — The withdrawal period in days (14 by default). [smallint unsigned NOT NULL; only where the checkout is the one of CBX (not in Magento)] */
 	withdrawal_period_days: number;
-	/** Start of the withdrawal period — `delivery` (for goods - the law starts the period when the customer receives them): counted from the day the order was marked as shipped plus `withdrawal_delivery_days` (before it the period has not started); `order` (for services and digital content): from the day it was placed. [varchar(50) NOT NULL; logical: enum; platforms: joomla, standalone, wordpress] */
+	/** Start of the withdrawal period — `delivery` (for goods - the law starts the period when the customer receives them): counted from the day the order was marked as shipped plus `withdrawal_delivery_days` (before it the period has not started); `order` (for services and digital content): from the day it was placed. [varchar(50) NOT NULL; logical: enum; only where the checkout is the one of CBX (not in Magento)] */
 	withdrawal_period_start: string;
 }
 
-/** One #__configbox_shippers record, as ConfigboxModelShippers::getRecord() returns it. */
+/** One #__cbx_shippers record, as Rovexo\CbxCore\Sales\Models\ShippersModel::getRecord() returns it. */
 interface ConfigboxRecordShipper {
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
@@ -3298,23 +3405,35 @@ interface ConfigboxRecordShipper {
 	/** Name — The carrier's name, shown to customers with the delivery options. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 }
 
-/** One #__configbox_shipping_methods record, as ConfigboxModelShippingMethods::getRecord() returns it. */
+/** One #__cbx_shipping_methods record, as Rovexo\CbxCore\Sales\Models\ShippingMethodsModel::getRecord() returns it. */
 interface ConfigboxRecordShippingMethod {
+	/** Note for the buyer — One short line shown under the method's name in the Commerce checkout, per language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
+	buyer_note: string | null;
+	buyer_note_de_DE: string;
+	buyer_note_en_GB: string;
 	/** Delivery time — Lead time shown to customers, as free text. Display only. [int unsigned NULL] */
 	deliverytime: number | null;
 	/** External id — Identifier used by a fulfilment system for this option. [varchar(100) NOT NULL] */
 	external_id: string;
 	/** ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
+	/** Pick-up — Whether the buyer collects the order instead of having it delivered. A pick-up is never preselected in the checkout and is taxed for the store's country. [varchar(1) NOT NULL; logical: boolean] */
+	is_pickup: string;
 	/** Maximum weight — Heaviest configuration this option is offered for. [decimal(20,4) unsigned NOT NULL; form-required] */
 	maxweight: number;
 	/** Minimum weight — Lightest configuration this option is offered for. [decimal(20,4) unsigned NOT NULL; form-required] */
 	minweight: number;
 	/** Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int NOT NULL] */
 	ordering: number;
+	/** Pick-up address — Where the buyer collects the order, in one line: name of the place, street, postal code, city, country. [varchar(500) NULL; applies when is_pickup in [1]] */
+	pickup_address: string | null;
+	/** Opening note — When and how the order can be collected at the pick-up address, per language. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB; applies when is_pickup in [1]] */
+	pickup_note: string | null;
+	pickup_note_de_DE: string;
+	pickup_note_en_GB: string;
 	/** Price — Charge for this option, before tax. [decimal(20,4) NOT NULL] */
 	price: number;
 	/** Active — Whether this record is live. Unpublished records stay readable through the API but are hidden from the storefront. [varchar(1) NOT NULL; logical: boolean] */
@@ -3329,14 +3448,14 @@ interface ConfigboxRecordShippingMethod {
 	/** Name — The delivery option as customers read it at checkout. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	title: string;
 	title_de_DE: string;
-	title_en_US: string;
+	title_en_GB: string;
 	/** Zone — Geographic zone this option is offered in. Others do not see it. [int unsigned NOT NULL; form-required; references zone] */
 	zone_id: number;
 	zone_id_display_value: string | null;
 	zone_label: string | null;
 }
 
-/** One #__configbox_staff_audit record, as ConfigboxModelStaffaudit::getRecord() returns it. */
+/** One #__cbx_staff_audit record, as Rovexo\CbxCore\Store\Models\StaffAuditModel::getRecord() returns it. */
 interface ConfigboxRecordStaffActivity {
 	/** Action — `view` (opened), `edit` (saved), `delete`, `download` (a document), `export` (all data downloaded), `anonymise`, or a store's own word. [varchar(24) NOT NULL; logical: enum] */
 	action: string;
@@ -3358,7 +3477,7 @@ interface ConfigboxRecordStaffActivity {
 	surface: string | null;
 }
 
-/** One #__configbox_states record, as ConfigboxModelStates::getRecord() returns it. */
+/** One #__cbx_states record, as Rovexo\CbxCore\Store\Models\StatesModel::getRecord() returns it. */
 interface ConfigboxRecordState {
 	/** Country — The country this subdivision belongs to. [int unsigned NULL; form-required; references country] */
 	country_id: number | null;
@@ -3394,32 +3513,32 @@ interface ConfigboxRecordState {
 	timezone: string | null;
 }
 
-/** One #__configbox_shopdata record, as ConfigboxModelShopData::getRecord() returns it. */
+/** One #__cbx_shopdata record, as Rovexo\CbxCore\Store\Models\ShopDataModel::getRecord() returns it. */
 interface ConfigboxRecordStore {
 	/** Accessibility statement — The store's accessibility statement, per language - its own page in the shop (view accessibilitystatement). Required of many shops selling to consumers in the EU (European Accessibility Act). [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	accessibilitystatement: string | null;
 	accessibilitystatement_de_DE: string;
-	accessibilitystatement_en_US: string;
+	accessibilitystatement_en_GB: string;
 	/** Country — Select the country from where sales in this store are made. This is used for VAT calculations. [int unsigned NULL; form-required; references country] */
 	country_id: number | null;
 	/** Delivery information — Delivery costs, destinations and times, per language - its own page in the shop (view deliveryinfo), which the checkout links to. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	deliveryinfo: string | null;
 	deliveryinfo_de_DE: string;
-	deliveryinfo_en_US: string;
+	deliveryinfo_en_GB: string;
 	/** Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL] */
 	id: number;
 	/** Imprint — The imprint (legal notice, "Impressum") per language - optional: most websites keep it in their own content. Written, it has its own page in the shop (view imprint), which the checkout and the e-mail footer link to; empty, no page and no link. Versioned like the legal texts (text key imprint). [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	imprint: string | null;
 	imprint_de_DE: string;
-	imprint_en_US: string;
+	imprint_en_GB: string;
 	/** Privacy notice — The privacy notice, per language - its own page in the shop (view privacypolicy), which the checkout links to and AI agent platforms receive as the privacy policy link. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	privacypolicy: string | null;
 	privacypolicy_de_DE: string;
-	privacypolicy_en_US: string;
+	privacypolicy_en_GB: string;
 	/** Withdrawal policy — The withdrawal (cancellation) policy, per language - formerly called the refund policy. Its own page in the shop (view refundpolicy), which the checkout links to and the order confirmation carries. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	refundpolicy: string | null;
 	refundpolicy_de_DE: string;
-	refundpolicy_en_US: string;
+	refundpolicy_en_GB: string;
 	/** Address 1 — Street and number of the store's address, printed on quotes, invoices and e-mails. [varchar(255) NOT NULL] */
 	shopaddress1: string;
 	/** Address 2 — Additional line of the store's address. [varchar(255) NOT NULL] */
@@ -3443,7 +3562,7 @@ interface ConfigboxRecordStore {
 	/** Shop Description — A short description of the store, per language. ConfigBox shows it nowhere itself; templates and integrations can read it. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	shopdesc: string | null;
 	shopdesc_de_DE: string;
-	shopdesc_en_US: string;
+	shopdesc_en_GB: string;
 	/** Address for the store's copies — Where the store's own copies of new orders, quote requests and withdrawals go. Empty means the sales e-mail address (shopemailsales) receives them. [varchar(255) NULL] */
 	shopemailcopies: string | null;
 	/** Email Sales — The sales e-mail address: shown to customers and used as the sender of the store's e-mails. [varchar(255) NOT NULL] */
@@ -3481,20 +3600,20 @@ interface ConfigboxRecordStore {
 	/** Terms and conditions — The terms and conditions, per language - their own page in the shop, which the checkout links to for the customer to accept. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	tac: string | null;
 	tac_de_DE: string;
-	tac_en_US: string;
+	tac_en_GB: string;
 	/** What happens after a withdrawal — Per language: what the customer reads when they withdraw on the order's page and after it (return instructions, refund). Empty: the standard wording (KText WITHDRAWAL_AFTER_DAYS with the deadlines of the store country's law, or WITHDRAWAL_AFTER_PROMPTLY where the country rules have none). Versioned like the legal texts (text key withdrawalafter). [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	withdrawal_after: string | null;
 	withdrawal_after_de_DE: string;
-	withdrawal_after_en_US: string;
+	withdrawal_after_en_GB: string;
 	/** Model withdrawal form — The model withdrawal form, per language. Empty: the statutory model form (EU Directive 2011/83/EU, Annex I(B)) with the store's name and address. Its own printable page (view withdrawalform) and part of the order confirmation. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB] */
 	withdrawalform: string | null;
 	withdrawalform_de_DE: string;
-	withdrawalform_en_US: string;
+	withdrawalform_en_GB: string;
 	/** Augmented by getRecord(); Legacy: the display name of the country `country_id` points at, kept for old templates and invoice placeholders. Write `country_id`, never this. */
 	shopcountry: string;
 }
 
-/** One #__configbox_tax_classes record, as ConfigboxModelTaxClasses::getRecord() returns it. */
+/** One #__cbx_tax_classes record, as Rovexo\CbxCore\Pricing\Models\TaxClassesModel::getRecord() returns it. */
 interface ConfigboxRecordTaxClass {
 	/** Default rate — The class's rate in percent, for addresses whose country, state, county and city have no rate of their own for it. The most specific place with a rate wins; rates are never added. [decimal(4,2) unsigned NOT NULL; form-required] */
 	default_tax_rate: number;
@@ -3518,7 +3637,7 @@ interface ConfigboxRecordTaxClass {
 	title: string;
 }
 
-/** One #__cbx_tax_exemption record, as ConfigboxModelTaxExemptions::getRecord() returns it. */
+/** One #__cbx_tax_exemption record, as Rovexo\CbxCore\Pricing\Models\TaxExemptionsModel::getRecord() returns it. */
 interface ConfigboxRecordTaxExemption {
 	/** Certificate number — The number of the exemption certificate; documents print it. [varchar(255) NOT NULL; form-required] */
 	certificate_number: string;
@@ -3558,7 +3677,7 @@ interface ConfigboxRecordTaxExemption {
 	valid_from: string | null;
 }
 
-/** One #__configbox_tracking_events record, as ConfigboxModelTrackingevents::getRecord() returns it. */
+/** One #__cbx_tracking_events record, as Rovexo\CbxCore\Store\Models\TrackingEventsModel::getRecord() returns it. */
 interface ConfigboxRecordTrackingEvent {
 	/** Buyer role — `guest`, `direct` or `sales_partner`. [varchar(16) NULL; logical: enum] */
 	buyer_role: string | null;
@@ -3580,7 +3699,7 @@ interface ConfigboxRecordTrackingEvent {
 	value: number | null;
 }
 
-/** One #__configbox_webhooks record, as ConfigboxModelWebhooks::getRecord() returns it. */
+/** One #__cbx_webhooks record, as Rovexo\CbxCore\Api\Models\WebhooksModel::getRecord() returns it. */
 interface ConfigboxRecordWebhook {
 	/** Consecutive failures — Failed deliveries since the last successful one; ten pause the webhook. [int NOT NULL] */
 	consecutive_failures: number;
@@ -3626,7 +3745,7 @@ interface ConfigboxRecordWebhook {
 	with_partner: string | null;
 }
 
-/** One #__configbox_webhook_deliveries record, as ConfigboxModelWebhookDeliveries::getRecord() returns it. */
+/** One #__cbx_webhook_deliveries record, as Rovexo\CbxCore\Api\Models\WebhookDeliveriesModel::getRecord() returns it. */
 interface ConfigboxRecordWebhookDelivery {
 	/** Attempts — How many times delivery was tried. [int NOT NULL] */
 	attempts: number;
@@ -3644,7 +3763,7 @@ interface ConfigboxRecordWebhookDelivery {
 	last_attempt_at: string | null;
 	/** Next attempt at — When the next retry is due, or empty. [datetime NULL] */
 	next_attempt_at: string | null;
-	/** Payload — The JSON envelope as it was sent. [mediumtext NOT NULL] */
+	/** Payload — The JSON envelope as it was sent. Empty without `connections:manage`. [mediumtext NOT NULL] */
 	payload: string | null;
 	/** Response excerpt — The start of the receiver's answer, or the transport error. [varchar(500) NOT NULL] */
 	response_excerpt: string;
@@ -3657,7 +3776,7 @@ interface ConfigboxRecordWebhookDelivery {
 	webhook_id_display_value: string | null;
 }
 
-/** One #__configbox_zones record, as ConfigboxModelZones::getRecord() returns it. */
+/** One #__cbx_zones record, as Rovexo\CbxCore\Store\Models\ZonesModel::getRecord() returns it. */
 interface ConfigboxRecordZone {
 	/** Countries — The countries in this zone, as `country` ids. Shipping methods and tax rates refer to zones. [derived array of assigned ids, from the xref table; references country] */
 	countries: number[];
@@ -3674,6 +3793,7 @@ interface ConfigboxRecordsByEntity {
 	'calculation': ConfigboxRecordCalculation;
 	'calculation-code': ConfigboxRecordCalculationCode;
 	'calculation-matrix': ConfigboxRecordCalculationMatrix;
+	'carrier-account': ConfigboxRecordCarrierAccount;
 	'chat-conversation': ConfigboxRecordChatConversation;
 	'chat-event': ConfigboxRecordChatEvent;
 	'chat-outreach': ConfigboxRecordChatOutreach;

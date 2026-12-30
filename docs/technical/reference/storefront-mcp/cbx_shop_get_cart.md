@@ -7,7 +7,7 @@ The customer's cart: every line with its configuration summary and price, the to
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:write` and a connection that belongs to a customer |
+| Needs | `shop:manage` and a connection that belongs to a customer |
 | Permission level | Configure products and fill the cart (`configure`) |
 | Offered when | the store lets assistants use the customer's cart; the cart is CBX's own (not the shop system's) |
 | What it does | Reads only; stays inside this store. |

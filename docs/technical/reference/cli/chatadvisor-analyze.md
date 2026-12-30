@@ -7,7 +7,7 @@ Review finished assistant conversations and agent sessions and write what they t
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:chatadvisor:analyze [--idle-minutes=<idle-minutes>] [--max=<max>] [--source=<source>]
+php cli/joomla.php configbox:chatadvisor:analyze [--idle-minutes=<minutes>] [--max=<count>] [--source=<source>]
 ```
 
 | | |

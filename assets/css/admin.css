@@ -865,7 +865,7 @@
 
 .cb-content .cb-list-table.cb-list--sortable .cb-sort-handle {
 	display:inline-block;
-	cursor:move;
+	cursor:grab;
 	font-size:calc(1 * var(--cbx-rem, 1rem));
 	color:var(--cb-text-muted);
 }
@@ -1522,14 +1522,6 @@ body>#footer {
 	min-height:60px;
 }
 
-.view-admin .configbox-heading .configbox-logo {
-	background:url('../images/configbox-logo.png') no-repeat center center;
-	background-size:250px auto;
-	width:280px;
-	height:45px;
-	float:left;
-}
-
 .view-admin .configbox-heading .right-part {
 	float:right;
 	margin-right:22px;
@@ -1667,26 +1659,6 @@ body>#footer {
 
 .cb-content .join-link-modal .view-admincalculation .task-store {
 	display:block;
-}
-
-.cb-content .view-admintemplates .cb-task-buttons {
-	float:right;
-}
-
-.cb-content .view-admintemplates ul {
-	margin:0px;
-	padding:0px;
-	list-style:none;
-}
-
-.cb-content .view-admintemplate .CodeMirror {
-	margin-top:20px;
-}
-
-.cb-content .view-admintemplate .file-name {
-	font-size:13px;
-	word-break:break-all;
-	margin-top:20px;
 }
 
 .cb-content .view-config .cb-field-group-custom_fields_start .property-label {
@@ -2048,11 +2020,6 @@ body>#footer {
 	max-width:169px;
 }
 
-.view-adminproducttree .ui-state-highlight {
-	height:15px;
-	margin-top:2px;
-	margin-bottom:2px;
-}
 
 .view-adminproducttree {
 	position:relative;
@@ -2575,6 +2542,12 @@ body>#footer {
 }
 
 /* ------------------------------------------------------------------ a company's record */
+
+/* What refunds took back from a partner's commission: a long list scrolls in place */
+.cb-sales-partner-deductions-scroll {
+	max-height: calc(16 * var(--cbx-rem, 1rem));
+	overflow-y: auto;
+}
 
 /* The card above the form: a notch below the form's own text, not two. */
 /* One size for everything in it but the company's name - badges, labels and buttons included. */
@@ -4206,6 +4179,131 @@ body>#footer {
 	background: none;
 }
 
+/* ---- "Ready to go?" in Settings, Shipping (property template deliverycheck, configbox/adminDeliveryCheck):
+ *      a sentence per line with a mark for its state; a list opens below a line - behind a row with a chevron
+ *      (.cb-disclosure) or behind a small button after the sentence. ---- */
+.cb-content .cbx-delivery-check-lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .cbx-delivery-check-sentence {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--cb-gap-2xs) var(--cb-gap-xs);
+	margin: 0;
+	padding-inline-start: calc(1.25em + var(--cb-gap-xs));
+}
+
+.cb-content .cbx-delivery-check-text {
+	max-width: 100%;
+}
+
+/* In the margin beside the text, however many lines that takes */
+.cb-content .cbx-delivery-check-icon {
+	flex: none;
+	width: 1.25em;
+	margin-inline-start: calc(-1.25em - var(--cb-gap-xs));
+	color: var(--cb-text-muted);
+	text-align: center;
+}
+
+.cb-content .cbx-delivery-check-line--ok .cbx-delivery-check-icon {
+	color: var(--cb-success);
+}
+
+.cb-content .cbx-delivery-check-line--attention .cbx-delivery-check-icon {
+	color: var(--cb-warning);
+}
+
+/* The row that opens a list: a box of its own, so it reads as something to press (the chevron, the hover fill and
+   the focus ring are .cb-disclosure's) */
+.cb-content .cbx-delivery-check .cbx-delivery-check-row {
+	border: 1px solid var(--cb-border);
+	border-radius: var(--bs-border-radius);
+	background-color: var(--cb-surface-2);
+}
+
+/* The box has a fill of its own, which would hide .cb-disclosure's hover fill: the pointer shows in the border too */
+.cb-content .cbx-delivery-check .cbx-delivery-check-row:hover {
+	border-color: var(--bs-link-color);
+	background-color: var(--bs-tertiary-bg);
+}
+
+/* "Show them": marked by its colour and its caret, so the line comes with the pointer and the keyboard only */
+.cb-content .cbx-delivery-check .btn.cbx-delivery-check-toggle {
+	padding: 0;
+	border: 0;
+	font-size: inherit;
+	line-height: inherit;
+	text-decoration: none;
+	vertical-align: baseline;
+}
+
+.cb-content .cbx-delivery-check .btn.cbx-delivery-check-toggle:hover,
+.cb-content .cbx-delivery-check .btn.cbx-delivery-check-toggle:focus-visible {
+	text-decoration: underline;
+}
+
+.cb-content .cbx-delivery-check .cbx-delivery-check-link {
+	text-decoration: none;
+}
+
+.cb-content .cbx-delivery-check .cbx-delivery-check-link:hover,
+.cb-content .cbx-delivery-check .cbx-delivery-check-link:focus-visible {
+	text-decoration: underline;
+}
+
+.cb-content .cbx-delivery-check-panel {
+	margin-top: var(--cb-gap-xs);
+	padding: var(--cb-gap-md);
+	border: 1px solid var(--cb-border);
+	border-radius: var(--bs-border-radius);
+}
+
+.cb-content .cbx-delivery-check-panel > * + * {
+	margin-top: var(--cb-gap-sm);
+}
+
+.cb-content .cbx-delivery-check-search {
+	max-width: calc(20 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cbx-delivery-check-items {
+	max-height: calc(13 * var(--cbx-rem, 1rem));
+	margin-bottom: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.cb-content .cbx-delivery-check-item {
+	display: inline;
+}
+
+/* The names in a row, a middle dot between them - also after some are filtered away */
+.cb-content .cbx-delivery-check-item:not([hidden]) ~ .cbx-delivery-check-item:not([hidden])::before {
+	content: "\00B7";
+	margin: 0 var(--cb-gap-2xs);
+	color: var(--cb-text-muted);
+}
+
+.cb-content .cbx-delivery-check-item[hidden] {
+	display: none;
+}
+
+.cb-content .cbx-delivery-check-note,
+.cb-content .cbx-delivery-check-no-match {
+	margin-bottom: 0;
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
 /* The searchable list of codes (property type codelist), e.g. where a tax exemption applies */
 .cb-content .cb-codelist {
 	min-width: 18rem;
@@ -4524,3 +4622,67 @@ body>#footer {
 	margin-left: calc(0.5 * var(--cbx-rem, 1rem));
 	color: var(--bs-success-text-emphasis);
 }
+
+/* Reordering by dragging (configbox/sortable): the item that is dragged follows the pointer in place */
+.cb-sortable-handle {
+	cursor:grab;
+	touch-action:none;
+}
+
+.cb-sortable-disabled .cb-sortable-handle {
+	cursor:progress;
+}
+
+.cb-sorting-active,
+.cb-sorting-active * {
+	cursor:grabbing;
+	user-select:none;
+	-webkit-user-select:none;
+}
+
+.cb-sorting {
+	position:relative;
+	z-index:5;
+	background:var(--cb-surface-2);
+	box-shadow:0 4px 14px rgba(0, 0, 0, 0.18);
+	opacity:0.96;
+}
+
+/* A table row has no background or shadow of its own to lift: its cells get them */
+tr.cb-sorting {
+	box-shadow:none;
+}
+
+tr.cb-sorting > td,
+tr.cb-sorting > th {
+	background:var(--cb-surface-2);
+	box-shadow:0 4px 10px -4px rgba(0, 0, 0, 0.25);
+}
+
+/* The product tree sits in the host's menu, on whatever colour that has: a tint of the text colour
+ * lifts the dragged item there, and the blur keeps the items it passes from showing through */
+.view-adminproducttree .cb-sorting {
+	background:color-mix(in srgb, currentColor 16%, transparent);
+	-webkit-backdrop-filter:blur(8px);
+	backdrop-filter:blur(8px);
+	border-radius:4px;
+}
+
+/* Dragging a thing onto a place (configbox/dragdrop): a copy follows the pointer */
+.cb-draggable {
+	cursor:grab;
+	touch-action:none;
+}
+
+.cb-dragging {
+	pointer-events:none;
+	z-index:1060;
+}
+
+.cb-dragging-active,
+.cb-dragging-active * {
+	cursor:grabbing;
+	user-select:none;
+	-webkit-user-select:none;
+}
+

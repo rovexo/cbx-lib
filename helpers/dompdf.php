@@ -4,14 +4,13 @@
  * Commerce 2 documents and the PDF attachments of notifications.
  *
  * SECURITY. The HTML these PDFs are made from carries what customers typed (text answers, address
- * fields, the comment of a quotation request). Until December 2026 dompdf ran with PHP enabled, so a
- * `<script type="text/php">` block that got into that HTML ran on the server. Now:
+ * fields, the comment of a quotation request), so dompdf runs no code and fetches nothing:
  *
- * - PHP and JavaScript are off. The page decoration (header, footer, fold lines, page numbers) that
- *   used to be `text/php` blocks is drawn by PHP code through a page callback - see
+ * - PHP and JavaScript are off. The page decoration (header, footer, fold lines, page numbers) is
+ *   drawn by PHP code through a page callback - see
  *   addPageDecoration() and the views' `header_footer` templates.
  * - Every `<script>` element is taken out of the HTML before dompdf sees it (stripScripts()), so no
- *   script reaches dompdf even if a dompdf option changes again.
+ *   script reaches dompdf whatever its options say.
  * - Local files are readable from the component's and the data folders only (the chroot).
  * - Remote access is off: dompdf fetches nothing over the network. Pictures the HTML names by the
  *   site's own address (order lines show their picture by URL) are switched to the file on disk
@@ -126,6 +125,17 @@ class ConfigboxDomPdfHelper {
 
 		return $domPdf;
 
+	}
+
+	/**
+	 * A finished PDF as a string, for a response or an attachment.
+	 *
+	 * @param string $html
+	 * @param KenedoView|null $decorationView See render()
+	 * @return string
+	 */
+	static function getPdf($html, $decorationView = null) {
+		return (string) self::render($html, $decorationView)->output();
 	}
 
 	/**
@@ -245,7 +255,7 @@ class ConfigboxDomPdfHelper {
 
 	/**
 	 * Takes every `<script>` element out of the HTML (and neutralises an unclosed opening tag). No
-	 * PDF template uses one any more, and with PHP and JavaScript off dompdf would not run one anyway:
+	 * PDF template uses one, and with PHP and JavaScript off dompdf would not run one anyway:
 	 * this is the second line, should an option or a template ever change.
 	 *
 	 * @param string $html

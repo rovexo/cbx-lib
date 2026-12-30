@@ -4,7 +4,8 @@ defined('CB_VALID_ENTRY') or die();
  * @var $this ConfigboxViewCommerce2Ordermail
  *
  * Delivery ($this->deliveryCostsText - the order confirmation), net (and the discount where there is one), the tax per
- * frozen rate, the total - in the order's currency.
+ * frozen rate, the total - in the order's currency. Under them, for an order that was taken without a delivery method
+ * ($this->deliveryLaterNote), when the buyer learns the delivery cost.
  */
 $rows = array();
 if ((float) $this->order->total_discount != 0.0) {
@@ -35,3 +36,6 @@ $rows[] = array(KText::_('ORDER_MAIL_TOTAL', 'Total'), cbdocprice($this->order->
 		</tr>
 	<?php } ?>
 </table>
+<?php if ($this->deliveryLaterNote !== '') { ?>
+	<p class="cbx-order-mail-delivery-later" style="margin:-16px 0 28px 0;color:<?php echo $this->muted;?>;font-size:13px;"><?php echo hsc($this->deliveryLaterNote);?></p>
+<?php } ?>

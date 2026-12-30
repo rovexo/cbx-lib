@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductGroupRates::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel::getPropertyDefinitions()
  * Table:      #__cbx_product_group_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductGroupRates, not here.
+ * Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_product_group_rate record, as returned by
- * ConfigboxModelProductGroupRates::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Pricing\Models\ProductGroupRatesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

@@ -7,7 +7,7 @@ Set the status of an order of the store's OLDER checkout (the back office's "Ord
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `orders:write` |
+| Needs | `orders:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

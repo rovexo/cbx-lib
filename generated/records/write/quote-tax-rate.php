@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelQuoteTaxRate::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel::getPropertyDefinitions()
  * Table:      #__cbx_quote_tax_rate
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelQuoteTaxRate, not here.
+ * Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_quote_tax_rate record - the storage-data object
- * ConfigboxModelQuoteTaxRate::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Sales\Models\QuoteTaxRateModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordQuoteTaxRate.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

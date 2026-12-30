@@ -7,7 +7,7 @@ Tell the store what went wrong, what is broken or what is missing - whenever you
 | | |
 |---|---|
 | Server | storefront ([all tools](README.md)) |
-| Needs | `storefront:read` - also open to the public catalogue (no customer) |
+| Needs | `shop:view` - also open to the public catalogue (no customer) |
 | Permission level | See products and prices (`read`) |
 | Offered when | the store keeps the agent journal, on a customer's connection |
 | What it does | Changes the store; adds or updates, removes nothing; repeating it acts again; stays inside this store. |

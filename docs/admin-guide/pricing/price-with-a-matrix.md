@@ -91,7 +91,7 @@ where formulas turn unreadable.
 
 4. **Or import the table from a spreadsheet.** Click **Import from spreadsheet…** above the grid. In
    the dialog, paste the cells you copied from your spreadsheet — or click **Read an Excel file…**
-   and pick an `.xls` or `.xlsx` file (its first sheet is read).
+   and pick an `.xlsx`, `.xls` or `.csv` file (its first sheet is read).
 
    - The **first row** holds the column values, the **first column** the row values. On an axis
      whose question has predefined answers, write the **answer names** there (any capitalisation);

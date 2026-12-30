@@ -1,6 +1,6 @@
 # Manual pricing - who prices quotes, the pricing pages, decline, return and amend
 
-> **Audience:** developers · **Since:** 3.8.190 · **Last reviewed:** 2026-12-13
+> **Audience:** developers · **Since:** 3.8.190 · **Last reviewed:** 2026-12-24
 
 A quote gets its prices one of two ways, set per store and per sales partner (`pricing_mode`):
 
@@ -14,10 +14,51 @@ website, a store-wide quote list with filters (storefront and back office), and 
 releasing - **decline** (final) and **return for changes** (the buyer amends the same quote and asks
 again). The store can keep an **internal note** on every quote.
 
-Code: `ConfigboxQuotePricing` (`helpers/quotepricing.php`) - who may price, who is told, the mails,
-the pricing pages' data, the list query. `Commerce2QuoteService` (`helpers/commerce2quote.php`) -
+Code: the services in `src/Pricing/QuotePricing/` and `src/Sales/Quotes/` (below; `ConfigboxQuotePricing`
+in `helpers/quotepricing.php` forwards to them) - who may price, who is told, the mails, the pricing pages'
+data, the list query. `Commerce2QuoteService` (`helpers/commerce2quote.php`) -
 `decline()`, `copyToCart()`, `amendFromCart()`, `getRevisions()`. Deciding goes through the approvals
 model, kind `price_release` (see [Approvals](com_configbox_approvals.md)).
+
+## The classes
+
+Since CBX 4.2 the code is eleven services in `src/Pricing/QuotePricing/` (namespace
+`Rovexo\CbxCore\Pricing\QuotePricing`) and two in `src/Sales/Quotes/` (the quote lists).
+`ConfigboxQuotePricing` keeps every public method and constant it had and forwards to them, so the old
+names in this guide and in a store's own code keep working
+(`docs/internal/modernization/old-and-new-names.md` has each one). New code asks for the service:
+`Cbx::get(QuotePricingPermissions::class)->mayPriceQuote($quote)`.
+
+| Service | What it does | `ConfigboxQuotePricing` methods it answers |
+|---|---|---|
+| `QuotePricerSettings` | Who is told about a quote that waits for prices: the setting and the accounts the store named | `getMode()`, `getModeChoices()`, `getAccountIds()` |
+| `QuotePricerAccounts` | Names those accounts; the website group for quote pricing follows | `setAccountIds()` (`set()`) |
+| `QuotePricingPermissions` | Who may price: the permission "Price quotes", an account the store named, a regional sales manager's own partners | `mayPrice()`, `backOfficeUserMayPrice()`, `mayPriceQuote()`, `mayViewQuote()`, `getPricerAccounts()` (`getPermittedAccounts()`), `flushCache()` (`forget()`) |
+| `QuoteFieldRules` | Which fields of a stored quote only somebody who may price it can change: the amounts, how it gets its prices, the release, and that it waits for prices no longer. Saving the quote's form asks it | `getRefusedField()` |
+| `QuotePricingRecipients` | The people told about a quote: who prices it, who asked for it | `getRecipients()` (`getPricers()`), `getManagerUserIdOfQuote()` (`getManagerUserId()`); new: `getBuyer()` |
+| `QuotePricingMails` | Writes the mails about a quote | `composeRequestMail()` (`composeRequest()`), `composeReleaseMail()` (`composeRelease()`), `composeDeclineMail()` (`composeDecline()`) |
+| `QuotePricingNotifications` | Sends them, each in the person's language; keeps what went out in the request | `notifyRequested()`, `notifyBuyerOfRelease()`, `notifyBuyerOfDecline()`; new: `getDispatched()`, `forget()` |
+| `QuotePricingLinks` | The addresses of the storefront's pricing pages | `getPageLink()`, `getStorefrontUrl()` |
+| `QuotePricingDetails` | A quote as the people who price it see it | `getQuoteRow()`, `getDetail()` |
+| `QuoteInternalNotes` | The internal note of a quote | `setInternalNote()` (`set()`) |
+| `QuotePriceChanges` | Saving and releasing a quote's prices, the one way every page does it | `postedUnitPrices()` (`readPostedUnitPrices()`), `savePrices()` (`save()`), `releasePrices()` (`release()`) |
+| `PricerNames` | What the people who worked on a quote's prices are called | `getUserName()` (`getAccountName()`), `getReleaserName()` |
+| `Sales\Quotes\QuoteListFilters` | The filters of both quote lists: which there are (the lists' own and a store's), cleaning a request's values, the dropdowns, the back office's list narrowed to some | `getFilterDefaults()` (`getDefaults()`), `cleanFilters()` (`clean()`), `getFilterChoices()` (`getChoices()`), `getListLink()`; new: `getAll()`, `getByPosition()`, `getPanelFilters()`, `getAddedFilters()`, `getRememberedChoices()`, `forget()` |
+| `Sales\Quotes\QuoteListFilter` | One filter: key, label, input, choices, cleaning its value, its condition. The lists' own are the 19 classes of `Sales\Quotes\Filters\` | new |
+| `Sales\Quotes\QuoteListCondition` | What a filter adds to the query: SQL with named placeholders, and their values | new |
+| `Sales\Quotes\QuoteList` | The quotes that match the filters, for the storefront page and as a condition for the back office's list | `find()`, `getListCondition()` |
+
+A store changes one of them with a class of its own that extends it
+([Service classes](../customization/com_configbox_service_classes.md)); the old names then use the store's
+class as well, and so do the services that are handed it (a store's `QuotePricingRecipients` decides who
+gets the mails `QuotePricingNotifications` sends). The helper methods the old class kept to itself
+(`composeMail()`, `send()`, `backOfficeRecipient()`, `getBuyerRecipient()`, `getConditions()`) are methods of the
+services now.
+
+Three things read differently than before 4.2, each only for input no page sends: the request mail of a
+quote that is not there is a `KenedoNotFoundException` (it was a mail without a quote); `getPageLink()` with
+text that is no number is the list (it was the page of quote 0); a filter value that is an object without a
+text is read as empty (it was a PHP error).
 
 ## Statuses
 
@@ -51,7 +92,9 @@ again."
 | `revision` | 1 as raised, +1 per amendment (`SMALLINT UNSIGNED NOT NULL DEFAULT 1`) |
 | `store_message` | What the store wrote to the buyer with a decline or return (max 5000 characters, `STORE_MESSAGE_MAX_LENGTH`) |
 | `declined_at`, `declined_by_user_id` | When and by whom it was declined or returned (user id null from API/CLI) |
+| `declined_in_back_office` | 1 when `declined_by_user_id` is a user of a back office with users of its own (Magento); the name is then looked up there (`PricerNames::getDeclinerName()`) |
 | `internal_note`, `internal_note_updated_at`, `internal_note_updated_by_user_id` | The store's own note - see [The internal note](#the-internal-note) |
+| `internal_note_in_back_office` | 1 when `internal_note_updated_by_user_id` is a user of a back office with users of its own (Magento, 3.8.963); see `PricerNames::getNoteWriterName()` |
 
 `released_at` / `released_by_user_id` existed already. A release made by a person (back office,
 pricing page, Approvals page) records them; a release by an API token, the CLI or test automation
@@ -59,9 +102,10 @@ acts for no person, so `released_by_user_id` stays empty.
 
 `#__cbx_quote_revision` - what a quote was before each amendment: `quote_id` (FK, cascade),
 `revision`, `lines_snapshot` (JSON of `projectLines()`), `total_net`, `currency`, `status`,
-`store_message`, `declined_at`, `declined_by_user_id`, `requested_at`, `created_at`.
+`store_message`, `declined_at`, `declined_by_user_id`, `declined_in_back_office`,
+`requested_at`, `created_at`.
 
-`#__configbox_carts.cbx_amends_quote_id` - set on a cart that amends a returned quote.
+`#__cbx_carts.cbx_amends_quote_id` (old name `#__configbox_carts`) - set on a cart that amends a returned quote.
 
 The migration also runs `ConfigboxSetupGroups::ensureAll()` (group, access level, permission); a
 failure is logged to `upgrade_errors` instead of freezing updates and the setup checklist offers it
@@ -70,39 +114,31 @@ was never in a released version, so "Who prices requested quotes" starts at its 
 
 ## Who may price
 
-The permission **Price quotes** - `ConfigboxQuotePricing::CAPABILITY` = `price_quotes`.
+The right `quotes:price` ("Price quotes", see [permissions](com_configbox_permissions.md)).
 
-- `mayPrice($userId)` - holds the permission (the platform's optional `canPlatformUser()`, else
-  `canBackOfficeUser()`). Super Users always.
+- `mayPrice($userId)` - holds the right, or is named under Permissions › Who handles what for quotes that wait for
+  prices. Full administrators always.
 - `mayViewQuote($quote)` - the permission; a regional sales manager (RSM,
   `ConfigboxCommerce2ManagerScope::isRestricted()`) only for their own sales partners' quotes. An RSM
   never sees a direct customer's quote (no partner).
-- `mayPriceQuote($quote)` - as `mayViewQuote()`, and for an RSM also the store's switch
-  **Regional sales managers may › Release the prices of quotes** (`may('release_prices')`). With the
-  switch off, an RSM sees their partners' quotes on the pricing pages but cannot release, return or
-  decline them.
+- `mayPriceQuote($quote)` - as `mayViewQuote()`. An RSM prices their own partners' quotes when their role holds
+  `quotes:price`; on a host without roles the stored setting `manager_may_release_prices` decides. Without it they see
+  the quotes but cannot release, return or decline them.
 
-In the approvals model, `price_release` is the one store kind decided by `price_quotes` instead of
-`approvals` (`getTypes()` `capability`, `mayDecideKind()`), and RSMs may decide it
+In the approvals model, `price_release` is the one store kind decided by the right `quotes:price` instead of
+`customers:approve` (`getTypes()` `capability`, `mayDecideKind()`), and RSMs may decide it
 (`getBlocker()` → `mayPriceQuote()`).
 
 ### Per platform
 
-| Platform | Permission | Group |
-|---|---|---|
-| Joomla | Action `configbox.price_quotes` in the admin wrapper's `access.xml` ("Price quotes"). `seedCapability()` grants it once to the groups **Quote pricing**, **Store staff** and **Regional sales managers** | **Quote pricing** under Registered (role `pricers` of `ConfigboxSetupGroups`). Access level **Quote pricing** = Quote pricing + Store staff + Regional sales managers + Super Users |
-| WordPress | Capability `configbox_price_quotes` | Role `cbx_quote_pricer` (`read` + `configbox_price_quotes`). No access levels: the menu entry "Store setup" makes carries the class `cbx-audience-pricers`, and the cbx-wordpress adapter shows it to quote pricers, staff, regional sales managers and administrators only (`KenedoPlatformWordpress::SETUP_MENU_ROLE_AUDIENCES`) |
-| Magento 2 | Admin roles: ACL resource `Rovexo_Cbx::price_quotes` ("Price quotes"). Storefront customers: the customer attribute "ConfigBox permissions" (`cbx_permissions`), value `price_quotes` | - (a Magento customer has one group, and it carries prices) |
-
-**Magento 2.** `canPlatformUser()` reads the customer attribute, so the picker and `mayPrice()` know
-customers only; admin users are separate accounts. The module's data patch
-`GrantConfigboxPriceQuotesToRoles` gives the ACL resource once to every admin role that can open
-ConfigBox (regional-manager roles and roles with a rule for it left out). There is no access level;
-the page itself checks the permission.
+The right is the same on every platform; [permissions](com_configbox_permissions.md) §8 says how each one stores it. On
+Magento, admin users price in the back office, by the right or named under Who handles what. Customers
+do not price.
 
 ## Who is told
 
-Settings › **Quotes** (Commerce settings store):
+The first two are chosen under **Permissions › Who handles what**, the group in Settings › **Quotes** (all in the Commerce
+settings store):
 
 | Setting | Values |
 |---|---|
@@ -112,11 +148,10 @@ Settings › **Quotes** (Commerce settings store):
 
 `getRecipients($quote)` resolves the people; `getManagerUserIdOfQuote()` reads the partner's
 `regional_sales_manager_id` → `platform_user_id`. The RSM is chosen only when they hold the
-permission and the store's switch "Release the prices of quotes" (`release_prices`) is on; otherwise
-the chosen accounts are told.
+right; otherwise the chosen accounts are told.
 
 `ConfigboxApprovalRecipients::resolve('price_release')` now returns `getRecipients(null)` (the chosen
-accounts); the Settings › Approvals table has no row for quotes any more.
+accounts); the list of who decides has no row for quotes.
 
 ## The request e-mail
 
@@ -131,7 +166,9 @@ code, the RSM, the requested time, the lines (product, configuration code, quant
 **Set the prices** to the pricing page
 (`index.php?option=com_configbox&view=quotepricing&layout=quote&id=N`, made absolute by
 `getStorefrontUrl()`). A visitor who is not signed in goes through the sign-in and comes back to it.
-Sent mails are kept in `ConfigboxQuotePricing::$dispatched` for test automation.
+What went to the mailer in a request is kept by `QuotePricingNotifications` (`getDispatched()`); the test
+automation empties and reads it under the old name, `ConfigboxQuotePricing::$dispatched`, which the old
+name's `notify...()` methods fill.
 
 ## The storefront pages - `view=quotepricing`
 
@@ -147,7 +184,9 @@ request first, 25 per page. Filters (`getFilterDefaults()`): **Pricing** (automa
 partner**, **Regional sales manager**, **Released by**, **Partner country**, requested and released
 date ranges, net amount from-to, search by quote number or partner code, **Price requested only**
 (`awaiting`), **Past their validity only** (`overdue`: status expired, or draft/sent with `valid_until`
-before the store's today). Columns: quote (with revision),
+before the store's today). A store adds filters of its own, and changes these, with classes in its
+customization folder: [a filter of your own in the quote lists](../customization/com_configbox_back_office_documents.md#5-a-filter-of-your-own-in-the-quote-lists).
+Columns: quote (with revision),
 status, pricing, customer, sales partner (code), RSM, requested, released + by, net. An RSM sees
 only their partners' quotes and no manager filter.
 
@@ -272,7 +311,8 @@ Pinned by QP-09.
   (message, **Return for changes**, **Decline**), the internal note form, earlier revisions.
 - **The Quotes list** (`views/quotes`): a filter panel with the same filters as the storefront list
   (`qp[...]`, `qp_apply`, `qp_reset`), kept in the session (`cbx_quote_list_filters`) so paging and
-  sorting keep them. `ConfigboxModelQuote::$listFilters` turns them into one `id IN (...)` condition
+  sorting keep them. The panel writes one input per filter (`QuoteListFilters::getPanelFilters()`), a
+  store's included. `ConfigboxModelQuote::$listFilters` turns them into one `id IN (...)` condition
   (`getListCondition()`) for the list's reads only - opening a quote is never filtered. New list
   columns: **Prices requested**, **Prices released**, **Prices released by** (the name; the login is
   its tooltip).
@@ -308,7 +348,7 @@ Pinned by QP-09.
 into the cart and the cart is marked as amending it; `cbx_shop_request_quote` then sends the same
 quote as the next revision. Everything in the cart goes in. Answer: as `revise_quote`, plus
 `amends` (`quoteId`, `quoteNumber`, `nextRevision`, `storeMessage`) and `next`. A declined quote
-starts over with `cbx_shop_revise_quote`. Scope `storefront:write`, customer-bound token; withheld
+starts over with `cbx_shop_revise_quote`. Scope `shop:manage`, customer-bound token; withheld
 where `request_quote` is. Agent log sentence: "Put the lines of quote {quote} into the cart to
 amend it". (The tool refuses while the cart holds anything, so the revision is exactly the quote's lines plus what the assistant then changes.)
 
@@ -316,7 +356,7 @@ amend it". (The tool refuses while the cart holds anything, so the revision is e
 
 | Key | When |
 |---|---|
-| `quote-pricers` | Commerce on, quotes can wait for prices, and **People who price quotes** names nobody - link to Settings › Quotes |
+| `quote-pricers` | Commerce on, quotes can wait for prices, and **People who price quotes** names nobody - link to Permissions › Who handles what |
 | `platform-groups` | also covers the group and access level **Quote pricing** |
 | `menu-items` | also covers the **Quotes** pricing page |
 

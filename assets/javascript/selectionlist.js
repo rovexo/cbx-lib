@@ -11,50 +11,44 @@
  *
  * @see views/selectionlist, helpers/selectionlist.php
  */
-define([], function() {
+let bound = false;
 
-	'use strict';
+/**
+ * @param {HTMLButtonElement} button
+ */
+const toggle = function(button) {
+	const target = document.getElementById(button.getAttribute('aria-controls') || '');
+	if (!target) {
+		return;
+	}
+	const expand = button.getAttribute('aria-expanded') !== 'true';
+	target.classList.toggle('cb-selections-collapsed', !expand);
+	button.setAttribute('aria-expanded', expand ? 'true' : 'false');
+	const label = button.querySelector('.cb-selections-toggle-label') ?? button;
+	label.textContent = expand ? button.dataset.labelLess : button.dataset.labelMore;
+};
 
-	let bound = false;
+export default {
 
-	/**
-	 * @param {HTMLButtonElement} button
-	 */
-	const toggle = function(button) {
-		const target = document.getElementById(button.getAttribute('aria-controls') || '');
-		if (!target) {
+	init: function() {
+
+		if (bound) {
 			return;
 		}
-		const expand = button.getAttribute('aria-expanded') !== 'true';
-		target.classList.toggle('cb-selections-collapsed', !expand);
-		button.setAttribute('aria-expanded', expand ? 'true' : 'false');
-		const label = button.querySelector('.cb-selections-toggle-label') ?? button;
-		label.textContent = expand ? button.dataset.labelLess : button.dataset.labelMore;
-	};
+		bound = true;
 
-	return {
-
-		init: function() {
-
-			if (bound) {
-				return;
+		document.addEventListener('click', function(event) {
+			const button = event.target instanceof Element ? event.target.closest('.cb-selections-toggle') : null;
+			if (button) {
+				event.preventDefault();
+				toggle(button);
 			}
-			bound = true;
+		});
 
-			document.addEventListener('click', function(event) {
-				const button = event.target instanceof Element ? event.target.closest('.cb-selections-toggle') : null;
-				if (button) {
-					event.preventDefault();
-					toggle(button);
-				}
-			});
+		// For the specs: the listener is in place.
+		document.documentElement.dataset.cbSelectionList = '1';
+	},
 
-			// For the specs: the listener is in place.
-			document.documentElement.dataset.cbSelectionList = '1';
-		},
+	toggle: toggle
 
-		toggle: toggle
-
-	};
-
-});
+};

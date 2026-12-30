@@ -115,7 +115,7 @@ idempotency rules as a core migration):
        return $item;
    };
 
-   foreach (array('#__configbox_questions', '#__configbox_answers') as $table) {
+   foreach (array('#__cbx_questions', '#__cbx_answers') as $table) {
        $db->setQuery("SELECT `id`, `rules` FROM `".$table."` WHERE `rules` LIKE '%\"WidthOf\"%'");
        foreach ($db->loadObjectList() as $row) {
            $items = json_decode($row->rules, true);
@@ -173,9 +173,9 @@ The rest of this guide explains the contract that example satisfies, so you unde
 ## 2. How a type resolves to your class
 
 All condition classes are loaded eagerly when the first condition is resolved, by
-`ConfigboxCondition::loadConditionClasses()` (`classes/ConfigboxCondition.php:75-95`): every `.php` file in
+`ConfigboxCondition::loadConditionClasses()` (`classes/ConfigboxCondition.php`): every `.php` file in
 **core** `classes/rule_condition_types/` *and* in **`data/customization/rule_condition_types/`** is
-`include_once`'d. Then, for a given type name, `getCondition($type)` (`:34-69`) picks the class:
+`include_once`'d. Then, for a given type name, `getCondition($type)` picks the class:
 
 ```php
 $regularClass = 'ConfigboxCondition'.ucfirst($type);   // built-in naming
@@ -187,19 +187,19 @@ else { throw … 'Custom condition class should be called "'.$customClass.'"'; }
 ```
 
 The list of types the editor offers comes from the **file names** in both folders
-(`getConditionClassNames()`, `:100`; `getConditionTypeNames()`, `:129`, strips either prefix). The contract,
+(`getConditionClassNames()`; `getConditionTypeNames()`, strips either prefix). The contract,
 therefore:
 
 | Concern | Rule | Example (type `Weekday`) |
 |---|---|---|
 | **File** | `data/customization/rule_condition_types/CustomCondition<Type>.php`; the file name is what the type list is built from, so name it after the class | `CustomConditionWeekday.php` |
 | **Class name** | **`CustomCondition` + `ucfirst(type)`** — note the `CustomCondition` prefix, *not* `ConfigboxCondition` | `class CustomConditionWeekday extends ConfigboxCondition` |
-| **Type name** | derived back from the class name (`getTypeName()`, `:150`) — strip the `CustomCondition`/`ConfigboxCondition` prefix | `Weekday` |
+| **Type name** | derived back from the class name (`getTypeName()`) — strip the `CustomCondition`/`ConfigboxCondition` prefix | `Weekday` |
 
 > **Two naming rules that bite:**
 > 1. **Use the `CustomCondition` prefix.** A custom class named `ConfigboxConditionWeekday` would also be
 >    found (built-in branch), but you'd be impersonating the built-in namespace — and a built-in of the
->    same name would shadow you, since built-in is checked **first** (`:47-52`). Stick to `CustomCondition`.
+>    same name would shadow you, since built-in is checked **first**. Stick to `CustomCondition`.
 > 2. **`ucfirst(type)`** — the type string in the rule data is matched case-folded on the first letter.
 >    Keep your `data-type` attribute (§4) consistent with the class suffix (`Weekday` ↔
 >    `CustomConditionWeekday`). The suffix is persisted in every rule that uses the type; renaming it
@@ -219,20 +219,20 @@ several optional hooks with working defaults.
 
 | Method | Returns | Purpose |
 |---|---|---|
-| **`getEvaluationResult($conditionData, $selections)`** (`:233`) | `bool` | **The core logic.** `true` when the condition is met for the given selections. Called by the engine every time a selection changes — keep it fast. |
-| **`getConditionsPanelHtml($ruleEditorView)`** (`:239`) | HTML string | The type's **panel**: the chips the admin can drag into a rule. It is shown when the type's entry under **"Other conditions"** (below the question list) is clicked. Return a `<ul class="cb-rule-conditions-list">` of `<li>` wrapping `getConditionHtml($blueprint)`. |
-| **`getConditionHtml($conditionData, $forEditing = true)`** (`:249`) | HTML string | Renders **one condition** as a chip: editable (`$forEditing = true`) in the editor, read-only wherever else the backend shows a rule. |
+| **`getEvaluationResult($conditionData, $selections)`** | `bool` | **The core logic.** `true` when the condition is met for the given selections. Called by the engine every time a selection changes — keep it fast. |
+| **`getConditionsPanelHtml($ruleEditorView)`** | HTML string | The type's **panel**: the chips the admin can drag into a rule. It is shown when the type's entry under **"Other conditions"** (below the question list) is clicked. Return a `<ul class="cb-rule-conditions-list">` of `<li>` wrapping `getConditionHtml($blueprint)`. |
+| **`getConditionHtml($conditionData, $forEditing = true)`** | HTML string | Renders **one condition** as a chip: editable (`$forEditing = true`) in the editor, read-only wherever else the backend shows a rule. |
 
 ### Optional (override to change defaults)
 
 | Method | Default | Override when |
 |---|---|---|
-| `getValidationErrors($conditionData)` (`:209`) | checks that `operator` is one of `getOperators()` | your data has anything that can be wrong (a missing key, an id that no longer exists, a non-numeric value). Runs when the question/answer is saved (`KenedoPropertyRule::check()`), so database lookups are fine; call `parent` to keep the operator check. |
-| `getOperators()` (`:177`) | `<, <=, ==, !=, >=, >` (with readable text) | your type needs fewer operators (add the class `cb-rule-condition--short-operators` to the chip for the two-entry picker) or a single fixed one. |
-| `getTypeTitle()` (`:143`) | `KText` of `CONDITION_TYPE_<name>` | always: it is the text of your entry under "Other conditions". |
-| `showPanel()` (`:254`) | `true` | your type should exist but get no entry (the negation marker; the question condition, whose chips are listed per question). |
-| `containsQuestionId()` / `containsAnswerId()` / `containsCalculationId()` (`:267`,`:281`,`:295`) | `false` | your condition references a question/answer/calculation — so the engine knows the rule blocks deleting that entity. **Implement these if your `conditionData` holds such ids.** |
-| `getCopiedConditionData($conditionData, $copyIds)` (`:306`) | returns data unchanged | your condition stores ids that must be remapped when a product is **copied** (see `ConfigboxConditionQuestionProperty::remapReferences()` for the pattern, and `KenedoModel::getCopiedId()`). The transfer import remaps the keys `questionId`, `answerId` and `calcId` of every type generically (`ConfigboxRulesJsonHelper::remapReferences()`). |
+| `getValidationErrors($conditionData)` | checks that `operator` is one of `getOperators()` | your data has anything that can be wrong (a missing key, an id that no longer exists, a non-numeric value). Runs when the question/answer is saved (`KenedoPropertyRule::check()`), so database lookups are fine; call `parent` to keep the operator check. |
+| `getOperators()` | `<, <=, ==, !=, >=, >` (with readable text) | your type needs fewer operators (add the class `cb-rule-condition--short-operators` to the chip for the two-entry picker) or a single fixed one. |
+| `getTypeTitle()` | `KText` of `CONDITION_TYPE_<name>` | always: it is the text of your entry under "Other conditions". |
+| `showPanel()` | `true` | your type should exist but get no entry (the negation marker; the question condition, whose chips are listed per question). |
+| `containsQuestionId()` / `containsAnswerId()` / `containsCalculationId()` | `false` | your condition references a question/answer/calculation — so the engine knows the rule blocks deleting that entity. **Implement these if your `conditionData` holds such ids.** |
+| `getCopiedConditionData($conditionData, $copyIds)` | returns data unchanged | your condition stores ids that must be remapped when a product is **copied** (see `ConfigboxConditionQuestionProperty::remapReferences()` for the pattern, and `KenedoModel::getCopiedId()`). The transfer import remaps the keys `questionId`, `answerId` and `calcId` of every type generically (`ConfigboxRulesJsonHelper::remapReferences()`). |
 | `getExplanation($conditionData, $selections)` | empty array | the runtime API's `explainQuestion` and the AI assistant should be able to say what is missing: return `question` (`id`, `title`), `valueLabel`, `currentValueLabel`. Only a condition that names a question appears under `blockedBy`. |
 
 ---
@@ -414,7 +414,7 @@ data/customization/
   migration `3.8.26` unifies the `QuestionProperty` vocabulary; a site that had such classes rewrites
   their stored conditions to `QuestionProperty` with a `field` in its own migration track.
 - **`CustomCondition` prefix, not `ConfigboxCondition`.** Built-in classes are checked first; the custom
-  branch needs the `CustomCondition` name (`:47-52`).
+  branch needs the `CustomCondition` name.
 - **Every file in the folder runs at load** (eager include). One class per file, no top-level side effects,
   always `defined('CB_VALID_ENTRY') or die();`.
 - **`data-*` ⇒ `conditionData` (kebab→camelCase); `type` & `operator` are required.** Inputs write back via
@@ -439,8 +439,8 @@ data/customization/
 - `classes/rule_condition_types/ConfigboxConditionCalculation.php` and `…CustomerGroup.php`: the two
   shipped non-question types to copy patterns from; `…QuestionProperty.php`: the generic question
   condition that reads the fields question types declare.
-- `classes/ConfigboxCondition.php`: the base class, with the resolution (`getCondition`, `:34`), the
-  loader (`:75`), and every overridable hook with its default.
+- `classes/ConfigboxCondition.php`: the base class, with the resolution (`getCondition`), the
+  loader, and every overridable hook with its default.
 - `com_configbox_custom_question_types.md`, §2.6 "Rules and formulas — the type declares its fields": declaring fields on a
   question type, which is what a condition about a question is.
 - `technical/com_configbox_rule_engine.md`: how rules are stored and evaluated (the engine that calls your

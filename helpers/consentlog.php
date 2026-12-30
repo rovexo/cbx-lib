@@ -4,7 +4,7 @@ defined('CB_VALID_ENTRY') or die();
 /**
  * ConfigboxConsentLog - the proof of a customer's newsletter consent (GDPR Art. 7(1): the store must be able to show
  * that the person consented). Each change of the customer field "Newsletter" - 0 to 1 or 1 to 0 - is a row in
- * #__configbox_consent_log: when, from which form (checkout, quotation, saveorder, profile, ...; 'backoffice' for the
+ * #__cbx_consent_log: when, from which form (checkout, quotation, saveorder, profile, ...; 'backoffice' for the
  * back office, 'api' without a form) and the exact words the form showed, in the language it showed them.
  *
  * ConfigboxModelCustomers::store() calls noteChange(). The opt-in is never ticked in advance (the setting that did it
@@ -33,7 +33,7 @@ class ConfigboxConsentLog {
 			return null;
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `newsletter` FROM `#__configbox_users` WHERE `id` = :id", array('id' => (int) $customerId));
+		$db->setPreparedQuery("SELECT `newsletter` FROM `#__cbx_users` WHERE `id` = :id", array('id' => (int) $customerId));
 		$value = $db->loadResult();
 		return ($value === null) ? null : (string) (int) $value;
 	}
@@ -66,7 +66,7 @@ class ConfigboxConsentLog {
 		$row->wording = self::getNewsletterWording();
 		$row->language_tag = KText::getLanguageTag();
 
-		KenedoPlatform::getDb()->insertObject('#__configbox_consent_log', $row, 'id');
+		KenedoPlatform::getDb()->insertObject('#__cbx_consent_log', $row, 'id');
 
 		KenedoObserver::triggerEvent('onConfigboxConsentChanged', array($row));
 
@@ -90,7 +90,7 @@ class ConfigboxConsentLog {
 	 */
 	public static function getForCustomer($customerId) {
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_consent_log` WHERE `customer_id` = :id ORDER BY `id` DESC", array('id' => (int) $customerId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_consent_log` WHERE `customer_id` = :id ORDER BY `id` DESC", array('id' => (int) $customerId));
 		return (array) $db->loadObjectList();
 	}
 

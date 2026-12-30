@@ -8,9 +8,8 @@ defined('CB_VALID_ENTRY') or die();
  * (ConfigboxAgentLogHelper), which the back office reads as well. This class keeps the connections.
  *
  * WHY THIS EXISTS. Since 3.8.19 a customer can grant an agent a standing credential to shop as them.
- * Two questions follow immediately - "what has it done?" and "how do I stop it?" - and until now the
- * store could answer neither from the customer's side: the token row carries one `last_used`
- * timestamp, and revoking was an operator-only screen. The consent screen had to say "ask the store".
+ * Two questions follow immediately - "what has it done?" and "how do I stop it?" - and the customer
+ * gets the answer to both in their own area, without asking the store.
  *
  * WHY IT IS SEPARATE FROM ConfigboxApiTokenHelper. That helper is the OPERATOR's view: getTokens()
  * returns every token in the store and revoke() takes any id. Neither may be handed to a customer.
@@ -54,10 +53,10 @@ class ConfigboxApiActivityHelper {
 		// The customer's own API keys (kind 'customer') have their own section - ConfigboxCustomerApiKeys.
 		$db->setPreparedQuery("
 			SELECT t.`id`, t.`name`, t.`scopes`, t.`client_id`, g.`created`, t.`expires`, g.`last_used`, t.`revoked`
-			FROM `#__configbox_api_tokens` AS t
+			FROM `#__cbx_api_tokens` AS t
 			JOIN (
 				SELECT MAX(`id`) AS `id`, MIN(`created`) AS `created`, MAX(`last_used`) AS `last_used`
-				FROM `#__configbox_api_tokens`
+				FROM `#__cbx_api_tokens`
 				WHERE `cb_user_id` = ? AND `kind` = ''
 				GROUP BY CASE WHEN `client_id` = '' THEN CONCAT('token:', `id`) ELSE `client_id` END
 			) AS g ON g.`id` = t.`id`
@@ -122,7 +121,7 @@ class ConfigboxApiActivityHelper {
 		// Scoped UPDATE rather than "read, compare, write": the ownership condition and the change are
 		// one statement, so there is no window between the two and no way to skip the check.
 		$db->setPreparedQuery("
-			UPDATE `#__configbox_api_tokens`
+			UPDATE `#__cbx_api_tokens`
 			SET `revoked` = 1
 			WHERE `id` = ? AND `cb_user_id` = ? AND `revoked` = 0",
 			array($tokenId, $cbUserId)
@@ -136,7 +135,7 @@ class ConfigboxApiActivityHelper {
 
 		// Read with the same ownership condition as the UPDATE: the client id is taken from a row that
 		// is this customer's, never from the request.
-		$db->setPreparedQuery("SELECT `client_id` FROM `#__configbox_api_tokens` WHERE `id` = ? AND `cb_user_id` = ?", array($tokenId, $cbUserId));
+		$db->setPreparedQuery("SELECT `client_id` FROM `#__cbx_api_tokens` WHERE `id` = ? AND `cb_user_id` = ?", array($tokenId, $cbUserId));
 		$clientId = (string) $db->loadResult();
 
 		if ($clientId !== '') {

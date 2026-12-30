@@ -31,7 +31,7 @@ A customer asked for an access for their purchasing or ERP system (a "system acc
 | | |
 |---|---|
 | Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `what` |
 | Customers may subscribe | no - store webhooks only |
@@ -107,7 +107,7 @@ Somebody at the store approved or declined a request for a system access.
 | | |
 |---|---|
 | Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `what`, `note` |
 | Customers may subscribe | no - store webhooks only |
@@ -184,7 +184,7 @@ A system access got its first client secret and can be used. Never the secret it
 | | |
 |---|---|
 | Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `what` |
 | Customers may subscribe | no - store webhooks only |
@@ -260,7 +260,7 @@ A system access got a new secret or a new way to sign in. Never the secret itsel
 | | |
 |---|---|
 | Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `what`, `previousUntil` |
 | Customers may subscribe | no - store webhooks only |
@@ -326,7 +326,7 @@ A system access was ended, or a request for one was withdrawn. Its secrets and t
 
 - The customer area, **AI agents** tab: the customer ends the access or withdraws the request.
 - The back office: somebody at the store ends it on its card.
-- The store revokes the API key of a system access - in the back office under API keys, with the MCP tool `cbx_revoke_api_key` or with `configbox:token:revoke`.
+- The store revokes the API key of a system access - in the back office under API keys, with the MCP tool `cbx_revoke_api_key` or with `cbx:key:revoke`.
 - A person is taken out of a company or a sales partner's team: their personal system accesses end with them.
 
 **When it does not fire**
@@ -338,7 +338,7 @@ A system access was ended, or a request for one was withdrawn. Its secrets and t
 | | |
 |---|---|
 | Record (`resource`) | [`machine-access`](payload-machine-access.md) - as `GET /cbx-api/v1/commerce/machine-accesses/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/machine-accesses/{resourceId}` (scope `connections:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `what` |
 | Customers may subscribe | no - store webhooks only |

@@ -6,20 +6,25 @@ currency; a document discount is split over its tax rates by net share.** Classe
 `ConfigboxDocumentCurrency` (`helpers/documentcurrency.php`), `ConfigboxDocumentDiscount`
 (`helpers/documentdiscount.php`), `ConfigboxDiscountSplit` (`helpers/discountsplit.php`). Since 3.8.195.
 
+Since CBX 4.2 `ConfigboxDocumentCurrency` forwards to the services in `src/Pricing/Currency/`
+(`EnabledCurrencies`, `CurrencyChoices`, `CurrencyPreferences`, `AccountCurrencyPreference`,
+`BaseCurrencyAmounts`, `DocumentCurrencyColumns`, `DocumentCurrencyRules`, `DocumentCurrencyConversion`);
+the old names below keep working (`docs/internal/modernization/old-and-new-names.md` has each one).
+
 ## 1. Columns (update 3.8.195)
 
 | Table | Column | Notes |
 |---|---|---|
-| `#__cbx_quote`, `#__cbx_order` | `currency_id INT UNSIGNED NULL` | FK `#__configbox_currencies(id)` `ON DELETE RESTRICT`; NULL only for a legacy row whose code the store has no currency for |
+| `#__cbx_quote`, `#__cbx_order` | `currency_id INT UNSIGNED NULL` | FK `#__cbx_currencies(id)` (old name `#__configbox_currencies`) `ON DELETE RESTRICT`; NULL only for a legacy row whose code the store has no currency for |
 | | `currency` `char(3)` | the ISO code, frozen (kept as it was) |
 | | `currency_rate DECIMAL(10,5) NULL` | the currency's multiplier when the document was made; NULL for a legacy document in another currency than the base |
 | `#__cbx_payment` | `currency_id` | FK, RESTRICT; set from the order, or from the code a provider reports |
-| `#__cbx_company`, `#__cbx_party`, `#__configbox_users` | `preferred_currency_id INT UNSIGNED NULL` | FK `ON DELETE SET NULL`; NULL = the store's default |
-| `#__configbox_config` | `customers_may_switch_currency` | `'1'` default |
+| `#__cbx_company`, `#__cbx_party`, `#__cbx_users` (old name `#__configbox_users`) | `preferred_currency_id INT UNSIGNED NULL` | FK `ON DELETE SET NULL`; NULL = the store's default |
+| `#__cbx_config` (old name `#__configbox_config`) | `customers_may_switch_currency` | `'1'` default |
 
 Left on the ISO code, deliberately: `#__cbx_punchout_line` (a purchasing system's wire value),
-`#__cbx_agent_checkout`, `#__configbox_agent_log` (logs of what was sent), `#__configbox_payments` and
-`#__cbcheckout_order_currencies` (the classic checkout's own frozen copy).
+`#__cbx_agent_checkout`, `#__cbx_agent_log` (old name `#__configbox_agent_log`) (logs of what was sent), `#__cbx_classic_payments` (old name `#__configbox_payments`) and
+`#__cbx_classic_order_currencies` (old name `#__cbcheckout_order_currencies`) (the classic checkout's own frozen copy).
 
 `ConfigboxDocumentCurrency::backfill()` maps `currency` → `currency_id` (and `currency_rate = 1` for the
 base currency) on rows without an id; the update runs it, and the dashboard's setup checklist runs it on

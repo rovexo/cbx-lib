@@ -23,7 +23,7 @@ $hasFile = !empty($refund->credit_note_file);
 			<a class="cb-order-credit-note-download" href="<?php echo hsc($card['urlCreditNote'].'&refund_id='.$id);?>"><span class="fa fa-download me-1" aria-hidden="true"></span><?php echo hsc($refund->credit_note_name);?></a>
 		</p>
 		<p class="small text-body-secondary mb-2 cb-order-credit-note-meta"><?php echo hsc(sprintf(KText::_('ORDER_CREDIT_NOTE_UPLOADED_BY', 'uploaded %1$s by %2$s · visible to the customer'),
-			KenedoTimeHelper::getFormatted((string) $refund->credit_note_uploaded_at, 'date'), (int) $refund->credit_note_uploaded_by ? KenedoPlatform::p()->getUserFullName((int) $refund->credit_note_uploaded_by) : KText::_('ORDER_CREDIT_NOTE_UPLOADED_BY_SYSTEM', 'the system')));?></p>
+			KenedoTimeHelper::getFormatted((string) $refund->credit_note_uploaded_at, 'date'), (int) $refund->credit_note_uploaded_by ? ConfigboxBackOfficeAccounts::getFullName((int) $refund->credit_note_uploaded_by) : KText::_('ORDER_CREDIT_NOTE_UPLOADED_BY_SYSTEM', 'the system')));?></p>
 	<?php } ?>
 	<form method="post" action="<?php echo hsc($card['urlUpload']);?>" enctype="multipart/form-data" class="cb-order-credit-note-upload-form" data-cb-credit-note-upload data-cb-busy-form>
 		<?php echo ConfigboxFormTokenHelper::getHiddenField();?>

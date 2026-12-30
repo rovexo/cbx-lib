@@ -17,112 +17,110 @@
  * keeps opening the page. Event: `cb.legal.dialog` (bubbling, on the link, detail.key) before it opens;
  * preventDefault() lets the link open the page instead.
  */
-define(['cbj', 'bootstrap', 'configbox/dialogHost'], function(cbj, bootstrap, dialogHost) {
+import cbj from 'cbj';
+import bootstrap from 'bootstrap';
+import dialogHost from 'configbox/dialogHost';
 
-	"use strict";
+let bound = false;
+let busyBound = false;
+let dialogsBound = false;
 
-	let bound = false;
-	let busyBound = false;
-	let dialogsBound = false;
+export default {
 
-	return {
+	initPrintButtons: function() {
 
-		initPrintButtons: function() {
+		if (bound) {
+			return;
+		}
+		bound = true;
 
-			if (bound) {
+		cbj(document).on('click', '[data-cb-print]', function(event) {
+			event.preventDefault();
+			const printEvent = cbj.Event('cb.legal.print');
+			cbj(this).trigger(printEvent);
+			if (printEvent.isDefaultPrevented()) {
 				return;
 			}
-			bound = true;
+			window.print();
+		});
 
-			cbj(document).on('click', '[data-cb-print]', function(event) {
-				event.preventDefault();
-				const printEvent = cbj.Event('cb.legal.print');
-				cbj(this).trigger(printEvent);
-				if (printEvent.isDefaultPrevented()) {
-					return;
-				}
-				window.print();
-			});
-
-			if (document.querySelector('[data-cb-autoprint]')) {
-				window.setTimeout(function() { window.print(); }, 300);
-			}
-
-		},
-
-		initDialogLinks: function() {
-
-			if (dialogsBound) {
-				return;
-			}
-			dialogsBound = true;
-
-			document.addEventListener('click', function(event) {
-
-				const link = (event.target instanceof Element) ? event.target.closest('[data-cb-legal-dialog]') : null;
-				if (!link || event.ctrlKey || event.metaKey || event.shiftKey) {
-					return;
-				}
-
-				const key = link.getAttribute('data-cb-legal-dialog');
-				const template = document.getElementById('cb-legal-dialog-' + key);
-				if (!template) {
-					return;
-				}
-
-				const dialogEvent = new CustomEvent('cb.legal.dialog', { bubbles: true, cancelable: true, detail: { key: key } });
-				if (!link.dispatchEvent(dialogEvent)) {
-					return;
-				}
-				// The link sits in the box's label: opening the text must not tick the box
-				event.preventDefault();
-
-				const host = template.content.firstElementChild.cloneNode(true);
-				const modalElement = host.querySelector('.modal');
-				dialogHost.add(host);
-				const modal = new bootstrap.Modal(modalElement);
-				modalElement.addEventListener('hidden.bs.modal', function() {
-					modal.dispose();
-					host.remove();
-					if (document.contains(link)) {
-						link.focus();
-					}
-				});
-				modal.show();
-			});
-
-		},
-
-		initBusyForms: function() {
-
-			if (busyBound) {
-				return;
-			}
-			busyBound = true;
-
-			document.addEventListener('submit', function(event) {
-				const button = event.target.querySelector('[data-cb-busy-on-submit]');
-				if (!button) {
-					return;
-				}
-				if (button.classList.contains('is-busy')) {
-					event.preventDefault();
-					return;
-				}
-				button.classList.add('is-busy');
-				button.setAttribute('aria-busy', 'true');
-			});
-
-			// Back from the next page (the browser's cache): the button is ready again
-			window.addEventListener('pageshow', function() {
-				document.querySelectorAll('[data-cb-busy-on-submit].is-busy').forEach(function(button) {
-					button.classList.remove('is-busy');
-					button.removeAttribute('aria-busy');
-				});
-			});
-
+		if (document.querySelector('[data-cb-autoprint]')) {
+			window.setTimeout(function() { window.print(); }, 300);
 		}
 
-	};
+	},
 
-});
+	initDialogLinks: function() {
+
+		if (dialogsBound) {
+			return;
+		}
+		dialogsBound = true;
+
+		document.addEventListener('click', function(event) {
+
+			const link = (event.target instanceof Element) ? event.target.closest('[data-cb-legal-dialog]') : null;
+			if (!link || event.ctrlKey || event.metaKey || event.shiftKey) {
+				return;
+			}
+
+			const key = link.getAttribute('data-cb-legal-dialog');
+			const template = document.getElementById('cb-legal-dialog-' + key);
+			if (!template) {
+				return;
+			}
+
+			const dialogEvent = new CustomEvent('cb.legal.dialog', { bubbles: true, cancelable: true, detail: { key: key } });
+			if (!link.dispatchEvent(dialogEvent)) {
+				return;
+			}
+			// The link sits in the box's label: opening the text must not tick the box
+			event.preventDefault();
+
+			const host = template.content.firstElementChild.cloneNode(true);
+			const modalElement = host.querySelector('.modal');
+			dialogHost.add(host);
+			const modal = new bootstrap.Modal(modalElement);
+			modalElement.addEventListener('hidden.bs.modal', function() {
+				modal.dispose();
+				host.remove();
+				if (document.contains(link)) {
+					link.focus();
+				}
+			});
+			modal.show();
+		});
+
+	},
+
+	initBusyForms: function() {
+
+		if (busyBound) {
+			return;
+		}
+		busyBound = true;
+
+		document.addEventListener('submit', function(event) {
+			const button = event.target.querySelector('[data-cb-busy-on-submit]');
+			if (!button) {
+				return;
+			}
+			if (button.classList.contains('is-busy')) {
+				event.preventDefault();
+				return;
+			}
+			button.classList.add('is-busy');
+			button.setAttribute('aria-busy', 'true');
+		});
+
+		// Back from the next page (the browser's cache): the button is ready again
+		window.addEventListener('pageshow', function() {
+			document.querySelectorAll('[data-cb-busy-on-submit].is-busy').forEach(function(button) {
+				button.classList.remove('is-busy');
+				button.removeAttribute('aria-busy');
+			});
+		});
+
+	}
+
+};

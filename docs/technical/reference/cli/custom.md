@@ -28,17 +28,17 @@ None of its own - only the [options every command takes](README.md#options-every
 
 ## Details
 
-The `configbox:custom` command runs commands this SITE defines, not ones ConfigBox ships. They live in one file in the upgrade-safe customization layer:
+The `configbox:custom` command runs commands this SITE defines, not ones CBX ships. They live in one file in the upgrade-safe customization layer:
 
 ```
 data/customization/cli/commands.php
 ```
 
-which returns an array of definitions (name => callback/shortdesc/synopsis). See `docs/customization/com_configbox_custom_cli_commands.md` for the contract.
+which returns an array of definitions (name => callback/shortdesc/synopsis). See `docs/customization/com_configbox_custom_cli_commands.md` of the component for the contract.
 
 ```
-php cli/joomla.php configbox:custom                        list what is installed
-php cli/joomla.php configbox:custom order-export 30 --format=csv
+php cli/joomla.php configbox:custom   list what is installed
+php cli/joomla.php configbox:custom order-export 30 --format=csv   run one
 ```
 
 Options are passed through to the callback untouched, so a custom command may define any it likes; they are not declared here and the console does not validate them.

@@ -1,21 +1,17 @@
 /**
  * @module configbox/productTour
  */
-define(['cbj'], function(cbj) {
+import cbj from 'cbj';
 
-    "use strict";
+/**
+ * @exports configbox/productTour
+ */
+let module = {
 
-    /**
-     * @exports configbox/productTour
-     */
-    let module = {
+	initAdminProductTour: function() {
 
-		initAdminProductTour: function() {
+    }
 
-        }
+};
 
-    };
-
-    return module;
-
-});
+export default module;

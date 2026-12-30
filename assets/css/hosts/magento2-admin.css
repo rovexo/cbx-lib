@@ -53,10 +53,6 @@
 	margin-top:-25px;
 }
 
-.configbox-admin-index .view-admin .configbox-heading .configbox-logo {
-	width:250px;
-}
-
 /* On Magento 2, maintenance mode and the price module come from the host, so ConfigBox's own
  * settings groups for them stay hidden. Referenced from AdminconfigModel / AdminproductsModel
  * getPropertyDefinitions(). */

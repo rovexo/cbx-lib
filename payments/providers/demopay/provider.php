@@ -195,7 +195,7 @@ class ConfigboxPaymentProviderDemopay extends ConfigboxPaymentProvider {
 		$payment = ConfigboxPaymentService::getPayment($paymentId);
 		$meta = json_decode((string) $payment->meta, true) ?: array();
 		$meta['demopayDecision'] = $decision;
-		$db->setPreparedQuery("UPDATE `#__configbox_payments` SET `meta` = :meta WHERE `id` = :id",
+		$db->setPreparedQuery("UPDATE `#__cbx_classic_payments` SET `meta` = :meta WHERE `id` = :id",
 			array('meta' => json_encode($meta), 'id' => (int) $paymentId));
 		$db->query();
 

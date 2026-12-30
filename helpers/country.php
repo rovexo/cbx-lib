@@ -1,73 +1,62 @@
 <?php
+defined('CB_VALID_ENTRY') or die();
+
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Store\Places\AddressLines;
+use Rovexo\CbxCore\Store\Places\Cities;
+use Rovexo\CbxCore\Store\Places\Counties;
+use Rovexo\CbxCore\Store\Places\Countries;
+use Rovexo\CbxCore\Store\Places\CountryNames;
+use Rovexo\CbxCore\Store\Places\OrderPlaces;
+use Rovexo\CbxCore\Store\Places\PlaceSelects;
+use Rovexo\CbxCore\Store\Places\States;
+
+/**
+ * ConfigboxCountryHelper - the name from before the namespaces: the store's countries, states, counties and cities,
+ * the copies a classic order keeps of them, the dropdowns an address picks them with and two lines of a printed
+ * address. Every method forwards to a service; new code asks for that.
+ *
+ * Rovexo\CbxCore\Store\Places:
+ *   Countries     the store's countries: the published ones, one by its id, id <-> ISO code <-> name (getPublished(),
+ *                 get(), getIdByCode(), getCode(), getName(), getIdsOfZone() ...)
+ *   CountryNames  a country's name in the reader's language (localize())
+ *   States        states and provinces (get(), getPublished(), exists(), existIn(), getIdByFipsNumber(),
+ *                 getSubdivisionLists() ...)
+ *   Counties      counties (get(), getPublished(), exists(), existIn(), getName())
+ *   Cities        cities (get(), getPublishedRows(), exists(), existIn(), areUsed(), getName())
+ *   OrderPlaces   the copies a classic order keeps (getCountry(), getState(), getCounty(), getCity())
+ *   PlaceSelects  the dropdowns and the city field of an address form (getCountrySelect(), getStateSelect() ...)
+ *   AddressLines  the name lines and the region line of a printed address (getNameLines(), getRegionLine())
+ *
+ * What callers always passed (ids as text, NULL, FALSE) is cast here, and what comes back is what always came back:
+ * records as the database gives them, an id as text, '' or NULL where it was '' or NULL. Attributes of a dropdown
+ * that are no list (NULL, TRUE) are no attributes.
+ *
+ * @see docs/internal/modernization/old-and-new-names.md
+ */
 class ConfigboxCountryHelper {
 
-	private static $cache;
+	/** Marks a class that only forwards */
+	const CBX_FACADE = true;
+
+	// ================================================================================================
+	// Countries
+	// ================================================================================================
 
 	/**
-	 * @return object[]|ConfigboxCountryData[]
+	 * @return object[]|ConfigboxCountryData[] The published countries, their names in the reader's language
+	 * @see Countries::getPublished()
 	 */
 	static function getCountries() {
-
-		$query = "
-				SELECT c.*
-				FROM `#__configbox_countries` AS c
-				WHERE c.published = '1' 
-				ORDER BY c.ordering, c.country_name";
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$countries = $db->loadObjectList();
-
-		if ($countries) {
-			foreach ($countries as &$country) {
-				$country->custom_translatable_1 = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 42, $country->id);
-				$country->custom_translatable_2 = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 43, $country->id);
-			}
-		}
-
-		// The names as the reader's language writes them - for the pickers that list them
-		return self::localizeList($countries);
+		return Cbx::get(Countries::class)->getPublished();
 	}
 
 	/**
-	 * @return string[][]
+	 * @return string[][] As getCountries(), each country as an array
+	 * @see Countries::getPublishedRows()
 	 */
 	static function getCountryList() {
-
-		$query = "
-				SELECT c.*
-				FROM `#__configbox_countries` AS c
-				WHERE c.published = '1' 
-				ORDER BY c.ordering, c.country_name";
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$countries = $db->loadAssocList();
-
-		if ($countries) {
-			foreach ($countries as &$country) {
-				$country['custom_translatable_1'] = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 42, $country['id']);
-				$country['custom_translatable_2'] = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 43, $country['id']);
-			}
-		}
-
-		// The names as the reader's language writes them - for the pickers that list them
-		return self::localizeList($countries);
-	}
-
-	/**
-	 * The locale whose country names a list should show, '' to keep the store's own names. The country
-	 * table holds one, English, name per country; English keeps it (it is English already, and the store
-	 * chose it - ICU would rename some, "Russian Federation" to "Russia").
-	 *
-	 * @return string e.g. de_DE, '' for English or without the intl extension
-	 */
-	protected static function getDisplayLocale() {
-		if (!class_exists('Locale')) {
-			return '';
-		}
-		$locale = str_replace('-', '_', (string) KText::getLanguageTag());
-		return (stripos($locale, 'en') === 0) ? '' : $locale;
+		return Cbx::get(Countries::class)->getPublishedRows();
 	}
 
 	/**
@@ -77,265 +66,19 @@ class ConfigboxCountryHelper {
 	 * @param string $country2Code ISO 3166-1 alpha-2
 	 * @param string $storeName    The name the store keeps (the fallback)
 	 * @return string
+	 * @see CountryNames::localize()
 	 */
 	static function getLocalizedName($country2Code, $storeName) {
-		$locale = self::getDisplayLocale();
-		$code = strtoupper(trim((string) $country2Code));
-		if ($locale === '' || $code === '') {
-			return (string) $storeName;
-		}
-		$local = (string) Locale::getDisplayRegion('-'.$code, $locale);
-		// An unknown code comes back as itself - the store's name is better then
-		return ($local !== '' && $local !== $code) ? $local : (string) $storeName;
+		return Cbx::get(CountryNames::class)->localize((string) $country2Code, (string) $storeName);
 	}
 
 	/**
-	 * Puts the names of a country list in the reader's language and sorts it the way that language
-	 * sorts ("Österreich" with the O's) - the storefront's pickers listed "Austria" on a German page, so
-	 * typing "Österr" found nothing. The store's ordering stays first.
-	 *
-	 * @param array $countries Rows (objects or arrays) with country_2_code, country_name, ordering
-	 * @return array
+	 * @param int $countryId
+	 * @return bool Whether the store has the country and it is published
+	 * @see Countries::exists()
 	 */
-	protected static function localizeList($countries) {
-		$locale = self::getDisplayLocale();
-		if ($locale === '' || !is_array($countries) || !$countries) {
-			return $countries;
-		}
-		foreach ($countries as &$country) {
-			if (is_array($country)) {
-				$country['country_name'] = self::getLocalizedName($country['country_2_code'] ?? '', $country['country_name']);
-			}
-			else {
-				$country->country_name = self::getLocalizedName($country->country_2_code ?? '', $country->country_name);
-			}
-		}
-		unset($country);
-		$collator = class_exists('Collator') ? new Collator($locale) : null;
-		usort($countries, function($a, $b) use ($collator) {
-			$a = (array) $a;
-			$b = (array) $b;
-			$byOrdering = (int) ($a['ordering'] ?? 0) <=> (int) ($b['ordering'] ?? 0);
-			if ($byOrdering !== 0) {
-				return $byOrdering;
-			}
-			return $collator ? $collator->compare($a['country_name'], $b['country_name']) : strcmp($a['country_name'], $b['country_name']);
-		});
-		return $countries;
-	}
-
-	static function getCountyList( $stateId = NULL) {
-
-		$query = "
-		SELECT *
-		FROM `#__configbox_counties`
-		WHERE `published` = '1'";
-
-		if ($stateId !== NULL) {
-			$query .= " AND `state_id` = ".intval($stateId);
-		}
-
-		$query .= " ORDER BY `ordering`, `county_name`";
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$counties = $db->loadObjectList();
-
-		return $counties;
-	}
-
-	static function getCityList( $countyId = NULL ) {
-
-		$query = "SELECT * FROM `#__configbox_cities` WHERE `published` = '1'";
-
-		if ($countyId) {
-			$query .= " AND `county_id` = ".intval($countyId);
-		}
-
-		$query .= " ORDER BY `ordering`, `city_name`";
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$cities = $db->loadAssocList();
-
-		return $cities;
-	}
-
 	static function countryIdExists($countryId) {
-
-		$country = self::getCountry($countryId);
-		if (!$country || $country->published == 0) {
-			return false;
-		}
-		else {
-			return true;
-		}
-
-	}
-
-	static function stateIdExists($stateId, $countryId) {
-
-		$state = self::getState($stateId);
-		if (!$state || $state->published == 0 || ($countryId && $state->country_id != $countryId)) {
-			return false;
-		}
-		else {
-			return true;
-		}
-	}
-
-	static function countyIdExists($countyId) {
-
-		$county = self::getCounty($countyId);
-		if (!$county || $county->published == 0) {
-			return false;
-		}
-		else {
-			return true;
-		}
-
-	}
-
-	static function hasStates($countryId) {
-		if (!$countryId) {
-			return false;
-		}
-
-		$query = "SELECT `id` FROM `#__configbox_states` WHERE `country_id` = ".intval($countryId). " AND `published` = '1' LIMIT 1";
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$has = $db->loadResult();
-
-		if ($has) {
-			return true;
-		}
-		else {
-			return false;
-		}
-
-	}
-
-	static function hasCounties($stateId) {
-
-		if (!$stateId) {
-			return false;
-		}
-
-		$query = "SELECT `id` FROM `#__configbox_counties` WHERE `state_id` = ".intval($stateId). " AND `published` = '1' LIMIT 1";
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$has = $db->loadResult();
-
-		if ($has) {
-			return true;
-		}
-		else {
-			return false;
-		}
-	}
-
-	static function hasCities($countyId) {
-
-		if (!$countyId) {
-			return false;
-		}
-
-		$query = "SELECT `id` FROM `#__configbox_cities` WHERE `county_id` = ".intval($countyId). " AND `published` = '1' LIMIT 1";
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$has = $db->loadResult();
-
-		if ($has) {
-			return true;
-		}
-		else {
-			return false;
-		}
-	}
-
-	static function systemUsesCities() {
-
-		if (!isset(self::$cache['systemUsesCities'])) {
-			$query = "SELECT `id` FROM `#__configbox_cities` WHERE `published` = '1' LIMIT 1";
-			$db = KenedoPlatform::getDb();
-			$db->setQuery($query);
-			self::$cache['systemUsesCities'] = ($db->loadResult() == NULL) ? false : true;
-		}
-
-		return self::$cache['systemUsesCities'];
-
-	}
-
-	static function cityIdExists($cityId, $countyId) {
-
-		$city = self::getCity($cityId);
-		if (!$city || $city->published == 0 || ($countyId && $city->county_id != $countyId)) {
-			return false;
-		}
-		else {
-			return true;
-		}
-	}
-
-
-	/**
-	 * The first lines of a printed address: the recipient, then the company - each once. A company
-	 * address often names the company as its recipient too (nobody in particular), and printing both
-	 * would show the company twice.
-	 *
-	 * @param string $recipientName
-	 * @param string $organization
-	 * @return string[] one or two lines, none empty
-	 */
-	static function getAddressNameLines($recipientName, $organization) {
-
-		$recipientName = trim((string) $recipientName);
-		$organization = trim((string) $organization);
-
-		$lines = array();
-		if ($recipientName !== '') {
-			$lines[] = $recipientName;
-		}
-		if ($organization !== '' && mb_strtolower($organization) !== mb_strtolower($recipientName)) {
-			$lines[] = $organization;
-		}
-		return $lines;
-	}
-
-	/**
-	 * The last line of a printed address: the state or province and the country by name. Commerce
-	 * addresses carry ISO codes (`DE-BY`, `DE`). A state the store's geography names is printed by its
-	 * name; a subdivision code it does not know (`FR-33`) is left out - a code means nothing on an
-	 * envelope. An unknown country code is still printed as it is. The country is named in the reader's
-	 * language.
-	 *
-	 * @param string $countryCode     ISO 3166-1 alpha-2
-	 * @param string $subdivisionCode ISO 3166-2, or empty
-	 * @return string e.g. "Bayern, Germany" - empty when both codes are
-	 */
-	static function getRegionLine($countryCode, $subdivisionCode = '') {
-
-		$countryCode = trim((string) $countryCode);
-		$subdivisionCode = trim((string) $subdivisionCode);
-		$db = KenedoPlatform::getDb();
-		$parts = array();
-
-		if ($subdivisionCode !== '') {
-			$db->setQuery("SELECT `name` FROM `#__configbox_states` WHERE `iso_code` = '".$db->getEscaped($subdivisionCode)."' LIMIT 1");
-			$name = trim((string) $db->loadResult());
-			if ($name !== '') {
-				$parts[] = $name;
-			}
-		}
-
-		if ($countryCode !== '') {
-			$db->setQuery("SELECT `country_name` FROM `#__configbox_countries` WHERE `country_2_code` = '".$db->getEscaped($countryCode)."' LIMIT 1");
-			$name = $db->loadResult();
-			$parts[] = self::getLocalizedName($countryCode, ($name) ? $name : $countryCode);
-		}
-
-		return implode(', ', $parts);
-
+		return Cbx::get(Countries::class)->exists(is_scalar($countryId) ? (int) $countryId : 0);
 	}
 
 	/**
@@ -344,227 +87,325 @@ class ConfigboxCountryHelper {
 	 *
 	 * @param int $id
 	 * @return string '' for no or an unknown country
+	 * @see Countries::getName()
 	 */
 	static function getCountryName($id) {
-
-		if (!$id) return '';
-
-		$query = "SELECT `country_name`, `country_2_code` FROM `#__configbox_countries` WHERE `id` = ".(int)$id;
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		$country = $db->loadObject();
-
-		return $country ? self::getLocalizedName($country->country_2_code, $country->country_name) : '';
-
+		return Cbx::get(Countries::class)->getName(is_scalar($id) ? (int) $id : 0);
 	}
 
-	static function getStateName($id) {
-
-		if (!$id) return '';
-
-		$query = "SELECT `name` FROM `#__configbox_states` WHERE `id` = ".(int)$id;
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadResult();
-
-	}
-
-	static function getCountyName($id) {
-
-		if (!$id) return '';
-
-		$query = "SELECT `county_name` FROM `#__configbox_counties` WHERE `id` = ".(int)$id;
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadResult();
-
-	}
-
-	static function getCityName($id) {
-
-		if (!$id) return '';
-
-		$query = "SELECT `city_name` FROM `#__configbox_cities` WHERE `id` = ".(int)$id;
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadResult();
-
-	}
-
+	/**
+	 * @param int $id
+	 * @return string|null The ISO code; '' for no id, NULL for an unknown one
+	 * @see Countries::getCode()
+	 */
 	static function getCountry2Code($id) {
-
 		if (!$id) return '';
-
-
-		$query = "SELECT `country_2_code` FROM `#__configbox_countries` WHERE `id` = ".(int)$id;
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadResult();
-
+		// Text that is no number was record 0, which is not there
+		$id = is_scalar($id) ? (int) $id : 0;
+		return ($id !== 0) ? Cbx::get(Countries::class)->getCode($id) : NULL;
 	}
 
 	/**
 	 * Gives you country IDs for the given $zoneId
 	 * @param int $zoneId
-	 * @return int[]
+	 * @return string[] The ids as the database gives them
+	 * @see Countries::getIdsOfZone()
 	 */
 	static function getZoneCountries($zoneId) {
-		if (!$zoneId) {
-			KLog::log(__METHOD__.': No zone ID passed','debug');
-			return array();
-		}
-		$query = "SELECT `id` FROM `#__configbox_countries` WHERE `zone_id` = ".(int)$zoneId." AND `published` = '1'";
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadResultList();
-
+		return Cbx::get(Countries::class)->getIdsOfZone(is_scalar($zoneId) ? (int) $zoneId : 0);
 	}
 
 	/**
 	 * @param string $country2code
-	 * @return null|int
+	 * @return null|string The id as the database gives it (text), NULL when no published country has the code
+	 * @see Countries::getIdByCode()
 	 */
 	static function getCountryIdByCountry2Code($country2code) {
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT `id` FROM `#__configbox_countries` WHERE `country_2_code` = '".$db->getEscaped($country2code)."' AND `published` = '1'";
-		$db->setQuery($query);
-		return $db->loadResult();
-	}
-
-	static function getStateIdByFipsNumber($countryId, $fipsNumber) {
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT `id` FROM `#__configbox_states` WHERE `country_id` = ".(int)$countryId." AND `fips_number` = '".$db->getEscaped($fipsNumber)."' AND `published` = '1'";
-		$db->setQuery($query);
-		return $db->loadResult();
-	}
-
-	static function getFirstState($countryId) {
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT `id` FROM `#__configbox_states` WHERE `country_id` = ".(int)$countryId." AND `published` = '1' ORDER BY `ordering` LIMIT 1";
-		$db->setQuery($query);
-		return $db->loadResult();
+		$id = Cbx::get(Countries::class)->getIdByCode((string) $country2code);
+		return ($id !== null) ? (string) $id : NULL;
 	}
 
 	/**
 	 * @param int $countryId
-	 * @return null|object|ConfigboxCountryData
+	 * @return ConfigboxCountryData|null The same object for the whole request
+	 * @see Countries::get()
 	 */
 	static function &getCountry($countryId) {
-		if (!$countryId) {
-			$return = NULL;
-			return $return;
-		}
-
-		if (!isset(self::$cache['countries'][$countryId])) {
-			$db = KenedoPlatform::getDb();
-			$query = "SELECT * FROM `#__configbox_countries` WHERE `id` = ".(int)$countryId;
-			$db->setQuery($query);
-			self::$cache['countries'][$countryId] = $db->loadObject();
-
-			if (self::$cache['countries'][$countryId]) {
-				self::$cache['countries'][$countryId]->custom_translatable_1 = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 42, $countryId);
-				self::$cache['countries'][$countryId]->custom_translatable_1 = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 43, $countryId);
-			}
-		}
-
-		return self::$cache['countries'][$countryId];
-
+		$country = Cbx::get(Countries::class)->get(is_scalar($countryId) ? (int) $countryId : 0);
+		return $country;
 	}
+
+	// ================================================================================================
+	// States, counties, cities
+	// ================================================================================================
+
+	/**
+	 * @param int $countryId
+	 * @return object[] The country's published states
+	 * @see States::getPublished()
+	 */
+	static function getStateList($countryId) {
+		return Cbx::get(States::class)->getPublished(is_scalar($countryId) ? (int) $countryId : 0);
+	}
+
+	/**
+	 * @param int $stateId
+	 * @return null|object The same object for the whole request
+	 * @see States::get()
+	 */
+	static function &getState($stateId) {
+		$state = Cbx::get(States::class)->get(is_scalar($stateId) ? (int) $stateId : 0);
+		return $state;
+	}
+
+	/**
+	 * @param int $stateId
+	 * @param int $countryId Anything empty for any country
+	 * @return bool
+	 * @see States::exists()
+	 */
+	static function stateIdExists($stateId, $countryId) {
+		$country = is_scalar($countryId) ? (int) $countryId : 0;
+		// Text that is no number was a country no state is in (-1: an id that is not there)
+		return Cbx::get(States::class)->exists(is_scalar($stateId) ? (int) $stateId : 0, ($countryId && $country === 0) ? -1 : $country);
+	}
+
+	/**
+	 * @param int $countryId
+	 * @return bool Whether the country has published states
+	 * @see States::existIn()
+	 */
+	static function hasStates($countryId) {
+		return Cbx::get(States::class)->existIn(is_scalar($countryId) ? (int) $countryId : 0);
+	}
+
+	/**
+	 * @param int $id
+	 * @return string|null '' for no id, NULL for an unknown one
+	 * @see States::getName()
+	 */
+	static function getStateName($id) {
+		if (!$id) return '';
+		// Text that is no number was record 0, which is not there
+		$id = is_scalar($id) ? (int) $id : 0;
+		return ($id !== 0) ? Cbx::get(States::class)->getName($id) : NULL;
+	}
+
+	/**
+	 * @param int $countryId
+	 * @param string $fipsNumber
+	 * @return string|null The state's id as the database gives it (text)
+	 * @see States::getIdByFipsNumber()
+	 */
+	static function getStateIdByFipsNumber($countryId, $fipsNumber) {
+		$id = Cbx::get(States::class)->getIdByFipsNumber((int) $countryId, (string) $fipsNumber);
+		return ($id !== null) ? (string) $id : NULL;
+	}
+
+	/**
+	 * @param int $countryId
+	 * @return string|null The id of the country's first published state, as the database gives it (text)
+	 * @see States::getFirstId()
+	 */
+	static function getFirstState($countryId) {
+		$id = Cbx::get(States::class)->getFirstId((int) $countryId);
+		return ($id !== null) ? (string) $id : NULL;
+	}
+
+	/**
+	 * The states or provinces a Commerce address can name, per country: the published states that carry an
+	 * ISO 3166-2 code.
+	 *
+	 * @return array[] country_2_code => list of [iso_code, name], in the store's order
+	 * @see States::getSubdivisionLists()
+	 */
+	static function getSubdivisionLists() {
+		return Cbx::get(States::class)->getSubdivisionLists();
+	}
+
+	/**
+	 * @param int|null $stateId NULL for the counties of every state
+	 * @return object[] The published counties
+	 * @see Counties::getPublished()
+	 */
+	static function getCountyList($stateId = NULL) {
+		return Cbx::get(Counties::class)->getPublished(($stateId !== NULL) ? (int) $stateId : null);
+	}
+
+	/**
+	 * @param int $countyId
+	 * @return null|object The same object for the whole request
+	 * @see Counties::get()
+	 */
+	static function &getCounty($countyId) {
+		$county = Cbx::get(Counties::class)->get(is_scalar($countyId) ? (int) $countyId : 0);
+		return $county;
+	}
+
+	/**
+	 * @param int $countyId
+	 * @return bool
+	 * @see Counties::exists()
+	 */
+	static function countyIdExists($countyId) {
+		return Cbx::get(Counties::class)->exists(is_scalar($countyId) ? (int) $countyId : 0);
+	}
+
+	/**
+	 * @param int $stateId
+	 * @return bool Whether the state has published counties
+	 * @see Counties::existIn()
+	 */
+	static function hasCounties($stateId) {
+		return Cbx::get(Counties::class)->existIn(is_scalar($stateId) ? (int) $stateId : 0);
+	}
+
+	/**
+	 * @param int $id
+	 * @return string|null '' for no id, NULL for an unknown one
+	 * @see Counties::getName()
+	 */
+	static function getCountyName($id) {
+		if (!$id) return '';
+		// Text that is no number was record 0, which is not there
+		$id = is_scalar($id) ? (int) $id : 0;
+		return ($id !== 0) ? Cbx::get(Counties::class)->getName($id) : NULL;
+	}
+
+	/**
+	 * @param int|null $countyId Anything empty for the cities of every county
+	 * @return string[][] The published cities, each as an array
+	 * @see Cities::getPublishedRows()
+	 */
+	static function getCityList($countyId = NULL) {
+		return Cbx::get(Cities::class)->getPublishedRows($countyId ? (int) $countyId : null);
+	}
+
+	/**
+	 * @param int $id
+	 * @return null|object
+	 * @see Cities::get()
+	 */
+	static function getCity($id) {
+		return Cbx::get(Cities::class)->get(is_scalar($id) ? (int) $id : 0);
+	}
+
+	/**
+	 * @param int $cityId
+	 * @param int $countyId Anything empty for any county
+	 * @return bool
+	 * @see Cities::exists()
+	 */
+	static function cityIdExists($cityId, $countyId) {
+		$county = is_scalar($countyId) ? (int) $countyId : 0;
+		// Text that is no number was a county no city is in (-1: an id that is not there)
+		return Cbx::get(Cities::class)->exists(is_scalar($cityId) ? (int) $cityId : 0, ($countyId && $county === 0) ? -1 : $county);
+	}
+
+	/**
+	 * @param int $countyId
+	 * @return bool Whether the county has published cities
+	 * @see Cities::existIn()
+	 */
+	static function hasCities($countyId) {
+		return Cbx::get(Cities::class)->existIn(is_scalar($countyId) ? (int) $countyId : 0);
+	}
+
+	/**
+	 * @return bool Whether the store lists any published city
+	 * @see Cities::areUsed()
+	 */
+	static function systemUsesCities() {
+		return Cbx::get(Cities::class)->areUsed();
+	}
+
+	/**
+	 * @param int $id
+	 * @return string|null '' for no id, NULL for an unknown one
+	 * @see Cities::getName()
+	 */
+	static function getCityName($id) {
+		if (!$id) return '';
+		// Text that is no number was record 0, which is not there
+		$id = is_scalar($id) ? (int) $id : 0;
+		return ($id !== 0) ? Cbx::get(Cities::class)->getName($id) : NULL;
+	}
+
+	// ================================================================================================
+	// What a classic order keeps
+	// ================================================================================================
 
 	/**
 	 * @param int $countryId
 	 * @param int $orderId
 	 * @return null|object|ConfigboxCountryData
+	 * @see OrderPlaces::getCountry()
 	 */
 	static function getOrderCountry($countryId, $orderId) {
-		if (!$countryId || !$orderId) {
-			return NULL;
-		}
+		return Cbx::get(OrderPlaces::class)->getCountry(is_scalar($countryId) ? (int) $countryId : 0, is_scalar($orderId) ? (int) $orderId : 0);
+	}
 
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT * FROM `#__cbcheckout_order_countries` WHERE `order_id` = ".intval($orderId)." AND `id` = ".intval($countryId);
-		$db->setQuery($query);
-		$country = $db->loadObject();
-		if (!$country) {
-			return NULL;
-		}
-		else {
-			$country->custom_translatable_1 = ConfigboxCacheHelper::getOrderTranslation($orderId, 'configbox_strings', 42, $countryId);
-			$country->custom_translatable_1 = ConfigboxCacheHelper::getOrderTranslation($orderId, 'configbox_strings', 43, $countryId);
-			return $country;
-		}
+	/**
+	 * @param int $stateId
+	 * @param int $orderId
+	 * @return null|object
+	 * @see OrderPlaces::getState()
+	 */
+	static function getOrderState($stateId, $orderId) {
+		return Cbx::get(OrderPlaces::class)->getState(is_scalar($stateId) ? (int) $stateId : 0, is_scalar($orderId) ? (int) $orderId : 0);
 	}
 
 	/**
 	 * @param int $countyId
-	 * @return object $country
+	 * @param int $orderId
+	 * @return null|object
+	 * @see OrderPlaces::getCounty()
 	 */
-	static function &getCounty($countyId) {
-		if (!$countyId) {
-			$return = NULL;
-			return $return;
-		}
-
-		if (!isset(self::$cache['counties'][$countyId])) {
-			$db = KenedoPlatform::getDb();
-			$query = "SELECT * FROM `#__configbox_counties` WHERE `id` = ".(int)$countyId." LIMIT 1";
-			$db->setQuery($query);
-			self::$cache['counties'][$countyId] = $db->loadObject();
-		}
-		if (!isset(self::$cache['counties'][$countyId])) {
-			$return = NULL;
-			return $return;
-		}
-		else {
-			return self::$cache['counties'][$countyId];
-		}
-
-	}
-
 	static function getOrderCounty($countyId, $orderId) {
-		if (!$countyId || !$orderId) {
-			return NULL;
-		}
-
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT * FROM `#__cbcheckout_order_counties` WHERE `order_id` = ".intval($orderId)." AND `id` = ".intval($countyId);
-		$db->setQuery($query);
-		$county = $db->loadObject();
-		if (!$county) {
-			return NULL;
-		}
-		else {
-			return $county;
-		}
+		return Cbx::get(OrderPlaces::class)->getCounty(is_scalar($countyId) ? (int) $countyId : 0, is_scalar($orderId) ? (int) $orderId : 0);
 	}
 
-	static function getCity($id) {
-
-		if (!$id) return NULL;
-
-		$query = "SELECT * FROM `#__configbox_cities` WHERE `id` = ".intval($id);
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadObject();
-
-	}
-
+	/**
+	 * @param int $cityId
+	 * @param int $orderId
+	 * @return null|object
+	 * @see OrderPlaces::getCity()
+	 */
 	static function getOrderCity($cityId, $orderId) {
-
-		if (!$cityId || !$orderId) return NULL;
-
-		$query = "SELECT * FROM `#__cbcheckout_order_cities` WHERE `id` = ".intval($cityId)." AND `order_id` = ".intval($orderId);
-		$db = KenedoPlatform::getDb();
-		$db->setQuery($query);
-		return $db->loadObject();
-
+		return Cbx::get(OrderPlaces::class)->getCity(is_scalar($cityId) ? (int) $cityId : 0, is_scalar($orderId) ? (int) $orderId : 0);
 	}
+
+	// ================================================================================================
+	// Printed addresses
+	// ================================================================================================
+
+	/**
+	 * The first lines of a printed address: the recipient, then the company - each once.
+	 *
+	 * @param string $recipientName
+	 * @param string $organization
+	 * @return string[] one or two lines, none empty
+	 * @see AddressLines::getNameLines()
+	 */
+	static function getAddressNameLines($recipientName, $organization) {
+		return Cbx::get(AddressLines::class)->getNameLines((string) $recipientName, (string) $organization);
+	}
+
+	/**
+	 * The last line of a printed address: the state or province and the country by name.
+	 *
+	 * @param string $countryCode     ISO 3166-1 alpha-2
+	 * @param string $subdivisionCode ISO 3166-2, or empty
+	 * @return string e.g. "Bayern, Germany" - empty when both codes are
+	 * @see AddressLines::getRegionLine()
+	 */
+	static function getRegionLine($countryCode, $subdivisionCode = '') {
+		return Cbx::get(AddressLines::class)->getRegionLine((string) $countryCode, (string) $subdivisionCode);
+	}
+
+	// ================================================================================================
+	// The dropdowns of an address form
+	// ================================================================================================
 
 	/**
 	 * @param string $name
@@ -576,6 +417,7 @@ class ConfigboxCountryHelper {
 	 * @param bool $useChosen   This indicates you show it as chosen drop-down. It will not do initialization for you.
 	 *                          It only handles the nullOptionLabel for you.
 	 * @return string
+	 * @see PlaceSelects::getCountrySelect()
 	 */
 	static function createCountrySelect(
 		$name,
@@ -587,291 +429,133 @@ class ConfigboxCountryHelper {
 		$useChosen = false
 	)
 	{
-		$options = array();
-
-		// use nullOption for placeholder in chosen drop-down
-		if ($nullOptionLabel) {
-			if ($useChosen) {
-				$options[0] = "";
-				$attributes['data-placeholder'] = $nullOptionLabel;
-			}
-			else {
-				$options[0] = $nullOptionLabel;
-			}
-		}
-		else {
-			// system uses chosen drop-down and placeholder is set
-			if ($useChosen && isset($attributes['data-placeholder'])) {
-				$options[0] = "";
-			}
-		}
-
-		$countries = self::getCountryList();
-
-		foreach ($countries as &$country) {
-			$options[$country['id']] = $country['country_name'];
-		}
-
-		if(is_array($selectClasses) && !empty($selectClasses)){
-			$selectClasses = implode(" ", $selectClasses);
-		}
-
-		if ($stateSelectId) {
-			$selectClass = 'updates-states chosen-dropdown ' . $selectClasses;
-			$attributes2 = array('data-state-select-id' => $stateSelectId);
-			if(!empty($attributes)) $attributes2 = array_merge($attributes, $attributes2);
-		}
-		else {
-			$selectClass = 'chosen-dropdown ' . $selectClasses;
-			if(!empty($attributes)) $attributes2 = $attributes;
-			else $attributes2 = array();
-		}
-
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes2);
-
-		return $selectBox;
-
-	}
-
-	static function createStateSelect($name, $selectedId = 0, $countryId = 0, $nulloptionlabel = NULL, $countySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
-
-		$options = self::getStateSelectOptions($countryId);
-
-		if ($countySelectId) {
-			$selectClass = 'updates-counties chosen-dropdown';
-			$attributes['data-county-select-id'] = $countySelectId;
-		}
-		else {
-			$selectClass = 'chosen-dropdown';
-		}
-
-		// The cascade rebuild (customerform.js resetOptions) keeps a "please choose" option and
-		// reads its label from here - the initial markup's own placeholder may say something else
-		// ("Select a country first") that would be wrong once a country IS chosen.
-		$attributes['data-placeholder'] = KText::_('Select a state');
-		$attributes['data-placeholder-without-parent'] = KText::_('Select a country first');
-
-		if ($selectClasses) {
-			$selectClass .= ' '.$selectClasses;
-		}
-
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selectedId, NULL, false, $selectClass, NULL, $attributes);
-		return $selectBox;
-
-	}
-
-
-	static function createCountySelect($name, $selected, $stateId, $nulloptionlabel = NULL, $citySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
-
-		$options = array();
-
-		if ($nulloptionlabel) {
-			$options[0] = $nulloptionlabel;
-		}
-
-		$counties = self::getCountyList($stateId);
-		foreach ($counties as &$county) {
-			$options[$county->id] = $county->county_name;
-		}
-
-		if ($citySelectId) {
-			$selectClass = 'updates-cities chosen-dropdown';
-			$attributes['data-city-select-id'] = $citySelectId;
-		}
-		else {
-			$selectClass = 'chosen-dropdown';
-		}
-
-		// See createStateSelect - the cascade rebuild reads its placeholder label from here.
-		if ($nulloptionlabel) {
-			$attributes['data-placeholder'] = $nulloptionlabel;
-		}
-
-		if ($selectClasses) {
-			$selectClass .= ' '.$selectClasses;
-		}
-
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes);
-
-		return $selectBox;
-
-	}
-
-	static function getCityInputField($name, $selected = 0, $nullOptionLabel = NULL, $countyId = NULL, $cityName = '') {
-
-		if ($countyId && self::getCityList($countyId)) {
-			return self::getCitySelect($name, $selected, $countyId, $nullOptionLabel = NULL);
-		}
-		else {
-			return self::getCityTextInput($name, $cityName);
-		}
-
-	}
-
-	static function getCityTextInput($name, $cityName) {
-		$input = '<input class="form-control" type="text" name="'.$name.'" id="'.$name.'" placeholder="'.KText::_('City').'" value="'.hsc($cityName).'" />';
-		return $input;
-	}
-
-	static function getCitySelect($name, $selected, $countyId, $nullOptionLabel = NULL, $selectClasses = NULL, $attributes = array()) {
-
-		$selectClass = 'chosen-dropdown'.($selectClasses ? ' '.$selectClasses : '');
-
-		// See createStateSelect - the cascade rebuild (customerform.js resetOptions) reads its
-		// "please choose" label from here once a county is chosen.
-		if ($nullOptionLabel) {
-			$attributes['data-placeholder'] = $nullOptionLabel;
-		}
-
-		if (!$countyId) {
-			$options = array(KText::_('Select county first'));
-			$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes);
-			return $selectBox;
-		}
-
-		$options = array();
-		if ($nullOptionLabel) {
-			$options[0] = $nullOptionLabel;
-		}
-
-		$cities = self::getCityList($countyId);
-
-		foreach ($cities as &$city) {
-			$options[$city['id']] = $city['city_name'];
-		}
-
-		$selectBox = KenedoHtml::getSelectField($name, $options, $selected, NULL, false, $selectClass, NULL, $attributes);
-
-		return $selectBox;
-
-	}
-
-	static function getStateSelectOptions($countryId = 0) {
-
-		$options = array();
-
-		if ($countryId) {
-			$states = self::getStateList($countryId);
-
-			if ($states) {
-				$options[0] = KText::_('Select a state');
-
-				foreach ($states as &$state) {
-					$options[$state->id] = $state->name;
-				}
-			}
-			else {
-				$options[0] = KText::_('No state data');
-			}
-
-		}
-		else {
-			$options[0] = KText::_('Select a country first');
-		}
-
-		return $options;
-
-	}
-
-	static function getCountySelectOptions($stateId = 0) {
-
-		$options = array();
-
-		if ($stateId) {
-			$counties = self::getCountyList($stateId);
-
-			if ($counties) {
-				$options[0] = KText::_('Select county');
-
-				foreach ($counties as &$county) {
-					$options[$county->id] = $county->county_name;
-				}
-			}
-			else {
-				$options[0] = KText::_('No county data');
-			}
-
-		}
-		else {
-			$options[0] = KText::_('Select a state first');
-		}
-
-		return $options;
-
+		return Cbx::get(PlaceSelects::class)->getCountrySelect(
+			(string) $name,
+			is_string($selected) ? $selected : (is_scalar($selected) ? (string) (int) $selected : null),
+			($nullOptionLabel !== NULL) ? (string) $nullOptionLabel : null,
+			($stateSelectId !== NULL) ? (string) $stateSelectId : null,
+			is_array($selectClasses) ? implode(' ', $selectClasses) : (string) $selectClasses,
+			is_array($attributes) ? $attributes : array(),
+			(bool) $useChosen
+		);
 	}
 
 	/**
-	 * The states or provinces a Commerce address can name, per country: the published states that carry an
-	 * ISO 3166-2 code - the code is what a Commerce address stores (`subdivision_code`, e.g. `US-CA`). A
-	 * country without such states has no entry, and its address form asks for no state.
-	 *
-	 * @return array[] country_2_code => list of [iso_code, name], in the store's order
+	 * @param string $name
+	 * @param int $selectedId
+	 * @param int $countryId
+	 * @param null|string $nulloptionlabel Not used: the first option is "Select a state" or the reason there is none
+	 * @param null|string $countySelectId
+	 * @param null|array|string $selectClasses
+	 * @param string[] $attributes
+	 * @return string
+	 * @see PlaceSelects::getStateSelect()
 	 */
-	static function getSubdivisionLists() {
-
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("
-			SELECT c.`country_2_code`, s.`iso_code`, s.`name`
-			FROM `#__configbox_states` AS s
-			INNER JOIN `#__configbox_countries` AS c ON c.`id` = s.`country_id`
-			WHERE s.`published` = '1' AND s.`iso_code` <> ''
-			ORDER BY c.`country_2_code`, s.`ordering`, s.`name`");
-
-		$lists = array();
-		foreach ((array) $db->loadObjectList() as $row) {
-			$lists[$row->country_2_code][] = array($row->iso_code, $row->name);
-		}
-
-		return $lists;
+	static function createStateSelect($name, $selectedId = 0, $countryId = 0, $nulloptionlabel = NULL, $countySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
+		$country = is_scalar($countryId) ? (int) $countryId : 0;
+		return Cbx::get(PlaceSelects::class)->getStateSelect(
+			(string) $name,
+			is_string($selectedId) ? $selectedId : (is_scalar($selectedId) ? (string) (int) $selectedId : null),
+			// Text that is no number was a country without states (-1: an id that is not there)
+			($countryId && $country === 0) ? -1 : $country,
+			($countySelectId !== NULL) ? (string) $countySelectId : null,
+			is_array($selectClasses) ? implode(' ', $selectClasses) : (string) $selectClasses,
+			is_array($attributes) ? $attributes : array()
+		);
 	}
 
-	static function getStateList($countryId) {
+	/**
+	 * @param string $name
+	 * @param int $selected
+	 * @param int|null $stateId NULL lists the counties of every state
+	 * @param null|string $nulloptionlabel
+	 * @param null|string $citySelectId
+	 * @param null|array|string $selectClasses
+	 * @param string[] $attributes
+	 * @return string
+	 * @see PlaceSelects::getCountySelect()
+	 */
+	static function createCountySelect($name, $selected, $stateId, $nulloptionlabel = NULL, $citySelectId = NULL, $selectClasses = NULL, $attributes = array()) {
+		return Cbx::get(PlaceSelects::class)->getCountySelect(
+			(string) $name,
+			is_string($selected) ? $selected : (is_scalar($selected) ? (string) (int) $selected : null),
+			($stateId !== NULL) ? (int) $stateId : null,
+			($nulloptionlabel !== NULL) ? (string) $nulloptionlabel : null,
+			($citySelectId !== NULL) ? (string) $citySelectId : null,
+			is_array($selectClasses) ? implode(' ', $selectClasses) : (string) $selectClasses,
+			is_array($attributes) ? $attributes : array()
+		);
+	}
 
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT * FROM `#__configbox_states` WHERE `country_id` = ".intval($countryId)." AND `published` = '1'";
-		$db->setQuery($query);
-		return $db->loadObjectList();
+	/**
+	 * @param string $name
+	 * @param int $selected
+	 * @param null|string $nullOptionLabel Not used: the dropdown never had a "please choose" from here
+	 * @param null|int $countyId
+	 * @param string $cityName
+	 * @return string A dropdown where the county has cities, else a text field
+	 * @see PlaceSelects::getCityField()
+	 */
+	static function getCityInputField($name, $selected = 0, $nullOptionLabel = NULL, $countyId = NULL, $cityName = '') {
+		return Cbx::get(PlaceSelects::class)->getCityField(
+			(string) $name,
+			is_string($selected) ? $selected : (is_scalar($selected) ? (string) (int) $selected : null),
+			is_scalar($countyId) ? (int) $countyId : 0,
+			(string) $cityName
+		);
+	}
 
+	/**
+	 * @param string $name
+	 * @param string $cityName
+	 * @return string
+	 * @see PlaceSelects::getCityTextInput()
+	 */
+	static function getCityTextInput($name, $cityName) {
+		return Cbx::get(PlaceSelects::class)->getCityTextInput((string) $name, (string) $cityName);
+	}
+
+	/**
+	 * @param string $name
+	 * @param int $selected
+	 * @param int $countyId
+	 * @param null|string $nullOptionLabel
+	 * @param null|string $selectClasses
+	 * @param string[] $attributes
+	 * @return string
+	 * @see PlaceSelects::getCitySelect()
+	 */
+	static function getCitySelect($name, $selected, $countyId, $nullOptionLabel = NULL, $selectClasses = NULL, $attributes = array()) {
+		return Cbx::get(PlaceSelects::class)->getCitySelect(
+			(string) $name,
+			is_string($selected) ? $selected : (is_scalar($selected) ? (string) (int) $selected : null),
+			is_scalar($countyId) ? (int) $countyId : 0,
+			($nullOptionLabel !== NULL) ? (string) $nullOptionLabel : null,
+			is_array($selectClasses) ? implode(' ', $selectClasses) : (string) $selectClasses,
+			is_array($attributes) ? $attributes : array()
+		);
+	}
+
+	/**
+	 * @param int $countryId
+	 * @return string[] State id => name, 0 => "Select a state" or the reason there is none
+	 * @see PlaceSelects::getStateOptions()
+	 */
+	static function getStateSelectOptions($countryId = 0) {
+		$country = is_scalar($countryId) ? (int) $countryId : 0;
+		// Text that is no number was a country without states (-1: an id that is not there)
+		return Cbx::get(PlaceSelects::class)->getStateOptions(($countryId && $country === 0) ? -1 : $country);
 	}
 
 	/**
 	 * @param int $stateId
-	 * @return null|object
+	 * @return string[] County id => name, 0 => "Select county" or the reason there is none
+	 * @see PlaceSelects::getCountyOptions()
 	 */
-	static function &getState($stateId) {
-
-		if (!$stateId) {
-			$var = NULL;
-			return $var;
-		}
-
-		if (!isset(self::$cache['states'][$stateId])) {
-			$query = "SELECT * FROM `#__configbox_states` WHERE `id` = ".intval($stateId);
-			$db = KenedoPlatform::getDb();
-			$db->setQuery($query);
-			self::$cache['states'][$stateId] = $db->loadObject();
-		}
-
-		return self::$cache['states'][$stateId];
-
-	}
-
-	static function getOrderState($stateId, $orderId) {
-
-		if (!$stateId || !$orderId) {
-			return NULL;
-		}
-
-		$db = KenedoPlatform::getDb();
-		$query = "SELECT * FROM `#__cbcheckout_order_states` WHERE `order_id` = ".intval($orderId)." AND `id` = ".intval($stateId);
-		$db->setQuery($query);
-		$state = $db->loadObject();
-		if (!$state) {
-			return NULL;
-		}
-		else {
-			return $state;
-		}
+	static function getCountySelectOptions($stateId = 0) {
+		$state = is_scalar($stateId) ? (int) $stateId : 0;
+		// Text that is no number was a state without counties (-1: an id that is not there)
+		return Cbx::get(PlaceSelects::class)->getCountyOptions(($stateId && $state === 0) ? -1 : $state);
 	}
 
 }

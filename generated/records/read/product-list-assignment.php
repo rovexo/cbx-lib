@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelProductListAssignments::getPropertyDefinitions()
- * Table:      #__configbox_xref_list_product
+ * Source:     Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel::getPropertyDefinitions()
+ * Table:      #__cbx_xref_list_product
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelProductListAssignments, not here.
+ * Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_xref_list_product record, as returned by
- * ConfigboxModelProductListAssignments::getRecord() and ::getRecords().
+ * Shape of one #__cbx_xref_list_product record, as returned by
+ * Rovexo\CbxCore\Catalog\Models\ProductListAssignmentsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

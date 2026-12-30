@@ -110,7 +110,8 @@ banner's "consent changed" hook or event in its documentation and dispatch `cbx:
 
 ## 2. Asking in your own scripts
 
-`configbox/consent` is an AMD module (load it with `cbrequire`, see [Assets & JavaScript](com_configbox_assets_and_amd.md)).
+`configbox/consent` is an ES module: `import consent from 'configbox/consent';` in a script of yours, `cbrequire` in
+a template (see [Assets & JavaScript](com_configbox_assets_and_amd.md)).
 
 | Member | What it does |
 |---|---|
@@ -183,8 +184,11 @@ children in `partner-locator.css`, with the locator's `--cb-locator-*` tokens.
 
 ## 4. Platforms
 
-The module, the gates and the setting are the same on Joomla, WordPress and Magento. Only the banner side
+The module, the gates and the setting are the same on every platform. Only the banner side
 differs - which consent tool the website uses and where its snippet goes.
+
+**Laravel and Symfony.** The page around the storefront is your application's own layout: put the snippet
+there, after the consent tool's own script.
 
 **WordPress.** Put the snippet in after the banner plugin's own script: in a small plugin of your own (a file in
 `wp-content/mu-plugins/` will do) with `wp_add_inline_script()` on the banner's script handle, or with

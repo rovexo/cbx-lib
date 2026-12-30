@@ -206,8 +206,8 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 				'when' => 'An order was placed - in the checkout (paid online: once the payment is in), by an AI agent of yours, from an accepted quote, or from one a colleague or the shop approved. Once per order.',
 			),
 			ConfigboxWebhookEvents::ORDER_STATUS_CHANGED => array(
-				'when' => 'The order was confirmed, shipped, completed or cancelled. Also sent when a payment confirms a pending order (with `order.paid`).',
-				'changes' => array('status' => '`from` the status before, `to` the status now: pending, confirmed, shipped, completed or cancelled.'),
+				'when' => 'The order was confirmed, partly shipped, shipped, completed or cancelled. Also sent when a payment confirms a pending order (with `order.paid`).',
+				'changes' => array('status' => '`from` the status before, `to` the status now: pending, confirmed, partly_shipped, shipped, completed or cancelled.'),
 			),
 			ConfigboxWebhookEvents::ORDER_PAID => array(
 				'when' => 'The payment of the order arrived, or the shop marked the order paid.',
@@ -689,6 +689,7 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 			'partner' => array(
 				'commission' => array('net' => '280.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
 				'overage' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
+				'deducted' => array('net' => '0.00', 'gross' => null, 'tax' => null, 'currency' => 'EUR'),
 				'partnerTotalNet' => null,
 				'partnerTotalTax' => null,
 				'partnerTotalGross' => null,
@@ -1098,7 +1099,7 @@ class ConfigboxCustomerWebhookDocs extends ConfigboxOpenApiHelper {
 				'bearerAuth' => array(
 					'type' => 'http',
 					'scheme' => 'bearer',
-					'description' => 'An API key you made in your account (tab AI agents, API keys), sent as `Authorization: Bearer <key>`. Reading needs a key that may read your account; setting up, changing and deleting webhooks needs `account:write` (the presets "Configure products and request quotes", "Order - within the limits" and "Keep my customers in sync").',
+					'description' => 'An API key you made in your account (tab AI agents, API keys), sent as `Authorization: Bearer <key>`. Reading needs a key that may read your account; setting up, changing and deleting webhooks needs `account:manage` (the presets "Configure products and request quotes", "Order - within the limits" and "Keep my customers in sync").',
 				),
 			),
 			'schemas' => array(),

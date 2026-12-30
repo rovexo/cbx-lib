@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * A regional sales manager can be linked to a back-office user.
  *

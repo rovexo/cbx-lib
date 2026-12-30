@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Runtime;
+
 /**
  * Turns what happens to orders and quotes into conversion events (ConfigboxTracking): purchase, refund, generate_lead
  * and quote_accepted. They come from the server because only it knows that money arrived.
@@ -26,7 +29,7 @@ class ObserverConversionTracking {
 
 	protected function reportCartLine($name, $positionId) {
 
-		if (!ConfigboxTracking::isEnabled() || PHP_SAPI === 'cli') {
+		if (!ConfigboxTracking::isEnabled() || Cbx::get(Runtime::class)->isConsole()) {
 			return;
 		}
 
@@ -45,7 +48,7 @@ class ObserverConversionTracking {
 			}
 
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `cart_id`, `prod_id`, `quantity`, `finished` FROM `#__configbox_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
+			$db->setPreparedQuery("SELECT `cart_id`, `prod_id`, `quantity`, `finished` FROM `#__cbx_cart_positions` WHERE `id` = :id", array('id' => (int) $positionId));
 			$line = $db->loadObject();
 			if (!$line || ($name === 'remove_from_cart' && !$line->finished)) {
 				return;

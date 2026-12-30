@@ -223,7 +223,7 @@ listing over `ConfigboxModelCommercePayment` (`#__cbx_payment`); it is read-only
 | Texts | `PAYMENTS_LEDGER_TITLE`, `COMMERCE2_PAYMENTS_LIST_DATE`, `COMMERCE2_PAYMENTS_LIST_PROVIDER_ID`, `COMMERCE2_PAYMENTS_CLASSIC_NOTICE`, `AGENT_ORDERS_OPEN` in `overrides.ini` |
 | Styles | In `custom.css`: the cells `td.cb-cell-<property>` (Date, order, provider and amount do not wrap), `.cb-payment-order-link`, `.cb-payment-provider-ref` (the provider's id, cut to `--cb-payment-ref-width`, default `14ch`; the whole id in its `title`) |
 
-The menu entry is `commercepayments` in the Commerce group (`ConfigboxAdminMenuHelper`); see
+The menu entry is `commercepayments` in the Commerce group (`Store\BackOffice\Menu\CommerceMenu`); see
 [the admin menu](com_configbox_admin_menu.md) to move or hide it.
 
 ## See also

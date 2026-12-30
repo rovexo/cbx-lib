@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Customer area': ev
 
 # Default texts: Customer area
 
-1021 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
+1072 of the texts CBX ships, for the screen [Customer area](../customer-area.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -12,7 +12,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 
 | Key | English | Longest |
 |---|---|---|
-| `ACCOUNT_PLAIN_TITLE` | `Your account` | `Il tuo account` (Italian) |
+| `ACCOUNT_PLAIN_TITLE` | `Your account` | `Ваша учетная запись` (Russian) |
 | `ACCOUNT_REQUEST_KIND_CHANGE` | `Changed details` | `Endrede opplysninger` (Norwegian) |
 | `ACCOUNT_REQUEST_KIND_COMPANY` | `Company account` | `Учетная запись компании` (Russian) |
 | `ACCOUNT_REQUEST_KIND_COMPANY_PLURAL` | `Company accounts` | `Учетные записи компаний` (Russian) |
@@ -131,7 +131,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENT_GUIDE_SETTINGS_ACTIVITY` | `See what each agent did, step by step, under What they did.` | `Sehen Sie unter Was sie getan haben Schritt für Schritt, was jeder Agent getan hat.` (German) |
 | `AGENT_GUIDE_SETTINGS_LEVEL` | `What each agent may do, and its name - under Your connected agents. A change counts from the agent's next step on.` | `Hogy az egyes ügynökök mit tehetnek, és mi a nevük – a Csatlakoztatott ügynökei alatt. A módosítás az ügynök következő lépésétől érvényes.` (Hungarian) |
 | `AGENT_GUIDE_SETTINGS_LIMITS` | `Limits per order and per calendar month, for each agent that may order - under Your connected agents below. An order above a limit is not placed: it waits in your account until you approve it yourself.` | `Des limites par commande et par mois civil, pour chaque agent autorisé à commander - sous Vos agents connectés, ci-dessous. Une commande qui dépasse une limite n'est pas passée : elle attend dans votre compte jusqu'à ce que vous l'ayez approuvée vous-même.` (French (Canada)) |
-| `AGENT_GUIDE_SETTINGS_OFF` | `Turn an agent off - it is turned away from its next step on.` | `Disattivare un agente - viene respinto a partire dal suo passaggio successivo.` (Italian) |
+| `AGENT_GUIDE_SETTINGS_OFF` | `Turn an agent off - it is turned away from its next step on.` | `Disattivare un agente – viene respinto a partire dal suo passaggio successivo.` (Italian) |
 | `AGENT_GUIDE_SETTINGS_TITLE` | `What you can set yourself` | `Ce que vous pouvez régler vous-même` (French (Canada)) |
 | `AGENT_GUIDE_STORE_ALL` | `Every customer account may connect an AI agent. We can switch it off for a single account.` | `Chaque compte client peut connecter un agent IA. Nous pouvons désactiver cette possibilité pour un compte en particulier.` (French (Canada)) |
 | `AGENT_GUIDE_STORE_AUTO` | `Orders placed by an AI agent are accepted like the ones you place yourself.` | `Bestellingen die een AI-agent plaatst, worden geaccepteerd zoals de bestellingen die u zelf plaatst.` (Dutch) |
@@ -192,6 +192,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENT_NAME_ASK` | `Give this agent a name` | `Geben Sie diesem Agenten einen Namen` (German) |
 | `AGENT_NAME_ASK_TEXT` | `A name you recognise - "Claude on my laptop", "Purchasing" - tells your agents apart here, in their activity and on the quotes and orders they prepare.` | `Ein Name, den Sie wiedererkennen – „Claude auf meinem Laptop“, „Einkauf“ – unterscheidet Ihre Agenten hier, in ihrer Aktivität und auf den Angeboten und Bestellungen, die sie vorbereiten.` (German) |
 | `AGENT_NAME_CHANGE` | `Rename` | `Yeniden adlandır` (Turkish) |
+| `AGENT_NAME_KEY` | `Access key %s` | `Hozzáférési kulcs: %s` (Hungarian) |
 | `AGENT_NAME_LABEL` | `Name of this agent` | `Namn på den här agenten` (Swedish) |
 | `AGENT_NAME_MISSING` | `Please give the agent a name.` | `Bitte geben Sie dem Agenten einen Namen.` (German) |
 | `AGENT_NAME_SAVE` | `Save name` | `Enregistrer le nom` (French (Canada)) |
@@ -317,7 +318,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENTLOG_FILTER_AGENTS` | `Agents` | `Ügynökök` (Hungarian) |
 | `AGENTLOG_FILTER_ANY` | `Any` | `Mikä tahansa` (Finnish) |
 | `AGENTLOG_FILTER_CLEAR` | `Clear filters` | `Tyhjennä suodattimet` (Finnish) |
-| `AGENTLOG_FILTER_DAYS` | `From - to` | `Başlangıç - bitiş` (Turkish) |
+| `AGENTLOG_FILTER_DAYS` | `From - to` | `Başlangıç – bitiş` (Turkish) |
 | `AGENTLOG_FILTER_FROM` | `First day` | `Ensimmäinen päivä` (Finnish) |
 | `AGENTLOG_FILTER_NOTABLE` | `Notable only` | `Solo le voci importanti` (Italian) |
 | `AGENTLOG_FILTER_OUTCOME` | `How it ended` | `Hvordan det endte` (Norwegian) |
@@ -359,6 +360,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `AGENTLOG_SHOW_NOTHING` | `Nothing` | `Ei mitään` (Finnish) |
 | `AGENTLOG_SHOW_SOME` | `%1$s of %2$s kinds` | `%2$s türden %1$s tanesi` (Turkish) |
 | `AGENTLOG_TITLE` | `Agent activity` | `Aktivität der KI-Agenten` (German) |
+| `API_AREA_ACCESS` | `Access` | `Käyttöoikeudet` (Finnish) |
+| `API_AREA_ACCESS_HOLDS` | `API keys and PunchOut accounts - who and what may connect to the store. Never part of a preset.` | `API anahtarları ve PunchOut hesapları – mağazaya kimin ve neyin bağlanabileceği. Hiçbir zaman bir ön ayarın parçası değildir.` (Turkish) |
 | `API_KEY_COL_ACTION` | `Action` | `Handling` (Danish) |
 | `API_KEY_COL_EXPIRES` | `Expires` | `Geçerlilik sonu` (Turkish) |
 | `API_KEY_COL_HOLDER` | `For` | `Kimin için` (Turkish) |
@@ -418,8 +421,13 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `API_KEYS_INTRO` | `For your own software - an ERP, a purchasing system, a script. A key acts as the person it is issued for and sees what they see here, nothing more. It always expires, and you can revoke it at any time.` | `Для Вашего собственного программного обеспечения — ERP, закупочной системы, скрипта. Ключ действует от имени того, для кого он выдан, и видит то же, что видит этот человек здесь, не больше. Срок действия ключа всегда ограничен, и Вы можете отозвать его в любой момент.` (Russian) |
 | `API_KEYS_NONE` | `No API key yet.` | `Aucune clé API pour l'instant.` (French (Canada)) |
 | `API_KEYS_TITLE` | `API keys` | `API anahtarları` (Turkish) |
+| `API_SCOPE_ACCOUNT_WRITE` | `Everything account:view reads, and set up, change and delete the customer's own webhooks.` | `Tot ce citește account:view, plus configurarea, modificarea și ștergerea propriilor webhookuri ale clientului.` (Romanian) |
 | `APPROVALS_ALL_ON_PAGE` | `All approvals that wait for you, on one page` | `Todas las aprobaciones pendientes para usted, en una sola página` (Spanish) |
-| `BUYER_REFERENCE_CARD_INTRO` | `If your organisation needs a reference on its invoices - German public authorities need their Leitweg-ID - enter it here. It goes on every invoice to you.` | `Si votre organisation a besoin d'une référence sur ses factures - les administrations publiques allemandes ont besoin de leur Leitweg-ID -, saisissez-la ici. Elle figure sur chaque facture qui vous est adressée.` (French (Canada)) |
+| `APPROVALS_ALREADY_DECIDED` | `This was already decided.` | `Darüber wurde bereits entschieden.` (German) |
+| `APPROVALS_MAIL_FIRST_WINS` | `Others were told as well. Whoever decides first decides - the page shows who already did.` | `Ook anderen hebben dit bericht ontvangen. Wie het eerst beslist, beslist – de pagina toont wie dat al heeft gedaan.` (Dutch) |
+| `APPROVALS_MAIL_INFO_ONLY` | `You are told for your information. Approving and declining is done by the people your store named for it.` | `Acest mesaj vă este trimis doar spre informare. Aprobarea și respingerea sunt făcute de persoanele desemnate de magazinul dumneavoastră.` (Romanian) |
+| `APPROVALS_MAIL_PAGE` | `All approvals waiting for you, also on the website:` | `Todas las aprobaciones pendientes para usted, también en el sitio web:` (Spanish) |
+| `BUYER_REFERENCE_CARD_INTRO` | `If your organisation needs a reference on its invoices - German public authorities need their Leitweg-ID - enter it here. It goes on every invoice to you.` | `Si votre organisation a besoin d'une référence sur ses factures – les administrations publiques allemandes ont besoin de leur Leitweg-ID –, saisissez-la ici. Elle figure sur chaque facture qui vous est adressée.` (French (Canada)) |
 | `BUYER_REFERENCE_CARD_TITLE` | `Buyer reference for e-invoices` | `Referencia del comprador para facturas electrónicas` (Spanish) |
 | `BUYER_REFERENCE_LABEL` | `Buyer reference (Leitweg-ID)` | `Referencia del comprador (Leitweg-ID)` (Spanish) |
 | `BUYER_REFERENCE_SAVED` | `Your buyer reference was saved.` | `Il Suo riferimento acquirente è stato salvato.` (Italian) |
@@ -434,6 +442,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `BUYER_TYPE_MISSING` | `Choose whether you buy as a private person or for a company.` | `Prosimy wybrać, czy kupują Państwo jako osoba prywatna, czy dla firmy.` (Polish) |
 | `BUYER_TYPE_SAVED` | `Saved. Your next orders and quotes start with this.` | `Сохранено. Ваши следующие заказы и коммерческие предложения начнутся с этой настройки.` (Russian) |
 | `BUYER_TYPE_STORE_REFUSED` | `Your choice of private person or company could not be saved. Please check it and try again.` | `Ihre Wahl zwischen Privatperson und Firma konnte nicht gespeichert werden. Bitte prüfen Sie sie und versuchen Sie es erneut.` (German) |
+| `CBX_ORDER_STATUS_PARTLY_SHIPPED` | `Partly shipped` | `Partiellement expédiée` (French (Canada)) |
+| `CBX_SHIPMENTS_NOT_YET` | `Not shipped yet` | `Noch nicht versendet` (German) |
+| `CHECKOUT_DELIVERY_LABEL` | `Delivery` | `Spedizione` (Italian) |
 | `COMMERCE2_ADDRESS_INCOMPLETE` | `The address is incomplete.` | `Die Adresse ist unvollständig.` (German) |
 | `COMMERCE2_ADDRESS_ISSUE_CITY` | `Please enter the city.` | `Vă rugăm să introduceți localitatea.` (Romanian) |
 | `COMMERCE2_ADDRESS_ISSUE_COUNTRY` | `Please choose the country.` | `Kérjük, válassza ki az országot.` (Hungarian) |
@@ -625,6 +636,10 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_LIST_LOADING` | `Loading…` | `Wird geladen…` (German) |
 | `COMMERCE2_LIST_SHOW_MORE` | `Show more` | `Afișează mai multe` (Romanian) |
 | `COMMERCE2_LIST_SHOWING` | `Showing %s of %s` | `Se afișează %s din %s` (Romanian) |
+| `COMMERCE2_MANDATE_OVER_COMPANY` | `It is above what %s lets the buyer order per order (%s net).` | `Meghaladja azt az összeget, amelyet a következő cég rendelésenként engedélyez a vásárlónak: %s (%s nettó).` (Hungarian) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION` | `It is above what the assistant may order by itself (%s net).` | `Bu tutar, asistanın kendi başına sipariş verebileceği limitin üzerinde (KDV hariç %s).` (Turkish) |
+| `COMMERCE2_MANDATE_OVER_CONNECTION_MONTH` | `With it the assistant would be above what it may order by itself per month (%s net, %s ordered so far).` | `Tämän myötä avustaja ylittäisi summan, jonka se saa tilata itsenäisesti kuukaudessa (raja %s veroton, tähän mennessä tilattu %s).` (Finnish) |
+| `COMMERCE2_MANDATE_OVER_MONTH` | `With it the buyer would be above what %s lets them order per month (%s net, %s ordered so far).` | `Avec ce montant, l’acheteur dépasserait ce que %s l’autorise à commander par mois (%s avant taxes, %s commandés jusqu’à présent).` (French (Canada)) |
 | `COMMERCE2_MENU_SALES_PARTNERS` | `Sales partners` | – |
 | `COMMERCE2_ORDER_STATUS_CANCELLED` | `Cancelled` | `İptal edildi` (Turkish) |
 | `COMMERCE2_ORDER_STATUS_COMPLETED` | `Completed` | `Abgeschlossen` (German) |
@@ -641,7 +656,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_ACCOUNT_SIGN_IN` | `Sign in` | `Kirjaudu sisään` (Finnish) |
 | `COMMERCE2_PARTNER_ALL_QUOTES` | `All quotes` | `Todos los presupuestos` (Spanish) |
 | `COMMERCE2_PARTNER_CHOOSE_COUNTRY` | `Please choose` | `Пожалуйста, выберите` (Russian) |
-| `COMMERCE2_PARTNER_COUNTRY_INVALID` | `The country is a two-letter code, like AT or DE.` | `Landet anges som en kod med två bokstäver, till exempel AT eller DE.` (Swedish) |
 | `COMMERCE2_PARTNER_CUSTOMER_ADDRESS` | `Address` | `Dirección` (Spanish) |
 | `COMMERCE2_PARTNER_EMAIL_INVALID` | `That e-mail address is not valid.` | `Esa dirección de correo electrónico no es válida.` (Spanish) |
 | `COMMERCE2_PARTNER_FIELD_COMPANY` | `Company name` | `Nombre de la empresa` (Spanish) |
@@ -656,8 +670,9 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_ISSUE_LAST_NAME` | `Please enter your last name.` | `Vă rugăm să introduceți numele de familie.` (Romanian) |
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD` | `Please choose a password.` | `Veuillez choisir un mot de passe.` (French (Canada)) |
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT` | `The two passwords are not the same.` | `Les deux mots de passe ne sont pas identiques.` (French (Canada)) |
+| `COMMERCE2_PARTNER_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_PARTNER_ISSUES_MANY` | `%s fields need your attention - they are marked below.` | `Velden die uw aandacht nodig hebben: %s – ze zijn hieronder gemarkeerd.` (Dutch) |
-| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione - è contrassegnato qui sotto.` (Italian) |
+| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione – è contrassegnato qui sotto.` (Italian) |
 | `COMMERCE2_PARTNER_LATEST_QUOTES` | `Latest quotes` | `Orçamentos mais recentes` (Portuguese (Brazil)) |
 | `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
 | `COMMERCE2_PARTNER_NEW_QUOTE` | `Configure a product` | `Configurar un producto` (Spanish) |
@@ -681,6 +696,14 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_STATE_OPEN` | `Open` | `Em aberto` (Portuguese (Brazil)) |
 | `COMMERCE2_QUOTE_STATE_ORDERED` | `Ordered` | `Pedido realizado` (Spanish) |
 | `COMMERCE2_QUOTE_STATE_READY` | `Ready to accept` | `Valmis hyväksyttäväksi` (Finnish) |
+| `COMMERCE2_QUOTE_STATUS_ACCEPTED` | `Accepted` | `Zaakceptowana` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_CONVERTED` | `Converted` | `Transformată în comandă` (Romanian) |
+| `COMMERCE2_QUOTE_STATUS_DECLINED` | `Declined` | `Elutasítva` (Hungarian) |
+| `COMMERCE2_QUOTE_STATUS_DRAFT` | `Draft` | `Wersja robocza` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_EXPIRED` | `Expired` | `Platnost vypršela` (Czech) |
+| `COMMERCE2_QUOTE_STATUS_REQUESTED` | `Price requested` | `Fiyat talep edildi` (Turkish) |
+| `COMMERCE2_QUOTE_STATUS_RETURNED` | `Returned for changes` | `Zur Überarbeitung zurückgegeben` (German) |
+| `COMMERCE2_QUOTE_STATUS_SENT` | `Awaiting acceptance` | `In attesa di accettazione` (Italian) |
 | `COMMERCE2_REQUEST_TYPE_PARTNER` | `Sales partner` | `Partenaire commercial` (French (Canada)) |
 | `COMMERCE2_STORE_ADDRESS_SAVE_FAILED` | `The address could not be saved.` | `Die Adresse konnte nicht gespeichert werden.` (German) |
 | `COMMERCE2_STORE_ADDRESS_SAVED` | `Address saved.` | `Adresa a fost salvată.` (Romanian) |
@@ -810,8 +833,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `CWH_LOG_EXPIRED` | `Not sent - waited more than %s days` | `Nicht gesendet – hat länger als %s Tage gewartet` (German) |
 | `CWH_LOG_PENDING` | `Waiting to be sent` | `Venter på at blive sendt` (Danish) |
 | `CWH_LOG_PENDING_PAUSED` | `Waits while paused` | `En espera mientras esté en pausa` (Spanish) |
-| `CWH_LOG_RETRY` | `Failed, try %s - next try %s` | `Non riuscito, tentativo %s - prossimo tentativo %s` (Italian) |
-| `CWH_LOG_RETRY_PAUSED` | `Failed, try %s - waits while paused` | `Non riuscito, tentativo %s - in attesa finché è in pausa` (Italian) |
+| `CWH_LOG_RETRY` | `Failed, try %s - next try %s` | `Non riuscito, tentativo %s – prossimo tentativo %s` (Italian) |
+| `CWH_LOG_RETRY_PAUSED` | `Failed, try %s - waits while paused` | `Non riuscito, tentativo %s – in attesa finché è in pausa` (Italian) |
 | `CWH_LOG_STATE` | `State` | `Состояние` (Russian) |
 | `CWH_LOG_TIME` | `Time` | `Tidspunkt` (Danish) |
 | `CWH_LOG_TITLE` | `Delivery log (%s)` | `Registro delle consegne (%s)` (Italian) |
@@ -852,7 +875,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOGIN_PASSKEY_CANCELLED` | `The passkey was not used. You can try again.` | `Der Passkey wurde nicht verwendet. Sie können es erneut versuchen.` (German) |
 | `LOGIN_PASSKEY_WAITING` | `Waiting for your passkey...` | `Venter på tilgangsnøkkelen din ...` (Norwegian) |
 | `LOGIN_REQUIRED_DETAIL` | `Please sign in to continue.` | `Vă rugăm să vă autentificați pentru a continua.` (Romanian) |
-| `LOGIN_SECOND_STEP_CHECKING` | `Checking...` | `Kontrol ediliyor...` (Turkish) |
+| `LOGIN_SECOND_STEP_CHECKING` | `Checking...` | `Verifica in corso…` (Italian) |
 | `MACHINE_ACCESS_ADMIN_ONLY` | `Systems that order for %s are set up by an administrator of your company account.` | `I sistemi che ordinano per %s vengono configurati da un amministratore dell'account della Sua azienda.` (Italian) |
 | `MACHINE_ACCESS_ASK` | `Ask for an access for a system` | `Hozzáférés kérése egy rendszer számára` (Hungarian) |
 | `MACHINE_ACCESS_CHECK` | `Check the setup` | `Kontrollera konfigurationen` (Swedish) |
@@ -963,6 +986,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `MAIL_BUTTON_CUSTOMER_AREA` | `Open your customer area` | `Deschide contul de client` (Romanian) |
 | `MAIL_BUTTON_DECIDE` | `Approve or decline` | `Jóváhagyás vagy elutasítás` (Hungarian) |
 | `MAIL_BUTTON_VIEW_REQUEST` | `View your request` | `Se forespørselen din` (Norwegian) |
+| `MAIL_LINK_OPEN_BACK_OFFICE` | `Open in the back office` | `Otwórz w panelu administracyjnym` (Polish) |
 | `OAUTH_ORDER_LIMIT_PLACEHOLDER` | `no limit` | `aucune limite` (French (Canada)) |
 | `PRIVACY_EXPORT_FAILED` | `The download couldn't be prepared. Please try again.` | `Der Download konnte nicht vorbereitet werden. Bitte versuchen Sie es erneut.` (German) |
 | `PRIVACY_POLICY_LINK` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
@@ -972,7 +996,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `PRIVACY_YOURDATA_DOWNLOAD` | `Download my data` | `Meine Daten herunterladen` (German) |
 | `PRIVACY_YOURDATA_DOWNLOADED_RECENTLY` | `You downloaded your data on %1$s. You can download it again from %2$s.` | `Vous avez téléchargé vos données le %1$s. Vous pourrez les télécharger de nouveau à partir du %2$s.` (French (Canada)) |
 | `PRIVACY_YOURDATA_PREPARING` | `Preparing…` | `Preparazione in corso…` (Italian) |
-| `PRIVACY_YOURDATA_TEXT_ALL` | `Download everything we keep about you: account, addresses, quotes, orders, uploaded files and chats with our assistant. You get one ZIP file.` | `Téléchargez tout ce que nous conservons à votre sujet : compte, adresses, devis, commandes, fichiers téléversés et clavardages avec notre assistant. Vous recevez un seul fichier ZIP.` (French (Canada)) |
+| `PRIVACY_YOURDATA_TEXT_ALL` | `Download everything we keep about you: account, addresses, quotes, orders, uploaded files and chats with our assistant. You get one ZIP file.` | `Téléchargez tout ce que nous conservons à votre sujet : compte, adresses, soumissions, commandes, fichiers téléversés et clavardages avec notre assistant. Vous recevez un seul fichier ZIP.` (French (Canada)) |
 | `PRIVACY_YOURDATA_TITLE` | `Your data` | `Datele dumneavoastră` (Romanian) |
 | `QUOTE_COPY_PRODUCT_GONE` | `This product is no longer offered.` | `Dieses Produkt wird nicht mehr angeboten.` (German) |
 | `SAVE_CART_CANCEL` | `Cancel` | `Abbrechen` (German) |
@@ -1006,29 +1030,56 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `TIMEZONE_SAVED` | `Your time zone was saved.` | `Fusul dumneavoastră orar a fost salvat.` (Romanian) |
 | `XHRFORM_FAILED` | `That did not work. Please try again.` | `Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.` (German) |
 | `XHRFORM_SAVING` | `Saving...` | `Wird gespeichert…` (German) |
+| the English text | `Account` | `Учетная запись` (Russian) |
+| the English text | `Add and change the sales partner's customers, and read them with their quotes and orders.` | `Az értékesítési partner ügyfeleinek hozzáadása és módosítása, valamint olvasása árajánlataikkal és rendeléseikkel együtt.` (Hungarian) |
+| the English text | `Advisor conversations, turns, events, recommendations, outreaches.` | `Conversations du conseiller, tours de parole, événements, recommandations, prises de contact.` (French (Canada)) |
+| the English text | `As one customer: their own quotes, orders and addresses, and their company's - what the customer area shows. Needs a token bound to the customer.` | `От имени одного клиента: его собственные коммерческие предложения, заказы и адреса, а также данные его компании — то, что показывает личный кабинет. Требуется токен, привязанный к клиенту.` (Russian) |
+| the English text | `As one person of a sales partner: the partner's customers and their quotes and orders; with write, adding and changing those customers. Needs a token bound to the person.` | `Als één persoon van een verkooppartner: de klanten van de partner en hun offertes en bestellingen; met schrijfrechten ook het toevoegen en wijzigen van die klanten. Vereist een token dat aan de persoon gekoppeld is.` (Dutch) |
+| the English text | `Buy in the customer's name: accept quotes and place orders. Includes everything shop:manage does.` | `Покупки от имени клиента: принятие коммерческих предложений и оформление заказов. Включает все, что разрешает shop:manage.` (Russian) |
 | the English text | `Cancel` | `Abbrechen` (German) |
+| the English text | `Catalog` | `Tuotevalikoima` (Finnish) |
 | the English text | `City` | `Postitoimipaikka` (Finnish) |
+| the English text | `Code` | `Código` (Spanish) |
 | the English text | `Connected` | `Csatlakoztatva` (Hungarian) |
+| the English text | `Conversations` | `Unterhaltungen` (German) |
 | the English text | `Country` | `Krajina` (Slovak) |
+| the English text | `Create, change and delete: %s` | `Aanmaken, wijzigen en verwijderen: %s` (Dutch) |
+| the English text | `Customer records, addresses, reviews, parties.` | `Registros de clientes, direcciones, reseñas, interlocutores comerciales.` (Spanish) |
+| the English text | `Customers` | `Müşteriler` (Turkish) |
 | the English text | `Date` | `Päivämäärä` (Finnish) |
 | the English text | `Edit` | `Szerkesztés` (Hungarian) |
 | the English text | `Email` | `Correo electrónico` (Spanish) |
 | the English text | `Last used` | `Последнее использование` (Russian) |
 | the English text | `Login` | `Kirjaudu sisään` (Finnish) |
+| the English text | `Materials` | `Lista de materiales` (Spanish) |
 | the English text | `Name` | `Название` (Russian) |
 | the English text | `Never` | `Hiçbir zaman` (Turkish) |
 | the English text | `No state data` | `Keine Bundeslandinformationen` (German) |
+| the English text | `Orders` | `Bestellingen` (Dutch) |
+| the English text | `Parts, part sources, kits, the materials lists of products and the frozen materials of orders.` | `Piezas, orígenes de piezas, kits, las listas de materiales de los productos y los materiales congelados de los pedidos.` (Spanish) |
 | the English text | `Phone` | `Téléphone` (French (Canada)) |
+| the English text | `PHP the engine evaluates: code calculations, and transfer packages that carry them. Never part of a preset.` | `Le PHP qu'évalue le moteur : les calculs par code et les paquets de transfert qui les contiennent. Ne fait jamais partie d'un préréglage.` (French (Canada)) |
 | the English text | `Please choose` | `Vă rugăm să alegeți` (Romanian) |
 | the English text | `Please enter a new password.` | `Veuillez saisir un nouveau mot de passe.` (French (Canada)) |
+| the English text | `Products, pages, questions, answers, lists, detail panes, examples, rules, formula and matrix calculations.` | `Productos, páginas, preguntas, respuestas, listas, paneles de detalles, ejemplos, reglas, cálculos de fórmula y de matriz.` (Spanish) |
+| the English text | `Read: %s` | `Przeczytano: %s` (Polish) |
 | the English text | `Remove` | `Eltávolítás` (Hungarian) |
+| the English text | `Sales orders, quotes, their lines and tax rates, payments.` | `Encomendas de venda, orçamentos, as respetivas linhas e taxas de imposto, pagamentos.` (Portuguese) |
+| the English text | `Sales partner` | `Partenaire commercial` (French (Canada)) |
 | the English text | `Save` | `Enregistrer` (French (Canada)) |
 | the English text | `Select a country` | `Sélectionner un pays` (French (Canada)) |
 | the English text | `Select a country first` | `Sélectionnez d'abord un pays` (French (Canada)) |
 | the English text | `Select a state` | `Seleccione una provincia` (Spanish) |
+| the English text | `Settings, store identity, currencies, tax classes, shipping, payment methods, notifications, geography. Readable by every API key.` | `Ustawienia, tożsamość sklepu, waluty, klasy podatkowe, wysyłka, metody płatności, powiadomienia, geografia. Dostępne do odczytu dla każdego klucza API.` (Polish) |
+| the English text | `Shopping AS a customer: browse products, configure them, see that customer's prices, work their cart. Cannot be combined with any other area.` | `Ostokset asiakkaan NIMISSÄ: selaa tuotteita, muokkaa niiden ominaisuuksia, näe kyseisen asiakkaan hinnat ja hallitse hänen ostoskoriaan. Ei yhdistettävissä mihinkään muuhun alueeseen.` (Finnish) |
 | the English text | `State` | `Stato/Provincia` (Italian) |
+| the English text | `Store` | `Boutique` (French (Canada)) |
+| the English text | `Storefront` | `Obchod (veřejná část)` (Czech) |
+| the English text | `System` | `Järjestelmä` (Finnish) |
 | the English text | `That access was already turned off, or is not yours.` | `Dieser Zugriff wurde bereits deaktiviert oder gehört nicht zu Ihnen.` (German) |
 | the English text | `That assistant can no longer use your account.` | `Этот ассистент больше не может использовать Вашу учетную запись.` (Russian) |
+| the English text | `The install itself: migrations, charset, system variables, orphaned strings.` | `La propia instalación: migraciones, juego de caracteres, variables del sistema, textos huérfanos.` (Spanish) |
+| the English text | `There is no webhook with ID %s.` | `Il n'existe aucun webhook portant l'ID %s.` (French (Canada)) |
 | the English text | `Turn off` | `Poista käytöstä` (Finnish) |
 | the English text | `Turned off` | `Pois käytöstä` (Finnish) |
 | the English text | `We could not change your password because of a system error. Please contact us to solve this issue.` | `Non è stato possibile modificare la Sua password a causa di un errore di sistema. La preghiamo di contattarci per risolvere il problema.` (Italian) |

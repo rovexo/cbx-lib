@@ -7,7 +7,7 @@ Write the API description as OpenAPI, a Postman collection and an HTML reference
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:api:export [--dir=<dir>] [--fragment] [--format=<format>]
+php cli/joomla.php configbox:api:export [--dir=<dir>] [--fragment] [--format=<formats>]
 ```
 
 | | |
@@ -40,9 +40,9 @@ php cli/joomla.php configbox:api:export -f postman -d /tmp
 
 `THE DOCUMENT DESCRIBES THIS STORE.` The entity list, the active languages and the base URL come from the live install, so an export from a store with custom entities documents those too. What it does NOT carry is your data — only shapes.
 
-The base URL cannot be detected under CLI: pass the console's global `--live-site` option (`--live-site=https://www.example.com`) or set a real `$live_site` in configuration.php. Without either, every URL in the export carries the placeholder host `joomla.invalid` and the command says so.
+The base URL is the shop's address as the settings have it. On Joomla, for another one, pass the console's global option `--live-site=https://www.example.com` or set `$live_site` in configuration.php. When the console knows no address, every URL in the export carries a placeholder and the command says so.
 
-Issue an API key for whoever receives this with `configbox:token:mint`, and give them the narrowest scope that works.
+Issue an API key for whoever receives this with `cbx:key:create`, and give them the narrowest scope that works.
 
 ## Exit codes
 

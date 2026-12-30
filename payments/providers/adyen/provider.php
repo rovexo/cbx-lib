@@ -180,7 +180,7 @@ class ConfigboxPaymentProviderAdyen extends ConfigboxPaymentProvider {
 		if (ctype_digit($merchantReference)) {
 			$db = KenedoPlatform::getDb();
 			$db->setPreparedQuery(
-				"SELECT `id` FROM `#__configbox_payments` WHERE `order_id` = :oid AND `provider` = 'adyen' ORDER BY `id` DESC LIMIT 1",
+				"SELECT `id` FROM `#__cbx_classic_payments` WHERE `order_id` = :oid AND `provider` = 'adyen' ORDER BY `id` DESC LIMIT 1",
 				array('oid' => (int) $merchantReference));
 			$result->paymentId = (int) $db->loadResult();
 		}

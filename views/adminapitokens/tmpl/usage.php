@@ -27,8 +27,8 @@ $copyButton = function($text) {
 };
 $exampleCommand = 'curl -H "Authorization: Bearer '.$exampleKey.'" \\'."\n     ".$apiBase.'/product';
 ?>
-<details class="card mb-3 cb-fold cb-api-usage"<?php echo !empty($mintedToken) ? ' open' : '';?>>
-	<summary class="card-header fw-semibold cb-fold-summary cb-api-usage-summary" aria-expanded="<?php echo !empty($mintedToken) ? 'true' : 'false';?>"><span class="cb-fold-chevron" aria-hidden="true"></span><?php echo KText::_('API_USAGE_TITLE', 'How to use the API');?></summary>
+<details class="card my-3 cb-fold cb-api-usage">
+	<summary class="card-header fw-semibold cb-fold-summary cb-api-usage-summary" aria-expanded="false"><span class="cb-fold-chevron" aria-hidden="true"></span><?php echo KText::_('API_USAGE_TITLE', 'How to use the API');?></summary>
 	<div class="card-body">
 
 		<p><?php echo KText::_('API_USAGE_INTRO', 'Software talks to this store over HTTPS and JSON. Every request carries an API key; what it may read or change is what the key\'s areas allow.');?></p>

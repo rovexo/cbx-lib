@@ -65,8 +65,8 @@ A single screen of grouped sections. Most options are global toggles that change
   pages. (Irrelevant on Joomla, where menu items/routing supply the URLs.)
 
 ### 1.2 Languages
-- **Shop Manager default language** — the default working language of the back end / the fallback
-  content language. Affects which translation is shown/edited by default.
+- **Default language** — stands first in every form, and only its texts are required. The shop shows it where a
+  translation is missing; e-mails use it when the customer's language is not known.
 - **Active Languages** — the set of languages the shop offers. Affects which language tabs appear on
   translatable fields and which front-end languages customers can use; all translatable content
   (product names, questions, etc.) is maintained per active language.
@@ -279,7 +279,7 @@ attributes" mechanism.)
 - **Use structured data in…** — which page types get structured data. Affects scope of the markup.
 
 ### 1.14a Conversion tracking (`tracking_start`)
-Stored in `#__configbox_config_tracking`. Everything below shows once **Track conversions** is on.
+Stored in `#__cbx_config_tracking` (old name `#__configbox_config_tracking`). Everything below shows once **Track conversions** is on.
 - **Track conversions** (`tracking_enabled`) — the storefront puts each step of a visitor into the page's `dataLayer`.
 - **Tag Manager container ID**, **Load Tag Manager on the store's pages**, **Start with consent denied** — the last
   one shows only when CBX loads the container; a default set after Tag Manager started would come too late.

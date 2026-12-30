@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatEvents::getPropertyDefinitions()
- * Table:      #__configbox_chat_events
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatEventsModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_events
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatEvents, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatEventsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_chat_events record - the storage-data object
- * ConfigboxModelChatEvents::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_chat_events record - the storage-data object
+ * Rovexo\CbxCore\Assistant\Models\ChatEventsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordChatEvent.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

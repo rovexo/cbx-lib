@@ -7,7 +7,7 @@ Send the webhook deliveries that are due (queued, and failed ones up for a retry
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:webhooks:deliver [--now] [--limit=<limit>] [--test=<test>]
+php cli/joomla.php configbox:webhooks:deliver [--now] [--limit=<count>] [--test=<webhook-id>]
 ```
 
 | | |

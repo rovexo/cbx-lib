@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Materials lists: a bill of materials built from the configuration.
  *

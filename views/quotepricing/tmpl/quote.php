@@ -6,6 +6,8 @@ $statuses = ConfigboxCommerceEnums::quoteStatus();
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
+	<?php if ($this->staffBar) { $this->staffBar->renderView('bar'); } ?>
+
 	<p class="cb-quote-pricing-back">
 		<?php // Opened from the approvals page: the way back there first (ConfigboxApprovals::getBackUrl()). ?>
 		<?php if ($this->urlBackToApprovals !== '') { ?>

@@ -31,7 +31,8 @@ sets; purchasing systems punch out into the shop over OCI or cXML and send their
 back (four systems end to end, two more for the cart); and the store's own AI advisor
 helps visitors choose — and records what they asked for that the store could not yet offer.
 
-**It runs inside Joomla, WordPress or Magento 2**, looks like the admin it lives in, speaks seven
+**It runs inside Joomla, WordPress or Magento 2, and in your own Laravel or Symfony application**, looks like
+the admin it lives in, speaks twenty
 languages, and keeps a store's own customizations safe across updates. Integrators get a REST API,
 webhooks and a command-line suite.
 
@@ -44,9 +45,9 @@ Everything is part of the **base licence** except three **add-ons**. Each add-on
 
 | Licence | What it adds |
 |---|---|
-| **Base** | The configurator, the shop, quotes and orders with the deal pipeline, company accounts with approvals, payments, documents, 20 languages, site search, the command line for deployment and operations. One live domain plus three test domains. No API, no webhooks. |
+| **Base** | The configurator, the shop, quotes and orders with the deal pipeline, company accounts with approvals, payments, shipping, documents, 20 languages, site search, the command line for deployment and operations. One live domain plus three test domains. No API, no webhooks. |
 | **Sales partner portal** (add-on) | Sales partners with their own area, commission and partner pricing, regional sales managers, territories and the map. |
-| **AI agents, procurement and API** (add-on) | The store's REST API and webhooks, the AI assistant and conversation insights, the MCP server and authoring assistant with the agent activity log, customers' own AI agents, purchasing systems (PunchOut, purchase orders), AI checkout platforms, API keys and webhooks for customers. |
+| **AI agents, procurement and API** (add-on) | The store's REST API and webhooks, the AI assistant and conversation insights, the MCP server and authoring assistant with the agent activity log, translating the catalogue with AI, customers' own AI agents, purchasing systems (PunchOut, purchase orders), AI checkout platforms, API keys and webhooks for customers. |
 | **Bill of materials** (add-on) | Materials lists per product, parts from the ERP, the materials of every order and the production sheet, the hand-over to the ERP. Its API and webhook events also need *AI agents, procurement and API*. |
 
 In the feature map below, a feature of an add-on says so after its line.
@@ -79,6 +80,7 @@ The main features are marked ★.
 | ★ [Companies (B2B accounts)](latest/b2b-companies.md) | Business customers buy as companies, with roles, spending limits and approvals |
 | [Accounts & sign-in](latest/accounts-and-sign-in.md) | A sign-in page and modal, a second sign-in step and passkeys, invitations with a one-time link, customer and partner areas |
 | [Payments & commerce](latest/payments-and-commerce.md) | Quotes that become orders; fourteen bundled payment providers |
+| [Shipping](latest/shipping.md) | Carriers' live prices in the checkout, a screen to pack orders and print labels and papers, every parcel with its status |
 | [Documents & branding](latest/documents-and-branding.md) | Your logo and details on every e-mail and every A4 PDF; the configuration code on each line |
 
 ### AI & agents
@@ -89,6 +91,7 @@ The main features are marked ★.
 | ★ [The agentic storefront](latest/agentic-storefront.md) | Customers shop through their own AI assistant, at their own prices, with consent they control *(add-on: AI agents, procurement and API)* |
 | ★ [Agentic procurement](latest/agentic-procurement.md) | Assistants and purchasing systems quote and order within mandates; four purchasing systems end to end (SAP Ariba, Coupa, Oracle, Dynamics 365) via cXML PunchOut and purchase orders, PunchOut for SAP S/4HANA and Jaggaer *(add-on: AI agents, procurement and API)* |
 | [Build a product in the shop](latest/ai-back-office.md#build-a-product-in-the-shop-on-the-real-page) | Describe a product, watch it grow on the shop's own page, release it when it is ready *(add-on: AI agents, procurement and API)* |
+| [AI translations](latest/translations.md) | The catalogue translated into a language you add, checked in the shop before customers see it *(add-on: AI agents, procurement and API)* |
 | [The MCP server](latest/mcp-server.md) | An AI assistant builds products, rules and calculations in the back office *(add-on: AI agents, procurement and API)* |
 
 ### Operations & integration
@@ -105,8 +108,8 @@ The main features are marked ★.
 
 | Feature | In one line |
 |---|---|
-| [Platforms & languages](platforms-and-languages.md) | One application inside Joomla, WordPress or Magento 2; twenty interface languages |
-| [Platform & extensibility](latest/platform-and-extensibility.md) | Generated types, prepared statements and the new extension points |
+| [Platforms & languages](platforms-and-languages.md) | One application inside Joomla, WordPress, Magento 2, Laravel or Symfony; twenty interface languages |
+| [Platform & extensibility](latest/platform-and-extensibility.md) | Services you can replace one class at a time, a check for customizations before an update, generated types and the extension points |
 | [The customization layer](customization-layer.md) | Client-specific code in one folder that updates never touch |
 
 ---
@@ -130,6 +133,8 @@ The main features are marked ★.
 | **Quote** | A priced offer for one or more configurations, as a page and a PDF. It can be accepted and becomes an order. |
 | **Prices on request** | The store shows no prices; with manual pricing the customer receives them with a quote, once your staff set them. |
 | **Order** | A purchase. It keeps the configuration, prices and tax rates exactly as they were when it was placed. |
+| **Carrier** | The company that brings the parcel (for example USPS), or a service such as Sendcloud that reaches several of them. |
+| **Dispatch** | The back-office screen that lists the orders to ship: pack them, print labels and papers, hand them over. |
 | **Commerce** | The quote-and-order module for business selling: quotes, orders, companies, sales partners. Switched on per store. |
 | **Company** | A business customer as one account, with several people in it. |
 | **Buyer / Approver / Administrator** | The roles of people in a company: a buyer orders within a limit, an approver decides on orders above it, an administrator also manages the people. |

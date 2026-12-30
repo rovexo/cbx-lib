@@ -57,6 +57,30 @@ class ObserverAssistantSuggestions {
 (nothing open), `product` once a product, page, question, answer or calculation is open. After each answer the panel
 offers two of the screen's suggestions again under "Next".
 
+## What it asks about first
+
+Somebody who is not a full administrator confirms every deletion and every change to an order, a payment or a customer. What they
+may not do at all is refused without a question. Which calls are asked about is one method. To ask about more, put a class into your folder's `src/`:
+
+```php
+<?php
+// data/customization/src/Assistant/BackOffice/Confirmations/ConfirmedCalls.php
+declare(strict_types=1);
+
+namespace CbxCustom\Assistant\BackOffice\Confirmations;
+
+class ConfirmedCalls extends \Rovexo\CbxCore\Assistant\BackOffice\Confirmations\ConfirmedCalls
+{
+    public function needsConfirmation(string $tool, array $input, array $annotations, array $areas): bool
+    {
+        // Prices as well
+        return $tool === 'cbx_set_calculation' || parent::needsConfirmation($tool, $input, $annotations, $areas);
+    }
+}
+```
+
+`isAsked()` says who is asked. The step in the panel reads `ADMIN_ASSISTANT_WAITS_FOR_YES`, overridable in `overrides.ini`.
+
 ## The header and the chip
 
 The header says what the assistant sees: the screen's title, then its open tab, or else the section scrolled to
@@ -91,7 +115,7 @@ screen's top unless it names a `focus` field); any other link opens a new tab.
 **Reading back-office addresses** works the same on every platform: `.cb-assistant` carries
 `data-cb-backoffice-address`, how this platform writes them (`ConfigboxBackOfficeMap::getAddressForm()`, learnt from
 the platform's own address builder: the query string on Joomla and WordPress, path pairs after
-`configbox/admin/index/` on Magento), and the AMD module `configbox/backofficeaddress` reads an address with it -
+`configbox/admin/index/` on Magento), and the module `configbox/backofficeaddress` reads an address with it -
 `read(href, form, currentHref)` gives `{params, controller, focus, part}`, or `null` for an address outside the back
 office. A panel template of your own keeps the attribute; without it the panel reads the page's own entry point,
 query style. A script of yours may use the module too.
@@ -118,6 +142,12 @@ class ObserverAssistantStockTool {
 `event` (optional) is the step the panel lists: `event_type` `tool_call`, `detail` its line, `payload` what is kept with it. Tools for every assistant, the advisor and customers'
 agents included, are declared as in [Custom assistant tools](com_configbox_custom_tools.md).
 
+A screen needs no entry anywhere: the panel reads whatever screen it sits on, your own included. To change what the
+component's own tools do, or what the model is told about a screen, replace a class of
+`Rovexo\CbxCore\Assistant\BackOffice\Screens` with yours at the same path under `CbxCustom\` in `<customization>/src/`
+(`ScreenContext`, `ScreenBriefing`, `ScreenToolDefinitions`, `ScreenToolRunner`, `ScreenPointing`, `ValueProposals`,
+`StoreWebsite`, `LegalBasis`, `LegalDrafts`): see [Service classes](com_configbox_service_classes.md).
+
 ## Next to an open dialog
 
 When the panel opens while a dialog is open (Bootstrap's `modal-open` on the body), for example from "Let the assistant
@@ -135,6 +165,7 @@ All bubble, so listen on `document` or on `.cb-assistant`.
 | Event | On | `detail` |
 |---|---|---|
 | `cbx:assistant-open` / `cbx:assistant-close` | the panel | |
+| `cbx:assistant-ready` | the panel | once per page, when the stylesheet applies: the panel then has `data-cb-assistant-ready` and its window loses `hidden`; before that, nothing slides |
 | `cbx:assistant-send` | the panel | `{text, context}`: the message and the screen read for it |
 | `cbx:assistant-turn-done` | the panel | `{turnId, reply}` |
 | `cbx:assistant-pointed` | the outlined part | `{part, label}` |
@@ -142,7 +173,11 @@ All bubble, so listen on `document` or on `.cb-assistant`.
 | `cbx:assistant-draft-inserted` | the legal text dialog | `{text, language, gaps}` |
 | `cbx:assistant-peek` | the panel (builder sheet) | `{folded}`: folded down to one line, or pulled up |
 
-The page side is the AMD module `configbox/adminassistantpage` (`readScreen`, `point`, `propose`, `insertDraft`).
+A template override of `default.php` keeps `hidden` on `.cb-assistant-window`: without it, a stylesheet that arrives after
+the markup (Magento) shows the window unstyled in the page for a moment. Your own transitions on the window belong under
+`.cb-assistant[data-cb-assistant-ready]`, so they do not play at page load.
+
+The page side is the module `configbox/adminassistantpage` (`readScreen`, `point`, `propose`, `insertDraft`).
 
 ## An administrator's own Claude app
 

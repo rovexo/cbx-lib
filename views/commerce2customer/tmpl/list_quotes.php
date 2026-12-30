@@ -41,7 +41,9 @@ defined('CB_VALID_ENTRY') or die();
 								<a class="commerce2-customer-quote-checkout" href="<?php echo $checkout['url'];?>"><?php echo hsc($checkout['label']);?></a>
 							<?php } ?>
 							<a class="commerce2-customer-quote-open" href="<?php echo $this->quoteUrls[$quote->id];?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>
-							<a class="c2p-quote-pdf commerce2-customer-quote-pdf" href="<?php echo $this->quotePdfUrls[$quote->id];?>" target="_blank" rel="noopener">PDF</a>
+							<?php if ($this->quotePdfUrls[$quote->id] !== '') { ?>
+								<a class="c2p-quote-pdf commerce2-customer-quote-pdf" href="<?php echo $this->quotePdfUrls[$quote->id];?>" target="_blank" rel="noopener">PDF</a>
+							<?php } ?>
 						</td>
 					</tr>
 				<?php } ?>

@@ -1,13 +1,13 @@
 ---
 sidebar_label: Switch on URL rewriting
 sidebar_position: 10
-description: Why CBX needs the website's readable addresses switched on, how the dashboard tells you, and how to switch them on in Joomla, WordPress and Magento.
+description: Why CBX needs the website's readable addresses switched on, how the dashboard tells you, and how to switch them on in Joomla, WordPress and Magento, and why Laravel and Symfony need no switch.
 ---
 
 # Switch on URL rewriting
 
 > **Audience:** store owners and whoever administers the website and its server · **Scope:** the
-> website setting that readable addresses need · **Last reviewed:** 2026-12-14
+> website setting that readable addresses need · **Last reviewed:** 2026-12-29
 
 Several parts of CBX are reached at addresses that start with `/cbx-api/` on your website:
 
@@ -55,6 +55,28 @@ Once it is fixed, the warning is gone the next time you open the dashboard.
    Management**.
 3. The web server needs Magento's rewrite rules: the `.htaccess` that ships with Magento on Apache,
    or the rules of Magento's `nginx.conf.sample` on nginx.
+
+## Laravel
+
+There is no switch. A Laravel application answers every address through its own front controller, so
+`/cbx-api/` works as soon as the website does. The web server needs Laravel's usual rule and nothing
+for CBX: the `.htaccess` that ships in Laravel's `public` folder on Apache, or
+`try_files $uri $uri/ /index.php?$query_string;` on nginx.
+
+## Symfony
+
+There is no switch. A Symfony application answers every address through its own front controller, so
+`/cbx-api/` works as soon as the website does. The web server needs Symfony's usual rule and nothing
+for CBX: the `.htaccess` of the package `symfony/apache-pack` on Apache, or
+`try_files $uri /index.php$is_args$args;` on nginx.
+
+## nginx: the addresses under `/.well-known/`
+
+On every platform: many nginx configurations refuse all addresses that begin with a dot
+(`location ~ /\. { deny all; }`). That rule also catches `/.well-known/`, where AI agents and other
+programs read how to sign in at your shop. Give these addresses a block of their own before it,
+`location ^~ /.well-known/ { … }`, with the same `try_files` rule as the block for the website's other
+addresses.
 
 ## Still not working?
 

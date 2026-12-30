@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\MenuPages;
+
 /**
  * The readable addresses of the steps between the cart and the order (Commerce checkout):
  *
@@ -551,7 +554,8 @@ class ConfigboxStepAddresses {
 	 */
 	public static function getReadableAddress($view) {
 
-		if (KenedoPlatform::getName() !== 'joomla' || strtoupper((string) KRequest::getServer('REQUEST_METHOD')) !== 'GET') {
+		// Only where the pages' addresses hang off the storefront's menu and both forms open the page (Joomla)
+		if (!Cbx::container()->has(MenuPages::class) || strtoupper((string) KRequest::getServer('REQUEST_METHOD')) !== 'GET') {
 			return '';
 		}
 
@@ -574,6 +578,14 @@ class ConfigboxStepAddresses {
 
 		// No readable addresses on this site (SEF off)
 		if ($address === '' || strpos($address, 'option=com_configbox') !== false) {
+			return '';
+		}
+
+		// A page without words for what was asked (the thanks for a request, without the request's number) keeps its
+		// plain address: leading there would lead back here, in a circle
+		parse_str((string) parse_url($address, PHP_URL_QUERY), $kept);
+
+		if (isset($kept['view']) || isset($kept['controller'])) {
 			return '';
 		}
 

@@ -16,11 +16,11 @@ Paths are relative to `docroot/components/com_configbox/`. The admin's side is
 | The record: `#__cbx_invitation` | migration `helpers/updates/3.8.56.php` |
 | Everything an invitation does | `helpers/invitation.php` — `ConfigboxInvitationHelper` |
 | The password rules | `classes/ConfigboxPasswordRules.php` |
-| The landing page (storefront) | `controllers/invitation.php`, `views/invitation/`, `assets/javascript/invitation.js`, `assets/css/invitation.css` |
-| The back-office screen | `controllers/invitations.php`, `views/invitations/`, `assets/javascript/invitations.js` |
-| "Invite a person" on a company | `views/company/tmpl/summary.php`, `models/companyusers.php` (list task `invitePerson`), `assets/javascript/companyRecord.js` |
+| The landing page (storefront) | `src/Customer/Controllers/InvitationController.php`, `views/invitation/`, `assets/javascript/invitation.js`, `assets/css/invitation.css` |
+| The back-office screen | `src/Customer/Controllers/InvitationsController.php`, `views/invitations/`, `assets/javascript/invitations.js` |
+| "Invite a person" on a company | `views/company/tmpl/summary.php`, `src/Customer/Models/CompanyUsersModel.php` (list task `invitePerson`), `assets/javascript/companyRecord.js` |
 | The readable address | `ConfigboxCommerce2Partner::PATH_WORDS['invitation']`, `router.php` |
-| The setting | `invitation_validity_days` in the Commerce settings store (`models/config.php`, group *Invitations*) |
+| The setting | `invitation_validity_days` in the Commerce settings store (`src/Store/Models/ConfigModel.php`, group *Invitations*) |
 | Rate limit | `invitation` in `ConfigboxRateLimitHelper::DEFAULTS` (30 openings per 10 minutes per address) |
 | Webhooks | `invitation.sent`, `invitation.accepted`, `invitation.withdrawn` (`classes/ConfigboxWebhookEvents.php`) |
 | The host's side | `KenedoPlatform::createPlatformUser()` and `changeUserPassword()` |
@@ -87,7 +87,7 @@ to the address the page was opened at, which already carries the language.
 2. The row is claimed (see above).
 3. The host account: `createPlatformUser(['email', 'firstname', 'lastname', 'locale',
    'sendHostMail' => false], 'invitation')`.
-4. The shop account (`#__configbox_users`) is created or found and linked to the host account, with
+4. The shop account (`#__cbx_users` (old name `#__configbox_users`)) is created or found and linked to the host account, with
    the name and language of the invitation.
 5. The password is set through the host: `setHostPassword()`, a wrapper around the platform's
    existing `changeUserPassword($userId, $passwordClear)`. The wrapper catches exceptions and
@@ -234,7 +234,23 @@ C2-INVITE-M2-01…03: back-office dialog → mail → cold browser → Magento's
 `sendHostMail` (bool, default true) is new in `createPlatformUser()`'s `$data`; it is documented on
 the interface. No method was added to `InterfaceKenedoPlatform` for invitations.
 
-## 11. Tests
+## 11. Invitations to work for the store
+
+People who get a role are invited on **Permissions > People** (`src/Access/Staff/Invitations/`). They have a table of their own,
+`#__cbx_staff_invitation`: these invitations give roles of the host, not membership of a company. The link, the status words, the
+password rules and the page `invitation` are the same as above; `InvitationController` asks `AcceptedInvitations` when a
+token is one of these.
+
+- **Who may:** whoever may edit people in the host (`StaffRights::mayAddPeople()`), and only with roles whose rights they have
+  themselves. It is asked again when the link is used: if the inviter may not invite any more, or is blocked, the link is dead.
+- **Somebody with an account** gets the roles at once and an e-mail; there is no link.
+- **Accepting** makes the host's account (`StaffRights::makeAccount()`) with the roles, and its customer record. Then the page
+  offers a passkey or an authenticator app, or asks for one where the store requires it for staff.
+- **Mails:** `StaffInvitationMails`, type `staffinvitation` in `onConfigboxCommerceBeforeMail`.
+- **Events:** `onCbxBeforeStaffInvite`, `onCbxStaffInvited`, `onCbxStaffInvitationAccepted`; see the
+  [customization guide](../customization/com_configbox_permissions.md).
+
+## 12. Tests
 
 cbx-joomla: `tests/specs/backend/invitations.spec.ts` (C2-INVITE-01 to -10),
 `tests/specs/cli/platform-user.spec.ts` (HOST-USER-01 to -04),

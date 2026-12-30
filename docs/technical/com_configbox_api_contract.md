@@ -31,7 +31,7 @@ Measured, with call sites. Every one of these is a JSON-ish response from a CBX 
 | 4 | bare array, no envelope | `configuratorpage::getMissingSelectionsProduct` / `…Page` |
 | 5 | bespoke engine payload with DOM instructions | `configuratorpage::makeSelection` |
 | 6 | ~~`{success, errorMessage}`~~ gone — envelope / 401 problem since 2026-07-30, `logoutUser` followed 2026-07-31 | `user::loginUser`, `user::logoutUser` |
-| 7 | ~~`{success, error}` (singular)~~ gone — on the envelope since 2026-07-31 | `controllers/testautomation.php` |
+| 7 | ~~`{success, error}` (singular)~~ gone — on the envelope since 2026-07-31 | `src/Store/Controllers/TestAutomationController.php` |
 | 8 | HTTP redirect to an HTML page, no body — `addProductToCart` and `setCartPositionQuantity` answer the envelope now; `remove/edit/copyCartPosition` remain as deprecated JS-off fallbacks; `checkout::*` is the remaining tail | `cart::*` link tasks, `checkout::*` |
 
 And one endpoint can be several of them at once: `KenedoController::delete()` answers with **JSON**,
@@ -127,7 +127,7 @@ per-endpoint payload schema to slot it into `data`.
 
 `http_response_code()` does **not** survive on Joomla: the host emits its own headers from the
 application object afterwards and overwrites it. This was not theoretical —
-`controllers/testautomation.php` called `http_response_code(403)` for years and clients received
+`src/Store/Controllers/TestAutomationController.php` called `http_response_code(403)` for years and clients received
 `200 text/html`. Statuses therefore go through `InterfaceKenedoPlatform::setResponseStatus()`, which on
 Joomla sets the specially-handled `status` header on the application.
 ## 3. Transport
@@ -387,7 +387,7 @@ journey is asserted end to end by `tests/specs/api/headless-configurator.journey
 | What it looks like | `configuratorpage/getVisualization` (`cartPositionId`) | `{cartPositionId, productId, type, state, imageUrl, modelUrl, productImageUrl, alt}` |
 | Choose | `configuratorpage/setSelection` (`questionId`, `selection`) | `{accepted, question{}, previous{}, autoChanges{}, openQuestions[], price{}}` |
 | Make a link to the configuration | `configuratorpage/createConfigurationLink` (`cartPositionId`) | `{cartPositionId, url, shortUrl, shortUrlExpiresAt, message}` |
-| Open a link's configuration | `configuratorpage/openConfigurationLink` (`prod_id`, `code`) | `{status, cartPositionId, leftOut[], leftOutCount, leftOutQuestions[], message, html}` |
+| Open a link's configuration | `configuratorpage/openConfigurationLink` (`prod_id`, `code`) | `{status, cartPositionId, leftOut[], leftOutCount, leftOutQuestions[], message, html, restoreCode, configurationLinkCode}` |
 | Finish the configuration | `configuratorpage/finishConfiguration` (`cartPositionId`) | `{cartPositionId, finished, cart{}, cartUrl}` |
 | Read the cart | `cart/getCart` | `{cartId, positions[], itemCount, totals{}}` |
 | Change quantity | `cart/setCartPositionQuantity` | `{cartPositionId, quantity, position{}, cart{}}` |
@@ -441,18 +441,15 @@ Two smaller things in the same spirit:
 ### Decisions worth knowing
 
 - **New task names, not converted ones.** `cart::addProductToCart`, `removeCartPosition`,
-  `editCartPosition` and `copyCartPosition` were **plain links from the storefront
-  templates** (buying, removing and copying are POST forms with the form token since 2026-12-17); their job is to change something and put the customer on the next page. Converting
+  `editCartPosition` and `copyCartPosition` are called by the **storefront templates
+  themselves** (buying, removing and copying are POST forms with the form token); their job is to change something and put the customer on the next page. Converting
   them means reworking the cart and product templates, which is its own pass. The tasks above do the
   same mutations through the same model methods and answer with data. `setCartPositionQuantity` was
   the exception and was migrated in place: it was already XHR-only with a single caller.
 
-  **A parallel surface needs the same guards, and did not have them.** The two flows drifted: the
-  runtime tasks checked ownership *and* `editOrder`, while `copyCartPosition` checked neither (a
-  guessed id wrote an unfinished line into a stranger's cart) and the other two links checked only
-  ownership, so an ordered line could be reopened or removed through a URL the template no longer
-  renders. Both flows now ask both questions. If you add a task on one side, add the guards on the
-  other — the deprecated flow is the one nobody looks at, which is exactly why it drifts.
+  **A parallel surface needs the same guards.** Both flows ask the same two questions of every
+  position: is it the visitor's (ownership), and may its cart still be changed (`editOrder`). If you
+  add a task on one side, add the guards on the other.
 
 - **`makeSelection` stays as it is; `setSelection` is the projection.** The raw payload is a set of
   instructions for the configurator's DOM. `setSelection` runs the same engine and reports the
@@ -546,13 +543,13 @@ The implementation checklist. Each row has a contract spec that is `fixme` until
 | 4 | ~~`delete()` drops `show_list` and `quickedit`; always JSON~~ **DONE**, and migrated to status codes: `200` + `data.ids`, `400 NO_RECORDS_SELECTED`, `409 RECORD_IN_USE` — `ajaxDelete` folded in as an alias; the four quick-edit buttons now call the endpoint and reload; `adminorders::remove()` likewise | `KenedoController::delete()` |
 | 5 | ~~`copy`, `storeOrdering` payloads move into `data`~~ **DONE** — `copy` `201` + `data:{ids, newId, redirectUrl}`; `storeOrdering` `200` + `data:{ordered}`, `400 INVALID_ORDERING` for unreadable input, `500 ORDERING_FAILED` instead of an uncaught DB exception on an unorderable model | `KenedoController` |
 | 6 | ~~Admin JS: mutate → check → reload list~~ **DONE for the migrated tasks** — the form handler, the list handler, the publish toggle (which used to ask `publish` to render the list) and `productTree.js` all read the STATUS now | `assets/kenedo/kenedo.js`, `assets/javascript/productTree.js` |
-| 7 | ~~`loginUser` emits the envelope; no redirect in API mode~~ **DONE** — `200` + `data:{loggedIn, userId, name, redirect, areas, csrfToken, refreshUrl}` / `401 LOGIN_FAILED` / `422` with field issues (2026-12-13, `com_configbox_login_page.md`); the login form's `return_success`/`return_failure` are navigated to by the client. `logoutUser` answers `data:{loggedOut}` | `controllers/user.php` |
+| 7 | ~~`loginUser` emits the envelope; no redirect in API mode~~ **DONE** — `200` + `data:{loggedIn, userId, name, redirect, areas, csrfToken, refreshUrl}` / `401 LOGIN_FAILED` / `422` with field issues (2026-12-13, `com_configbox_login_page.md`); the login form's `return_success`/`return_failure` are navigated to by the client. `logoutUser` answers `data:{loggedOut}` | `src/Customer/Controllers/UserController.php` |
 | 8 | `getMissingSelections*` return `{missing:[…]}` | Left as the browser's bare array; **`getOpenQuestions`** is the API read and says *why* each one is open |
-| 9 | ~~`makeSelection` gains a stable projection~~ **DONE, alongside** — `setSelection` runs the same engine and reports the outcome (`autoChanges`, `price`, `openQuestions`); `makeSelection` is untouched | `controllers/configuratorpage.php` |
-| 10 | ~~Cart tasks answer with the envelope~~ **DONE via new tasks** — `removePosition`, `editPosition`, `copyPosition` and `getCart`; `setCartPositionQuantity` migrated in place. The four link tasks the templates use still redirect | `controllers/cart.php` |
-| 11 | ~~New `configuratorpage/getStructure`~~ **DONE**, plus `startConfiguration`, `getQuestions`, `getOpenQuestions`, `getConfiguration`, `setSelection`, `finishConfiguration` | `controllers/configuratorpage.php`, `helpers/configuratorapi.php` |
-| 12 | ~~New `cart/getCart`~~ **DONE** | `controllers/cart.php` |
-| 13 | ~~`testautomation` adopts the envelope~~ **DONE** — `sendJson()` emits the envelope (the legacy `success` key is dropped at the seam), failures use problem+json with real statuses (403 guard, 400 missing/invalid parameters, 404 unknown records, 500 with the message), and presence reads answer `200` with a `null` field rather than an error. The suite's `ApiClient` branches on the status, once, in `call()` | `controllers/testautomation.php`, `tests/support/api-client.ts` |
+| 9 | ~~`makeSelection` gains a stable projection~~ **DONE, alongside** — `setSelection` runs the same engine and reports the outcome (`autoChanges`, `price`, `openQuestions`); `makeSelection` is untouched | `src/Configurator/Controllers/ConfiguratorPageController.php` |
+| 10 | ~~Cart tasks answer with the envelope~~ **DONE via new tasks** — `removePosition`, `editPosition`, `copyPosition` and `getCart`; `setCartPositionQuantity` migrated in place. The four link tasks the templates use still redirect | `src/Sales/Controllers/CartController.php` |
+| 11 | ~~New `configuratorpage/getStructure`~~ **DONE**, plus `startConfiguration`, `getQuestions`, `getOpenQuestions`, `getConfiguration`, `setSelection`, `finishConfiguration` | `src/Configurator/Controllers/ConfiguratorPageController.php`, `helpers/configuratorapi.php` |
+| 12 | ~~New `cart/getCart`~~ **DONE** | `src/Sales/Controllers/CartController.php` |
+| 13 | ~~`testautomation` adopts the envelope~~ **DONE** — `sendJson()` emits the envelope (the legacy `success` key is dropped at the seam), failures use problem+json with real statuses (403 guard, 400 missing/invalid parameters, 404 unknown records, 500 with the message), and presence reads answer `200` with a `null` field rather than an error. The suite's `ApiClient` branches on the status, once, in `call()` | `src/Store/Controllers/TestAutomationController.php`, `tests/support/api-client.ts` |
 | 14 | ~~MCP tools return the envelope's `data` unchanged~~ **DONE, via the shared layer** — since `ConfigboxApiRecord::project()` moved into `ConfigboxEntityApiHelper`, the service's return value IS the wire shape, and the MCP tools hand it over untouched (`flattenForTool` only translates the typed exceptions into prose, which is MCP's own boundary). `entity-api.spec.ts`'s "same input through HTTP and through MCP" pins it | `helpers/mcp.php`, `helpers/entityapi.php` |
 | 15 | `setResponseStatus()` platform seam | ~~all five platforms~~ **DONE** |
 | 16 | Remove `success` from the remaining frontend JS call sites | per endpoint, as each migrates |
@@ -560,7 +557,7 @@ The implementation checklist. Each row has a contract spec that is `fixme` until
 | 18 | ~~Read tasks `getRecord`/`getRecords` with dash-free records~~ **DONE** | `KenedoController`, `classes/ConfigboxApiRecord.php` |
 | 19 | ~~`store` supports partial updates~~ **DONE** | `KenedoController::store()` |
 | 20 | ~~Frontend quick-edit goes through the `configbox/server` choke point~~ **DONE** | `helpers/quickedit.php` |
-| 21 | ~~A surface a program can actually call~~ **DONE** — the REST entity API at `/cbx-api/v1/`: resource URLs, HTTP verbs, RFC 6750 bearer tokens, OpenAPI 3.1 over the committed schemas. The task endpoints stay as they are; this sits beside them on the same pipeline | `controllers/apiv1.php`, `helpers/entityapi.php`, `helpers/apitokens.php`, `helpers/openapi.php` |
+| 21 | ~~A surface a program can actually call~~ **DONE** — the REST entity API at `/cbx-api/v1/`: resource URLs, HTTP verbs, RFC 6750 bearer tokens, OpenAPI 3.1 over the committed schemas. The task endpoints stay as they are; this sits beside them on the same pipeline | `src/Api/Controllers/ApiV1Controller.php`, `helpers/entityapi.php`, `helpers/apitokens.php`, `helpers/openapi.php` |
 
 ### Still muddy — what is left
 
@@ -580,13 +577,9 @@ Most of the list is done. What remains, and why:
 | the four cart LINK tasks | **DONE** (2026-07-31) — `addProductToCart` answers the envelope in place (`201` + `data:{cartPositionId, complete, redirectUrl, cart?\|missingSelections?}`); the stock links are intercepted by `configbox/cart::initLinkTasks` (matched by **task name in the href**, so customization templates keep working) which calls the envelope tasks and navigates on the data. `editPosition`/`copyPosition` carry a routed `configuratorUrl` as data for exactly that. The three legacy redirect tasks stay reachable for JS-off browsers, deprecated and logged. No template changed — the interception made that unnecessary. |
 | checkout tasks | Left — now the biggest piece. `checkoutCart` and the checkout steps render pages. Drags in addresses, delivery, payment methods and the PSP bridge. |
 
-Two component-level authorization gaps found and fixed in the same pass:
-`admindashboard::removeFileStructureWarning` and `adminconfig::renewWordpressPages` never called
-`isAuthorized()`, so any logged-in backend user could call them regardless of their CBX permissions —
-and, through `/cbx-api/`, so could anybody: **the site application runs the same controllers**, and
-"the admin area gates it" is only true of `/administrator/` URLs. `KenedoController::execute()` now
-carries the back-office gate itself (see the controller doc §7), so a missing per-task call is no
-longer silent.
+**The site application runs the same controllers**, through `/cbx-api/`, so "the admin area gates it"
+is only true of `/administrator/` URLs. `KenedoController::execute()` therefore carries the back-office
+gate itself (see the controller doc §7) and asks it for every back-office task, on either address.
 
 ---
 

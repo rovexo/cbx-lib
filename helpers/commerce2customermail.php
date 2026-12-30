@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Access\Website\StaffPage;
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\Urls;
+
 /**
  * ConfigboxCommerce2CustomerMail — the e-mails around a request for a company account.
  *
@@ -49,7 +53,7 @@ class ConfigboxCommerce2CustomerMail {
 
 			$lines = array_merge($lines, self::getRequestLines($request), array(''));
 
-			$queueUrl = self::getQueueUrl();
+			$queueUrl = Cbx::get(StaffPage::class)->getMailUrl($recipient, self::getQueueUrl());
 
 			if ($queueUrl !== '') {
 				$lines[] = KText::_('COMMERCE2_CUSTOMER_NOTIFY_DECIDE', 'Approve or decline the request here:');
@@ -64,7 +68,7 @@ class ConfigboxCommerce2CustomerMail {
 
 			$subject = sprintf(KText::_('COMMERCE2_CUSTOMER_NOTIFY_SUBJECT', 'Company account requested: %1$s, %2$s'), $request->display_name, $request->company_name);
 
-			return self::send($recipient->email, $subject, implode("\n", $lines), 'store', ($queueUrl !== '') ? array($queueUrl, KText::_('MAIL_BUTTON_DECIDE', 'Approve or decline'), ConfigboxMailHelper::getBackOfficeLinkText()) : array());
+			return self::send($recipient->email, $subject, implode("\n", $lines), 'store', ($queueUrl !== '') ? array($queueUrl, KText::_('MAIL_BUTTON_DECIDE', 'Approve or decline'), Cbx::get(StaffPage::class)->getMailLinkText($recipient)) : array());
 			});
 		}
 		catch (Exception $e) {
@@ -262,7 +266,7 @@ class ConfigboxCommerce2CustomerMail {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `language_tag` FROM `#__configbox_users` WHERE `id` IN (".implode(',', array_map('intval', $cbUserIds)).") AND `language_tag` != '' ORDER BY `id` LIMIT 1");
+		$db->setQuery("SELECT `language_tag` FROM `#__cbx_users` WHERE `id` IN (".implode(',', array_map('intval', $cbUserIds)).") AND `language_tag` != '' ORDER BY `id` LIMIT 1");
 
 		return (string) $db->loadResult();
 	}
@@ -282,13 +286,6 @@ class ConfigboxCommerce2CustomerMail {
 		$mail = ConfigboxMailHelper::askStore('onConfigboxCommerceBeforeMail', array('type' => 'company_account', 'kind' => $kind, 'to' => array($to), 'subject' => $subject, 'html' => $html, 'text' => $body));
 
 		return $mail ? ConfigboxMailHelper::sendToAll($mail, self::$dispatched) : false;
-	}
-
-	/**
-	 * @return string The site's address, without a trailing slash and without the back office's own path.
-	 */
-	protected static function siteRoot() {
-		return preg_replace('#/administrator$#', '', rtrim((string) KenedoPlatform::p()->getUrlBase(), '/'));
 	}
 
 	/**
@@ -312,16 +309,7 @@ class ConfigboxCommerce2CustomerMail {
 
 		$link = 'index.php?option=com_configbox&controller=companies&show=requests&request_type='.ConfigboxCommerce2CustomerArea::REQUEST_TYPE;
 
-		// A platform that knows its back office's address from anywhere says so (optional method).
-		if (method_exists(KenedoPlatform::p(), 'getBackOfficeUrl')) {
-			return (string) KenedoPlatform::p()->getBackOfficeUrl($link);
-		}
-
-		if (KenedoPlatform::getName() !== 'joomla') {
-			return '';
-		}
-
-		return self::siteRoot().'/administrator/'.$link;
+		return Cbx::get(Urls::class)->getBackOfficeUrl($link);
 	}
 
 }

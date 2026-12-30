@@ -7,7 +7,7 @@ defined('CB_VALID_ENTRY') or die();
  *   cbx_list_agent_activity      the agent activity log: what AI assistants and customers' agents did,
  *                                as the Agent activity screen lists it
  *   cbx_list_payments, cbx_change_payment
- *                                the payments of the checkout (#__configbox_payments): their state and
+ *                                the payments of the checkout (#__cbx_classic_payments): their state and
  *                                timeline, and the screen's manual actions - mark settled, mark failed,
  *                                add a note
  *
@@ -50,7 +50,7 @@ class ConfigboxMcpOperationsHelper {
 					'offset'     => array('type' => 'integer', 'minimum' => 0),
 				),
 				'required'    => array(),
-				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ),
+				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONNECTIONS, ConfigboxApiTokenHelper::LEVEL_VIEW),
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runListAgentActivity'),
 			),
@@ -65,7 +65,7 @@ class ConfigboxMcpOperationsHelper {
 					'offset'   => array('type' => 'integer', 'minimum' => 0),
 				),
 				'required'    => array(),
-				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ORDERS, ConfigboxApiTokenHelper::LEVEL_READ),
+				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_PAYMENTS, ConfigboxApiTokenHelper::LEVEL_VIEW),
 				'annotations' => $read,
 				'run'         => array(__CLASS__, 'runListPayments'),
 			),
@@ -78,7 +78,7 @@ class ConfigboxMcpOperationsHelper {
 					'note'       => array('type' => 'string', 'description' => 'Why - kept on the timeline. Required for "note".'),
 				),
 				'required'    => array('payment_id', 'action'),
-				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_ORDERS, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'scope'       => ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_PAYMENTS, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 				'annotations' => array('readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true),
 				'run'         => array(__CLASS__, 'runChangePayment'),
 			),
@@ -160,7 +160,7 @@ class ConfigboxMcpOperationsHelper {
 			if (!$payment) {
 				throw new Exception('There is no payment '.(int) $args['id'].'.');
 			}
-			$db->setPreparedQuery("SELECT `occurred`, `actor`, `type`, `old_state`, `new_state`, `message` FROM `#__configbox_payment_events` WHERE `payment_id` = :id ORDER BY `occurred`, `id`", array('id' => (int) $payment->id));
+			$db->setPreparedQuery("SELECT `occurred`, `actor`, `type`, `old_state`, `new_state`, `message` FROM `#__cbx_classic_payment_events` WHERE `payment_id` = :id ORDER BY `occurred`, `id`", array('id' => (int) $payment->id));
 			$timeline = array();
 			foreach ((array) $db->loadAssocList() as $event) {
 				$timeline[] = array_filter($event, 'strlen');
@@ -184,10 +184,10 @@ class ConfigboxMcpOperationsHelper {
 		$limit = isset($args['limit']) ? max(1, min(100, (int) $args['limit'])) : 30;
 		$offset = isset($args['offset']) ? max(0, (int) $args['offset']) : 0;
 
-		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_payments` WHERE ".implode(' AND ', $where), $params);
+		$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_classic_payments` WHERE ".implode(' AND ', $where), $params);
 		$total = (int) $db->loadResult();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_payments` WHERE ".implode(' AND ', $where)." ORDER BY `id` DESC LIMIT ".$limit." OFFSET ".$offset, $params);
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_classic_payments` WHERE ".implode(' AND ', $where)." ORDER BY `id` DESC LIMIT ".$limit." OFFSET ".$offset, $params);
 		$payments = array();
 		foreach ((array) $db->loadObjectList() as $payment) {
 			$payments[] = self::representPayment($payment);
@@ -255,7 +255,7 @@ class ConfigboxMcpOperationsHelper {
 	protected static function getActorName() {
 
 		if (ConfigboxMcpBackOfficeHelper::forCurrentUser()) {
-			$name = trim((string) KenedoPlatform::p()->getUserFullName(ConfigboxMcpBackOfficeHelper::getActingUserId()));
+			$name = trim((string) ConfigboxBackOfficeAccounts::getFullName(ConfigboxMcpBackOfficeHelper::getActingUserId()));
 			return 'the back-office assistant for '.($name !== '' ? $name : 'an administrator');
 		}
 

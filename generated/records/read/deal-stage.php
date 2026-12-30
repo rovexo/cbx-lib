@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelDealstages::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\DealStagesModel::getPropertyDefinitions()
  * Table:      #__cbx_deal_stage
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelDealstages, not here.
+ * Rovexo\CbxCore\Sales\Models\DealStagesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_deal_stage record, as returned by
- * ConfigboxModelDealstages::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Sales\Models\DealStagesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -33,6 +33,6 @@ defined('CB_VALID_ENTRY') or die();
  * @property string $stage_key   Key — The stage's stable identifier (lowercase letters, digits, underscores) - what an integration maps to its own pipeline, e.g. to a Salesforce StageName. Keep it once deals use the stage. [varchar(64) NOT NULL; form-required]
  * @property string $title       Stage name — The stage as sales partners read it, per language. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string $title_de_DE derived; de-DE text of `title`
- * @property string $title_en_US derived; en-US text of `title`
+ * @property string $title_en_GB derived; en-GB text of `title`
  */
 class ConfigboxRecordDealStage extends stdClass {}

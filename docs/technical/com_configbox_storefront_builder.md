@@ -4,7 +4,8 @@
 > session, drafts, and what keeps them from visitors · **Plan:** `docs/internal/specs/com_configbox_storefront_builder_proposal.md`
 
 **Built (3.8.530):** the session, drafts, the bar and the assistant's panel on the storefront, the page that follows, "Point at
-it", working copies, hidden imports and the release. Joomla and WordPress; Magento still to do (section 9).
+it", working copies, hidden imports and the release. Joomla, WordPress and Magento; section 9 says what differs per
+platform.
 
 ## 1. The builder session
 
@@ -15,9 +16,9 @@ it", working copies, hidden imports and the release. Joomla and WordPress; Magen
 - The link's secret is 32 random bytes. `#__cbx_builder_link` holds its SHA-256, for `LINK_VALIDITY_MINUTES` (5).
 - Opening signs nobody in to the website. ConfigBox's storefront session remembers the administrator's id, for
   `LIFETIME_HOURS` (12).
-- **Who may build:** everybody with access to the CBX back office. Every request asks again (`mayBuild()`): account there
-  and not blocked, `core.manage`, the assistant switched on and licensed. There is no permission of its own. Taking the
-  access away ends the builder with the next request.
+- **Who may build:** whoever holds `catalog:manage`. Every request asks again (`mayBuild()`): account there and not
+  blocked, the permission, the assistant switched on, licensed and open to this person. Taking the permission away ends the
+  builder with the next request.
 - `builder::close` ends it. Opening and closing let go of the configuration at hand.
 
 ## 2. Drafts
@@ -149,18 +150,18 @@ The parts are templates (`templates/adminbuilder/bar.php`, `toolbar.php`, `dialo
 
 ## 9. Other platforms
 
-The feature is meant for every platform. Joomla is done. Until a platform has its part, nothing of the
-builder shows there: `ConfigboxBuilderSession::isOffered()` asks whether the platform class has `actAsUser()`, and the button
+Joomla, WordPress and Magento have it. A platform that does not have its part shows nothing of the
+builder: `ConfigboxBuilderSession::isOffered()` asks whether the platform class has `actAsUser()`, and the button
 in the assistant, the "keep hidden" choice of an import and the link follow it.
 
 | Part | WordPress | Magento |
 |---|---|---|
-| `actAsUser($userId)` in the platform class: `getUserId()` and `isAuthorized()` answer for that account during this request, nothing reaches the session. Joomla's is the model (`external/kenedo/platforms/joomla/general.php`) | done: `actAsUser()` with `getCurrentUserId()` / `getCurrentUser()` / `currentUserCan()` behind every user question of the class; WordPress's own current user (`wp_set_current_user()`) is never changed, so the request stays the visitor's for WordPress and other plugins | back-office users are kept apart (`ConfigboxBackOfficeAccounts::areSeparate()`): `getBackOfficeUserId()` and `isAuthorized()` answer for the admin user, `getUserId()` stays the customer; `mayBuild()` asks `canOpenBackOffice()` there |
-| The link `builder::open` reaches the storefront without a login | yes (`/cbx-api/…` and the query-string address are storefront requests, `is_admin()` false) | yes |
-| Full page caches leave builder requests out, and never store one | done: every request with ConfigBox's session is sent private (`DONOTCACHEPAGE`, `no-store`); the cookie `cbx_builder` (set by `ObserverWordpress::onAfterOpenBuilder()`, dropped on close and when the builder has ended) is for caches that answer before PHP: name it in their cookies that skip the cache | the full page cache |
-| The host's own copies of a product leave drafts out: search, sitemap, the shop's product | done: the search index is updated with drafts hidden (`flushPendingUpdates()`); the hidden `cb_*` posts are not public (no sitemap) and follow `published` also on `publish()` and on a release (`ObserverWordpress::onAfterPublishRecord()`, `onAfterReleaseProduct()`); no WooCommerce products are made | the Magento product and its index |
-| A draft's address | a product, list or configurator page that is not public gets ConfigBox's own query-string address (`getRoute()`), because WordPress never serves the draft `cb_*` post behind it; the shortcode of a `cb_*` post puts its record's id into the request (`configbox_tell_request_the_place()`), where the bar reads its place | the product's page |
-| Header, sticky parts and floating buttons beside the bar and the panel, light and dark | done: bar and panel stand below WordPress's toolbar (`body.admin-bar`, `--wp-admin--admin-bar--height`); the theme's own fixed parts are the theme's | the theme |
+| `actAsUser($userId)` in the platform class: `getUserId()` and `isAuthorized()` answer for that account during this request, nothing reaches the session. Joomla's is the model (`Accounts/CurrentUser.php` of the Joomla host) | done: `actAsUser()` with `getCurrentUserId()` / `getCurrentUser()` / `currentUserCan()` behind every user question of the class; WordPress's own current user (`wp_set_current_user()`) is never changed, so the request stays the visitor's for WordPress and other plugins | back-office users are kept apart (`ConfigboxBackOfficeAccounts::areSeparate()`): `getBackOfficeUserId()` and `isAuthorized()` answer for the admin user, `getUserId()` stays the customer; `mayBuild()` asks `canOpenBackOffice()` there |
+| The link `builder::open` reaches the storefront without a login | yes (`/cbx-api/…` and the query-string address are storefront requests, `is_admin()` false) | yes: `configbox/admin/index?controller=adminbuilderassistant&task=openBuilder&id=<product>`, a query-string address with `_nosecret`, so a chat or the administrator's own Claude app can open it without Magento's URL key |
+| Full page caches leave builder requests out, and never store one | done: every request with ConfigBox's session is sent private (`DONOTCACHEPAGE`, `no-store`); the cookie `cbx_builder` (set by `ObserverWordpress::onAfterOpenBuilder()`, dropped on close and when the builder has ended) is for caches that answer before PHP: name it in their cookies that skip the cache | done, for the built-in full page cache and Varnish alike: a builder's browser gets an `X-Magento-Vary` cookie of its own (`Observer\BuilderContext`, and `Model\ComponentObserver\BuilderCache` when the builder opens or closes), and `Plugin\Layout\BuilderNotCacheable` makes those pages uncacheable, so a builder never gets or leaves a cached page |
+| The host's own copies of a product leave drafts out: search, sitemap, the shop's product | done: the search index is updated with drafts hidden (`flushPendingUpdates()`); the hidden `cb_*` posts are not public (no sitemap) and follow `published` also on `publish()` and on a release (`ObserverWordpress::onAfterPublishRecord()`, `onAfterReleaseProduct()`); no WooCommerce products are made | no Magento product is made for a draft: on release, the draft is linked to an existing Magento product that the assistant asks for |
+| A draft's address | a product, list or configurator page that is not public gets ConfigBox's own query-string address (`getRoute()`), because WordPress never serves the draft `cb_*` post behind it; the shortcode of a `cb_*` post puts its record's id into the request (`configbox_tell_request_the_place()`), where the bar reads its place | the Magento product's own page |
+| Header, sticky parts and floating buttons beside the bar and the panel, light and dark | done: bar and panel stand below WordPress's toolbar (`body.admin-bar`, `--wp-admin--admin-bar--height`); the theme's own fixed parts are the theme's | the bar and the panel appear on Magento's product page below ConfigBox's custom option (`configbox-configurator.phtml`), only while a builder session is open; visitors' pages are unchanged |
 
 ## 10. Tests
 

@@ -1,6 +1,8 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Access\Permissions;
+
 /**
  * The commerce resources of the REST API - ONE table that says, per resource, where it is served,
  * which scope area guards it, how it is listed and filtered, which writes and actions it offers and
@@ -40,14 +42,17 @@ class ConfigboxApiResources {
 			return $resources;
 		}
 
+		$quotes = ConfigboxApiTokenHelper::AREA_QUOTES;
 		$orders = ConfigboxApiTokenHelper::AREA_ORDERS;
+		$payments = ConfigboxApiTokenHelper::AREA_PAYMENTS;
+		$connections = ConfigboxApiTokenHelper::AREA_CONNECTIONS;
 		$customers = ConfigboxApiTokenHelper::AREA_CUSTOMERS;
-		$store = ConfigboxApiTokenHelper::AREA_STORE;
+		$store = ConfigboxApiTokenHelper::AREA_SETTINGS;
 
 		$resources = array(
 
 			'quote' => array(
-				'path' => 'quotes', 'area' => $orders, 'label' => 'Quote',
+				'path' => 'quotes', 'area' => $quotes, 'label' => 'Quote',
 				'description' => 'A Commerce quote: who raised it for whom, its lines with what was configured on each, the frozen tax rates, its totals, where it stands (pricing, approval, store approval) and the order it became.',
 				'table' => '#__cbx_quote', 'serializer' => 'quote', 'schema' => 'quote',
 				'filters' => array(
@@ -74,6 +79,7 @@ class ConfigboxApiResources {
 							'validUntil' => array('type' => 'string', 'description' => 'YYYY-MM-DD. Empty: the store\'s validity from today.'),
 							'reason' => array('type' => 'string', 'description' => 'Why prices were changed; kept on each changed line.'),
 						),
+						'permission' => Permissions::QUOTES_PRICE,
 						'run' => 'quoteRelease',
 					),
 					'decline' => array(
@@ -82,6 +88,7 @@ class ConfigboxApiResources {
 							'message' => array('type' => 'string', 'description' => 'What the problem is - shown to the buyer and e-mailed to them.', 'required' => true),
 							'outcome' => array('type' => 'string', 'enum' => array('declined', 'returned'), 'description' => 'declined (final, the default) or returned (the buyer may amend it).'),
 						),
+						'permission' => Permissions::QUOTES_PRICE,
 						'run' => 'quoteDecline',
 					),
 					'line-prices' => array(
@@ -91,6 +98,7 @@ class ConfigboxApiResources {
 							'discountPercent' => array('type' => 'string', 'description' => 'The quote\'s own discount, 0 to 100, on the lines\' net after the line prices - added to any customer-group discount the quote got from the cart. "" or null removes it; left out keeps it.'),
 							'reason' => array('type' => 'string', 'description' => 'Why prices were changed; kept on each line given a price.'),
 						),
+						'permission' => Permissions::QUOTES_PRICE,
 						'run' => 'quoteLinePrices',
 					),
 					'internal-note' => array(
@@ -106,6 +114,7 @@ class ConfigboxApiResources {
 							'decision' => array('type' => 'string', 'enum' => array('approve', 'decline'), 'description' => 'approve or decline.', 'required' => true),
 							'note' => array('type' => 'string', 'description' => 'A message to the customer (kept with the decision).'),
 						),
+						'permission' => Permissions::ORDERS_APPROVE,
 						'run' => 'quoteStoreApproval',
 					),
 					'deal' => array(
@@ -146,7 +155,7 @@ class ConfigboxApiResources {
 			),
 
 			'payment' => array(
-				'path' => 'payments', 'area' => $orders, 'label' => 'Payment',
+				'path' => 'payments', 'area' => $payments, 'label' => 'Payment',
 				'description' => 'One payment attempt against a Commerce order, as the payment provider reported it. Written by the payment service only.',
 				'table' => '#__cbx_payment',
 				// The attempts of an order that waits for its online payment come with the order, once it exists
@@ -290,6 +299,7 @@ class ConfigboxApiResources {
 							'note' => array('type' => 'string', 'description' => 'What the store tells the person.'),
 							'companyId' => array('type' => 'integer', 'description' => 'An existing company to put the person in.'),
 						),
+						'permission' => Permissions::CUSTOMERS_APPROVE,
 						'run' => 'accountRequestDecision',
 					),
 				),
@@ -311,6 +321,7 @@ class ConfigboxApiResources {
 							'decision' => array('type' => 'string', 'enum' => array('approve', 'decline'), 'description' => 'approve or decline.', 'required' => true),
 							'note' => array('type' => 'string', 'description' => 'What the store tells the customer.'),
 						),
+						'permission' => Permissions::CUSTOMERS_APPROVE,
 						'run' => 'agentRequestDecision',
 					),
 				),
@@ -364,7 +375,7 @@ class ConfigboxApiResources {
 			),
 
 			'machine-access' => array(
-				'path' => 'machine-accesses', 'area' => $customers, 'label' => 'System access',
+				'path' => 'machine-accesses', 'area' => $connections, 'label' => 'System access',
 				'description' => 'An access for a purchasing or ERP system (ConfigboxMachineAccess): the request and the access are one row - which system, for which company, what it may do, its limits and status. Never carries a secret.',
 				'table' => '#__cbx_machine_access',
 				'fields' => array(
@@ -497,7 +508,7 @@ class ConfigboxApiResources {
 			),
 
 			'punchout-account' => array(
-				'path' => 'punchout-accounts', 'area' => $customers, 'label' => 'PunchOut account',
+				'path' => 'punchout-accounts', 'area' => $connections, 'label' => 'PunchOut account',
 				'description' => 'A purchasing system that punches out into the shop (OCI or cXML) and the customer account it shops as. The secret is never shown.',
 				'table' => '#__cbx_punchout_account',
 				'fields' => array(
@@ -520,7 +531,7 @@ class ConfigboxApiResources {
 			'checkout-order' => array(
 				'path' => 'checkout-orders', 'area' => $orders, 'label' => 'Checkout order (classic)',
 				'description' => 'An order of the classic checkout (the one in use while Commerce is off): status, customer addresses, positions and net total.',
-				'table' => '#__cbcheckout_order_records', 'serializer' => 'checkoutOrder', 'schema' => 'checkoutOrder',
+				'table' => '#__cbx_classic_order_records', 'serializer' => 'checkoutOrder', 'schema' => 'checkoutOrder',
 				'filters' => array(
 					'status'     => array('column' => 'status', 'type' => 'int', 'description' => 'The order status id.'),
 					'customerId' => array('column' => 'user_id', 'type' => 'int', 'description' => 'The orders of one customer account.'),
@@ -538,6 +549,36 @@ class ConfigboxApiResources {
 
 		return $resources;
 
+	}
+
+	/**
+	 * What a change of a resource needs: the permission its action names, else managing the resource's area. An
+	 * update that says whether an order is paid needs the payments as well.
+	 *
+	 * @param string $type
+	 * @param string $change    create, update, delete or the name of an action
+	 * @param array  $arguments What is sent with it
+	 * @return string[] Every one of them is needed
+	 */
+	public static function getPermissionsFor($type, $change, array $arguments = array()) {
+
+		$resource = self::getResource($type);
+
+		if (!$resource) {
+			return array();
+		}
+
+		if (!empty($resource['actions'][$change]['permission'])) {
+			return array((string) $resource['actions'][$change]['permission']);
+		}
+
+		$needed = array(ConfigboxApiTokenHelper::scope($resource['area'], ConfigboxApiTokenHelper::LEVEL_MANAGE));
+
+		if ($type === 'order' && $change === 'update' && array_key_exists('paid', $arguments)) {
+			$needed[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_PAYMENTS, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		}
+
+		return $needed;
 	}
 
 	/**

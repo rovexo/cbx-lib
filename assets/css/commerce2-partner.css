@@ -3034,3 +3034,52 @@
 .commerce2-partner-view > .commerce2-password-notice {
 	margin-bottom: var(--cb-gap-lg);
 }
+
+/* An order of the host in the customer area (views/commerce2customer/tmpl/host_order.php): the host's own page of
+   the order in a frame, as tall as that page (configbox/hostorderframe); its own height until that is known */
+.commerce2-partner-view .commerce2-host-order-frame {
+	display: block;
+	width: 100%;
+	min-height: var(--cb-host-order-frame-min-height, 32rem);
+	border: 0;
+	background: transparent;
+}
+
+.commerce2-partner-view .commerce2-host-order-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.commerce2-partner-view .commerce2-host-order-back {
+	flex-basis: 100%;
+}
+
+.commerce2-partner-view .commerce2-host-order-head h2 {
+	margin: 0;
+}
+
+.commerce2-partner-view .commerce2-host-order-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.25rem;
+}
+
+.commerce2-partner-view .commerce2-host-order-line-options {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0 0.75rem;
+	margin: 0.25rem 0 0;
+}
+
+.commerce2-partner-view .commerce2-host-order-line-options dd {
+	margin: 0;
+}
+
+.commerce2-partner-view .commerce2-host-order-addresses {
+	margin-top: 1.5rem;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 1rem 2rem;
+}

@@ -7,7 +7,8 @@ defined('CB_VALID_ENTRY') or die();
  */
 $blocks = array(
 	array(KText::_('ORDER_MAIL_BILLING', 'Billing address'), $this->getAddressLines($this->billingSnapshot)),
-	array(KText::_('ORDER_MAIL_DELIVERY', 'Delivery address'), $this->getAddressLines($this->shippingSnapshot)),
+	// The delivery address; for an order that is picked up, where and when ("Pick-up at")
+	$this->getDeliveryAddressBlock(),
 );
 if (!$blocks[0][1] && !$blocks[1][1]) {
 	return;

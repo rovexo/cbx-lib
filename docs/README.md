@@ -5,7 +5,7 @@ on the custom, platform-abstracted **"Kenedo"** MVC framework.
 
 **These docs live inside the component on purpose.** The component is mounted by every host
 platform — Joomla (`components/com_configbox`), WordPress (`wp-content/plugins/configbox/app`),
-Magento 2 (`cb-lib`) — and it ships wholesale in every release package. So whatever platform or
+Magento 2 (`cb-lib`), Laravel and Symfony (`vendor/rovexo/cbx-lib`) — and it ships wholesale in every release package. So whatever platform or
 install you are reading this on: these docs describe *your* CBX, and an AI assistant
 working on a customized site can (and should) be pointed straight at this directory.
 
@@ -124,6 +124,11 @@ and the user story flows. `customization/com_configbox_storefront_design.md` hol
 design rules (tokens, component classes, re-branding) for people and AI design tools. See `customization/README.md` for that track's
 own index.
 
+**The service architecture.** CBX is moving its PHP code to services under `src/`.
+`customization/cbx_services_breaking_changes.md` lists every difference a customization can feel;
+`customization/cbx_upgrade_to_services.md` is the guide for bringing a customization folder up to date. For
+AI agents: load the guide first, it stands alone.
+
 ### CB4 migration — fixing customizations after the breaking changes
 See `migration-to-cb4/README.md`. The `migration-to-cb4/CHEATSHEET.md` is the flat old → new identifier
 lookup; the per-domain playbooks carry worked conversions and decision procedures.
@@ -135,13 +140,19 @@ lookup; the per-domain playbooks carry worked conversions and decision procedure
 - **Catch up (what changed lately?):** `features/latest/README.md` — the what's-new hub and its nine
   per-area articles. For the CBX 2/3 → CBX 4 *upgrade* story instead, `migration-to-cb4/README.md`.
 - **Run the store (non-developers):** `admin-guide/README.md` — task-by-task articles with
-  screenshots. On Magento 2, start with `admin-guide/magento2/README.md`; on Joomla or WordPress
-  with the host article in `admin-guide/getting-started/`.
+  screenshots. On Magento 2, start with `admin-guide/magento2/README.md`; on Joomla, WordPress,
+  Laravel or Symfony with the host article in `admin-guide/getting-started/platform/`.
 - **Set the store up on a host (integrators):** the platform guide for your host —
   `platform/joomla/com_configbox_joomla_platform_guide.md`,
-  `platform/magento2/com_configbox_magento2_platform_guide.md`, or
-  `platform/wordpress/com_configbox_wordpress_platform_guide.md` — for installation, what ships,
-  storefront wiring, ACL and the CLI.
+  `platform/magento2/com_configbox_magento2_platform_guide.md`,
+  `platform/wordpress/com_configbox_wordpress_platform_guide.md`,
+  `platform/laravel/com_configbox_laravel_platform_guide.md` or
+  `platform/symfony/com_configbox_symfony_platform_guide.md` — for installation, what ships,
+  storefront wiring, ACL and the CLI. On Symfony the guide is the overview of five more pages in
+  the same folder: `com_configbox_symfony_quickstart.md` (the installation, step by step),
+  `com_configbox_symfony_configuration.md` (every setting), `com_configbox_symfony_deployment.md`
+  (production and updates), `com_configbox_symfony_extending.md` (how an application changes CBX)
+  and `com_configbox_symfony_troubleshooting.md` (symptoms and what to do).
 - **Understand what CBX does:** `functional/com_configbox_configuration.md` →
   `configurator_building` → `commerce_setup` → `operations` → `user_stories` → `storefront_screens`.
 - **Understand the code:** `technical/com_configbox_kenedo_mvc.md` → `kenedo_controller` →
@@ -168,7 +179,7 @@ Magento 2 `cb-lib/`.
 | Encoded engine bundles | `helpers/encoded/{13,14,15}/` (rules, calculation, configurator, addon) |
 | Migrations | `helpers/update.php`, `helpers/updates/`, `data/customization/updates/` |
 | Customization layer | `data/customization/` (Joomla; WordPress: `wp-content/plugins/configbox-customization/`, Magento 2: the `Rovexo_CbxCustomizations` module's `view/customizations/` — see `customization/com_configbox_customization_overview.md` §1.1) |
-| Frontend JS (AMD, no build step) | `assets/javascript/` |
+| Frontend JS (ES modules, no build step) | `assets/javascript/` |
 
 The core pricing/rule/calculation engine ships **ionCube-encoded** (`helpers/encoded/`); its
 plaintext sources are not part of this repo or of any release. Treat the encoded helpers as a

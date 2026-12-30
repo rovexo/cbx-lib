@@ -54,11 +54,9 @@ defined('CB_VALID_ENTRY') or die();
  *     those would take a long-running dispatcher down with it.
  *   - A fatal error inside one tool call kills the whole server; a child process contains it.
  *
- * Two earlier reasons are now FIXED and no longer apply: KenedoController::ajaxDelete() used to end
- * in die() in the BASE class (the JSON tasks now echo and return, see
- * KenedoController::sendJsonResponse()), and runTask() used to leak its injected request parameters
- * and the impersonated user into the next call (it now snapshots and restores both — see
- * ConfigboxCliHelper::runTask()). The remaining reasons above stand on their own.
+ * Two things are NOT among the reasons: the JSON tasks echo and return instead of ending the process
+ * (see KenedoController::sendJsonResponse()), and runTask() snapshots and restores the request
+ * parameters and the impersonated user (see ConfigboxCliHelper::runTask()).
  *
  * A fresh process is the cheapest reliable isolation this framework offers. dispatchInProcess() is the
  * degenerate dispatcher for tests and for hosts that have not wired spawning yet. The stale-read
@@ -80,9 +78,9 @@ defined('CB_VALID_ENTRY') or die();
  * tools/list is also refused when a client calls it by name - and listing is only a hint. A tool
  * missing from the table fails closed.
  *
- * The vocabulary is ConfigboxApiTokenHelper's `<area>:<level>` - catalog:write, orders:read - so one
+ * The vocabulary is ConfigboxApiTokenHelper's `<area>:<level>` - catalog:manage, orders:view - so one
  * bearer token means the same thing here as at /cbx-api/v1/products, and the implication rules (write
- * covers read within an area; store:read is every token's floor) live in ONE function there,
+ * covers read within an area; settings:view is every token's floor) live in ONE function there,
  * ConfigboxApiTokenHelper::grantIncludes(). Two levels apply where both are meaningful: the TOOL's
  * scope, then the ENTITY's area (getScopeForEntity()), because the generic entity tools span every
  * area and a token holds some of them.
@@ -169,6 +167,9 @@ class ConfigboxMcpHelper {
 	const ANY_READ  = 'any:read';
 	const ANY_WRITE = 'any:write';
 
+	/** Managing some area or holding a separate right: a tool whose call decides which one it needs. */
+	const ANY_CHANGE = 'any:change';
+
 	/**
 	 * The scopes this server run is allowed to use — the ONE authorization state, whatever the
 	 * transport.
@@ -184,15 +185,13 @@ class ConfigboxMcpHelper {
 	 * /cbx-api/v1/products as it does at /cbx-api/mcp. A second vocabulary would be a second thing
 	 * to keep in sync, and the two would drift the first time someone added a scope to one of them.
 	 *
-	 * DEFAULT IS FULL TRUST, because the default caller is stdio, whose trust boundary is shell access
-	 * to the site (see the class docblock). The HTTP transport never uses this default: it sets the
-	 * grant from the verified token, so an HTTP caller can only ever hold what its token was minted
-	 * with. A host wrapper narrows stdio with --scopes, and --read-only remains as the shorthand for
-	 * the common case.
+	 * WHO SETS IT: the HTTP transport from the verified key, the command from the key in CBX_KEY, narrowed by --scope,
+	 * --preset and --read-only, the back-office assistant from the person at the panel. Until one of them did, a run
+	 * may do nothing: code of the installation that calls a tool itself says what it needs with setGrantedScopes().
 	 *
 	 * @var string[]
 	 */
-	protected static $grantedScopes = null;
+	protected static $grantedScopes = array();
 
 	/**
 	 * The entity whitelist. Tool-facing name => model class + a human label + the writable flag.
@@ -273,6 +272,7 @@ class ConfigboxMcpHelper {
 			'tax-class'        => array('model' => 'ConfigboxModelTaxClasses',       'label' => 'Tax class',        'writable' => true),
 			'eu-vat-rate'      => array('model' => 'ConfigboxModelEuVatRates',       'label' => 'EU VAT rate',      'writable' => true),
 			'shipper'          => array('model' => 'ConfigboxModelShippers',         'label' => 'Shipper',          'writable' => true),
+			'carrier-account'  => array('model' => 'ConfigboxModelCarrierAccounts',   'label' => 'Carrier account',  'writable' => true),
 			'shipping-method'  => array('model' => 'ConfigboxModelShippingMethods',  'label' => 'Shipping method',  'writable' => true),
 			'payment-method'   => array('model' => 'ConfigboxModelPaymentMethods',   'label' => 'Payment method',   'writable' => true),
 			'salutation'       => array('model' => 'ConfigboxModelSalutations',      'label' => 'Salutation',       'writable' => true),
@@ -343,7 +343,7 @@ class ConfigboxMcpHelper {
 
 		$byModelClass = array();
 		foreach ($entities as $info) {
-			$byModelClass[strtolower($info['model'])] = true;
+			$byModelClass[strtolower(\Rovexo\CbxCore\Framework\Compat\NewNames::of($info['model']))] = true;
 		}
 
 		// The entity list comes from ConfigboxEntityApiHelper, which is the one registry - the same
@@ -354,16 +354,27 @@ class ConfigboxMcpHelper {
 		// describe.
 		foreach (ConfigboxEntityApiHelper::getEntityModels() as $entityName => $model) {
 
-			if (isset($entities[$entityName]) || isset($byModelClass[strtolower(get_class($model))])) {
+			if (isset($entities[$entityName]) || isset($byModelClass[strtolower(\Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model))])) {
+				continue;
+			}
+
+			// A record that is read on its screen only
+			if (!$model->getApiOperations()) {
 				continue;
 			}
 
 			$entities[$entityName] = array(
-				'model'    => get_class($model),
+				'model'    => \Rovexo\CbxCore\Framework\Compat\NewNames::ofCore($model),
 				'label'    => ucfirst(str_replace('-', ' ', $entityName)),
 				'writable' => false,
 			);
 
+		}
+
+		// The model of every entity by its class under the namespace: the list above is written with the names
+		// from before the namespaces, and the name leaves through cbx_describe_entity and the reference pages.
+		foreach ($entities as $entityName => $info) {
+			$entities[$entityName]['model'] = \Rovexo\CbxCore\Framework\Compat\NewNames::of($info['model']);
 		}
 
 		return $entities;
@@ -407,7 +418,7 @@ class ConfigboxMcpHelper {
 	 * Not scalars in Kenedo's vocabulary — each renders a picker of related records — but the VALUE is
 	 * an integer id, which is exactly what a tool caller can supply. `join` is the generic parent/lookup
 	 * reference (a question's page, an answer's question); `calculation` points at
-	 * `#__configbox_calculations` and is how a price calculation gets attached to a question or answer.
+	 * `#__cbx_calculations` and is how a price calculation gets attached to a question or answer.
 	 *
 	 * @return string[]
 	 */
@@ -481,7 +492,7 @@ class ConfigboxMcpHelper {
 		}
 
 		foreach (self::getEntities() as $entity => $definition) {
-			if (strcasecmp($definition['model'], $modelClass) === 0) {
+			if (\Rovexo\CbxCore\Framework\Compat\NewNames::same($definition['model'], $modelClass)) {
 				return $entity;
 			}
 		}
@@ -521,7 +532,7 @@ class ConfigboxMcpHelper {
 
 			// Storefront scopes are excluded for exactly the reason getFullGrant() spells out, and
 			// leaving them in here was a real bug rather than an inconsistency: `--read-only` granted
-			// storefront:read alongside the back-office reads, so the isolation partition read the
+			// shop:view alongside the back-office reads, so the isolation partition read the
 			// whole grant as STOREFRONT. The server then introduced itself as shopping access, listed
 			// the cbx_shop_* tools instead of the back-office ones, and failed every tools/call - the
 			// per-call worker re-mints the grant and the mint guard refuses the combination outright
@@ -533,7 +544,7 @@ class ConfigboxMcpHelper {
 
 			list(, $level) = ConfigboxApiTokenHelper::parseScope($scope);
 
-			if ($level === ConfigboxApiTokenHelper::LEVEL_READ) {
+			if ($level === ConfigboxApiTokenHelper::LEVEL_VIEW) {
 				$reads[] = $scope;
 			}
 
@@ -631,13 +642,9 @@ class ConfigboxMcpHelper {
 	}
 
 	/**
-	 * @return string[] The scopes in force. Defaults to full trust - see $grantedScopes.
+	 * @return string[] The scopes in force; none before setGrantedScopes().
 	 */
 	public static function getGrantedScopes() {
-
-		if (self::$grantedScopes === null) {
-			self::$grantedScopes = self::getFullGrant();
-		}
 
 		return self::$grantedScopes;
 	}
@@ -659,6 +666,19 @@ class ConfigboxMcpHelper {
 
 		foreach ((array) $scope as $one) {
 
+			// A change of a Commerce record may need managing an area or a right of its own; which, the tool asks per call
+			if ($one === self::ANY_CHANGE) {
+				if (!ConfigboxApiTokenHelper::grantIsStorefront($granted)) {
+					foreach ($granted as $held) {
+						$parsed = ConfigboxApiTokenHelper::parseScope($held);
+						if ($parsed !== null && $parsed[1] !== ConfigboxApiTokenHelper::LEVEL_VIEW) {
+							return true;
+						}
+					}
+				}
+				continue;
+			}
+
 			if ($one === self::ANY_READ || $one === self::ANY_WRITE) {
 
 				// ANY_READ / ANY_WRITE open the generic ENTITY tools, which are back-office. A
@@ -669,12 +689,12 @@ class ConfigboxMcpHelper {
 					continue;
 				}
 
-				$wanted = ($one === self::ANY_WRITE) ? ConfigboxApiTokenHelper::LEVEL_WRITE : ConfigboxApiTokenHelper::LEVEL_READ;
+				$wanted = ($one === self::ANY_WRITE) ? ConfigboxApiTokenHelper::LEVEL_MANAGE : ConfigboxApiTokenHelper::LEVEL_VIEW;
 
 				foreach ($granted as $held) {
 					$parsed = ConfigboxApiTokenHelper::parseScope($held);
 					// A write satisfies "any read" too - write covers read within its area.
-					if ($parsed !== null && ($parsed[1] === $wanted || $parsed[1] === ConfigboxApiTokenHelper::LEVEL_WRITE)) {
+					if ($parsed !== null && ($parsed[1] === $wanted || $parsed[1] === ConfigboxApiTokenHelper::LEVEL_MANAGE)) {
 						return true;
 					}
 				}
@@ -694,7 +714,7 @@ class ConfigboxMcpHelper {
 	 * The scope a read or write of one entity needs: its area, at that level.
 	 *
 	 * @param string $entity
-	 * @param string $level ConfigboxApiTokenHelper::LEVEL_READ or LEVEL_WRITE.
+	 * @param string $level ConfigboxApiTokenHelper::LEVEL_VIEW or LEVEL_MANAGE.
 	 * @return string
 	 */
 	public static function getScopeForEntity($entity, $level) {
@@ -702,7 +722,7 @@ class ConfigboxMcpHelper {
 		$entities = self::getEntities();
 		$model    = isset($entities[$entity]) ? KenedoModel::getModel($entities[$entity]['model']) : null;
 
-		return ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::getAreaForEntity($entity, $model), $level);
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Api\Tokens\EntityAreas::class)->getScope((string) $entity, $level, $model);
 	}
 
 	/**
@@ -710,7 +730,7 @@ class ConfigboxMcpHelper {
 	 *
 	 * THIS IS NOT COVERED BY SCOPES, and that is why it is its own switch. The product-transfer tools
 	 * take a filesystem path - `path` to import, `out` to export - and no entity whitelist or scope
-	 * table constrains a string that never reaches a model. Under stdio that was harmless and stays
+	 * table constrains a string that never reaches a model. Under stdio that is
 	 * harmless: the caller already has shell access to the site, so a tool that writes a file grants
 	 * nothing it did not already have.
 	 *
@@ -719,7 +739,7 @@ class ConfigboxMcpHelper {
 	 * over something that matters. So the HTTP transport turns this off, and paths are then confined
 	 * to the product-transfer directory (see resolveTransferPath()).
 	 *
-	 * Defaults to trusting, because the default caller is the local shell.
+	 * Nobody said: the shell is trusted (Runtime::isTrusted()), a request of a browser is not.
 	 *
 	 * @var bool|null
 	 */
@@ -737,7 +757,7 @@ class ConfigboxMcpHelper {
 	 * @return bool
 	 */
 	public static function hasLocalFilesystemTrust() {
-		return self::$localFilesystemTrust === null ? true : self::$localFilesystemTrust;
+		return self::$localFilesystemTrust === null ? \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Runtime::class)->isTrusted() : self::$localFilesystemTrust;
 	}
 
 	/**
@@ -755,7 +775,7 @@ class ConfigboxMcpHelper {
 	 * @return void
 	 * @throws Exception If it can't be made
 	 */
-	protected static function ensureTransferDirectory() {
+	public static function ensureTransferDirectory() {
 
 		$dir = self::getTransferDirectory();
 
@@ -823,7 +843,7 @@ class ConfigboxMcpHelper {
 	 * The scope every tool needs. THIS TABLE IS THE AUTHORIZATION MODEL - there is no second list.
 	 *
 	 * getToolDefinitions() filters by it and executeTool() enforces it, so a tool withheld from
-	 * tools/list is also refused when called by name. That is the hole this shape exists to close:
+	 * tools/list is also refused when called by name. That is what this shape is for:
 	 * listing is a hint a client may ignore, and a surface whose only gate is what it advertises is
 	 * not gated at all.
 	 *
@@ -834,10 +854,10 @@ class ConfigboxMcpHelper {
 	 */
 	public static function getToolScopes() {
 
-		$catalogRead  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_READ);
-		$catalogWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_WRITE);
-		$systemRead   = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_READ);
-		$materialsRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_READ);
+		$catalogRead  = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$catalogWrite = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CATALOG, ConfigboxApiTokenHelper::LEVEL_MANAGE);
+		$systemRead   = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_VIEW);
+		$materialsRead = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_MATERIALS, ConfigboxApiTokenHelper::LEVEL_VIEW);
 
 		$scopes = array(
 
@@ -875,7 +895,7 @@ class ConfigboxMcpHelper {
 			// Lists files, names no content: a read.
 			'cbx_list_product_snapshots' => $catalogRead,
 
-			// Catalog authoring. set_calculation and import ALSO need code:write when what they carry
+			// Catalog authoring. set_calculation and import ALSO need code:manage when what they carry
 			// is PHP - checked inside the tool, because it depends on the argument, not the tool.
 			'cbx_set_calculation'        => $catalogWrite,
 			'cbx_delete_product_deep'    => $catalogWrite,
@@ -1033,14 +1053,14 @@ class ConfigboxMcpHelper {
 			$concrete = array();
 
 			foreach ((array) $needed as $one) {
-				if ($one !== self::ANY_READ && $one !== self::ANY_WRITE) {
+				if (!in_array($one, array(self::ANY_READ, self::ANY_WRITE, self::ANY_CHANGE), true)) {
 					$concrete[] = $one;
 				}
 			}
 
 			self::$insufficientScope = (count($concrete) === 1) ? $concrete[0] : '';
 
-			throw new Exception('"' . $name . '" needs ' . self::describeNeed($needed) . ', and this connection carries ' . self::describeGrant() . '.');
+			throw new Exception('"' . $name . '" needs ' . self::describeNeed($needed) . ', and this connection holds ' . self::describeGrant() . '.');
 		}
 
 	}
@@ -1052,7 +1072,7 @@ class ConfigboxMcpHelper {
 
 		$granted = self::getGrantedScopes();
 
-		return $granted ? 'only: ' . implode(', ', $granted) : 'no scopes at all';
+		return $granted ? 'only: ' . implode(', ', $granted) : 'no permission at all';
 	}
 
 	/**
@@ -1065,13 +1085,16 @@ class ConfigboxMcpHelper {
 
 		foreach ((array) $needed as $one) {
 			if ($one === self::ANY_READ) {
-				$wanted[] = 'a read scope in some area';
+				$wanted[] = 'a permission to view some area';
+			}
+			elseif ($one === self::ANY_CHANGE) {
+				$wanted[] = 'a permission to change or decide something';
 			}
 			elseif ($one === self::ANY_WRITE) {
-				$wanted[] = 'a write scope in some area';
+				$wanted[] = 'a permission to manage some area';
 			}
 			else {
-				$wanted[] = 'the "' . $one . '" scope';
+				$wanted[] = 'the permission "' . $one . '"';
 			}
 		}
 
@@ -1107,7 +1130,7 @@ class ConfigboxMcpHelper {
 			// never touch reads as "try one of these" and wastes a round trip on a second refusal.
 			$writable = array();
 			foreach ($entities as $name => $info) {
-				if (!empty($info['writable']) && self::hasGrant(self::getScopeForEntity($name, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+				if (!empty($info['writable']) && self::hasGrant(self::getScopeForEntity($name, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 					$writable[] = $name;
 				}
 			}
@@ -1122,11 +1145,15 @@ class ConfigboxMcpHelper {
 		// The entity's OWN area, at the level asked for - the second of the two gates. The generic
 		// tools were opened by ANY scope at this level; this is where "any" becomes "this one". A
 		// token that only reads orders reaches cbx_get_entity and is refused here for a customer.
-		$level  = $forWrite ? ConfigboxApiTokenHelper::LEVEL_WRITE : ConfigboxApiTokenHelper::LEVEL_READ;
+		$level  = $forWrite ? ConfigboxApiTokenHelper::LEVEL_MANAGE : ConfigboxApiTokenHelper::LEVEL_VIEW;
 		$needed = self::getScopeForEntity($entity, $level);
 
+		if ($needed[0] === ConfigboxApiTokenHelper::SCOPE_SEPARATOR) {
+			throw new Exception('No key opens "' . $entity . '", because its model does not say which area it belongs to. A model names its area with getApiArea().');
+		}
+
 		if (!self::hasGrant($needed)) {
-			throw new Exception(($forWrite ? 'Writing' : 'Reading') . ' "' . $entity . '" needs the "' . $needed . '" scope, and this connection carries ' . self::describeGrant() . '.');
+			throw new Exception(($forWrite ? 'Writing' : 'Reading') . ' "' . $entity . '" needs the permission "' . $needed . '", and this connection holds ' . self::describeGrant() . '.');
 		}
 
 		return KenedoModel::getModel($entities[$entity]['model']);
@@ -1168,7 +1195,7 @@ class ConfigboxMcpHelper {
 
 		$descriptor = null;
 		foreach ($entities as $candidate) {
-			if (strcasecmp($candidate['model'], get_class($model)) === 0) {
+			if (\Rovexo\CbxCore\Framework\Compat\NewNames::same($candidate['model'], $model)) {
 				$descriptor = $candidate;
 				break;
 			}
@@ -1285,6 +1312,12 @@ class ConfigboxMcpHelper {
 		'cbx_list_api_keys'                => 'ai',
 		'cbx_create_api_key'               => 'ai',
 		'cbx_revoke_api_key'               => 'ai',
+		'cbx_translation_status'           => 'ai',
+		'cbx_translation_setup'            => 'ai',
+		'cbx_translation_next'             => 'ai',
+		'cbx_translation_submit'           => 'ai',
+		'cbx_translation_review'           => 'ai',
+		'cbx_translation_switch'           => 'ai',
 	);
 
 	/**
@@ -1343,7 +1376,7 @@ class ConfigboxMcpHelper {
 		// shown only the order entities, so the schema never invites a read that will be refused.
 		$readable = array();
 		foreach (self::getEntities() as $entityName => $info) {
-			if (self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_READ))) {
+			if (self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_VIEW))) {
 				$readable[] = $entityName;
 			}
 		}
@@ -1371,7 +1404,7 @@ class ConfigboxMcpHelper {
 
 			foreach (self::getEntities() as $entityName => $info) {
 
-				if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+				if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 					continue;
 				}
 
@@ -1394,13 +1427,13 @@ class ConfigboxMcpHelper {
 		// cbx_attach_image's entity argument, on the same two filters plus a third: the entity has
 		// to HAVE an image field. Not cosmetic - it is what lets the empty-enum rule below reach this
 		// tool. Declared as a plain string it escaped that rule entirely, and a fulfilment connection
-		// (orders:write, and nothing an order owns carries an image) was offered an image tool with
+		// (orders:manage, and nothing an order owns carries an image) was offered an image tool with
 		// nowhere to put one.
 		$imageEntityNames = array();
 
 		foreach (self::getEntities() as $entityName => $info) {
 
-			if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+			if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entityName, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 				continue;
 			}
 
@@ -1835,7 +1868,7 @@ class ConfigboxMcpHelper {
 			}
 
 			// A generic entity tool whose entity enum came out EMPTY is one this grant opens and can
-			// use on nothing - orders:write, say, opens cbx_update_entity while every order entity is
+			// use on nothing - orders:manage, say, opens cbx_update_entity while every order entity is
 			// read-only. Advertising it would be honest and useless; withholding it is clearer. The
 			// call-by-name path still answers correctly (a per-entity refusal), so nothing is hidden
 			// that the listing filter does not already imply.
@@ -2072,7 +2105,7 @@ class ConfigboxMcpHelper {
 
 		foreach (self::getEntities() as $entity => $info) {
 
-			if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+			if (empty($info['writable']) || !self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 				continue;
 			}
 
@@ -2358,7 +2391,7 @@ class ConfigboxMcpHelper {
 				'label'        => self::getEntities()[$entity]['label'],
 				'parentField'  => $parent,
 				'writable'     => !empty(self::getEntities()[$entity]['writable'])
-					&& self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_WRITE)),
+					&& self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_MANAGE)),
 				'required'     => $schema['required'],
 				'translatable' => $translatable,
 				'note'         => $step['note'],
@@ -2373,7 +2406,7 @@ class ConfigboxMcpHelper {
 			'languages' => array(
 				'active' => $languages,
 				'note'   => count($languages) > 1
-					? 'This install is multilingual. A translatable field appears once per language, keyed as "<field>_<tag>" with the tag exactly as listed - fill in every one, or the storefront shows the main language\'s text in the languages you skipped.'
+					? 'This install is multilingual. A translatable field appears once per language, keyed as "<field>_<tag>" with the tag exactly as listed. Only the default language is required where a field is - fill in every one if you can, or the storefront shows the main language\'s text in the languages you skipped.'
 					: 'One language. A translatable field is still keyed "<field>_<tag>" with the tag as listed, not by its bare name.',
 			),
 
@@ -2423,11 +2456,11 @@ class ConfigboxMcpHelper {
 			// Both halves matter: the entity has to BE writable, and this connection has to hold the
 			// scope that writes it. An entity reported writable to a read-only token would be a
 			// describe call inviting a write that executeTool() then refuses.
-			'writable'      => !empty($entities[$entity]['writable']) && self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_WRITE)),
+			'writable'      => !empty($entities[$entity]['writable']) && self::hasGrant(self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_MANAGE)),
 			'area'          => ConfigboxApiTokenHelper::getAreaForEntity($entity, $model),
 			'scopes'        => array(
-				'read'  => self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_READ),
-				'write' => self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_WRITE),
+				'read'  => self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_VIEW),
+				'write' => self::getScopeForEntity($entity, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 			),
 			'languages'     => KenedoLanguageHelper::getActiveLanguageTags(),
 			'fields'        => $schema['properties'],
@@ -2502,7 +2535,7 @@ class ConfigboxMcpHelper {
 		$quantity = isset($args['quantity']) ? max(1, (int) $args['quantity']) : 1;
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_products` WHERE `id` = " . $productId);
+		$db->setQuery("SELECT `id` FROM `#__cbx_products` WHERE `id` = " . $productId);
 
 		if (!$db->loadResult()) {
 			throw new Exception('There is no product with id ' . $productId . '.');
@@ -2533,7 +2566,7 @@ class ConfigboxMcpHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `bom_status` FROM `#__configbox_products` WHERE `id` = " . $productId);
+		$db->setQuery("SELECT `bom_status` FROM `#__cbx_products` WHERE `id` = " . $productId);
 		$status = $db->loadResult();
 
 		if ($status === null) {
@@ -2545,7 +2578,7 @@ class ConfigboxMcpHelper {
 		});
 
 		$references = array();
-		$db->setQuery("SELECT `id`, `title`, `last_result`, `last_diff` FROM `#__configbox_bom_reference_configs` WHERE `product_id` = " . $productId . " ORDER BY `ordering`, `id`");
+		$db->setQuery("SELECT `id`, `title`, `last_result`, `last_diff` FROM `#__cbx_bom_reference_configs` WHERE `product_id` = " . $productId . " ORDER BY `ordering`, `id`");
 
 		foreach ($db->loadAssocList() ?: array() as $reference) {
 			$diff = json_decode((string) $reference['last_diff'], true);
@@ -2840,12 +2873,12 @@ class ConfigboxMcpHelper {
 
 		$validation = ConfigboxProductTransferValidationHelper::validatePackage($path, $mode, array('reassignConflictingIds' => $newIds, 'isHidden' => !empty($args['keep_hidden'])));
 
-		// Whether importing would need code:write - said HERE, by the tool that changes nothing, so a
+		// Whether importing would need code:manage - said HERE, by the tool that changes nothing, so a
 		// caller learns it before reaching for the one that does. Both answers are reported: what the
 		// package HOLDS, and whether importing it in THIS mode would install any of it.
 		$carriesCode  = ConfigboxProductTransferHelper::packageCarriesCode($path);
 		$installsCode = $carriesCode && ConfigboxProductTransferHelper::packageInstallsForeignCode($path, $mode, $newIds);
-		$codeScope    = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$codeScope    = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		$nextStep = self::describeNextStep($validation, $mode, $newIds);
 
@@ -2872,14 +2905,14 @@ class ConfigboxMcpHelper {
 	/**
 	 * @param string $doing What the caller is trying to do, for the refusal.
 	 * @return void
-	 * @throws Exception If the grant lacks code:write.
+	 * @throws Exception If the grant lacks code:manage.
 	 */
 	protected static function assertCodeScope($doing) {
 
-		$codeScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$codeScope = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		if (!self::hasGrant($codeScope)) {
-			throw new Exception($doing . ' is running PHP on this server, and needs the "' . $codeScope . '" scope on top of catalog:write. This connection carries ' . self::describeGrant() . '. No preset grants it - it has to be minted explicitly.');
+			throw new Exception($doing . ' is running PHP on this server, and needs the "' . $codeScope . '" scope on top of catalog:manage. This connection carries ' . self::describeGrant() . '. No preset grants it - it has to be minted explicitly.');
 		}
 
 	}
@@ -2900,7 +2933,7 @@ class ConfigboxMcpHelper {
 		list($path, $mode, $newIds) = self::readPackageArgs($args);
 
 		// The conjunction, as for cbx_set_calculation: a package that would put PHP on this server
-		// that it is not already running needs code:write on top of catalog:write. Restoring a
+		// that it is not already running needs code:manage on top of catalog:manage. Restoring a
 		// snapshot of this install's own product usually does not - see packageInstallsForeignCode().
 		if (ConfigboxProductTransferHelper::packageInstallsForeignCode($path, $mode, $newIds)) {
 			self::assertCodeScope('Importing a package whose code calculations (PHP) are not the ones this install already runs');
@@ -3119,8 +3152,8 @@ class ConfigboxMcpHelper {
 			throw new Exception('Give exactly one of "formula", "code" or "matrix".');
 		}
 
-		// The conjunction. catalog:write opened this tool; a CODE body is PHP the engine evaluates on
-		// every price calculation, and that needs code:write on top - a permission no preset grants.
+		// The conjunction. catalog:manage opened this tool; a CODE body is PHP the engine evaluates on
+		// every price calculation, and that needs code:manage on top - a permission no preset grants.
 		if (isset($body['code'])) {
 			self::assertCodeScope('Writing a code calculation');
 		}
@@ -3201,8 +3234,8 @@ class ConfigboxMcpHelper {
 			$db = KenedoPlatform::getDb();
 			$db->setPreparedQuery("
 			SELECT p.`id`, p.`sku`, p.`published`, s.`text` AS `title`
-			FROM `#__configbox_products` AS p
-			LEFT JOIN `#__configbox_strings` AS s ON s.`type` = 1 AND s.`key` = p.`id` AND s.`language_tag` = :language
+			FROM `#__cbx_products` AS p
+			LEFT JOIN `#__cbx_strings` AS s ON s.`type` = 1 AND s.`key` = p.`id` AND s.`language_tag` = :language
 			WHERE p.`id` IN (:ids)", array('ids' => $ids, 'language' => $language));
 
 			$rows = array();
@@ -3261,8 +3294,8 @@ class ConfigboxMcpHelper {
 
 			$db->setPreparedQuery("
 			SELECT DISTINCT p.`id`
-			FROM `#__configbox_products` AS p
-			LEFT JOIN `#__configbox_strings` AS s ON s.`type` = 1 AND s.`key` = p.`id`
+			FROM `#__cbx_products` AS p
+			LEFT JOIN `#__cbx_strings` AS s ON s.`type` = 1 AND s.`key` = p.`id`
 			WHERE p.`published` = '0' AND (s.`text` LIKE :like OR p.`sku` LIKE :like2)", array('like' => $like, 'like2' => $like));
 
 			foreach ((array) $db->loadResultList() as $id) {
@@ -3468,7 +3501,7 @@ class ConfigboxMcpHelper {
 
 			}
 
-			$title = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 1, $id);
+			$title = ConfigboxCacheHelper::getTranslation('#__cbx_strings', 1, $id);
 
 			$result = ConfigboxProductDeleteHelper::deleteProducts(array($id));
 
@@ -3755,10 +3788,10 @@ class ConfigboxMcpHelper {
 
 		// A STOREFRONT connection is a different animal and needs its own words. The back-office text
 		// below is actively wrong for it: hasGrant(ANY_WRITE) deliberately does NOT count storefront
-		// scopes (the isolation rule), so a storefront:write connection was being told it "CANNOT
+		// scopes (the isolation rule), so a shop:manage connection was being told it "CANNOT
 		// create, change or delete anything" while holding cart-mutating tools - reported by a real
 		// agent, which is exactly the kind of instruction that makes a capable client refuse to act.
-		// The store:read floor is likewise withheld from a storefront grant, so claiming it is wrong too.
+		// The settings:view floor is likewise withheld from a storefront grant, so claiming it is wrong too.
 		if (ConfigboxApiTokenHelper::grantIsStorefront($granted)) {
 
 			$text = 'Shopping access to a ConfigBox store, over typed tools. You act AS one specific customer:'
@@ -3778,7 +3811,7 @@ class ConfigboxMcpHelper {
 					.' distance from a postal code or city; give them the partner\'s phone, website or `pageUrl`.';
 			}
 
-			if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+			if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 				$text .= ' You CAN configure products and work this customer\'s cart, and those changes are'
 					.' immediate and real - there is no staging area and no undo. Configuring runs in this order:'
 					.' cbx_shop_start_configuration returns a cart_position_id, every later call takes it,'
@@ -3843,7 +3876,7 @@ class ConfigboxMcpHelper {
 						.' to a sales partner, quotes and orders can be FOR one of that company\'s customers: keep them'
 						.' with cbx_shop_save_customer and pass customer_id.';
 
-					if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER))) {
+					if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER))) {
 						$text .= ' This connection MAY BUY: cbx_shop_accept_quote and cbx_shop_place_order are binding'
 							.' purchases in the customer\'s name. Use them only on an explicit instruction to buy that'
 							.' names what is bought - state the total and what it is for, and get a yes, first. Pass an'
@@ -3879,7 +3912,7 @@ class ConfigboxMcpHelper {
 
 		$text = 'Access to a ConfigBox store over typed tools.';
 
-		$text .= ' This connection carries the scopes: ' . implode(', ', $granted) . ' (plus store:read, which every connection has). A scope is <area>:<level>; write covers read within its area, and nothing carries across areas - so the entity enums below list exactly what you may touch.';
+		$text .= ' This connection carries the scopes: ' . implode(', ', $granted) . ' (plus settings:view, which every connection has). A scope is <area>:<level>; write covers read within its area, and nothing carries across areas - so the entity enums below list exactly what you may touch.';
 
 		if (!self::hasGrant(self::ANY_WRITE)) {
 			$text .= ' It CANNOT create, change or delete anything - the write tools are withheld.';
@@ -3888,19 +3921,19 @@ class ConfigboxMcpHelper {
 			$text .= ' Writes hit the live store immediately - there is no staging area and no undo.';
 		}
 
-		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
-			$text .= ' It carries code:write: a code calculation is PHP the engine evaluates on every price calculation - treat writing one as running code on the site.';
+		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CODE, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
+			$text .= ' It carries code:manage: a code calculation is PHP the engine evaluates on every price calculation - treat writing one as running code on the site.';
 		}
 
-		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
-			$text .= ' It carries system:write: call cbx_describe_install before any migration, charset or system-var tool, so the decision is about THIS install.';
+		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SYSTEM, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
+			$text .= ' It carries system:manage: call cbx_describe_install before any migration, charset or system-var tool, so the decision is about THIS install.';
 		}
 
-		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_WRITE))) {
+		if (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_MANAGE))) {
 			// Short: clients cut long instructions off. The steps are ConfigboxMcpInsightsHelper::getWorkLoop().
 			$text .= ' WORKING THROUGH THE RECOMMENDATIONS (what the conversations with visitors say this store should improve): cbx_describe_recommendations gives the steps in `howToWorkThem`. In short: read each with its evidence, propose, change on the person\'s yes, check, note it, complete it. ' . ConfigboxMcpInsightsHelper::UNTRUSTED;
 		}
-		elseif (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_READ))) {
+		elseif (self::hasGrant(ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_CONVERSATIONS, ConfigboxApiTokenHelper::LEVEL_VIEW))) {
 			$text .= ' It can read what visitors asked and what the store should improve: cbx_get_insights, cbx_list_recommendations, cbx_get_recommendation, cbx_get_conversation. ' . ConfigboxMcpInsightsHelper::UNTRUSTED;
 		}
 
@@ -4064,14 +4097,15 @@ class ConfigboxMcpHelper {
 	 *
 	 * The storefront tools' do. Their reader is a model, which pays for every byte and gains nothing
 	 * from indentation: measured on a product with twelve questions, the indented text of
-	 * cbx_shop_start_configuration was 26.6 KB for 9.9 KB of JSON. The back-office tools keep the
-	 * indentation - people read those in a terminal.
+	 * cbx_shop_start_configuration was 26.6 KB for 9.9 KB of JSON. So do the translation tools', which
+	 * carry a whole catalogue. The other back-office tools keep the indentation - people read those in
+	 * a terminal.
 	 *
 	 * @param string $name
 	 * @return bool
 	 */
 	protected static function isCompactTool($name) {
-		return (is_string($name) && strpos($name, 'cbx_shop_') === 0);
+		return (is_string($name) && (strpos($name, 'cbx_shop_') === 0 || strpos($name, 'cbx_translation_') === 0));
 	}
 
 	/**
@@ -4114,13 +4148,18 @@ class ConfigboxMcpHelper {
 	 * whole server down, and the four request-ending controllers still would too. Those fail loudly,
 	 * which is why the test suite can live with them and production cannot.
 	 *
+	 * THE KERNEL HAS THE TWO CALLS. Between two tool calls it is Kernel::forgetReadData(): the copies of
+	 * stored data (the assignments, the runtime cache and what was built from it). Between two REQUESTS
+	 * a host calls Kernel::forgetRequest(), which does this and lets go of the request itself. That one
+	 * is not for here: a tool call runs inside a request, and who it acts for (the grant, the customer
+	 * the connection is bound to, the assistant's open turn) has to stay from one call to the next.
+	 *
 	 * @return void
+	 * @see \Rovexo\CbxCore\Framework\Kernel::forgetReadData()
 	 */
 	public static function forgetCachesBetweenToolCalls() {
 
-		KenedoModel::forgetAllRecords();
-		ConfigboxAssignmentsHelper::forget();
-		ConfigboxCacheHelper::forgetProcessCache();
+		\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Kernel::class)->forgetReadData();
 
 	}
 

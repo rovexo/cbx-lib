@@ -9,7 +9,8 @@ Every AI feature in ConfigBox builds an **Anthropic Messages API request**:
 - the configurator and catalog advisors;
 - the journal analysis;
 - the reconciler and outreach;
-- the back-office authoring assistant.
+- the back-office authoring assistant;
+- the [translation of the catalogue](../customization/com_configbox_catalogue_translation.md).
 
 They hand that request to `ConfigboxAiGateway::send()`, which sends it to the provider of the chosen
 model and returns an answer of the same shape. A caller never knows which provider answered.
@@ -21,7 +22,7 @@ wire, the auth header, the settings column of its key and its console URL. It al
 
 | Field | Meaning |
 |---|---|
-| `uses` | which pickers may offer the model: `chat`, `analysis`, `admin`. The authoring assistant sends screenshots, so `admin` requires vision. |
+| `uses` | which pickers may offer the model: `chat`, `analysis`, `admin`. The authoring assistant sends screenshots, so `admin` requires vision. The picker for translations offers every model that may be used for `analysis`. |
 | `verified` | whether the model passed the live acceptance run (below): `true` for all of its uses, or the list of uses it passed. Unverified models are neither offered nor routed, and a provider with no verified model has its key field hidden. |
 | `thinksByDefault`, `effort` | Anthropic-wire flags, as before |
 | `reasoningEffort` | the effort maps to the provider's own reasoning setting |
@@ -47,6 +48,27 @@ The answer always comes back as `content` / `stop_reason` / `usage`:
 - `stop_reason` is one of `end_turn`, `tool_use`, `max_tokens` or `refusal`.
 - A tool call whose arguments are not a JSON object makes the round fail. The gateway does not guess at the arguments.
 
+### When a request fails
+
+`send()` throws a `ConfigboxAiProviderException` (`helpers/aiproviderexception.php`). Its message is safe for visitors.
+A caller that decides something reads `getKind()`, never the message or `getReason()`, which are words for people:
+
+| Kind | Value | When |
+|---|---|---|
+| `KIND_AUTH` | `auth` | the provider refused the key: HTTP 401 or 403, at Google also 400 |
+| `KIND_NO_KEY` | `no_key` | the store has no key for the provider |
+| `KIND_UNREACHABLE` | `unreachable` | no connection |
+| `KIND_TIMEOUT` | `timeout` | sent, but no answer in time |
+| `KIND_RATE_LIMITED` | `rate_limited` | HTTP 429 |
+| `KIND_BUSY` | `busy` | a fault or an overload at the provider: HTTP 500 and above. New in 4.2; these were `other` before |
+| `KIND_OTHER` | `other` | anything else |
+
+`isKeyProblem()` is true for the first two. `isOutage()` says whether the store or the provider is the reason and not
+this one request; it goes by the answer, not by the kind.
+
+The translation of the catalogue waits and goes on by itself after `unreachable`, `timeout`, `rate_limited` and `busy`;
+any other failure pauses it.
+
 ### Provider state
 
 Some providers need parts of their answer sent back unchanged on the next round: OpenAI and xAI
@@ -63,7 +85,7 @@ it, and the gateway replays it verbatim. Two things follow from that:
 
 ## Keys and the Check key button
 
-Each provider has an encrypted secret column in `#__configbox_config_ai`. Anthropic keeps `ai_api_key`;
+Each provider has an encrypted secret column in `#__cbx_config_ai` (old name `#__configbox_config_ai`). Anthropic keeps `ai_api_key`;
 migration 3.8.321 adds `ai_key_<provider>`. They are shown in Settings > AI providers, each with the
 provider's data-protection note.
 

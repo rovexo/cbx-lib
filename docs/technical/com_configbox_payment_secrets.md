@@ -9,7 +9,7 @@
 ## 1. The rule
 
 A payment credential - an API secret key, a merchant password, a signing passphrase, a shared secret -
-exists in **one place**: the payment method record (`#__configbox_payment_methods.params`), **encrypted**.
+exists in **one place**: the payment method record (`#__cbx_payment_methods.params` (old name `#__configbox_payment_methods`)), **encrypted**.
 It is read **where it is used** (the payment page, the capture call, the payment notification) and
 nowhere else. That is PCI DSS requirement 3 in spirit: keep as few copies as possible, protect each one,
 and do not let the cardholder-data environment grow through copies nobody needs.
@@ -17,13 +17,13 @@ and do not let the cardholder-data environment grow through copies nobody needs.
 | Where a secret could end up | What CBX does |
 |---|---|
 | The payment method record | encrypted (`enc:v1:`, sodium secretbox, key derived from the site secret) |
-| The order (`#__cbcheckout_order_payment_methods.params`) | **never** - stripped when the order freezes the methods it was offered; migration 3.8.200 stripped older orders |
+| The order (`#__cbx_classic_order_payment_methods.params` (old name `#__cbcheckout_order_payment_methods`)) | **never** - left out when the order freezes the methods it was offered |
 | The payment option objects of the cart and checkout (`ConfigboxModelPayment::getAugmentedPaymentMethod`) | stripped (`params` and `settings`) |
 | `$orderRecord->payment->params` | the frozen settings only; decrypted secrets are never put back on the order object, which is passed around and printed |
 | The admin form's page source | never - a stored secret shows as "Stored - ends in ‧‧‧‧1234" with Replace / Remove; the field is empty; the serialized `data-record` is redacted |
 | REST / MCP / webhooks | `params` is `apiSensitive`: accepted on writes, never returned; webhook payloads carry no method settings |
-| Log files | never: `ConfigboxPaymentSecrets::redact()` for any log line that needs settings; the classic PayPal and MultiSafepay IPNs no longer log them |
-| The browser console | never: the classic Stripe and Paymill bridges printed the card data (`console.log(params)`) until 3.8.200 |
+| Log files | never: `ConfigboxPaymentSecrets::redact()` for any log line that needs settings; the classic PayPal and MultiSafepay IPNs log no settings |
+| The browser console | never: a bridge writes nothing to the console |
 
 **Commerce 2 providers** (`payment_providers/<key>/`, used by Commerce 2 orders and agent payments) keep
 their settings as JSON in `#__cbx_payment_provider.settings`, not in a payment method record. A provider
@@ -68,7 +68,7 @@ older form carry `connector_name = '0'`; that counts as no connector (`isNoConne
 `ConfigboxProviderSettings::buildBlobFromFields()` for providers and connectors alike
 (`ConfigboxPaymentSecrets::buildConnectorBlob()` turns a connector's setting keys into field declarations):
 
-- declared secrets are encrypted; plaintext from before is encrypted on the next save;
+- declared secrets are encrypted;
 - a blank secret keeps the stored one (from the record, never the request); `<key>__secret_clear=1`
   (the Remove button) empties it;
 - stored secrets are only kept for the connector they were entered for - switching a method to another
@@ -111,8 +111,8 @@ Payment providers (`payments/providers/*`) always read the live method
 
 ## 5. Migration 3.8.200
 
-1. `encryptStoredMethodSecrets()` - declared secrets still in plain text on a method are encrypted.
-2. `stripFrozenOrderSecrets()` - every order's frozen methods lose their secrets: per distinct blob
+1. `encryptStoredMethodSecrets()` - puts the methods' declared secrets into the stored form of §3.
+2. `stripFrozenOrderSecrets()` - puts the orders' frozen methods into the form of §1: per distinct blob
    (orders repeat the same few), compared byte for byte (`CAST(... AS BINARY)`), one UPDATE each, in one
    transaction. A stripped blob comes back unchanged, so a re-run changes nothing.
 
@@ -148,7 +148,7 @@ other - existing passkeys keep working (sign-in does not check the handle), new 
 See the breaking-changes log entry of 2026-12-13 ("payment secrets off the orders"). In short: declare
 your secrets in `<connector>_get_secret_setting_keys()`, render them with `renderConnectorSecretInput()`,
 read them in `bridge.php` from `$this->pspSettings` and in an IPN class from `$this->settings` (the
-controller now passes the live settings). Never log settings - use `ConfigboxPaymentSecrets::redact()`.
+controller passes the live settings). Never log settings - use `ConfigboxPaymentSecrets::redact()`.
 
 ## 8. Tests
 

@@ -53,7 +53,7 @@ class ConfigboxDocsLibrary {
 			'customer-guide' => array('label' => 'Customer guide', 'for' => 'What the store\'s customers and sales partners see and do on the website.', 'dir' => $docs.'/customer-guide'),
 			'technical'     => array('label' => 'Technical reference', 'for' => 'How things are built: APIs, the MCP server, webhooks, settings in detail. For developers and for exact behaviour.', 'dir' => $docs.'/technical'),
 			'customization' => array('label' => 'Customization guide', 'for' => 'How a developer adapts CBX to a store: templates, custom question types, observers.', 'dir' => $docs.'/customization'),
-			'platform'      => array('label' => 'Platform notes', 'for' => 'What differs on Joomla, WordPress and Magento.', 'dir' => $docs.'/platform'),
+			'platform'      => array('label' => 'Platform notes', 'for' => 'What differs from platform to platform.', 'dir' => $docs.'/platform'),
 		);
 
 	}

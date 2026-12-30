@@ -43,7 +43,7 @@ class ObserverNotifications {
 
 		// Get the appropriate notifications directly from DB for easier handling and better performance
 		$db = KenedoPlatform::getDb();
-		$query = 'SELECT * FROM `#__configbox_notifications` WHERE `statuscode` = '.(int)$status;
+		$query = 'SELECT * FROM `#__cbx_notifications` WHERE `statuscode` = '.(int)$status;
 		$db->setQuery($query);
 		$notifications = $db->loadObjectList();
 

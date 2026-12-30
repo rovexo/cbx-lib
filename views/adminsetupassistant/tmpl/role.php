@@ -51,8 +51,9 @@ foreach ($roleView['rows'] as $row) {
 	}
 }
 $kindsId = 'cb-sa-role-kinds-'.$role;
-// "Somebody else" and the kinds' lists search every account of the site as the owner types.
-$searchUrl = $isRecommendations ? ConfigboxBackOfficeAccounts::getSearchUrl() : KLink::getRoute('index.php?option=com_configbox&controller=adminpicker&task=accounts&output_mode=view_only', false);
+// "Somebody else" and the kinds' lists search every account of the site as the owner types; where the back office has users
+// of its own (Magento), those.
+$searchUrl = ($isRecommendations || ConfigboxBackOfficeAccounts::areSeparate()) ? ConfigboxBackOfficeAccounts::getSearchUrl() : KLink::getRoute('index.php?option=com_configbox&controller=adminpicker&task=accounts&output_mode=view_only', false);
 // Open when a kind names people of its own already, so the page does not hide what is set. The
 // recommendations' groups are part of the question and always shown.
 $kindsOpen = $isRecommendations;

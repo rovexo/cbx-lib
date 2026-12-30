@@ -50,7 +50,8 @@ $form = hsc($this->signInFormIds['second']);
 		<button type="button" class="btn btn-outline-secondary cb-login-second-elsewhere" hidden><?php echo KText::_('LOGIN_SECOND_STEP_ELSEWHERE', 'Use another way to confirm');?></button>
 	</div>
 
-	<p class="cb-login-hint cb-login-second-help"><?php echo KText::_('LOGIN_SECOND_STEP_LOST', 'Lost your phone and your backup codes? Please contact us - we can reset the second step of your account.');?></p>
+	<?php // "I have none of these any more": the sign-in page's part, its fields in the form $this->signInFormIds['help'] ?>
+	<?php echo KenedoView::getView('ConfigboxViewUser')->getLoginHelpHtml('commerce2_guest_', $this->signInFormIds['help']);?>
 
 	<p class="commerce2-guest-signin-back commerce2-guest-second-back"><button type="button" class="cb-link cb-login-second-back"><?php echo KText::_('LOGIN_BACK_TO_SIGN_IN', 'Back to sign in');?></button></p>
 

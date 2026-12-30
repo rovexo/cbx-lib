@@ -6,9 +6,9 @@ description: Give a quote line a price of your own next to the calculated one, t
 
 # Set your own prices on quotes
 
-> **Audience:** store admins, the people who price quotes · **Scope:** the settings *Approvers and staff may
-> set their own line prices* and *Sales partners may change prices for their customers*, the pricing page,
-> the back-office quote · **Last reviewed:** 2026-12-13
+> **Audience:** store admins, the people who price quotes · **Scope:** the settings *Change prices
+> line by line* and *Sales partners may change prices for their customers*, the pricing page,
+> the back-office quote · **Last reviewed:** 2026-12-27
 
 **What this does** — Every quote line keeps the price the product calculated: the **list price**. Next to
 it you can set **your own price** for the line - freely while the quote waits for prices (manual pricing),
@@ -18,8 +18,8 @@ top. Each price is kept with its tax, and with who set it and when; nothing over
 
 ## Set your own price for a line
 
-1. Open the quote: on your website the **Quotes** page (for the people with the permission
-   **Price quotes**), or in the back office **Commerce › Quotes**.
+1. Open the quote: on your website the **Quotes** page (for the people who may price
+   quotes), or in the back office **Commerce › Quotes**.
 2. In the table, **List price, net** is what the product calculated. Type your price into
    **Unit price, net**.
 3. Click **Save prices** - or, on a quote that waits for prices, **Release prices to the customer**.
@@ -60,8 +60,8 @@ cart. It is shared out over the tax rates of the quote, shown on every document 
 
 | | Who |
 |---|---|
-| Your own line prices and the discount | the people with **Price quotes** on the website, everybody who can open the quote in the back office - while **Settings › Quotes › Approvers and staff may set their own line prices** is **Yes** |
-| Regional sales managers | only their own sales partners' quotes, and only while **Regional sales managers may: release prices** is on |
+| Your own line prices and the discount | the people who may price quotes on the website, everybody who can open the quote in the back office - while **Settings › Quotes › Change prices line by line** is **Yes** |
+| Regional sales managers | only their own sales partners' quotes, with the right **Price quotes** in their role or named for quotes under **Who handles what** |
 | Closed quotes (accepted, declined, expired, ordered) | nobody - their prices are final |
 
 With the setting on **No**, quotes keep the calculated prices: a quote that waits for prices is released

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -17,10 +18,10 @@ defined('CB_VALID_ENTRY') or die();
  *    (a token minted with an alias after the code landed) comes out clean.
  *
  *    The mapping is the one expandLegacyScopes() documents: `read` becomes every read scope,
- *    `write` becomes catalog:write PLUS code:write (a `write` token could author PHP calculations,
- *    and keeping that is what makes the migration lossless), `admin` becomes the four store-running
- *    writes. Nothing is narrowed here - that is an admin's decision, not a migration's - but the log
- *    line names every token that came out holding code:write, because most of them should not.
+ *    `write` becomes catalog:write PLUS code:write (what it stood for, which makes the migration
+ *    lossless), `admin` becomes the four store-running writes. Nothing is narrowed here - that is an
+ *    admin's decision, not a migration's - and the log line names every token that came out holding
+ *    code:write, so that an admin can decide.
  *
  * A token that was `write` without `read` widens slightly: catalog:write now covers catalog:read. That
  * is rule 1 of the vocabulary working as intended, and it is logged for the same reason.

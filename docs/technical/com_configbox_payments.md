@@ -10,19 +10,19 @@ This subsystem was designed from requirements, not from the old connector layer,
 Commerce 2's payment stack. **Not here:** Commerce 2 orders (`#__cbx_order`) are paid through the
 Commerce 2 providers (`payment_providers/<key>/`, ledger `#__cbx_payment`); AI agents paying with a
 delegated credential use that stack ([agent commerce protocols](com_configbox_agent_commerce_protocols.md#agent-payments-delegated-credentials)).
-Where the PSP keys of the classic methods are kept and read: [payment secrets](com_configbox_payment_secrets.md). It serves the classic order flow (`#__cbcheckout_order_records`). The
+Where the PSP keys of the classic methods are kept and read: [payment secrets](com_configbox_payment_secrets.md). It serves the classic order flow (`#__cbx_classic_order_records` (old name `#__cbcheckout_order_records`)). The
 core is deliberately order-system-agnostic — one small binding class (`ConfigboxPaymentOrderBinding`)
 is the only place that knows about cbcheckout; a Commerce 2 binding could be added later without
 touching providers.
 
 ## 1. The five ideas
 
-1. **A payment is a first-class record.** `#__configbox_payments` holds one row per payment attempt
+1. **A payment is a first-class record.** `#__cbx_classic_payments` (old name `#__configbox_payments`) holds one row per payment attempt
    against an order: provider, flow, state, amount in **minor units**, currency, the provider's
    object reference, the bank-transfer reference. An order can have several attempts; the ledger
    shows them all.
 
-2. **Every fact is an event.** `#__configbox_payment_events` is append-only: every state change,
+2. **Every fact is an event.** `#__cbx_classic_payment_events` (old name `#__configbox_payment_events`) is append-only: every state change,
    every API call and response, every webhook (verified or refused), every admin action, with
    redacted payloads. This is the logging story — the admin timeline renders it, the file log
    (`KLog` channel `payments`) mirrors errors, and nothing about a payment is ever knowable only
@@ -148,7 +148,7 @@ kept for stores that read it.
 Client: the payment-result page (and only it) emits ONE `<script type="application/json"
 id="cbx-purchase-data">` blob — order id/number, value, currency, per-line items — **only when the
 order's payment is settled, and only once ever**: emitting sets
-`#__cbcheckout_order_records.tracking_fired_at` atomically, so a refresh, a revisit, or two racing
+`#__cbx_classic_order_records.tracking_fired_at` atomically, so a refresh, a revisit, or two racing
 tabs cannot double-fire a GA4 purchase. Integrations read the blob; they never scrape the page.
 
 ## 8. Admin surfaces
@@ -231,7 +231,7 @@ abstract class ConfigboxPaymentProvider {
     abstract public function isConfigured($settings);
     public function supportsWebhook()  { return false; }
     public function supportsPolling()  { return false; }
-    /** AMD module id for the onsite flow's page JS, or '' (see §11). */
+    /** Module name for the onsite flow's page JS, or '' (see §11). */
     public function getClientModuleId() { return ''; }
 
     /** @return ConfigboxPaymentStep redirect(url) | post(url, fields) | onsite(clientConfig) | instructions(data) | fail(msg) */
@@ -263,25 +263,25 @@ dir), so a client install can add a provider without touching the component.
 
 ## 11. What providers implement (client side — the onsite contract)
 
-The onsite flow's page JS is a provider-owned AMD module, declared by `getClientModuleId()`
-(convention: `configbox/payments/<key>`, file `assets/javascript/payments/<key>.js` — the
-`configbox` AMD prefix maps to the assets/javascript directory, so no loader config is needed;
-install-added providers use the `configbox/custom` prefix and the customization assets dir. ES2021,
-`cbj` from AMD, never a global). `configbox/paymentResult` requires the module on demand from the
+The onsite flow's page JS is a provider-owned ES module, declared by `getClientModuleId()`
+(convention: `configbox/payments/<key>`, file `assets/javascript/payments/<key>.js` — the page's import
+map has every script of that directory, so there is nothing to register;
+install-added providers use the `configbox/custom` prefix and the customization assets dir, and may be in the
+AMD format too. ES2021, `cbj` by import, never a global). `configbox/paymentResult` loads the module on demand from the
 result page's onsite slot and calls `mount()`.
 
 ```js
-define(['cbj'], function(cbj) {
-    return {
-        /**
-         * Render the PSP's payment UI into `container`.
-         * @param {HTMLElement} container   the result page's onsite slot
-         * @param {Object} clientConfig     EXACTLY what the Step carried — publishable data only
-         * @param {Object} hooks            { onSettled(providerRef), onFailed(message), returnUrl, texts }
-         */
-        mount: function(container, clientConfig, hooks) { /* provider-specific */ }
-    };
-});
+import cbj from 'cbj';
+
+export default {
+    /**
+     * Render the PSP's payment UI into `container`.
+     * @param {HTMLElement} container   the result page's onsite slot
+     * @param {Object} clientConfig     EXACTLY what the Step carried — publishable data only
+     * @param {Object} hooks            { onSettled(providerRef), onFailed(message), returnUrl, texts }
+     */
+    mount: function(container, clientConfig, hooks) { /* provider-specific */ }
+};
 ```
 
 Non-negotiables:

@@ -6,7 +6,7 @@ description: Settings that can be made in several places - the store, a customer
 
 # Which setting applies
 
-> **Audience:** store admins · **Scope:** every Commerce setting that can be made in more than one place, and the order in which those places count · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** every Commerce setting that can be made in more than one place, and the order in which those places count · **Last reviewed:** 2026-12-27
 
 **What this does** — Some settings are made once for the whole store and can then be changed for
 one customer group, one company or one product. This page lists them, says in which order the
@@ -103,7 +103,7 @@ The most specific level that says *Allowed* or *Not allowed* counts; *As the lev
 | 3 | The store | **Settings › Sales partners** › *Sales partners may change prices for their customers* |
 
 Your own line prices and the quote discount have one switch, no levels: **Settings › Quotes** ›
-*Approvers and staff may set their own line prices*. See
+*Change prices line by line*. See
 [Set your own prices on quotes](set-your-own-prices-on-quotes.md).
 
 ## Product display: "Use the store setting"
@@ -216,8 +216,7 @@ Above a limit nothing is refused - the order waits for approval. See
 ## Store-only settings
 
 Some settings exist only once, for the whole store, and are not overridden anywhere - for example
-what a regional sales manager may change (*Regional sales managers may: …*, **Settings › Sales
-partners**) and how long a quote is valid (**Settings › Quotes**). There is no payment-terms setting
+what a regional sales manager may change (**Permissions > Roles > Regional sales managers**) and how long a quote is valid (**Settings › Quotes**). There is no payment-terms setting
 per company or customer group.
 
 ## For developers

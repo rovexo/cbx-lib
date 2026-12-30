@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelPaymentProvider::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Payment\Models\PaymentProviderModel::getPropertyDefinitions()
  * Table:      #__cbx_payment_provider
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelPaymentProvider, not here.
+ * Rovexo\CbxCore\Payment\Models\PaymentProviderModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_payment_provider record, as returned by
- * ConfigboxModelPaymentProvider::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Payment\Models\PaymentProviderModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -35,7 +35,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $test_mode    Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real. [varchar(1) NOT NULL; logical: boolean]
  * @property ?string $title        Name — The name of the payment method as customers read it at checkout, one per language (`title_en_GB`, `title_de_DE`, …). A language without one shows the name of the store's main language; left empty there as well, the connector's own name is taken when the record is saved. Changing it changes the checkout from then on; an order keeps the payment method by its `provider_key`. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_de_DE  derived; de-DE text of `title`
- * @property string  $title_en_US  derived; en-US text of `title`
+ * @property string  $title_en_GB  derived; en-GB text of `title`
  * @property ?string $updated_at   Last changed — When this record was last written. Maintained automatically - never send it. [datetime NULL]
  */
 class ConfigboxRecordPaymentProvider extends stdClass {}

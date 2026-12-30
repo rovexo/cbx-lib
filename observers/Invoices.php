@@ -30,7 +30,7 @@ class ObserverInvoices {
 			// On fully automatic generation, release the invoice
 			$db = KenedoPlatform::getDb();
 			$query = "
-			UPDATE `#__cbcheckout_order_records` 
+			UPDATE `#__cbx_classic_order_records` 
 			SET `invoice_released` = '1' 
 			WHERE `id` = ".(int)$orderId;
 			$db->setQuery($query);

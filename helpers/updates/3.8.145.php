@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * System accesses: purchasing and ERP systems that order without a person (ConfigboxMachineAccess).
  *

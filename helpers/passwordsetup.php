@@ -6,7 +6,7 @@ defined('CB_VALID_ENTRY') or die();
  *
  * WHY. An account the shop makes for somebody (the classic checkout, a quote request, the store's
  * "save order" - ConfigboxModelCustomers::registerPlatformUser()) gets a random password nobody knows.
- * The registration mail used to carry that password in plain text; it carries this link instead
+ * The registration mail carries this link, never a password
  * (ConfigboxUserHelper::sendRegistrationEmail()). Same pattern as an invitation (ConfigboxInvitationHelper).
  *
  * HOW. A random 256-bit token, of which `#__cbx_password_setup` keeps only the SHA-256, valid for
@@ -152,7 +152,7 @@ class ConfigboxPasswordSetup {
 	protected static function getAccountMarks($cbUserId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `platform_user_id` FROM `#__configbox_users` WHERE `id` = :id", array('id' => (int) $cbUserId));
+		$db->setPreparedQuery("SELECT `platform_user_id` FROM `#__cbx_users` WHERE `id` = :id", array('id' => (int) $cbUserId));
 		$platformUserId = (int) $db->loadResult();
 
 		$platform = KenedoPlatform::p();
@@ -217,7 +217,7 @@ class ConfigboxPasswordSetup {
 			SELECT s.`id`, s.`user_id`, s.`is_lasting`, s.`is_own_session`, s.`password_mark`, s.`email_hash`, u.`billing_email` AS `email`, u.`billing_first_name` AS `first_name`,
 				u.`billing_last_name` AS `last_name`, u.`platform_user_id`
 			FROM `#__cbx_password_setup` AS s
-			JOIN `#__configbox_users` AS u ON u.`id` = s.`user_id`
+			JOIN `#__cbx_users` AS u ON u.`id` = s.`user_id`
 			WHERE s.`token_hash` = :hash AND s.`used_at` IS NULL AND s.`expires_at` > :now",
 			array('hash' => self::hashToken($token), 'now' => gmdate('Y-m-d H:i:s')));
 		$row = $db->loadObject();

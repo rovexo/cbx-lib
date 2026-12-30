@@ -19,9 +19,9 @@ $canDelete = ($fileSet && empty($optionTags['NODELETEFILE']) && ($this->isRequir
 		<?php if ($filename) { ?>
 
 			<?php if (!empty($pathUrl)) { ?>
-				<span><?php echo KText::_('Current file:');?></span> <a title="<?php echo hsc($pathFilesystem.'/'.$filename);?>" class="kenedo-new-tab cb-file-link" href="<?php echo $pathUrl .'/'. $filename;?>"><?php echo hsc($filename);?></a>
+				<span><?php echo KText::_('Current file:');?></span> <a title="<?php echo hsc($pathFilesystem.'/'.$filename);?>" class="kenedo-new-tab cb-file-link" href="<?php echo hsc($pathUrl.'/'.$filename);?>"><?php echo hsc($filename);?></a>
 			<?php } else { ?>
-				<span><?php echo KText::_('Current file:');?></span> <span title="<?php echo hsc($pathFilesystem.'/'.$filename);?>"><?php echo $filename;?></span>
+				<span><?php echo KText::_('Current file:');?></span> <span title="<?php echo hsc($pathFilesystem.'/'.$filename);?>"><?php echo hsc($filename);?></span>
 			<?php } ?>
 
 			<?php if ($fileMissing) { ?>

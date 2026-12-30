@@ -261,7 +261,7 @@ class ConfigboxMcpOutputSchemas {
 
 			'cbx_describe_install' => self::obj(array('version', 'platform'), array(
 				'version'         => self::str('The CBX version.'),
-				'platform'        => self::str('The host: joomla, wordpress or magento2.'),
+				'platform'        => self::str('The host: joomla, wordpress, magento2, laravel or symfony.'),
 				'languages'       => self::any('The active languages and the one this request resolved to.', 'object'),
 				'migrations'      => self::any('The migration state: versions, what is pending, whether updates are frozen and why.', 'object'),
 				'charset'         => self::any('Whether every table is utf8mb4_unicode_ci, and which are not.', 'object'),
@@ -453,6 +453,49 @@ class ConfigboxMcpOutputSchemas {
 				'steps'    => self::arr(self::str(''), 'choose-features: the steps the store now has.'),
 			)),
 
+			'cbx_translation_status' => self::obj(array('live', 'translated', 'whatNow'), array(
+				'mainLanguage' => self::str('The main language of the store.'),
+				'live'         => self::arr(self::str(''), 'The languages customers can choose.'),
+				'translated'   => self::arr(self::any('language, from, live, translator (agent or cbx; for cbx also the model and where it is changed), status, texts, open, sentBack (open again, a person did not like them), approved, worthALook; for one language also its settings and the counts by kind.'), 'The languages that are translated by machine.'),
+				'whatNow'      => self::str('The next step.'),
+			)),
+			'cbx_translation_setup' => self::obj(array('language', 'texts', 'open', 'whatNow'), array(
+				'language' => self::str('The language that was prepared.'),
+				'texts'    => self::int('How many texts it has in the source languages.'),
+				'open'     => self::int('How many wait for a translation.'),
+				'kinds'    => self::any('The counts by kind of text.'),
+				'whatNow'  => self::str('The next step.'),
+			)),
+			'cbx_translation_next' => self::obj(array('language', 'rules'), array(
+				'language'   => self::str('The language to translate into.'),
+				'rules'      => self::arr(self::str(''), 'How to translate.'),
+				'texts'      => self::arr(self::any('One place: where, texts (id => words), alsoWritten (language => id => words), nearby (other answers => translation), writtenIn.'), 'The portion.'),
+				'products'   => self::any('Product => what it is, to understand its texts.'),
+				'fixedTerms' => self::any('Term => its translation, those that are in the portion.'),
+				'openTexts'  => self::int('How many texts are not finished, the portion among them.'),
+				'finished'   => self::bool('Only when there is no portion: whether everything is done.'),
+				'whatNow'    => self::str('Only when there is no portion: the next step.'),
+			)),
+			'cbx_translation_submit' => self::obj(array('stored'), array(
+				'stored'     => self::int('How many texts were stored.'),
+				'fix'        => self::any('Text id => problem and texts: to be sent again.'),
+				'leftAlone'  => self::any('Text id => why it stays as it is.'),
+				'texts'      => self::arr(self::any('As for cbx_translation_next.'), 'The next portion.'),
+				'fixedTerms' => self::any('As for cbx_translation_next.'),
+				'openTexts'  => self::int('As for cbx_translation_next.'),
+				'finished'   => self::bool('Only when there is no portion: whether everything is done.'),
+				'whatNow'    => self::str('Only when there is no portion: the next step.'),
+			)),
+			'cbx_translation_review' => self::obj(array('accepted', 'givenOutAgain', 'texts'), array(
+				'accepted'      => self::int('How many translations were approved.'),
+				'givenOutAgain' => self::int('How many refused texts are open again.'),
+				'texts'         => self::arr(self::any('id, field, source, translation, why.'), 'What a person should look at.'),
+			)),
+			'cbx_translation_switch' => self::obj(array('language', 'live'), array(
+				'language' => self::str('The language.'),
+				'live'     => self::bool('Whether customers can choose it now.'),
+			)),
+
 			'cbx_list_agent_activity' => self::obj(array('total', 'entries'), array(
 				'total'     => self::int('How many entries match.'),
 				'offset'    => self::int('Where this page starts.'),
@@ -544,6 +587,7 @@ class ConfigboxMcpOutputSchemas {
 				'applied_core'          => self::arr(self::any(''), 'The core scripts that ran.'),
 				'applied_customization' => self::arr(self::any(''), 'The customization scripts that ran.'),
 				'fresh_install'         => self::any('Whether this was a fresh install.'),
+				'notes'                 => self::arr(self::any(''), 'What the scripts left to read, each with a level (note or warning) and a text: the views the table rename made again, a view it could not make again, a trigger that names a renamed table.'),
 			), 'What ran.'),
 			'unblock_migrations' => self::any('What was cleared and where the version pointer stands now.'),
 			'convert_charset' => self::obj(array(), array(

@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Pricing, approvals
 
 # Default texts: Pricing, approvals, dealer locator
 
-437 of the texts CBX ships, for the screen [Pricing, approvals, dealer locator](../more-commerce-pages.md).
+509 of the texts CBX ships, for the screen [Pricing, approvals, dealer locator](../more-commerce-pages.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -16,7 +16,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `ACCOUNT_REQUEST_ASKED_ON` | `Asked on` | `Igénylés napja` (Hungarian) |
 | `ACCOUNT_REQUEST_BACK` | `Back` | `Takaisin` (Finnish) |
 | `ACCOUNT_REQUEST_COMPANY_LABEL` | `Company` | `Virksomhed` (Danish) |
-| `ACCOUNT_REQUEST_COMPANY_SEARCH` | `Type a name to search` | `Proszę wpisać nazwę, aby wyszukać` (Polish) |
+| `ACCOUNT_REQUEST_COMPANY_SEARCH` | `Type a name to search` | `Saisissez un nom pour rechercher` (French (Canada)) |
 | `ACCOUNT_REQUEST_CREATE_AND_APPROVE` | `Create the company and approve` | `Bedrijf aanmaken en goedkeuren` (Dutch) |
 | `ACCOUNT_REQUEST_DECISION_MAILED` | `%s gets your decision by e-mail.` | `%s recibe su decisión por correo electrónico.` (Spanish) |
 | `ACCOUNT_REQUEST_DECLINE_CONFIRM` | `Decline the request` | `Rechazar la solicitud` (Spanish) |
@@ -32,6 +32,11 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `ACCOUNT_REQUEST_QUESTION_COMPANY` | `Which company is it for?` | `К какой компании это относится?` (Russian) |
 | `ACCOUNT_REQUEST_QUESTION_PARTNER` | `Which sales partner is it for?` | `К какому торговому партнеру это относится?` (Russian) |
 | `AGENT_LABEL_UNNAMED` | `an AI agent` | `bir yapay zekâ ajanı` (Turkish) |
+| `AGENT_LEVEL_COMPANY` | `Company "%s"` | `Entreprise « %s »` (French (Canada)) |
+| `AGENT_LEVEL_GROUP` | `Customer group "%s"` | `Groupe de clients « %s »` (French (Canada)) |
+| `AGENT_LEVEL_PARTNER` | `Sales partner "%s"` | `Partenaire commercial « %s »` (French (Canada)) |
+| `AGENT_LEVEL_PERSON` | `The person's own account` | `Собственная учетная запись пользователя` (Russian) |
+| `AGENT_LEVEL_STORE` | `Store setting for %s` | `Impostazione del negozio per %s` (Italian) |
 | `AGENT_ORDER_APPROVED_CHECKOUT_MESSAGE` | `Approved. The customer pays first: they got the checkout link by e-mail, and it is ordered once it is paid.` | `Approuvé. Le client paie d'abord : il a reçu le lien vers la caisse par courriel, la commande est passée une fois payée.` (French (Canada)) |
 | `AGENT_ORDER_APPROVED_MESSAGE` | `Approved - it is an order now. The customer was told by e-mail.` | `Goedgekeurd – het is nu een bestelling. De klant heeft bericht gekregen per e-mail.` (Dutch) |
 | `AGENT_ORDER_NOT_WAITING` | `This order is not waiting for your approval any more.` | `Cette commande n'est plus en attente de votre approbation.` (French (Canada)) |
@@ -55,13 +60,13 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `APPROVALS_DECIDE_FAILED` | `That did not work. Please try again, or decide it in the back office.` | `Operațiunea nu a reușit. Vă rugăm să încercați din nou sau să decideți în panoul de administrare.` (Romanian) |
 | `APPROVALS_DECLINE` | `Decline` | `Elutasítás` (Hungarian) |
 | `APPROVALS_DECLINE_QUOTE` | `Decline the quote` | `Rechazar el presupuesto` (Spanish) |
-| `APPROVALS_DECLINE_REASON` | `Why do you decline?` | `Dlaczego odrzucają Państwo ofertę?` (Polish) |
+| `APPROVALS_DECLINE_REASON` | `Why do you decline?` | `Pourquoi refusez-vous ?` (French) |
 | `APPROVALS_DISCOUNT_PERCENT` | `Discount, %` | `Descuento en %` (Spanish) |
 | `APPROVALS_DONE_APPROVED` | `Approved. The person who asked is told by e-mail.` | `Approvato. La persona che ha fatto la richiesta viene avvisata via e-mail.` (Italian) |
 | `APPROVALS_DONE_DECLINED` | `Declined. The person who asked is told by e-mail.` | `Rifiutato. La persona che ha fatto la richiesta viene avvisata via e-mail.` (Italian) |
 | `APPROVALS_DONE_STORE_NEXT` | `Approved. An AI agent placed this order, so it now waits for the store's approval.` | `Approuvé. Cette commande a été passée par un agent IA, elle attend donc maintenant l'approbation de la boutique.` (French (Canada)) |
 | `APPROVALS_EMPTY_HINT` | `You get an e-mail when something comes in.` | `Vous recevez un courriel dès que quelque chose arrive.` (French (Canada)) |
-| `APPROVALS_EMPTY_TITLE` | `Nothing waits for your decision` | `Nichts wartet auf Ihre Entscheidung` (German) |
+| `APPROVALS_EMPTY_TITLE` | `Nothing waits for your decision` | `Нет запросов, ожидающих Вашего решения` (Russian) |
 | `APPROVALS_FACT_AGENT` | `AI agent` | `Yapay zekâ ajanı` (Turkish) |
 | `APPROVALS_FACT_CALCULATED` | `As calculated` | `Kalkuláció szerint` (Hungarian) |
 | `APPROVALS_FACT_EMAIL` | `E-mail` | `Correo electrónico` (Spanish) |
@@ -81,7 +86,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `APPROVALS_NET` | `net` | `ekskl. moms` (Danish) |
 | `APPROVALS_NOT_FOUND` | `This approval is not there any more.` | `Ez a jóváhagyási kérelem már nem létezik.` (Hungarian) |
 | `APPROVALS_NOT_YOURS` | `This approval is not yours to give.` | `Nie mają Państwo uprawnień do udzielenia tego zatwierdzenia.` (Polish) |
-| `APPROVALS_NOTHING_DECIDED` | `Nothing decided yet` | `Még semmiről sem született döntés` (Hungarian) |
+| `APPROVALS_NOTHING_DECIDED` | `Nothing decided yet` | `Mitään ei ole vielä päätetty` (Finnish) |
 | `APPROVALS_OPENS_BACK_OFFICE` | `Opens in the back office, in a new tab` | `Se deschide în panoul de administrare, într-o filă nouă` (Romanian) |
 | `APPROVALS_OUTCOME_APPROVED` | `Approved` | `Zatwierdzono` (Polish) |
 | `APPROVALS_OUTCOME_DECLINED` | `Declined` | `Elutasítva` (Hungarian) |
@@ -95,11 +100,11 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `APPROVALS_RETURN_CONFIRM` | `Return the quote` | `Restituisci il preventivo` (Italian) |
 | `APPROVALS_RETURN_REASON` | `What should they change?` | `Wat moet er worden gewijzigd?` (Dutch) |
 | `APPROVALS_SAVE_FOR_LATER` | `Save for later` | `Enregistrer pour plus tard` (French (Canada)) |
-| `APPROVALS_SEE_QUOTE` | `See the whole quote` | `A teljes árajánlat megtekintése` (Hungarian) |
+| `APPROVALS_SEE_QUOTE` | `See the whole quote` | `Ver el presupuesto completo` (Spanish) |
 | `APPROVALS_SIGN_IN_FIRST` | `Please sign in to see the approvals that wait for you.` | `Bitte melden Sie sich an, um die Freigaben zu sehen, die auf Sie warten.` (German) |
-| `APPROVALS_SIMILAR_COMPANY` | `Your customer` | `Państwa klient` (Polish) |
+| `APPROVALS_SIMILAR_COMPANY` | `Your customer` | `Un Suo cliente` (Italian) |
 | `APPROVALS_SIMILAR_IN` | `%1$s in %2$s.` | `%1$s in %2$s.` (German) |
-| `APPROVALS_SIMILAR_NAME` | `The name is alike.` | `Nimi on samankaltainen.` (Finnish) |
+| `APPROVALS_SIMILAR_NAME` | `The name is alike.` | `Navnet er næsten det samme.` (Danish) |
 | `APPROVALS_SIMILAR_PARTNER` | `Your sales partner` | `Votre partenaire commercial` (French (Canada)) |
 | `APPROVALS_STORE_DECIDES` | `This is decided by the administration of your store.` | `Decizia aparține administrației magazinului dumneavoastră.` (Romanian) |
 | `APPROVALS_SUB_COMPANY` | `Company account for %s` | `Учетная запись компании: %s` (Russian) |
@@ -123,12 +128,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `APPROVALS_YOUR_PRICE` | `Your price` | `Il Suo prezzo` (Italian) |
 | `APPROVALS_YOUR_PRICE_FOR` | `Your price for %s` | `Prețul dvs. pentru %s` (Romanian) |
 | `COMMERCE2_APPROVAL_IN_PERSON` | `This order is above what the assistant may order. The customer approves it themselves in the shop.` | `Cette commande dépasse ce que l'assistant est autorisé à commander. Le client l'approuve lui-même dans la boutique.` (French (Canada)) |
-| `COMMERCE2_APPROVAL_MAIL_APPROVED` | `%s approved quote %s. It is an order now.` | `%s hat das Angebot %s freigegeben. Es ist jetzt eine Bestellung.` (German) |
-| `COMMERCE2_APPROVAL_MAIL_APPROVED_SUBJECT` | `Approved: quote %s is ordered` | `Onaylandı: %s numaralı teklif siparişe dönüştü` (Turkish) |
-| `COMMERCE2_APPROVAL_MAIL_CHECKOUT` | `%s approved quote %s. Check it out and pay to place the order.` | `%s hat das Angebot %s freigegeben. Bringen Sie es zur Kasse und bezahlen Sie, um zu bestellen.` (German) |
-| `COMMERCE2_APPROVAL_MAIL_CHECKOUT_SUBJECT` | `Approved: check out quote %s` | `Jóváhagyva: vigye a(z) %s árajánlatot a pénztárba` (Hungarian) |
-| `COMMERCE2_APPROVAL_MAIL_DECLINED` | `%s declined quote %s. Nothing was ordered.` | `%s ha rifiutato il preventivo %s. Non è stato ordinato nulla.` (Italian) |
-| `COMMERCE2_APPROVAL_MAIL_DECLINED_SUBJECT` | `Declined: quote %s` | `Reddedildi: %s numaralı teklif` (Turkish) |
 | `COMMERCE2_APPROVAL_NOT_OWN` | `Somebody else in your company approves this order.` | `Această comandă este aprobată de altcineva din compania dumneavoastră.` (Romanian) |
 | `COMMERCE2_APPROVAL_NOT_PENDING` | `This quote is not waiting for an approval.` | `Это коммерческое предложение не ожидает согласования.` (Russian) |
 | `COMMERCE2_APPROVAL_NOT_YOURS` | `This approval is not yours to give.` | `Nu vă revine dumneavoastră să acordați această aprobare.` (Romanian) |
@@ -137,8 +136,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_COMPANY_MEMBER_IS_PARTNER` | `That person belongs to a sales partner and cannot join a company account.` | `Cette personne appartient à un partenaire commercial et ne peut pas rejoindre un compte société.` (French (Canada)) |
 | `COMMERCE2_CUSTOMER_AREA_TITLE` | `Customer area` | `Área de clientes` (Spanish) |
 | `COMMERCE2_CUSTOMER_DECIDE_CHOOSE` | `Choose the company the applicant belongs to.` | `Choisissez la société à laquelle le demandeur appartient.` (French (Canada)) |
-| `COMMERCE2_CUSTOMER_GROUP_LABEL` | `Customer group` | `Skupina zákazníkov` (Slovak) |
-| `COMMERCE2_CUSTOMER_GROUP_UNKNOWN` | `That customer group does not exist any more. Choose another one.` | `Diese Kundengruppe gibt es nicht mehr. Bitte wählen Sie eine andere.` (German) |
 | `COMMERCE2_CUSTOMER_PAGER_LABEL` | `Pages` | `Pagina's` (Dutch) |
 | `COMMERCE2_CUSTOMER_PAGER_NEWER` | `Newer` | `Más recientes` (Spanish) |
 | `COMMERCE2_CUSTOMER_PAGER_OLDER` | `Older` | `Más antiguos` (Spanish) |
@@ -147,6 +144,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_DOC_LABEL_AUTHOR` | `Raised by` | `Opgesteld door` (Dutch) |
 | `COMMERCE2_LABEL_COMMISSION_TOTAL` | `Commission` | `Provvigione` (Italian) |
 | `COMMERCE2_LABEL_OVERAGE_SHORT` | `Overage share` | `Aandeel in meeropbrengst` (Dutch) |
+| `COMMERCE2_MANAGER_LOCKED_HINT` | `Only the administration of your store can change this.` | – |
 | `COMMERCE2_MANDATE_OVER_COMPANY` | `It is above what %s lets the buyer order per order (%s net).` | `Meghaladja azt az összeget, amelyet a következő cég rendelésenként engedélyez a vásárlónak: %s (%s nettó).` (Hungarian) |
 | `COMMERCE2_MANDATE_OVER_CONNECTION` | `It is above what the assistant may order by itself (%s net).` | `Bu tutar, asistanın kendi başına sipariş verebileceği limitin üzerinde (KDV hariç %s).` (Turkish) |
 | `COMMERCE2_MANDATE_OVER_CONNECTION_MONTH` | `With it the assistant would be above what it may order by itself per month (%s net, %s ordered so far).` | `Tämän myötä avustaja ylittäisi summan, jonka se saa tilata itsenäisesti kuukaudessa (raja %s veroton, tähän mennessä tilattu %s).` (Finnish) |
@@ -160,16 +158,16 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_DECIDE_INVALID` | `Choose to approve or to decline.` | `Válassza a jóváhagyást vagy az elutasítást.` (Hungarian) |
 | `COMMERCE2_PARTNER_EARNS` | `The sales partner earns` | `Az értékesítési partner bevétele` (Hungarian) |
 | `COMMERCE2_PARTNER_EMAIL_INVALID` | `That e-mail address is not valid.` | `Esa dirección de correo electrónico no es válida.` (Spanish) |
-| `COMMERCE2_PARTNER_FIELD_COMPANY` | `Company name` | `Nombre de la empresa` (Spanish) |
-| `COMMERCE2_PARTNER_FIELD_MISSING` | `Please fill in: %s.` | `Vă rugăm să completați: %s.` (Romanian) |
 | `COMMERCE2_PARTNER_FILTER_ALL_STATUSES` | `Every status` | `Todos los estados` (Spanish) |
 | `COMMERCE2_PARTNER_FILTER_APPLY` | `Show` | `Megjelenítés` (Hungarian) |
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT` | `The two passwords are not the same.` | `Les deux mots de passe ne sont pas identiques.` (French (Canada)) |
 | `COMMERCE2_PARTNER_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_PARTNER_ISSUES_MANY` | `%s fields need your attention - they are marked below.` | `Velden die uw aandacht nodig hebben: %s – ze zijn hieronder gemarkeerd.` (Dutch) |
-| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione - è contrassegnato qui sotto.` (Italian) |
+| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione – è contrassegnato qui sotto.` (Italian) |
 | `COMMERCE2_PARTNER_JOIN_CHOOSE` | `Choose the company the applicant belongs to.` | `Choisissez la société à laquelle le candidat appartient.` (French (Canada)) |
-| `COMMERCE2_PARTNER_MANAGER_UNKNOWN` | `That regional sales manager does not exist any more. Choose another one.` | `Этого регионального менеджера по продажам больше не существует. Выберите другого.` (Russian) |
+| `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
+| `COMMERCE2_PARTNER_PERSON_ELSEWHERE` | `%1$s already signs in for %2$s.` | `%1$s már egy másik cég nevében jelentkezik be: %2$s.` (Hungarian) |
+| `COMMERCE2_PARTNER_PERSON_NO_SUCH_ACCOUNT` | `That is not a registered shop account.` | `Это не зарегистрированная учетная запись магазина.` (Russian) |
 | `COMMERCE2_PARTNER_PRICE_INVALID` | `%s is not a price.` | `%s ei ole kelvollinen hinta.` (Finnish) |
 | `COMMERCE2_PARTNER_PRICE_NEGATIVE` | `A price cannot be below zero.` | `Un prix ne peut pas être inférieur à zéro.` (French (Canada)) |
 | `COMMERCE2_PARTNER_PRICE_TOO_HIGH` | `That price is too high. Please check it.` | `Questo prezzo è troppo alto. La preghiamo di verificarlo.` (Italian) |
@@ -204,7 +202,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_UNIT_PRICE_NET` | `Unit price, net` | `Jednotková cena bez DPH` (Czech) |
 | `COMMERCE2_REQUEST_TYPE_DIRECT` | `Direct customer` | `Klient bezpośredni` (Polish) |
 | `COMMERCE2_REQUEST_TYPE_PARTNER` | `Sales partner` | `Partenaire commercial` (French (Canada)) |
-| `COMMERCE2_REQUESTS_LOCKED` | `You can see this request. Approving and declining is done by the administration of your store.` | `Puteți vedea această solicitare. Aprobarea și respingerea sunt făcute de administrația magazinului dumneavoastră.` (Romanian) |
 | `COMMERCE2_STORE_DISCOUNT` | `Discount` | `Kedvezmény` (Hungarian) |
 | `COMMERCE2_STORE_LINE_ITEM` | `Item` | `Artículo` (Spanish) |
 | `COMMERCE2_STORE_LINE_QTY` | `Qty` | `Menny.` (Hungarian) |
@@ -218,18 +215,18 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_UNAVAILABLE_PARTNERS_TEMPORARILY` | `The partner area is not available right now. Please try again a little later. If it stays like this, please contact us.` | `Der Partnerbereich ist gerade nicht verfügbar. Bitte versuchen Sie es etwas später noch einmal. Wenn es so bleibt, kontaktieren Sie uns bitte.` (German) |
 | `COMMERCE2_UNAVAILABLE_TO_HOME` | `Go to the home page` | `Mergi la pagina principală` (Romanian) |
 | `COMMERCE2_UNAVAILABLE_TO_PRODUCTS` | `See our products` | `Onze producten bekijken` (Dutch) |
-| `COMPANY_CHANGE_NONE_OPEN` | `There is no change request waiting.` | `Nu există nicio solicitare de modificare în așteptare.` (Romanian) |
 | `COMPANY_CHANGE_REQUEST_TYPE` | `Company details change` | `Modification des données de l'entreprise` (French (Canada)) |
 | `COMPANY_CHANGE_REQUEST_TYPE_PLURAL` | `Company details changes` | `Modifications des données d'entreprise` (French (Canada)) |
 | `COMPANY_CHANGE_REQUESTS_EMPTY` | `No sales partner waits for a change of its company details. New requests show up here.` | `Geen enkele verkooppartner wacht op een wijziging van zijn bedrijfsgegevens. Nieuwe aanvragen verschijnen hier.` (Dutch) |
 | `COMPANY_CHANGE_REQUESTS_EMPTY_ANY` | `No company waits for a change of its details. New requests show up here.` | `Aucune entreprise n'attend de modification de ses données. Les nouvelles demandes apparaissent ici.` (French (Canada)) |
-| `COMPANY_REQUEST_FORM_EXPLAIN` | `What is %s?` | `Qu'est-ce que %s ?` (French (Canada)) |
+| `COMPANY_REQUEST_FORM_EXPLAIN` | `What is %s?` | `Qu'est-ce que %s ?` (French) |
 | `COMPANY_REQUEST_FORM_GROUP_MANAGER` | `Who looks after them` | `Quién se ocupa de ellos` (Spanish) |
 | `COMPANY_REQUEST_FORM_LEDE` | `Filled in from what %s told you. Check it and add what is missing.` | `%s tarafından verilen bilgilerle dolduruldu. Kontrol edin ve eksikleri tamamlayın.` (Turkish) |
 | `COMPANY_REQUEST_FORM_REQUIRED` | `needed` | `erforderlich` (German) |
 | `COMPANY_REQUEST_FORM_SUBMIT` | `Create the company and approve` | `Bedrijf aanmaken en goedkeuren` (Dutch) |
 | `COMPANY_REQUEST_FORM_TITLE` | `New company` | `Nouvelle société` (French (Canada)) |
 | `FORM_TOKEN_INVALID` | `This page was open for a long time and is no longer valid. Please reload it and try again.` | `Această pagină a fost deschisă mult timp și nu mai este valabilă. Vă rugăm să o reîncărcați și să încercați din nou.` (Romanian) |
+| `LINE_PRICES_ALLOWED` | `Allowed` | – |
 | `LINE_PRICES_BELOW_LIST_ITEM` | `%s: %s instead of %s - %s less per piece, %s less on the line` | `%s: %s, a következő helyett: %s – darabonként kevesebb: %s, a tételen kevesebb: %s` (Hungarian) |
 | `LINE_PRICES_BELOW_LIST_TITLE` | `Below the list price` | `Por debajo del precio de lista` (Spanish) |
 | `LINE_PRICES_BELOW_LIST_WARNING` | `Saved - note that these prices are below the list price:` | `Guardado – tenga en cuenta que estos precios están por debajo del precio de lista:` (Spanish) |
@@ -237,11 +234,14 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LINE_PRICES_DISCOUNT_INVALID` | `The discount is a percentage between 0 and 100.` | `Der Rabatt ist ein Prozentsatz zwischen 0 und 100.` (German) |
 | `LINE_PRICES_FAILED` | `The prices could not be saved.` | `Die Preise konnten nicht gespeichert werden.` (German) |
 | `LINE_PRICES_HINT` | `Change a unit price to quote your own; the list price stays next to it. A discount is a percentage of the lines' net. The customer sees the new prices as soon as you save them.` | `Ändern Sie einen Stückpreis, um Ihren eigenen anzubieten; der Listenpreis bleibt daneben stehen. Ein Rabatt ist ein Prozentsatz der Netto-Positionssumme. Der Kunde sieht die neuen Preise, sobald Sie sie speichern.` (German) |
+| `LINE_PRICES_INHERIT_WITH` | `As the level above (%s)` | – |
 | `LINE_PRICES_LIST_TOTAL` | `At list prices, net` | `Aux prix catalogue, avant taxes` (French (Canada)) |
 | `LINE_PRICES_LIST_UNIT` | `List price, net` | `Prix catalogue, avant taxes` (French (Canada)) |
+| `LINE_PRICES_NOT_ALLOWED` | `Not allowed` | – |
 | `LINE_PRICES_OWN` | `Own price` | `Собственная цена` (Russian) |
 | `LINE_PRICES_OWN_BELOW_LIST` | `Own price, below the list price` | `Precio propio, por debajo del precio de lista` (Spanish) |
 | `LINE_PRICES_PARTNER_CHARGES` | `The sales partner charges its customer %s` | `Az értékesítési partner ennyit számít fel az ügyfelének: %s` (Hungarian) |
+| `LINE_PRICES_PARTNER_NOT_ALLOWED` | `Prices for your customers cannot be changed here. The store sets them - please contact your sales manager.` | `Prețurile pentru clienții dumneavoastră nu pot fi modificate aici. Le stabilește magazinul – vă rugăm să contactați managerul dumneavoastră de vânzări.` (Romanian) |
 | `LINE_PRICES_QUOTE_CLOSED` | `This quote is closed - its prices can no longer be changed.` | `Dieses Angebot ist abgeschlossen – seine Preise können nicht mehr geändert werden.` (German) |
 | `LINE_PRICES_QUOTED_PRICES_HOLD` | `The customer has these prices, and they hold until the quote expires: a price can be lowered, not raised, and the discount raised, not lowered. To price it again, copy it into a new quote.` | `Clientul are aceste prețuri, iar ele rămân valabile până la expirarea ofertei: un preț poate fi scăzut, nu majorat, iar reducerea poate fi majorată, nu scăzută. Pentru a stabili din nou prețurile, copiați-o într-o ofertă nouă.` (Romanian) |
 | `LINE_PRICES_RESET` | `Back to the list price` | `Вернуть прейскурантную цену` (Russian) |
@@ -282,20 +282,23 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOCATOR_COUNTRY_ANY` | `Choose a country` | `Choisissez un pays` (French (Canada)) |
 | `LOCATOR_DETAILS` | `Details` | `Podrobnosti` (Czech) |
 | `LOCATOR_DIRECTIONS` | `Directions` | `Indicazioni stradali` (Italian) |
+| `LOCATOR_GEOCODER_GOOGLE` | `Google (uses your Google Maps key)` | `Google (folosește cheia dumneavoastră Google Maps)` (Romanian) |
+| `LOCATOR_GEOCODER_NONE` | `None - I enter the coordinates myself` | `Nenhum – introduzo as coordenadas manualmente` (Portuguese) |
+| `LOCATOR_GEOCODER_OSM` | `OpenStreetMap (free, no key needed)` | `OpenStreetMap (gratuito, nessuna chiave necessaria)` (Italian) |
 | `LOCATOR_KM` | `%s km` | `%s km` (Czech) |
 | `LOCATOR_LEAD` | `Our sales partners advise you on site, configure with you and deliver. Search by country and postal code, or let your browser tell us where you are.` | `Наши торговые партнеры проконсультируют Вас на месте, сконфигурируют продукт вместе с Вами и доставят его. Ищите по стране и почтовому индексу или позвольте браузеру сообщить нам, где Вы находитесь.` (Russian) |
 | `LOCATOR_LOCATE_DENIED` | `Your browser didn't share your location. You can search by country and postal code instead.` | `O seu navegador não partilhou a sua localização. Em alternativa, pode pesquisar por país e código postal.` (Portuguese) |
 | `LOCATOR_LOCATE_UNAVAILABLE` | `Your location couldn't be found. You can search by country and postal code instead.` | `Não foi possível determinar a sua localização. Em alternativa, pode pesquisar por país e código postal.` (Portuguese) |
 | `LOCATOR_LOCATING` | `Finding your location…` | `Se determină locația dumneavoastră…` (Romanian) |
 | `LOCATOR_LOGO_ALT` | `Logo of %s` | `Logotipo de %s` (Spanish) |
-| `LOCATOR_MAP_CONSENT_ALWAYS` | `Always load maps on this site` | `Läs alltid in kartor på den här webbplatsen` (Swedish) |
+| `LOCATOR_MAP_CONSENT_ALWAYS` | `Always load maps on this site` | `Térképek betöltése mindig ezen a webhelyen` (Hungarian) |
 | `LOCATOR_MAP_CONSENT_ASK_AGAIN` | `Ask me again` | `Volver a preguntarme` (Spanish) |
 | `LOCATOR_MAP_CONSENT_BUTTON` | `Load map` | `Charger la carte` (French (Canada)) |
 | `LOCATOR_MAP_CONSENT_FORGOTTEN` | `From the next page on, maps wait for your click again.` | `À partir de la page suivante, les cartes attendent de nouveau votre clic.` (French (Canada)) |
-| `LOCATOR_MAP_CONSENT_KEPT` | `Maps load on this site without asking.` | `Les cartes se chargent sur ce site sans vous le demander.` (French (Canada)) |
+| `LOCATOR_MAP_CONSENT_KEPT` | `Maps load on this site without asking.` | `Kartor laddas på den här webbplatsen utan att du tillfrågas.` (Swedish) |
 | `LOCATOR_MAP_CONSENT_NOTE` | `You can find sales partners with the search without the map.` | `Vous pouvez trouver des partenaires commerciaux avec la recherche, sans la carte.` (French (Canada)) |
 | `LOCATOR_MAP_CONSENT_SENDS_IP` | `Loading the map sends your IP address to Google.` | `Bij het laden van de kaart wordt uw IP-adres naar Google gestuurd.` (Dutch) |
-| `LOCATOR_MAP_CONSENT_TITLE` | `Map from Google Maps` | `Térkép a Google Mapstől` (Hungarian) |
+| `LOCATOR_MAP_CONSENT_TITLE` | `Map from Google Maps` | `Hartă de la Google Maps` (Romanian) |
 | `LOCATOR_MAP_FAILED` | `The map couldn't be loaded. The list below has every sales partner.` | `Non è stato possibile caricare la mappa. L'elenco qui sotto contiene tutti i partner commerciali.` (Italian) |
 | `LOCATOR_MAP_LABEL` | `Map of our sales partners` | `Carte de nos partenaires commerciaux` (French (Canada)) |
 | `LOCATOR_MAP_LOADING` | `Loading the map…` | `Caricamento della mappa…` (Italian) |
@@ -326,19 +329,88 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `LOCATOR_WEBSITE` | `Website` | `Strona internetowa` (Polish) |
 | `LOCATOR_YOUR_LOCATION` | `Your location` | `Az Ön tartózkodási helye` (Hungarian) |
 | `LOCATOR_ZOOM_ALL` | `Show all sales partners` | `Afficher tous les partenaires commerciaux` (French (Canada)) |
+| `MACHINE_ACCESS_ADMIN_ONLY` | `Systems that order for %s are set up by an administrator of your company account.` | `I sistemi che ordinano per %s vengono configurati da un amministratore dell'account della Sua azienda.` (Italian) |
+| `MACHINE_ACCESS_AUTH_UNKNOWN` | `Please choose how the system signs in.` | `Kérjük, válassza ki, hogyan jelentkezzen be a rendszer.` (Hungarian) |
+| `MACHINE_ACCESS_CHECK_ACTIVE` | `The access is active` | `Käyttöoikeus on aktiivinen` (Finnish) |
+| `MACHINE_ACCESS_CHECK_ACTIVE_NO` | `It waits for approval or has ended.` | `De toegang wacht op goedkeuring of is beëindigd.` (Dutch) |
+| `MACHINE_ACCESS_CHECK_ALLOWED` | `The shop lets the system in` | `Verkkokauppa päästää järjestelmän sisään` (Finnish) |
+| `MACHINE_ACCESS_CHECK_CLIENT` | `The client ID is valid` | `Asiakastunnus (client ID) on kelvollinen` (Finnish) |
+| `MACHINE_ACCESS_CHECK_CLIENT_NO` | `The client is switched off.` | `Asiakasohjelma on poistettu käytöstä.` (Finnish) |
+| `MACHINE_ACCESS_CHECK_IP` | `Addresses` | `Direcciones` (Spanish) |
+| `MACHINE_ACCESS_CHECK_IP_ANY` | `From any address.` | `Depuis n'importe quelle adresse.` (French (Canada)) |
+| `MACHINE_ACCESS_CHECK_IP_LIST` | `Only from: %s` | `Yalnızca şu adreslerden: %s` (Turkish) |
+| `MACHINE_ACCESS_CHECK_MEMBER` | `The system belongs to your company` | `Sistemul aparține companiei dumneavoastră` (Romanian) |
+| `MACHINE_ACCESS_CHECK_MEMBER_NO` | `Its account is not in the company any more.` | `Het account ervan hoort niet meer bij het bedrijf.` (Dutch) |
+| `MACHINE_ACCESS_CHECK_SECRET` | `A secret was created` | `Der er oprettet en klienthemmelighed` (Danish) |
+| `MACHINE_ACCESS_CHECK_SECRET_NO` | `Create the secret and enter it in your system.` | `Erstellen Sie das Secret und tragen Sie es in Ihrem System ein.` (German) |
+| `MACHINE_ACCESS_COMPANY_DENIED` | `Your company does not let you set up AI agents or systems.` | `Votre société ne vous autorise pas à configurer des agents IA ou des systèmes.` (French (Canada)) |
+| `MACHINE_ACCESS_CONTACT_EMAIL_INVALID` | `Please enter the e-mail address of the person who looks after the system.` | `Introduzca la dirección de correo electrónico de la persona que se ocupa del sistema.` (Spanish) |
+| `MACHINE_ACCESS_ENDED_ALREADY` | `This access has ended already.` | `Denne tilgangen er allerede avsluttet.` (Norwegian) |
+| `MACHINE_ACCESS_FIELD_CONTACT` | `Technical contact` | `Technischer Ansprechpartner` (German) |
 | `MACHINE_ACCESS_FIELD_POWERS` | `What it may do` | `O que ele pode fazer` (Portuguese (Brazil)) |
+| `MACHINE_ACCESS_FIELD_PUBLIC_KEY` | `Public key` | `Öffentlicher Schlüssel` (German) |
+| `MACHINE_ACCESS_FIELD_PURPOSE` | `What it should do` | `Для чего оно предназначено` (Russian) |
 | `MACHINE_ACCESS_FIELD_SOFTWARE` | `Which software` | `Какое программное обеспечение` (Russian) |
+| `MACHINE_ACCESS_FIELD_VOLUME` | `Expected volume` | `Przewidywany wolumen` (Polish) |
+| `MACHINE_ACCESS_IP_INVALID` | `These are not addresses or address ranges: %s` | `Ce ne sont pas des adresses ou des plages d'adresses : %s` (French (Canada)) |
+| `MACHINE_ACCESS_JWKS_EMPTY` | `The key set has no RSA or EC key this store can use.` | `Der Schlüsselsatz enthält keinen RSA- oder EC-Schlüssel, den dieser Shop verwenden kann.` (German) |
+| `MACHINE_ACCESS_JWKS_UNREACHABLE` | `The key set could not be fetched from this https address.` | `Non è stato possibile recuperare il set di chiavi da questo indirizzo https.` (Italian) |
+| `MACHINE_ACCESS_KEY_MISSING` | `Paste the system's public key, or the address of its key set (JWKS).` | `Fügen Sie den öffentlichen Schlüssel des Systems ein oder die Adresse seines Schlüsselsatzes (JWKS).` (German) |
+| `MACHINE_ACCESS_KEY_TOO_SHORT` | `An RSA key needs at least 2048 bits.` | `Az RSA-kulcsnak legalább 2048 bitesnek kell lennie.` (Hungarian) |
+| `MACHINE_ACCESS_KEY_TYPE` | `Use an RSA or an EC (P-256, P-384) key.` | `Verwenden Sie einen RSA- oder einen EC-Schlüssel (P-256, P-384).` (German) |
+| `MACHINE_ACCESS_KEY_UNREADABLE` | `This is not a public key in PEM form (-----BEGIN PUBLIC KEY-----).` | `Das ist kein öffentlicher Schlüssel im PEM-Format (-----BEGIN PUBLIC KEY-----).` (German) |
+| `MACHINE_ACCESS_KIND_COMPANY` | `Company` | `Virksomhed` (Danish) |
+| `MACHINE_ACCESS_KIND_PARTNER` | `Sales partner` | `Partenaire commercial` (French (Canada)) |
+| `MACHINE_ACCESS_KIND_PERSONAL` | `Personal account` | `Henkilökohtainen tili` (Finnish) |
+| `MACHINE_ACCESS_LIMIT_INVALID` | `Please enter an amount above zero, or leave the field empty for no limit.` | `Bitte geben Sie einen Betrag über null ein oder lassen Sie das Feld leer, wenn es keine Grenze geben soll.` (German) |
+| `MACHINE_ACCESS_MAIL_APPROVED_BODY` | `Hello, we have approved the access for {access} ({company}). {message} The next step is yours: open the page below, create the secret and enter it with the other values in your system. {page_url} Best regards {shop_name}` | `Guten Tag,\n\nwir haben den Zugang für {access} ({company}) freigegeben.\n\n{message}\n\nDer nächste Schritt liegt bei Ihnen: Öffnen Sie die Seite unten, erstellen Sie das Secret und tragen Sie es zusammen mit den anderen Werten in Ihrem System ein.\n{page_url}\n\nMit freundlichen Grüßen\n{shop_name}` (German) |
+| `MACHINE_ACCESS_MAIL_APPROVED_SUBJECT` | `The access for {access} is ready at {shop_name}` | `Prístup pre {access} v obchode {shop_name} je pripravený` (Slovak) |
+| `MACHINE_ACCESS_MAIL_CREATED_BODY` | `Hello, an access for the system {access} ({company}) was set up in our shop. Its secret was shown once to the person who set it up. You can see the access, check it and revoke it here: {page_url} Best regards {shop_name}` | `Geachte heer/mevrouw,\n\nIn onze webshop is een toegang voor het systeem {access} ({company}) ingesteld. Het geheim ervan is eenmalig getoond aan degene die de toegang heeft ingesteld.\n\nU kunt de toegang hier bekijken, controleren en intrekken: {page_url}\n\nMet vriendelijke groet\n{shop_name}` (Dutch) |
+| `MACHINE_ACCESS_MAIL_CREATED_SUBJECT` | `An access for {access} was set up at {shop_name}` | `È stato configurato un accesso per {access} presso {shop_name}` (Italian) |
+| `MACHINE_ACCESS_MAIL_DECLINED_BODY` | `Hello, we have looked at the request for an access for {access} ({company}) and cannot approve it. {message} Best regards {shop_name}` | `Geachte heer/mevrouw,\n\nWij hebben de aanvraag voor een toegang voor {access} ({company}) bekeken en kunnen deze helaas niet goedkeuren.\n\n{message}\n\nMet vriendelijke groet\n{shop_name}` (Dutch) |
+| `MACHINE_ACCESS_MAIL_DECLINED_SUBJECT` | `About your request for a system access at {shop_name}` | `Despre solicitarea dumneavoastră pentru un acces de sistem la {shop_name}` (Romanian) |
+| `MACHINE_ACCESS_MAIL_RECEIVED_BODY` | `Hello, we have received the request for an access for {access} ({company}). We will look at it and write to you as soon as it is decided. You can see the request here: {page_url} Best regards {shop_name}` | `Geachte heer/mevrouw,\n\nWij hebben de aanvraag voor een toegang voor {access} ({company}) ontvangen.\n\nWij bekijken de aanvraag en laten u weten zodra er een besluit is genomen.\n\nU kunt de aanvraag hier bekijken: {page_url}\n\nMet vriendelijke groet\n{shop_name}` (Dutch) |
+| `MACHINE_ACCESS_MAIL_RECEIVED_SUBJECT` | `Your request for a system access at {shop_name}` | `Solicitarea dumneavoastră pentru un acces de sistem la {shop_name}` (Romanian) |
+| `MACHINE_ACCESS_MAIL_REVOKED_BODY` | `Hello, the access of {access} ({company}) was ended from your account. The system cannot sign in any more. Best regards {shop_name}` | `Geachte heer/mevrouw,\n\nDe toegang van {access} ({company}) is vanuit uw account beëindigd. Het systeem kan zich niet meer aanmelden.\n\nMet vriendelijke groet\n{shop_name}` (Dutch) |
+| `MACHINE_ACCESS_MAIL_REVOKED_BY_STORE_BODY` | `Hello, we have ended the access of {access} ({company}). The system cannot sign in any more. Please contact us if you have questions. Best regards {shop_name}` | `Geachte heer/mevrouw,\n\nWij hebben de toegang van {access} ({company}) beëindigd. Het systeem kan zich niet meer aanmelden.\n\nNeem contact met ons op als u vragen hebt.\n\nMet vriendelijke groet\n{shop_name}` (Dutch) |
+| `MACHINE_ACCESS_MAIL_REVOKED_SUBJECT` | `The access for {access} at {shop_name} has ended` | `Prístup pre {access} v obchode {shop_name} bol ukončený` (Slovak) |
+| `MACHINE_ACCESS_MAIL_ROTATED_BODY` | `Hello, a new secret was created for the access of {access} ({company}). The old secret does not work any more: enter the new one in the system. If you did not expect this, look at the access here: {page_url} Best regards {shop_name}` | `Guten Tag,\n\nfür den Zugang von {access} ({company}) wurde ein neues Secret erstellt. Das alte Secret funktioniert nicht mehr: Tragen Sie das neue im System ein.\n\nWenn Sie das nicht erwartet haben, sehen Sie sich den Zugang hier an: {page_url}\n\nMit freundlichen Grüßen\n{shop_name}` (German) |
+| `MACHINE_ACCESS_MAIL_ROTATED_OVERLAP_BODY` | `Hello, a new secret was created for the access of {access} ({company}). The old secret keeps working until {until}: enter the new one in the system before then. If you did not expect this, look at the access here: {page_url} Best regards {shop_name}` | `Buongiorno,\n\nè stato creato un nuovo segreto per l'accesso {access} ({company}). Il segreto precedente continua a funzionare fino a {until}: inserisca quello nuovo nel sistema prima di tale data.\n\nSe non si aspettava questa modifica, controlli l'accesso qui: {page_url}\n\nCordiali saluti\n{shop_name}` (Italian) |
+| `MACHINE_ACCESS_MAIL_ROTATED_SUBJECT` | `New secret for {access} at {shop_name}` | `{shop_name} mağazasında {access} için yeni gizli anahtar` (Turkish) |
+| `MACHINE_ACCESS_MAIL_STORE_DECIDE` | `Approve or decline the request here:` | `Geben Sie die Anfrage hier frei oder lehnen Sie sie ab:` (German) |
+| `MACHINE_ACCESS_MAIL_STORE_DECIDE_NO_LINK` | `Approve or decline the request in the back office under Account requests.` | `Согласуйте или отклоните запрос в панели администратора, раздел «Запросы учетных записей».` (Russian) |
+| `MACHINE_ACCESS_MAIL_STORE_INTRO` | `%1$s asks for an access for a system that works in your shop without a person: %2$s.` | `%1$s solicită un acces pentru un sistem care lucrează în magazinul dumneavoastră fără intervenția unei persoane: %2$s.` (Romanian) |
+| `MACHINE_ACCESS_MAIL_STORE_REVOKED_BODY` | `The access of %1$s for %2$s was ended by the customer.` | `Az ügyfél megszüntette a hozzáférést (ügyfél: %1$s, hozzáférés: %2$s).` (Hungarian) |
+| `MACHINE_ACCESS_MAIL_STORE_REVOKED_SUBJECT` | `System access ended by the customer: %s` | `Sistem erişimi müşteri tarafından sonlandırıldı: %s` (Turkish) |
+| `MACHINE_ACCESS_MAIL_STORE_SUBJECT` | `System access requested: %s` | `Järjestelmän käyttöoikeutta pyydetty: %s` (Finnish) |
+| `MACHINE_ACCESS_NAME_MISSING` | `Please give the access a name, for example the name of your purchasing system.` | `Vă rugăm să dați un nume accesului, de exemplu numele sistemului dumneavoastră de achiziții.` (Romanian) |
+| `MACHINE_ACCESS_NAME_TOO_LONG` | `Please use at most %s characters for the name.` | `Bitte verwenden Sie höchstens %s Zeichen für den Namen.` (German) |
+| `MACHINE_ACCESS_NO_PUNCHOUT` | `This access has no PunchOut.` | `Ehhez a hozzáféréshez nem tartozik PunchOut.` (Hungarian) |
+| `MACHINE_ACCESS_NOT_API_KEY` | `This access does not sign in with an API key.` | `Dieser Zugang meldet sich nicht mit einem API-Schlüssel an.` (German) |
+| `MACHINE_ACCESS_NOT_OFFERED` | `This shop does not set up accesses for systems for your account.` | `Acest magazin nu configurează accese pentru sisteme pentru contul dumneavoastră.` (Romanian) |
 | `MACHINE_ACCESS_NOT_PENDING` | `This request is not waiting for a decision any more.` | `Denne forespørselen venter ikke lenger på en avgjørelse.` (Norwegian) |
+| `MACHINE_ACCESS_NOT_YOURS` | `This access cannot be changed from your account.` | `Dieser Zugang kann von Ihrem Konto aus nicht geändert werden.` (German) |
 | `MACHINE_ACCESS_POWER_ORDERS` | `Order - within the limits below` | `Pedir – dentro de los límites indicados abajo` (Spanish) |
 | `MACHINE_ACCESS_POWER_QUOTES` | `Configure products and request quotes` | `Configurer des produits et demander des soumissions` (French (Canada)) |
 | `MACHINE_ACCESS_POWER_READ` | `See products and prices` | `Voir les produits et les prix` (French (Canada)) |
+| `MACHINE_ACCESS_PUNCHOUT_CXML` | `PunchOut with cXML (SAP Ariba, Coupa, Jaggaer, Oracle and others)` | `cXML ile PunchOut (SAP Ariba, Coupa, Jaggaer, Oracle ve diğerleri)` (Turkish) |
+| `MACHINE_ACCESS_PUNCHOUT_NONE` | `No PunchOut` | `Pas de PunchOut` (French (Canada)) |
+| `MACHINE_ACCESS_PUNCHOUT_OCI` | `PunchOut with OCI (SAP SRM, SAP S/4HANA and others)` | `OCI ile PunchOut (SAP SRM, SAP S/4HANA ve diğerleri)` (Turkish) |
+| `MACHINE_ACCESS_PURPOSE_MISSING` | `Please tell us in a few words what the system should do in our shop.` | `Vă rugăm să ne spuneți în câteva cuvinte ce ar trebui să facă sistemul în magazinul nostru.` (Romanian) |
 | `MACHINE_ACCESS_REQUESTS_EMPTY` | `Nobody is waiting for a system access. New requests show up here.` | `Nincs függőben lévő rendszer-hozzáférési kérelem. Az új kérelmek itt jelennek meg.` (Hungarian) |
 | `MACHINE_ACCESS_REQUESTS_TITLE` | `System access` | `Rendszer-hozzáférés` (Hungarian) |
 | `MACHINE_ACCESS_REQUESTS_TITLE_PLURAL` | `System accesses` | `Rendszer-hozzáférések` (Hungarian) |
-| `MAIL_BUTTON_CHECKOUT` | `Check out` | `Tovább a pénztárhoz` (Hungarian) |
-| `MAIL_BUTTON_VIEW_ORDER` | `View your order` | `Rendelés megtekintése` (Hungarian) |
-| `MAIL_BUTTON_VIEW_QUOTE` | `View the quote` | `Árajánlat megtekintése` (Hungarian) |
+| `MACHINE_ACCESS_STATUS_ACTIVE` | `Active` | `Aktiivinen` (Finnish) |
+| `MACHINE_ACCESS_STATUS_DECLINED` | `Declined` | `Elutasítva` (Hungarian) |
+| `MACHINE_ACCESS_STATUS_PENDING` | `Waiting for approval` | `In attesa di approvazione` (Italian) |
+| `MACHINE_ACCESS_STATUS_REVOKED` | `Revoked` | `Tilbagekaldt` (Danish) |
 | `PRIVACY_POLICY_LINK` | `Privacy policy` | `Zásady ochrany osobních údajů` (Czech) |
+| `PUNCHOUT_CUSTOMER_PICK` | `Pick the customer the account shops as.` | `Выберите клиента, от имени которого делает покупки учетная запись.` (Russian) |
+| `PUNCHOUT_CUSTOMER_UNKNOWN` | `There is no customer with the ID %s. A PunchOut account shops as a customer with an account in this shop.` | `Нет клиента с ID %s. Учетная запись PunchOut делает покупки от имени клиента, у которого есть учетная запись в этом магазине.` (Russian) |
+| `PUNCHOUT_IDENTITY_MISSING` | `An account needs an identity: the user name (OCI) or sender identity (cXML) the purchasing system will send.` | `Un cont are nevoie de o identitate: numele de utilizator (OCI) sau identitatea expeditorului (cXML) pe care o va trimite sistemul de achiziții.` (Romanian) |
+| `PUNCHOUT_IDENTITY_TAKEN` | `There already is a %s account with the identity %s.` | `Учетная запись %s с идентификатором %s уже существует.` (Russian) |
+| `PUNCHOUT_NOT_OFFERED` | `This shop does not offer PunchOut: the host shop runs the cart and checkout.` | `Deze webshop biedt geen PunchOut aan: de winkelwagen en het afrekenen worden door de onderliggende webshop afgehandeld.` (Dutch) |
+| `PUNCHOUT_PROTOCOL_INVALID` | `Choose OCI or cXML.` | `Válassza az OCI vagy a cXML lehetőséget.` (Hungarian) |
 | `QUOTE_DECLINE_FINAL` | `Decline` | `Elutasítás` (Hungarian) |
 | `QUOTE_DECLINE_HINT` | `The customer gets your message by e-mail and sees it on the quote. Returned, they can amend the quote and ask again; declined is final - they can only copy it into a new request.` | `Клиент получает Ваше сообщение по e-mail и видит его в коммерческом предложении. После возврата он может изменить коммерческое предложение и запросить снова; отклонение окончательно — клиент может только скопировать его в новый запрос.` (Russian) |
 | `QUOTE_DECLINE_MAIL_BUTTON` | `Open the quote` | `Otvoriť cenovú ponuku` (Slovak) |

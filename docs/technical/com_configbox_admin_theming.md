@@ -54,7 +54,7 @@ hosts differ:
 **Why the two light-only hosts pin rather than report `auto`:** reporting `auto` would let
 `prefers-color-scheme` darken *CBX alone*, leaving a dark CBX panel sitting inside permanently light
 host chrome. Pinning light keeps the two in step. On those hosts
-[`KenedoView`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906)
+[`KenedoView`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes)
 stamps `data-bs-theme="light"` on the admin view wrapper, which also suppresses the OS fallback in
 `admin-theme.css`.
 
@@ -128,8 +128,8 @@ Two vendored widgets do not read CSS variables and need explicit per-scheme rule
 `admin-theme.css` carries for both the explicit-dark and the auto-dark cases: **Tom Select** (the
 enhanced dropdowns — control, dropdown, options, multi-select items, the remove button, and the search
 field at the top of a long dropdown, including its placeholder, which is otherwise the browser's
-`#757575` in both schemes) and **jQuery UI** (the availability datepicker and any sortable/dialog
-chrome).
+`#757575` in both schemes) and **jQuery UI**, for the widgets of a store's own scripts - the
+component's screens no longer use it, and its stylesheet comes with the script module `cbj.ui` only.
 
 Also here: the CBX heading logo is dark artwork, so it gets a legibility treatment on dark surfaces.
 
@@ -242,6 +242,6 @@ Dark get the host's values.
 
 - [`com_configbox_host_stylesheets.md`](com_configbox_host_stylesheets.md) — the per-host anti-bleed
   stylesheets, which consume these tokens
-- [`com_configbox_kenedo_view.md`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906)
+- [`com_configbox_kenedo_view.md`](com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes)
   — the view wrapper that stamps `data-bs-theme` where the host does not
 - `assets/css/admin-theme.css` — the token layer itself, documented inline

@@ -91,7 +91,7 @@ class ConfigboxPartSyncHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_RUNNING."' ORDER BY `id` DESC LIMIT 1");
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_RUNNING."' ORDER BY `id` DESC LIMIT 1");
 		$running = $db->loadAssoc();
 
 		if ($running) {
@@ -123,7 +123,7 @@ class ConfigboxPartSyncHelper {
 		$state = array('cursor' => array(), 'since' => null, 'pages' => 0);
 
 		if ($mode === self::MODE_INCREMENTAL && $adapter->supportsIncremental($settings)) {
-			$db->setQuery("SELECT `started_at` FROM `#__configbox_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_OK."' ORDER BY `id` DESC LIMIT 1");
+			$db->setQuery("SELECT `started_at` FROM `#__cbx_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_OK."' ORDER BY `id` DESC LIMIT 1");
 			$state['since'] = $db->loadResult() ?: null;
 			if ($state['since'] === null) {
 				$mode = self::MODE_FULL;
@@ -144,7 +144,7 @@ class ConfigboxPartSyncHelper {
 		$row->state = json_encode($state);
 		$row->message = NULL;
 
-		$db->insertObject('#__configbox_part_sync_log', $row, 'id');
+		$db->insertObject('#__cbx_part_sync_log', $row, 'id');
 
 		$log = (array) $row;
 		$log['done'] = false;
@@ -162,7 +162,7 @@ class ConfigboxPartSyncHelper {
 	public static function runPage($runId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `id` = ".intval($runId));
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `id` = ".intval($runId));
 		$run = $db->loadAssoc();
 
 		if (!$run) {
@@ -216,7 +216,7 @@ class ConfigboxPartSyncHelper {
 
 			}
 
-			$db->updateObject('#__configbox_part_sync_log', $update, 'id');
+			$db->updateObject('#__cbx_part_sync_log', $update, 'id');
 
 		}
 		catch (Throwable $e) {
@@ -228,13 +228,13 @@ class ConfigboxPartSyncHelper {
 			$update->status = self::STATUS_FAILED;
 			$update->finished_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 			$update->message = mb_substr($e->getMessage(), 0, 2000);
-			$db->updateObject('#__configbox_part_sync_log', $update, 'id');
+			$db->updateObject('#__cbx_part_sync_log', $update, 'id');
 
 			self::noteOnSource((int) $run['source_id'], self::STATUS_FAILED, mb_substr($e->getMessage(), 0, 500));
 
 		}
 
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `id` = ".intval($runId));
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `id` = ".intval($runId));
 		$run = $db->loadAssoc();
 		$run['done'] = ($run['status'] !== self::STATUS_RUNNING);
 
@@ -290,7 +290,7 @@ class ConfigboxPartSyncHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_RUNNING."' ORDER BY `id` DESC LIMIT 1");
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `source_id` = ".intval($sourceId)." AND `status` = '".self::STATUS_RUNNING."' ORDER BY `id` DESC LIMIT 1");
 		$run = $db->loadAssoc();
 
 		if (!$run) {
@@ -307,7 +307,7 @@ class ConfigboxPartSyncHelper {
 			$row->obsoleted_count = 0;
 			$row->state = json_encode(array('pushed' => true));
 			$row->message = NULL;
-			$db->insertObject('#__configbox_part_sync_log', $row, 'id');
+			$db->insertObject('#__cbx_part_sync_log', $row, 'id');
 			$run = (array) $row;
 		}
 
@@ -328,9 +328,9 @@ class ConfigboxPartSyncHelper {
 			self::noteOnSource((int) $sourceId, self::STATUS_OK, $update->message);
 		}
 
-		$db->updateObject('#__configbox_part_sync_log', $update, 'id');
+		$db->updateObject('#__cbx_part_sync_log', $update, 'id');
 
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `id` = ".intval($run['id']));
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `id` = ".intval($run['id']));
 		$run = $db->loadAssoc();
 		$run['done'] = ($run['status'] !== self::STATUS_RUNNING);
 		$run['batch'] = $counts;
@@ -396,14 +396,14 @@ class ConfigboxPartSyncHelper {
 					);
 
 					// This source's own record, by external id.
-					$db->setPreparedQuery("SELECT `id`, `part_number` FROM `#__configbox_parts` WHERE `source_id` = :source AND `external_id` = :external", array('source' => (int) $sourceId, 'external' => $values['external_id']));
+					$db->setPreparedQuery("SELECT `id`, `part_number` FROM `#__cbx_bom_parts` WHERE `source_id` = :source AND `external_id` = :external", array('source' => (int) $sourceId, 'external' => $values['external_id']));
 					$own = $db->loadAssoc();
 
 					if ($own) {
 
 						// The number may have changed in the ERP; it must not collide with another part.
 						if ($own['part_number'] !== $partNumber) {
-							$db->setPreparedQuery("SELECT `id` FROM `#__configbox_parts` WHERE `part_number` = :number AND `id` <> :id", array('number' => $partNumber, 'id' => (int) $own['id']));
+							$db->setPreparedQuery("SELECT `id` FROM `#__cbx_bom_parts` WHERE `part_number` = :number AND `id` <> :id", array('number' => $partNumber, 'id' => (int) $own['id']));
 							if ($db->loadResult()) {
 								KLog::log('Parts: source '.intval($sourceId).' renamed part '.intval($own['id']).' to "'.$partNumber.'", which another part already carries; the number was kept.', ConfigboxBomHelper::LOG_CHANNEL);
 							}
@@ -414,7 +414,7 @@ class ConfigboxPartSyncHelper {
 
 						$update = (object) $values;
 						$update->id = (int) $own['id'];
-						$db->updateObject('#__configbox_parts', $update, 'id');
+						$db->updateObject('#__cbx_bom_parts', $update, 'id');
 						$counts['updated']++;
 						continue;
 
@@ -422,7 +422,7 @@ class ConfigboxPartSyncHelper {
 
 					// A part with this number from somewhere else: hand-made and provisional gets
 					// ADOPTED; another source's is a configuration error, reported and skipped.
-					$db->setPreparedQuery("SELECT `id`, `source_id`, `status` FROM `#__configbox_parts` WHERE `part_number` = :number", array('number' => $partNumber));
+					$db->setPreparedQuery("SELECT `id`, `source_id`, `status` FROM `#__cbx_bom_parts` WHERE `part_number` = :number", array('number' => $partNumber));
 					$other = $db->loadAssoc();
 
 					if ($other) {
@@ -430,7 +430,7 @@ class ConfigboxPartSyncHelper {
 						if ((int) $other['source_id'] === 0 || (int) $other['source_id'] === (int) $sourceId) {
 							$update = (object) $values;
 							$update->id = (int) $other['id'];
-							$db->updateObject('#__configbox_parts', $update, 'id');
+							$db->updateObject('#__cbx_bom_parts', $update, 'id');
 							$counts['adopted']++;
 						}
 						else {
@@ -444,7 +444,7 @@ class ConfigboxPartSyncHelper {
 					$insert = (object) $values;
 					$insert->part_number = mb_substr($partNumber, 0, 100);
 					$insert->created_at = $now;
-					$db->insertObject('#__configbox_parts', $insert, 'id');
+					$db->insertObject('#__cbx_bom_parts', $insert, 'id');
 					$counts['created']++;
 
 				}
@@ -479,7 +479,7 @@ class ConfigboxPartSyncHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("UPDATE `#__configbox_parts` SET `status` = :obsolete, `updated_at` = :now WHERE `source_id` = :source AND `status` = :active AND (`last_sync_run_id` IS NULL OR `last_sync_run_id` <> :run)", array(
+		$db->setPreparedQuery("UPDATE `#__cbx_bom_parts` SET `status` = :obsolete, `updated_at` = :now WHERE `source_id` = :source AND `status` = :active AND (`last_sync_run_id` IS NULL OR `last_sync_run_id` <> :run)", array(
 			'obsolete' => ConfigboxModelParts::STATUS_OBSOLETE,
 			'now'      => KenedoTimeHelper::getNormalizedTime('now', 'datetime'),
 			'source'   => (int) $sourceId,
@@ -512,7 +512,7 @@ class ConfigboxPartSyncHelper {
 		$update->last_sync_at = KenedoTimeHelper::getNormalizedTime('now', 'datetime');
 		$update->last_sync_status = $status;
 		$update->last_sync_message = mb_substr((string) $message, 0, 500);
-		$db->updateObject('#__configbox_part_sources', $update, 'id');
+		$db->updateObject('#__cbx_part_sources', $update, 'id');
 
 		KenedoModel::getModel('ConfigboxModelPartSources')->forgetRecord($sourceId);
 
@@ -534,7 +534,7 @@ class ConfigboxPartSyncHelper {
 		$startedAt = ConfigboxScheduledJobsHelper::recordStart(ConfigboxScheduledJobsHelper::JOB_MATERIALS_SYNC, $trigger);
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `title`, `source_key`, `last_sync_at` FROM `#__configbox_part_sources` WHERE `is_active` = 1 ORDER BY `ordering`, `id`");
+		$db->setQuery("SELECT `id`, `title`, `source_key`, `last_sync_at` FROM `#__cbx_part_sources` WHERE `is_active` = 1 ORDER BY `ordering`, `id`");
 		$report = array();
 
 		foreach ($db->loadAssocList() ?: array() as $source) {
@@ -544,7 +544,7 @@ class ConfigboxPartSyncHelper {
 				continue;
 			}
 
-			$db->setQuery("SELECT `started_at` FROM `#__configbox_part_sync_log` WHERE `source_id` = ".intval($source['id'])." AND `mode` = '".self::MODE_FULL."' AND `status` = '".self::STATUS_OK."' ORDER BY `id` DESC LIMIT 1");
+			$db->setQuery("SELECT `started_at` FROM `#__cbx_part_sync_log` WHERE `source_id` = ".intval($source['id'])." AND `mode` = '".self::MODE_FULL."' AND `status` = '".self::STATUS_OK."' ORDER BY `id` DESC LIMIT 1");
 			$lastFull = (string) $db->loadResult();
 
 			$mode = ($lastFull === '' || substr($lastFull, 0, 10) !== KenedoTimeHelper::getNormalizedTime('now', 'Y-m-d')) ? self::MODE_FULL : self::MODE_INCREMENTAL;
@@ -613,7 +613,7 @@ class ConfigboxPartSyncHelper {
 	 */
 	public static function getRuns($sourceId, $limit = 20) {
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_part_sync_log` WHERE `source_id` = ".intval($sourceId)." ORDER BY `id` DESC", 0, max(1, (int) $limit));
+		$db->setQuery("SELECT * FROM `#__cbx_part_sync_log` WHERE `source_id` = ".intval($sourceId)." ORDER BY `id` DESC", 0, max(1, (int) $limit));
 		return $db->loadAssocList() ?: array();
 	}
 

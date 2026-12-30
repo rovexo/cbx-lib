@@ -271,8 +271,8 @@ class ConfigboxRuleAuthoringHelper {
 	 * Turns the authoring form into the string the engine stores, refusing anything it cannot mean.
 	 *
 	 * Validation is not politeness here. A rule that references a question of a DIFFERENT product can
-	 * never be satisfied, so the thing it governs disappears forever, silently — the same class of
-	 * bug as the cross-product selection hole, and much harder to notice because nobody gets an error.
+	 * never be satisfied, so the thing it governs disappears forever, silently — and
+	 * that is hard to notice, because nobody gets an error.
 	 *
 	 * @param mixed    $vocabulary  the caller's rule, or null/'' for "no rule"
 	 * @param int|null $productId   the product the record belongs to, for reference checking

@@ -18,7 +18,7 @@ processing.
 | `dirBase` | **Required.** Filesystem directory the file is written to. Created (recursively, 0777) if missing |
 | `urlBase` | URL base the file is served from. Without it, reads expose no `_href` |
 | `filename` | Fixed base filename, instead of the uploaded one |
-| `appendSerial` | Append a random 4-digit serial to the base name — a cache-buster, see below |
+| `appendSerial` | Append a random 4-digit number to the base name — a cache-buster, see below |
 | `allowedExtensions` | Array of permitted extensions, lower-case, without the dot |
 | `allowedMimeTypes` | Array of permitted MIME types — checked as well as the extension |
 | `maxFileSizeKb` | Upload ceiling in KB. Was `size`; a shim still routes the old key |
@@ -77,27 +77,29 @@ back-office assistant that imported a product and then saved anything in the sam
 product in the store** — the folder was fine, the file was simply gone. Relatedly, a store whose source
 file has vanished now says so instead of blaming the destination's permissions.
 
-A caller that sets `->file` itself (`ConfigboxMcpHelper::storeImageOnRecord()`) may still clear it in
+A caller that sets `->file` itself (`ConfigboxMcpHelper::attachImageFile()`) may still clear it in
 its own `finally`; that is belt and braces, not a requirement.
 
 ## How the filename is built
 
-In `getNewOriginalFilename()`, the base name is the first of these that applies:
+In `getNewOriginalFilename()` (`Framework\Properties\Files\FileNames`), the base name is the first of these that applies:
 
 1. `FILENAME_TO_RECORD_ID` in `options` → the record id.
 2. `filename` in the definition → that literal string.
 3. Otherwise → the uploaded name, lower-cased, with its extension stripped.
 
-Then, if `appendSerial` is set, `-` plus `str_pad(rand(1,1000), 4, 0)` is appended. Finally the
+Then, if `appendSerial` is set, `-` plus a random number from 1000 to 9999 is appended, one no file in the
+folder has yet. Finally the
 uploaded file's extension is put back. The extension is **always** the uploaded one — no setting
 changes it. (`PRESERVE_EXT`, which nine shipped definitions used to carry, was read by nothing and
 has been removed.)
 
 `appendSerial` exists to defeat browser and CDN caches: when the operator replaces a product image
 the new file has a different name, so nothing serves the stale one. The old file is unlinked once
-the new one is in place. Note the serial is **random, not sequential**, and `str_pad` pads on the
-right — `rand()` returning `7` gives `7000`, not `0007`. It is a cache-buster, not an ordering and
-not a collision-proof unique suffix.
+the new one is in place. The number is **random, not sequential**: no ordering. A copy gets a number in place of the
+one the name has.
+
+Without `appendSerial`, a copy is named `-1`, `-2`, … until the name is free: a copy always has a file of its own.
 
 ## Validation
 
@@ -159,16 +161,12 @@ than silently skipping the mutation.
 Use `coverAndCrop` for anything that must tile in a fixed grid (product-list thumbnails); `contain`
 when the whole image must stay visible and the container can absorb the leftover space.
 
-> **Known defect:** `cover` currently does not scale at all. `getImageCoveredWithoutCrop()` reads a
-> variable that is not in scope and so overwrites both target dimensions with `null`, returning the
-> image untouched. Use `contain` or `coverAndCrop` until that is fixed.
-
 ### Output format and quality
 
 | Param | Meaning |
 |---|---|
 | `outputFormat` | `webp` \| `jpg` (or `jpeg`) \| `png` \| `gif`. Omitted - or the literal `asInput` - means **keep the original's extension** |
-| `outputQuality` | 1–100, default **70**. Passed to `toWebp()` and `toJpeg()` only — the `png` and `gif` conversions are called without it |
+| `outputQuality` | 1–100, for `webp` and `jpg` files. Omitted, it is the picture library's own (75). `png` and `gif` have none |
 
 Every mutation is converted to the sRGB colourspace and has its colour profile removed before
 saving, so a CMYK or wide-gamut upload does not produce browser-dependent colours in its derivatives.
@@ -212,17 +210,16 @@ fresh upload is what actually works today.
 
 For a property named `image` with a `thumb` mutation, `appendDataForGetRecord()` adds:
 
-| Key | Holds | Present when |
+| Key | Holds | Empty when |
 |---|---|---|
-| `image` | the filename | always |
-| `image_href` | `urlBase` + `/` + filename | `urlBase` is set and the filename is non-empty |
-| `image_path` | `dirBase` + `/` + filename | `dirBase` is set and the filename is non-empty |
-| `image_thumb_href` | the mutation's URL | the mutation file **exists on disk** |
-| `image_thumb_path` | the mutation's filesystem path | the mutation file **exists on disk** |
+| `image` | the filename | there is none |
+| `image_href` | `urlBase` + `/` + filename; no such key without `urlBase` | there is no filename |
+| `image_path` | `dirBase` + `/` + filename | there is no filename |
+| `image_thumb_href` | the mutation's URL | its file is not on disk |
+| `image_thumb_path` | the mutation's filesystem path | its file is not on disk |
 
-The mutation keys are driven by what is on disk, not by what the definition declares — so a record
-uploaded before a mutation was added simply has no key for it. Consumers must treat them as
-optional; there is no placeholder.
+Every record has every key the definition calls for. A record uploaded before a mutation was added has `''` for it: check
+for that, there is no placeholder.
 
 That underscore is deliberate and always was: `image` and `file` were already following the
 convention that `translatable` was not.

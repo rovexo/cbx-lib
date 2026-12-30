@@ -1,23 +1,23 @@
 ---
 sidebar_position: 13
 sidebar_label: Decide approvals
-description: Everything that waits for the store's yes or no - the lists of people who decide it, the Approvals page on your website, the website group for approvers, and the setup checklist items that go with it.
+description: Everything that waits for the store's yes or no - who decides it, the Approvals page on your website, the website group for approvers, and the setup checklist items that go with it.
 ---
 
 # Decide approvals
 
-> **Audience:** store admins · **Scope:** the Settings section **Approvals** (who decides), the permission **Decide approvals**, the storefront page **Approvals**, the website groups and the setup checklist items that go with them · **Last reviewed:** 2026-12-14
+> **Audience:** store admins · **Scope:** who decides requests (the screen **Permissions**), the storefront page **Approvals**, the website groups and the setup checklist items that go with them · **Last reviewed:** 2026-12-27
 
 **What this does** — Several things in your store wait for somebody's yes or no: a company that
 wants to become a sales partner, a customer who asks for a company account, a partner that wants
 its company details changed, a customer who asks to use an AI agent, an order an AI agent placed,
-a quote whose prices you release. All of them are decided the same way, by the people you list
-for them. Those people are told by e-mail, see everything that waits for them on one page of your
-website, and whoever decides first decides.
+a quote whose prices you release. All of them are decided the same way, by the people whose role says so
+or whom you name for them. Named people are told by e-mail, everybody sees what waits for them on one
+page of your website, and whoever decides first decides.
 
-> **Where this lives:** who decides is in **Settings**, section **Approvals** (shown while Commerce
-> is switched on); the page is a menu item of your website. The back-office screens you know stay
-> where they are.
+> **Where this lives:** who decides is on the screen **Permissions** in the CBX menu (see
+> [Decide who may do what](../settings/decide-who-may-do-what.md)); the page is a menu item of your
+> website. Requests are also listed on the back-office screens below.
 
 ## What waits for a decision
 
@@ -27,6 +27,7 @@ website, and whoever decides first decides.
 | **Company account requests** | A customer's request for a company account | **Commerce › Account requests** |
 | **Company details changes** | A partner's or a company account's request to change its company details | The company's record in **Commerce › Companies** |
 | **AI agent use** | A customer's request to use an AI agent | **Commerce › Account requests** |
+| **Access for systems** | A customer's request to connect a system of theirs | **Commerce › Account requests** |
 | **Orders placed by AI agents** | An order an AI agent placed, held until you approve it | **Commerce › Agent orders to approve** |
 | **Quotes waiting for prices** | A quote with manual pricing, waiting for your prices | The quote in **Commerce › Quotes**; on the website also the **Quotes** pricing page |
 
@@ -36,64 +37,67 @@ customer area or on the same **Approvals** page, and nobody at your store is tol
 
 ## Who decides
 
-1. Open **Settings** and the section **Approvals**.
-2. **Who decides** has one list per kind of request, and a first list **Every kind**. Only the
-   kinds your store works with are shown.
-3. To add somebody, type part of their name or e-mail address into **Add** under the list and pick
-   them. Any user account of your website can be added - your staff, or a customer who decides for
-   you. To take somebody off, press **Remove** next to them.
-4. Press **Save**. Nothing changes until you save.
+Two things let somebody decide: a right in their role, or their name under **Who handles what**.
 
-Fill in **Every kind** with the people who decide everything. Fill in a kind's own list only where
-other people decide it; **a kind that lists nobody uses Every kind**.
+### The rights in a role
 
-**Being on a list is what lets somebody decide.** They can approve and decline in the back office
-and on the website's **Approvals** page, and they get **one e-mail per new request**, in their own
-language, with a link to the page.
+| Right | Decides |
+|---|---|
+| **Approve accounts** | Sales partner and company account requests, company details changes, AI agent use, access for systems |
+| **Approve AI agent orders** | Orders placed by AI agents |
+| **Price quotes** | Quotes waiting for prices |
 
-Only user accounts can be listed. People without an account cannot decide; to inform them, give
-them an account (or forward the e-mails from somebody's mailbox).
+Give them on **Permissions > Roles**. Ready-made roles carry them: **Customer service** approves accounts,
+**Quote desk** prices quotes, **Store manager** and **Store approvers** have all three. Full
+administrators may always decide. See [Decide who may do what](../settings/decide-who-may-do-what.md).
+
+### Who is told
+
+1. Open **Permissions > Who handles what**.
+2. Press **Change** on the row of a kind. **Every kind that names nobody** is the first row: fill it
+   with the people who decide everything, and a kind's own row only where other people decide it.
+   **Quotes waiting for prices** always has its own list.
+3. Type part of a name or an e-mail address to add somebody - your staff, or a customer who decides
+   for you. On Magento you pick administration users whose role opens CBX, no customers. **Remove** takes
+   them off.
+4. Press **Save**.
+
+Named people get **one e-mail per new request**, in their own language, with a link to the page.
+Naming somebody lets them decide that kind only, also without the right. Only somebody who has the
+right for a kind can choose its people. If you name nobody, everybody with the right may decide, but
+nobody is told by e-mail.
+
+On **AI agent use** and **Quotes waiting for prices** you can also switch on **Ask the regional manager
+first**.
+
+Only user accounts can be named. To inform somebody without one, give them an account.
 
 ### The website group for approvers
 
-Under the lists, **Website group for approvers** chooses one group of your website. The dropdown
-shows the groups as a tree - a group further down is indented with a dash per level - and you can
-type to find one.
+Open **Settings**, section **Website groups**. **Website group for approvers** chooses one group of your
+website. The dropdown shows the groups as a tree - a group further down is indented with a dash per
+level - and you can type to find one.
 
-> People who approve are added to this group. It only decides who sees the Approvals menu item.
+People you name to decide requests or to price quotes are put into this group, and taken out again when
+you remove them, unless they were in it before. The group does not let anybody decide - it only shows
+them the menu items. Give the **Approvals** menu item the access level of this group (the access level
+**Approvers** includes it already). Choose **None - nobody is put in a group** if you show the menu item
+some other way.
 
-Everybody you add to a list is put into this group; everybody you remove is taken out again, unless
-they were in it before you added them. The group does not let anybody decide - the lists do. Give
-the **Approvals** menu item the access level of this group (the access level **Approvers** includes
-it already). Choose **None - nobody is put in a group** if you show the menu item some other way.
+### Regional sales managers
 
-The quote pricers have their own group, **Website group for quote pricing** in **Settings ›
-Quotes**, next to **People who price quotes** - a list that works the same way.
-
-### The permission "Decide approvals"
-
-Besides the lists, the permission **Decide approvals** (on Joomla under **System › Global
-Configuration › ConfigBox › Permissions**) lets a whole group decide - your store staff, your
-regional sales managers, Super Users always. They see the requests on the page and in the back
-office, but are told by e-mail only if they are on a list.
-
-**Quotes waiting for prices are the exception.** They are decided by the permission **Price
-quotes**, not **Decide approvals**, and who is told is set in **Settings › Quotes** - see
-[Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing).
-Somebody in **Store approvers** without **Price quotes** does not see them on the page.
-
-**Regional sales managers** may decide less than your other staff:
+A regional sales manager decides for their own sales partners only, with the rights of their role:
 
 | Kind | A regional sales manager decides |
 |---|---|
-| **Sales partner account requests** | Requests in their own territory, and only while your store lets managers decide requests |
+| **Sales partner account requests** | Requests in their own territory |
 | **Company details changes** | For the companies of their own partners |
-| **AI agent use** | Where the AI agent settings let the customer's regional sales manager decide. Such a request goes to that manager, not to the people under **Who decides** |
-| **Quotes waiting for prices** | The quotes of their own partners, while your store lets managers release the prices of quotes |
+| **AI agent use**, **Access for systems** | Where the regional manager is asked first: for the companies they look after |
+| **Quotes waiting for prices** | The quotes of their own partners |
 | **Company account requests**, **Orders placed by AI agents** | Never |
 
-Somebody who is on no list and has no permission still sees a request on the back-office screens,
-but cannot decide it.
+Somebody who may open a request in the back office but has no right for it and is not named cannot
+decide it.
 
 ## The Approvals page
 
@@ -140,16 +144,36 @@ The page shows **exactly what the signed-in person may decide** - nothing more:
 - **Decided** lists the recent decisions, with what it was, the decision, by whom and when. A quote links to its pricing
   page; another request links to its back-office screen (in a new tab) for your staff who work in the back office.
 
-The items have no back-office button any more: what used to need the back office for a quote is
-done on the page. A quote's pricing page still has **In the back office**, which opens a new tab.
+A quote's pricing page has **In the back office**, which opens a new tab.
 
 The customer area's **Approvals** tab links here too: **All approvals that wait for you, on one
 page**.
 
+### On Magento: sign in on the website
+
+On Magento the people who decide are users of the administration. They can use the Approvals page without opening the
+administration:
+
+1. Open the link in the e-mail about a request, or the address shown under **Permissions › Who handles what ›
+   Deciding on the website**.
+2. Sign in with your user name and password of the administration.
+3. Confirm the second step, if your administration asks for one: the code from your authenticator app or from Authy, or
+   your security key.
+
+You then see what waits for you, decide, and price quotes. You are not signed in to the administration. After 30 minutes
+without activity the page signs you out.
+
+- A customer account does not work there.
+- A security key works when your shop and your administration have the same domain. Duo works in the administration only.
+- Wrong passwords count as in the administration: after too many the user is locked for a while.
+- If your administration is open to certain networks only, that does not hold for this page.
+
+Somebody with **Settings: Manage** can switch this off in the same place. The e-mails then lead to the back office.
+
 ## The back-office screens are shortcuts
 
-The screens you used so far work as before: **Account requests**, a company's change requests on
-its record, the agent orders waiting in **Orders**, a quote's price release. They and the page
+**Account requests**, a company's change requests on
+its record, the agent orders waiting in **Orders**, a quote's price release: these back-office screens and the page
 decide the same thing in the same way, and leave the same record behind. Use whichever is at hand.
 
 ## First decision wins
@@ -172,19 +196,17 @@ Install and upgrade create them:
 | **Sales partners** | Registered | The people of your approved sales partners |
 | **Direct customers** | Registered | Every other customer account |
 | **Approvers** | Registered | Everybody who decides on the website - the approvers and administrators of your customers' companies, and your own approvers through the group below |
-| **Store approvers** | Approvers | Your own people who decide the store's approvals - everybody on the lists of **Who decides** is put in it. This group holds **Decide approvals** |
-| **Quote pricing** | Registered | Your people who price quotes on the website - everybody on **People who price quotes** is put in it. This group holds **Price quotes** |
+| **Store approvers** | Approvers | Your own people who decide the store's approvals and price quotes on the website - everybody named under **Who handles what** is put in it. The group is made with the three rights to decide |
 
-With them come the access levels **Sales partners**, **Direct customers**, **Approvers** and
-**Quote pricing**. The **Approvers** level is the one the **Approvals** menu item uses, **Quote
-pricing** the one of the **Quotes** pricing page; both also include your store staff and regional
-sales managers.
+With them come the access levels **Sales partners**, **Direct customers** and **Approvers**. The
+**Approvals** menu item uses **Approvers**, which also includes your store approvers and regional sales
+managers.
 
-**Which group gets whom** is set in **Settings › Approvals**: **Website group for approvers**
-(your own people on the lists), **Website group for sales partners**, **Website group for direct
-customers** and **Website group for company approvers** (the approvers and administrators of your
-customers' companies). Each dropdown shows the groups as a tree and can be searched. Choose **None -
-nobody is put in a group** to leave a kind out.
+**Which group gets whom** is set in **Settings**, section **Website groups**: **Website group for approvers**
+(your own people), **Website group for sales partners**, **Website group for direct customers** and
+**Website group for company approvers** (the approvers and administrators of your customers' companies).
+Each dropdown shows the groups as a tree and can be searched. Choose **None - nobody is put in a group**
+to leave a kind out.
 
 Accounts are put into their group **when they are created and every time they sign in**.
 Back-office accounts are not touched, and somebody whose sales partner application still waits gets
@@ -218,31 +240,16 @@ knows them can put them in the right group in the website's user list.
 Your developer or host can run the same thing again from the command line:
 `configbox:groups:backfill`, with `--dry-run` to only see what it would do.
 
-## What happened to the e-mail addresses
-
-Until December 2026 the people told about approvals could also be groups and plain e-mail
-addresses (**Others, by e-mail only**). Since then it is all about user accounts. The update
-changed what you had:
-
-- an e-mail address that belongs to an account of your website became that account - who can
-  decide now;
-- a group became its members who could decide approvals;
-- an address that belongs to no account was removed.
-
-The first time you open **Settings › Approvals** after the update, a note lists who was put on the
-lists with their account and which addresses were removed. It is shown once. To keep somebody
-whose address was removed, make them an account and add it.
-
 ## The setup checklist
 
 The dashboard's **Store setup** card has these items for approvals:
 
 | Item | Level | What to do |
 |---|---|---|
-| **Nobody is told about new sales partner requests** / **company account requests** / **AI agent requests and agent orders** | Important | Nobody who can decide is named for that kind, nor under **Every kind**. **Open the setting** and pick people |
-| **Only Super Users can decide approvals** | Recommended | No group holds **Decide approvals**. **Open the permissions** and give it to **Store approvers** or your staff's group |
-| **Some people named to decide approvals cannot sign in** | Recommended | Lists the accounts on **Who decides** or **People who price quotes** that are blocked or no longer on your website. **Open the setting** and remove them, or unblock their accounts |
-| **Nobody is told about quotes that wait for prices** | Recommended | **People who price quotes** in **Settings › Quotes** names nobody. **Open the setting** and pick people |
+| **Nobody is told about new sales partner requests** / **company account requests** / **AI agent requests and agent orders** | Important | Nobody who can decide is named for that kind. **Open Who handles what** and pick people |
+| **Only full administrators can decide requests** | Recommended | No role has the right **Approve accounts**. **Open Permissions** and give it to a role, or name people under **Who handles what** |
+| **Requests wait, and nobody who is told about them can act** / **Some people who handle requests cannot do it yet** | Important / Recommended | Lists named people and what is missing, for example a blocked account. **Open Who handles what** and name somebody else, or put it right on the person's page under **Permissions > People** |
+| **Nobody is told about quotes that wait for prices** | Recommended | Nobody is named for **Quotes waiting for prices**. **Open Who handles what** and pick people |
 | **`n` accounts are in no group of your shop** | Recommended | The accounts the upgrade could not place (the first 20). **Open the user list** and put the customers among them in **Direct customers** or **Sales partners** |
 | **User groups for your kinds of account are missing** | Recommended | Also says when a group could not be made because Registered is missing. **Create the missing groups** |
 | **Pages of the shop are missing from the menu** | Recommended | Includes the **Approvals** page and the **Quotes** pricing page. **Create the missing menu items** |
@@ -251,20 +258,20 @@ See [Set up the store: the checklist](../getting-started/set-up-the-store-the-ch
 
 ## Good to know
 
-- **Super Users can always decide**, whatever the groups say.
+- **Full administrators can always decide**, whatever the roles say.
 - **A partner request decided on the page** can be approved for one of your existing companies or
   as a new company - the same choice as on **Account requests**. Completing the new company (partner
   code, prices, territories) is done on its record afterwards.
 - **Only accounts are told.** A shared mailbox or a colleague who only needs to know needs an
-  account of their own to be on a list - and whoever is on a list can decide.
+  account of their own to be named - and whoever is named can decide.
 - **The customers' side is unchanged:** whoever asked gets the decision by e-mail, wherever you
   decided it.
 
-> **Platform note:** the permission, the groups and the access levels are set up on Joomla. On
+> **Platform note:** the groups and the access levels are set up on Joomla. On
 > WordPress the groups are roles and there are no access levels - show the **Approvals** menu
 > entry to approvers with your theme's or a plugin's visibility rules; this has not been checked on
-> a running WordPress store yet. On Magento 2 approvals are not wired yet, and the website group
-> settings are not shown.
+> a running WordPress store yet. On Magento 2 your administration users decide in the back office
+> or on the website ([below](#on-magento-sign-in-on-the-website)), and the website group settings are not shown.
 
 ## Related
 

@@ -83,10 +83,8 @@ class ConfigboxAddressWords {
 		// The checkout's word: an address starts with it where no menu item leads to the checkout
 		$words = array_merge($words, ConfigboxStepAddresses::getReservedWords());
 
-		// The store team's pages have addresses of their own there (approvals, quote-pricing)
-		if (KenedoPlatform::getName() == 'wordpress') {
-			$words = array_merge($words, array_values(KenedoPlatformWordpress::STOREFRONT_PAGE_PATHS));
-		}
+		// Pages that have an address of the website system's own (approvals, quote-pricing on WordPress)
+		$words = array_merge($words, \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\Urls::class)->getWordsOfPageAddresses());
 
 		KenedoObserver::triggerEvent('onConfigboxGetReservedAddressWords', array(&$words));
 

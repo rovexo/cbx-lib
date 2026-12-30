@@ -1,4 +1,11 @@
 <?php
+
+use Rovexo\CbxCore\Access\Staff\Readiness\StuckRequests;
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\OnlyWhere;
+use Rovexo\CbxCore\Framework\Platform\StaffRights;
+use Rovexo\CbxCore\Framework\Platform\Urls;
+
 defined('CB_VALID_ENTRY') or die();
 
 /**
@@ -31,6 +38,7 @@ defined('CB_VALID_ENTRY') or die();
  *   unpayable-orders          Recommended unpaid classic orders whose payment method was deleted or moved to
  *                                        another connector - orders keep no credentials, so they cannot be
  *                                        charged online (ConfigboxPaymentSecrets::getUnpayableOrders)
+ *   second-administrator      Recommended one full administrator only: nobody else could reset their sign-in
  *   menu-items                Recommended the site's menus have no item for a storefront page, per
  *                                        language (one click)
  *   ai-assistant-key          Important  an AI assistant is switched on and has no API key
@@ -68,6 +76,7 @@ class ConfigboxSetupChecks {
 	const CHECKS = array(
 		'store-email'             => array('method' => 'checkStoreEmail',          'step' => 'business', 'field' => 'shopemailsales'),
 		'store-website'           => array('method' => 'checkStoreWebsite',        'step' => 'business', 'decidesStep' => false, 'field' => 'shopwebsite'),
+		'site-address'            => array('method' => 'checkSiteAddress',         'step' => ''),
 		// Legal and tax (package S): a missing legal text, and the reminders of compliance steps set up later
 		'legal-texts'             => array('method' => 'checkLegalTexts',          'step' => 'legal'),
 		'compliance-country'      => array('method' => 'checkLaterCountry',        'step' => 'country',  'decidesStep' => false),
@@ -83,6 +92,7 @@ class ConfigboxSetupChecks {
 		'preferred-currencies'    => array('method' => 'checkPreferredCurrencies', 'step' => 'prices', 'decidesStep' => false),
 		'approvals-permission'    => array('method' => 'checkApprovalsPermission', 'step' => 'roles'),
 		'approvals-recipients'    => array('method' => 'checkApprovalDeciders',    'step' => 'roles'),
+		'second-administrator'    => array('method' => 'checkSecondAdministrator', 'step' => 'roles', 'decidesStep' => false),
 		'quote-pricers'           => array('method' => 'checkQuotePricers',        'step' => 'roles'),
 		'ai-assistant-key'        => array('method' => 'checkAssistantKey',        'step' => 'assistant'),
 		'payment-methods'         => array('method' => 'checkPaymentMethods',      'step' => 'shop'),
@@ -249,6 +259,13 @@ class ConfigboxSetupChecks {
 	}
 
 	/**
+	 * @return string Permissions, Who handles what
+	 */
+	protected static function handlesLink() {
+		return self::screenLink('adminpermissions', 'index.php?option=com_configbox&controller=adminpermissions&screen=handles');
+	}
+
+	/**
 	 * The link to a back-office screen, or '' for somebody who may not open it: a link that only leads to
 	 * the refusal is no fix. The card then says who can do it (see the dashboard template).
 	 *
@@ -303,6 +320,44 @@ class ConfigboxSetupChecks {
 			KText::_('SETUP_CHECK_STORE_EMAIL_WHY', 'Your copies of the e-mails about new orders and quote requests go to this address, and the store’s e-mails are sent from it. Without it, nobody at the store hears of a new order.'));
 		$item->fixLink = self::screenLink('adminshopdata', 'index.php?option=com_configbox&controller=adminshopdata');
 		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_STORE_INFORMATION', 'Open Store Information');
+
+		return $item;
+	}
+
+	/**
+	 * The setting "Shop address" names another address than the one the shop is open under: after a move, or on a copy
+	 * of the shop, the links in the e-mails of scheduled jobs would lead to the other one. A `www.` does not count.
+	 * Only where the setting is asked for (OnlyWhere::SHOP_ADDRESS_IS_ASKED).
+	 */
+	protected static function checkSiteAddress() {
+
+		if (!Cbx::get(OnlyWhere::class)->is(OnlyWhere::SHOP_ADDRESS_IS_ASKED)) {
+			return null;
+		}
+
+		$enteredHost = self::getHostOf(Cbx::get(\Rovexo\CbxCore\Store\SiteAddress::class)->getEntered());
+		$shopHost = self::getHostOf((string) KenedoPlatform::p()->getUrlBase());
+
+		if ($enteredHost === '' || $shopHost === '') {
+			return null;
+		}
+
+		// A store with several addresses names them all here
+		$ownHosts = array($shopHost);
+		KenedoObserver::triggerEvent('onConfigboxGetShopHosts', array(&$ownHosts));
+
+		foreach ($ownHosts as $host) {
+			if (preg_replace('#^www\.#', '', self::getHostOf((string) $host)) === preg_replace('#^www\.#', '', $enteredHost)) {
+				return null;
+			}
+		}
+
+		$item = self::item('site-address', self::LEVEL_RECOMMENDED,
+			KText::_('CBX_SITE_ADDRESS_CHECK_TITLE', 'Links in some e-mails lead to another address'),
+			sprintf(KText::_('CBX_SITE_ADDRESS_CHECK_PROBLEM', 'Shop address in the settings is %s, but your shop runs on %s.'), $enteredHost, $shopHost),
+			KText::_('CBX_SITE_ADDRESS_CHECK_WHY', 'E-mails that your server sends by itself, such as reminders, link to the address in the settings. After a move to another domain, and on a copy of your shop, it has to be changed by hand. If the other address is right, ignore this.'));
+		$item->fixLink = self::settingsLink('site_address_start');
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
 
 		return $item;
 	}
@@ -409,10 +464,10 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('notify-partner-requests', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_PARTNER_REQUESTS_TITLE', 'Nobody is told about new sales partner requests'),
-			KText::_('SETUP_CHECK_APPROVALS_PARTNER_PROBLEM', 'Under Approvals, Who decides names nobody who can decide sales partner requests.'),
+			KText::_('SETUP_CHECK_HANDLES_PARTNER', 'Under Permissions, Who handles what names nobody who can decide sales partner requests.'),
 			KText::_('SETUP_CHECK_PARTNER_REQUESTS_WHY', 'Companies that apply to become sales partners then only show in the list of account requests – and wait until somebody happens to look. The requests for company accounts and for AI agent use go to the same people unless you name others.'));
-		$item->fixLink = self::settingsLink('approvals_start');
-		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
+		$item->fixLink = self::handlesLink();
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_HANDLES', 'Open Who handles what');
 
 		return $item;
 	}
@@ -429,11 +484,11 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('notify-company-requests', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_COMPANY_REQUESTS_TITLE', 'Nobody is told about new company account requests'),
-			KText::_('SETUP_CHECK_APPROVALS_COMPANY_PROBLEM', 'Under Approvals, Who decides names nobody who can decide company account requests – neither for them nor for every kind.'),
+			KText::_('SETUP_CHECK_HANDLES_COMPANY', 'Under Permissions, Who handles what names nobody who can decide company account requests – neither for them nor for every kind.'),
 			KText::_('SETUP_CHECK_COMPANY_REQUESTS_WHY', 'A customer who asks for a company account waits until you approve it. If the request reaches the wrong person, or nobody, the customer waits.'));
 
-		$item->fixLink = self::settingsLink('approvals_start');
-		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
+		$item->fixLink = self::handlesLink();
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_HANDLES', 'Open Who handles what');
 
 		return $item;
 	}
@@ -463,11 +518,11 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('notify-agent', self::LEVEL_IMPORTANT,
 			KText::_('SETUP_CHECK_AGENT_TITLE', 'Nobody is told about AI agent requests and agent orders'),
-			KText::_('SETUP_CHECK_APPROVALS_AGENT_PROBLEM', 'Under Approvals, Who decides names nobody who can decide them.'),
+			KText::_('SETUP_CHECK_HANDLES_AGENT', 'Under Permissions, Who handles what names nobody who can decide them.'),
 			KText::_('SETUP_CHECK_AGENT_WHY', 'Customers who ask to use an AI agent, and orders an agent placed that wait for your approval, wait for somebody at the store. Nobody told means they wait.'));
 
-		$item->fixLink = self::settingsLink('approvals_start');
-		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
+		$item->fixLink = self::handlesLink();
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_HANDLES', 'Open Who handles what');
 
 		return $item;
 	}
@@ -488,25 +543,24 @@ class ConfigboxSetupChecks {
 
 		$platform = KenedoPlatform::p();
 
-		if (ConfigboxCommerce2Settings::isEnabled() == false || !method_exists($platform, 'isCapabilityGrantedToAnyGroup') || $platform->isCapabilityGrantedToAnyGroup(ConfigboxApprovals::CAPABILITY)) {
+		if (ConfigboxCommerce2Settings::isEnabled() == false || !method_exists($platform, 'isCapabilityGrantedToAnyGroup') || $platform->isCapabilityGrantedToAnyGroup(ConfigboxApprovals::CAPABILITY) !== false) {
 			return null;
 		}
 
 		$item = self::item('approvals-permission', self::LEVEL_RECOMMENDED,
-			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_TITLE', 'Only Super Users can decide approvals'),
-			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_PROBLEM', 'No user group has the permission Decide approvals.'),
-			KText::_('SETUP_CHECK_APPROVALS_PERMISSION_WHY', 'Requests for accounts and orders that wait for the store are decided by the people who have this permission – in the back office and on the Approvals page of your website. Give it to the group “Store approvers” or to your staff’s group under Options, Permissions.'));
+			KText::_('SETUP_CHECK_NO_APPROVER_TITLE', 'Only full administrators can decide requests'),
+			KText::_('SETUP_CHECK_NO_APPROVER_PROBLEM', 'No role has the right Approve accounts.'),
+			KText::_('SETUP_CHECK_NO_APPROVER_WHY', 'Account requests and what else waits for the store are decided in the back office and on the Approvals page of your website. Give the right to a role, or name people under Who handles what.'));
 
-		$item->fixLink = method_exists($platform, 'getPermissionsUrl') ? (string) $platform->getPermissionsUrl() : KLink::getRoute('index.php?option=com_config&view=component&component=com_configbox', false);
-		$item->fixLabel = KText::_('SETUP_CHECK_APPROVALS_PERMISSION_FIX', 'Open the permissions');
+		$item->fixLink = self::screenLink('adminpermissions', 'index.php?option=com_configbox&controller=adminpermissions');
+		$item->fixLabel = KText::_('PERMISSIONS_NOTICE_OPEN', 'Open Permissions');
 
 		return $item;
 	}
 
 	/**
-	 * Accounts listed in Settings › Approvals (or under People who price quotes) that cannot act: blocked,
-	 * or no longer on the website. Since 3.8.285 only accounts decide - the e-mail-only addresses this
-	 * check listed before are gone.
+	 * People named under Permissions, Who handles what, who cannot act: blocked, gone, or something they need is missing
+	 * (Access\Staff\Readiness\ReadyCheck). Important while requests wait that nobody else is told about.
 	 */
 	protected static function checkApprovalDeciders() {
 
@@ -514,29 +568,57 @@ class ConfigboxSetupChecks {
 			return null;
 		}
 
-		$item = self::item('approvals-recipients', self::LEVEL_RECOMMENDED,
-			KText::_('SETUP_CHECK_APPROVALS_ACCOUNTS_TITLE', 'Some people named to decide approvals cannot sign in'),
-			KText::_('SETUP_CHECK_APPROVALS_ACCOUNTS_PROBLEM', 'These accounts are listed to decide requests or price quotes, but are blocked or no longer on your website:'),
-			KText::_('SETUP_CHECK_APPROVALS_ACCOUNTS_WHY', 'They get no e-mail and cannot decide. Remove them from the list, or unblock their accounts.'));
+		$unready = Cbx::get(StuckRequests::class)->getUnready();
 
-		$ids = array_merge(ConfigboxApprovalRecipients::getListedUserIds(), array_map('strval', ConfigboxQuotePricing::getAccountIds()));
-
-		foreach (array_unique($ids) as $userId) {
-			$account = ConfigboxApprovalRecipients::getAccount($userId);
-			if (!$account) {
-				$item->problemItems['account-'.$userId] = array('label' => '#'.$userId, 'text' => KText::_('SETUP_CHECK_APPROVALS_ACCOUNT_GONE', 'no longer on the website'));
-			}
-			elseif ($account->blocked) {
-				$item->problemItems['account-'.$userId] = array('label' => ConfigboxApprovalRecipients::getAccountLabel($account), 'text' => KText::_('SETUP_CHECK_APPROVALS_ACCOUNT_BLOCKED', 'blocked'));
-			}
-		}
-
-		if (!$item->problemItems) {
+		if (!$unready) {
 			return null;
 		}
 
-		$item->fixLink = self::settingsLink('approvals_start');
-		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
+		$stuck = Cbx::get(StuckRequests::class)->getStuck();
+
+		$item = self::item('approvals-recipients', $stuck ? self::LEVEL_IMPORTANT : self::LEVEL_RECOMMENDED,
+			$stuck ? KText::_('SETUP_CHECK_STUCK_TITLE', 'Requests wait, and nobody who is told about them can act') : KText::_('SETUP_CHECK_UNREADY_TITLE', 'Some people who handle requests cannot do it yet'),
+			KText::_('SETUP_CHECK_UNREADY_PROBLEM', 'Named under Who handles what, but something is missing:'),
+			KText::_('SETUP_CHECK_UNREADY_WHY', 'Requests given to them may wait. The page of each person under Permissions, People says what is missing and how to put it in place. Or name somebody else.'));
+
+		foreach ($stuck as $label => $count) {
+			$item->problemItems['stuck-'.md5($label)] = array('label' => $label, 'text' => sprintf(KText::_('SETUP_CHECK_STUCK_COUNT', 'waiting: %s'), $count));
+		}
+
+		foreach ($unready as $accountId => $person) {
+			$item->problemItems['account-'.$accountId] = array('label' => $person['name'], 'text' => $person['why']);
+		}
+
+		$item->fixLink = self::handlesLink();
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_HANDLES', 'Open Who handles what');
+
+		return $item;
+	}
+
+	/**
+	 * One full administrator only: nobody else could reset their sign-in when they lose their passkey or app.
+	 */
+	protected static function checkSecondAdministrator() {
+
+		if (Cbx::get(StaffRights::class)->hasRoles() == false) {
+			return null;
+		}
+
+		$full = array_filter(Cbx::get(StaffRights::class)->listPeople(), function($person) {
+			return $person->isFull && !$person->isBlocked;
+		});
+
+		if (count($full) !== 1) {
+			return null;
+		}
+
+		$item = self::item('second-administrator', self::LEVEL_RECOMMENDED,
+			KText::_('SETUP_CHECK_SECOND_ADMIN_TITLE', 'Your store has only one full administrator'),
+			sprintf(KText::_('SETUP_CHECK_SECOND_ADMIN_PROBLEM', 'Only %s may do everything.'), reset($full)->name),
+			KText::_('SETUP_CHECK_SECOND_ADMIN_WHY', 'If this person loses their passkey or authenticator app, no colleague can reset the sign-in. It then takes somebody with access to the server. Make a second full administrator in the user administration of your website.'));
+
+		$item->fixLink = self::screenLink('adminpermissions', 'index.php?option=com_configbox&controller=adminpermissions&screen=people');
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_PEOPLE', 'Open People');
 
 		return $item;
 	}
@@ -559,11 +641,11 @@ class ConfigboxSetupChecks {
 
 		$item = self::item('quote-pricers', self::LEVEL_RECOMMENDED,
 			KText::_('SETUP_CHECK_QUOTE_PRICERS_TITLE', 'Nobody is told about quotes that wait for prices'),
-			KText::_('SETUP_CHECK_QUOTE_PRICERS_PROBLEM', 'Under Quotes, Who prices requested quotes names no account.'),
+			KText::_('SETUP_CHECK_HANDLES_PRICES', 'Under Permissions, Who handles what names nobody for quotes that wait for prices.'),
 			KText::_('SETUP_CHECK_QUOTE_PRICERS_WHY', 'Quotes with manual pricing reach the customer only once somebody releases their prices. Choose the people who price them – they get an e-mail with a button to the quote. Regional sales managers are told about their own partners’ quotes, where the setting says so; everything else goes to the people chosen.'));
 
-		$item->fixLink = self::settingsLink('quotes_start');
-		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_SETTING', 'Open the setting');
+		$item->fixLink = self::handlesLink();
+		$item->fixLabel = KText::_('SETUP_CHECK_OPEN_HANDLES', 'Open Who handles what');
 
 		return $item;
 	}
@@ -652,7 +734,7 @@ class ConfigboxSetupChecks {
 			$item->problemItems['account-more'] = array('label' => '', 'text' => sprintf(KText::_('SETUP_CHECK_BACKFILL_MORE', 'and %d more – the command configbox:groups:backfill --dry-run lists them all.'), count($unplaced) - 20));
 		}
 
-		$item->fixLink = method_exists(KenedoPlatform::p(), 'getUserListUrl') ? (string) KenedoPlatform::p()->getUserListUrl() : KLink::getRoute('index.php?option=com_users&view=users', false);
+		$item->fixLink = Cbx::get(Urls::class)->getUserListUrl() ?: KLink::getRoute('index.php?option=com_users&view=users', false);
 		$item->fixLabel = KText::_('SETUP_CHECK_BACKFILL_FIX', 'Open the user list');
 
 		return $item;
@@ -696,7 +778,7 @@ class ConfigboxSetupChecks {
 	 */
 	protected static function checkEuOss() {
 
-		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_config', 'oss_mode') || ConfigboxOss::getMode() !== ConfigboxOss::MODE_OFF
+		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__cbx_config', 'oss_mode') || ConfigboxOss::getMode() !== ConfigboxOss::MODE_OFF
 			|| !ConfigboxTaxTreatment::storeAppliesEuRules()) {
 			return null;
 		}
@@ -879,12 +961,12 @@ class ConfigboxSetupChecks {
 	 */
 	protected static function checkEuRateGaps() {
 
-		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__configbox_tax_classes', 'eu_rate_category')) {
+		if (!ConfigboxTaxReport::isOffered() || !ConfigboxUpdateHelper::tableFieldExists('#__cbx_tax_classes', 'eu_rate_category')) {
 			return null;
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id`, `title`, `eu_rate_category` FROM `#__configbox_tax_classes` WHERE `eu_rate_category` IS NOT NULL AND `eu_rate_category` NOT IN ('', 'standard')");
+		$db->setQuery("SELECT `id`, `title`, `eu_rate_category` FROM `#__cbx_tax_classes` WHERE `eu_rate_category` IS NOT NULL AND `eu_rate_category` NOT IN ('', 'standard')");
 		$classes = (array) $db->loadObjectList();
 		$problems = array();
 		foreach ($classes as $class) {

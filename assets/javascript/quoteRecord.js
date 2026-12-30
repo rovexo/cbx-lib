@@ -7,71 +7,65 @@
  *
  * Bound once per document, so a quote opened without a page load is covered.
  */
-define([], function() {
+/**
+ * The answer without prices needs a message - blanks are none.
+ *
+ * @param {HTMLFormElement} form
+ * @returns {boolean} whether the form may go out
+ */
+const hasMessage = (form) => {
 
-	"use strict";
+	const message = form.querySelector('.cb-quote-decline-message');
 
-	/**
-	 * The answer without prices needs a message - blanks are none.
-	 *
-	 * @param {HTMLFormElement} form
-	 * @returns {boolean} whether the form may go out
-	 */
-	const hasMessage = (form) => {
+	if (!message || message.value.trim() !== '') {
+		return true;
+	}
 
-		const message = form.querySelector('.cb-quote-decline-message');
+	message.classList.add('is-invalid');
+	message.focus();
+	return false;
+};
 
-		if (!message || message.value.trim() !== '') {
-			return true;
-		}
+export default {
 
-		message.classList.add('is-invalid');
-		message.focus();
-		return false;
-	};
+	initOnce: function() {
 
-	return {
+		document.addEventListener('submit', (event) => {
 
-		initOnce: function() {
+			const form = event.target;
 
-			document.addEventListener('submit', (event) => {
+			if (!form.closest('.cb-quote-summary')) {
+				return;
+			}
 
-				const form = event.target;
+			if (!hasMessage(form)) {
+				event.preventDefault();
+				return;
+			}
 
-				if (!form.closest('.cb-quote-summary')) {
-					return;
-				}
+			const buttons = form.querySelectorAll('button[type=submit]');
+			(event.submitter || buttons[0])?.querySelector('.spinner-border')?.classList.remove('d-none');
 
-				if (!hasMessage(form)) {
-					event.preventDefault();
-					return;
-				}
-
-				const buttons = form.querySelectorAll('button[type=submit]');
-				(event.submitter || buttons[0])?.querySelector('.spinner-border')?.classList.remove('d-none');
-
-				// After the submit took its values: the pressed button's own value (the outcome) goes with them.
-				window.setTimeout(() => {
-					buttons.forEach((button) => {
-						button.disabled = true;
-					});
-				}, 0);
-
-			});
-
-			// Back from the next page (the browser's cache): the buttons work again.
-			window.addEventListener('pageshow', (event) => {
-				if (!event.persisted) {
-					return;
-				}
-				document.querySelectorAll('.cb-quote-summary form button[type=submit]').forEach((button) => {
-					button.disabled = false;
-					button.querySelector('.spinner-border')?.classList.add('d-none');
+			// After the submit took its values: the pressed button's own value (the outcome) goes with them.
+			window.setTimeout(() => {
+				buttons.forEach((button) => {
+					button.disabled = true;
 				});
+			}, 0);
+
+		});
+
+		// Back from the next page (the browser's cache): the buttons work again.
+		window.addEventListener('pageshow', (event) => {
+			if (!event.persisted) {
+				return;
+			}
+			document.querySelectorAll('.cb-quote-summary form button[type=submit]').forEach((button) => {
+				button.disabled = false;
+				button.querySelector('.spinner-border')?.classList.add('d-none');
 			});
+		});
 
-		},
+	},
 
-	};
-
-});
+};

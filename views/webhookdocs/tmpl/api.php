@@ -22,11 +22,11 @@ $base = $this->apiBaseUrl;
 	<p>
 		It answers <code>200</code> with the quote under <code>data</code> - the same fields as <code>resource</code> - or
 		<code>404</code> when the key may not (or no longer) see it. The documents of a sales partner's customers need a key with
-		<code>partner:read</code> (the presets "Read my customers, their quotes and orders" and "Keep my customers in sync").
+		<code>partner:view</code> (the presets "Read my customers, their quotes and orders" and "Keep my customers in sync").
 	</p>
 
 	<h3>Manage webhooks</h3>
-	<p>Reading needs a key that may read the account; setting up, changing and deleting needs <code>account:write</code> - the presets "Configure products and request quotes", "Order - within the limits" and "Keep my customers in sync". A webhook made with a key hears about the documents of a sales partner's customers only when the key has <code>partner:read</code>.</p>
+	<p>Reading needs a key that may read the account; setting up, changing and deleting needs <code>account:manage</code> - the presets "Configure products and request quotes", "Order - within the limits" and "Keep my customers in sync". A webhook made with a key hears about the documents of a sales partner's customers only when the key has <code>partner:view</code>.</p>
 	<div class="cbx-webhook-docs-table-wrap">
 		<table class="cbx-webhook-docs-table cbx-webhook-docs-endpoints">
 			<thead><tr><th scope="col">Request</th><th scope="col">Needs</th><th scope="col">Answer</th></tr></thead>

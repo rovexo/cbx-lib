@@ -1,10 +1,10 @@
 # Customization — the setup assistant: your own steps, parts and events
 
 > **Audience:** developers customizing a store · **Scope:** the back office's setup assistant
-> (`adminsetupassistant`) and the dashboard's Store setup card · **Component:** 3.8.520
+> (`adminsetupassistant`) and the dashboard's Store setup card · **Component:** 3.8.956
 
-The setup assistant is one procedure in six phases (Your store, Legal and tax, Selling, Customers and
-partners, AI, Go live). Its steps are an **open set**: a store adds a step of its own to any phase, replaces a
+The setup assistant is one procedure in six phases (Your store, Legal and tax, Selling, People,
+AI, Go live). Its steps are an **open set**: a store adds a step of its own to any phase, replaces a
 shipped step, moves or removes one, and overrides any part of the page - without editing core.
 
 Read `com_configbox_customization_overview.md` first. Paths are relative to the component root;
@@ -158,6 +158,17 @@ tag), `introMore` (the text behind "More about this"), and per field:
   agents step's table of access modes (`agents_table`) is one. An unknown phase falls back to the first one, with a
 warning in the log.
 
+### The step "Your staff"
+
+Key `staff`, position 25 in `people`. Its parts are `staff`, `staff_groups` (after an update) and `staff_invite` (the
+dialog); each can be overridden alone. The people, groups and roles come from the service
+`Store\SetupAssistant\StaffStep`; replace it with `CbxCustom\Store\SetupAssistant\StaffStep` to list other people or to
+order them differently. An area or role your store adds shows up by itself. The invitation fires the events of
+Permissions (`onCbxBeforeStaffInvite` and `onCbxStaffInvited`).
+
+A dialog whose result the step lists puts `data-show-again="1"` on its `.cb-sa-dialog-submit`: the step is shown anew
+after it was sent.
+
 ## 3. Phases
 
 A phase of your own: add it to `$phases` in `onConfigboxGetSetupSteps` (`'service' => array('title' => ...,
@@ -181,6 +192,7 @@ part loaded with `$this->renderView()`, so each can be overridden alone in
 | `jobs_howto` | under the scheduled jobs: the button that opens how to add the lines to the server's scheduler, and the full guide in the help panel |
 | `role_picker`, `groups_dialog`, `customergroup_dialog`, `business_address_dialog`, `procurement_dialog`, the legal-text editor's parts | the dialogs of the shipped steps (`role_picker` is the searchable "Who handles what" picker, drawn once per page) |
 | `step_aihelper`, `step_licence`, `step_prices` | the bodies of the step classes |
+| `prices_groups` | inside `step_prices`: how prices are shown, per customer group (`$this->stepData['groups']`: `id`, `title`, `b2b`, `isDefault` - `ConfigboxSetupStepPrices::getGroups()`, the default group first). One group is one question, more get a row each (`.cb-sa-price-group[data-group-id]`, the default with `data-default="1"`). Whatever the part draws posts `price_display[<group id>]` = `b2c` or `b2b` (the group's `b2b_mode` 0 / 1); a group not posted keeps its setting. Each group a `.cb-sa-field` with `data-property="price_display_<id>"` lets the back-office assistant read and fill it |
 | `welcome_first`, `welcome_path`, `welcome_upgrade` | the first-time welcome (hero, the path drawing, the four cards) and the upgrade welcome (already set / new or still open) |
 | `summary_ready`, `summary_almost`, `summary_upgrade`, `summary_product`, `summary_row` | the end screen's three states, "Next: your first product", and one step on it |
 
@@ -276,3 +288,19 @@ The tasks behind them (controller `adminsetupassistant`, all with the form token
 The order of the phases' *own* logic - that *What will you use?* decides which steps a store sees, and that
 the store phase's required steps decide "ready to sell" - is the assistant's, not a step's. A step can be
 made required, but readiness is always "every required step done".
+
+## 8. The assistant's own work: service classes
+
+What the assistant itself does - listing the steps, deciding which ones your store goes through, working out a
+step's state and the progress, the roles of "Who does what", storing a step's fields - is done by service
+classes under `Store\SetupAssistant` (in `src/Store/SetupAssistant/`). The page
+[service classes](com_configbox_service_classes.md) lists them with their methods.
+
+To change one of them, put a class of the same name under `CbxCustom\Store\SetupAssistant\<Class>` into
+`<customization>/src/Store/SetupAssistant/<Class>.php`, extend the shipped class and override the method you
+need; the assistant then uses yours everywhere. Code that calls the old names (`ConfigboxSetupAssistant::getSteps()`,
+`ConfigboxSetupAssistant::markDone()` and the others) keeps working and reaches your class as well.
+
+Nothing changes for steps you add: a step class in `<customization>/setup_steps/` (section 1) and the event
+`onConfigboxGetSetupSteps` (section 2) work as before. Use them for a step of your own; replace a service only
+when you want the assistant itself to behave differently.

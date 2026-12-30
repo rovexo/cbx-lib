@@ -16,10 +16,10 @@ payment result page. US-4.1 to US-4.9.
 | **Look** | The sections are in the storefront design (`storefront.css`, `checkout.css`). The customer form is in the storefront design too (`customerform.css`). The order record is older Bootstrap markup that `checkout.css` dresses in the tokens. The payment result page is in the storefront design (`payment.css`). |
 | **Templates** | `views/checkout/tmpl/default.php` (+ `default_agreements`, `default_orderbuttons`, `modals`); sections `views/checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `checkoutpspbridge` (each `tmpl/default.php`); `views/customerform/tmpl/default.php` (+ `login`, `address_fields`, `address_rows`, `store_fields`, `admin_only_fields`, `user_only_fields`, `hidden_user_fields`); `views/record/tmpl/default.php`; `views/paymentresult/tmpl/payments.php` (legacy: `default.php`) |
 | **Root element** | `div.cb-content.kenedo-view.view-checkout[data-url-*-view]` > `.cb-checkout-sections` > `.cb-card.cb-section.cb-checkout-section` (`.cb-section-head`, `.cb-section-number`, `.cb-section-title`), `.wrapper-order-address`, `.wrapper-delivery-options`, `.wrapper-payment-options`, `.wrapper-order-record`, `.cb-checkout-review`; options `.cb-options` > `.cb-option`; order button `.trigger-place-order` |
-| **Styles** | Checkout: `assets/css/storefront.css`, `assets/css/checkout.css`, jQuery UI CSS; customer form: `tom-select.bootstrap5.css`, `assets/css/customerform.css`; record: none of its own; payment result: `storefront.css`, `assets/css/payment.css` |
+| **Styles** | Checkout: `assets/css/storefront.css`, `assets/css/checkout.css`; customer form: `tom-select.bootstrap5.css`, `assets/css/customerform.css`; record: none of its own; payment result: `storefront.css`, `assets/css/payment.css` |
 | **Scripts** | Checkout once: `configbox/checkout::initCheckoutPage` (`assets/javascript/checkout.js`); customer form: once `configbox/customerform::initCustomerForm`, each `...::initCustomerFormEach`; record: `configbox/orderrecord::initOrderRecord`; payment result: `configbox/paymentResult::initOnce`. Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
 | **Requests** | Loaded into the cart by `controller=cart&task=checkoutCart`; XHR to `controller=checkout`: `storeOrderAddress`, `storeDeliveryOption`, `storePaymentOption`, `placeOrder`; sections reloaded with `output_mode=view_only` from `view=checkoutaddress`, `checkoutdelivery`, `checkoutpayment`, `record`, `checkoutpspbridge`; result: `view=paymentresult&order_id=<id>` (`outcome`) |
-| **Data** | `$this->orderRecord` (`ConfigboxOrderData` from `ConfigboxModelOrderrecord::getOrderRecord()`) on the checkout, each section and the payment result page; the delivery and payment options (`ConfigboxDeliveryMethodData[]`, `ConfigboxPaymentmethodData[]`); the customer form's `$this->customerData` (`ConfigboxUserData`); the payment result's `$this->payment` (a row of `#__configbox_payments`). See [Data](#data) |
+| **Data** | `$this->orderRecord` (`ConfigboxOrderData` from `ConfigboxModelOrderrecord::getOrderRecord()`) on the checkout, each section and the payment result page; the delivery and payment options (`ConfigboxDeliveryMethodData[]`, `ConfigboxPaymentmethodData[]`); the customer form's `$this->customerData` (`ConfigboxUserData`); the payment result's `$this->payment` (a row of `#__cbx_classic_payments` (old name `#__configbox_payments`)). See [Data](#data) |
 | **Texts** | `CHECKOUT_*` (`CHECKOUT_SECTION_DELIVERY`, `CHECKOUT_ADDRESS_USE` ...), `TEXT_ORDER_BUTTON`, and English text as the key (`KText::_('Review your order')`); override in `language_overrides/<tag>/overrides.ini` |
 
 ## Questions for this screen
@@ -274,9 +274,10 @@ for the status "Paid". Card fields look as on the
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Each template reads from `$this`,
-its view object. The view classes (`views/checkout/view.html.php`, `views/checkoutaddress/`,
-`views/checkoutdelivery/`, `views/checkoutpayment/`, `views/checkoutpspbridge/`,
-`views/customerform/`, `views/record/`, `views/paymentresult/`, each `view.html.php`) declare their
+its view object. The view classes (in `src/Sales/Views/`: `CheckoutView.php`,
+`CheckoutAddressView.php`, `CheckoutDeliveryView.php`, `CheckoutPaymentView.php` and `RecordView.php`; in
+`src/Payment/Views/`: `CheckoutPspBridgeView.php` and `PaymentResultView.php`;
+`src/Customer/Views/CustomerFormView.php`) declare their
 properties with doc comments, so they are the list of what a template can use. The payment result
 page also sets `user`, `total` and `placeOrderPermitted` without declaring them.
 
@@ -312,7 +313,7 @@ from the cart (`order_id` in the requests).
 | On `$this` | What it holds | Comes from | Shape |
 |---|---|---|---|
 | `customerData` | The customer's billing and delivery address, language, group and the rest of the customer row, with names filled in (language, country, state …) | `ConfigboxUserHelper::getUser()`; in the checkout the parent passes `orderRecord->orderAddress` instead | `ConfigboxUserData` (extends `ConfigboxDbUserData`, `classes/datahelpers/`) |
-| `customerFields`, `customerFieldsJson` | Per field: shown and required for each form (`show_<form>`, `require_<form>`, where the form is `checkout`, `quotation`, `saveorder` or `profile`) | `ConfigboxUserHelper::getUserFields()`, the rows of `#__configbox_user_field_definitions` (**Customer fields**) | Objects keyed by field name; the same as JSON for the script |
+| `customerFields`, `customerFieldsJson` | Per field: shown and required for each form (`show_<form>`, `require_<form>`, where the form is `checkout`, `quotation`, `saveorder` or `profile`) | `ConfigboxUserHelper::getUserFields()`, the rows of `#__cbx_user_field_definitions` (old name `#__configbox_user_field_definitions`) (**Customer fields**) | Objects keyed by field name; the same as JSON for the script |
 | `formType`, `fieldCssClasses` | Which form this is; per field its state classes (`required-field`, `unused-field`, `has-no-data`) | the parent view (`setFormType()`), the view class | String; array of strings keyed by field name |
 | `storeFields` | The fields the store added to the customer for this form | `ConfigboxModelCustomers::getStorePropertiesForForm()`; see [Your own fields in the form](#your-own-fields-in-the-form) | `KenedoProperty[]` keyed by field name |
 | `isStorefront`, `addressSection` | Whether the form has the storefront's look (not in the back office); in `address_rows.php`, which address it writes (`billing`, `shipping`) | the view class | Boolean, string |
@@ -325,10 +326,10 @@ from the cart (`order_id` in the requests).
 |---|---|---|---|
 | `orderRecord` | The order the page is for | `ConfigboxModelOrderrecord::getOrderRecord()` | `ConfigboxOrderData` |
 | `shopData` (also `shopdata`) | The store, for the bank details and its name | `ConfigboxStoreHelper::getStoreRecord()` | Store record (see below) |
-| `payment` | The order's latest payment attempt | a query on `#__configbox_payments`, newest first | A database row (`stdClass`: `provider`, `flow`, `state`, `amount_minor`, `currency`, `transfer_reference`, `meta` …); `null` for an order without one, and then a connector's `result.php` or `default.php` renders instead of `payments.php` |
+| `payment` | The order's latest payment attempt | a query on `#__cbx_classic_payments`, newest first | A database row (`stdClass`: `provider`, `flow`, `state`, `amount_minor`, `currency`, `transfer_reference`, `meta` …); `null` for an order without one, and then a connector's `result.php` or `default.php` renders instead of `payments.php` |
 | `outcome`, `attempt` | The outcome the page shows (`thank-you`, `payment-pending`, `payment-failed`), worked out from the payment's state, not from the address; how many attempts the order has | `ConfigboxPaymentUrls::outcomeForState()`, a count of the order's payments | String, integer |
 | `instructions`, `qrSvg` | Bank transfer: the lines to show and the reference; the Swiss QR code | the payment's `meta` JSON; `ConfigboxPaymentProviderSwissqrbill::renderQrSvg()` | Plain array (`kind`, `qrPayload` …); SVG string |
-| `clientConfig`, `clientModuleId`, `onsiteReturnUrl`, `onsiteTexts`, `providerDrawsFields` | On-site payments: what the provider's module needs, the AMD module to mount, where the result is checked, the shop's words for the form (`hooks.texts`), whether the card fields are the provider's own | the payment's `meta` JSON, the provider (`ConfigboxPaymentRegistry`), `ConfigboxPaymentService::returnUrlFor()` | Plain arrays, strings, boolean |
+| `clientConfig`, `clientModuleId`, `onsiteReturnUrl`, `onsiteTexts`, `providerDrawsFields` | On-site payments: what the provider's module needs, the script module to mount, where the result is checked, the shop's words for the form (`hooks.texts`), whether the card fields are the provider's own | the payment's `meta` JSON, the provider (`ConfigboxPaymentRegistry`), `ConfigboxPaymentService::returnUrlFor()` | Plain arrays, strings, boolean |
 | `amountText`, `amountIsWrong`, `noMoneyTaken`, `customerGetsPaidMail` | The amount in the payment's currency; whether another amount arrived than the order's; whether the provider itself refused, so nothing was charged; whether the store mails the customer when an order is paid | the payment, its events, the notifications | String, booleans |
 | `pollEnabled`, `statusUrl` | Whether the pending page asks the server again, and where | the provider (webhook or polling), `ConfigboxPaymentUrls` | Boolean, string |
 | `purchaseData` | The purchase for tracking, given once, when the payment is settled | `ConfigboxPaymentOrderBinding::claimPurchaseTrackingData()` | Plain array, or `null` when not settled or already given |
@@ -338,7 +339,7 @@ The classic order and its lines are not property-driven models (`ConfigboxModelO
 no properties), so there is no generated record class for them; the data classes above are the
 shape. The same order as the Commerce API and webhooks give it:
 [`checkout-order`](../../technical/reference/webhooks/payload-checkout-order.md). The payment ledger
-`#__configbox_payments` (`ConfigboxModelPayments`) has no generated shape either; it is not the
+`#__cbx_classic_payments` (`ConfigboxModelPayments`) has no generated shape either; it is not the
 Commerce `payment` record.
 
 Two records here are KenedoModel records with a generated shape (see
@@ -349,7 +350,7 @@ Two records here are KenedoModel records with a generated shape (see
   `generated/records/read/store.php` and `generated/schemas/read/store.json`. It carries the fields a
   store added through `model_property_customization/`, and once the store re-runs
   `configbox:generate-types`, its generated shape has them too.
-- `customerData` is the row of `#__configbox_users`, the table of `ConfigboxModelCustomers`, entity
+- `customerData` is the row of `#__cbx_users` (old name `#__configbox_users`), the table of `ConfigboxModelCustomers`, entity
   `customer` (`generated/records/read/customer.php`). `getUser()` reads the whole row, so a field a store
   added to that model, with its column, comes along; in the customer form also one kept in a table of its own. The customer as the API and webhooks give it:
   [`customer`](../../technical/reference/webhooks/payload-customer.md).
@@ -370,7 +371,7 @@ Each part is loaded with `renderView()`, so a file of the same name in
 | `onsite.php` | The place for the provider's form, and its messages | `clientModuleId`, `clientConfig`, `onsiteTexts`, `onsiteReturnUrl`, `providerDrawsFields`, `billingDetails` | `.cbx-onsite-payment` with its `data-*` (`data-billing-details`: the order's billing address, which the module gets as `hooks.billingDetails`), `.cbx-onsite-message-error` |
 | `default.php`, `contact.php`, `links.php` | An order without a payment record | `orderRecord`, `shopData`, the links | nothing |
 
-The form itself is the provider's AMD module (`mount(container, clientConfig, hooks)`, see
+The form itself is the provider's script module (`mount(container, clientConfig, hooks)`, see
 [Payment connectors](../com_configbox_payment_connectors.md)); Stripe's fields take
 [`cbx:stripe-options`](checkout-and-quotes.md#technical-details) - there also how a store hands over its own font,
 and that a declined card is said only at Stripe's field, not in `.cbx-onsite-message-error` as well. Stripe's

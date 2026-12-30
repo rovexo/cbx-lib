@@ -235,7 +235,7 @@
             "x-configbox-property-type": "boolean"
         },
         "price_calculation_overrides": {
-            "description": "Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"calculation_id\": 7}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"calculation_id\": 7}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "price_calculated": {
@@ -245,15 +245,11 @@
                 }
             },
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "calculationOverride"
         },
         "price_overrides": {
-            "description": "Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "price_calculated": {
@@ -263,11 +259,7 @@
                 }
             },
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "groupPrice"
         },
         "price_recurring": {
@@ -304,7 +296,7 @@
             "x-configbox-property-type": "boolean"
         },
         "price_recurring_calculation_overrides": {
-            "description": "Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"calculation_id\": 7}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"calculation_id\": 7}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
@@ -319,15 +311,11 @@
                 }
             },
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "calculationOverride"
         },
         "price_recurring_overrides": {
-            "description": "Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Platform-dependent: this field only applies on joomla, standalone, wordpress. Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
+            "description": "Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. A JSON document carried as a STRING, e.g. `[{\"group_id\": 1, \"price\": 9.5}]`. Send the serialised string, not the decoded array. Storing replaces the whole set; `[]` clears it. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). Writes are accepted everywhere, but elsewhere the value is inert - the admin form hides it, it is never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
@@ -342,11 +330,7 @@
                 }
             },
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "groupPrice"
         },
         "published": {
@@ -372,6 +356,68 @@
             "title": "Visibility rule",
             "x-configbox-property-type": "rule"
         },
+        "size_height": {
+            "default": 0,
+            "description": "Height — What this answer does to the height of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_height_calc` when one is set.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_height_calc": {
+            "description": "Height calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_length": {
+            "default": 0,
+            "description": "Length — What this answer does to the length of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_length_calc` when one is set.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_length_calc": {
+            "description": "Length calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_mode": {
+            "default": "adds",
+            "description": "Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`.",
+            "enum": [
+                "adds",
+                "at_least"
+            ],
+            "type": "string",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "size_width": {
+            "default": 0,
+            "description": "Width — What this answer does to the width of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_width_calc` when one is set.",
+            "type": "number",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_width_calc": {
+            "description": "Width calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set. Optional: send null to clear it (not 0 — these are real foreign keys).",
+            "type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
         "sku": {
             "description": "SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.",
             "type": "string",
@@ -379,7 +425,7 @@
             "x-configbox-property-type": "string"
         },
         "title": {
-            "description": "Title — The answer as the customer reads it, in the input and in summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create every ACTIVE language must be present; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
+            "description": "Title — The answer as the customer reads it, in the input and in summaries. Write one language per key, in the flat form `title_<language>` - the same keys an admin form posts and the same ones a read returns. On create the store's DEFAULT language must be present, the others are optional; an update may send a subset. This plain key holds one language's text on a read; writing it alone is not how a translation is set. Which languages are active is a property of the store - the served OpenAPI document names them; this schema states the shape.",
             "type": "string",
             "x-configbox-langtype": 5,
             "x-configbox-property-type": "translatable",

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * The agent journal as a full record, and the store's own checks on it.
  *

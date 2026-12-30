@@ -8,16 +8,16 @@ The complete reference for the four machine surfaces of CBX: every tool of the t
 
 | Area | What it is | Count |
 |---|---|---|
-| [MCP server - back office](mcp/README.md) | The tools an AI assistant uses to build the catalogue and run the store, over stdio (`configbox:mcp`) or `POST /cbx-api/mcp` with an API key | 70 tools |
+| [MCP server - back office](mcp/README.md) | The tools an AI assistant uses to build the catalogue and run the store, over stdio (`configbox:mcp`) or `POST /cbx-api/mcp` with an API key | 76 tools |
 | [MCP server - storefront](storefront-mcp/README.md) | The tools a customer's own AI agent shops with, acting as that customer | 51 tools |
 | [Webhooks](webhooks/README.md) | The events the store sends to an address of your choice, signed | 51 events |
-| [CLI commands](cli/README.md) | The `configbox:*` console commands for deploys, cron and support | 48 commands |
+| [CLI commands](cli/README.md) | The console commands for deploys, cron and support | 54 commands |
 
 What is **not** here: the REST API (its reference is the OpenAPI document `configbox:api:export` writes, see [the HTTP API](../com_configbox_http_api.md)), and anything a site adds through its customization layer (custom storefront tools, declared custom commands, custom entities) - those differ per store.
 
 ## The concepts behind them
 
-- [API keys and scopes](../com_configbox_api_tokens_and_scopes.md) - what a scope such as `catalog:write` opens.
+- [API keys and scopes](../com_configbox_api_tokens_and_scopes.md) - what a scope such as `catalog:manage` opens.
 - [The MCP server](../com_configbox_mcp_server.md) and [the storefront MCP](../com_configbox_storefront_mcp.md) - how to connect, transports, sessions.
 - [Webhooks](../com_configbox_webhooks.md) and [customers' own webhooks](../com_configbox_customer_webhooks.md) - setting them up, the delivery log.
-- [The CLI suite](../com_configbox_cli_commands.md) - the commands in their context, recipes, the WordPress and Magento wrappers.
+- [The CLI suite](../com_configbox_cli_commands.md) - the commands in their context, recipes, the other platforms' form.

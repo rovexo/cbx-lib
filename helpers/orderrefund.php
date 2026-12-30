@@ -370,9 +370,12 @@ class ConfigboxOrderRefund {
 		}
 
 		ConfigboxTaxReport::markReversed('order', (int) $orderId, $details['refundedOn'].' 12:00:00', array_values($byRate), 'refund', (int) $refund->id);
-		ConfigboxCommerceTouch::order((int) $orderId);
 
 		$refund = self::get((int) $refund->id);
+		// What the sales partner earned on the refunded lines, where the store takes that back
+		\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\RefundDeductions::class)->recordOfRefund($refund);
+		ConfigboxCommerceTouch::order((int) $orderId);
+
 		KenedoObserver::triggerEvent('onConfigboxAfterMarkRefunded', array($refund, (int) $orderId));
 
 		return $refund;
@@ -442,6 +445,7 @@ class ConfigboxOrderRefund {
 		$db->setPreparedQuery("DELETE FROM `#__cbx_order_refund` WHERE `id` = :id", array('id' => (int) $refundId));
 		$db->query();
 		ConfigboxTaxReport::forgetReversal('refund', (int) $refundId);
+		\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Commission\RefundDeductions::class)->forget(\Rovexo\CbxCore\Sales\Commission\RefundDeductions::SOURCE_REFUND, (string) (int) $refundId);
 		ConfigboxCommerceTouch::order((int) $refund->order_id);
 
 		KenedoObserver::triggerEvent('onConfigboxAfterRefundRemoved', array($refund, (int) $refund->order_id));

@@ -16,8 +16,8 @@ if ($this->onlyAgentOrders) { ?>
 				<span class="badge align-middle text-bg-warning cb-agent-orders-count<?php echo $this->agentOrders ? '' : ' d-none';?>"><?php echo count($this->agentOrders);?></span>
 			</h1>
 			<div class="cb-task-buttons">
-				<a class="btn btn-outline-secondary ajax-target-link cb-agent-orders-to-orders" href="<?php echo $this->urlOrders;?>"><?php echo KText::_('AGENT_ORDERS_TO_ORDERS', 'All orders');?></a>
-				<a class="btn btn-outline-secondary ajax-target-link cb-agent-orders-settings" href="<?php echo $this->urlAgentSettings;?>"><?php echo KText::_('COMMERCE2_PARTNER_SETTINGS_LINK', 'Settings');?></a>
+				<?php if ($this->urlOrders !== '') { ?><a class="btn btn-outline-secondary ajax-target-link cb-agent-orders-to-orders" href="<?php echo $this->urlOrders;?>"><?php echo KText::_('AGENT_ORDERS_TO_ORDERS', 'All orders');?></a><?php } ?>
+				<?php if ($this->urlAgentSettings !== '') { ?><a class="btn btn-outline-secondary ajax-target-link cb-agent-orders-settings" href="<?php echo $this->urlAgentSettings;?>"><?php echo KText::_('COMMERCE2_PARTNER_SETTINGS_LINK', 'Settings');?></a><?php } ?>
 			</div>
 		</div>
 
@@ -46,7 +46,11 @@ if ($this->onlyAgentOrders) { ?>
 						<div class="card-body">
 
 							<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+								<?php if ($this->mayOpenQuotes) { ?>
 								<a class="h5 m-0 ajax-target-link cb-agent-order-number" href="<?php echo KLink::getRoute('index.php?option=com_configbox&controller=quotes&task=edit&id='.$qid, false);?>"><?php echo hsc($quote->quote_number);?></a>
+								<?php } else { ?>
+								<span class="h5 m-0 cb-agent-order-number"><?php echo hsc($quote->quote_number);?></span>
+								<?php } ?>
 								<span class="badge text-bg-warning"><?php echo KText::_('AGENT_ORDER_STATUS_WAITING', 'Waiting for your approval');?></span>
 								<span class="fw-semibold ms-auto cb-agent-order-total"><?php echo hsc(ConfigboxCurrencyHelper::getFormattedIn($quote->total_net, $quote->currency));?> <span class="fw-normal text-body-secondary"><?php echo KText::_('AGENT_ORDER_NET', 'net');?></span></span>
 							</div>
@@ -87,6 +91,7 @@ if ($this->onlyAgentOrders) { ?>
 								<div class="small text-body-secondary mb-2 cb-agent-order-customer-approved"><?php echo KText::_('AGENT_ORDER_CUSTOMER_APPROVED', 'It was above a limit on the customer\'s side and has been approved there.');?></div>
 							<?php } ?>
 
+							<?php if ($this->mayDecideAgentOrders) { ?>
 							<label class="form-label mb-1" for="cb-agent-order-note-<?php echo $qid;?>"><?php echo KText::_('AGENT_ORDER_MESSAGE_LABEL', 'Message to the customer');?></label>
 							<textarea class="form-control mb-2 cb-agent-order-message" id="cb-agent-order-note-<?php echo $qid;?>" name="decision_note" rows="2" placeholder="<?php echo hsc(KText::_('AGENT_ORDER_MESSAGE_PLACEHOLDER', 'Optional - sent to them with your decision, and shown to the agent'));?>"></textarea>
 
@@ -100,6 +105,7 @@ if ($this->onlyAgentOrders) { ?>
 									<?php echo KText::_('COMMERCE2_PARTNER_DECLINE', 'Decline');?>
 								</button>
 							</div>
+							<?php } ?>
 
 						</div>
 					</form>

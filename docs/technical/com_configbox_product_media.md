@@ -10,7 +10,7 @@ Admin guide: [Add a media gallery](../admin-guide/products/product-media-gallery
 
 ## Data
 
-Table `#__configbox_product_media` (migration `3.8.64`), one row per item, model
+Table `#__cbx_product_media` (old name `#__configbox_product_media`) (migration `3.8.64`), one row per item, model
 `ConfigboxModelProductMedia`, entity `product-media` (catalog area, writable over REST and MCP).
 
 | Column | |
@@ -23,7 +23,7 @@ Table `#__configbox_product_media` (migration `3.8.64`), one row per item, model
 | `embed_url` | https only, no credentials, at most 1000 characters |
 | `published`, `ordering` | ordering is grouped by product |
 
-Title and alt text are translatable (`configbox_strings` types **140** and **141**).
+Title and alt text are translatable (`cbx_strings` (old name `configbox_strings`) types **140** and **141**).
 
 Validation (`validateData`) refuses an item that cannot be shown: a picture or video without a file,
 a file of the other kind, a YouTube value that yields no id, an embed address that is not https.
@@ -64,7 +64,7 @@ title/short description/price/buttons/facts right, the right column sticky; one 
 items. The store's "no picture" placeholder is only used when the product has neither its own
 picture nor gallery items.
 
-Markup and behaviour (`assets/javascript/productmedia.js`, AMD `configbox/productmedia`, no library):
+Markup and behaviour (`assets/javascript/productmedia.js`, module `configbox/productmedia`, no library):
 
 - A CSS scroll-snap strip: swiping and trackpads are native scrolling; the module follows the scroll.
 - ARIA slideshow pattern: `aria-roledescription` on the region and slides, slides labelled "N of M",

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelStates::getPropertyDefinitions()
- * Table:      #__configbox_states
+ * Source:     Rovexo\CbxCore\Store\Models\StatesModel::getPropertyDefinitions()
+ * Table:      #__cbx_states
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelStates, not here.
+ * Rovexo\CbxCore\Store\Models\StatesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_states record - the storage-data object
- * ConfigboxModelStates::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_states record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\StatesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordState.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

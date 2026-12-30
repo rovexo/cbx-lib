@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelWebhooks::getPropertyDefinitions()
- * Table:      #__configbox_webhooks
+ * Source:     Rovexo\CbxCore\Api\Models\WebhooksModel::getPropertyDefinitions()
+ * Table:      #__cbx_webhooks
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelWebhooks, not here.
+ * Rovexo\CbxCore\Api\Models\WebhooksModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_webhooks record, as returned by
- * ConfigboxModelWebhooks::getRecord() and ::getRecords().
+ * Shape of one #__cbx_webhooks record, as returned by
+ * Rovexo\CbxCore\Api\Models\WebhooksModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

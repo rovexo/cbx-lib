@@ -99,8 +99,8 @@ money as `{net, tax, gross, currency}` and ISO 8601 times, not the rows it is st
 carry the same representation, and every resource has a JSON Schema
 (`/cbx-api/v1/schemas/resources/{type}.json`). Writes and actions run through the services the back
 office and the storefront use - the same checks, the same events - and each resource is
-guarded by its area's scope (`orders:write`, `customers:write`, ...). The raw quote and order rows
-stay readable as entities but are no longer writable there.
+guarded by the permission for its area (`orders:manage`, `customers:manage`, ...). The raw quote and order rows
+are readable as entities, and read-only there.
 
 - [Commerce REST resources](../../technical/com_configbox_commerce_api.md)
 
@@ -115,16 +115,14 @@ would have seen.
 - [The four ways in, and where they converge](../../technical/com_configbox_api_surfaces.md#1-the-four-surfaces)
 - [The response envelope every surface answers with](../../technical/com_configbox_api_contract.md)
 
-## Tokens with scopes, and a format built to be caught
+## Keys with the same permissions as your staff
 
-Bearer tokens (RFC 6750), minted from the [admin screen](admin-experience.md) or
-`configbox:token:mint`. A scope is **`<area>:<level>`** — `catalog:write`, `orders:read`: twelve areas
-say *what* a token may touch (catalog, store, customers, orders, conversations, code, system, access,
-materials; and storefront, account and partner for a customer's own agent), the levels read and write say *how*. Write covers read inside an area,
-nothing carries across areas, and permission to run PHP (`code:write`) is never part of any preset.
-The `storefront` area is the one for a token that shops *as one customer*; it alone has a third level,
-`order`, for committing to a purchase — see [agentic procurement](agentic-procurement.md). Optional expiry,
-revocation, and a last-used stamp so a token that has been dead weight for months is visible.
+A key holds permissions of the same areas as the roles of the staff — `catalog:manage`, `orders:view` — each to view or to
+manage. Nothing carries across areas, and the rights to decide, to price quotes, to export personal data and to run PHP are in no
+preset. A **personal key** never does more than its owner may at that moment. A **store key** belongs to the store and
+names a contact person. A customer's key shops and reads *as that one customer* — see
+[agentic procurement](agentic-procurement.md). Optional expiry, revocation, and a last-used stamp so a key nobody needs any
+more is visible.
 
 **Customers and sales partners make keys of their own**, for their own software, from their account
 (the **API keys** section of the AI agents page). They pick a preset — *See products and prices*,
@@ -135,9 +133,8 @@ currency), and a partner key the partner's customers. Outside `/v1/my`, the shop
 API root, a customer key is refused.
 → [Customer and partner keys](../../technical/com_configbox_api_tokens_and_scopes.md#13-customer-and-partner-keys-38160)
 
-That vocabulary replaced a blunt `read` / `write` / `admin` triple, which could only say how much a
-caller could do and never what it could reach — so an integration that needed to read orders had to
-be trusted with the catalog too.
+That vocabulary says what a caller reaches, not only how much it may do — so an integration that
+needs to read orders gets the orders and not the catalog.
 
 Two details that matter operationally: only the SHA-256 is stored, so a token is shown once and
 nothing can show it again; and the token carries a `cbx_` prefix specifically **so a secret scanner
@@ -147,7 +144,7 @@ can recognise a leaked one** — a bare random string looks like nothing to a sc
   the rules that govern them, the presets, and where tokens are minted
 - [Authentication, expiry, and the stance on CORS and rate limiting](../../technical/com_configbox_entity_api.md#5-authentication)
 - [Admin Guide: manage API keys](../../admin-guide/settings/manage-api-tokens.md) ·
-  `configbox:token:scopes` prints the whole vocabulary from the running code
+  `cbx:key:permissions` prints the whole vocabulary from the running code
 
 ## The description is generated, so it cannot lie
 

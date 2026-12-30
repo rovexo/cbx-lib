@@ -1,7 +1,7 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 /**
- * The data protection requests carried out for the person so far (#__configbox_privacy_requests).
+ * The data protection requests carried out for the person so far (#__cbx_privacy_requests).
  *
  * @var ConfigboxViewAdminprivacycard $this
  */

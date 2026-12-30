@@ -24,7 +24,7 @@ php cli/joomla.php configbox:docs:reference [--check] [--lint]
 
 ## Details
 
-The `configbox:docs:reference` command writes the reference pages of the four machine surfaces into the component's `docs/technical/reference/`: one page per tool of the back-office and the storefront MCP server, one page per group of webhook events plus one per payload, and one page per `configbox:*` command - each with its inputs, outputs, permissions and examples.
+The `configbox:docs:reference` command writes the reference pages of the four machine surfaces into the component's `docs/technical/reference/`: one page per tool of the back-office and the storefront MCP server, one page per group of webhook events plus one per payload, and one page per CBX console command - each with its inputs, outputs, permissions and examples.
 
 The pages are built from the definitions in code (the tool listings, the webhook event table, these commands' own options and help), in English, without anything a site's customization adds and without anything of the store it runs on - so every install builds the same pages. To change a page, change the description in the code and run the command again.
 

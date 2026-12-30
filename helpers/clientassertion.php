@@ -253,7 +253,7 @@ class ConfigboxClientAssertion {
 		$jwks = self::fetchJwks((string) $client->jwks_url);
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `jwks_cache` = ?, `jwks_cached_at` = ? WHERE `client_id` = ?", array(json_encode($jwks), gmdate('Y-m-d H:i:s'), (string) $client->client_id));
+		$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `jwks_cache` = ?, `jwks_cached_at` = ? WHERE `client_id` = ?", array(json_encode($jwks), gmdate('Y-m-d H:i:s'), (string) $client->client_id));
 		$db->query();
 
 		return $jwks;

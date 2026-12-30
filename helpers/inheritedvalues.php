@@ -150,7 +150,7 @@ class ConfigboxInheritedValues {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `title` FROM `#__configbox_groups` WHERE `id` = :id", array('id' => (int) $groupId));
+		$db->setPreparedQuery("SELECT `title` FROM `#__cbx_groups` WHERE `id` = :id", array('id' => (int) $groupId));
 
 		return (string) $db->loadResult();
 	}
@@ -256,7 +256,7 @@ class ConfigboxInheritedValues {
 	 * A customer group's "Enable price display": a warning naming its sales partners that may place
 	 * orders while their prices come on request - which a group without prices makes them.
 	 *
-	 * @param object         $record A configbox_groups row
+	 * @param object         $record A cbx_groups row
 	 * @param KenedoProperty $property
 	 * @return array warning
 	 */
@@ -348,7 +348,7 @@ class ConfigboxInheritedValues {
 	 * The customer's own "AI agent use": the whole chain of levels with the customer's own last, which
 	 * one decides, and what comes of it. "As the level above" names what the levels above say.
 	 *
-	 * @param object         $record The customer (#__configbox_users)
+	 * @param object         $record The customer (#__cbx_users)
 	 * @param KenedoProperty $property
 	 * @return array choice, choiceLabel, cascade, cascadeTitle, cascadeDecides, hint
 	 */
@@ -460,7 +460,7 @@ class ConfigboxInheritedValues {
 	 * A customer group's "AI agent use": the store's three settings, the group - and what that means
 	 * for each kind of customer in the group.
 	 *
-	 * @param object         $record A #__configbox_groups row
+	 * @param object         $record A #__cbx_groups row
 	 * @param KenedoProperty $property
 	 * @return array
 	 */

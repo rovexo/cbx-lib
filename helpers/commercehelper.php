@@ -39,7 +39,7 @@ class ConfigboxCommerceHelper {
 
 	/**
 	 * A list's `listValue` draws the cell, so it returns HTML: the name escaped - customers and sales partners type their
-	 * own names (G12).
+	 * own names.
 	 *
 	 * @param object $record A document record  @return string Who raised it, HTML
 	 */
@@ -416,6 +416,16 @@ class ConfigboxCommerceHelper {
 			array('label' => KText::_('COMMERCE2_LABEL_OVERAGE_SHORT', 'Overage share'), 'amount' => $earnings['overage']),
 			array('label' => KText::_('COMMERCE2_PARTNER_EARNS', 'The sales partner earns'), 'amount' => $earnings['total'], 'strong' => true),
 		);
+
+		// After refunds, where the store takes commission back: each deduction, and what the partner keeps
+		if (!empty($earnings['deductions'])) {
+			$kept = (float) $earnings['total'];
+			foreach ($earnings['deductions'] as $deduction) {
+				$kept -= $deduction['total'];
+				$rows[] = array('label' => sprintf(KText::_('PARTNER_DEDUCTED_REFUND_OF', 'Deducted for the refund of %s'), KenedoTimeHelper::getFormatted($deduction['date'], 'date')), 'amount' => -$deduction['total'], 'class' => 'cb-amounts-deduction');
+			}
+			$rows[] = array('label' => KText::_('PARTNER_KEEPS_AFTER_REFUNDS', 'The sales partner keeps'), 'amount' => round($kept, 4), 'strong' => true, 'class' => 'cb-amounts-kept');
+		}
 
 		if ($earnings['customerTotalNet'] !== null) {
 			$rows[] = array('label' => KText::_('COMMERCE2_PARTNER_CUSTOMER_PAYS', 'Its customer pays, net'), 'amount' => $earnings['customerTotalNet'], 'class' => 'cb-amounts-aside');

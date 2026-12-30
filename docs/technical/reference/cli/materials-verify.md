@@ -7,7 +7,7 @@ Run the reference configurations of the materials lists and report which still p
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:materials:verify [--product=<product>] [--stale-fails]
+php cli/joomla.php configbox:materials:verify [--product=<id>] [--stale-fails]
 ```
 
 | | |

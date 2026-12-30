@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Update 3.5.3 — collapse the option/xref pair into #__configbox_answers (CB4 breaking change, DB half).
  *

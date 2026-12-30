@@ -7,7 +7,7 @@ description: The Store setup card on the dashboard - who sells here, who is told
 # Set up the store: the checklist
 
 > **Audience:** store owners and admins · **Scope:** the dashboard's Store setup card and the two
-> switches "Turn on sales partners" and "Turn on direct customers" · **Last reviewed:** 2026-12-13
+> switches "Turn on sales partners" and "Turn on direct customers" · **Last reviewed:** 2026-12-27
 
 **TL;DR** — The dashboard's **Store setup** card lists what your store should have set up and has
 not. **Important** items mean something gets lost (a request nobody hears of); **Recommended**
@@ -21,9 +21,8 @@ shown under the step it belongs to; **Finish in the assistant** opens that step,
 (or **Open the setup assistant**) at the top of the card the next open one - see
 [Set up the store](run-the-setup-wizard.md). Items whose step you set up later carry **Skipped in the
 setup assistant**. The card is amber while the store cannot sell yet. The quickest way to clear the items about **who decides requests** and **who
-prices quotes**: in the assistant you can choose yourself or any account of the back office, and it
-puts that account into **Store approvers** or **Quote pricing** for you - here, the settings offer
-only people who may do it already. **Decide later** there leaves the item on this card.
+prices quotes**: in the assistant you can choose yourself or any account of your website. The same
+choice is on **Permissions > Who handles what**. **Decide later** there leaves the item on this card.
 
 ## 1. Say who you sell to
 
@@ -50,12 +49,13 @@ for example - and is back when you switch it on again.
 | Item | Level | What to do |
 |---|---|---|
 | The store has no sales e-mail address | Important | **Open Store Information** and fill in **Email Sales**. Your copies of the order and quote e-mails go there, and the store's e-mails are sent from it. |
-| Nobody is told about new sales partner requests | Important | Nobody who can decide sales partner requests is named under **Settings › Approvals › Who decides** - neither in its row nor under **Every kind**. **Open the setting** and pick people. |
-| Nobody is told about new company account requests | Important | Only while company accounts are given **on request**. The same, for the row **Company accounts**. |
-| Nobody is told about AI agent requests and agent orders | Important | Only while customers must ask to use an agent, or agent orders wait for you. The same, for the rows **AI agent use** and **Orders placed by AI agents**. |
-| Only Super Users can decide approvals | Recommended | No group holds the permission **Decide approvals**. **Open the permissions** and give it to the group **Store approvers** or to your staff's group. |
-| Some people named to decide approvals cannot sign in | Recommended | Lists the accounts under **Who decides** (or **People who price quotes**) that are blocked or no longer on your website. **Open the setting** and remove them, or unblock their accounts. |
-| Nobody is told about quotes that wait for prices | Recommended | Only while quotes can wait for prices (manual pricing). **People who price quotes** in **Settings › Quotes** names nobody. **Open the setting** and pick the people who price quotes. |
+| Nobody is told about new sales partner requests | Important | **Permissions > Who handles what** names nobody who can decide them. **Open Who handles what** and pick people. |
+| Nobody is told about new company account requests | Important | Only while company accounts are given **on request**. The same, for **Company account requests**. |
+| Nobody is told about AI agent requests and agent orders | Important | Only while customers must ask to use an agent, or agent orders wait for you. The same, for **AI agent use** and **Orders placed by AI agents**. |
+| Only full administrators can decide requests | Recommended | No role has the right **Approve accounts**. **Open Permissions** and give it to a role, or name people under **Who handles what**. |
+| Requests wait, and nobody who is told about them can act / Some people who handle requests cannot do it yet | Important / Recommended | Lists named people and what is missing, for example a blocked account. **Open Who handles what** and name somebody else, or put it right on the person's page under **Permissions > People**. |
+| Nobody is told about quotes that wait for prices | Recommended | Only while quotes can wait for prices (manual pricing). Nobody is named for **Quotes waiting for prices**. **Open Who handles what** and pick people. |
+| Your store has only one full administrator | Recommended | Nobody else could reset this person's sign-in. **Open People**, and make a second full administrator in the user administration of your website. |
 | `n` accounts are in no group of your shop | Recommended | Accounts that existed before and could not be placed in a group with certainty (the first 20 are listed). **Open the user list** and put the customers among them into **Direct customers** or **Sales partners**. |
 | User groups for your kinds of account are missing | Recommended | **Create the missing groups** (Super Users only). See below. |
 | Pages of the shop are missing from the menu | Recommended | **Create the missing menu items**. See below. |
@@ -64,9 +64,8 @@ for example - and is back when you switch it on again.
 
 An item disappears as soon as what it asks for is done.
 
-For the recipient items, only people who can decide count - an address under **Others, by e-mail
-only** does not. How approvals work as a whole is in
-[Decide approvals](../commerce/decide-approvals.md).
+For the "Nobody is told" items, only named people who can decide count: having the right alone sends no
+e-mail. How approvals work as a whole is in [Decide approvals](../commerce/decide-approvals.md).
 
 ### User groups
 
@@ -77,20 +76,20 @@ CBX suggests one website user group per kind of account:
 | **Direct customers** | people who buy for themselves | sign in to the website (under Registered) |
 | **Sales partners** | the people of your approved sales partners | sign in to the website (under Registered) |
 | **Regional sales managers** | back-office users who look after their own sales partners | log in to the administrator and open CBX - only their own partners, never the settings; sign in to the website to use the **Approvals** page |
-| **Store staff** | your staff | log in to the administrator and open CBX, not its settings; sign in to the website to use the **Approvals** page |
 | **Approvers** | everybody who decides on the website - the approvers and administrators of your customers' companies | sign in to the website (under Registered) |
-| **Store approvers** | your own people who decide the store's approvals | sign in to the website (under Approvers); holds the permission **Decide approvals** |
-| **Quote pricing** | your own people who price quotes on the website (while Commerce is on) | sign in to the website (under Registered); holds the permission **Price quotes** - which **Store staff** and **Regional sales managers** get as well |
+| **Store approvers** | your own people who decide the store's approvals and price quotes on the website | sign in to the website (under Approvers); made with the rights to approve accounts, approve AI agent orders and price quotes |
+
+What your staff may do is not set by these groups: give them roles under **Permissions**, see
+[Decide who may do what](../settings/decide-who-may-do-what.md).
 
 With them you can show each kind its own pages, menus and modules, and see in the website's user
 list who is who. The button creates only the groups that are missing - a group that already
-does the job counts (on Joomla, any group marked *Regional sales manager only*; and the groups
-named *CBX Regional Managers* and *CBX Back Office* by earlier setups). Pressing it again changes
+does the job counts (on Joomla, any group marked *Regional sales manager only*; and a group
+named *CBX Regional Managers*). Pressing it again changes
 nothing. It also puts the logins linked to your regional sales managers into their group.
 
 Install and upgrade create these groups for you, together with the access levels **Sales
-partners**, **Direct customers**, **Approvers** and **Quote pricing**. Nobody is put into **Quote
-pricing** automatically - add the people who price yourself. **If the group Registered is missing**, the
+partners**, **Direct customers** and **Approvers**. **If the group Registered is missing**, the
 groups that belong under it are not created; the item then says so. Make a group for accounts that
 sign in to the website (or set **New User Registration Group** in the user options), then press
 **Create the missing groups**.
@@ -98,7 +97,7 @@ sign in to the website (or set **New User Registration Group** in the user optio
 From then on, **accounts land in their group when they are created and when they sign in**:
 somebody of an approved sales partner gets *Sales partners*, any other customer *Direct customers*,
 and a company's approvers and administrators *Approvers* as well. Which group is used for each is
-set in **Settings › Approvals**. Groups are added, not taken away - except that a customer you
+set in **Settings**, section **Website groups**. Groups are added, not taken away - except that a customer you
 approve as a sales partner leaves the *Direct customers* group the store had given them (never one
 you gave them yourself). Somebody whose sales partner application is still waiting gets none.
 
@@ -115,7 +114,7 @@ because each language has a menu of its own:
 - **Approvals** (while Commerce is on) - created with the access level **Approvers**, so only
   approvers see it
 - **Quotes** (while Commerce is on) - the pricing page for the people who price quotes, created
-  with the access level **Quote pricing**; see
+  with the access level **Approvers** (**Quote pricing** where your website has that group); see
   [Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing)
 - **Cart**, **Sign in** (CBX's sign-in page or the website's own, as **Settings → Customer sign-in**
   says; shown to visitors who are not signed in), **Log out** (shown to people who are signed in)
@@ -133,7 +132,9 @@ open to everybody gets the item listed as missing - pressing the button moves it
 menu and puts the alias in its place.
 
 > **Platform note:** the groups and the menu items are set up on Joomla and WordPress. On WordPress the groups are
-> user roles, and the menu items go into the site's navigation. On Magento 2 the card leaves them out.
+> user roles, and the menu items go into the site's navigation. On Magento 2 the card leaves them out. So it
+> does on Laravel and Symfony: the application has no groups or menu for CBX to fill, and the links to the shop's pages are
+> part of your own layout.
 
 ## 3. Ignore what you do not want
 

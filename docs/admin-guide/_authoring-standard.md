@@ -119,7 +119,8 @@ description: <one line for the gallery/search>
   use the retired "element", "option" or "option assignment" terms — if an older screenshot or
   source doc uses them, translate. An answer's library/assignment split no longer exists: an answer
   belongs to exactly one question.
-- **Platform-neutral where possible.** CBX runs inside Joomla, WordPress and Magento; write
+- **Platform-neutral where possible.** CBX runs inside Joomla, WordPress and Magento, and in Laravel and
+  Symfony applications; write
   "your site's admin area" and "the CBX menu" rather than host-specific paths. Where a step
   is host-specific, say so in one line; where a host has more to say than a line (login, menu
   location, embedding), give it one article in `getting-started/platform/` (pattern:

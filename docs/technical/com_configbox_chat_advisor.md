@@ -73,7 +73,7 @@ visitor message
 
 ## 2. Configuration
 
-Settings live in the store settings' **AI Configurator Assistant** group (`models/config.php`,
+Settings live in the store settings' **AI Configurator Assistant** group (`src/Store/Models/ConfigModel.php`,
 `ai_*` fields): the two enable switches, the corner of the button, chat model, analysis model, persona, greeting,
 house rules, the four permissions (may add to cart, may drive the page, may change the cart, may help in the checkout), rate
 limit, journal switches and retention.
@@ -495,7 +495,7 @@ Defined in `getToolDefinitions($surface, $cartPositionId)`, executed by `execute
 | `set_cart_quantity` | How many of this line the visitor wants | **Cart surface only** (see the gates below). The number replaces the quantity, never adds to it — the description says so, because "make it three" and "three more" are one word apart. |
 | `remove_cart_line` | Take the line out of the cart | **Cart surface only**, and **two-turn**: called without `confirmed` it changes nothing and hands back the sentence to put to the visitor; only a `confirmed` in a LATER turn removes anything (same guard as a confirm-selection, see below). In a cart of several lines the answer also carries the **line's own label**, worded exactly as the chooser's buttons would word it, and says to use it — a confirmation reading "this line" over a row of lookalikes asks the visitor to agree to something they cannot see. No undo — the selections go with the line. Withheld when the journal is off, since that is where the guard reads the previous turn from. |
 | `copy_cart_line` | Duplicate the line so the visitor can vary it | **Cart surface only**, needs the drive permission too: the copy comes back **unfinished and out of the cart**, so the visitor is handed to the configurator with it. The original is untouched; a second *identical* one is a quantity change, which the description says in as many words. |
-| `edit_configuration` | Reopen the cart line item in the configurator | **Cart surface only**, needs the drive permission too; **requires a `reason`**. Goes through the `cart::editPosition` task — so ownership and the order's status are checked while the assistant can still say so — and navigates to the `configuratorUrl` it answers with, optionally landing on a named question's page with a scroll handed off through the stored conversation. (It used to drive the legacy `editCartPosition` redirect, which reopened the line as a side effect of the page it landed on, checked no status at all, and logged a legacy call on every use.) |
+| `edit_configuration` | Reopen the cart line item in the configurator | **Cart surface only**, needs the drive permission too; **requires a `reason`**. Goes through the `cart::editPosition` task — so ownership and the order's status are checked while the assistant can still say so — and navigates to the `configuratorUrl` it answers with, optionally landing on a named question's page with a scroll handed off through the stored conversation. |
 | `suggest_replies` | 2–3 one-tap answers rendered as buttons | Labels are sent verbatim as the visitor's next message, so transcript, model context and journal all read as if typed. Last call wins. |
 | `add_wishlist_item` | File one categorized gap — see §7 | Telemetry, invisible to the visitor. |
 | `find_dealers` | The store's sales partners nearest to a place (country, postal code or city) | **Every surface**, while the store runs its dealer locator (`ConfigboxPartnerLocator::isEnabled()`). Answers address, phone, website, straight-line distance, whether each partner sits or sells in that country, `canContact`, and `pageUrl` — the locator page with that partner open. Country by ISO code or by name in any of the store's languages. Rate-limited like the locator page's own search (`locator_search`). See *Local sales partners* below. |
@@ -508,7 +508,7 @@ question + selection was presented for confirmation in an EARLIER turn of the sa
 the only way the visitor can actually have been asked. An over-eager same-turn confirmation is
 dropped and journaled as a `dropped_confirmation` event. `remove_cart_line` uses the action-level
 twin of the same lookup (`hasPendingActionConfirmation()`), for the same reason: it cannot be
-taken back. Both read the previous turn out of `#__configbox_chat_events`, so both depend on the
+taken back. Both read the previous turn out of `#__cbx_chat_events` (old name `#__configbox_chat_events`), so both depend on the
 journal being on — which is why the removal tool is withheld when it is off rather than left to
 refuse forever.
 
@@ -989,16 +989,16 @@ words verbatim.
 
 Four tables (created by migrations, pruned by retention):
 
-- `#__configbox_chat_conversations` — one row per conversation: reference (`CADV-…`), product,
+- `#__cbx_chat_conversations` (old name `#__configbox_chat_conversations`) — one row per conversation: reference (`CADV-…`), product,
   cart position, user, model/persona, aggregate counters (turns, tokens, selections, refusals,
   wishes, unfulfilled, errors), `page_url` (**always the configurator URL** — cart-surface turns
   never overwrite it), satisfaction + lessons columns.
-- `#__configbox_chat_turns` — per turn: visitor message, reply, before/after selection
+- `#__cbx_chat_turns` (old name `#__configbox_chat_turns`) — per turn: visitor message, reply, before/after selection
   snapshots, token/duration accounting, error.
-- `#__configbox_chat_conversation_documents` (3.8.472) — which quotes and orders came out of a conversation, see "How far a
+- `#__cbx_chat_conversation_documents` (old name `#__configbox_chat_conversation_documents`) (3.8.472) — which quotes and orders came out of a conversation, see "How far a
   conversation got" below. Since 3.8.540 also the host shop's own orders: `host_order_ref` (the shop's order number) and
   `host_awaiting_payment`.
-- `#__configbox_chat_events` — the queryable record of everything inside a turn, one row each:
+- `#__cbx_chat_events` — the queryable record of everything inside a turn, one row each:
 
 | event_type | What | Category / detail |
 |---|---|---|
@@ -1019,7 +1019,7 @@ the MCP server alike (`chat-conversation`, `chat-turn`, `chat-event` entities, r
 configured, in the cart, on to checkout or quote.
 
 - `noteInCart($positionId)` stamps `chat_conversations.in_cart_at` when the conversation's configuration goes into the
-  cart, whoever pressed the button (`models/cartposition.php`).
+  cart, whoever pressed the button (`src/Sales/Models/CartPositionModel.php`).
 - `noteDocument($type, $documentId, $positionIds)` links the quote or the order to the conversations of its lines and fires
   `onConfigboxChatConversationDocument`. A quote is noted when it is requested, an order when it counts as placed: an online
   payment only once it is paid. An order made from a quote belongs to the quote's conversations.
@@ -1256,7 +1256,7 @@ consented to exactly that. This adds the ability to relay *without* the wording;
 re-ask a question already answered. Note this is **one gate, not two**: the hub has no consent
 record, so there is no second, hub-side gate for a store's setting to disagree with.
 
-**The relay log (migration 3.8.37)** — `#__configbox_chat_recommendation_relays`, one row per
+**The relay log (migration 3.8.37)** — `#__cbx_chat_recommendation_relays` (old name `#__configbox_chat_recommendation_relays`), one row per
 recommendation that has been attempted, written `INSERT .. ON DUPLICATE KEY UPDATE` against a
 unique `recommendation_id` so an overlapping manual run and scheduled sweep cannot double up.
 It records `status`, an accumulating `attempts`, `last_error`, `sent_at` and `verbatim_sent`.
@@ -1300,7 +1300,7 @@ request, and a single row still too large is recorded as rejected. Redirects are
 each recommendation carries `impactedVisitors` (DISTINCT users across its evidencing
 conversations — guests have user rows, so this is people; null when retention pruned the
 evidence first, the reader falls back to `occurrences`), and the install carries `usage` — the
-local usage statistics. Those are `#__configbox_usage_stats`: one row per day of RUNNING TOTALS
+local usage statistics. Those are `#__cbx_usage_stats` (old name `#__configbox_usage_stats`): one row per day of RUNNING TOTALS
 (users, cart positions, orders, conversations, turns, products), written by
 `ConfigboxUsageStatsHelper::snapshotToday()` in the analysis sweep **regardless of any relay
 opt-in** — the store's own record of how much it is used. The envelope sends the current totals
@@ -1312,8 +1312,8 @@ costs nothing.
 Two traps this hit, worth not re-learning:
 
 - **`CbSettings` cannot read the AI settings — fixed 2026-08-09.** They are `storeExternally`
-  fields in `#__configbox_config_ai`, while `CbSettings` does a plain
-  `SELECT * FROM #__configbox_config` — a table with no `ai_` columns — so `get('ai_…')` silently
+  fields in `#__cbx_config_ai` (old name `#__configbox_config_ai`), while `CbSettings` does a plain
+  `SELECT * FROM #__cbx_config` (old name `#__configbox_config`) — a table with no `ai_` columns — so `get('ai_…')` silently
   returned the NULL fallback for every one of them. **Everything the admin saved in this group was
   ignored at runtime** (key, models, journal switches, retention); dev machines never noticed
   because the legacy `chatadvisor.json` supplied the key and flipped `enabled` on.
@@ -1324,7 +1324,7 @@ Two traps this hit, worth not re-learning:
   own `KText` comment already warns about circular init). `ConfigboxChatOutreachHelper` reads the
   same row, so the two can never disagree about where the AI settings live.
 - **The view template must emit `$this->getViewAttributes()`** on its root element. A hand-written
-  class list loses `data-init-calls-once`, and the AMD module never loads — here that showed up as
+  class list loses `data-init-calls-once`, and the script module never loads — here that showed up as
   audience tabs that render perfectly and do nothing.
 
 The conversation page runs the analysis over XHR: `analyzeAjax` (controller
@@ -1368,7 +1368,7 @@ surfaces over the same store with **deliberately different trust models**:
 
 | | Chat advisor | MCP server |
 |---|---|---|
-| Who drives it | An anonymous store visitor | An operator's AI assistant (shell access) |
+| Who drives it | An anonymous store visitor | An operator's AI assistant, with a key |
 | Scope | The visitor's own cart position, runtime API only | The catalog: describe/list/get over every entity, create/update/delete over the authoring subset |
 | Writes | Selections on the visitor's configuration, and that line in their cart | Products, pages, questions, answers, lists, calculations, **detail panes** |
 
@@ -1477,7 +1477,7 @@ can be put in the cart (its "Show buy button"); there is no address to buy at, b
 ### 13.2 What the catalog is, and who may see it
 
 The index is built from **every published product** — the site search's definition
-(`ConfigboxSearchIndexHelper::getIndexableProductIds()`), so the assistant offers exactly what a
+(`Catalog\Search\IndexableProducts::getIds()`), so the assistant offers exactly what a
 visitor can find. Products in a published list come first, in the store's own list order; products in
 no list follow. A list is one way to reach a product, not a condition for being sold.
 
@@ -1538,7 +1538,7 @@ here, and building up is how the set stays honest.
 
 | Tool | Gated by | What it does |
 |---|---|---|
-| `find_products` | — | The store's catalog search (`ConfigboxCatalogSearchHelper` — Smart Search on Joomla, the built-in scorer otherwise; see the site search guide § 7), kept to this visitor's catalog and including products past the prefix cap; then products whose summary line matches a word |
+| `find_products` | — | The store's catalog search (`Catalog\Search\CatalogSearch` — Smart Search on Joomla, the built-in scorer otherwise; see the site search guide § 7), kept to this visitor's catalog and including products past the prefix cap; then products whose summary line matches a word |
 | `get_product_details` | — | The long set from core's own data: full description, **what the configurator asks** (question and answer titles, capped), and the product's declared sources |
 | `get_product_information` | — | One source, with `detail` of `short` (the `summary` callback) or `full`. Same tool name as on the configurator surface on purpose — same job |
 | `get_catalog_information` | a fetchable catalog source exists | One store-wide source |
@@ -1744,3 +1744,101 @@ live and the assistant may drive the page.
 
 To change it: [Checkout & quotes](../customization/storefront/checkout-and-quotes.md#the-assistant-on-these-pages). On
 Magento the checkout is Magento's: `hostOwnsCheckout()` keeps the assistant out.
+
+## 15. The code behind it: services, and replacing one
+
+The assistant's code is a set of services under `Rovexo\CbxCore\Assistant\Advisor\`, one per job. The class
+`ConfigboxChatAdvisorHelper` is still there: each of its static methods forwards to a service, so the method names
+this page uses (`handleMessage()`, `executeTool()`, `getToolDefinitions()`, `getPanelHtml()` ...) keep working, also
+in a store's code. Which old method is which service method: the file `compat/map.php` of the component
+(how to read it: [the upgrade guide](../customization/cbx_upgrade_to_services.md#look-up-an-old-name)).
+
+| Folder | What is there |
+|---|---|
+| `Settings\` | `AdvisorSettings`, `AdvisorSurfaces`, `AdvisorAvailability` (the one gate, §2) |
+| `Panel\` | `AdvisorPanel`, `PanelPlacement` |
+| `Knowledge\`, `Finder\`, `Briefing\` | What the model is told (§3, §13): information sources, the catalog index, the catalog and the live half of a product |
+| `ToolSet\`, `Tools\` | Which tools a surface offers, and what runs when the model calls one (§4) |
+| `Conversation\` | A turn from the request to the reply: `AdvisorTurns::handle()` |
+| `Replies\` | The reply checks (§6) |
+| `Journal\`, `Reviews\` | The journal and the analysis layers (§8, §9) |
+| `Transport\` | `ModelTransport`: the one place that sends to a model |
+
+One line per service: [Service classes in `src/`](../customization/com_configbox_service_classes.md), section 3.
+
+### Replacing a service
+
+A class of the same path under `CbxCustom\`, in `<customization>/src/`, that extends the service is used in its
+place: by the other services and by the old static names alike. A store that wants notes for one more language:
+
+```php
+<?php
+// <customization>/src/Assistant/Advisor/Briefing/LanguageNotes.php
+
+declare(strict_types=1);
+
+namespace CbxCustom\Assistant\Advisor\Briefing;
+
+class LanguageNotes extends \Rovexo\CbxCore\Assistant\Advisor\Briefing\LanguageNotes
+{
+    public function get(string $languageTag): string
+    {
+        return strncmp($languageTag, 'fr', 2) === 0 ? "- FRANCAIS: Vouvoyez le client.\n" : parent::get($languageTag);
+    }
+}
+```
+
+| To change | Replace |
+|---|---|
+| Whether the assistant is there for a visitor | an observer of `onConfigboxChatAdvisorIsAvailable`, or `Settings\AdvisorAvailability::isAvailable()` |
+| The wording or the list of built-in tools on a surface | the family's class under `ToolSet\` (`ConfiguratorToolDefinitions`, `CartToolDefinitions`, `FinderToolDefinitions`, `SharedToolDefinitions`) |
+| What a built-in tool does | the family's class under `Tools\` (`SelectionTools`, `CartLineTools`, `FinderTools` ...); a tool is a public method `(array $input, int $cartPositionId, int $productId, ?stdClass $turn, string $surface): array` |
+| How a text is cut for a prompt | `Knowledge\PromptText::shorten()` |
+| The caps of the pricing digest | the constants `MAX_CALCULATIONS`, `MAX_MATRIX_CELLS`, `MAX_CODE_CHARS` of `Briefing\PricingDigest` |
+| How a review's answer is read | `Reviews\ReviewAnswers::unwrapInput()`, `normalize()` |
+| Where requests to the model go (a proxy, a recorder) | `Transport\ModelTransport::send()` |
+
+Rules:
+
+- **Tools of your own stay an event**: `onConfigboxGetCustomTools`
+  ([custom assistant tools](../customization/com_configbox_custom_tools.md)). No class is needed for them.
+- **A constructor of your own is rarely needed.** The services take the services they ask by constructor (the
+  table below); a class without a constructor of its own gets them all. If yours has one, take the same arguments
+  and hand them to `parent::__construct()`; ask for anything more with `Cbx::get()` inside a method. The folder
+  `Interim\` of earlier development builds is gone and was never in a release.
+
+  | Service | Takes, besides what it had |
+  |---|---|
+  | `Journal\PendingQuestions` | `Tools\RuntimeApi` (whether two selections mean the same) |
+  | `Replies\AnswerMatchers`, `Replies\RuleClaimChecks` | `Briefing\ProductStructure`, `Briefing\RuleSentences` |
+  | `Replies\CodeChecks` | `Briefing\ProductStructure` |
+  | `Replies\ChoiceListChecks` | `Briefing\RuleSentences` |
+  | `Tools\SelectionTools`, `Tools\CartLineTools`, `Tools\DealerTools` | `Journal\PendingQuestions` (was the visitor asked before) |
+  | `Tools\SelectionPreviews` | `Briefing\RuleExplanations`, `Briefing\RuleSentences`, `Briefing\ProductStructure` |
+  | `Tools\UnneededExtras` | `Briefing\RuleExplanations` |
+  | `Tools\FinderTools` | `Finder\CatalogIndex`, `Finder\ProductSearch`, `Finder\ProductDetails`, `Knowledge\InformationSources`, `Knowledge\InformationReader`, `Settings\AdvisorAvailability` |
+  | `Tools\StoreTools` | `Settings\AdvisorSettings`, `ToolSet\StoreToolDefinitions` |
+  | `Briefing\ProductStructure`, `Briefing\RuleExplanations` | `Tools\RuntimeApi` |
+  | `Briefing\TurnBriefing` | `Conversation\SelectionSnapshots` |
+  | `Briefing\ConfiguratorBriefing`, `ToolSet\ToolDefinitions`, `ToolSet\SharedToolDefinitions` | `Settings\AdvisorSettings` |
+  | `ToolSet\CartToolDefinitions` | `Tools\CartLines` |
+  | `Finder\FinderBriefing` | `Settings\AdvisorSettings`, `Settings\AdvisorAvailability` |
+- **Send nothing to a model yourself** from a replaced service: call `ModelTransport::send()`, never
+  `ConfigboxAiGateway`. It is the one place the assistant's services send from, so a store's proxy or recorder
+  there sees every request.
+- A subclass of `ConfigboxChatAdvisorHelper` that overrides a method no longer changes what the assistant does: the
+  services do not call the old class. Replace the service.
+
+### Events: unchanged
+
+| Event | Fired by |
+|---|---|
+| `onConfigboxChatAdvisorIsAvailable` | `Settings\AdvisorAvailability` |
+| `onConfigboxGetChatAdvisorCorner` | `Panel\PanelPlacement` |
+| `onConfigboxGetProductInformationSources`, `onConfigboxGetCatalogInformationSources` | `Knowledge\InformationSources` |
+| `onConfigboxFilterCatalogIndexProductIds` | `Finder\CatalogIndex` |
+| `onConfigboxGetCustomTools` | `ConfigboxCustomToolsHelper`, as before |
+| `onConfigboxGetChatReviewLimits`, `onConfigboxChatReviewFailed` | the classes around the reviews that did not move, as before |
+
+Names, arguments and what an observer may leave are as before. What differs for odd input and what was kept:
+[Breaking changes of the service architecture](../customization/cbx_services_breaking_changes.md#bc-advisor).

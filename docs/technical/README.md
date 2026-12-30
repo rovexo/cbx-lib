@@ -68,6 +68,7 @@ back into the pages below.
 | [Frontend requests](com_configbox_frontend_requests.md) | The storefront JS request layer and its response envelope |
 | [Type generation](com_configbox_type_generation.md) | Generated JSON schemas, PHP record stubs and TypeScript types |
 | [Storefront MCP server](com_configbox_storefront_mcp.md) | A customer's own AI assistant shopping the store: browsing, configuring, the cart, and on a Commerce store quotes, orders, approvals and sales partners |
+| [WebMCP on the configurator page](cbx_webmcp.md) | Experimental, off by default: the page's tools for the assistant in the visitor's own browser |
 | [Agent activity log](com_configbox_agent_activity_log.md) | What AI agents did over MCP, written down: levels, the tool map, what a row holds, the back office screen, the customer's own list, retention |
 | [Agent journal and feedback](com_configbox_agent_journal_and_feedback.md) | What goes wrong for customers' AI agents, kept as sessions in the conversation journal, analysed and relayed like conversations; the feedback the store asks for before the cart or a quote |
 | [PunchOut (OCI and cXML)](com_configbox_punchout.md) | A purchasing system sends its user into the shop and takes the cart back as a requisition |
@@ -105,7 +106,7 @@ back into the pages below.
 | [Sign-in page](com_configbox_login_page.md) | ConfigBox's own sign-in page and modal, and the setting that chooses it over the platform's login |
 | [Account security](com_configbox_account_security.md) | Second sign-in step (TOTP), backup codes, passkeys, the store's per-kind policy, staff reset |
 | [Regional manager scope](com_configbox_regional_manager_scope.md) | Narrowing a regional sales manager's back office to their own sales partners |
-| [Back-office permissions](com_configbox_backoffice_permissions.md) | Capabilities beyond "may open ConfigBox" — `settings` and `approvals`, and how each platform grants them |
+| [Back-office permissions](com_configbox_permissions.md) | Capabilities beyond "may open ConfigBox" — `settings` and `approvals`, and how each platform grants them |
 | [Bulk group assignment](com_configbox_bulk_group_assignment.md) | Setting the customer group or a website group for many companies or customers at once |
 
 ## Engines
@@ -135,6 +136,7 @@ back into the pages below.
 | [Product transfer](com_configbox_product_transfer.md) | Exporting a product and importing it into another install |
 | [Editor image upload](com_configbox_editor_image_upload.md) | Dropping an image into a rich-text field — downscale, WebP, where it lands |
 | [CLI commands](com_configbox_cli_commands.md) | Every `configbox:*` console command |
+| [The cache](com_configbox_cache.md) | The cache service: `remember()`, stores (shared memory, files, your own), purging, clearing by tag, what it costs |
 | [Language tooling](com_configbox_language_tooling.md) | How a text becomes an ini key (`KText::getIniKey()`: `__QUOT__`, `__EQ__`, `__WORD__YES` …) and `build/language-audit.py`, which finds what a language lacks and merges translations |
 | [Chat advisor](com_configbox_chat_advisor.md) | The in-product AI assistant's architecture |
 | [AI providers](com_configbox_ai_providers.md) | The model registry, the gateway to every provider, keys, the mock and admitting a model |

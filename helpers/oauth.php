@@ -237,14 +237,14 @@ class ConfigboxOauthHelper {
 	public static function getPermittedScopes($cbUserId) {
 
 		$scopes = array(
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ),
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE),
 		);
 
 		$partyId = (int) ConfigboxCommerce2Party::getPartyIdForCbUser((int) $cbUserId, false);
 
 		if ($partyId === 0 || ConfigboxCommerce2Partner::mayPlaceOrders($partyId)) {
-			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER);
+			$scopes[] = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER);
 		}
 
 		return $scopes;
@@ -252,9 +252,9 @@ class ConfigboxOauthHelper {
 
 	public static function supportedScopes() {
 		return array(
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_READ),
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE),
-			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_ORDER),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_VIEW),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE),
+			ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_ORDER),
 		);
 	}
 
@@ -294,7 +294,7 @@ class ConfigboxOauthHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
-			INSERT INTO `#__configbox_oauth_clients` (`client_id`, `client_name`, `redirect_uris`, `created`)
+			INSERT INTO `#__cbx_oauth_clients` (`client_id`, `client_name`, `redirect_uris`, `created`)
 			VALUES (
 				'".$db->getEscaped($clientId)."',
 				'".$db->getEscaped($name)."',
@@ -385,7 +385,7 @@ class ConfigboxOauthHelper {
 	public static function getClient($clientId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT * FROM `#__configbox_oauth_clients` WHERE `client_id` = '".$db->getEscaped((string) $clientId)."'");
+		$db->setQuery("SELECT * FROM `#__cbx_oauth_clients` WHERE `client_id` = '".$db->getEscaped((string) $clientId)."'");
 		$row = $db->loadObject();
 
 		if (!$row) {
@@ -539,7 +539,7 @@ class ConfigboxOauthHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
-			INSERT INTO `#__configbox_oauth_auth_codes`
+			INSERT INTO `#__cbx_oauth_auth_codes`
 				(`code_hash`, `client_id`, `cb_user_id`, `redirect_uri`, `code_challenge`, `scope`, `resource`, `expires`, `used`, `order_limit_net`)
 			VALUES (
 				'".$db->getEscaped(ConfigboxApiTokenHelper::hashSecret($code))."',
@@ -577,7 +577,7 @@ class ConfigboxOauthHelper {
 		$db = KenedoPlatform::getDb();
 		$hash = ConfigboxApiTokenHelper::hashSecret((string) $code);
 
-		$db->setQuery("SELECT * FROM `#__configbox_oauth_auth_codes` WHERE `code_hash` = '".$db->getEscaped($hash)."'");
+		$db->setQuery("SELECT * FROM `#__cbx_oauth_auth_codes` WHERE `code_hash` = '".$db->getEscaped($hash)."'");
 		$row = $db->loadObject();
 
 		if (!$row) {
@@ -608,7 +608,7 @@ class ConfigboxOauthHelper {
 
 		// THE BURN. Conditional on still-unused, and we require exactly one row changed. A second
 		// redemption in flight loses the race and gets 0 rows, so it cannot also mint a token.
-		$db->setQuery("UPDATE `#__configbox_oauth_auth_codes` SET `used` = 1 WHERE `id` = ".(int) $row->id." AND `used` = 0");
+		$db->setQuery("UPDATE `#__cbx_oauth_auth_codes` SET `used` = 1 WHERE `id` = ".(int) $row->id." AND `used` = 0");
 		$db->query();
 
 		if ((int) $db->getAffectedRows() !== 1) {
@@ -692,7 +692,7 @@ class ConfigboxOauthHelper {
 		if ($orderLimitNet !== null) {
 			$parts = explode('_', $access['token'], 3);
 			$db = KenedoPlatform::getDb();
-			$db->setQuery("UPDATE `#__configbox_api_tokens` SET `order_limit_net` = ".(float) $orderLimitNet." WHERE `id` = ".(int) $parts[1]);
+			$db->setQuery("UPDATE `#__cbx_api_tokens` SET `order_limit_net` = ".(float) $orderLimitNet." WHERE `id` = ".(int) $parts[1]);
 			$db->query();
 		}
 
@@ -724,7 +724,7 @@ class ConfigboxOauthHelper {
 
 		$db = KenedoPlatform::getDb();
 		$db->setQuery("
-			INSERT INTO `#__configbox_oauth_refresh_tokens`
+			INSERT INTO `#__cbx_oauth_refresh_tokens`
 				(`refresh_hash`, `client_id`, `cb_user_id`, `scope`, `audience`, `expires`, `revoked`, `order_limit_net`)
 			VALUES (
 				'".$db->getEscaped(ConfigboxApiTokenHelper::hashSecret($refresh))."',
@@ -774,7 +774,7 @@ class ConfigboxOauthHelper {
 		$db = KenedoPlatform::getDb();
 		$hash = ConfigboxApiTokenHelper::hashSecret((string) $refresh);
 
-		$db->setQuery("SELECT * FROM `#__configbox_oauth_refresh_tokens` WHERE `refresh_hash` = '".$db->getEscaped($hash)."'");
+		$db->setQuery("SELECT * FROM `#__cbx_oauth_refresh_tokens` WHERE `refresh_hash` = '".$db->getEscaped($hash)."'");
 		$row = $db->loadObject();
 
 		if (!$row || (int) $row->revoked === 1) {
@@ -802,7 +802,7 @@ class ConfigboxOauthHelper {
 
 		// Rotate: revoke this one (conditionally, so a concurrent use cannot double-issue), then mint
 		// the new pair.
-		$db->setQuery("UPDATE `#__configbox_oauth_refresh_tokens` SET `revoked` = 1 WHERE `id` = ".(int) $row->id." AND `revoked` = 0");
+		$db->setQuery("UPDATE `#__cbx_oauth_refresh_tokens` SET `revoked` = 1 WHERE `id` = ".(int) $row->id." AND `revoked` = 0");
 		$db->query();
 
 		if ((int) $db->getAffectedRows() !== 1) {
@@ -855,18 +855,18 @@ class ConfigboxOauthHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("UPDATE `#__configbox_api_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `revoked` = 0", array($clientId, $cbUserId));
+		$db->setPreparedQuery("UPDATE `#__cbx_api_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `revoked` = 0", array($clientId, $cbUserId));
 		$db->query();
 
-		$db->setPreparedQuery("UPDATE `#__configbox_oauth_refresh_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `revoked` = 0", array($clientId, $cbUserId));
+		$db->setPreparedQuery("UPDATE `#__cbx_oauth_refresh_tokens` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `revoked` = 0", array($clientId, $cbUserId));
 		$db->query();
 
-		$db->setPreparedQuery("UPDATE `#__configbox_oauth_auth_codes` SET `used` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `used` = 0", array($clientId, $cbUserId));
+		$db->setPreparedQuery("UPDATE `#__cbx_oauth_auth_codes` SET `used` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `used` = 0", array($clientId, $cbUserId));
 		$db->query();
 
 		// Only the machine client that is this customer's. A self-registered client serves whoever
 		// consents to it; one customer turning it off must not switch it off for the others.
-		$db->setPreparedQuery("UPDATE `#__configbox_oauth_clients` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `client_secret_hash` IS NOT NULL", array($clientId, $cbUserId));
+		$db->setPreparedQuery("UPDATE `#__cbx_oauth_clients` SET `revoked` = 1 WHERE `client_id` = ? AND `cb_user_id` = ? AND `client_secret_hash` IS NOT NULL", array($clientId, $cbUserId));
 		$db->query();
 
 		KLog::log('The connection of client "'.$clientId.'" for customer '.$cbUserId.' was ended.', 'debug');
@@ -880,7 +880,7 @@ class ConfigboxOauthHelper {
 	 * Removes what registration and authorization leave behind. Called by the scheduled clean-up
 	 * (ConfigboxModelCleanup::cleanUp()); nothing else has to be set up for it.
 	 *
-	 * Registration is open: anybody can POST a client, and until now nothing ever deleted one. So:
+	 * Registration is open: anybody can POST a client. So:
 	 *
 	 *   - a self-registered client that NOBODY EVER AUTHORIZED (no code, no token, no refresh token
 	 *     names it) is removed a day after it registered. A real client is authorized within minutes
@@ -902,7 +902,7 @@ class ConfigboxOauthHelper {
 		$now = gmdate('Y-m-d H:i:s');
 		$report = array('clients' => 0, 'codes' => 0, 'refreshTokens' => 0);
 
-		$db->setPreparedQuery("DELETE FROM `#__configbox_oauth_auth_codes` WHERE `expires` IS NOT NULL AND `expires` < ?", array($now));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_oauth_auth_codes` WHERE `expires` IS NOT NULL AND `expires` < ?", array($now));
 		$db->query();
 		$report['codes'] = (int) $db->getAffectedRows();
 
@@ -910,12 +910,12 @@ class ConfigboxOauthHelper {
 		// right: a consent nobody exchanged within five minutes connected nothing.)
 		$db->setPreparedQuery("
 			SELECT c.`client_id`
-			FROM `#__configbox_oauth_clients` AS c
+			FROM `#__cbx_oauth_clients` AS c
 			WHERE c.`client_secret_hash` IS NULL
 			  AND c.`created` < ?
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_api_tokens` AS t WHERE t.`client_id` = c.`client_id`)
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_refresh_tokens` AS r WHERE r.`client_id` = c.`client_id`)
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_api_tokens` AS t WHERE t.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_oauth_refresh_tokens` AS r WHERE r.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
 			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_assistant_app` AS app WHERE app.`client_id` = c.`client_id` AND app.`ended_at` IS NULL AND app.`refresh_expires_at` > UTC_TIMESTAMP())",
 			array(gmdate('Y-m-d H:i:s', time() - self::UNUSED_CLIENT_TTL))
 		);
@@ -926,19 +926,19 @@ class ConfigboxOauthHelper {
 
 		$db->setPreparedQuery("
 			SELECT c.`client_id`
-			FROM `#__configbox_oauth_clients` AS c
+			FROM `#__cbx_oauth_clients` AS c
 			WHERE c.`client_secret_hash` IS NULL
 			  AND c.`created` < ?
 			  AND NOT EXISTS (
-				SELECT 1 FROM `#__configbox_api_tokens` AS t
+				SELECT 1 FROM `#__cbx_api_tokens` AS t
 				WHERE t.`client_id` = c.`client_id`
 				  AND ((t.`revoked` = 0 AND (t.`expires` IS NULL OR t.`expires` > ?)) OR t.`created` > ? OR t.`last_used` > ?)
 			  )
 			  AND NOT EXISTS (
-				SELECT 1 FROM `#__configbox_oauth_refresh_tokens` AS r
+				SELECT 1 FROM `#__cbx_oauth_refresh_tokens` AS r
 				WHERE r.`client_id` = c.`client_id` AND r.`revoked` = 0 AND (r.`expires` IS NULL OR r.`expires` > ?)
 			  )
-			  AND NOT EXISTS (SELECT 1 FROM `#__configbox_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
+			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_oauth_auth_codes` AS a WHERE a.`client_id` = c.`client_id`)
 			  AND NOT EXISTS (SELECT 1 FROM `#__cbx_assistant_app` AS app WHERE app.`client_id` = c.`client_id` AND app.`ended_at` IS NULL AND app.`refresh_expires_at` > UTC_TIMESTAMP())",
 			array($idleBefore, $now, $idleBefore, $idleBefore, $now)
 		);
@@ -946,11 +946,11 @@ class ConfigboxOauthHelper {
 
 		foreach (array_chunk($clientIds, 200) as $chunk) {
 
-			$db->setPreparedQuery("DELETE FROM `#__configbox_oauth_refresh_tokens` WHERE `client_id` IN (:ids)", array('ids' => $chunk));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_oauth_refresh_tokens` WHERE `client_id` IN (:ids)", array('ids' => $chunk));
 			$db->query();
 			$report['refreshTokens'] += (int) $db->getAffectedRows();
 
-			$db->setPreparedQuery("DELETE FROM `#__configbox_oauth_clients` WHERE `client_secret_hash` IS NULL AND `client_id` IN (:ids)", array('ids' => $chunk));
+			$db->setPreparedQuery("DELETE FROM `#__cbx_oauth_clients` WHERE `client_secret_hash` IS NULL AND `client_id` IN (:ids)", array('ids' => $chunk));
 			$db->query();
 			$report['clients'] += (int) $db->getAffectedRows();
 		}
@@ -973,7 +973,7 @@ class ConfigboxOauthHelper {
 	 * @param string     $name
 	 * @param int        $cbUserId      The customer it buys for.
 	 * @param string[]   $scopes        Storefront scopes.
-	 * @param float|null $orderLimitNet What it may order alone, net per order. null = no ceiling of its own.
+	 * @param float|string|null $orderLimitNet What it may order alone, net per order. null = no ceiling of its own.
 	 * @return array client_id, client_secret, client_name, scopes, cb_user_id, order_limit_net
 	 * @throws KenedoValidationException
 	 */
@@ -987,7 +987,7 @@ class ConfigboxOauthHelper {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__configbox_users` WHERE `id` = ".$cbUserId." AND `is_temporary` = 0");
+		$db->setQuery("SELECT `id` FROM `#__cbx_users` WHERE `id` = ".$cbUserId." AND `is_temporary` = 0");
 
 		if ($cbUserId <= 0 || !$db->loadResult()) {
 			throw new KenedoValidationException('A machine client buys for one customer: name a ConfigBox customer with an account.');
@@ -1004,7 +1004,7 @@ class ConfigboxOauthHelper {
 		$secret = ConfigboxApiTokenHelper::randomUrlToken(32);
 
 		$db->setQuery("
-			INSERT INTO `#__configbox_oauth_clients` (`client_id`, `client_name`, `redirect_uris`, `created`, `client_secret_hash`, `cb_user_id`, `scopes`, `order_limit_net`, `revoked`)
+			INSERT INTO `#__cbx_oauth_clients` (`client_id`, `client_name`, `redirect_uris`, `created`, `client_secret_hash`, `cb_user_id`, `scopes`, `order_limit_net`, `revoked`)
 			VALUES (
 				'".$db->getEscaped($clientId)."',
 				'".$db->getEscaped(mb_substr($name, 0, 255))."',
@@ -1039,11 +1039,11 @@ class ConfigboxOauthHelper {
 	public static function revokeMachineClient($clientId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("UPDATE `#__configbox_oauth_clients` SET `revoked` = 1 WHERE `client_id` = '".$db->getEscaped((string) $clientId)."' AND `client_secret_hash` IS NOT NULL");
+		$db->setQuery("UPDATE `#__cbx_oauth_clients` SET `revoked` = 1 WHERE `client_id` = '".$db->getEscaped((string) $clientId)."' AND `client_secret_hash` IS NOT NULL");
 		$db->query();
 		$found = ((int) $db->getAffectedRows() === 1);
 
-		$db->setQuery("UPDATE `#__configbox_api_tokens` SET `revoked` = 1 WHERE `client_id` = '".$db->getEscaped((string) $clientId)."'");
+		$db->setQuery("UPDATE `#__cbx_api_tokens` SET `revoked` = 1 WHERE `client_id` = '".$db->getEscaped((string) $clientId)."'");
 		$db->query();
 
 		return $found;

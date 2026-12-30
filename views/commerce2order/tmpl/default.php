@@ -29,7 +29,7 @@ $renderSnapshot = function($snap) {
 };
 $statusLabel = isset($this->statusLabels[$this->order->status]) ? $this->statusLabels[$this->order->status] : $this->order->status;
 // Confirmed and shipped are the order moving on (filled); pending waits (outlined); completed and cancelled are over (quiet)
-$statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), true) ? 'cb-badge-strong' : (in_array($this->order->status, array('completed', 'cancelled'), true) ? 'cb-badge-quiet' : '');
+$statusBadge = in_array($this->order->status, array('confirmed', 'partly_shipped', 'shipped'), true) ? 'cb-badge-strong' : (in_array($this->order->status, array('completed', 'cancelled'), true) ? 'cb-badge-quiet' : '');
 ?>
 <div <?php echo $this->getViewAttributes();?>>
 
@@ -121,15 +121,25 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 		<?php // What the store refunded (ConfigboxOrderRefund) ?>
 		<?php if ($this->documents && $this->documents['refunds']) { $this->renderView('refund_notice'); } ?>
 
+		<?php // Where the parcels are (Rovexo\CbxCore\Sales\Shipping\Shipments) ?>
+		<?php if ($this->shipments) { $this->renderView('tracking'); } ?>
+
 		<div class="commerce2-card-grid">
 			<section class="cb-card commerce2-card">
-				<h2 class="cb-eyebrow commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_SHIPPING_ADDRESS');?></h2>
-				<address class="commerce2-address-block"><?php $renderSnapshot($this->shippingSnapshot); ?></address>
+				<h2 class="cb-eyebrow commerce2-card-title"><?php echo hsc($this->shippingAddressLabel);?></h2>
+				<?php if ($this->delivery && $this->delivery->isPickup && $this->delivery->pickupAddress !== '') { ?>
+					<?php // A pick-up: where the order is collected (part 'delivery' has the opening note) ?>
+					<address class="commerce2-address-block cbx-order-pickup-address"><?php echo hsc($this->delivery->pickupAddress);?></address>
+				<?php } else { ?>
+					<address class="commerce2-address-block"><?php $renderSnapshot($this->shippingSnapshot); ?></address>
+				<?php } ?>
 			</section>
 			<section class="cb-card commerce2-card">
 				<h2 class="cb-eyebrow commerce2-card-title"><?php echo KText::_('COMMERCE2_STORE_BILLING_ADDRESS');?></h2>
 				<address class="commerce2-address-block"><?php $renderSnapshot($this->billingSnapshot); ?></address>
 			</section>
+			<?php // How the order comes: the delivery method chosen in the checkout (nothing for an order without one) ?>
+			<?php $this->renderView('delivery'); ?>
 			<?php $this->renderView('payment'); ?>
 		</div>
 
@@ -161,6 +171,10 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 								$deliveryNote = !empty($this->order->shipped_at)
 									? sprintf(KText::_('COMMERCE2_ORDER_LINE_SHIPPED_ON', 'Shipped on %s'), KenedoTimeHelper::getFormatted((string) $this->order->shipped_at, 'date'))
 									: ((is_array($snap) && !empty($snap['dispatch_time'])) ? sprintf(KText::_('PRICEBAR_DISPATCH_DAYS', 'Ships in %s days'), (int) $snap['dispatch_time']) : '');
+								// The delivery line: its carrier and how long it takes in the place of a dispatch note
+								if ((int) $line->id === $this->deliveryLineId) {
+									$deliveryNote = $this->deliveryFacts;
+								}
 								if ($deliveryNote !== '') { ?>
 									<span class="cb-hint commerce2-line-delivery"><?php echo hsc($deliveryNote);?></span>
 								<?php } ?>
@@ -227,7 +241,8 @@ $statusBadge = in_array($this->order->status, array('confirmed', 'shipped'), tru
 					<?php } ?>
 					<tr class="commerce2-grand cb-summary-total">
 						<td colspan="3" class="commerce2-total-spacer"></td>
-						<th scope="row" class="commerce2-total-label"><?php echo KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></th>
+						<?php // An order whose delivery cost the store tells later: the total says that delivery is not in it, as the checkout did ?>
+						<th scope="row" class="commerce2-total-label"><?php echo $this->deliveryLater ? KText::_('CHECKOUT_TOTAL_WITHOUT_DELIVERY', 'Total without delivery') : KText::_('COMMERCE2_STORE_TOTAL_GROSS');?></th>
 						<td class="col-num commerce2-total-value"><?php echo cbdocprice($this->hostCharges ? $this->hostCharges['grandTotal'] : $this->order->total_gross, $this->order);?></td>
 					</tr>
 				</tfoot>

@@ -83,9 +83,9 @@ class ObserverWordpress {
 		}
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_pages` WHERE `product_id` = ?", array((int) $productId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_pages` WHERE `product_id` = ?", array((int) $productId));
 		$pageIds = $db->loadResultList();
-		$db->setPreparedQuery("SELECT `list_id` FROM `#__configbox_xref_list_product` WHERE `product_id` = ?", array((int) $productId));
+		$db->setPreparedQuery("SELECT `list_id` FROM `#__cbx_xref_list_product` WHERE `product_id` = ?", array((int) $productId));
 		$listIdsNow = $db->loadResultList();
 
 		$this->remakePages('ConfigboxModelProducts', 'products', array((int) $productId));

@@ -9,7 +9,7 @@ and `overrides.ini` only touches one of them. §1 sorts that out; get it right a
 edit.
 
 Read `com_configbox_customization_overview.md` first. All paths are relative to the component root
-`docroot/components/com_configbox/`. File and line references can move between versions:
+`docroot/components/com_configbox/`. File references can move between versions:
 check them against the code of your installation.
 
 ---
@@ -19,7 +19,7 @@ check them against the code of your installation.
 | If the text is… | It comes from… | Change it via… |
 |---|---|---|
 | **Static UI text** — field labels, tooltips, buttons, messages, headings (keyed strings like `FIELD_LABEL_COMPONENT_SKU`) | the **INI language files** (`language/<tag>/frontend.ini` / `backend.ini`), resolved by `KText::_()` | **`language_overrides/<tag>/overrides.ini`** — this guide |
-| **Admin-authored content** — a product's name, a page's description, an option's label, country names | the **EAV `#__configbox_strings` table**, edited per-language in the admin (via the `translatable` property type) | **the admin UI** (edit the record in that language), **not** `overrides.ini` |
+| **Admin-authored content** — a product's name, a page's description, an option's label, country names | the **EAV `#__cbx_strings` (old name `#__configbox_strings`) table**, edited per-language in the admin (via the `translatable` property type) | **the admin UI** (edit the record in that language), **not** `overrides.ini` |
 
 `overrides.ini` overrides **static UI strings only**. Content strings live in the database and are
 translated by editing the record in each active language — there is no file override for them. (This is the
@@ -33,7 +33,7 @@ EAV i18n system the project notes refer to; it is separate from the INI files th
 
 ## 2. How the override is resolved
 
-`KText::getLanguageFiles()` (`external/kenedo/classes/KText.php:173-207`) builds the list of INI files to
+`KText::getLanguageFiles()` (`src/Framework/Texts/Text.php`) builds the list of INI files to
 load for the active language, **in this order**:
 
 ```
@@ -44,8 +44,7 @@ language/<tag>/backend.ini  ┘
 data/customization/language_overrides/<tag>/overrides.ini   ← YOUR overrides (loaded LAST)
 ```
 
-Each file is parsed and merged into one map, **later files overwriting earlier keys** (`load()`,
-`:214-234`):
+Each file is parsed and merged into one map, **later files overwriting earlier keys** (`load()`):
 
 ```php
 foreach ($strings as $key => $string) {
@@ -53,20 +52,20 @@ foreach ($strings as $key => $string) {
 }
 ```
 
-Because `overrides.ini` is loaded **last** (`:195`), any key you set there beats the shipped value — for
-both frontend and backend strings of that language. Missing files are skipped silently (`:199-203`), so you
+Because `overrides.ini` is loaded **last**, any key you set there beats the shipped value — for
+both frontend and backend strings of that language. Missing files are skipped silently, so you
 only ship the `overrides.ini` for languages you actually customize.
 
 > **Per language tag.** The override file is keyed by the **active language tag** (`<tag>`, e.g. `en-US`,
 > `de-DE`). To override the same string in two languages, add an `overrides.ini` under each tag's folder.
 > The active tag is the platform language if it's an active CB language, else the CB default
-> (`determineLanguage()`, `:151-165`).
+> (`determineLanguage()`).
 
 ---
 
 ## 3. Finding the key to override
 
-Keys are looked up **upper-cased** (`_()` does `strtoupper($key)`, `:261`), so override keys are written
+Keys are looked up **upper-cased** (`_()` does `strtoupper($key)`), so override keys are written
 in ALL_CAPS. A key in the file that is not all upper case is never found. The text in the code may be in any case. To find the key for a piece of text:
 
 - **Grep the shipped INI files** for the visible text:
@@ -76,16 +75,16 @@ in ALL_CAPS. A key in the file that is not all upper case is never found. The te
 Then copy that key into your `overrides.ini` with your new value.
 
 > Two lookup quirks worth knowing (rarely needed, but they explain odd keys):
-> - **Trailing colon** — `KText::_('Name:')` will match a key `NAME` and re-append the colon (`:258-266`).
+> - **Trailing colon** — `KText::_('Name:')` will match a key `NAME` and re-append the colon.
 >   So override `NAME`, not `NAME:`.
-> - **Parentheses** in keys are encoded to `__POPEN__` / `__PCLOSE__` (`:255-256`). You'll see these in the
+> - **Parentheses** in keys are encoded to `__POPEN__` / `__PCLOSE__`. You'll see these in the
 >   shipped files; match them if you override such a key.
 
 ---
 
 ## 4. Writing `overrides.ini`
 
-Standard PHP INI syntax (`parse_ini_file`, `:221`): `KEY="value"`, one per line; **quote the value** and
+Standard PHP INI syntax (`parse_ini_file`): `KEY="value"`, one per line; **quote the value** and
 keep it on one line. From the shipped `en-US/overrides.ini` (real example):
 
 ```ini
@@ -104,7 +103,7 @@ Each line replaces the shipped string for that key in that language. INI gotchas
   truncated.
 - **Escape inner double quotes** or use single quotes inside, and avoid raw `"` mid-value.
 - **No multi-line values.** Keep each string on one line.
-- A parse error logs and the whole override file is skipped (`:223-226`) — if your overrides "don't apply",
+- A parse error logs and the whole override file is skipped — if your overrides "don't apply",
   check the INI syntax first.
 
 ### Example: how the AI advisor words a rule
@@ -155,10 +154,9 @@ data/customization/
 
 ## 6. Conventions & gotchas
 
-- **`overrides.ini` is for INI/UI strings only.** Admin-authored content lives in `#__configbox_strings`
+- **`overrides.ini` is for INI/UI strings only.** Admin-authored content lives in `#__cbx_strings`
   and is translated in the admin, not here (§1).
-- **Loaded last → wins.** Your keys override shipped frontend *and* backend strings for that language
-  (`:195`).
+- **Loaded last → wins.** Your keys override shipped frontend *and* backend strings for that language.
 - **Keys are upper-cased on lookup** — write ALL_CAPS keys; a lower-case key in the file is never found (§3).
 - **Per language tag** — add an `overrides.ini` under each `<tag>/` you want to change.
 - **Quote values, single line, valid INI** — a parse error drops the whole file silently (§4).
@@ -171,8 +169,8 @@ data/customization/
 
 - `com_configbox_customization_overview.md` — the extension-point map (this is a **merge/append** mechanism:
   your file is combined with the shipped INI files, loaded last).
-- `external/kenedo/classes/KText.php` — `getLanguageFiles()` (`:173`, the load order),
-  `load()` (`:214`, last-write-wins), `_()` (`:241`, the lookup + quirks).
+- `src/Framework/Texts/Text.php` — `getLanguageFiles()` (the load order),
+  `load()` (last-write-wins), `_()` (the lookup + quirks).
 - `language/<tag>/` — the shipped INI files to grep for keys and copy from.
-- `external/kenedo/properties/translatable.php` — the `translatable` property type that stores
-  admin-authored content strings in `#__configbox_strings` (the *other* i18n system, not overridable here).
+- `src/Framework/Properties/Types/TranslatableProperty.php` — the `translatable` property type that stores
+  admin-authored content strings in `#__cbx_strings` (the *other* i18n system, not overridable here).

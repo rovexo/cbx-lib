@@ -28,6 +28,8 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php $this->renderView('greeting'); ?>
 
+	<?php $this->renderView('permissionsnotice'); ?>
+
 	<?php // The classic checkout's pulse (part `pulse`) - only where Commerce is off. ?>
 	<?php if ($this->showClassicPanels) { $this->renderView('pulse'); } ?>
 

@@ -1,6 +1,11 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Http\FileResponse;
+use Rovexo\CbxCore\Framework\Http\Responses;
+use Rovexo\CbxCore\Framework\Kernel;
+
 /**
  * Commerce2QuoteDocument — a Commerce 2 quote as a PDF.
  *
@@ -269,18 +274,22 @@ class Commerce2QuoteDocument {
 		$db->setQuery("SELECT `order_number` FROM `#__cbx_order` WHERE `id` = ".(int) $orderId);
 		$fileName = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $db->loadResult()).'.pdf';
 
-		while (ob_get_level()) {
-			ob_end_clean();
-		}
+		self::sendPdfInline($pdf, $fileName);
+	}
 
-		header('Content-Type: application/pdf');
-		header('Content-Disposition: inline; filename="'.$fileName.'"');
-		header('Content-Length: '.strlen($pdf));
-		header('Cache-Control: private, no-store');
+	/**
+	 * A PDF that is shown in the browser. The task ends here (Kernel::endTask()): the call does not come back.
+	 *
+	 * @param string $pdf      The PDF's bytes
+	 * @param string $fileName
+	 */
+	protected static function sendPdfInline($pdf, $fileName) {
 
-		echo $pdf;
+		$response = Cbx::get(Responses::class)->download($pdf, $fileName, 'application/pdf', FileResponse::INLINE)
+			->setHeader('Content-Length', (string) strlen($pdf))
+			->setHeader('Cache-Control', 'private, no-store');
 
-		KenedoPlatform::p()->endRequest();
+		Cbx::get(Kernel::class)->endTask($response);
 	}
 
 	/**
@@ -320,18 +329,7 @@ class Commerce2QuoteDocument {
 
 		$fileName = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $quote['quoteNumber']).(($copy !== '') ? '-'.$copy : '').'.pdf';
 
-		while (ob_get_level()) {
-			ob_end_clean();
-		}
-
-		header('Content-Type: application/pdf');
-		header('Content-Disposition: inline; filename="'.$fileName.'"');
-		header('Content-Length: '.strlen($pdf));
-		header('Cache-Control: private, no-store');
-
-		echo $pdf;
-
-		KenedoPlatform::p()->endRequest();
+		self::sendPdfInline($pdf, $fileName);
 	}
 
 }

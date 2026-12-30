@@ -1,6 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Framework\Platform\BackOfficeUsers;
+
 /**
  * Turns an Insights report into per-stakeholder outreach: the findings that belong to one
  * audience, the person configured to receive them, and an email that asks them to act.
@@ -196,7 +199,7 @@ class ConfigboxChatOutreachHelper {
 
 		$db->setPreparedQuery("
 		SELECT *
-		FROM `#__configbox_chat_recommendations`
+		FROM `#__cbx_chat_recommendations`
 		WHERE `stakeholder` = :stakeholder
 			AND `status` ".($activeOnly ? 'IN' : 'NOT IN')." (:statuses)
 			AND ".ConfigboxAgentJournalHelper::getRecommendationCondition($source)."
@@ -218,7 +221,7 @@ class ConfigboxChatOutreachHelper {
 		}
 
 		$db->setPreparedQuery("
-		SELECT * FROM `#__configbox_chat_recommendation_evidence`
+		SELECT * FROM `#__cbx_chat_recommendation_evidence`
 		WHERE `recommendation_id` IN (?) ORDER BY `created_at` ASC, `id` ASC", array(array_keys($ids)));
 
 		foreach ((array) $db->loadObjectList() as $evidence) {
@@ -270,7 +273,7 @@ class ConfigboxChatOutreachHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
 
 		if (!$db->loadResult()) {
 			throw new Exception('Recommendation #'.(int) $recommendationId.' does not exist.');
@@ -279,14 +282,14 @@ class ConfigboxChatOutreachHelper {
 		$userName = '';
 
 		if ((int) $userId !== 0) {
-			$userName = trim((string) KenedoPlatform::p()->getUserFullName((int) $userId));
+			$userName = trim((string) ConfigboxBackOfficeAccounts::getFullName((int) $userId));
 			if ($userName === '') {
 				$userName = '#'.(int) $userId;
 			}
 		}
 
 		$db->setPreparedQuery("
-		UPDATE `#__configbox_chat_recommendations` SET
+		UPDATE `#__cbx_chat_recommendations` SET
 			`assigned_to_id` = :userId,
 			`assigned_to_name` = :userName,
 			`updated_at` = NOW()
@@ -297,7 +300,7 @@ class ConfigboxChatOutreachHelper {
 		));
 		$db->query();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
 
 		return $db->loadObject();
 
@@ -326,17 +329,17 @@ class ConfigboxChatOutreachHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT `id` FROM `#__configbox_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
+		$db->setPreparedQuery("SELECT `id` FROM `#__cbx_chat_recommendations` WHERE `id` = :id", array('id' => (int) $recommendationId));
 
 		if (!$db->loadResult()) {
 			throw new Exception('Recommendation #'.(int) $recommendationId.' does not exist.');
 		}
 
-		$userId = (int) KenedoPlatform::p()->getUserId();
-		$userName = trim((string) KenedoPlatform::p()->getUserFullName($userId));
+		$userId = (int) ConfigboxBackOfficeAccounts::getCurrentUserId();
+		$userName = trim((string) ConfigboxBackOfficeAccounts::getFullName($userId));
 
 		$db->setPreparedQuery("
-		INSERT INTO `#__configbox_chat_recommendation_notes`
+		INSERT INTO `#__cbx_chat_recommendation_notes`
 		(`recommendation_id`, `user_id`, `user_name`, `note`, `created_at`)
 		VALUES (:recommendationId, :userId, :userName, :note, NOW())", array(
 			'recommendationId' => (int) $recommendationId,
@@ -346,7 +349,7 @@ class ConfigboxChatOutreachHelper {
 		));
 		$db->query();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendation_notes` WHERE `id` = :id", array('id' => (int) $db->insertid()));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendation_notes` WHERE `id` = :id", array('id' => (int) $db->insertid()));
 
 		return $db->loadObject();
 
@@ -369,7 +372,7 @@ class ConfigboxChatOutreachHelper {
 		$db = KenedoPlatform::getDb();
 
 		$db->setPreparedQuery("
-		SELECT * FROM `#__configbox_chat_recommendation_notes`
+		SELECT * FROM `#__cbx_chat_recommendation_notes`
 		WHERE `recommendation_id` IN (?) ORDER BY `created_at` ASC, `id` ASC", array($recommendationIds));
 
 		$out = array();
@@ -385,62 +388,32 @@ class ConfigboxChatOutreachHelper {
 	/**
 	 * The team members a recommendation can be assigned to.
 	 *
-	 * The backlog's audience is whoever may view the journal (Super Users on Joomla,
-	 * administrators on WordPress - @see ConfigboxChatAdvisorHelper::currentUserMayViewJournal()),
-	 * so the assignable set is the same circle. On Joomla that is enumerable: active accounts,
-	 * filtered by the same super-user check the gate uses. On other platforms there is no cheap
-	 * portable enumeration, so the list degrades to the current user - "take it yourself" still
-	 * works everywhere.
+	 * The backlog's audience is whoever may view the journal, and of those the host's administrators can be
+	 * listed: the people of its back office (BackOfficeUsers), filtered by the same check the gate uses. A host
+	 * that names nobody leaves the current user - "take it yourself" still works everywhere.
 	 *
 	 * @return array<array{id: int, name: string}>
 	 */
 	public static function getAssignableUsers() {
 
-		$platform = KenedoPlatform::getName();
-		$db = KenedoPlatform::getDb();
+		$backOffice = Cbx::get(BackOfficeUsers::class);
+		$users = array();
 
-		if ($platform == 'joomla') {
-
-			// Candidate pool first (one query), the authorisation check per id after - the check
-			// walks Joomla's group rules, which SQL alone cannot answer faithfully.
-			//
-			// The pool is the members of the groups that hold `core.admin`, NOT "the first 200
-			// accounts by name": a shop has thousands of customer accounts, every one of them a
-			// Joomla user, and a cap applied before the filter cut the administrators out of their
-			// own list as soon as 200 customers sorted before them.
-			$adminGroupIds = array();
-
-			$db->setQuery("SELECT `id` FROM `#__usergroups`");
-
-			foreach ((array) $db->loadResultList() as $groupId) {
-				if (\Joomla\CMS\Access\Access::checkGroup((int) $groupId, 'core.admin')) {
-					$adminGroupIds[] = (int) $groupId;
+		if ($backOffice->backOfficeUsersAreStorefrontAccounts()) {
+			foreach ($backOffice->getBackOfficeUsers() as $user) {
+				$id = (int) ($user->id ?? 0);
+				if ($id && empty($user->blocked) && $backOffice->platformUserIsSuperUser($id)) {
+					$users[] = array('id' => $id, 'name' => (string) ($user->name ?? ''));
 				}
 			}
-
-			if (!$adminGroupIds) {
-				return array();
-			}
-
-			$db->setQuery("SELECT DISTINCT u.`id`, u.`name` FROM `#__users` AS u
-				JOIN `#__user_usergroup_map` AS m ON m.`user_id` = u.`id`
-				WHERE u.`block` = 0 AND m.`group_id` IN (".implode(',', $adminGroupIds).")
-				ORDER BY u.`name` LIMIT 200");
-
-			$users = array();
-
-			foreach ((array) $db->loadObjectList() as $user) {
-				if (KenedoPlatform::p()->platformUserIsSuperUser((int) $user->id)) {
-					$users[] = array('id' => (int) $user->id, 'name' => (string) $user->name);
-				}
-			}
-
-			return $users;
-
 		}
 
-		$userId = (int) KenedoPlatform::p()->getUserId();
-		$userName = trim((string) KenedoPlatform::p()->getUserFullName($userId));
+		if ($users) {
+			return $users;
+		}
+
+		$userId = (int) ConfigboxBackOfficeAccounts::getCurrentUserId();
+		$userName = trim((string) ConfigboxBackOfficeAccounts::getFullName($userId));
 
 		return array(array('id' => $userId, 'name' => ($userName !== '') ? $userName : '#'.$userId));
 
@@ -666,12 +639,12 @@ class ConfigboxChatOutreachHelper {
 		$outreach->body = $body;
 		$outreach->sent_at = KenedoTimeHelper::nowUtc();
 
-		$db->insertObject('#__configbox_chat_outreach', $outreach, 'id');
+		$db->insertObject('#__cbx_chat_outreach', $outreach, 'id');
 
 		$recommendationIds = array_values(array_filter(array_map('intval', $recommendationIds)));
 
 		foreach ($recommendationIds as $recommendationId) {
-			$db->setPreparedQuery("INSERT IGNORE INTO `#__configbox_chat_outreach_recommendations`
+			$db->setPreparedQuery("INSERT IGNORE INTO `#__cbx_chat_outreach_recommendations`
 				(`outreach_id`, `recommendation_id`) VALUES (:outreachId, :recommendationId)",
 				array('outreachId' => (int) $outreach->id, 'recommendationId' => $recommendationId));
 			$db->query();

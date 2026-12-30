@@ -4,7 +4,7 @@ Select rows in **Commerce › Companies** or **Commerce › All customers**, the
 
 | Task (button) | Controller task | What changes |
 |---|---|---|
-| **Set customer group** | `bulkSetCustomerGroup` (ids, group_id) | Companies: `#__cbx_company.customer_group_id` (0 = none - refused for sales partners by the model). People: `#__configbox_users.group_id` of the party's non-temporary customer records |
+| **Set customer group** | `bulkSetCustomerGroup` (ids, group_id) | Companies: `#__cbx_company.customer_group_id` (0 = none - refused for sales partners by the model). People: `#__cbx_users.group_id` (old name `#__configbox_users`) of the party's non-temporary customer records |
 | **Add to website group** | `bulkChangeWebsiteGroup` (ids, group_id, mode=add) | The host's user groups of every person of the company with a host account / of the person |
 | **Remove from website group** | `bulkChangeWebsiteGroup` (ids, group_id, mode=remove) | The same, taken out |
 
@@ -20,7 +20,7 @@ Both controllers (`companies`, `parties`) call `ConfigboxGroupAssignment::respon
 | Rules, actions, dialog data | `helpers/groupassignment.php` - `ConfigboxGroupAssignment` (read its class doc first) |
 | Buttons | `ConfigboxGroupAssignment::getListingTasks()`, merged into `ConfigboxModelCompany` / `ConfigboxModelParty::getListingTasks()`; class `cb-needs-selection` = disabled until a row is ticked. Left out of parties lists embedded in a form (foreign-key lists) |
 | Selection bar + dialog data | `getSelectionBarHtml($kind)` - appended to the list's `contentAfterTitle` by `views/companies` and `views/parties`; a JSON `<script class="cb-bulk-config">` carries the groups and texts |
-| Front end | `assets/javascript/groupAssignment.js` (AMD `configbox/groupAssignment`, `initEach` from both views): counts the selection, enables the buttons, opens a Bootstrap 5 modal, posts, reloads the list with its filters and paging (`kenedo.reloadListWithMessages`) |
+| Front end | `assets/javascript/groupAssignment.js` (module `configbox/groupAssignment`, `initEach` from both views): counts the selection, enables the buttons, opens a Bootstrap 5 modal, posts, reloads the list with its filters and paging (`kenedo.reloadListWithMessages`) |
 | Host groups | `InterfaceKenedoPlatform::listPlatformGroups()`, `removeUserFromPlatformGroup()`, `getPlatformGroupIdsOfUser()`, plus the existing `addUserToPlatformGroup()` / `isUserInPlatformGroup()` |
 | Manager scope | `ConfigboxCommerce2ManagerScope::SCREENS` (companies, parties: `bulkSetCustomerGroup`, `group_id` plain) and `TASK_SWITCHES` (`conditions`). The website task is not in SCREENS: a regional sales manager neither sees nor may run it |
 

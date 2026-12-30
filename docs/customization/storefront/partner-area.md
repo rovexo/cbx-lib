@@ -162,7 +162,7 @@ could not be found."
 
 - Tiles: **Open quotes**, **Waiting for our prices** (highlighted while a quote waits for the
   store's price), **Orders**, **Customers**, the **Preferred currency** with **See details**, and the
-  wide tile **Earned on your orders** ("x % commission · y % of the overage").
+  wide tile **Earned on your orders** ("x % commission · y % of the overage"). Where refunds took commission back it is what is left, and a line says how much was deducted.
 - **Latest quotes**, five, with **All quotes**.
 
 A **quotes-only partner** (the company record's **May place orders** is off) has the same tabs. It
@@ -255,9 +255,13 @@ time; search and filters look at all of them.
 
 *The partner Orders tab · wide screen, 1440 px*
 
-Filters: search, customer, status (Pending, Confirmed, Shipped, Completed, Cancelled). Columns:
+Filters: search, customer, status (Pending, Confirmed, Partly shipped, Shipped, Completed, Cancelled). Columns:
 order number (and reference), customer, status with "paid", net total, **You earn**, the order date,
 and **View**; orders have no PDF link here.
+
+The column **Delivery** is there while at least one order on the page has a parcel: the state of the order's parcels as a badge,
+with the expected day or how many have arrived, or "Not shipped yet" (`td.c2p-order-delivery`; `$this->shipmentsByOrder`, drawn by the service
+`ShipmentListCell`, see [Where people see them](../cbx_carriers_and_shipments.md#where-people-see-them)).
 
 ### Interactions
 
@@ -401,7 +405,7 @@ the role form on it.
 | **Root element** | `div.cb-card.c2p-card.commerce2-partner-agent-activity` > `div.view-accountagentactivity.cb-agentlog-account-view` (the view's own root) > `div.cb-agentlog.cb-agentlog-account` (`data-url-entries`, `data-total`, `data-shown`): `.cb-agentlog-filters` (`.cb-agentlog-filter-<name>`), `.cb-agentlog-chips`, `.cb-agentlog-count`, `.cb-agentlog-entries`, `.cb-agentlog-more-row` |
 | **Scripts** | `configbox/agentActivity::initEach`, declared by the activity view's own root; styles `assets/css/agent-activity.css`, coloured for the areas in `commerce2-partner.css` |
 | **Requests** | Each filter change and **Show earlier entries**: GET `controller=accountagentactivity&task=entries&output_mode=view_only&format=raw` (`urlEntries`) with the filters `period`, `outcome`, `show`, `agents`, `notable`, and `offset`, `after_day` for the next 50 |
-| **Data** | The activity view's own: `rows` and `total` (`ConfigboxAgentLogHelper::findForUser()`, rows of `#__configbox_agent_log`), `offset`, `filters`, `entriesHtml`, `showMenuHtml`, `agentsMenuHtml`, `connectionChoices`, `outcomeChoices`, `dayFrom`, `dayTo`, `isFiltered`, `ledToText`; from its `prepareTemplateVars()`. See [Data](#data-agent-activity-ai-agents-and-account) |
+| **Data** | The activity view's own: `rows` and `total` (`ConfigboxAgentLogHelper::findForUser()`, rows of `#__cbx_agent_log` (old name `#__configbox_agent_log`)), `offset`, `filters`, `entriesHtml`, `showMenuHtml`, `agentsMenuHtml`, `connectionChoices`, `outcomeChoices`, `dayFrom`, `dayTo`, `isFiltered`, `ledToText`; from its `prepareTemplateVars()`. See [Data](#data-agent-activity-ai-agents-and-account) |
 | **Texts** | `AGENTLOG_*` |
 
 ![The partner Agent activity tab with a full list: filters (dates, Show, Notable only, How it ended, Agents), "50 of 115 entries", entries grouped by day with time, a notable mark, what happened ("The customer asked to use AI agents", "Set the prices for the customer on quote …", "Not done - …" in red) and Details.](img/partner-activity-1440.webp)
@@ -619,7 +623,7 @@ scrollable dialog, with less padding below 560px.
 
 What the templates have to show, where it comes from, and its shape. Every template of the area reads
 from `$this`, the view object. For the frame, the states before the area and the first five tabs that
-is `ConfigboxViewCommerce2Partner` (`views/commerce2partner/view.html.php`): it declares each property,
+is `ConfigboxViewCommerce2Partner` (`src/Customer/Views/Commerce2PartnerView.php`): it declares each property,
 most with a doc comment, so that file is the list of what a template can use. `prepareTemplateVars()`
 fills them: `prepareApplication()` before the area, `preparePortal()` once the partner is approved, and
 of that only the part for the tab asked for (`if ($this->tab === ...)`), with `prepareColleagues()` on
@@ -631,8 +635,8 @@ invitation page too. Each tab's block names its data; the tables below give the 
 | `state` | Where the person stands: `signed_out`, `visitor`, `none`, `pending`, `rejected`, `suspended`, `approved` | `ConfigboxCommerce2Partner::getStateForParty()`; `visitor` on the application page | String |
 | `tab`, `tabs`, `tabUrls` | The tab shown, and the tab row: Agent activity always, AI agents and Account where they are switched on | `preparePortal()`; `ConfigboxAgentAccess::isSwitchedOn()`, `ConfigboxAccountSecurity::isAvailable()` | String; arrays tab key => label, tab key => URL |
 | `partner` | The sales partner company: name, status, `may_place_orders`, `decision_note`, its profile fields | `ConfigboxCommerce2Partner::getPartnerForParty()` | A `#__cbx_company` row (`SELECT sp.*`), the table of the `ConfigboxModelCompany` KenedoModel; columns as `generated/records/read/company.php` lists them |
-| `partyId`, `employee` | The signed-in person's party, 0 until their first action here (the page only reads); their request or standing in the company | `ConfigboxCommerce2Party::getCurrentPartyId()`, `ConfigboxCommerce2Partner::getEmployee()` | Int; a `#__cbx_company_user` row plus `display_name`, `email`, `partner_name`, `partner_code` and `info` (what they told about their company, field => value), built by `ConfigboxCommerce2Partner::loadEmployees()`; no generated shape |
-| `rates`, `earnings`, `seesAllDocuments` | The company's general percentages; what its orders earned (an employee who sees only their own: their orders); whether the person sees every document of the company | `Commerce2CommissionService::resolveRates()`, `Commerce2CommissionService::getPartnerTotals()`, `ConfigboxCommerce2PartnerTeam::seesAllDocuments()`; set on every tab | Arrays: `commissionPercent`, `overagePercent` (floats), `commissionSource`, `overageSource`; `orders` (int), `orderNet`, `commission`, `overage`, `total` (decimal strings); boolean |
+| `partyId`, `employee` | The signed-in person's party, 0 until their first action here (the page only reads); their request or standing in the company | `ConfigboxCommerce2Party::getCurrentPartyId()`, `ConfigboxCommerce2Partner::getEmployee()` | Int; a `#__cbx_company_user` row plus `display_name`, `email`, `partner_name`, `partner_code` and `info` (what they told about their company, field => value), built by `PartnerEmployees::load()` (`src/Customer/Partners/`); no generated shape |
+| `rates`, `earnings`, `seesAllDocuments` | The company's general percentages; what its orders earned (an employee who sees only their own: their orders); whether the person sees every document of the company | `Commerce2CommissionService::resolveRates()`, `Commerce2CommissionService::getPartnerTotals()`, `ConfigboxCommerce2PartnerTeam::seesAllDocuments()`; set on every tab | Arrays: `commissionPercent`, `overagePercent` (floats), `commissionSource`, `overageSource`; `orders` (int), `orderNet`, `commission`, `overage`, `deducted` (after refunds), `total` (less `deducted`; decimal strings, in the base currency); boolean |
 | `filters`, `quoteStatusLabels`, `orderStatusLabels`, `dealStatusLabels`, `dealStageTitles` | The filters in effect on Quotes and Orders (`customer`, `status`, `q`, `stage`, `deal`), and the choices of the status and deal filters and columns | `preparePortal()`; `ConfigboxStorefrontCommerceHelper::getQuoteStatusFilter()`, `ConfigboxCommerceEnums::orderStatus()`, `Commerce2DealService::statusLabels()`, `Commerce2DealService::getStages()`; set on every tab | Arrays; labels keyed by status, stage titles by stage id (the `ConfigboxModelDealstages` records, `generated/records/read/deal-stage.php`) |
 | `currency`, `urlProducts`, `urlArea`, `urlApply`, `urlCart`, `urlLogin`, `urlSaveTimeZone`, `urlSaveCurrency`, `urlSaveCustomer`, `pageLink`, `visitorMayApply` | The store's base currency code, **Configure a product** (empty: no button), the area's addresses and form targets; the application page's own link and switch | settings, `ConfigboxCommerce2Partner::getProductListUrl()`, `KLink::getRoute()`, `ConfigboxControllerCommerce2partnerrequest` | Strings, a boolean |
 | `dialogQuotes`, `dialogQuotesCut`, `dialogAsksCustomer`, `dialogAsksReference`, `dialogHasCustomers`, `dialogCustomerSelectHtml`, `dialogShowsPrices` | Not this page: the configurator's "Add to a quote" dialog (template `quotedialog`) | `prepareQuoteDialog()`; `Commerce2QuoteService::getQuotesOpenForLines()`, `ConfigboxCustomerSelectHelper::getSelectHtml()` | Objects (`id`, `quote_number`, `status`, `customer_party_id`, `customer_undisclosed`, `customer_name`, `total_net`, `line_count`, `created_at`), booleans, HTML |
@@ -687,6 +691,7 @@ added value from `$this` in your template override.
 | `paging` | Quotes and Orders: how many there are, how many show, where **Show more** leads (`''` once all show) | `ConfigboxStorefrontCommerceHelper::getShowCount()`, `makePaging()`, `getListUrl()` | `total`, `shown` (ints), `urlMore` (string); `commerce2customer/tmpl/list_paging.php` reads it |
 | `filterBar` | The filter bar `list_filters.php` prints; set by the tab right before | `getDocumentFilterBar($tab)`, `getCustomerFilterBar()` | `tab`; `search` (`value`, `hint`); `selects` (`name`, `label`, `options` value => text, `selected`) |
 | `hostOrderRefs`, `hostCharges` | For orders a host shop (Magento) placed: its number, what it charges with shipping and tax | `ConfigboxStorefrontCommerceHelper::hostOrderRefsOf()`, `hostOrderCharges()` | Order id => string; order id => array with `grandTotal` |
+| `deductionsByOrder` | What refunds of the orders took back from the commission, in the cell **You earn** (setting **Deduct commission after a refund**) | `Rovexo\CbxCore\Sales\Commission\DeductionList::getOfOrders()` | Order id => list of arrays: `date`, `commission`, `overage`, `total`, `currency` |
 | `customers` | Quotes and Orders: the choices of the Customer filter | `ConfigboxCommerce2Party::listCustomersForAgent()` | `#__cbx_party` rows, see Customers |
 | `currencyTile`, `urlCurrencyCard` | Overview: the Preferred currency tile, and where it leads | `ConfigboxDocumentCurrency::getTileState()` | `code`, `name`, `isDefault`, `canEdit`, `forCompany`; `null` where the store has one currency |
 
@@ -728,13 +733,13 @@ is that view, not the partner view.
 
 | View | On `$this` | What it holds | Comes from | Shape |
 |---|---|---|---|---|
-| `ConfigboxViewAccountagentactivity` | `rows`, `total`, `offset` | What the person's own agents did, 50 at a time | `ConfigboxAgentLogHelper::findForUser()` | Rows of `#__configbox_agent_log`; ints |
+| `ConfigboxViewAccountagentactivity` | `rows`, `total`, `offset` | What the person's own agents did, 50 at a time | `ConfigboxAgentLogHelper::findForUser()` | Rows of `#__cbx_agent_log`; ints |
 | `ConfigboxViewAccountagentactivity` | `filters`, `dayFrom`, `dayTo`, `isFiltered`, `outcomeChoices`, `connectionChoices`, `ledToText` | The filters in effect and their choices | `ConfigboxAgentLogHelper::resolveChoices()`, `cleanFilters()`, `getConnections()` | Arrays; connection key => name |
 | `ConfigboxViewAccountagentactivity` | `entriesHtml`, `showMenuHtml`, `agentsMenuHtml`, `urlEntries` | The entries and the two menus, ready rendered; the address of the next ones | `ConfigboxAgentLogHelper::renderEntries()`, `renderShowMenu()`, `renderAgentsMenu()` | HTML; string |
 | `ConfigboxViewAgentaccess` | `state`, `reason`, `request`, `kind`, `onRequest`, `isPartner`, `mayOrder`, `hasOrders`, `storeHolds` | Where the account stands with AI agents, and why | `ConfigboxAgentAccess::getState()`, `getReason()`, `getLatestRequest()`, `resolve()` | Strings, booleans; the request a row |
 | `ConfigboxViewAgentaccess` | `connections`, `limitsRefusal` | The connected agents with their limits | `ConfigboxAgentAccess::getConnections()` | Objects with `name`, `app_name`, `connection_id`, `limit_order`, `limit_month`, `store_limit`, `may_order` |
 | `ConfigboxViewAgentaccess` | `apiKeys`, `apiKeyPresets`, `apiKeyHolders`, `apiKeyIssued` | The person's API keys; the key just made, shown once | `ConfigboxCustomerApiKeys::getKeysFor()` | Objects with `id`, `name`, `level`, `created`, `expires`, `last_used`, `revoked`, `holder_name`, `is_own`, `is_active`, ... |
-| `ConfigboxViewAgentaccess` | `webhooks`, `webhookEvents`, `webhookCreated`, `webhookTest` | The person's webhooks with their delivery log | `ConfigboxCustomerWebhooks::getFor()`, `getLog()` | Selected columns of `#__configbox_webhooks` (the `ConfigboxModelWebhooks` table, `generated/records/read/webhook.php`), each with `log` |
+| `ConfigboxViewAgentaccess` | `webhooks`, `webhookEvents`, `webhookCreated`, `webhookTest` | The person's webhooks with their delivery log | `ConfigboxCustomerWebhooks::getFor()`, `getLog()` | Selected columns of `#__cbx_webhooks` (old name `#__configbox_webhooks`) (the `ConfigboxModelWebhooks` table, `generated/records/read/webhook.php`), each with `log` |
 | `ConfigboxViewAccountsecurity` | `factors`, `apps`, `passkeys`, `backupCodes`, `otherFactors` | The person's sign-in factors | `ConfigboxAccountSecurity::getFactors()` | Arrays as the platform gives them, `kind` `authenticator`, `backup_codes`, `passkey` or `other` |
 | `ConfigboxViewAccountsecurity` | `policy`, `promptMode`, `showPrompt`, `setupRequested`, `supportsSecondFactor`, `supportsPasskeys`, `urlContinue`, `returnEncoded`, `formToken` | What the store requires and what the platform can do | `ConfigboxAccountSecurity::getPolicyFor()`, `getPromptMode()`, `getState()` | Strings, booleans |
 
@@ -772,14 +777,14 @@ are found, and the helpers for parts of another view: [Overriding views and temp
 | `tab_agents.php` | The AI agents tab | – | The view `agentaccess`: sets its `embedded`, runs its `prepareTemplateVars()` and renders its part `content` |
 | `tab_security.php` | The Account tab | – | The view `accountsecurity`, the same way |
 | `list_quotes.php` | The table of quotes (Overview and Quotes); rows `tr#commerce2-quote-row-<id>` | `quotes`, `quoteUrls`, `quotePdfUrls`, `partyId`, `dealStatusLabels`, `dealStageTitles` | – |
-| `list_orders.php` | The table of orders; rows `tr#commerce2-order-row-<id>` | `orders`, `orderUrls`, `orderStatusLabels`, `hostOrderRefs`, `hostCharges`, `partyId` | – |
+| `list_orders.php` | The table of orders; rows `tr#commerce2-order-row-<id>` | `orders`, `orderUrls`, `orderStatusLabels`, `hostOrderRefs`, `hostCharges`, `deductionsByOrder`, `partyId` | – |
 | `list_filters.php` | The filter bar of Quotes, Orders and Customers, and the phone's **Filter** button | `filterBar` (`tab`; `search` with `value`, `hint`; `selects`, each `name`, `label`, `options` value => text, `selected`; a select's first option filters nothing), `tabUrls` | – |
 | `customer_field.php` | One account field of the customer form (e-mail, phone, VAT ID) | `customerField` (`name`, `label`, `type` `email`/`tel`/`text`, `value`, `mode` `hidden`/`optional`/`required`, `autocomplete`); prints nothing when hidden | – |
 | `colleagues.php` | Accounts in this company, the invitations, the invite and role forms | `colleagues`, `roles`, `isSupervisor`, `employeeVisibility`, `openInvitations`, `editColleague`, `showInviteForm`, `colleagueEditUrls`, `colleagueRemoveConfirms`, `partyId`, `urlColleagueInvite`, `urlColleagueRole`, `urlColleagueSuspend`, `urlColleagueReactivate`, `urlColleagueRemove`, `urlInvitationWithdraw` | `colleague_roles_help` (twice) |
 | `colleague_roles_help.php` | What employees and supervisors may do | `roles`, `employeeVisibility` | – |
-| `quotedialog.php` | Not this page: the configurator's "Add to a quote" dialog | `dialogQuotes`, `dialogQuotesCut`, `dialogShowsPrices`, `dialogAsksCustomer`, `dialogAsksReference` | `quotedialog_customer` or `quotedialog_reference` |
+| `quotedialog.php` | Not this page: the configurator's "Add to a quote" dialog | `dialogQuotes`, `dialogQuotesCut`, `dialogShowsPrices`, `dialogAsksCustomer`, `dialogAsksReference` | `quotedialog_customer` (a sales partner), `quotedialog_reference` (everybody) |
 | `quotedialog_customer.php` | The dialog's "Who is the quote for?" | `dialogCustomerSelectHtml`, `dialogHasCustomers` | – |
-| `quotedialog_reference.php` | The dialog's reference and note of a new quote | – | – |
+| `quotedialog_reference.php` | The dialog's reference and note of a new quote, for customers and sales partners (partners since 4.2); the note stands on Approvals and on the pricing page | – | – |
 | `tabs.php` | The tab row of both areas | Not `$this`: the local variables of `renderAreaTabs()`, `$tabs`, `$urls`, `$active`, `$counts`, `$label`, `$id` | – |
 | `address_place.php` | Postal code, city, country, state and county of an address form, in both areas | Not `$this`: the local variables of `renderAddressPlaceFields()`, `$place`, `$postalCode`, `$city`, `$modes` | – |
 

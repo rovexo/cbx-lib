@@ -42,7 +42,7 @@ class ConfigboxPaymentEvents {
 		$row->dedup_key = ($dedupKey === null || $dedupKey === '') ? null : mb_substr($dedupKey, 0, 191);
 
 		try {
-			$db->insertObject('#__configbox_payment_events', $row, 'id');
+			$db->insertObject('#__cbx_classic_payment_events', $row, 'id');
 		}
 		catch (Exception $e) {
 			// A duplicate on uq_dedup is the DESIGNED signal, not an error.
@@ -104,7 +104,7 @@ class ConfigboxPaymentEvents {
 	public static function getTimeline($paymentId) {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery(
-			"SELECT * FROM `#__configbox_payment_events` WHERE `payment_id` = :id ORDER BY `occurred` ASC, `id` ASC",
+			"SELECT * FROM `#__cbx_classic_payment_events` WHERE `payment_id` = :id ORDER BY `occurred` ASC, `id` ASC",
 			array('id' => (int) $paymentId));
 		return $db->loadObjectList();
 	}

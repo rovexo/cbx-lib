@@ -7,7 +7,7 @@ What the store learns from its conversations - the figures of the Recommendation
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:read` |
+| Needs | `conversations:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

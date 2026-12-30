@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Commerce 2: sales partners, quotes priced on request, and what an agent needs to buy.
  *

@@ -1,6 +1,6 @@
 # CBX on Magento 2 — Platform Guide
 
-> **Audience:** integrators and developers running CBX on Magento 2 · **Scope:** what is different about the Magento 2 edition — installation, the admin area, connecting products, and which jobs Magento handles instead of CBX · **Last reviewed:** 2026-07-21
+> **Audience:** integrators and developers running CBX on Magento 2 · **Scope:** what is different about the Magento 2 edition — installation, the admin area, connecting products, and which jobs Magento handles instead of CBX · **Last reviewed:** 2026-12-30
 >
 > **Store admins:** the task-oriented manual is the [Admin Guide](../../admin-guide/README.md) —
 > start with its [CBX on Magento 2](../../admin-guide/magento2/README.md) section, which
@@ -38,8 +38,8 @@ flowchart LR
 | Product configurator (pages, questions, answers, rules, calculations, visualization) | **CBX** | The whole [configurator-building reference](../../functional/com_configbox_configurator_building.md) applies unchanged. |
 | Product catalog, listings, product pages | **Magento** | CBX's own product list and product page answer "page not found" (`hostOwnsProductPages()`). |
 | Cart & checkout | **Magento** | The configured item goes into Magento's cart as a product with a custom option; Magento runs checkout. CBX has no storefront checkout here. |
-| Orders & order management | **Magento** | Configured selections, SKUs and prices are embedded in the Magento order line item. CBX's Orders screen is hidden. |
-| Customers & accounts | **Magento** | Shoppers are Magento customers/guests. CBX does not manage identities on this platform. |
+| Orders & order management | **Magento** | Configured selections, SKUs and prices are embedded in the Magento order line item. Without Commerce, CBX has no Orders screen. With Commerce, its **Commerce > Orders** holds CBX's record (a mirror) of an order placed from a quote or by a purchasing system (§5); the order itself is Magento's, and the rest of the shop's orders have no CBX record. |
+| Customers & accounts | **Magento** | Shoppers are Magento customers/guests; Magento signs them in. With Commerce, CBX keeps a person for a customer who asks for quotes or uses the customer area, tied to the Magento customer, and the company accounts they belong to (§5a). |
 | Order email | **Magento** | Order confirmations, invoices and shipments are Magento's - see [Order e-mails on Magento](#order-e-mails-on-magento). CBX's Notifications screen is hidden. CBX's other mails (invitations, quotes, approvals) go out through Magento's mail transport. |
 | Tax | **Magento** | CBX reads the Magento product's tax class/rate so configurator prices match the store. |
 | Currency & price display | **Magento** | Store currency and locale come from Magento's store configuration. |
@@ -97,9 +97,18 @@ composer remove rovexo/cbx-magento
 bin/magento setup:upgrade
 ```
 
+Disable in the same command every module of yours that depends on `Rovexo_Cbx` (for example `Rovexo_CbxCustomizations`):
+Magento refuses to disable a module another enabled one needs.
+
+**While CBX is off, a cart that still holds a configured product cannot be opened**: Magento answers its cart page
+and mini cart with an error, because the option type "CBX Configuration" is unknown without the module. The shop's
+other pages, its own products, customer accounts, past orders and the admin work. Empty such carts first, or switch
+CBX off at a quiet time and on again soon. Switched on again (`module:enable`, `setup:upgrade`), the carts open with
+their configured lines as before.
+
 In production mode, deploy the shop as above. Please use these commands instead of `bin/magento module:uninstall`, which
-stopped with an error in our test on Magento 2.4.9. CBX's tables stay in the database (`configbox_`, `cbcheckout_` and
-`cbx_`), so your products are there again if you install CBX later.
+stopped with an error in our test on Magento 2.4.9. CBX's tables stay in the database (`cbx_…`; before
+4.2 `configbox_…` and `cbcheckout_…`), so your products are there again if you install CBX later.
 
 If `setup:upgrade` asks for the ionCube Loader, it is missing on the command line or too old for your PHP version. Install
 it and run `bin/magento setup:upgrade` again; nothing has to be removed first.
@@ -146,19 +155,24 @@ flowchart TD
 - **Menu:** a top-level **CBX** entry. Its flyout carries CBX's own menu (dashboard, products,
   orders, settings and the rest, filtered by what the user may do), with the product tree as an
   expandable first column. The CBX pages draw no menu of their own on Magento.
-- **Permissions:** ACL resources under **Configbox** in *System > Permissions > User Roles*:
-  `Rovexo_Cbx::administration` opens the CBX area; inside it, `Rovexo_Cbx::settings` (edit
-  settings), `::approvals` (decide approvals), `::price_quotes` (price quotes) and
-  `::recommendations` (see all recommendations) grant single capabilities, and
-  `::regional_manager_only` makes the role a regional sales manager. Inside the area, CBX trusts
-  the Magento backend login.
+- **Permissions:** each CBX permission is an ACL resource under **Configbox** in *System > Permissions >
+  User Roles* (`quotes:manage` is `Rovexo_Cbx::perm_quotes_manage`). `Rovexo_Cbx::administration` is
+  the menu entry, and `::regional_manager_only` makes the role a regional sales manager. CBX's own
+  **Permissions** screen shows and changes the same rights, with explanations. CBX checks them on every
+  screen and task. An admin user has one role: for somebody who needs two, the screen makes a new role
+  with everything both have, Magento's own rights included. Later changes to the two do not reach it.
+- **Who handles what** names admin users here, no customers. Everybody whose role opens CBX can be
+  picked. They are told by e-mail, with a link into the back office, and decide the kind they are named
+  for there, also without the right in their role. The update to 4.2 turns customers named before into
+  the admin users with the same e-mail address. The dashboard and the log say who has none. How it works
+  inside: [Permissions](../../technical/com_configbox_permissions.md).
 - **Nothing under Stores > Configuration.** CBX deliberately adds no section to
   Magento's system configuration. All CBX settings live in the CBX area's own
   **Settings** screen (or via `bin/magento configbox:config:*`).
 - **Reduced menu compared to Joomla/WordPress:** because Magento owns commerce (§1), the
   CBX admin menu on Magento shows **Dashboard, Products, Calculations, Materials, Product
-  Transfer**, the **AI Assistant** group (with Agent activity), the **Automation** group (API
-  Tokens, Webhooks), and **Settings, Help**. Product
+  Transfer**, the **AI Assistant** group (with Agent activity), the **Automation** group (**Keys**,
+  **Webhooks**, **Customer webhooks**), **Languages**, and **Settings, Help**. Product
   Lists, Orders, Customers, Payments, Reviews, Store Information, Customer Fields and
   Notifications are hidden — those jobs are done in the corresponding Magento screens. The
   Settings screen likewise hides options that only make sense with CBX's own cart/checkout;
@@ -220,9 +234,15 @@ totals. From there on the flow is pure Magento:
   configurator-building reference).
 - **Wishlists** work: the configuration is preserved when a configured product is added to a
   wishlist and later moved to the cart.
-- There is no CBX order record to manage; do **not** look for orders inside the
-  CBX area (the screen does not exist on Magento). Order status, invoices, credit
-  memos, shipment and all emails are standard Magento.
+- **The cart follows CBX's prices.** Each time Magento works out the cart, every configured line is brought up to
+  date with what CBX prices now for the signed-in customer: a changed price, a customer group's own prices after
+  signing in, an answer that is no longer sold. An order keeps the line as it was when it was placed.
+- **A line that can no longer be ordered as it is** (for example a date that now lies outside its question's
+  limits) carries an error under the line, as Magento does for an item out of stock: the checkout sends the
+  customer back to the cart, and every way of placing the order (checkout, REST, GraphQL) refuses it until the
+  customer changes the configuration. A store adds its own reasons with the event `onConfigBoxGetCheckoutIssues`.
+- Order status, invoices, credit memos, shipment and all order emails are standard Magento. Look for orders in
+  **Sales > Orders**; CBX's **Commerce > Orders** (with Commerce) lists only the orders placed from a quote or by a purchasing system.
 
 The whole handoff as a sequence:
 
@@ -239,10 +259,33 @@ sequenceDiagram
     Note over Magento: Fulfilment, invoices, emails — standard Magento
 ```
 
-CBX features that are part of its own checkout on other platforms — saved carts, CBX customer
-accounts, CBX reviews — are **not available** on Magento; use Magento equivalents where they exist.
-Quotes are available where Commerce is switched on: buyers use **Add to a quote** under
-**Add to Cart**, and staff find the quotes under **Commerce > Quotes** in the CBX area.
+CBX features that are part of its own checkout on other platforms — saved carts and CBX reviews — are **not
+available** on Magento; use Magento equivalents where they exist. Quotes are available where Commerce is switched
+on: buyers use **Add to a quote** under **Add to Cart**, and staff find the quotes under **Commerce > Quotes** in the
+CBX area.
+
+### 5a. The customer area on Magento
+
+With Commerce and its customers switched on, CBX's customer area (quotes, company account, colleagues) works on
+Magento too; the customer signs in with their Magento account.
+
+- **Its Orders tab lists the shop's orders**: the Magento orders of the customer's account, and with a company
+  account those of their colleagues, each with who placed it, its amount and the quote it came from. Guest orders
+  are not listed. An order opens with Magento's own order page inside the customer area, without the shop's
+  header; a colleague's order opens the same way, without **Reorder**. Somebody of another company, or a visitor,
+  gets nothing.
+- **The setting** *Show the shop's orders in the customer area* (Commerce settings, `customer_area_shop_orders`,
+  on by default): switched off, the Orders tab opens Magento's own **My Orders** instead. Choose that if other
+  extensions change the shop's orders in a way the list does not show.
+- **Colleagues are found through CBX**: a member of a company account counts with their Magento customer. A member
+  CBX knows no customer of (for example one brought in by an import) is tied to one by
+  `bin/magento configbox:company-members:link --apply`, only where the member's e-mail address is that of exactly
+  one confirmed customer and no other CBX person names that customer; without `--apply` it only lists what it would
+  do, and the rest with the reason. The update to 4.2 ran it once by itself.
+- **A store can step in** with the events `onCbxAccountOrdersListed` and `onCbxAccountOrderOpened`, for example to
+  show CBX's short view of an order instead of Magento's page. The short view shows the subtotal and shipping the way
+  the store's tax display for orders does (without tax, with tax, or both). Details:
+  [The shop's orders in the customer area](../../customization/com_configbox_customer_area_host_orders.md).
 
 ### Order e-mails on Magento
 
@@ -328,6 +371,8 @@ invoice only - see "On Magento 2" in
   validates and then submits that form (`#product_addtocart_form`) from the page instead of
   calling ConfigBox's cart, with `in_cart=1` (`getHostCartSubmitFields()`) so Magento shows the
   cart afterwards whatever `checkout/cart/redirect_to_cart` says; see the chat advisor doc §4.
+  The advisor offers its cart tools only to visitors who may order the product, as the product page's
+  own button does (`Assistant\Advisor\Tools\CartAccess`).
 - **Content Security Policy:** the module ships a CSP whitelist for the external hosts
   CBX may use (`*.fontawesome.com`,
   `*.configbox.at`, `data:` images). If you run a **custom** CSP setup in restrict mode and
@@ -519,8 +564,8 @@ Plain Magento products keep their prices. The full-page cache varies by the gate
 mode is switched to on_request, clean the full-page cache once (`bin/magento cache:clean full_page`): a
 guest's first request carries no vary cookie yet.
 
-Not covered yet: Magento's cart page and checkout still show the prices and let such a customer order
-without a quote. On Magento the shop owns those, so which way it should go is an open decision.
+Magento's cart page and checkout are not changed: they show the prices as Magento does. Who may order at all is
+decided by the customer groups' **Checkout** setting, which the cart and checkout follow.
 
 ConfigBox messages set before a redirect (`KenedoPlatform::sendSystemMessage()`) go through Magento's
 message manager: error, warning and notice keep their type; everything else is a success message.
@@ -544,6 +589,7 @@ message manager: error, warning and notice keep their type; everything else is a
   CBX > Settings.
 - **Don't expect CBX's order e-mails on Magento.** Orders are mailed by Magento, and a cancelled order by nobody -
   see [Order e-mails on Magento](#order-e-mails-on-magento).
+- **Switching CBX off breaks carts that hold a configured product** until it is on again - see §2, Remove.
 - **Run `bin/magento setup:upgrade` after every CBX composer update** — skipping it
   leaves CBX's database migrations unapplied (a failed migration blocks further
   updates until `configbox:migrate:unblock`).

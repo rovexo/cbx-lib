@@ -78,8 +78,9 @@ $statusClass = array('approved' => 'text-bg-success', 'suspended' => 'text-bg-se
 					<div class="cb-sales-partner-earned">
 						<?php echo KText::_('COMMERCE2_PARTNER_SUMMARY_EARNED', 'On its orders so far');?>:
 						<strong><?php echo hsc(cbdocprice($this->earnings['total'], $this->currency));?></strong>
-						<span class="text-body-secondary">(<?php echo hsc(cbdocprice($this->earnings['commission'], $this->currency));?> + <?php echo hsc(cbdocprice($this->earnings['overage'], $this->currency));?>)</span>
+						<span class="text-body-secondary">(<?php echo hsc(cbdocprice($this->earnings['commission'], $this->currency));?> + <?php echo hsc(cbdocprice($this->earnings['overage'], $this->currency));?><?php if ($this->deductions) { ?> − <?php echo hsc(cbdocprice($this->earnings['deducted'], $this->currency));?><?php } ?>)</span>
 					</div>
+					<?php if ($this->deductions) { $this->renderView('deductions'); } ?>
 				</div>
 				<?php } ?>
 
@@ -106,12 +107,15 @@ $statusClass = array('approved' => 'text-bg-success', 'suspended' => 'text-bg-se
 						<li class="d-flex flex-wrap align-items-center gap-2 py-1 cb-signin-person" data-party-id="<?php echo (int) $person['partyId'];?>">
 							<span class="cb-signin-person-name"><?php echo hsc($person['name']);?></span>
 							<?php if ($person['protected']) { ?>
-								<span class="badge text-bg-success cb-signin-person-state"><?php echo KText::_('ACCOUNT_SECURITY_STATE_ON', 'Second step on');?></span>
-								<?php if ($this->mayResetSignIn) { ?>
-									<button type="button" class="btn btn-sm btn-outline-danger ms-auto cb-reset-signin" data-party-id="<?php echo (int) $person['partyId'];?>" data-name="<?php echo hsc($person['name']);?>"><?php echo KText::_('ACCOUNT_SECURITY_RESET_BUTTON', 'Reset two-factor sign-in');?></button>
-								<?php } ?>
+								<span class="badge text-bg-success cb-signin-person-state"><?php echo $person['asksSecondStep'] ? KText::_('ACCOUNT_SECURITY_STATE_ON', 'Second step on') : KText::_('ACCOUNT_SECURITY_STATE_PASSKEY', 'Passkey on');?></span>
 							<?php } else { ?>
 								<span class="badge border text-body fw-normal cb-signin-person-state"><?php echo KText::_('ACCOUNT_SECURITY_STATE_OFF', 'Password only');?></span>
+							<?php } ?>
+							<?php if ($person['waits']) { ?>
+								<span class="badge text-bg-warning cb-signin-person-waits"><?php echo hsc(KText::_('SIGNIN_HELP_NEEDED', 'Needs help signing in'));?></span>
+							<?php } ?>
+							<?php if ($this->mayResetSignIn && ($person['protected'] || $person['waits'])) { ?>
+								<button type="button" class="btn btn-sm btn-outline-danger ms-auto cb-reset-signin" data-party-id="<?php echo (int) $person['partyId'];?>" data-name="<?php echo hsc($person['name']);?>"><?php echo hsc(KText::_('SIGNIN_RESET_OPEN', 'Reset sign-in'));?></button>
 							<?php } ?>
 						</li>
 					<?php } ?>

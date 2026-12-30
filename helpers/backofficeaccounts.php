@@ -1,6 +1,10 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Store\BackOffice\BackOfficeAccountPicker;
+use Rovexo\CbxCore\Store\BackOffice\BackOfficeAccounts;
+
 /**
  * ConfigboxBackOfficeAccounts - the accounts of people who work IN the back office: who may be named
  * for the recommendations, what the pickers find, and how to write to them.
@@ -15,20 +19,25 @@ defined('CB_VALID_ENTRY') or die();
  * getCurrentUserId() is the same side). People who decide approvals or price quotes may work on the
  * website: theirs are ConfigboxApprovalRecipients' accounts.
  *
+ * The name from before the namespaces. It only forwards: the work is in `Store\BackOffice\BackOfficeAccounts` (who
+ * they are) and `BackOfficeAccountPicker` (what the pickers find). A store replaces those with a class at the same
+ * path under `CbxCustom\` in its customization folder.
+ *
  * @see docs/technical/com_configbox_recommendation_workflow.md ("Magento 2")
  */
 class ConfigboxBackOfficeAccounts {
 
+	/** Says that this is the component's forwarding class, not a store's copy of the old class */
+	const CBX_FACADE = true;
+
 	/** @return bool Whether the back office has users of its own (Magento) */
 	public static function areSeparate() {
-		$platform = KenedoPlatform::p();
-		return (method_exists($platform, 'backOfficeUsersAreStorefrontAccounts') && !$platform->backOfficeUsersAreStorefrontAccounts());
+		return Cbx::get(BackOfficeAccounts::class)->areSeparate();
 	}
 
 	/** @return int The person at work: the admin user where the back office has its own, else the signed-in user */
 	public static function getCurrentUserId() {
-		$platform = KenedoPlatform::p();
-		return (int) (self::areSeparate() ? $platform->getBackOfficeUserId() : $platform->getUserId());
+		return Cbx::get(BackOfficeAccounts::class)->getCurrentUserId();
 	}
 
 	/**
@@ -36,20 +45,7 @@ class ConfigboxBackOfficeAccounts {
 	 * @return object|null As ConfigboxApprovalRecipients::getAccount(): id, name, email, username, language, blocked
 	 */
 	public static function getAccount($userId) {
-
-		if (!self::areSeparate()) {
-			return ConfigboxApprovalRecipients::getAccount($userId);
-		}
-
-		$platform = KenedoPlatform::p();
-
-		if (!(int) $userId || !method_exists($platform, 'getBackOfficeUserContact')) {
-			return null;
-		}
-
-		$contact = $platform->getBackOfficeUserContact((int) $userId);
-
-		return $contact ? (object) $contact : null;
+		return Cbx::get(BackOfficeAccounts::class)->getAccount((is_string($userId) || is_array($userId) || is_object($userId)) ? $userId : (int) $userId);
 	}
 
 	/**
@@ -62,18 +58,7 @@ class ConfigboxBackOfficeAccounts {
 	 * @return string '' for nobody or an unknown id
 	 */
 	public static function getFullName($userId) {
-
-		if (!(int) $userId) {
-			return '';
-		}
-
-		if (!self::areSeparate()) {
-			return trim((string) KenedoPlatform::p()->getUserFullName($userId));
-		}
-
-		$account = self::getAccount($userId);
-
-		return ($account && isset($account->name)) ? trim((string) $account->name) : '';
+		return Cbx::get(BackOfficeAccounts::class)->getFullName((is_string($userId) || is_array($userId) || is_object($userId)) ? $userId : (int) $userId);
 	}
 
 	/**
@@ -84,21 +69,7 @@ class ConfigboxBackOfficeAccounts {
 	 * @return array[] value (id), text ("Name (e-mail)")
 	 */
 	public static function searchAccounts($term, $limit = 30) {
-
-		if (!self::areSeparate()) {
-			return ConfigboxApprovalRecipients::searchAccounts($term, $limit);
-		}
-
-		$term = trim((string) $term);
-		$out = array();
-
-		foreach ((array) KenedoPlatform::p()->getBackOfficeUsers() as $user) {
-			if ($term === '' || mb_stripos($user->name.' '.$user->username.' '.$user->email, $term) !== false) {
-				$out[] = array('value' => (string) $user->id, 'text' => ConfigboxApprovalRecipients::getAccountLabel($user));
-			}
-		}
-
-		return array_slice($out, 0, $limit);
+		return Cbx::get(BackOfficeAccountPicker::class)->search((string) $term, is_float($limit) ? (int) $limit : $limit);
 	}
 
 	/**
@@ -106,20 +77,7 @@ class ConfigboxBackOfficeAccounts {
 	 * @return int The account with that address, 0 for none
 	 */
 	public static function findAccountIdByEmail($email) {
-
-		if (!self::areSeparate()) {
-			return (int) ConfigboxApprovalRecipients::findAccountIdByEmail($email);
-		}
-
-		$email = trim((string) $email);
-
-		foreach ((array) KenedoPlatform::p()->getBackOfficeUsers() as $user) {
-			if ($email !== '' && strcasecmp((string) $user->email, $email) === 0) {
-				return (int) $user->id;
-			}
-		}
-
-		return 0;
+		return Cbx::get(BackOfficeAccountPicker::class)->findIdByEmail((string) $email);
 	}
 
 	/**
@@ -128,25 +86,7 @@ class ConfigboxBackOfficeAccounts {
 	 *                     account is not there or blocked
 	 */
 	public static function getRecipient($userId) {
-
-		if (!self::areSeparate()) {
-			return ConfigboxApprovalRecipients::forAccountId($userId);
-		}
-
-		$account = self::getAccount($userId);
-
-		if (!$account || $account->blocked) {
-			return null;
-		}
-
-		return (object) array(
-			'email' => $account->email,
-			'name' => $account->name,
-			'platformUserId' => $account->id,
-			'canDecide' => false,
-			'language' => $account->language,
-			'zone' => ConfigboxTimeZoneHelper::getStoreZoneName(),
-		);
+		return Cbx::get(BackOfficeAccounts::class)->getRecipient((is_string($userId) || is_array($userId) || is_object($userId)) ? $userId : (int) $userId);
 	}
 
 	/**
@@ -154,29 +94,17 @@ class ConfigboxBackOfficeAccounts {
 	 * @return bool Whether the account can open ConfigBox in the back office (true where the platform cannot say)
 	 */
 	public static function canOpenBackOffice($userId) {
-
-		$platform = KenedoPlatform::p();
-
-		if (self::areSeparate()) {
-			foreach ((array) $platform->getBackOfficeUsers() as $user) {
-				if ((int) $user->id === (int) $userId) {
-					return true;
-				}
-			}
-			return false;
-		}
-
-		return !method_exists($platform, 'isPlatformBackOfficeUser') || $platform->isPlatformBackOfficeUser($userId);
+		return Cbx::get(BackOfficeAccounts::class)->canOpenBackOffice((is_string($userId) || is_array($userId) || is_object($userId)) ? $userId : (int) $userId);
 	}
 
 	/** @return string The address the pickers search at */
 	public static function getSearchUrl() {
-		return KLink::getRoute('index.php?option=com_configbox&controller=adminpicker&task=staffaccounts&output_mode=view_only', false);
+		return Cbx::get(BackOfficeAccountPicker::class)->getSearchUrl();
 	}
 
 	/** @return string Who can be picked, where that is not every account of the website; '' elsewhere */
 	public static function getOfferedNote() {
-		return self::areSeparate() ? KText::_('ACCOUNT_PICK_STAFF_ONLY', 'Only administration users whose role opens ConfigBox can be picked, not customers.') : '';
+		return Cbx::get(BackOfficeAccountPicker::class)->getOfferedNote();
 	}
 
 }

@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCalcCodes::getPropertyDefinitions()
- * Table:      #__configbox_calculation_codes
+ * Source:     Rovexo\CbxCore\Configurator\Models\CalcCodesModel::getPropertyDefinitions()
+ * Table:      #__cbx_calculation_codes
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCalcCodes, not here.
+ * Rovexo\CbxCore\Configurator\Models\CalcCodesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_calculation_codes record - the storage-data object
- * ConfigboxModelCalcCodes::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_calculation_codes record - the storage-data object
+ * Rovexo\CbxCore\Configurator\Models\CalcCodesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordCalculationCode.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

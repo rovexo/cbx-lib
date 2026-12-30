@@ -7,7 +7,7 @@ List the PunchOut accounts purchasing systems (SAP Ariba, Coupa, SAP SRM ...) si
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `access:read` |
+| Needs | `connections:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

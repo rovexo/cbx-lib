@@ -7,7 +7,7 @@ List the internal system variables (bookkeeping, not settings).
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:sysvar:list
+php cli/joomla.php configbox:sysvar:list [--format=<format>]
 ```
 
 | | |
@@ -17,7 +17,9 @@ php cli/joomla.php configbox:sysvar:list
 
 ## Options
 
-None of its own - only the [options every command takes](README.md#options-every-command-takes).
+| Option | Value | Description | Default |
+|---|---|---|---|
+| `--format` | required | How to print the list: table, csv, json, yaml, count. | `table` |
 
 ## Details
 

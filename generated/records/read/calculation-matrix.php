@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCalcMatrices::getPropertyDefinitions()
- * Table:      #__configbox_calculation_matrices
+ * Source:     Rovexo\CbxCore\Configurator\Models\CalcMatricesModel::getPropertyDefinitions()
+ * Table:      #__cbx_calculation_matrices
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCalcMatrices, not here.
+ * Rovexo\CbxCore\Configurator\Models\CalcMatricesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_calculation_matrices record, as returned by
- * ConfigboxModelCalcMatrices::getRecord() and ::getRecords().
+ * Shape of one #__cbx_calculation_matrices record, as returned by
+ * Rovexo\CbxCore\Configurator\Models\CalcMatricesModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

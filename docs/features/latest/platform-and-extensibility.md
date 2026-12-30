@@ -1,14 +1,15 @@
 ---
 sidebar_label: "Platform & extensibility"
 sidebar_position: 10
-description: "What's new for developers and integrators — generated record classes and schemas, prepared statements, exceptions instead of a silent false, and the new customization hooks."
+description: "What's new for developers and integrators — the new foundation of 4.2 (services under src/, one class replaced by one of your own, cbx_ tables, ES modules, a check for customizations), generated record classes and schemas, prepared statements, exceptions instead of a silent false, and the new customization hooks."
 ---
 
 # Latest features: platform and extensibility
 
-**The part that decides whether a customized store is still updatable in three years.** Two threads
-here: the core got harder to get wrong (generated types, prepared statements, exceptions instead of
-silent `false`), and the customization layer got more places to hook into without forking anything.
+**The part that decides whether a customized store is still updatable in three years.** Three threads
+here: 4.2 puts the code on [a new foundation](#the-new-foundation-in-42) and keeps the old names working;
+the core got harder to get wrong (generated types, prepared statements, exceptions instead of
+silent `false`); and the customization layer got more places to hook into without forking anything.
 
 ← [Back to Latest features](README.md)
 
@@ -28,6 +29,8 @@ shape unannounced.
 - An upgrade-safe place for all of a site's own code, with many supported extension points.
 - Your product knowledge and your own actions for the AI assistants, from the same place.
 - Generated types and schemas that always match the data, checked in CI.
+- One method of a core class changed with a small class of your own, without copying the rest.
+- A command that says, before an update goes live, what in a customization no longer fits.
 
 **Proof points:**
 - **More than a dozen extension points** — templates, models and fields, question types, rule
@@ -37,6 +40,8 @@ shape unannounced.
   `configbox:generate-types --check` fails on drift.
 - **Prepared statements** for new database queries, with named or positional placeholders.
 - **Customizations get their own versioned migration track**, applied like the core's.
+- **1,580 old static methods of 59 classes still answer** and forward to the new services.
+  → [What keeps working](../../customization/cbx_services_breaking_changes.md#read-this-first-most-code-needs-no-change)
 
 **What sets it apart:**
 - Only the pricing and rules engine is encoded (five files); everything else is readable PHP you can
@@ -50,6 +55,57 @@ plugin · Magento 2: ships.
 **Visuals:**
 
 ---
+
+## The new foundation in 4.2
+
+**New in 4.2:** the PHP code, the tables and the scripts of CBX have a new structure. What a customer or a shop manager
+sees does not change by it. For a store without code of its own there is nothing to do. For a customized store, most of
+the folder keeps working as it is, and a command names what does not.
+
+**What changed**
+
+- **Services under `src/`.** The logic is in typed classes with one job each, in the namespace `Rovexo\CbxCore\`,
+  grouped by area: catalog, pricing, sales, payment and so on. The controllers, models and views moved there too. The old
+  names still work: a call such as `ConfigboxCurrencyHelper::getFormatted()` does not have to be rewritten.
+  → [Service classes](../../customization/com_configbox_service_classes.md)
+- **Replace one class with your own.** A class at the same path under `CbxCustom\`, in the folder `src/` of the
+  customization, extends the core's class and overrides the methods you need. CBX uses it wherever it used its own. There
+  is nothing to register, and nothing to copy.
+  → [The contract](../../customization/com_configbox_service_classes.md#1-the-contract)
+- **Tables are named `cbx_…`.** `configbox_products` is `cbx_products` now, 125 tables in all. Rows and columns are not
+  touched. SQL that goes through CBX's own database class may use the old names through all of 4.x; they are translated.
+  → [The renamed tables](../../customization/cbx_services_breaking_changes.md#bc-table-names)
+- **Scripts are ES modules**, still without a build step. Your scripts in the AMD format keep working, and both kinds
+  can use each other. Browsers need import maps: Chrome or Edge 89, Firefox 108, Safari 16.4 or later.
+  → [Assets and script modules](../../customization/com_configbox_assets_and_amd.md)
+
+**Before you update a customized store: run the check.** It reads the customization folder and runs nothing of it, so it
+can be used on a copy before the update goes live. It exits with 1 when something would stop working.
+
+```bash
+php cli/joomla.php configbox:customization:check          # on a Joomla installation
+php build/customization-check.php <customization folder>  # in a checkout of the component
+```
+
+**What can need work**
+
+| Your store has | What to do |
+|---|---|
+| A line that loads a class file of CBX by its path (`require_once …/models/products.php`) | Delete the line. The files are gone, the class is found by its name. [More](../../customization/cbx_services_breaking_changes.md#bc-core-file-paths) |
+| SQL sent another way: the host's own database object, a report, a cron job | Write the new table names. [More](../../customization/cbx_services_breaking_changes.md#bc-table-names) |
+| Scripts that use jQuery UI, or count on RequireJS being on every page | Name what they need. [jQuery UI](../../customization/cbx_services_breaking_changes.md#bc-jquery-ui) · [the loader](../../customization/cbx_services_breaking_changes.md#bc-script-loader) |
+| Code that uses a library CBX brought along, such as PhpSpreadsheet | Bring the library yourself. [PHP](../../customization/cbx_services_breaking_changes.md#bc-php-packages) · [scripts](../../customization/cbx_services_breaking_changes.md#bc-script-libraries) |
+| Its own templates of the Commerce checkout | Compare them before you switch delivery methods on. [More](../../customization/cbx_services_breaking_changes.md#bc-delivery-templates) |
+| Reports or an ERP connection that read orders | They meet a delivery line and the status *Partly shipped*. [More](../../customization/cbx_services_breaking_changes.md#bc-order-lines) |
+
+The check does not see everything; the guide has a list of searches for the rest. It is written so that an AI coding
+agent can do the work alone. A store that comes from an older CBX 4 release also has the changes in between to look at,
+and the guide says where they are. Try the update on a copy of the store first.
+
+**Platforms:** the update has been run and tested on Joomla. The guide has a part of its own for Magento 2.
+
+- [Upgrading a customization, step by step](../../customization/cbx_upgrade_to_services.md)
+- [Every difference a customization can feel](../../customization/cbx_services_breaking_changes.md)
 
 ## One application, three hosts — still true, and now proven per surface
 
@@ -84,7 +140,7 @@ rather than a hand-maintained approximation of them.
 IN-list expansion. It is the **sanctioned path for new queries**; the historic string-built queries stay
 as they are, because half-converting a query is worse than either end state.
 
-- [KenedoDatabase: the prepared path, and when to use which](../../technical/com_configbox_kenedo_database.md#3-prepared-statements--setpreparedquery-253)
+- [KenedoDatabase: the prepared path, and when to use which](../../technical/com_configbox_kenedo_database.md#3-prepared-statements--setpreparedquery)
 
 ## Refusals became exceptions
 
@@ -113,12 +169,15 @@ never touch. What it can now hold:
 | A new rule condition | [custom rule conditions](../../customization/com_configbox_custom_rule_conditions.md) |
 | A new calculation building block | [custom calc term types](../../customization/com_configbox_custom_calc_term_types.md) |
 | A payment provider | [payment connectors](../../customization/com_configbox_payment_connectors.md) |
+| **A carrier**: prices, parcel status, labels, pick-ups | [carriers and shipments](../../customization/cbx_carriers_and_shipments.md) · [Dispatch](../../customization/cbx_dispatch.md) |
+| **One method of a core class** | [service classes](../../customization/com_configbox_service_classes.md) |
 | An image or a 3D model of each configuration | [visualization renderers](../../customization/com_configbox_visualization_renderers.md) · [the image endpoint](../../technical/com_configbox_visualization_endpoint.md) for a program outside CBX |
 | **Site-specific CLI commands** | [custom CLI commands](../../customization/com_configbox_custom_cli_commands.md) |
 | The admin's on-screen help | [help customization](../../customization/com_configbox_help_customization.md) |
 | Behaviour at defined points | [events & observers](../../customization/com_configbox_events_and_observers.md) · [system overrides & boot hooks](../../customization/com_configbox_system_overrides_and_boot_hooks.md) |
 | Frontend JS/CSS | [assets & AMD](../../customization/com_configbox_assets_and_amd.md) |
 | Wording | [language overrides](../../customization/com_configbox_language_overrides.md) |
+| What is translated, and how | [translating the catalogue](../../customization/com_configbox_catalogue_translation.md) |
 
 - [Start here: the customization overview](../../customization/com_configbox_customization_overview.md)
 - [The deep-dive feature article on the layer](../customization-layer.md)
@@ -212,8 +271,8 @@ their handlers exist, not when the markup appeared — which removes a whole fam
 failures from browser automation. The marker was renamed from `view-processed` on 2026-08-16 because
 the old name invited exactly the wrong reading.
 
-- [View attributes and the readiness markers](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes-906)
-- [The AMD loader](../../customization/com_configbox_assets_and_amd.md)
+- [View attributes and the readiness markers](../../technical/com_configbox_kenedo_view.md#51-the-wrapper-carries-the-manifest--getviewattributes)
+- [Assets and script modules](../../customization/com_configbox_assets_and_amd.md)
 - [How the storefront talks to the server](../../technical/com_configbox_frontend_requests.md)
 
 ## The framework itself

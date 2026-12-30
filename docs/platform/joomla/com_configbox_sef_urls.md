@@ -2,7 +2,7 @@
 
 > **Audience:** developers & AI agents · **Scope:** how CBX/Kenedo turns query-string links into
 > clean SEF paths on Joomla, how to give a *custom* page its own clean URL, and the generic
-> **`/cbx-api/…` endpoint** used for XHR/API calls · **Component:** 3.4.1
+> **`/cbx-api/…` endpoint** used for XHR/API calls · **Last reviewed:** 2026-12-30 (CBX 4.2)
 
 **When you need this page:** when you build a **custom view** — a customization that adds its
 own controller/view (a quote follow-up page, a customer portal, any page CBX doesn't ship) —
@@ -24,19 +24,26 @@ There are **two distinct routing mechanisms** in play, and they must not be conf
   independently of any menu item. This is what the JS `server.js` layer now uses instead of the raw
   `index.php?...` query string.
 
-This is grounded in the actual router code in this repo:
-`docroot/components/com_configbox/router.php`,
-`…/external/kenedo/helpers/router.php` (`KenedoRouterHelper`),
-`…/external/kenedo/classes/KenedoController.php` (the SEF hooks),
-`…/external/kenedo/classes/KLink.php` (`KLink::getRoute`).
-In-repo reference implementations: **`controllers/configuratorpage.php`** (multi-segment, label-based)
-and **`controllers/customview.php`** (the generic custom-view anchor). The `bccoldquote` /
+This is grounded in the router code of the component (`components/com_configbox/`):
+`router.php`,
+`…/src/Framework/Http/Routes.php` (`KenedoRouterHelper`),
+`…/src/Framework/Mvc/Controller.php` (the SEF hooks),
+`…/src/Framework/Http/Link.php` (`KLink::getRoute`).
+Reference implementations, both in `src/Configurator/Controllers/`: **`ConfiguratorPageController.php`**
+(multi-segment, label-based) and **`CustomViewController.php`** (the generic custom-view anchor). The `bccoldquote` /
 `bcquotelandingpage` pages referenced at the end are customization-layer examples from a downstream
 project (not in this base repo) but use the exact same hooks.
 
-Prerequisites: Joomla SEF must be on — in this repo `configuration.php` has `$sef = '1'`,
-`$sef_rewrite = '1'`, `$sef_suffix = '1'` (the `.html` suffix). Menu items for custom views are
-created with a migration — see `../../technical/com_configbox_migrations.md`.
+Prerequisites, in **System → Global Configuration → Site → SEO** (`configuration.php`):
+
+- **Search Engine Friendly URLs** (`$sef = '1'`) — required for clean paths, and for the `/cbx-api/` rules at all.
+- **Use URL Rewriting** (`$sef_rewrite = '1'`) — required for `/cbx-api/…`, `/llms.txt` and `/.well-known/…`:
+  callers use those addresses without `index.php`, so the web server must hand them to Joomla (`.htaccess` on
+  Apache, `try_files $uri $uri/ /index.php?$args;` on nginx). The dashboard's Health card checks it by asking
+  the site for `/cbx-api/v1/`.
+- **Add Suffix to URL** (`$sef_suffix`) — optional. With it, every path ends in `.html`, as in the examples here.
+
+Menu items for custom views are created with a migration — see `../../technical/com_configbox_migrations.md`.
 
 ---
 
@@ -46,7 +53,7 @@ A link only becomes a clean SEF path when **all three** are in place. Miss any o
 fall back to the ugly `index.php?...` query string.
 
 1. **Generate the link with `view=<name>`** — never `controller=<name>&task=display`. The router
-   bails immediately on any query that has no `view` (`router.php:64`).
+   bails immediately on any query that has no `view` (`router.php`).
 2. **The controller implements the SEF router hooks** — `getUrlSegments()`,
    `getViewNameFromUrlSegments()`, `getSegmentMatching()` (and optionally `getSegmentParsing()`).
 3. **A published Joomla menu item exists** pointing at
@@ -60,11 +67,7 @@ fall back to the ugly `index.php?...` query string.
 
 The Joomla router entry points are `ConfigboxBuildRoute(&$query)` and `ConfigboxParseRoute(&$segments)`
 (`router.php`), wrapped by `ConfigboxRouter` implementing Joomla 4+'s `RouterInterface`
-(`build`/`parse`/`preprocess`). Both `initKenedo('com_configbox')` first. On Joomla 4/5,
-`bootComponent('com_configbox')` returns the thin `ConfigboxComponent` wrapper, whose `createRouter()`
-instantiates `ConfigboxRouter` with the injected `$app` and `$menu` (kept by the class's constructor).
-See §"Joomla 4/5 component wrapper & router registration" below for how the wrapper works and what is
-deliberately left as pure Kenedo.
+(`build`/`parse`/`preprocess`). Both start CBX first. How Joomla gets the router: §"How the router is registered" below.
 
 ### Building a URL (link generation → pretty path)
 
@@ -109,9 +112,9 @@ configbox.php → ConfigboxController<Name>::display()   (task defaults to 'disp
 The parse side has **two families** of cases in the big `switch ($activeViewName)` (`router.php`):
 
 - **Built-in views** with bespoke logic baked into `router.php`: `user`/`userorder`,
-  `productlisting`, `product`, `configuratorpage`, `cart`. These map segment counts to view names and
-  parameters directly (e.g. under a `productlisting` menu item, 1 segment ⇒ `product`, 2 segments ⇒
-  `configuratorpage`).
+  `productlist`, `product`, `configuratorpage`, `cart`. These map segment counts to view names and
+  parameters directly (e.g. under a `productlist` menu item, 1 segment ⇒ `product` (or a list, by its
+  segment), 2 segments ⇒ `configuratorpage`).
 - **Everything else** — the `customview` and `default` cases — which **delegate to the controller's
   hooks** (`getViewNameFromUrlSegments` / `getSegmentMatching` / `getSegmentParsing`). This is the
   extensible path your custom view uses.
@@ -119,116 +122,53 @@ The parse side has **two families** of cases in the big `switch ($activeViewName
 There's also a no-active-menu fallback (URLs like `/component/configbox/car/exterior`) that deduces
 the view from the number of segments.
 
-### Key framework pieces (this repo)
+### Key framework pieces
 
 | Piece | Location | Role |
 |---|---|---|
 | `ConfigboxRouter` + `ConfigboxBuildRoute`/`ConfigboxParseRoute` | `router.php` | Joomla router entry points |
-| `KenedoRouterHelper::getItemIdByLink()` | `external/kenedo/helpers/router.php:71` | menu-item id for a link (published, `type=component`, `client_id=0`, language-aware) |
-| `KenedoRouterHelper::getJoomlaMenuItemData()` | `…/helpers/router.php:412` | active menu item's query/view |
-| `KenedoRouterHelper::getProdId()` / `getPageId()` | `…/helpers/router.php:131/159` | label → id (built-in product SEF) |
-| `KenedoController::getUrlSegments()` / `getViewNameFromUrlSegments()` / `getSegmentMatching()` / `getSegmentParsing()` | `external/kenedo/classes/KenedoController.php:1021-1056` | base hooks you override (defaults are no-ops) |
-| `ConfigboxControllerCustomview` | `controllers/customview.php` | generic custom-view dispatcher + builder |
-| `KLink::getRoute()` | `external/kenedo/classes/KLink.php` | builds the (SEF) URL via the platform |
+| `KenedoRouterHelper::getItemIdByLink()` | `src/Framework/Http/Routes.php` | menu-item id for a link (published, `type=component`, `client_id=0`, language-aware) |
+| `KenedoRouterHelper::getJoomlaMenuItemData()` | `src/Framework/Http/Routes.php` | active menu item's query/view |
+| `KenedoRouterHelper::getProdId()` / `getPageId()` | `src/Framework/Http/Routes.php` | label → id (built-in product SEF) |
+| `KenedoController::getUrlSegments()` / `getViewNameFromUrlSegments()` / `getSegmentMatching()` / `getSegmentParsing()` | `src/Framework/Mvc/Controller.php` | base hooks you override (defaults are no-ops) |
+| `ConfigboxControllerCustomview` | `src/Configurator/Controllers/CustomViewController.php` | generic custom-view dispatcher + builder |
+| `KLink::getRoute()` | `src/Framework/Http/Link.php` | builds the (SEF) URL via the platform |
 | `configbox.php` | component root | `view=X` → `ConfigboxControllerX`, runs `task` (default `display`) |
 
 ---
 
-## Joomla 4/5 component wrapper & router registration
+## How the router is registered
 
-> **Status:** This section is about Joomla **4 and later**; it records how the component and
-> its router are registered on J4/J5, what was cleaned up when J3 support was dropped, and why the
-> "modern component" wrapper is deliberately thin. Verified end-to-end on a live **Joomla 5.4.7**
-> install (frontend SEF pages render, admin loads, `bootComponent()` returns the wrapper).
+`administrator/components/com_configbox/services/provider.php` gives Joomla the component's class,
+`src/Extension/ConfigboxComponent.php`. It has two methods: `getDispatcher()` returns the
+[host's dispatcher](com_configbox_joomla_platform_guide.md#8-how-cbx-sits-in-joomla-the-host), and `createRouter($app, $menu)`
+returns the global `ConfigboxRouter` of `components/com_configbox/router.php`. For an address of CBX, Joomla's `SiteRouter`
+asks the component for its router and gets this one.
 
-### The thin component wrapper (current mechanism)
+Joomla's own factories for controllers and routers (`MVCFactory`, `RouterFactory`) are not registered: they look for classes
+by Joomla's naming (`Joomla\Component\Configbox\Site\Service\Router`, a `RouterView` with categories), and CBX has none.
 
-com_configbox registers as a **modern, namespaced Joomla 4/5 component** through a small boundary
-adapter — **without** touching the Kenedo framework it runs on. The moving parts:
+> ⚠️ **The namespace cache.** Joomla writes the namespaces of all extensions into
+> `administrator/cache/autoload_psr4.php` and makes the file again only when it is **absent**. After files were
+> copied by hand (not installed), delete it when `ConfigboxComponent` is "not found". The namespace `Rovexo\CbxJoomla`
+> does not depend on it.
 
-| File | Role |
-|---|---|
-| `administrator/components/com_configbox/services/provider.php` | binds `ComponentInterface` → `ConfigboxComponent` |
-| `administrator/components/com_configbox/src/Extension/ConfigboxComponent.php` | the wrapper: `getDispatcher()` + `createRouter()` |
-| `<namespace path="src">Joomla\Component\Configbox</namespace>` in the admin manifest | PSR-4 autoloading for the two files above |
-
-`ConfigboxComponent` implements `ComponentInterface` **and** `RouterServiceInterface`, and does as
-little as possible:
-
-- **`getDispatcher($app)`** returns a `LegacyComponentDispatcher`, whose entire job is to `require` the
-  component's existing single entry file (`components/com_configbox/configbox.php` on the site,
-  `administrator/…/configbox.php` on the admin). So `configbox.php` → `initKenedo()` → `KenedoController`
-  boots **exactly as before** — for both applications.
-- **`createRouter($app, $menu)`** returns the existing global `ConfigboxRouter` (from
-  `components/com_configbox/router.php`), a verbatim mirror of `LegacyComponent::createRouter()`. The
-  plain `RouterInterface` router is kept as-is — no `RouterView`, no PSR-4 router class.
-
-At SEF-routing time `SiteRouter::getComponentRouter('com_configbox')` calls
-`$app->bootComponent('com_configbox')`, which now returns `ConfigboxComponent` (a
-`RouterServiceInterface`), and calls its `createRouter()` → `ConfigboxRouter`.
-
-> **Before the wrapper**, com_configbox had no `services/provider.php`, so `bootComponent()` fell back
-> to Joomla's `LegacyComponent`, which loaded the same `router.php` and instantiated the same
-> `ConfigboxRouter`. The wrapper makes the component a first-class registered `ComponentInterface`
-> instead of relying on that fallback; the router and dispatch behaviour are unchanged. The
-> `ConfigboxRouter::__construct($app, $menu)` added at the same time keeps the injected
-> application/menu (they were previously discarded) so the router need not reach for `JFactory`/globals.
-
-> ⚠️ **Operational gotcha — the namespace cache.** Joomla builds the PSR-4 map for namespaced
-> extensions into `administrator/cache/autoload_psr4.php` by scanning component manifests, and only
-> rebuilds it when that file is **absent** (see `libraries/namespacemap.php`). Adding or changing the
-> `<namespace>` element on an already-installed component does **nothing** until that cache is cleared
-> (delete the file, or use *System → Clear Cache*). If `ConfigboxComponent` "class not found" after a
-> deploy, this is why.
-
-### Why the wrapper is thin (not a stock `services/provider.php`)
-
-The wrapper binds `ComponentInterface` directly and overrides `getDispatcher()`/`createRouter()` by
-hand, rather than registering Joomla's stock `MVCFactory` / `ComponentDispatcherFactory` /
-`RouterFactory` service providers. That is deliberate: those factories resolve classes by PSR-4
-convention that CBX does not follow. In particular, the default
-`Joomla\CMS\Component\Router\RouterFactory::createRouter()` hard-requires:
-
-- a PSR-4 class named **`Joomla\Component\Configbox\Site\Service\Router`** (not our global
-  `ConfigboxRouter`), and
-- a **4-argument** constructor `($app, $menu, $categoryFactory, $db)` — the pattern core components
-  satisfy by `extends RouterView`.
-
-CBX uses neither Joomla MVC, Joomla categories, nor a `RouterView`-style router, so those stock
-factories have nothing to resolve. Delegating dispatch to `LegacyComponentDispatcher` and returning the
-existing `ConfigboxRouter` is the whole point — the component is a modern Joomla citizen at the
-boundary while its internals stay pure Kenedo.
-
-### What was removed when J3 support was dropped
-
-Since only J4+ is supported, the following pre-J4 / pre-3.0 debris was deleted from `router.php` and
-`KenedoRouterHelper`:
-
-| Removed | Was at | Why it's dead on J4+ |
-|---|---|---|
-| `interface_exists('…RouterInterface')` guard around the class | `router.php` top | `RouterInterface` always exists on J4+ |
-| `str_ireplace(':', '-', …)` segment normalization | `ConfigboxParseRoute` | Joomla 1.5 colon-in-segment quirk; irrelevant on J4+ (and the `RouterLegacy` shim, which we don't use, already handles `:`↔`-` itself) |
-| `doLegacyFixesBuildRoute()` / `doLegacyFixesParseRoute()` (methods in `helpers/router.php`) + their two call sites (in `router.php`) | `KenedoRouterHelper`, `ConfigboxBuildRoute`/`ConfigboxParseRoute` | Rewrote **CB 2.6-era** inbound URLs (`view=grandorder→cart`, `category→configuratorpage`, `products→productlisting`, `cat_id→page_id`, `cborder_id→order_id`) |
-
-> ⚠️ **Behaviour change:** old CB 2.6-style inbound URLs using those view names / parameters are **no
-> longer translated** and will 404. This was an explicit decision for CBX 4 — if any of
-> those old links are still live externally, reintroduce a redirect at the web-server level rather
-> than restoring the router methods.
+Addresses in the words of ConfigBox 2.6 (`view=grandorder`, `cat_id`, `cborder_id`) are not translated any more. If such
+links are still used somewhere, redirect them in the web server.
 
 ### Explicitly NOT done — full `RouterView` / MVC conversion
 
-The wrapper makes CBX a registered, namespaced J4/J5 component, but it does **not** convert the
-component's internals to Joomla MVC. That deeper migration — real only if there is a concrete reason to
+CBX is a registered component of Joomla 4 and later, but its internals are not Joomla MVC. That deeper migration — real only if there is a concrete reason to
 adopt Joomla's `RouterView` — remains a **separate, larger project** and would require:
 
 - a namespaced `MVCComponent` + stock `ComponentDispatcherFactory` running actual Joomla controllers,
-  instead of delegating to `LegacyComponentDispatcher` → `configbox.php` → Kenedo;
+  instead of CBX's kernel;
 - rewriting `ConfigboxBuildRoute`/`ConfigboxParseRoute` as a `RouterView` subclass with
   `RouterViewConfiguration` view trees and rule classes (`MenuRules`/`StandardRules`/`NomenuRules`),
   re-expressing every controller's hand-rolled menu-matching and label logic.
 
 `RouterView` is designed for the **stock Joomla MVC + `#__categories` + core menu model**. CBX
-deliberately runs on the bespoke Kenedo framework (`configbox_strings` EAV i18n, its own product/page
+deliberately runs on the bespoke Kenedo framework (`cbx_strings` EAV i18n, its own product/page
 hierarchy), so a faithful port carries **high regression risk** and cuts against the "don't force
 modern Joomla idioms into Kenedo code" guidance (`technical/com_configbox_kenedo_mvc.md`). The wrapper exists precisely so this is
 **not** required: CBX lives within Joomla as a modern component without changing how it is built.
@@ -261,7 +201,7 @@ KLink::getRoute('index.php?option=com_configbox&controller=bcquotelandingpage&ta
 
 ### 2. Implement the SEF hooks on the controller
 
-Override these on your `KenedoController` subclass (base defaults are no-ops — `KenedoController.php:1021`):
+Override these on your `KenedoController` subclass (base defaults are no-ops — `src/Framework/Mvc/Controller.php`):
 
 | Hook | Side | Purpose / default |
 |---|---|---|
@@ -312,7 +252,7 @@ Notes:
   `getSegmentMatching` — see `configuratorpage` (§5).
 
 > **Alternative without a dedicated controller hook:** `KenedoRouterHelper::getSegmentsFromCustomView()`
-> / `getSegmentMatchingFromCustomView()` (`…/helpers/router.php:333/370`) centralize segment rules per
+> / `getSegmentMatchingFromCustomView()` (`src/Framework/Http/Routes.php`) centralize segment rules per
 > `viewname` in the helper itself (the repo ships a `bcshowcase`/`bcshowcases` example there). Prefer
 > putting the logic on the controller — hardcoding project view names into the shared framework helper
 > is an anti-pattern.
@@ -322,13 +262,13 @@ Notes:
 Kenedo finds the URL anchor by looking up a **published** menu item whose link is
 `index.php?option=com_configbox&view=customview&viewname=<name>` (`getMenuItems()` filters
 `client_id=0 AND published=1 AND type='component'`, grouped by language, with `*`/empty treated as
-language-independent — `helpers/router.php:16`). Without it, `getItemIdByLink()` returns nothing and
+language-independent — `src/Framework/Http/Routes.php`). Without it, `getItemIdByLink()` returns nothing and
 you get no clean path.
 
 Do **not** hand-edit the DB. Add an idempotent migration to the customization track,
 `data/customization/updates/<version>.php`. It runs automatically on the next page load
 (`observers/System.php` → `ConfigboxUpdateHelper::applyUpdates()`), tracked in
-`#__configbox_system_vars` (key `latest_customization_update_version`). A script that throws sets
+`#__cbx_system_vars` (old name `#__configbox_system_vars`) (key `latest_customization_update_version`). A script that throws sets
 `failed_update_detected = '1'` and **blocks all further updates** until an admin clears it — keep
 migrations defensive. (Full mechanics: `../../technical/com_configbox_migrations.md`.)
 
@@ -396,7 +336,7 @@ Why it's shaped this way:
 - **Portable** — `component_id` and the root are looked up at runtime; no hard-coded ids, so the same
   script works on local/staging/production.
 - `system-seo` is a hidden menu used purely for routing. (Alternatively create it via the Joomla admin:
-  Menus → New → CBX → Custom View, `viewname` `<name>` — the admin rebuilds the nested set for you.)
+  Menus → New → Menu Item Type → CBX → *Custom*, `viewname` `<name>` — the admin rebuilds the nested set for you.)
 
 > **`KenedoPlatform::getDb()` is a `KenedoDatabase` wrapper, not Joomla's driver.** It has
 > `setQuery`/`query`/`loadResult`/`loadObject`/`getEscaped`/`getQuoted`/`insertObject`, plus
@@ -413,15 +353,15 @@ CBX's own product/configurator URLs (e.g. the demo site's `/en/demo-products/car
 are SEF'd with **human-readable labels**, not ids — worth understanding because it's the richest
 example and shows the label↔id translation:
 
-- **Build** (`controllers/configuratorpage.php::getUrlSegments`): tries progressively less specific
+- **Build** (`ConfiguratorPageController::getUrlSegments()`): tries progressively less specific
   menu items via `getItemIdByLink()` — an exact `configuratorpage` item, then a parent `product`
   item, then a parent/any `productlist` item, and finally **any** product list page at all
   (`getAnyProductListMenuItemId()`) — setting `Itemid` and returning the **product label**
   and/or **page label** as segments. Labels come from the translation table
-  (`#__configbox_strings`, product label `type=17`, page label `type=18`).
+  (`#__cbx_strings` (old name `#__configbox_strings`), product label `type=17`, page label `type=18`).
 - **Parse** (`router.php`, `case 'product'` / `case 'configuratorpage'`): translates the label
   segments back to ids with `KenedoRouterHelper::getProdId()` / `getPageId()` (which query
-  `#__configbox_strings` for the matching label in the active language), and stashes the used label in
+  `#__cbx_strings` for the matching label in the active language), and stashes the used label in
   `$GLOBALS['productLabel']`/`['pageLabel']` so an outdated URL can be recovered
   (`ConfigboxModelProduct::fixLabels()`).
 
@@ -497,6 +437,10 @@ a list answers 301 with the rest of the query kept: `?cb_cat=<id>` (how categori
 `ConfigboxControllerProductlist::getRedirectUrl()`. The page names the address in its canonical link, its hreflang links and the
 language switcher (`ConfigboxHelperAssociation`), and the breadcrumb ends with the list.
 
+**The language switcher** stays on the page: product list, product, configurator page (what was chosen stays), cart and the
+steps of the checkout. A language the product or the page has no segment in, and no menu item, goes Joomla's own way (the
+menu item's association, else the home page). The event `onCbxLanguageLinks` adds a page of the store's own.
+
 ### Segments: free words and former words
 
 - A list and a product never have the same word in a language, and neither gets a word that stands for a page of the shop
@@ -504,7 +448,7 @@ language switcher (`ConfigboxHelperAssociation`), and the breadcrumb ends with t
   words, in every language, are in one place, `helpers/addresswords.php`; the router reads them too. Add your own with
   the event `onConfigboxGetReservedAddressWords`. A segment that is stored already is never changed.
 - **Every** earlier word of a product, page or list goes on leading to it with one 301, for the days in
-  *Old Alias Lifetime* (`#__configbox_oldlabels`). It is written by the property that stores the segment, so it
+  *Old Alias Lifetime* (`#__cbx_oldlabels` (old name `#__configbox_oldlabels`)). It is written by the property that stores the segment, so it
   works for the form, the API, the importer and scripts alike, and not when a save fails. A word in use always wins
   over a former one; where several records had a word, the one that gave it up last does; unpublished records do not count.
 - Words made from titles write letters in plain Latin: German ä ö ü ß as ae oe ue ss, accents to their base letter
@@ -572,8 +516,11 @@ depend on a menu item existing. For these, CBX exposes a generic endpoint of the
 [host]/[frontname]/[controller]/[task]      e.g.  /en/cbx-api/cart/reloadCartSummary.html
 ```
 
-decided in the **platform-abstraction layer** so the same call site works on Joomla / Magento 1+2 /
-WordPress / standalone. On Joomla the frontname is the hard-coded string **`cbx-api`**.
+decided in the **platform-abstraction layer** so the same call site works on every host. The frontname is
+the fixed string **`cbx-api`** (`EndpointAddresses::FIRST_WORD`, `src/Framework/Http/EndpointAddresses.php`),
+the same on every platform. The same class also reads the few addresses a standard puts at the root of a
+site: `/llms.txt`, `/.well-known/mcp.json`, `/.well-known/oauth-authorization-server`, `/.well-known/ucp` and
+others.
 
 ### Why not the menu router
 
@@ -586,11 +533,10 @@ reserves a fixed leading URL segment before menu matching happens.
 
 | Piece | Location | Role |
 |---|---|---|
-| `KenedoPlatform::getEndpointUrl($controller, $task, $encode = false)` | `external/kenedo/interfaces/KenedoPlatform.php` | interface method; the sibling of `getRoute()` for endpoints |
-| `KLink::getEndpointUrl(...)` | `external/kenedo/classes/KLink.php` | static passthrough to the platform |
-| Joomla impl | `external/kenedo/platforms/joomla/general.php` | builds `index.php?option=com_configbox&controller=&task=&output_mode=view_only` and runs it through `getRoute()` — the frontname plugin (below) turns that into `/cbx-api/…` when SEF is on |
-| Magento 1/2 impl | `platforms/magento{,2}/general.php` | `configbox/{controller}/{task}` route path |
-| WordPress / standalone impl | `platforms/{wordpress,standalone}/general.php` | delegate to their `getRoute()`; controller/task ride in the query |
+| `Urls::getEndpointUrl(string $controller, string $task, bool $encode = false)` | `src/Framework/Platform/Urls.php` | the platform interface's method; the sibling of `getRoute()` for endpoints. The old `KenedoPlatform::getEndpointUrl()` (`external/kenedo/interfaces/KenedoPlatform.php`) forwards to it |
+| `KLink::getEndpointUrl(...)` | `src/Framework/Http/Link.php` | static passthrough to the platform |
+| Joomla impl | `src/Host/Site/JoomlaUrls.php` of the Joomla host (`administrator/components/com_configbox/`) | builds `index.php?option=com_configbox&controller=&task=&output_mode=view_only` and runs it through `getRoute()` — the frontname rules (below) turn that into `/cbx-api/…` when SEF is on |
+| Other hosts | their own host code; standalone `src/Framework/Platform/Standalone/StandaloneUrls.php` | each gives `/cbx-api/{controller}/{task}` where it has readable addresses |
 
 Contract: **controller and task always appear in the URL** on every platform (as path segments where
 the platform supports pretty URLs, otherwise as query parameters). When Joomla SEF is **off**,
@@ -599,27 +545,31 @@ use it unconditionally.
 
 ### The Joomla frontname router (system plugin)
 
-Lives in the **outer Joomla repo** (not the component submodule):
-`docroot/plugins/system/configbox/configbox.php` (`PlgSystemConfigbox`). It reuses the plugin that was
-already there (the one that maps `output_mode` → `format`). Frontname constant: `self::FRONTNAME = 'cbx-api'`.
+It is part of the Joomla host, which ships in the package's component but lives in the administrator part
+(not in `components/com_configbox`): `administrator/components/com_configbox/src/Host/Routes/EndpointRoutes.php`. The plugin *System - ConfigBox*
+(`Host/Plugins/SystemPlugin.php`) registers it. What an address means says the component's `src/Framework/Http/EndpointAddresses.php`.
 
 In `onAfterInitialise()` — site app + SEF on only — it attaches two router rules:
 
 ```php
-$router->attachParseRule([$this, 'parseFrontname'], Router::PROCESS_BEFORE);
-$router->attachBuildRule([$this, 'buildFrontname'], Router::PROCESS_BEFORE);
+$router->attachParseRule($this->read(...), Router::PROCESS_BEFORE);
+$router->attachBuildRule($this->write(...), Router::PROCESS_BEFORE);
 ```
 
-**Parse** (`parseFrontname`, PROCESS_BEFORE — before core SEF/menu parsing):
+**Parse** (`read()`, PROCESS_BEFORE — before core SEF/menu parsing):
 - Falls through untouched unless the frontname segment is present → every other URL routes exactly as
   if the plugin didn't exist.
 - Skips an optional leading **language** segment to find `cbx-api` (see multilingual note below), strips
   the **`sef_suffix`** (`.html`) off the last segment, then sets `option/controller/task`,
-  `output_mode=view_only`, `format=raw`, and a default `Itemid`.
+  `output_mode=view_only`, `format=raw`, and the `Itemid` of the site's Home item (so Joomla knows a template).
+- **Without a language segment it is not redirected.** On a multilingual site the Language Filter sends every
+  address without a language to one with it; for `/cbx-api/…` (and a payment provider's plain
+  `index.php?option=com_configbox&task=webhook`) the plugin sets Joomla's `nolangfilter`, because callers have
+  stored the address and a redirect would lose a POST body. `/cbx-api/…` and `/en/cbx-api/…` both work.
 - Consumes its part of the path (leaving only the language segment, if any) so menu matching is skipped
   and `Router::parse()` doesn't 404 on a leftover path.
 
-**Build** (`buildFrontname`, PROCESS_BEFORE):
+**Build** (`write()`, PROCESS_BEFORE):
 - Only claims **genuine endpoint URLs** — those carrying `controller` + `task` **and**
   `output_mode=view_only`. This is the discriminator that separates the API layer from page
   navigation: many normal links and forms (`cart/addProductToCart`, `cart/editCartPosition`, admin edit links) also
@@ -636,37 +586,37 @@ $router->attachBuildRule([$this, 'buildFrontname'], Router::PROCESS_BEFORE);
   was previously DURING and worked only by attach-order luck that the Joomla 5 upgrade removed.)
 - **Multilingual ordering still holds at BEFORE.** The Language Filter appends the `/{sef}/` language
   segment in *its* BEFORE build rule (`LanguageFilter::buildRule`), and this plugin is ordered **after**
-  the Language Filter (`ensureRoutingOrder()`), so its BEFORE rule runs after the Language Filter's —
+  the Language Filter (`Host/Routes/PluginOrder.php`), so its BEFORE rule runs after the Language Filter's —
   the path already carries `/{lang}/` when `cbx-api/…` is appended → `/{lang}/cbx-api/…`.
 
-`configbox.php` (the component dispatcher) already reads `option/controller/view/task` from the request
+The kernel reads `option/controller/view/task` from the request
 regardless of transport, so a parsed `/cbx-api/…` request dispatches identically to the old
 query-string form.
 
 ### The JS side (`server.js`)
 
-`helpers/view.php::getAmdLoaderJs()` emits `urlEndpointBase` in the AMD config — a **template**:
+`ConfigboxViewHelper::getAmdLoaderJs()` (`helpers/view.php`) emits `urlEndpointBase` in the scripts' settings (the JSON element `#cb-app-config`) — a **template**:
 
 ```
 "urlEndpointBase": "/en/cbx-api/__CONTROLLER__/__TASK__.html"
 ```
 
-`server.js` has a helper `endpointUrl(controller, task)` that substitutes the placeholders (or falls
+The ES module `configbox/server` (`assets/javascript/server.js`) has a helper `endpointUrl(controller, task)` that substitutes the placeholders (or falls
 back to `server.config.urlXhr` when no template is present — e.g. SEF off). **All** XHR call sites in
 `server.js` (`makeRequest`, `injectHtml`, `replaceHtml`, `checkoutCart`, `placeOrder`, the login/logout
 /password helpers, …) route through it. The request body/params are unchanged, so the dispatcher reads
 `controller`/`task` from the path or the body either way.
 
-> `server.min.js` is regenerated from `server.js` by `tools/minify-js.sh` (same output as the PhpStorm
-> Closure watcher) — never hand-edit the `.min.js`.
+> `server.min.js` is a build artifact: the release build makes it from `server.js` with the component's
+> `build/minify-js.sh` (esbuild, ES2021). Development serves the plain sources; never hand-edit a `.min.js`.
 
 ### Plugin ordering vs the Language Filter (multilingual sites)
 
 On a multilingual site the endpoint URL only builds correctly (`/en/cbx-api/…`, not `/cbx-api/…/en/`)
 when **`plg_system_configbox` is ordered *after* `plg_system_languagefilter`**, so the Language Filter
-prefixes the language before `buildFrontname` appends the route. This is guaranteed three ways:
-- **Install**: `installer.php::postflight()` sets the ordering (`ensureRoutingOrder`).
-- **Runtime self-heal**: `PlgSystemConfigbox::ensureRoutingOrder()` re-checks on every request and
+prefixes the language before `write()` appends the route. This is guaranteed three ways:
+- **Install**: `installer.php::postflight()` sets the ordering.
+- **Runtime self-heal**: `Host/Routes/PluginOrder.php` re-checks on every request and
   auto-corrects the DB ordering if an admin reordered the plugins (takes effect from the next request);
   it **throws** if the correction can't be applied, rather than silently emitting broken URLs.
 - The parse rule also skips a leading language segment itself, so incoming `/en/cbx-api/…` resolves even
@@ -692,61 +642,54 @@ install-time collision check.
 
 ## Verifying
 
-After the migration has run (load any front-end page once), confirm the round trip. This repo's DB
-prefix is `sltxh_` (see `configuration.php $dbprefix`) and the dev URL is `https://configbox-joomla.local`:
+After the migration has run (load any front-end page once), confirm the round trip. Replace `jos_` with
+your table prefix (`$dbprefix` in `configuration.php`) and `https://your-store.example` with your site:
 
 ```bash
 # Version bumped, no failure flag
-mysql -e "SELECT \`key\`,\`value\` FROM sltxh_configbox_system_vars
+mysql -e "SELECT \`key\`,\`value\` FROM jos_cbx_system_vars
   WHERE \`key\` IN ('latest_customization_update_version','failed_update_detected');"
 
 # Menu item exists and is published
-mysql -e "SELECT id,alias,link,published,lft,rgt FROM sltxh_menu WHERE link LIKE '%viewname=YOURVIEW%';"
+mysql -e "SELECT id,alias,link,published,lft,rgt FROM jos_menu WHERE link LIKE '%viewname=YOURVIEW%';"
 
 # Nested set still consistent (expect 0)
-mysql -e "SELECT COUNT(*) AS broken FROM sltxh_menu WHERE lft >= rgt;"
+mysql -e "SELECT COUNT(*) AS broken FROM jos_menu WHERE lft >= rgt;"
 
 # Parse side: the pretty path loads the page (HTTP 200, not a redirect/404)
-curl -k -s -o /dev/null -w "%{http_code}\n" "https://configbox-joomla.local/your-page/SOMEID"
+curl -k -s -o /dev/null -w "%{http_code}\n" "https://your-store.example/your-page/SOMEID"
 
 # Build side: rendered pages emit the clean path, not index.php?...
-curl -k -s "https://configbox-joomla.local/your-page/SOMEID" | grep -oE "your-page/[A-Za-z0-9]+" | head
+curl -k -s "https://your-store.example/your-page/SOMEID" | grep -oE "your-page/[A-Za-z0-9]+" | head
 ```
 
-Requires Joomla SEF on (`$sef`, `$sef_rewrite` in `configuration.php` — both `1` here; `$sef_suffix=1`
+Requires Joomla SEF on (`$sef`, `$sef_rewrite` in `configuration.php` both `1`; `$sef_suffix=1`
 adds the `.html` suffix seen on the demo URLs).
 
 ### Verifying the `/cbx-api/…` endpoint
 
-**Automated smoke test (run this first).** `tests/check-cbx-api.php` drives a running site over HTTP and
-asserts all three legs of the contract — the build template is `cbx-api`, the endpoint parses to raw
-output, and ordinary nav links are *not* captured. It exits non-zero (with a diagnostic) when the
-routing silently degrades to query-string URLs, which is exactly how this last regressed on the
-Joomla 4→5 upgrade. Run it after any change to the plugin/router and after every Joomla core upgrade:
-
-```bash
-php tests/check-cbx-api.php https://configbox-joomla.local:7890   # base URL; defaults to the dev host
-```
-
-The manual `curl` checks below verify the same things by hand:
+Run these after any change to the plugin or the router and after every Joomla core upgrade — the routing
+once silently degraded to query-string URLs on the Joomla 4→5 upgrade. `php cli/joomla.php configbox:platform:check`
+also checks that a task's address names its controller and task, and is under `/cbx-api/` only where Joomla
+routes that (`ContractChecks`).
 
 ```bash
 # Endpoint resolves directly — HTTP 200, raw output (no <!DOCTYPE), zero redirects.
 # reloadCartSummary is a safe read-only view_only task.
 curl -k -s -o /dev/null -w "%{http_code} redirects=%{num_redirects}\n" \
-  "https://configbox-joomla.local/en/cbx-api/cart/reloadCartSummary.html"
+  "https://your-store.example/en/cbx-api/cart/reloadCartSummary.html"
 
 # It returns the bare component output, not the full site template.
-curl -k -s "https://configbox-joomla.local/en/cbx-api/cart/reloadCartSummary.html" | grep -c DOCTYPE   # expect 0
+curl -k -s "https://your-store.example/en/cbx-api/cart/reloadCartSummary.html" | grep -c DOCTYPE   # expect 0
 
 # Fall-through: a normal page is unaffected by the frontname rules.
-curl -k -s -o /dev/null -w "%{http_code}\n" "https://configbox-joomla.local/en/cart"                  # expect 200 full page
+curl -k -s -o /dev/null -w "%{http_code}\n" "https://your-store.example/en/cart"                  # expect 200 full page
 
 # Bad tail 404s via the component dispatcher (not a silent menu page).
-curl -k -s -o /dev/null -w "%{http_code}\n" "https://configbox-joomla.local/en/cbx-api/nope/foo.html"  # expect 404
+curl -k -s -o /dev/null -w "%{http_code}\n" "https://your-store.example/en/cbx-api/nope/foo.html"  # expect 404
 
 # Plugin ordering is correct (configbox AFTER languagefilter) on a multilingual site.
-mysql -e "SELECT element,ordering FROM sltxh_extensions
+mysql -e "SELECT element,ordering FROM jos_extensions
   WHERE folder='system' AND element IN ('configbox','languagefilter');"
 ```
 
@@ -758,7 +701,7 @@ to `/{lang}/cbx-api/{controller}/{task}.html` (Network panel).
 
 ## Gotchas / checklist
 
-- [ ] Link generated with `view=<name>` (not `controller=&task=`). No `view` ⇒ no SEF (`router.php:64`).
+- [ ] Link generated with `view=<name>` (not `controller=&task=`). No `view` ⇒ no SEF (`router.php`).
 - [ ] Controller overrides `getUrlSegments()`, `getViewNameFromUrlSegments()`, `getSegmentMatching()`.
 - [ ] `getSegmentMatching()` keys line up with the segment indexes `getUrlSegments()` returns.
 - [ ] Published menu item (`type=component`, `client_id=0`, `view=customview&viewname=<name>`) exists,
@@ -773,22 +716,23 @@ to `/{lang}/cbx-api/{controller}/{task}.html` (Network panel).
 
 ## Reference implementations
 
-In this repo:
-- **`controllers/configuratorpage.php`** — multi-segment, **label-based** product/page SEF (the richest
+In the component:
+- **`src/Configurator/Controllers/ConfiguratorPageController.php`** — multi-segment, **label-based** product/page SEF (the richest
   example; pairs with `router.php` `case 'configuratorpage'`).
-- **`controllers/customview.php`** — the generic custom-view dispatcher: its `execute()` resolves the
+- **`src/Configurator/Controllers/CustomViewController.php`** — the generic custom-view dispatcher: its `execute()` resolves the
   real controller from `viewname` and runs its `task` (default `display`); its `getUrlSegments()` first
   asks the real controller, then falls back to the `view=customview&viewname=<name>` menu-item lookup.
-- **`router.php`** parse switch — `product`, `productlisting`, `user`/`userorder`, `cart` built-ins.
+- **`router.php`** parse switch — `product`, `productlist`, `configuratorpage`, `user`/`userorder`, `cart` built-ins.
 
 For the `/cbx-api/…` endpoint (§6):
-- **`docroot/plugins/system/configbox/configbox.php`** (outer repo) — `parseFrontname`/`buildFrontname`
-  + `ensureRoutingOrder` runtime self-heal.
-- **`docroot/plugins/system/configbox/installer.php`** — install-time ordering enforcement.
-- **`external/kenedo/interfaces/KenedoPlatform.php`** + `classes/KLink.php` + `platforms/*/general.php`
+- **`administrator/components/com_configbox/src/Host/Routes/`** (the Joomla host) — `EndpointRoutes.php` builds and reads
+  the addresses, `PluginOrder.php` keeps the plugins in order.
+- **`src/Framework/Http/EndpointAddresses.php`** (component) — what each address under `/cbx-api/` means, on every platform.
+- **`plugins/system/configbox/installer.php`** — install-time ordering enforcement.
+- **`src/Framework/Platform/Urls.php`** + `src/Framework/Http/Link.php` + the host's `Site/JoomlaUrls.php`
   — the `getEndpointUrl()` primitive.
 - **`assets/javascript/server.js`** (`endpointUrl()` helper) + **`helpers/view.php`**
-  (`urlEndpointBase` in the AMD config).
+  (`urlEndpointBase` in the page's script settings).
 
 Downstream customization-layer examples (another project, same hooks):
 - `controllers/bccoldquote.php` + menu alias `cold-quote` (base64 segment + `getSegmentParsing`).

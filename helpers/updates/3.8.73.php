@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Reliable "last changed" times on quotes, orders and their lines.
  *

@@ -7,7 +7,7 @@ Run the CBX MCP server on stdio for an AI assistant on this machine.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:mcp [--call] [--in-process] [--read-only] [--scope=<scope>] [--preset=<preset>]
+php cli/joomla.php configbox:mcp [--call] [--in-process] [--read-only] [--scope=<scopes>] [--preset=<preset>]
 ```
 
 | | |
@@ -21,9 +21,9 @@ php cli/joomla.php configbox:mcp [--call] [--in-process] [--read-only] [--scope=
 |---|---|---|---|
 | `--call` | none (a switch) | Internal: run a single tool call read as JSON from stdin, print the JSON result, exit. Used by the server mode to isolate each call in its own process. |  |
 | `--in-process` | none (a switch) | Run tool calls in this process instead of spawning a worker per call. Faster, but only safe while the tool set is read-only. Intended for debugging. |  |
-| `--read-only` | none (a switch) | Withhold the create/update/delete tools entirely, so the assistant can only read the catalog. The same as giving every read scope (catalog:read, orders:read, ...). Recommended unless you specifically want it authoring. |  |
-| `--scope`, `-s` | required, repeatable | Narrow what this server may do, as <area>:<level> — catalog:write, orders:read. Repeat for several. Defaults to every scope, because a stdio caller already has shell access to the site — this is a self-imposed limit, not a credential check. Over HTTP the API key decides. |  |
-| `--preset`, `-p` | required | A named scope set: author, fulfilment, production, insights, operator, everything. Combines with --scope. No preset includes code:write. |  |
+| `--read-only` | none (a switch) | Withhold everything that changes something, so the assistant only reads. Recommended unless you specifically want it to work for you. |  |
+| `--scope`, `-s` | required, repeatable | Narrow what this server may do, as <area>:<level> - catalog:manage, orders:view. Repeat for several. It never does more than the key in CBX_KEY holds. |  |
+| `--preset`, `-p` | required | A named scope set: author, fulfilment, erp, production, insights, improve, translate, operator, everything. Combines with --scope. |  |
 
 ## Details
 
@@ -32,9 +32,13 @@ The `configbox:mcp` command runs a Model Context Protocol server on stdin/stdout
 It speaks newline-delimited JSON-RPC 2.0 and runs until the client closes stdin, which is how MCP clients start and stop a stdio server. You would not normally run it by hand — you register it. It must run under the SITE's PHP (the CBX core is ionCube-encoded and the database host is often only resolvable from inside the application environment), so on a containerised dev site, wrap it:
 
 ```
-claude mcp add configbox -- ddev exec php docroot/cli/joomla.php configbox:mcp --read-only
-claude mcp add configbox -- php /path/to/site/cli/joomla.php configbox:mcp
+claude mcp add cbx -e CBX_KEY=cbx_12_xxx -- php cli/joomla.php configbox:mcp
+claude mcp add cbx -- ddev exec CBX_KEY=cbx_12_xxx php cli/joomla.php configbox:mcp --read-only
 ```
+
+(with the full path to the site's console, or started in the site's folder)
+
+`IT NEEDS A KEY OF ITS OWN` in the environment variable `CBX_KEY`: a personal key or a key of the store, made with `cbx:key:create` or in the back office. The assistant may do what that key holds. The server key is refused.
 
 Reading:
 
@@ -52,12 +56,12 @@ cbx_update_entity    change one — send only the fields you want changed
 cbx_delete_entity    delete one by id
 ```
 
-Running the store (`system:write`, `orders:write`):
+Running the store (each tool with its own permission):
 
 ```
-cbx_describe_install           versions, migrations, charset, languages (system:read)
-cbx_describe_customization     what this store has customized (catalog:read)
-cbx_apply_migrations …         one tool per admin operation, each with its own scope
+cbx_describe_install           versions, migrations, charset, languages (system:view)
+cbx_describe_customization     what this store has customized (catalog:view)
+cbx_apply_migrations …         one tool per admin operation, each with its own permission
 ```
 
 This is a selection. The server offers more than thirty back-office tools (materials, orders, conversations, product transfer among them); the client's tool list is the full, current set, and the storefront tools a customer's assistant uses are served over `POST /cbx-api/mcp`, not here.
@@ -66,9 +70,9 @@ The tool schemas are GENERATED from each Kenedo model's getPropertyDefinitions()
 
 Each tool call runs in its own short-lived child process (see the class docblock for why). Pass `--in-process` to skip that while debugging.
 
-Scopes are `area:level` — nine areas (catalog, store, customers, orders, conversations, materials, storefront, code, system), read or write. Write covers read within an area; nothing carries across areas; every connection reads store configuration. This server defaults to every scope, because a stdio caller already has shell access; `--scope` and `--preset` are a self-imposed limit, not a credential check. The same scopes gate `POST /cbx-api/mcp`, where they come from the API key instead — see `configbox:token:mint`. `configbox:token:scopes` prints the whole vocabulary.
+What the assistant may do is what its key holds. `--scope`, `--preset` and `--read-only` narrow it further for this server. `cbx:key:permissions` prints the permissions. The same key works over `POST /cbx-api/mcp`.
 
-`The write tools change the live store immediately — no staging, no undo. On stdio the trust boundary is shell access to the site, exactly as for every other configbox:* command. Use --read-only unless you specifically want the assistant authoring.`
+`The tools that change something change the live store immediately - no staging, no undo.` Use --read-only unless you specifically want the assistant to work for you. An AI that can also run commands on this server is not held back by its key.
 
 ## Exit codes
 
@@ -77,3 +81,4 @@ Scopes are `area:level` — nine areas (catalog, store, customers, orders, conve
 | `0` | the client closed the connection (the normal end) |
 | `1` | an unknown --scope or --preset, or a mistyped option or a missing argument |
 | `2` | AI agents, procurement and API is not part of the CBX licence (one stderr line addon_required: ai) |
+| `3` | no key in CBX_KEY, or one that does not work |

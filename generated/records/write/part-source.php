@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelPartSources::getPropertyDefinitions()
- * Table:      #__configbox_part_sources
+ * Source:     Rovexo\CbxCore\Catalog\Models\PartSourcesModel::getPropertyDefinitions()
+ * Table:      #__cbx_part_sources
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelPartSources, not here.
+ * Rovexo\CbxCore\Catalog\Models\PartSourcesModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_part_sources record - the storage-data object
- * ConfigboxModelPartSources::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_part_sources record - the storage-data object
+ * Rovexo\CbxCore\Catalog\Models\PartSourcesModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordPartSource.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

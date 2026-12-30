@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Update 3.6.2 — make sure #__configbox_answers.option_id exists on every install.
  *

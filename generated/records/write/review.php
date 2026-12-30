@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelReviews::getPropertyDefinitions()
- * Table:      #__configbox_reviews
+ * Source:     Rovexo\CbxCore\Store\Models\ReviewsModel::getPropertyDefinitions()
+ * Table:      #__cbx_reviews
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelReviews, not here.
+ * Rovexo\CbxCore\Store\Models\ReviewsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * WRITE shape of one #__configbox_reviews record - the storage-data object
- * ConfigboxModelReviews::getDataFromRequest() assembles and prepareForStorage(),
+ * WRITE shape of one #__cbx_reviews record - the storage-data object
+ * Rovexo\CbxCore\Store\Models\ReviewsModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordReview.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code

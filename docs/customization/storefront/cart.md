@@ -16,7 +16,7 @@ page, under the lines. With Commerce the cart offers up to four ways on: **Check
 | **Leads to** | The classic checkout (same page), the Commerce checkout, the quote request, Save cart, or the purchasing system: see the [cart's exits](#the-ways-out) |
 | **Exists when** | Always, except on Magento, where Magento runs the cart |
 | **Look** | Storefront design: `storefront.css` components, layout in `cart.css` |
-| **Templates** | `views/cart/tmpl/default.php` (the page), `positions.php` (lines), `summary.php` (totals; includes `nototal.php` where a product hides its price), `cartbuttons.php` (all ways out; includes `commerce2buttons.php`, the Commerce buttons, and `cartlinks.php`, the quiet links under them), `punchoutbuttons.php`, `phonebar.php`, `dialogs.php`, `emptycart.php`, `notfound.php`, `refresh.php` (lines, summary, exits and phone bar after a quantity change), `metadata.php` (GA data); view class `views/cart/view.html.php` |
+| **Templates** | `views/cart/tmpl/default.php` (the page), `positions.php` (lines), `summary.php` (totals; includes `nototal.php` where a product hides its price), `cartbuttons.php` (all ways out; includes `commerce2buttons.php`, the Commerce buttons, and `cartlinks.php`, the quiet links under them), `punchoutbuttons.php`, `phonebar.php`, `dialogs.php`, `emptycart.php`, `notfound.php`, `refresh.php` (lines, summary, exits and phone bar after a quantity change), `metadata.php` (GA data); view class `src/Sales/Views/CartView.php` |
 | **Root element** | `div.cb-content.kenedo-view.view-cart` > `.cb-cart-layout`: `.cb-cart-lines` (`.cb-cart-positions` > `.cb-card.cb-cart-line[data-position-id]`), `.cb-cart-summary-card` (`.wrapper-cart-summary`, `.cb-cart-actions`), `.wrapper-checkout-view` (the classic checkout is loaded here), phone bar `.cb-cart-phonebar`. States: `.is-checking-out` on the view, `.is-busy` on buttons |
 | **Styles** | `assets/css/storefront.css` (tokens, `cb-*` components), `assets/css/cart.css`, `assets/css/checkout.css` (for the checkout in the same page); `chatadvisor.css` when the advisor is on |
 | **Scripts** | Once: `configbox/cart::initCartPage` (`assets/javascript/cart.js`, also binds `initLinkTasks`), `configbox/disclosure::initOnce`, `configbox/saveorder::initSaveCartDialog` (the group may save carts); each: `configbox/cart::initCartPageEach`, `configbox/chatadvisor::initPanel` (advisor on). Conversion events: `data-cb-tracking` on the wrapper, read by `configbox/tracking` ([Conversion tracking](../com_configbox_conversion_tracking.md)) |
@@ -220,7 +220,7 @@ reloads (eval mode with the classic buttons) keeps them. The discount row is tit
 ## Data
 
 What the templates have to show, where it comes from, and its shape. Every cart template reads from
-`$this`, the view object; `views/cart/view.html.php` declares each property with a doc comment, so
+`$this`, the view object; `ConfigboxViewCart` (`src/Sales/Views/CartView.php`) declares each property with a doc comment, so
 that file is the list of what a template can use.
 
 | On `$this` | What it holds | Comes from | Shape |
@@ -327,11 +327,11 @@ A template prints finished figures; it never calculates one.
 | Another rate for a place or a product | The rates in the back office (tax classes, countries, states, counties, cities), the tax class of the product |
 | Another price before the tax | `onConfigBoxCartProcessingBeforeDiscounts(&$cartDetails)`. The classic order works its figures out again from its stored net prices: do the same in `onConfigBoxLoadOrderRecordBeforeDiscounts(&$record)`, otherwise cart and order differ |
 | Other delivery or payment fees, or their tax | `onConfigboxGetDeliveryOptions`, `onConfigboxGetPaymentOptions` ([events](../com_configbox_events_and_observers.md#pricing--tax--shipping--payment)) |
-| Another way of rounding | A replacement of the whole class `ConfigboxDiscountSplit` (`lineTax()`, `overLines()`) in [`system_overrides/`](../com_configbox_system_overrides_and_boot_hooks.md#3-overriding-a-class-via-system_overrides). Every place asks it, so they keep agreeing |
+| Another way of rounding | A class `CbxCustom\Pricing\Tax\DiscountSplit` that extends the [service](../com_configbox_service_classes.md) `Pricing\Tax\DiscountSplit` (`lineTax()`, `overLines()`). Every place asks it, so they keep agreeing |
 
 Leave alone, because the figures would no longer fit the stored order and the amount paid:
 
-- `#__cbcheckout_order_records.tax_rounding`: it says by which rule an order's tax is worked out on every load.
+- `#__cbx_classic_order_records.tax_rounding` (old name `#__cbcheckout_order_records`): it says by which rule an order's tax is worked out on every load.
   Changing it changes the total of a placed order.
 - A tax or total calculated in a template, or a figure changed in `onConfigBoxCartProcessingAfterPositions` only:
   the order does not know of it.

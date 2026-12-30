@@ -7,7 +7,7 @@ The payments of the checkout, as the Payments screen lists them: which order, wh
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `orders:read` |
+| Needs | `payments:view` |
 | What it does to the store | Reads only; stays inside this store. |
 | Annotations | `{"readOnlyHint":true,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

@@ -152,7 +152,7 @@ A renderer that asks another system must give up in good time: set a timeout of 
 ## 7. Your renderer for other programs
 
 `POST /cbx-api/v1/visualizations/<key>` runs it on selections another program sends (add-on `ai`, an API key with
-`catalog:read`), in the shapes of `docs/technical/com_configbox_visualization_endpoint.md` §6. So one store can draw for
+`catalog:view`), in the shapes of `docs/technical/com_configbox_visualization_endpoint.md` §6. So one store can draw for
 several. What comes in is checked for its shape only: treat names and numbers as input from outside, and never use them in a
 file path or a command as they are. `isAvailableOverApi()` returning `false` keeps a renderer to the store.
 

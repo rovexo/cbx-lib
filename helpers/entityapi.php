@@ -76,11 +76,9 @@ defined('CB_VALID_ENTRY') or die();
  *
  * NO AUTHORIZATION LIVES HERE - ON PURPOSE
  * ----------------------------------------
- * Not an oversight, and not a thing to "fix" by adding a check. The stdio MCP server deliberately
- * has no permission model: its trust boundary is shell access to the site, the same as every
- * `configbox:*` command. A gate inside this class would break that caller while adding nothing to
- * the HTTP one, which must authenticate BEFORE it gets this far anyway. Authorization belongs to
- * the transport. See ConfigboxControllerApiv1::authenticate() and docs/technical/com_configbox_mcp_server.md §1.
+ * Every caller has authorized before it gets here: the HTTP API and the MCP server with a key, a command with CBX_KEY or
+ * the server key, the back office with the screen's permission. Authorization belongs to the transport.
+ * See docs/technical/com_configbox_permissions.md.
  *
  * THE WIRE SHAPE IS DECIDED HERE TOO. Reads and writes return records already projected by
  * ConfigboxApiRecord - translations nested under their field, no flat per-language keys. It used to
@@ -125,7 +123,11 @@ class ConfigboxEntityApiHelper {
 
 		if (self::$entityModels === null) {
 			$generator = new ConfigboxTypeGenerator();
-			self::$entityModels = $generator->getModels();
+			// A model whose getApiOperations() names none is no entity of the API: its records are read on their
+			// screen. (The generator describes it all the same, for the PHP types of a store's own code.)
+			self::$entityModels = array_filter($generator->getModels(), function ($model) {
+				return count($model->getApiOperations()) > 0;
+			});
 		}
 
 		return self::$entityModels;
@@ -182,7 +184,9 @@ class ConfigboxEntityApiHelper {
 	 * @throws KenedoNotFoundException|KenedoValidationException
 	 */
 	public static function getMany($entity, array $filters = array(), $limit = self::DEFAULT_LIST_LIMIT, $offset = 0, $language = '') {
-		return self::getManyForModel(self::getModelForEntity($entity), $entity, $filters, $limit, $offset, $language);
+		$model = self::getModelForEntity($entity);
+		self::assertOperation($model, $entity, 'list');
+		return self::getManyForModel($model, $entity, $filters, $limit, $offset, $language);
 	}
 
 	/**
@@ -305,7 +309,9 @@ class ConfigboxEntityApiHelper {
 	 * @throws KenedoNotFoundException|KenedoValidationException
 	 */
 	public static function getOne($entity, $id, $language = '') {
-		return self::getOneForModel(self::getModelForEntity($entity), $entity, $id, $language);
+		$model = self::getModelForEntity($entity);
+		self::assertOperation($model, $entity, 'read');
+		return self::getOneForModel($model, $entity, $id, $language);
 	}
 
 	/**
@@ -570,11 +576,15 @@ class ConfigboxEntityApiHelper {
 	 */
 	public static function deleteManyForModel($model, array $ids) {
 
+		// The cache check of test sites: nothing unless it is on
+		ConfigboxCacheHelper::warmEntriesBeforeChanges();
+
 		// Typed exceptions travel out untouched: a refusal ("it is still in use") is the caller's
 		// problem to act on and must keep its field-level detail.
 		$model->delete($ids);
 
-		ConfigboxCacheHelper::purgeCache();
+		// Only the entries made from the tables the delete changed
+		ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 		$model->forgetRecords();
 	}
@@ -584,6 +594,30 @@ class ConfigboxEntityApiHelper {
 	// ---------------------------------------------------------------------------------------------
 
 	/**
+	 * What of a request says where it goes and which form it is, not what a record holds. Models read some of
+	 * it while they read their fields.
+	 */
+	const REQUEST_CONTEXT = array('option', 'controller', 'task', 'view', 'format', 'lang', 'language', 'form_type');
+
+	/**
+	 * Takes everything out of the request but its context, for buildDataFromFields(), which puts it back. A
+	 * request can hold values named like a field - its own id among them - that no caller sent as one.
+	 *
+	 * @param KenedoModel $model
+	 * @param array       $snapshot KRequest::getSnapshot()
+	 * @return void
+	 */
+	protected static function leaveOnlyContextInRequest($model, array $snapshot) {
+
+		$context = array_diff_key(array_flip(self::REQUEST_CONTEXT), $model->getProperties());
+
+		KRequest::restoreSnapshot(array_map(function($values) use ($context) {
+			return array_intersect_key((array) $values, $context);
+		}, $snapshot));
+
+	}
+
+	/**
 	 * Builds the normalised data object the storage pipeline expects, out of the caller's fields.
 	 *
 	 * Kenedo has no "make me a record from an array" seam: every property reads ITSELF off the
@@ -591,13 +625,16 @@ class ConfigboxEntityApiHelper {
 	 * is really one request key per active language, that a boolean arrives as "1"/"0", and so on.
 	 * Rather than reimplement all of that per property type - and drift from it - we put the
 	 * caller's fields where the properties look, let the model read them, and put the request back.
-	 * `KRequest::getSnapshot()` makes that safe; before it existed this leaked into whatever ran next.
+	 * `KRequest::getSnapshot()` makes that safe: nothing of it is left for whatever runs next.
 	 *
 	 * $existingRecord is what makes a PARTIAL update possible. `getDataFromRequest()` reads every
 	 * property, so a field the caller did not send would come back as its default and overwrite the
 	 * stored value. Seeding the request with the current record first means "unsupplied" reads as
 	 * "unchanged". `getRecord()` is the right seed because the translatable property appends its
 	 * per-language keys to it (title_en_GB, title_de_DE, ...) - exactly the keys the properties look for.
+	 *
+	 * What the request held before is out of it meanwhile (leaveOnlyContextInRequest()): the record is made of
+	 * the caller's fields and the stored record, and of nothing else.
 	 *
 	 * @param KenedoModel $model
 	 * @param array       $fields         Caller-supplied field name => value
@@ -615,6 +652,8 @@ class ConfigboxEntityApiHelper {
 
 		try {
 
+			self::leaveOnlyContextInRequest($model, $snapshot);
+
 			if ($existingRecord) {
 				foreach (get_object_vars($existingRecord) as $key => $value) {
 					if (is_scalar($value) || is_array($value) || $value === null) {
@@ -623,8 +662,11 @@ class ConfigboxEntityApiHelper {
 				}
 			}
 
+			$properties = $model->getProperties();
+
 			foreach ($fields as $key => $value) {
-				KRequest::setVar($key, $value);
+				// A translation sent as null is to be cleared. In the request NULL means "not sent", which keeps it
+				KRequest::setVar($key, ($value === null && !isset($properties[$key])) ? '' : $value);
 			}
 
 			// A CREATE goes through initData() rather than getDataFromRequest(): it reads the request
@@ -691,6 +733,9 @@ class ConfigboxEntityApiHelper {
 		// anybody else. @see ConfigboxCommerce2ManagerScope::FIELD_SWITCHES
 		ConfigboxCommerce2ManagerScope::assertMayChangeFields($model, $data);
 
+		// The cache check of test sites: nothing unless it is on
+		ConfigboxCacheHelper::warmEntriesBeforeChanges();
+
 		$model->prepareForStorage($data);
 
 		$wasInsert = (bool) $model->isInsert($data);
@@ -698,7 +743,9 @@ class ConfigboxEntityApiHelper {
 		$model->validateData($data);
 		$model->store($data);
 
-		ConfigboxCacheHelper::purgeCache();
+		// Only the entries made from the tables the save changed: the form, the REST API and the MCP tools
+		// all save through here. @see ConfigboxCacheHelper::purgeCacheAfterChanges()
+		ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 		// A model that stores a whole set of rows rather than one record (the customer fields, the
 		// settings-style screens) has no table key, and so no id to give back. Reading $data->{''}

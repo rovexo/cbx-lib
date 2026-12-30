@@ -7,7 +7,7 @@ Set up, list or turn off PunchOut accounts (OCI / cXML) for purchasing systems.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:punchout:account [--protocol=<protocol>] [--for-customer=<for-customer>] [--title=<title>] [--secret=<secret>] [--revoke=<revoke>] [--new-secret=<new-secret>] [--overlap=<overlap>] [--] [<identity>]
+php cli/joomla.php configbox:punchout:account [--protocol=<protocol>] [--for-customer=<cb-user-id>] [--title=<title>] [--secret=<secret>] [--revoke=<id>] [--new-secret=<id>] [--overlap=<hours>] [--] [<identity>]
 ```
 
 | | |
@@ -26,7 +26,7 @@ php cli/joomla.php configbox:punchout:account [--protocol=<protocol>] [--for-cus
 | Option | Value | Description | Default |
 |---|---|---|---|
 | `--protocol` | required | Which PunchOut protocol the purchasing system speaks: oci (SAP and others) or cxml (Ariba, Coupa and others). | `oci` |
-| `--for-customer` | required | The ConfigBox customer id whoever arrives shops as. |  |
+| `--for-customer` | required | The CBX customer id whoever arrives shops as. |  |
 | `--title` | required | What the account is, for your own listing, e.g. "ACME Ariba". Default: the identity. |  |
 | `--secret` | required | The password (OCI) or shared secret (cXML). Default: one is made and shown once. |  |
 | `--revoke` | required | Turn an account off instead of creating one: pass its id from the listing. |  |

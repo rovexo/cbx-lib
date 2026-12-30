@@ -33,16 +33,7 @@ defined('CB_VALID_ENTRY') or die();
 		<?php echo ConfigboxMailHelper::button($this->buttonUrl, $this->buttonLabel, '0 0 28px 0');?>
 	<?php } ?>
 
-	<?php if ($this->kind === ConfigboxCommerce2OrderMail::CUSTOMER_SHIPPED && ($this->carrier !== '' || $this->trackingNumber !== '')) { ?>
-		<table role="presentation" class="cbx-order-mail-shipment" style="border-collapse:collapse;margin:0 0 24px 0;">
-			<?php if ($this->carrier !== '') { ?>
-				<tr><td style="padding:2px 16px 2px 0;color:<?php echo $this->muted;?>;opacity:0.85;"><?php echo hsc(KText::_('ORDER_MAIL_CARRIER', 'Carrier'));?></td><td style="padding:2px 0;font-weight:600;"><?php echo hsc($this->carrier);?></td></tr>
-			<?php } ?>
-			<?php if ($this->trackingNumber !== '') { ?>
-				<tr><td style="padding:2px 16px 2px 0;color:<?php echo $this->muted;?>;opacity:0.85;"><?php echo hsc(KText::_('ORDER_MAIL_TRACKING', 'Tracking number'));?></td><td style="padding:2px 0;font-weight:600;"><?php if ($this->trackingUrl !== '') { ?><a class="cbx-order-mail-tracking-link" href="<?php echo hsc($this->trackingUrl);?>" style="color:<?php echo ConfigboxMailHelper::ACCENT;?>;text-decoration:underline;"><?php echo hsc($this->trackingNumber);?></a><?php } else { echo hsc($this->trackingNumber); } ?></td></tr>
-			<?php } ?>
-		</table>
-	<?php } ?>
+	<?php if ($this->kind === ConfigboxCommerce2OrderMail::CUSTOMER_SHIPPED) { $this->renderView('shipments'); } ?>
 
 	<?php $this->renderView('lines'); ?>
 

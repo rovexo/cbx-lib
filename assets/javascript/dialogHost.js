@@ -1,4 +1,3 @@
-/* global define: false */
 /**
  * @module configbox/dialogHost
  *
@@ -8,44 +7,40 @@
  * right on the body a dialog has bare fields and a close button without its icon. So it stands in a host of its
  * own, a .cb-content with the store's colour scheme.
  */
-define(['configbox/colorScheme'], function(colorScheme) {
+import colorScheme from 'configbox/colorScheme';
 
-	"use strict";
+const module = {
 
-	const module = {
+	/**
+	 * @returns {HTMLElement} An empty host at the end of the page
+	 */
+	create: function() {
+		const host = document.createElement('div');
+		host.className = 'cb-content cb-dialog-host';
+		colorScheme.applyTo(host);
+		document.body.appendChild(host);
+		return host;
+	},
 
-		/**
-		 * @returns {HTMLElement} An empty host at the end of the page
-		 */
-		create: function() {
-			const host = document.createElement('div');
-			host.className = 'cb-content cb-dialog-host';
-			colorScheme.applyTo(host);
-			document.body.appendChild(host);
-			return host;
-		},
+	/**
+	 * Puts a dialog at the end of the page.
+	 *
+	 * @param {HTMLElement} dialog The .modal, or a .cb-content with the .modal in it (a copy of a <template>)
+	 * @returns {HTMLElement} The host. Remove it once the dialog is gone for good.
+	 */
+	add: function(dialog) {
 
-		/**
-		 * Puts a dialog at the end of the page.
-		 *
-		 * @param {HTMLElement} dialog The .modal, or a .cb-content with the .modal in it (a copy of a <template>)
-		 * @returns {HTMLElement} The host. Remove it once the dialog is gone for good.
-		 */
-		add: function(dialog) {
-
-			if (dialog.classList.contains('cb-content')) {
-				colorScheme.applyTo(dialog);
-				document.body.appendChild(dialog);
-				return dialog;
-			}
-
-			const host = module.create();
-			host.appendChild(dialog);
-			return host;
+		if (dialog.classList.contains('cb-content')) {
+			colorScheme.applyTo(dialog);
+			document.body.appendChild(dialog);
+			return dialog;
 		}
 
-	};
+		const host = module.create();
+		host.appendChild(dialog);
+		return host;
+	}
 
-	return module;
+};
 
-});
+export default module;

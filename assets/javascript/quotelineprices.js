@@ -10,78 +10,72 @@
  *
  * Bound once per document, so a view put in place by configbox/xhrforms keeps working.
  */
-define([], function() {
+const FIELD = 'input[data-list-price]';
+const RESET = '.cb-quote-pricing-reset, .cb-quote-reset-list';
 
-	"use strict";
+/**
+ * @param {HTMLInputElement} field
+ * @returns {HTMLElement|null} its "Back to the list price" button
+ */
+const resetOf = (field) => field.parentElement?.querySelector(RESET) || null;
 
-	const FIELD = 'input[data-list-price]';
-	const RESET = '.cb-quote-pricing-reset, .cb-quote-reset-list';
+/**
+ * @param {string} value
+ * @returns {number|null}
+ */
+const toNumber = (value) => {
+	const normalised = String(value).trim().replace(',', '.');
+	return (normalised === '' || Number.isNaN(Number(normalised))) ? null : Number(normalised);
+};
 
-	/**
-	 * @param {HTMLInputElement} field
-	 * @returns {HTMLElement|null} its "Back to the list price" button
-	 */
-	const resetOf = (field) => field.parentElement?.querySelector(RESET) || null;
+/**
+ * Shows the button while the field holds a price other than the list price.
+ *
+ * @param {HTMLInputElement} field
+ */
+const update = (field) => {
+	const button = resetOf(field);
+	if (!button) {
+		return;
+	}
+	const value = toNumber(field.value);
+	button.hidden = (value === null || value === toNumber(field.dataset.listPrice));
+};
 
-	/**
-	 * @param {string} value
-	 * @returns {number|null}
-	 */
-	const toNumber = (value) => {
-		const normalised = String(value).trim().replace(',', '.');
-		return (normalised === '' || Number.isNaN(Number(normalised))) ? null : Number(normalised);
-	};
+export default {
 
-	/**
-	 * Shows the button while the field holds a price other than the list price.
-	 *
-	 * @param {HTMLInputElement} field
-	 */
-	const update = (field) => {
-		const button = resetOf(field);
-		if (!button) {
+	init: function() {
+
+		if (document.documentElement.dataset.cbQuoteLinePrices === '1') {
 			return;
 		}
-		const value = toNumber(field.value);
-		button.hidden = (value === null || value === toNumber(field.dataset.listPrice));
-	};
 
-	return {
+		document.documentElement.dataset.cbQuoteLinePrices = '1';
 
-		init: function() {
+		document.addEventListener('input', (event) => {
+			if (event.target.matches?.(FIELD)) {
+				update(event.target);
+			}
+		});
 
-			if (document.documentElement.dataset.cbQuoteLinePrices === '1') {
+		document.addEventListener('click', (event) => {
+
+			const button = event.target.closest?.(RESET);
+
+			if (!button) {
 				return;
 			}
 
-			document.documentElement.dataset.cbQuoteLinePrices = '1';
+			event.preventDefault();
 
-			document.addEventListener('input', (event) => {
-				if (event.target.matches?.(FIELD)) {
-					update(event.target);
-				}
-			});
+			const field = button.parentElement?.querySelector(FIELD);
 
-			document.addEventListener('click', (event) => {
+			if (field) {
+				field.value = field.dataset.listPrice;
+				field.dispatchEvent(new Event('input', { bubbles: true }));
+				field.focus();
+			}
+		});
+	},
 
-				const button = event.target.closest?.(RESET);
-
-				if (!button) {
-					return;
-				}
-
-				event.preventDefault();
-
-				const field = button.parentElement?.querySelector(FIELD);
-
-				if (field) {
-					field.value = field.dataset.listPrice;
-					field.dispatchEvent(new Event('input', { bubbles: true }));
-					field.focus();
-				}
-			});
-		},
-
-	};
-
-});
+};

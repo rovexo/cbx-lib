@@ -8,11 +8,11 @@
 
 | Part | Where |
 |---|---|
-| Endpoint | `/cbx-api/backoffice/mcp` (`controllers/backoffice.php`), MCP over HTTP. Its own OAuth resource: a customer's token is worth nothing here, and the other way round |
+| Endpoint | `/cbx-api/backoffice/mcp` (`src/Store/Controllers/BackOfficeController.php`), MCP over HTTP. Its own OAuth resource: a customer's token is worth nothing here, and the other way round |
 | Connections, tokens, rights | `helpers/assistantapp.php` (`ConfigboxAssistantApp`) |
 | Tools | `helpers/assistantapptools.php` (`ConfigboxAssistantAppTools`, extends the panel's `ConfigboxAdminAssistantHelper`) |
 | Open tabs | `helpers/assistanttabs.php` (`ConfigboxAssistantTabs`) |
-| The browser's requests | `controllers/adminassistantapp.php` |
+| The browser's requests | `src/Assistant/Controllers/Admin/AssistantAppController.php` |
 | Following | `assets/javascript/assistantapp.js` |
 | Panel card, connect window, settings list | `assets/javascript/assistantapppanel.js`, `assets/css/assistantapp.css`, views `adminassistant` (parts `ownapp`, `connectapp`, `choose`) and `adminassistantapp` (parts `consent`, `refused`, `list`, `controls`) |
 | The pages under "AI Assistant" | `helpers/assistantpages.php` (what they say and check), view `adminassistantpage`, controllers `adminbackendassistant`, `adminbuilderassistant`, `adminshopassistant`, `assets/javascript/assistantpage.js` |
@@ -20,7 +20,7 @@
 
 ## Signing in
 
-OAuth 2.1 with PKCE and dynamic client registration, the server of `controllers/oauth.php`. For the back-office resource the
+OAuth 2.1 with PKCE and dynamic client registration, the server of `src/Api/Controllers/OAuthController.php`. For the back-office resource the
 browser goes on to `adminassistantapp`, behind the platform's own back-office login. **Connect** gives a code that
 works once, for five minutes; the tokens are stored as hashes. Anybody can register a client under any name, so the page says where the
 answer goes, and only this computer (loopback) or Claude's own hosts are accepted (`onConfigboxGetAssistantAppHosts`).
@@ -36,6 +36,9 @@ The connection names no permissions. On every call `open()` makes the request wo
 (`KenedoPlatform::actAsUser()`), and the platform and `ConfigboxBackOfficePermissions` are asked as for a click. An entity
 without a known screen is open only to `settings`. Blocked account, pause, disconnect, a missing add-on or
 `ai_admin_apps_allowed` off: nothing from the next call on. The `reach` setting is the panel's and does not apply here.
+
+For an account that is not a full administrator's, deletions and changes to orders, payments and customers wait for a
+second, identical call after the person's yes, see [the authoring assistant](com_configbox_authoring_assistant.md#who-is-not-a-full-administrator-is-asked-first).
 
 `setPaused()` and `disconnect()` take the owner's id, or `null` for anybody's; the controller passes `null` only with the
 `settings` right.
@@ -70,7 +73,7 @@ The three pages open on every licence and say that the add-on is missing: their 
 
 ## A platform needs
 
-`actAsUser($userId)`, `canBackOfficeUser($capability, $userId)`, the routes `/cbx-api/backoffice/mcp` and
+`actAsUser($userId)`, `StaffRights::holds($permission, $accountId)`, the routes `/cbx-api/backoffice/mcp` and
 `/.well-known/oauth-*`, and the `Authorization` header passed on to PHP. Without `actAsUser` nothing of this is offered.
 
 ## Tests

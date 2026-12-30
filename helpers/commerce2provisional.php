@@ -156,8 +156,8 @@ class ConfigboxCommerce2Provisional {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("SELECT p.`id`, p.`quantity`, p.`prod_id`,
-				(SELECT GROUP_CONCAT(c.`question_id`, ':', c.`selection` ORDER BY c.`question_id` SEPARATOR '|') FROM `#__configbox_cart_position_configurations` AS c WHERE c.`cart_position_id` = p.`id`) AS `selections`
-			FROM `#__configbox_cart_positions` AS p WHERE p.`cart_id` = :cart ORDER BY p.`id`", array('cart' => (int) $cartId));
+				(SELECT GROUP_CONCAT(c.`question_id`, ':', c.`selection` ORDER BY c.`question_id` SEPARATOR '|') FROM `#__cbx_cart_position_configurations` AS c WHERE c.`cart_position_id` = p.`id`) AS `selections`
+			FROM `#__cbx_cart_positions` AS p WHERE p.`cart_id` = :cart ORDER BY p.`id`", array('cart' => (int) $cartId));
 
 		return hash('sha256', json_encode($db->loadAssocList()));
 	}
@@ -257,7 +257,7 @@ class ConfigboxCommerce2Provisional {
 		self::lock($order);
 
 		if ($state['cartId']) {
-			$db->setPreparedQuery("SELECT `cbx_closed_at` FROM `#__configbox_carts` WHERE `id` = :id", array('id' => $state['cartId']));
+			$db->setPreparedQuery("SELECT `cbx_closed_at` FROM `#__cbx_carts` WHERE `id` = :id", array('id' => $state['cartId']));
 			$closedAt = $db->loadResult();
 			if ($closedAt === null && self::cartFingerprint($state['cartId']) === $state['fingerprint']) {
 				Commerce2FreezeService::closeCart($state['cartId'], 'order', (int) $orderId);

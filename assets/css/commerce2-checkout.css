@@ -936,6 +936,15 @@
 
 /* ---- What the customer pays, under the order button's words ---- */
 
+/* Above the button: why a press ordered nothing yet (the total or the delivery changed). Empty it takes no place */
+.cb-content .commerce2-order-note:not(:empty) {
+	margin-bottom: var(--cb-gap-md);
+}
+
+.cb-content .commerce2-order-note-text {
+	color: var(--cb-text);
+}
+
 /* The order button and, beside it, what the customer pays; under it where the column is narrow */
 .cb-content .commerce2-place-order-row {
 	display: flex;
@@ -1033,4 +1042,375 @@
 .cb-content .commerce2-signed-in-as-who strong {
 	color: var(--cb-text);
 	font-weight: 600;
+}
+
+/* ---- Delivery: the methods a store offers in the checkout (parts deliverymethods, deliverybody, deliveryoption,
+        deliverysingle, deliverypickup, deliveryhint, deliverynone, deliverygone, deliverytotal) ------------------------
+   Classes: .cbx-delivery (the section), .cbx-delivery-to, .cbx-delivery-options, .cbx-delivery-option,
+   .cbx-delivery-single, .cbx-delivery-price(-note), .cbx-delivery-pickup, .cbx-delivery-hint, .cbx-delivery-none,
+   .cbx-delivery-gone, .cbx-delivery-busy, .cbx-delivery-message, .cbx-summary-delivery. */
+
+.cb-content .cbx-delivery-state {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cbx-delivery-body[hidden],
+.cb-content .cbx-delivery-busy[hidden] {
+	display: none;
+}
+
+.cb-content .cbx-delivery-to,
+.cb-content .cbx-delivery-busy-text {
+	display: flex;
+	align-items: center;
+	gap: var(--cb-gap-xs);
+	margin: 0;
+}
+
+.cb-content .cbx-delivery-to .cb-icon,
+.cb-content .cbx-delivery-hint .cb-icon,
+.cb-content .cbx-delivery-none > .cb-icon,
+.cb-content .cbx-delivery-later > .cb-icon,
+.cb-content .cbx-delivery-gone > .cb-icon {
+	flex: none;
+}
+
+.cb-content .cbx-delivery-option,
+.cb-content .cbx-delivery-single {
+	align-items: flex-start;
+}
+
+.cb-content .cbx-delivery-option > input {
+	flex: none;
+	margin-top: calc(0.125 * var(--cbx-rem, 1rem));
+}
+
+.cb-content .cbx-delivery-option .cb-option-text,
+.cb-content .cbx-delivery-single .cb-option-text {
+	gap: var(--cb-gap-2xs);
+}
+
+.cb-content .cbx-delivery-price {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .cbx-delivery-price-note {
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-xs);
+	font-weight: 400;
+}
+
+/* One method only: a plain line, nothing to choose */
+.cb-content .cbx-delivery-single {
+	display: flex;
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-md) var(--cb-gap-lg);
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+	font-size: var(--cb-text-md);
+}
+
+.cb-content .cbx-delivery-single-icon {
+	flex: none;
+	color: var(--cb-text-muted);
+}
+
+/* Where a chosen pick-up is collected */
+.cb-content .cbx-delivery-pickup {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-2xs);
+	margin-top: var(--cb-gap-xs);
+	padding: var(--cb-gap-sm) var(--cb-gap-md);
+	border-radius: var(--cb-radius-inner);
+	background: var(--cb-ground);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .cbx-delivery-single .cbx-delivery-pickup {
+	padding: 0;
+}
+
+.cb-content .cbx-delivery-pickup-title {
+	font-weight: 600;
+}
+
+.cb-content .cbx-delivery-pickup-map,
+.cb-content .cbx-delivery-info,
+.cb-content .cbx-delivery-contact {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--cb-gap-2xs);
+	align-self: flex-start;
+	font-size: var(--cb-text-sm);
+}
+
+/* "Delivery information" on the order page (view commerce2order, part deliveryinfolink): beside "Invoice (PDF)",
+   or under the method in the card "Delivery" */
+.cb-content .cbx-order-delivery-info {
+	gap: var(--cb-gap-2xs);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .cbx-order-delivery .cbx-order-delivery-info {
+	margin-top: var(--cb-space-2, 8px);
+}
+
+/* No address yet, no method for it (the order refused, or taken with the cost told later), a method that went away:
+   notices at the section, an icon at their start */
+.cb-content .cbx-delivery-hint,
+.cb-content .cbx-delivery-none,
+.cb-content .cbx-delivery-later,
+.cb-content .cbx-delivery-gone {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: var(--cb-gap-md);
+}
+
+.cb-content .cbx-delivery-none,
+.cb-content .cbx-delivery-later,
+.cb-content .cbx-delivery-gone {
+	box-shadow: inset 0 0 0 var(--cb-line-width) var(--cb-border);
+}
+
+.cb-content .cbx-delivery-none-body,
+.cb-content .cbx-delivery-later-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+	min-width: 0;
+}
+
+.cb-content .cbx-delivery-none-body p,
+.cb-content .cbx-delivery-later-body p {
+	margin: 0;
+}
+
+.cb-content .cbx-delivery-none-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-sm) var(--cb-gap-lg);
+	margin-top: var(--cb-gap-xs);
+}
+
+/* Looking the options up: a line that says so and two rows that hold the options' place */
+.cb-content .cbx-delivery-busy {
+	display: flex;
+	flex-direction: column;
+	gap: var(--cb-gap-xs);
+}
+
+.cb-content .cbx-delivery-spinner {
+	flex: none;
+	width: var(--cb-spinner);
+	height: var(--cb-spinner);
+	border: 2px solid var(--cb-border);
+	border-top-color: var(--cb-primary);
+	border-radius: 50%;
+	animation: cbx-delivery-spin .8s linear infinite;
+}
+
+.cb-content .cbx-delivery-skeleton {
+	height: calc(4 * var(--cbx-rem, 1rem));
+	border-radius: var(--cb-radius-control);
+	background: var(--cb-ground);
+	animation: cbx-delivery-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes cbx-delivery-spin {
+	to { transform: rotate(360deg); }
+}
+
+@keyframes cbx-delivery-pulse {
+	50% { opacity: .5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.cb-content .cbx-delivery-spinner,
+	.cb-content .cbx-delivery-skeleton {
+		animation: none;
+	}
+}
+
+/* What "Place order" found missing: the group is marked, the line under it says what to do */
+.cb-content .cbx-delivery-options[aria-invalid="true"] .cb-option {
+	border-color: var(--cb-danger);
+}
+
+.cb-content .cbx-delivery-message {
+	margin: var(--cb-gap-xs) 0 0;
+}
+
+.cb-content .cbx-delivery-message:empty {
+	display: none;
+}
+
+/* "Delivery information" closes the section, under the methods and the line that says what is missing. A section that
+   waits for the address has nothing to explain yet. */
+.cb-content .cbx-delivery .cbx-delivery-info {
+	margin-top: var(--cb-gap-md);
+}
+
+.cb-content .cbx-delivery-body:has([data-cbx-delivery-state="no_address"]) ~ .cbx-delivery-info {
+	display: none;
+}
+
+@media (max-width: 575.98px) {
+	.cb-content .cbx-delivery-option,
+	.cb-content .cbx-delivery-single {
+		padding: var(--cb-gap-sm) var(--cb-gap-md);
+		gap: var(--cb-gap-sm);
+	}
+	.cb-content .cbx-delivery-none,
+	.cb-content .cbx-delivery-later,
+	.cb-content .cbx-delivery-gone,
+	.cb-content .cbx-delivery-hint {
+		padding: var(--cb-gap-md);
+	}
+	.cb-content .cbx-delivery-none-actions .cb-btn {
+		width: 100%;
+	}
+}
+
+/* The order's "Delivery" card (view commerce2order, part delivery): the method, who carries it, its note, its cost */
+.cb-content .cbx-order-delivery p {
+	margin: 0 0 var(--cb-space-1, 4px);
+}
+
+.cb-content .cbx-order-delivery .cbx-order-delivery-note {
+	margin-top: var(--cb-space-2, 8px);
+}
+
+.cb-content .cbx-order-delivery .cbx-order-delivery-price {
+	margin: var(--cb-space-2, 8px) 0 0;
+}
+
+/* ---- Where the parcels are (view commerce2order, parts tracking and trackingparcel) ---- */
+
+.cb-content .cbx-tracking {
+	display: grid;
+	gap: var(--cb-gap-lg);
+	margin-bottom: var(--cb-gap-xl);
+}
+
+.cb-content .cbx-tracking p,
+.cb-content .cbx-tracking .commerce2-card-title {
+	margin: 0;
+}
+
+.cb-content .cbx-tracking-parcel {
+	display: grid;
+	gap: var(--cb-gap-md);
+	justify-items: start;
+	padding: var(--cb-gap-lg);
+	border: var(--cb-line-width) solid var(--cb-border);
+	border-radius: var(--cb-radius-control);
+}
+
+.cb-content .cbx-tracking-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--cb-gap-2xs) var(--cb-gap-lg);
+	width: 100%;
+}
+
+.cb-content .cbx-tracking-title {
+	margin: 0;
+	font-family: var(--cb-font-text);
+	font-size: var(--cb-text-base);
+	font-weight: 600;
+}
+
+.cb-content .cbx-tracking-number {
+	overflow-wrap: anywhere;
+}
+
+.cb-content .cbx-tracking-status {
+	margin-inline-start: auto;
+}
+
+.cb-content .cbx-tracking-problem {
+	color: var(--cb-danger);
+}
+
+.cb-content .cbx-tracking-steps {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--cb-gap-xs);
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .cbx-tracking-steps li {
+	padding-top: var(--cb-gap-xs);
+	border-top: 8px solid var(--cb-border);
+	color: var(--cb-text-muted);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .cbx-tracking-steps li.is-reached {
+	border-top-color: var(--cb-primary);
+}
+
+.cb-content .cbx-tracking-steps li[aria-current] {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+
+.cb-content .cbx-tracking .cbx-tracking-toggle {
+	width: auto;
+	padding-inline: 0;
+	font-weight: 600;
+}
+
+.cb-content .cbx-tracking .cbx-tracking-toggle:hover {
+	background: none;
+	color: var(--cb-primary);
+}
+
+.cb-content .cbx-tracking-events {
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.cb-content .cbx-tracking-events li {
+	display: grid;
+	grid-template-columns: calc(9.5 * var(--cbx-rem, 1rem)) minmax(0, 1fr);
+	gap: var(--cb-gap-md);
+	padding: var(--cb-gap-2xs) 0;
+}
+
+@media (max-width: 575.98px) {
+	.cb-content .cbx-tracking-events li {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+
+	/* One under the other: the words of four steps do not fit side by side, least of all in longer languages */
+	.cb-content .cbx-tracking-steps {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--cb-gap-2xs);
+	}
+
+	.cb-content .cbx-tracking-steps li {
+		padding: var(--cb-gap-2xs) 0 var(--cb-gap-2xs) var(--cb-gap-md);
+		border-top: 0;
+		border-inline-start: 8px solid var(--cb-border);
+	}
+
+	.cb-content .cbx-tracking-steps li.is-reached {
+		border-inline-start-color: var(--cb-primary);
+	}
 }

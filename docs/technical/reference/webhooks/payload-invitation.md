@@ -2,7 +2,7 @@
 
 # Webhook payload: `invitation`
 
-What `resource` holds in the events about a invitation - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
+What `resource` holds in the events about a invitation - as `GET /cbx-api/v1/commerce/invitations/{id}` returns it, at the moment of the event. A field added to the resource later appears here too; ignore the fields you do not know. To read the current state later: `GET /cbx-api/v1/commerce/invitations/{resourceId}` (scope `customers:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources).
 
 An invitation to an account in the shop - into a company with a role, or a plain customer account. Never carries the link or its token.
 

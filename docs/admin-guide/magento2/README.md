@@ -6,7 +6,7 @@ description: What changes when CBX runs inside a Magento 2 store — and which p
 
 # CBX on Magento 2
 
-> **Audience:** store admins on Magento 2 · **Scope:** what is different on Magento, and which parts of this guide apply · **Last reviewed:** 2026-12-12
+> **Audience:** store admins on Magento 2 · **Scope:** what is different on Magento, and which parts of this guide apply · **Last reviewed:** 2026-12-30
 
 **TL;DR** — On Magento 2, CBX is the **configurator**; **Magento is the shop**. You build
 products, questions, rules and prices in CBX and attach them to your Magento catalog
@@ -29,7 +29,7 @@ that isn't there.
 | Cart & checkout | **Magento** | the standard Magento storefront |
 | Orders, invoices, shipments, credit memos | **Magento** | **Sales → Orders** |
 | Customers and accounts | **Magento** | **Customers** |
-| All customer emails (order confirmations etc.) | **Magento** | Magento's transactional emails — CBX sends **no** email here |
+| Order emails (confirmations, invoices, shipments) | **Magento** | Magento's transactional emails — CBX sends **no** order email here; its mails about quotes, invitations and approvals go out through Magento's mail |
 | Taxes | **Magento** | tax classes/rules on the Magento product; configurator prices follow them |
 | Currencies, price display, languages | **Magento** | store configuration and store views |
 | Shipping & payment methods | **Magento** | Magento's shipping/payment setup |
@@ -49,16 +49,18 @@ with this guide's [getting-started menu tour](../getting-started/README.md):
 |---|---|
 | **Dashboard**, **Products**, **Calculations**, **Product Transfer**, **Materials** | **Product Lists** |
 | **AI Assistant** (for administrators allowed to read visitor conversations) | **Orders**, **Customers**, **Payments**, **Reviews** |
-| **API Keys**, **Webhooks**, **Settings**, **Help** | **Store Information**, **Customer Fields**, **Notifications** |
+| **Automation** (**Keys**, **Webhooks**, **Customer webhooks**), **Languages**, **Settings**, **Help** | **Store Information**, **Customer Fields**, **Notifications** |
 
 The hidden jobs are done in the corresponding Magento screens (table above). Nothing is broken
-and nothing needs enabling. Two more things differ:
+and nothing needs enabling. Three more things differ:
 
 - **Settings** has no **Payment Methods**, **Shipping** or **Countries and regions** section on Magento.
   On the other hosts those three sections hold the lists that used to be menu entries; on
   Magento the lists are Magento's own.
 - The **Commerce** group (quotes, orders, companies, sales partners, **All customers**) appears
   only while Commerce is switched on. On Magento it never lists **Payments**.
+- **Languages** has [CBX's texts translated by AI](../settings/add-a-language.md). Which languages your customers can choose
+  still depends on your store views, and CBX makes no web addresses there: Magento has its own.
 
 ![CBX's dashboard inside Magento's back office (CBX > Dashboard): the store at a glance, the activity of the last 12 weeks, the quotes and orders by status, and the trend](img/configbox-admin-dashboard.webp)
 
@@ -93,11 +95,23 @@ Magento's, computed from the configured price.
   section on purpose.
 - **Look for orders in Magento**, under **Sales → Orders**. CBX has an **Orders** screen of its own only
   while Commerce is switched on.
-- **CBX sends no email on Magento.** If an article mentions notification emails, that's
-  the other platforms — here, Magento's emails cover the order flow.
-- **Saved carts, CBX customer accounts and CBX reviews** are part of CBX's own checkout on other
-  platforms and are **not available** on Magento — use Magento equivalents where they exist.
-  **Quotes** are available with Commerce switched on.
+- **CBX sends no order email on Magento.** If an article mentions order notification emails, that's
+  the other platforms — here, Magento's emails cover the order flow. CBX's mails about quotes,
+  invitations and approvals do go out, through Magento's mail.
+- **Saved carts and CBX reviews** are part of CBX's own checkout on other platforms and are
+  **not available** on Magento — use Magento equivalents where they exist. **Quotes** and the
+  **customer area** are available with Commerce switched on; customers sign in with their Magento
+  account.
+- **The customer area's Orders tab lists the shop's orders**: the customer's Magento orders and,
+  in a company account, their colleagues' (without **Reorder** on a colleague's order). An order
+  opens with Magento's own order page. To send customers to Magento's **My Orders** instead, switch
+  off **Show the shop's orders in the customer area** in the Commerce settings.
+- **The cart follows CBX's prices.** When a price changes in CBX, the configured lines already in
+  customers' carts take the new price. A line that can no longer be ordered as it is (a date that
+  has passed its limit, for example) shows a message and stops the checkout until the customer
+  changes it.
+- **Switching CBX off** (disabling the module) leaves the rest of the shop working, but a cart that
+  still holds a configured product cannot be opened until CBX is on again. Plan it for a quiet time.
 - **One CBX configuration per Magento product.** A Magento product can carry exactly one
   CBX product link (see [connecting products](connect-a-magento-product.md)).
 

@@ -140,7 +140,7 @@ class ObserverSearchKeywords {
 	function onConfigboxGetSearchIndexFields($productId, $languageTag) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `product_custom_1` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT `product_custom_1` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$keywords = array_values(array_filter(array_map('trim', explode(',', (string) $db->loadResult())), 'strlen'));
 
 		if (!count($keywords)) {
@@ -236,23 +236,26 @@ words.
 |---|---|
 | Your customization code (a new field, other weights, a new `siteSearch`) | `php cli/joomla.php finder:index`, then `php cli/joomla.php configbox:cache:clear` |
 | Catalog data, saved through ConfigBox (admin, entity API, import, transfer) | Nothing: the touched products re-index at the end of the request |
-| Data only your own field reads, changed outside ConfigBox (an ERP sync, raw SQL) | Call `ConfigboxSearchIndexHelper::requestUpdate($productIds)` from that code |
+| Data only your own field reads, changed outside ConfigBox (an ERP sync, raw SQL) | Call `IndexUpdates::request($productIds)` from that code |
 
 Why both commands after a code change: `finder:index` rebuilds Smart Search's entries. The assistants'
 built-in search keeps its own copy of the documents, which only a catalog change or a cache purge
 drops.
 
-`requestUpdate()` is the call for your own sync code:
+`request()` is the call for your own sync code:
 
 ```php
+use Rovexo\CbxCore\Catalog\Search\IndexUpdates;
+use Rovexo\CbxCore\Cbx;
+
 // At the end of a sync that changed the keywords of these products
-ConfigboxSearchIndexHelper::requestUpdate(array(12, 57, 301));
+Cbx::get(IndexUpdates::class)->request(array(12, 57, 301));
 ```
 
 It drops the assistants' copy right away and re-indexes those products in Smart Search once each, at
 the end of the request. On the CLI the request is your command, so the re-index happens when it exits.
 If you can't tell which products changed, run `finder:index` and call
-`ConfigboxCatalogSearchBuiltinProvider::invalidate()` instead.
+`Cbx::get(SearchTexts::class)->invalidate()` instead.
 
 ---
 
@@ -277,7 +280,7 @@ class ObserverSearchSeries {
 	function onConfigboxGetSearchIndexFields($productId, $languageTag) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `sku`, `product_custom_3` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+		$db->setPreparedQuery("SELECT `sku`, `product_custom_3` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
 		$product = $db->loadObject();
 
 		if (!$product) {
@@ -361,11 +364,11 @@ with translated series names would look them up by `$languageTag`.
 
 ## 9. Feeding another search engine
 
-The document isn't tied to Smart Search. `ConfigboxSearchIndexHelper::getDocument($productId,
+The document isn't tied to Smart Search. `Cbx::get(SearchDocuments::class)->get($productId,
 $languageTag)` returns the same fields to any code: a store that runs its own Finder plugin or an
 external engine (Elasticsearch, Algolia) reads the document instead of querying the catalog tables
 itself, and so gets every field declared through this article for free. To let the assistants search
-that engine too, implement `ConfigboxCatalogSearchProvider`. Both are covered in the reference's
+that engine too, implement `Catalog\Search\SearchProvider`. Both are covered in the reference's
 [§ 6 and § 7](com_configbox_site_search.md#6-other-platforms).
 
 ---

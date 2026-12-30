@@ -24,10 +24,10 @@ unchanged** (`specs/api/mcp-http-transport.spec.ts`, `specs/api/cbx-api-language
 the Magento wt2 site. The only Magento code was ~60 lines of shims for `fixtures`, `cli`, `api-token` and
 `mcp-client`, all on top of one `platform.cli()`.
 
-- First run: **40 passed, 1 failed**. The failure was a **real parity bug**: Magento's `configbox:token:mint`
+- First run: **40 passed, 1 failed**. The failure was a **real parity bug**: Magento's `cbx:key:create`
   had no `--preset`/`--for-customer`/`--order-limit` and still spoke the old read/write scopes. A command
   diff then found **8 commands Joomla has and Magento lacked** (client:create, engine:status, materials:sync,
-  materials:verify, punchout:account, token:scopes, uploads:sweep, webhooks:deliver), all thin wrappers
+  materials:verify, punchout:account, cbx:key:permissions, uploads:sweep, webhooks:deliver), all thin wrappers
   over the library. Ported (cbx-magento module 67521f4).
 - After the port: **82 passed, 2 failed, 3 skipped**. Both failures are genuine host differences, which
   is what the checklist's "n/a because" column is for:
@@ -62,7 +62,7 @@ export interface Platform {
   /** The site under test, no trailing slash. A worktree slot names its own. */
   baseUrl: string;
 
-  /** Run a ConfigBox CLI command: the part after the host prefix ('cache:clear', 'token:mint', …).
+  /** Run a ConfigBox CLI command: the part after the host prefix ('cache:clear', 'cbx:key:create', …).
    *  joomla: php cli/joomla.php configbox:<cmd> · wordpress: wp configbox <cmd> --cb-user=… [--path=slot]
    *  · magento2: bin/magento configbox:<cmd> (ddev exec --dir <slot docroot>). */
   cli(command: string, ...args: string[]): { code: number; out: string };
@@ -93,11 +93,11 @@ What is deliberately **not** in it:
 - **Cart and checkout.** Each host owns them, so those cases stay per site and the checklist maps them per
   platform.
 - **API base.** It is `${baseUrl}/cbx-api` everywhere since 2026-08-31.
-- **Tokens.** Minted through `cli('token:mint', …)`, so `api-token.ts` becomes shared as is.
+- **Tokens.** Minted through `cli('cbx:key:create', …)`, so `api-token.ts` becomes shared as is.
 
 ## The suite needs a development checkout
 
-`controllers/testautomation.php` (the seam below) and `sampledata/` (the fixtures the specs expect)
+`src/Store/Controllers/TestAutomationController.php` (the seam below) and `sampledata/` (the fixtures the specs expect)
 are in the component repository only: release packages leave both out from 4.0.1 on. Run the E2E
 suite against a site whose component is a checkout (a dev site or a worktree slot), never against an
 install from a release package - there every testautomation call answers 404 and
@@ -109,7 +109,7 @@ install from a release package - there every testautomation call answers 404 and
 `specs/testautomation-gate.cli.spec.ts` (no variable, or any value but `1`: 403; web path: closed).
 The rest of this section is the record of how it was decided.
 
-`controllers/testautomation.php` authenticates every request with a host **superuser** (`guard()`: the
+`src/Store/Controllers/TestAutomationController.php` authenticates every request with a host **superuser** (`guard()`: the
 `cb_test_email`/`cb_test_password` pair must belong to a ConfigBox user whose platform user passes
 `platformUserIsSuperUser()`). On Magento that is `false` by design. The controller header says "closed on
 Magento", so it answers **403 even through `configbox:run-task`** (verified on cbx-magento wt2). Until this is
@@ -160,7 +160,7 @@ platform, or `platform.testTask()` passes the product id explicitly. Decide this
 |---|---|---|---|
 | CLI | `php cli/joomla.php configbox:*` | `wp configbox *` (`--cb-user`, slot `--path`) | `bin/magento configbox:*` |
 | Admin CBX URL | `administrator/index.php?option=com_configbox&controller=…` | `wp-admin/admin.php?page=<c>&controller=<c>` (a bare `?page=` is a 403) | `admin/configbox/admin/index/…/controller/<c>/` (secret key: take from the flyout) |
-| DB prefix | `#__` → site prefix | `wp_` | none (tables are `configbox_*`) |
+| DB prefix | `#__` → site prefix | `wp_` | none (tables are `cbx_*`) |
 | Test-automation web path | yes | yes (verified: 200 for a WP administrator, 403 without; console gate holds) | **no** (no host superuser); console with `CB_TESTAUTOMATION_CLI=1` |
 | CLI command set | reference (32 commands) | to be diffed | equal to Joomla since 67521f4 |
 | Commerce 2 / partner area | yes | ? (code and tables present, mode off, unverified) | **off**: host owns cart and orders (`cbx_commerce2_sysvar.mode = off`) |

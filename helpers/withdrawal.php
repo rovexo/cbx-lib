@@ -101,7 +101,7 @@ class ConfigboxWithdrawal {
 
 		if (!array_key_exists($productId, $memo)) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT `made_to_spec` FROM `#__configbox_products` WHERE `id` = :id", array('id' => $productId));
+			$db->setPreparedQuery("SELECT `made_to_spec` FROM `#__cbx_products` WHERE `id` = :id", array('id' => $productId));
 			$own = $db->loadResult();
 			$own = ($own === null) ? 2 : (int) $own;
 			$memo[$productId] = ($own === 2) ? ((string) CbSettings::getInstance()->get('made_to_spec_default') === '1') : ($own === 1);
@@ -177,7 +177,8 @@ class ConfigboxWithdrawal {
 	public static function getLines($orderId) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `product_id`, `quantity`, `product_snapshot` FROM `#__cbx_order_line` WHERE `order_id` = :id ORDER BY `ordering`, `id`", array('id' => (int) $orderId));
+		// The goods: the order's delivery line (Rovexo\CbxCore\Sales\Delivery) is nothing to send back
+		$db->setPreparedQuery("SELECT `id`, `product_id`, `quantity`, `product_snapshot` FROM `#__cbx_order_line` WHERE `order_id` = :id AND (`line_kind` IS NULL OR `line_kind` <> 'delivery') ORDER BY `ordering`, `id`", array('id' => (int) $orderId));
 		$lines = (array) $db->loadObjectList();
 
 		foreach ($lines as $line) {

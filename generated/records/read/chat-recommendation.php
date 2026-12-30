@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelChatRecommendations::getPropertyDefinitions()
- * Table:      #__configbox_chat_recommendations
+ * Source:     Rovexo\CbxCore\Assistant\Models\ChatRecommendationsModel::getPropertyDefinitions()
+ * Table:      #__cbx_chat_recommendations
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelChatRecommendations, not here.
+ * Rovexo\CbxCore\Assistant\Models\ChatRecommendationsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_chat_recommendations record, as returned by
- * ConfigboxModelChatRecommendations::getRecord() and ::getRecords().
+ * Shape of one #__cbx_chat_recommendations record, as returned by
+ * Rovexo\CbxCore\Assistant\Models\ChatRecommendationsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

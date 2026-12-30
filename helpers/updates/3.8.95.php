@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Several named AI agents per account, and who may use them: per kind of customer, customer group,
  * company or sales partner, and person.

@@ -42,7 +42,7 @@ An order was placed - once per order, however it came about: from the cart in th
 | | |
 |---|---|
 | Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | none |
 | `context` | `quoteId` |
 | Customers may subscribe | yes - "An order was placed"; their `context` carries `quoteId` |
@@ -108,7 +108,7 @@ An order was placed - once per order, however it came about: from the cart in th
 
 ## `order.status_changed`
 
-An order's status changed: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`. `changes.status` has the status before and after.
+An order's status changed: `pending`, `confirmed`, `partly_shipped` (some of its parcels have left), `shipped`, `completed` or `cancelled`. `changes.status` has the status before and after.
 
 **When it fires**
 
@@ -128,7 +128,7 @@ An order's status changed: `pending`, `confirmed`, `shipped`, `completed` or `ca
 | | |
 |---|---|
 | Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | none |
 | Customers may subscribe | yes - "An order was confirmed, shipped, completed or cancelled"; their `context` is empty |
@@ -139,7 +139,7 @@ An order's status changed: `pending`, `confirmed`, `shipped`, `completed` or `ca
 
 | Key | Type | Meaning |
 |---|---|---|
-| `status` | string | Before and after: `pending`, `confirmed`, `shipped`, `completed` or `cancelled`. |
+| `status` | string | Before and after: `pending`, `confirmed`, `partly_shipped`, `shipped`, `completed` or `cancelled`. |
 
 **Related events**
 
@@ -217,7 +217,7 @@ An order was paid: the payment provider reported it, or somebody at the store ma
 | | |
 |---|---|
 | Record (`resource`) | [`order`](payload-order.md) - as `GET /cbx-api/v1/commerce/orders/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/orders/{resourceId}` (scope `orders:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `paid`, `status` |
 | `context` | `providerKey`, `transactionId`, `markedByHand` |
 | Customers may subscribe | yes - "An order was paid"; their `context` is empty |
@@ -320,7 +320,7 @@ A payment attempt on an order changed status: `initiated`, `pending`, `paid`, `f
 | | |
 |---|---|
 | Record (`resource`) | [`payment`](payload-payment.md) - as `GET /cbx-api/v1/commerce/payments/{id}` returns it |
-| Read it again | `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `orders:read`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
+| Read it again | `GET /cbx-api/v1/commerce/payments/{resourceId}` (scope `payments:view`) - [commerce API](../../com_configbox_commerce_api.md#the-resources) |
 | `changes` | `status` |
 | `context` | none |
 | Customers may subscribe | no - store webhooks only |

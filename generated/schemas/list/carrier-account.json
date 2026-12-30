@@ -1,0 +1,65 @@
+{
+    "$id": "https://www.cbx-configurator.com/schemas/cbx/list/carrier-account.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "One row of a carrier-account list (GET /v1/carrier-account) - the record's key and its listing columns, each as a single read serves it. A row carries no per-language keys, display values or joined columns; read the record for every field.",
+    "properties": {
+        "id": {
+            "default": "0",
+            "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
+            "readOnly": true,
+            "type": "integer",
+            "x-configbox-datatype": "int unsigned NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "id"
+        },
+        "is_active": {
+            "default": "1",
+            "description": "Active — Whether the checkout and quotes ask this account for prices.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(1) NOT NULL",
+            "x-configbox-logical-type": "boolean",
+            "x-configbox-property-type": "boolean"
+        },
+        "module_key": {
+            "description": "Carrier module — Which module asks for prices: `usps`, `canadapost`, `easypost`, `sendcloud`, or one the store added. The module's own settings are posted as `carriersetting_<module>_<field>`.",
+            "enum": [
+                "canadapost",
+                "easypost",
+                "sendcloud",
+                "usps"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(60) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "ordering": {
+            "description": "Ordering — The place of the account among the others.",
+            "type": "integer",
+            "x-configbox-datatype": "int NOT NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "ordering"
+        },
+        "title": {
+            "description": "Title — How the account is named in the back office. Buyers do not see it.",
+            "type": "string",
+            "x-configbox-datatype": "varchar(200) NOT NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "is_active",
+        "module_key",
+        "ordering",
+        "title"
+    ],
+    "title": "carrier-account list row",
+    "type": "object",
+    "x-configbox": {
+        "entity": "carrier-account",
+        "primaryKey": "id"
+    }
+}

@@ -244,28 +244,21 @@ it that way.
 **Isolation is bidirectional and absolute.** A shopping token holds storefront scopes **or**
 back-office scopes — never both, enforced when the token is minted. A customer's assistant is never
 even *offered* the tools that read your catalog internals, your other customers, or your settings; and
-a back-office token never sees the shopping tools. Neither is a subset of the other. Without this rule
-a token acting as one customer could read every customer's data — the classic confused-deputy hole,
-foreclosed by construction rather than patched.
+a back-office token never sees the shopping tools. Neither is a subset of the other. A token that acts
+as one customer reaches that customer's data only.
 
 **Ownership is re-checked on every single call.** A cart or configuration belonging to someone else is
 refused, not merely hidden.
 
-**And it has been driven hard, not just written.** The guarantees above are pinned by an automated
-suite, and several of them exist *because* driving the surface as a real client broke it first:
+**And it is tested as a real client uses it.** The guarantees above are pinned by an automated suite:
 
-- Nine different cross-customer attacks — reading, writing, saving, removing, copying, reopening and
-  re-pricing another customer's things — all refused.
-- The price gate walked across **eleven** tools, reads and writes alike, and **mutation-verified**:
-  deliberately breaking the gate makes the test fail. A leak test that has never failed proves nothing.
-- Two statefulness bugs found and fixed — both of which *reported success* while doing nothing, the
-  worst shape a bug can take. Their tests now read back in a later request, because a spec that
-  trusted the write's own response passed against the broken build.
-- A tool result that came back empty is now reported as an error rather than as a success, because an
+- Reading, writing, saving, removing, copying, reopening and re-pricing another customer's things —
+  nine different attempts — are all refused.
+- The price gate is walked across **eleven** tools, reads and writes alike, and the test is itself
+  tested: with the gate taken out on purpose, it fails.
+- Every change is read back in a later request, not taken from the write's own response.
+- A tool result that comes back empty is reported as an error rather than as a success, because an
   assistant reads "success with nothing" as "it worked" and builds on it.
-
-That record is offered deliberately. Anyone can list features; what should persuade you is that the
-surface was attacked, measured and corrected before it was documented.
 
 ---
 
@@ -274,7 +267,7 @@ surface was attacked, measured and corrected before it was documented.
 1. **It is already there.** The endpoint ships with CBX; there is nothing to install.
 2. **Give a customer the URL** — `https://your-store/cbx-api/mcp` — and their assistant does the rest.
 3. **For your own integrations**, mint a token directly:
-   `configbox:token:mint "Concierge bot" --scope=storefront:write --for-customer=1234`.
+   `cbx:key:create "Concierge bot" --permission=shop:manage --for-customer=1234`.
 
 ## Requirements and platform availability
 

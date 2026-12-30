@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelPaymentMethods::getPropertyDefinitions()
- * Table:      #__configbox_payment_methods
+ * Source:     Rovexo\CbxCore\Payment\Models\PaymentMethodsModel::getPropertyDefinitions()
+ * Table:      #__cbx_payment_methods
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelPaymentMethods, not here.
+ * Rovexo\CbxCore\Payment\Models\PaymentMethodsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_payment_methods record, as returned by
- * ConfigboxModelPaymentMethods::getRecord() and ::getRecords().
+ * Shape of one #__cbx_payment_methods record, as returned by
+ * Rovexo\CbxCore\Payment\Models\PaymentMethodsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -31,7 +31,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property int[]   $customer_group_ids        Available for these customer groups — Select for which customer groups this payment method shall be available for. Mind that the country list below filters on top of this. [derived array of assigned ids, from the xref table; references customer-group]
  * @property ?string $desc                      Description — Explanatory text shown with the option at checkout. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $desc_de_DE                derived; de-DE text of `desc`
- * @property string  $desc_en_US                derived; en-US text of `desc`
+ * @property string  $desc_en_GB                derived; en-GB text of `desc`
  * @property int     $id                        ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
  * @property int     $ordering                  Ordering — Sort position among sibling records. Lower sorts first. Managed by the reordering endpoint rather than set by hand. [int NOT NULL]
  * @property ?string $params                    Payment service provider settings — The settings of a payment method that runs on a legacy payment connector (merchant ids, keys and the like). Methods on a payment provider keep theirs on the provider. [text NULL; applies when provider in []; sensitive - on this server-side record, but stripped from every API read]
@@ -45,6 +45,6 @@ defined('CB_VALID_ENTRY') or die();
  * @property ?string $taxclass_id_display_value derived; display value of the referenced record, NULL when unset
  * @property string  $title                     Name — The payment option as customers read it at checkout. [derived, not a column of this table; form-required; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_de_DE               derived; de-DE text of `title`
- * @property string  $title_en_US               derived; en-US text of `title`
+ * @property string  $title_en_GB               derived; en-GB text of `title`
  */
 class ConfigboxRecordPaymentMethod extends stdClass {}

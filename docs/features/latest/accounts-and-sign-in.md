@@ -124,7 +124,7 @@ customer record's **Sign-in security** card lists the apps and passkeys (never a
 **Reset two-factor sign-in** removes them after you write why; every reset is kept with when, who and
 why. A sales partner's record shows its people as **Second step on** or **Password only**, and a
 regional sales manager may reset their own partners' people only when the store switches that on
-(**Regional sales managers may › Reset the second sign-in step of a sales partner's people**, off by
+(**Permissions > Roles > Regional sales managers > Reset the second sign-in step of a sales partner's people**, off by
 default).
 
 On Joomla the second step and the passkeys are the website's own (Joomla's multi-factor

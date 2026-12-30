@@ -7,7 +7,7 @@ Write the lessons-learned review for chat conversations that have gone idle and 
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `conversations:write` |
+| Needs | `conversations:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; reaches a third party (payment provider, AI vendor). |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":true}` |
 

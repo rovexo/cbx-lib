@@ -6,6 +6,11 @@ class ConfigboxCartPositionData {
 	public $cart_id;
 	public $prod_id;
 	public $weight;
+
+	/**
+	 * @var object|null The size of one piece as configured, in the store's length unit (Sales\Shipping\Parcels\ConfiguredSize)
+	 */
+	public $size;
 	public $quantity;
 	public $created;
 

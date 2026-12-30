@@ -11,8 +11,8 @@ without overlooking a detail: every screen a shopper can reach, what it is for, 
 the store's settings and the visitor, what it says in each state, and the rules every screen
 follows.
 
-The storefront is white-label. It sits inside the store's own website (Joomla, WordPress or
-Magento), and one store can show the same screen in several ways: a guest may see prices where a
+The storefront is white-label. It sits inside the store's own website (Joomla, WordPress, Magento, or an
+application on Laravel or Symfony), and one store can show the same screen in several ways: a guest may see prices where a
 sales partner sees "Prices on request"; a store with Commerce has other ways out of the cart than a
 classic one. A design that covers only the one way you happen to see will break for the others.
 
@@ -94,6 +94,9 @@ element, scripts, requests, data and texts), so a tab reads like a screen of its
 The addresses of the Commerce checkout's steps, in every language, are in
 [Addresses of the checkout's steps](step-addresses.md).
 
+On a host without a menu (Laravel, Symfony) every page's address comes from one service:
+[Readable addresses of the storefront's pages](page-addresses.md).
+
 The wording of every screen is in [Default texts](texts/README.md): each text key with its English and its
 longest translation, the languages CBX ships and how long each one gets.
 
@@ -101,7 +104,7 @@ longest translation, the languages CBX ships and how long each one gets.
 
 - **The wrapper.** Every view renders in `div.cb-content.kenedo-view.view-<view name>`
   (`KenedoView::getViewAttributes()`), plus `page-class-<suffix>` from the menu item, `data-view-id`,
-  and `data-init-calls-once` / `data-init-calls-each`, which list the AMD functions that start its
+  and `data-init-calls-once` / `data-init-calls-each`, which list the module functions that start its
   scripts. Views in the storefront design also carry `cb-scheme-light`, `cb-scheme-dark` or
   `cb-scheme-auto` (`helpers/storefrontscheme.php`).
 - **Tokens** live only in `assets/css/storefront.css`, declared with zero specificity (`:where`), so a

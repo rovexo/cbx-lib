@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_xref_element_option', 'option_picker_image') == true) {

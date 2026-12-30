@@ -20,16 +20,16 @@ check them against the code of your installation.
 A connector is a **folder** named after the payment method (lowercase, `snake_case`), e.g.
 `paypal_wpstandard`, `banktransfer`. The folder name **is** the connector name and is used to build every
 file path, function name and class name (so keep it stable and filesystem-safe — it's run through
-`sanitizeFileName()`, `helpers/psp.php:31`).
+`sanitizeFileName()`, `helpers/psp.php`).
 
-Resolution is **customization-first** (`ConfigboxPspHelper::getPspConnectorFolder()`, `:29-41`):
+Resolution is **customization-first** (`ConfigboxPspHelper::getPspConnectorFolder()`):
 
 ```php
 if (is_dir(self::getCustomDir().'/'.$subFolder)) { return customDir/<name>; }   // customization wins
 else                                             { return defaultDir/<name>; }   // else built-in
 ```
 
-`getConnectorNames()` (`:16-22`) merges both dirs, so your custom connector appears in the payment-method
+`getConnectorNames()` merges both dirs, so your custom connector appears in the payment-method
 admin alongside the built-ins; a custom folder with a built-in's name **replaces** that built-in.
 
 ---
@@ -76,9 +76,9 @@ function paypal_wpstandard_get_product_url() {                 // optional: a "l
 
 | Function | Read by | Purpose |
 |---|---|---|
-| `<name>_get_title()` | `getPspConnectorTitle()` (`:79-95`) | Display name (falls back to the folder name). |
-| `<name>_get_setting_keys()` | `getPspConnectorSettingKeys()` (`:50-72`) | The keys taken from POST when the payment method is saved; these become the connector's **settings**, available in `settings.php`, the order record's payment object, and the IPN class. |
-| `<name>_has_instant_payment_notification()` | `pspSupportsIpn()` (`:102-119`) | `true` ⇒ CBX expects an `ipn.php` (§7). |
+| `<name>_get_title()` | `getPspConnectorTitle()` | Display name (falls back to the folder name). |
+| `<name>_get_setting_keys()` | `getPspConnectorSettingKeys()` | The keys taken from POST when the payment method is saved; these become the connector's **settings**, available in `settings.php`, the order record's payment object, and the IPN class. |
+| `<name>_has_instant_payment_notification()` | `pspSupportsIpn()` | `true` ⇒ CBX expects an `ipn.php` (§7). |
 
 > The smallest possible `administration.php` is just `<name>_get_title()` +
 > `<name>_has_instant_payment_notification()` returning `false` (e.g. the built-in `banktransfer`). A method
@@ -168,17 +168,17 @@ Use `cbprice()` for money and `hsc()` for everything dynamic.
 ## 7. `ipn.php` — instant payment notification (when the PSP calls back)
 
 If `_has_instant_payment_notification()` returns `true`, CBX routes the PSP's server-to-server
-callback to your IPN class. `getIpnObject()` (`:126-155`) loads `ipn.php` and instantiates the class:
+callback to your IPN class. `getIpnObject()` loads `ipn.php` and instantiates the class:
 
 ```php
-$className = 'Ipn' . ucwords(strtolower($connectorName));   // :146
+$className = 'Ipn' . ucwords(strtolower($connectorName));
 ```
 
 > ⚠️ **The IPN class name has a quirk.** `ucwords()` capitalizes after **spaces**, not underscores, and the
 > name is first lowercased. So for connector `paypal_wpstandard` the expected class is
 > **`Ipnpaypal_wpstandard`** (one leading capital, the rest lowercase, underscore preserved) — *not*
 > `IpnPaypalWpstandard`. Name your IPN class exactly `'Ipn'.ucwords(strtolower('<name>'))`; copy a
-> built-in's `ipn.php` and rename to be safe. A mismatch throws "IPN class not found" (`:148-151`).
+> built-in's `ipn.php` and rename to be safe. A mismatch throws "IPN class not found".
 
 The IPN class verifies the PSP's callback (authenticity + amount), then sets the order's status — usually
 by resolving a status code and updating the order. Settings from `_get_setting_keys()` are available to the
@@ -190,7 +190,10 @@ IPN object (e.g. to pick test vs. live credentials). Use a built-in IPN handler 
 (Settings > Payment Methods, `payment_public_address`), its scheme, host and base path replace the site's.
 Use `$this->notificationUrl` rather than routing the address yourself, so your connector follows that
 setting; a Commerce provider reads `$ctx->webhookUrl` or `ConfigboxPaymentUrls::canonicalWebhookUrl()`,
-which go through the same method. To change the address for your own relay, observe
+which go through the same method. The address has no fixed form: on a host with a path of its own for such
+messages it is `/cbx-api/commerce2payment/webhook?provider_key=...`, elsewhere the one with `index.php`. Name the
+controller in the call (`canonicalWebhookUrl($key, 'commerce2payment')`), add to the address with
+`ConfigboxPaymentUrls::withParams()`, and do not replace parts of it. To change the address for your own relay, observe
 `onCbxPaymentWebhookUrl` ([events](com_configbox_events_and_observers.md)).
 
 > **Security note:** the IPN endpoint is **public and unauthenticated by CBX** — anyone can POST to
@@ -302,8 +305,8 @@ data/customization/psp_connectors/<name>/
 
 - `psp_connectors/` — the ~20 built-in connectors (banktransfer, paypal_wpstandard, cashondelivery, …) to
   copy from.
-- `helpers/psp.php` — `ConfigboxPspHelper`: resolution (`getPspConnectorFolder`, `:29`), metadata
-  (`:50`,`:79`,`:102`), IPN loading (`getIpnObject`, `:126`).
+- `helpers/psp.php` — `ConfigboxPspHelper`: resolution (`getPspConnectorFolder`), metadata,
+  IPN loading (`getIpnObject`).
 - `functional/com_configbox_commerce_setup.md` — configuring/assigning payment methods in the admin.
 - `com_configbox_customization_overview.md` — the extension-point map.
 - `com_configbox_events_and_observers.md` — `onConfigboxGetPaymentOptions` (offer payment options

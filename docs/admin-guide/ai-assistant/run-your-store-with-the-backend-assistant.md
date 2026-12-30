@@ -36,7 +36,7 @@ assistant knows how CBX is put together and which screen, field and rule it take
 
 1. Open **Settings** in the CBX menu and go to the section **AI assistants**.
 2. In the group **AI Backend Assistant**, set **Enable the authoring assistant** to yes.
-3. Choose **What the assistant may change** (next section). Start with the first choice.
+3. Look at **What the assistant may do** (next section). What is chosen there is a good start.
 4. Leave **Model** on its recommended choice unless you have a reason; smaller models lose the
    thread of a long build more often.
 5. Save.
@@ -45,49 +45,40 @@ assistant knows how CBX is put together and which screen, field and rule it take
 
 Every CBX screen now has an **Assistant** tab on its right edge, below the **Help** tab. It opens
 the panel, headed **Authoring assistant**, beside the screen you are on. A new conversation starts
-with three suggestions to click, and the panel says what the assistant may change in your store.
+with three suggestions to click, and the panel says what the assistant may do in your store.
 
 ## Decide how far it reaches
 
-**What the assistant may change** is the most important decision. It is deliberately separate from
-what you may change yourself: a conversation about building a product should never be one misread
-sentence away from changing a tax rate.
+**The assistant never does more than the person who talks to it.** Somebody who may only edit the catalogue gets an assistant
+that only edits the catalogue. What each person may do is set under
+[Permissions](../settings/decide-who-may-do-what.md).
 
-| Choice | The assistant may change | Good for |
-|---|---|---|
-| **Products, pages, questions, answers, rules and prices** (recommended) | The whole catalog: products and their structure, texts in every language, pictures, detail panes, product lists, rules and calculations | Building and maintaining products. Start here. |
-| **The above, plus store settings, tax, shipping and payment** | Also the Settings, your store information, currencies, tax classes, shipping and payment methods, countries and regions, notifications | Setting up a new store, or a change across the store |
-| **Everything an administrator can change** | Also customers and their addresses, reviews, the status of orders, checking pending payments with the payment provider, API keys and PunchOut accounts, and the store's housekeeping (database updates, caches) | Handing over the running of the store |
+**What the assistant may do** limits it further, for everybody. Choose a level for each area:
 
-Whatever you choose, the assistant **reads** what it may change and your store's settings, so it can
-answer questions about them. With the first two choices, your quotes, orders and customers stay
-closed to it until you open them for reading (next section). With every choice it also works on the [recommendations](send-recommendations-to-your-team.md) you
-yourself may see: it reads them, and sets their status, notes, deadlines and who has them.
-At the widest setting it runs the whole store with you. Calculations written as program code (PHP)
-are developer work, not back-office work, and orders move along by their status, the way they do
-on the order screen.
+| Level | What it means |
+|---|---|
+| **Nothing** | The assistant neither reads nor changes anything there |
+| **View** | It reads, so it can answer questions |
+| **Manage** | It reads and changes |
 
-### Let it read your sales
+At first it manages the catalogue, materials and conversations, and views the settings. That is a good start: a conversation
+about building a product should never be one misread sentence away from changing a tax rate.
 
-With the first two choices, **What the assistant may also read** appears below the reach. Tick what
-the assistant may read without being allowed to change it:
+| To ask or do this | Choose |
+|---|---|
+| *How many quotes came in this week?* | **View** for Quotes |
+| *Which orders are still unpaid?* | **View** for Orders and Payments |
+| *Which companies ordered most this year?* | **View** for Customers and Orders |
+| Set up tax, shipping and payment methods | **Manage** for Settings |
 
-| Choice | The assistant may read | So you can ask |
-|---|---|---|
-| **Quotes, orders and payments** | Quotes with their lines and status, orders, payments | *How many quotes came in this week? Which orders are still unpaid?* |
-| **Customers, companies and their people** | Customer records, companies, the people in them and their addresses | *Which companies ordered most this year?* |
-| **The store's health and the installation** | What the dashboard checks, the database updates, the system variables | *Do I need the One-Stop Shop?* or *Why is this not working?* |
+**Decide on requests and price quotes** is a switch of its own and off at first. It works only for people who may decide or
+price quotes themselves, and the assistant asks them before every decision.
 
-Nothing is ticked at first. What the assistant may **change** is still decided by **What the
-assistant may change**. With **Everything an administrator can change** the assistant reads all of
-this anyway, so the field is not shown.
-
-- **What it reads goes to your AI provider**, names and addresses included. Tick customers only if
-  that is fine for you and your customers.
-- **Only what the person at the panel may see.** An administrator who may not open a screen by hand
-  does not get it through the assistant either.
-- Without a tick, the assistant says it may not read quotes, points you to the right screen and to
-  this setting.
+- **What it reads goes to your AI provider**, names and addresses included. Open Customers only if that is fine for you and
+  your customers.
+- **Never open to it:** the system, calculations written as program code (PHP), and the export of personal data.
+- When something is closed, the assistant says so and points you to the right screen and to this setting.
+- It also works on the [recommendations](send-recommendations-to-your-team.md) you yourself may see.
 
 ## Work with it
 
@@ -141,7 +132,7 @@ conversation is there when you come back.
 - *"Go through the open recommendations and tell me what you would change."* The button **Work
   through them** on the Recommendations screen puts a message like this in the box.
 
-**Set up and run the store** (with the wider reach)
+**Set up and run the store** (with **Manage** for Settings)
 
 - *"Add a shipping method for pallets, 120 EUR flat, Germany and Austria only."*
 - *"Create a customer group for dealers with 15% off."*
@@ -163,8 +154,8 @@ conversation is there when you come back.
   and the switch. Every such answer ends with *Best effort, not legal or tax advice - please check with your
   adviser.* It switches a legal or tax feature only after your explicit yes, and never turns off one that the law
   requires for your country - it gives you the link instead.
-- It needs your store's figures for that: it has them when it may change the store settings, or when you ticked
-  **The store's health and the installation** under **What the assistant may also read**.
+- It needs your store's figures for that: it has them when it may change the store settings, or when it may
+  view **System**.
 
 ## Stay in control
 
@@ -180,7 +171,7 @@ conversation is there when you come back.
 - **Same checks as a form.** Everything it saves goes through the checks a form you save goes
   through; what a form would refuse, the assistant cannot store either.
 - **Changes are live.** What it changes takes effect in the store at once, like your own edits. Try
-  a large job on a copy of the store, or start with the catalog-only reach.
+  a large job on a copy of the store, or leave it at the catalogue.
 - **Everything is on record.** Each step stays listed under the message that caused it, with a
   link to the record, and the conversation keeps it (next section). Assistants that connect from
   outside, through the store's MCP server, are listed under **AI Assistant → Agent activity**
@@ -217,10 +208,10 @@ how long they are kept. **Start a new conversation** clears the panel for a new 
 - **There is no Assistant button.** Check that the add-on is part of your licence, that **Enable the
   authoring assistant** is on and saved, and that the key of the chosen model's provider is set under
   **AI providers**. Then reload the page.
-- **It says it may not change something.** The reach does not cover it. Widen **What the assistant
-  may change**, or do that step yourself.
-- **It says it may not read quotes or orders.** Tick **Quotes, orders and payments** under **What
-  the assistant may also read**.
+- **It says it may not change something.** Either you may not do it yourself, or **What the assistant may
+  do** does not cover it. Choose a higher level there, or do that step yourself.
+- **It says it may not read quotes or orders.** Choose **View** for Quotes and Orders under **What the
+  assistant may do**, and check that you may see them yourself.
 - **A link in its answer does nothing.** **Show me** links outline a part of the screen the answer
   was about; a folded section opens for it. If you have left that screen since, the link brings it
   back first. Links to other screens open them beside the panel; links to other sites open a new tab.

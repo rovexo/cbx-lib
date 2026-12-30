@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelQuoteLineConfig::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Sales\Models\QuoteLineConfigModel::getPropertyDefinitions()
  * Table:      #__cbx_quote_line_config
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelQuoteLineConfig, not here.
+ * Rovexo\CbxCore\Sales\Models\QuoteLineConfigModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * Shape of one #__cbx_quote_line_config record, as returned by
- * ConfigboxModelQuoteLineConfig::getRecord() and ::getRecords().
+ * Rovexo\CbxCore\Sales\Models\QuoteLineConfigModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

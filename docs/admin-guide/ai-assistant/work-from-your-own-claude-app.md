@@ -105,6 +105,8 @@ on again. Nobody has to connect again afterwards.
 
 - What the app reads goes to Anthropic under the terms of **your** Claude account. It can read what you can read, orders and
   customers included. Check that this agrees with your company's rules on data protection.
+- Unless you are a full administrator, the app has to ask you before it deletes anything and before it changes an order,
+  a payment or a customer.
 - To give an assistant only a part of the store, or one that works without a person in front of the screen, use a key
   instead: [Connect your own AI assistant](connect-your-own-ai-assistant.md).
 - In the [builder in the shop](../products/build-a-product-in-the-shop.md) the app works the same way.

@@ -282,8 +282,8 @@ published payment providers can charge, and routes each credential back to that 
 **Which stack.** Agent checkouts make Commerce 2 orders (`#__cbx_order`), so their payments are
 Commerce 2 payments: providers under `payment_providers/<key>/` (`Commerce2PaymentProvider`), the
 ledger `#__cbx_payment`, and the `payment.status_changed` webhook from `ledgerChanged()`. The classic
-payments subsystem (`payments/core`, `payments/providers/*`, `#__configbox_payments` /
-`#__configbox_payment_events`) settles classic `cbcheckout` orders and cannot settle a Commerce 2 order,
+payments subsystem (`payments/core`, `payments/providers/*`, `#__cbx_classic_payments` (old name `#__configbox_payments`) /
+`#__cbx_classic_payment_events` (old name `#__configbox_payment_events`)) settles classic `cbcheckout` orders and cannot settle a Commerce 2 order,
 so it is not used here. PSPs that until now had only a classic integration got a thin **agent-only**
 Commerce 2 provider (`Commerce2DelegatedProviderBase`): published like any other, never shown in the
 human checkout (`ConfigboxModelPaymentProvider::getEnabledProviders()` leaves them out unless asked for
@@ -404,7 +404,7 @@ agentic commerce guide.
 
 | File | What |
 |---|---|
-| `controllers/agentcommerce.php` | Routing, headers, signature gate, token, idempotency, feed, error shapes |
+| `src/Agents/Controllers/AgentCommerceController.php` | Routing, headers, signature gate, token, idempotency, feed, error shapes |
 | `helpers/agentcommerce.php` | `ConfigboxAgentCommerce`: settings, sessions, lines, completion, neutral view |
 | `helpers/agentcommerceacp.php` | ACP translation (discovery, CheckoutSession, Order) |
 | `helpers/agentcommerceucp.php` | UCP translation (profile, checkout, order, terms) and `ConfigboxAgentCommerceAp2` |
@@ -419,7 +419,7 @@ agentic commerce guide.
 | `payment_providers/paypal` | Agent payments, and with the setting `checkout` the customers' checkout (redirect, captured on return or by webhook) |
 | `payment_providers/mollie` | Agents and the checkout: the row's setting `checkout` decides (`isAgentOnly($settings)`) |
 | `payment_providers/postfinance` | Checkout provider only, no delegated payments ([events](../customization/com_configbox_events_and_observers.md)) |
-| `administrator/.../Console/AgentPaymentRefundCommand.php` (project) | `configbox:agentpay:refund` |
+| `src/Payment/Commands/AgentPaymentRefundCommand.php` | `configbox:agentpay:refund` |
 | `helpers/updates/3.8.161.php` | Tables `#__cbx_agent_checkout`, `#__cbx_agent_signature_nonce`, `#__cbx_agent_key_directory`; agent log columns; webhook `payload_format` |
 | `helpers/updates/3.8.171.php` | Renames a webhook `format` column left by an early 3.8.161 to `payload_format` |
 | `tests/support/agent-commerce-client.ts` (project) | An agent platform: discovery, sessions, Ed25519 request signing |

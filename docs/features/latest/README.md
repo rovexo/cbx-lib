@@ -1,15 +1,19 @@
 ---
 sidebar_label: "Latest features"
 sidebar_position: 1
-description: "What's new in CBX since the 4.0 line opened — the storefront, the admin and its native look, the HTTP API, the CLI, the MCP server, the AI assistants, payments and commerce, sales partners, B2B companies, agentic procurement, prices and tax display, legal, tax and data protection (GDPR), accounts and sign-in, documents and branding, site search, catalog operations, the extension layer and six new interface languages."
+description: "What's new in CBX since the 4.0 line opened — the storefront, the admin and its native look, the HTTP API, the CLI, the MCP server, the AI assistants, payments and commerce, shipping, sales partners, B2B companies, agentic procurement, prices and tax display, legal, tax and data protection (GDPR), accounts and sign-in, documents and branding, site search, catalog operations, AI translations of the catalogue, the extension layer and nineteen more interface languages. Up to and including CBX 4.2."
 ---
 
 # Latest features
 
 **What has landed in CBX since the 4.0 line opened** — the work of July to December 2026, across every
 surface the product has: the storefront and the configurator, the admin, the HTTP API, the CLI, the
-MCP server, the AI assistants, payments and commerce, the dealer channel, B2B accounts, buying by
-software, site search, catalog operations and the extension layer.
+MCP server, the AI assistants, payments and commerce, shipping, the dealer channel, B2B accounts, buying
+by software, site search, catalog operations, translations and the extension layer.
+
+**New in 4.2:** [AI translations of the catalogue](translations.md) ·
+[shipping with carriers' prices, Dispatch and parcel tracking](shipping.md) ·
+[a new foundation for developers](platform-and-extensibility.md#the-new-foundation-in-42)
 
 Each article stands alone: what the feature is, who it is for, what you can do with it, how it works,
 and — stated as plainly as the capabilities — what it needs, where it stops and on which host
@@ -28,7 +32,7 @@ this page.
 
 ---
 
-## The twenty-three areas
+## The twenty-five areas
 
 | Area | What changed |
 |---|---|
@@ -42,12 +46,14 @@ this page.
 | **[The AI assistant](ai-assistant.md)** | Two assistants on one configuration: the configurator chat advisor, which helps through the checkout and the quote request too, and a product finder that works the whole catalog and hands the visitor over. Both act through the same API the page uses, journal what they do up to the cart, and file what they could not do |
 | **[Conversation insights](ai-assistant.md#what-it-could-not-do-becomes-data)** | Every assistant conversation reviewed for you: what visitors wanted and did not get, in their own words, turned into a self-maintaining to-do list per team - content, product, developers, the store team, the vendor - with figures on how it moves and an e-mail the assistant drafts |
 | **[Payments & commerce](payments-and-commerce.md)** | A payment subsystem designed from requirements — a ledger, a state machine, fourteen providers, a poll command — and a commerce module for quotes, orders and companies |
+| **[Shipping](shipping.md)** | New in 4.2: live prices of USPS, Canada Post, EasyPost and Sendcloud in the checkout, a Dispatch screen to pack orders and print labels and papers, several parcels per order with their status, partly shipped orders (not on Magento 2) |
 | **[Sales partners](sales-partners.md)** | A dealer channel in the store: account requests and approval, company records with employees, commission and overage, partner pricing, quotes priced automatically or by hand with prices in layers, a partner area, regional sales managers, sales territories on a world map, a public dealer locator with map, search and contact form |
 | **[Companies (B2B accounts)](b2b-companies.md)** | A company record behind every business customer: several people on one account, roles, per-order and monthly limits, approvals for what goes above them |
 | **[Agentic procurement](agentic-procurement.md)** | Software that buys: a customer's assistant requests quotes and places orders within a spending mandate, systems order unattended, and purchasing systems PunchOut and send purchase orders - four end to end (SAP Ariba, Coupa, Oracle, Dynamics 365), two more for the cart |
 | **[Site search](site-search.md)** | The catalog in the site's own search box (Joomla Smart Search): per language, options included, current by itself, and the same search for the AI assistants |
 | **[Catalog operations](catalog-operations.md)** | Move a product between installs, delete one and its whole graph, copy one and control what travels |
-| **[Platform & extensibility](platform-and-extensibility.md)** | Generated record classes and schemas, prepared statements, exceptions, pluggable product knowledge for the AI assistants, and what the customization layer learned to extend |
+| **[AI translations](translations.md)** | New in 4.2: add a language and have the catalogue translated by your store's AI or by your own AI agent, check the texts in the shop, and show the language to customers when it is ready |
+| **[Platform & extensibility](platform-and-extensibility.md)** | New in 4.2: services under `src/`, one core class replaced by one of your own, `cbx_` tables, ES modules, and a check for customizations. Also: generated record classes and schemas, prepared statements, exceptions, pluggable product knowledge for the AI assistants, and what the customization layer learned to extend |
 | **[Materials lists](materials-lists.md)** | A bill of materials resolved from the configuration, a parts catalogue synced from the ERP, a regression check for the list, and every order carrying its frozen materials |
 | **[Prices & tax display](prices-and-tax-display.md)** | Net or gross by customer group, "VAT 19 %" next to every tax amount, "from" prices for configurable products, EU VAT decided from the document's own addresses, discounts split over tax rates, documents in the customer's currency, and prices on request that no page, search engine or AI assistant can see |
 | **[Legal, tax & data protection (GDPR)](legal-and-data-protection.md)** | The customer's own data download, export and anonymising on request, a record of who opens customer data, tracking that waits for cookie consent, the legal checkout and the withdrawal button, the EU One-Stop Shop, invoices and e-invoices - and a country guide that says which of them a store needs. Best effort, not legal or tax advice |
@@ -161,7 +167,7 @@ this page.
     integration is written against what exists. → [The HTTP API](http-api.md)
   - **Keys scoped to the job.** A store key opens only the areas it needs; customers and sales
     partners can create their own keys for their own quotes and orders from their account, from
-    presets such as "See products and prices" or "Keep my customers in sync". → [Manage API keys](../../admin-guide/settings/manage-api-tokens.md) ·
+    presets such as "See products and prices" or "Keep my customers in sync". → [Manage keys](../../admin-guide/settings/manage-api-tokens.md) ·
     [for customers](../../customer-guide/use-api-keys.md)
   - **Events instead of polling.** Webhooks send signed JSON the moment an order is paid or changes
     status, a quote is accepted, a payment changes state or a customer registers - retried until it arrives, every delivery on
@@ -247,6 +253,15 @@ this page.
   machine, settlement by return / webhook / poll, an admin ledger UI and a
   [roster of fourteen providers](payments-and-commerce.md) that come bundled with CBX.
 
+- **The checkout knows what shipping costs, and the order leaves from the same back office** (new in 4.2). USPS,
+  Canada Post, EasyPost and Sendcloud give their price for the buyer's address and the configured size. Dispatch lists
+  what has to go out: pack it in one or more parcels, print pick lists, packing slips and, with EasyPost or Sendcloud,
+  labels. The customer sees every parcel on the order's page. → [Shipping](shipping.md)
+
+- **Another language without typing it all again** (new in 4.2). AI translates products, questions, answers, e-mails and
+  checkout texts, on your store's AI key or through an AI agent you already pay for. You check the texts in the shop
+  while customers see nothing of them, then switch the language on. → [AI translations](translations.md)
+
 - **A configuration says what to build it from.** A product's [materials list](materials-lists.md)
   turns the answers into the parts production needs — fixed parts, grids chosen by answer, part-number
   patterns, kits, cuts — frozen onto every order, synced from the ERP's item master, and checked against
@@ -271,4 +286,4 @@ Same rule as the rest of the [Features track](../README.md): a capability earns 
 has landed and once it is documented**, and the line carries the link. Work that is built but not yet
 merged, or merged but not yet described anywhere, waits.
 
-*Last reviewed: 2026-12-13.*
+*Last reviewed: 2026-12-27.*

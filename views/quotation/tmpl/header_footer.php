@@ -6,9 +6,8 @@ defined('CB_VALID_ENTRY') or die();
  * code, not HTML (ConfigboxDomPdfHelper::addPageDecoration() runs it once per page; what it prints is
  * discarded).
  *
- * Until December 2026 this was a `<script type="text/php">` block that dompdf evaluated. dompdf runs
- * no PHP any more (a customer's text could carry such a block), so an override of this template in
- * the old form draws nothing: port it to this form.
+ * dompdf runs no PHP, so an override of this template written as a `<script type="text/php">` block
+ * draws nothing: port it to this form.
  *
  * Values are drawn as text - plain values, never HTML-escaped and never written into code.
  *

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 
 if (ConfigboxUpdateHelper::tableFieldExists('#__cbcheckout_config', 'show_recurring_login_cart') == false) {

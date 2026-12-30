@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelTrackingevents::getPropertyDefinitions()
- * Table:      #__configbox_tracking_events
+ * Source:     Rovexo\CbxCore\Store\Models\TrackingEventsModel::getPropertyDefinitions()
+ * Table:      #__cbx_tracking_events
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelTrackingevents, not here.
+ * Rovexo\CbxCore\Store\Models\TrackingEventsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_tracking_events record, as returned by
- * ConfigboxModelTrackingevents::getRecord() and ::getRecords().
+ * Shape of one #__cbx_tracking_events record, as returned by
+ * Rovexo\CbxCore\Store\Models\TrackingEventsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

@@ -283,7 +283,7 @@ the address where accounts are linked. Each row shows whether its protocol is on
 A platform links a customer's account in one of two ways:
 
 - the customer signs in and approves the connection (the platform does this for you), or
-- you issue an API key bound to the customer under **Automation → API Keys**.
+- the customer makes a key in their account, on the page **AI agents**, and enters it at the platform.
 
 ## Tell the platform about orders
 

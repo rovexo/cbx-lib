@@ -4,7 +4,7 @@ description: "The default texts of the CBX storefront screen 'Quote and order pa
 
 # Default texts: Quote and order pages
 
-276 of the texts CBX ships, for the screen [Quote and order pages](../quote-and-order.md).
+322 of the texts CBX ships, for the screen [Quote and order pages](../quote-and-order.md).
 Use this wording in a design unless the store has its own. "Longest" is the longest of the shipped translations: check that it fits. `%s` and `%d` stand
 for a value. To change a text, put its key into the store's
 [language overrides](../../com_configbox_language_overrides.md); where the key column says "the English
@@ -12,21 +12,47 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 
 | Key | English | Longest |
 |---|---|---|
+| `ACCOUNT_TAB_TITLE` | `Account` | `Учетная запись` (Russian) |
 | `AGENT_BY_NAME_VIA` | `%s, via %s` | `%s, ezen keresztül: %s` (Hungarian) |
 | `AGENT_BY_YOU_VIA` | `You, via %s` | `Ön, ezen keresztül: %s` (Hungarian) |
 | `AGENT_DOC_AGENT` | `Agent` | `Agentti` (Finnish) |
 | `AGENT_LABEL_UNNAMED` | `an AI agent` | `bir yapay zekâ ajanı` (Turkish) |
+| `AGENT_PAGE_TITLE` | `AI agents` | `Yapay zekâ ajanları` (Turkish) |
 | `AGENT_QUOTE_STORE_DECLINED_TEXT` | `Your AI assistant %s placed it and we declined it. Nothing was ordered. The quote is still yours - you can order it yourself.` | `Ihr KI-Assistent %s hat ihn erteilt, und wir haben ihn abgelehnt. Es wurde nichts bestellt. Das Angebot gehört weiterhin Ihnen – Sie können es selbst bestellen.` (German) |
 | `AGENT_QUOTE_STORE_DECLINED_TITLE` | `We did not accept this order` | `Wir haben diese Bestellung nicht angenommen` (German) |
 | `AGENT_QUOTE_STORE_WAITING_TEXT` | `Your AI assistant %s placed it. We look at every order an AI assistant places before we accept it - it is not ordered yet. We will write to you as soon as it is decided.` | `O seu assistente de IA %s efetuou-a. Analisamos todas as encomendas efetuadas por um assistente de IA antes de as aceitar - ainda não está encomendado. Escrever-lhe-emos assim que houver uma decisão.` (Portuguese) |
 | `AGENT_QUOTE_STORE_WAITING_TITLE` | `This order waits for our approval` | `Questo ordine è in attesa della nostra approvazione` (Italian) |
+| `AGENTLOG_TITLE` | `Agent activity` | `Aktivität der KI-Agenten` (German) |
 | `AGENTLOG_WHAT_THE_AGENT_DID` | `What the agent did for this` | `Wat de agent hiervoor heeft gedaan` (Dutch) |
 | `APPROVALS_BACK_TO` | `Back to approvals` | `Tillbaka till godkännanden` (Swedish) |
 | `APPROVALS_NOT_FOUND` | `This approval is not there any more.` | `Ez a jóváhagyási kérelem már nem létezik.` (Hungarian) |
 | `APPROVALS_NOT_YOURS` | `This approval is not yours to give.` | `Nie mają Państwo uprawnień do udzielenia tego zatwierdzenia.` (Polish) |
+| `BUYER_TYPE_GUESS_COMPANY_ACCOUNT` | `The customer belongs to a company account.` | `El cliente pertenece a una cuenta de empresa.` (Spanish) |
+| `BUYER_TYPE_GUESS_COMPANY_NAME` | `The billing address has a company name.` | `L'indirizzo di fatturazione contiene una ragione sociale.` (Italian) |
+| `BUYER_TYPE_GUESS_INTRA_EU` | `It was a VAT-free delivery to a business in another EU country.` | `Il s'agissait d'une livraison exonérée de TVA à une entreprise d'un autre pays de l'UE.` (French (Canada)) |
+| `BUYER_TYPE_GUESS_NOTHING` | `Nothing points to a business.` | `Nic nenasvědčuje tomu, že jde o firmu.` (Czech) |
+| `BUYER_TYPE_GUESS_PARTNER` | `The customer is a sales partner.` | `Le client est un partenaire commercial.` (French (Canada)) |
+| `BUYER_TYPE_GUESS_PUNCHOUT` | `It came from a purchasing system.` | `L'ordine proveniva da un sistema di acquisto.` (Italian) |
+| `BUYER_TYPE_GUESS_VAT_ID` | `The billing address has a VAT ID.` | `L'indirizzo di fatturazione contiene una partita IVA.` (Italian) |
 | `BUYER_TYPE_QUOTE_FOR_COMPANY` | `Quote for a company` | `Коммерческое предложение для компании` (Russian) |
 | `BUYER_TYPE_QUOTE_FOR_PRIVATE` | `Quote for a private person · prices include VAT` | `Presupuesto para un particular · precios con IVA incluido` (Spanish) |
-| `CHECKOUT_LINE_CONFIGURATION` | `Your configuration (%s selections)` | `Configurația dumneavoastră (%s opțiuni alese)` (Romanian) |
+| `CBX_DELIVERY_FREE` | `Free` | `Bezpłatnie` (Polish) |
+| `CBX_ORDER_STATUS_PARTLY_SHIPPED` | `Partly shipped` | `Partiellement expédiée` (French (Canada)) |
+| `CBX_SHIPMENT_PARCEL` | `Parcel` | `Paquete` (Spanish) |
+| `CBX_TRACKING_ALL_EVENTS` | `All events` | `Tous les événements` (French (Canada)) |
+| `CBX_TRACKING_ASK_CARRIER` | `Shipped on %s. Ask the carrier with this number.` | `Versendet am %s. Mit dieser Nummer gibt Ihnen der Versanddienstleister Auskunft.` (German) |
+| `CBX_TRACKING_LANGUAGE` | `The carrier writes the events in its own language.` | `Der Versanddienstleister beschreibt die Ereignisse in seiner eigenen Sprache.` (German) |
+| `CBX_TRACKING_LAST_ASKED` | `Last asked: %s` | `Dernière mise à jour : %s` (French (Canada)) |
+| `CBX_TRACKING_PARCEL_OF` | `Parcel %1$s of %2$s` | `%1$s. csomag, összesen %2$s` (Hungarian) |
+| `CBX_TRACKING_PROBLEM` | `The carrier could not deliver this parcel. Please contact us.` | `Der Versanddienstleister konnte dieses Paket nicht zustellen. Bitte kontaktieren Sie uns.` (German) |
+| `CBX_TRACKING_RETURNED` | `The parcel is on its way back to us. Please contact us.` | `El paquete viene de vuelta a nuestras instalaciones. Póngase en contacto con nosotros.` (Spanish) |
+| `CBX_TRACKING_SEE_AT` | `See it at %s` | `Посмотреть на сайте %s` (Russian) |
+| `CBX_TRACKING_TITLE` | `Where your order is` | `Unde se află comanda dumneavoastră` (Romanian) |
+| `CHECKOUT_DELIVERY_EXTRA` | `plus shipping` | `artı teslimat masrafları` (Turkish) |
+| `CHECKOUT_DELIVERY_EXTRA_NOTE` | `We tell you the delivery cost before we ship, and you can still cancel then.` | `Nous vous indiquons les frais de livraison avant l’expédition, et vous pouvez encore annuler à ce moment-là.` (French (Canada)) |
+| `CHECKOUT_DELIVERY_LABEL` | `Delivery` | `Spedizione` (Italian) |
+| `CHECKOUT_LINE_CONFIGURATION` | `Your configuration (%s selections)` | `Configurația dumneavoastră (opțiuni alese: %s)` (Romanian) |
+| `CHECKOUT_TOTAL_WITHOUT_DELIVERY` | `Total without delivery` | `Yhteensä ilman toimitusta` (Finnish) |
 | `COMMERCE2_APPROVAL_APPROVE` | `Approve and order` | `Jóváhagyás és megrendelés` (Hungarian) |
 | `COMMERCE2_APPROVAL_APPROVE_CHECKOUT` | `Approve` | `Согласовать` (Russian) |
 | `COMMERCE2_APPROVAL_APPROVED` | `Approved - the order is placed.` | `Freigegeben – die Bestellung ist aufgegeben.` (German) |
@@ -54,6 +80,8 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_CUSTOMER_BY_YOU` | `You` | `Dumneavoastră` (Romanian) |
 | `COMMERCE2_CUSTOMER_COLUMN_BY` | `Created by` | `Aangemaakt door` (Dutch) |
 | `COMMERCE2_CUSTOMER_COLUMN_ORDERED_BY` | `Ordered by` | `Encomendado por` (Portuguese) |
+| `COMMERCE2_CUSTOMER_TAB_ADDRESSES` | `Addresses` | `Direcciones` (Spanish) |
+| `COMMERCE2_CUSTOMER_TAB_APPROVALS` | `Approvals` | `Godkjenninger` (Norwegian) |
 | `COMMERCE2_DOCUMENT_NO_ADDRESS` | `No address given` | `No se ha indicado ninguna dirección` (Spanish) |
 | `COMMERCE2_FIELD_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_GUEST_ACCOUNT_MADE` | `We have set up your customer account. The access to it is on its way to you by e-mail.` | `Мы создали для Вас учетную запись клиента. Данные для входа отправлены Вам по электронной почте.` (Russian) |
@@ -71,7 +99,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_ORDER_INVOICE_PDF` | `Invoice (PDF)` | `Rechnung (PDF)` (German) |
 | `COMMERCE2_ORDER_INVOICE_XML` | `E-invoice (XML)` | `Facture électronique (XML)` (French (Canada)) |
 | `COMMERCE2_ORDER_LINE_SHIPPED_ON` | `Shipped on %s` | `Gönderim tarihi: %s` (Turkish) |
-| `COMMERCE2_ORDER_PARTLY_REFUNDED` | `Refunded in part` | `Gedeeltelijk terugbetaald` (Dutch) |
+| `COMMERCE2_ORDER_PARTLY_REFUNDED` | `Refunded in part` | `Parcialmente reembolsada` (Portuguese) |
 | `COMMERCE2_ORDER_REFUND_CREDIT_NOTE_BELOW` | `The credit note is under Documents.` | `A jóváíró számlát a Dokumentumok között találja.` (Hungarian) |
 | `COMMERCE2_ORDER_REFUND_LABEL` | `Refund` | `Vrátenie peňazí` (Slovak) |
 | `COMMERCE2_ORDER_REFUND_LINE` | `Refunded on %1$s – %2$s for %3$s.` | `Reembolsado em %1$s – %2$s referente a %3$s.` (Portuguese (Brazil)) |
@@ -99,7 +127,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_ISSUE_PASSWORD_REPEAT` | `The two passwords are not the same.` | `Les deux mots de passe ne sont pas identiques.` (French (Canada)) |
 | `COMMERCE2_PARTNER_ISSUE_REQUIRED` | `Fill in this field.` | `Vă rugăm să completați acest câmp.` (Romanian) |
 | `COMMERCE2_PARTNER_ISSUES_MANY` | `%s fields need your attention - they are marked below.` | `Velden die uw aandacht nodig hebben: %s – ze zijn hieronder gemarkeerd.` (Dutch) |
-| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione - è contrassegnato qui sotto.` (Italian) |
+| `COMMERCE2_PARTNER_ISSUES_ONE` | `One field needs your attention - it is marked below.` | `Un campo richiede la Sua attenzione – è contrassegnato qui sotto.` (Italian) |
 | `COMMERCE2_PARTNER_LABEL_COMMISSION` | `Commission` | `Provvigione` (Italian) |
 | `COMMERCE2_PARTNER_MAY_NOT_ORDER` | `Your company can raise quotes, but the store has not enabled it to place orders. Ask the store to turn the quote into an order.` | `Ihre Firma kann Angebote erstellen, wurde vom Shop aber nicht für das Aufgeben von Bestellungen freigeschaltet. Bitten Sie den Shop, das Angebot in eine Bestellung umzuwandeln.` (German) |
 | `COMMERCE2_PARTNER_OUR_UNIT_PRICE` | `Our unit price` | `Il nostro prezzo unitario` (Italian) |
@@ -117,6 +145,11 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PARTNER_QUOTE_DIALOG_CANCEL` | `Cancel` | `Abbrechen` (German) |
 | `COMMERCE2_PARTNER_QUOTE_DIALOG_NEW_CUSTOMER` | `A new customer` | `Un nouveau client` (French (Canada)) |
 | `COMMERCE2_PARTNER_QUOTE_DIALOG_NO_CUSTOMER` | `Without naming a customer` | `Ohne einen Kunden zu nennen` (German) |
+| `COMMERCE2_PARTNER_TAB_COMPANY` | `Company` | `Virksomhed` (Danish) |
+| `COMMERCE2_PARTNER_TAB_CUSTOMERS` | `Customers` | `Müşteriler` (Turkish) |
+| `COMMERCE2_PARTNER_TAB_ORDERS` | `Orders` | `Bestellungen` (German) |
+| `COMMERCE2_PARTNER_TAB_OVERVIEW` | `Overview` | `Prezentare generală` (Romanian) |
+| `COMMERCE2_PARTNER_TAB_QUOTES` | `Quotes` | `Presupuestos` (Spanish) |
 | `COMMERCE2_PARTNER_YOU_EARN` | `You earn on this quote` | `Câștigul dumneavoastră din această ofertă` (Romanian) |
 | `COMMERCE2_PARTNER_YOUR_UNIT_PRICE` | `Your unit price` | `Prețul dumneavoastră unitar` (Romanian) |
 | `COMMERCE2_PAYMENT_INSTRUCTIONS_TITLE` | `Payment instructions` | `Instructions de paiement` (French (Canada)) |
@@ -124,7 +157,6 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_PAYMENT_PAID_NO` | `Awaiting payment` | `En attente de paiement` (French (Canada)) |
 | `COMMERCE2_PAYMENT_PAID_YES` | `Paid` | `Zaplaceno` (Czech) |
 | `COMMERCE2_PDF_APPROVED_BY` | `Approved by` | `Goedgekeurd door` (Dutch) |
-| `COMMERCE2_PDF_CONFIGURATION_CODE` | `Configuration code` | `Codice di configurazione` (Italian) |
 | `COMMERCE2_PDF_CUSTOMER_UNDISCLOSED` | `Not disclosed` | `Nicht offengelegt` (German) |
 | `COMMERCE2_QUOTE_ACCEPT_CHECK_OUT` | `Accept and check out` | `Accepter et valider la commande` (French) |
 | `COMMERCE2_QUOTE_AMEND` | `Amend` | `Überarbeiten` (German) |
@@ -132,6 +164,7 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_CONTINUE_CHECKOUT` | `Continue to checkout` | `Continuer vers la validation` (French) |
 | `COMMERCE2_QUOTE_COPIED` | `Quote %s is copied into your cart. Requesting a quote from there creates a new one.` | `Offerte %s is naar uw winkelwagen gekopieerd. Als u van daaruit een offerte aanvraagt, wordt een nieuwe aangemaakt.` (Dutch) |
 | `COMMERCE2_QUOTE_COPIED_COUNT` | `%s of %s items were copied.` | `%s articoli su %s sono stati copiati.` (Italian) |
+| `COMMERCE2_QUOTE_COPIED_FINISH` | `Quote %s is copied. Please finish the configuration, then add it to your cart.` | `Das Angebot %s wurde kopiert. Bitte schließen Sie die Konfiguration ab und legen Sie sie dann in Ihren Warenkorb.` (German) |
 | `COMMERCE2_QUOTE_COPY` | `Copy into a new quote` | `Copier dans une nouvelle soumission` (French (Canada)) |
 | `COMMERCE2_QUOTE_COPY_FAILED` | `The quote could not be put into a cart. Please try again.` | `Das Angebot konnte nicht in einen Warenkorb gelegt werden. Bitte versuchen Sie es erneut.` (German) |
 | `COMMERCE2_QUOTE_COPY_MISSING` | `Not copied` | `Niet gekopieerd` (Dutch) |
@@ -172,6 +205,14 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `COMMERCE2_QUOTE_STATE_OPEN` | `Open` | `Em aberto` (Portuguese (Brazil)) |
 | `COMMERCE2_QUOTE_STATE_ORDERED` | `Ordered` | `Pedido realizado` (Spanish) |
 | `COMMERCE2_QUOTE_STATE_READY` | `Ready to accept` | `Valmis hyväksyttäväksi` (Finnish) |
+| `COMMERCE2_QUOTE_STATUS_ACCEPTED` | `Accepted` | `Zaakceptowana` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_CONVERTED` | `Converted` | `Transformată în comandă` (Romanian) |
+| `COMMERCE2_QUOTE_STATUS_DECLINED` | `Declined` | `Elutasítva` (Hungarian) |
+| `COMMERCE2_QUOTE_STATUS_DRAFT` | `Draft` | `Wersja robocza` (Polish) |
+| `COMMERCE2_QUOTE_STATUS_EXPIRED` | `Expired` | `Platnost vypršela` (Czech) |
+| `COMMERCE2_QUOTE_STATUS_REQUESTED` | `Price requested` | `Fiyat talep edildi` (Turkish) |
+| `COMMERCE2_QUOTE_STATUS_RETURNED` | `Returned for changes` | `Zur Überarbeitung zurückgegeben` (German) |
+| `COMMERCE2_QUOTE_STATUS_SENT` | `Awaiting acceptance` | `In attesa di accettazione` (Italian) |
 | `COMMERCE2_QUOTE_STORE_MESSAGE_FROM` | `Message from %s` | `Viesti lähettäjältä %s` (Finnish) |
 | `COMMERCE2_QUOTE_THE_STORE` | `the store` | `parte del negozio` (Italian) |
 | `COMMERCE2_QUOTE_VALID_DAYS_LEFT` | `%s days left` | `%s päivää jäljellä` (Finnish) |
@@ -242,43 +283,47 @@ text", the English wording itself is the key, in capitals. [About these pages](R
 | `DEAL_WON_ON` | `Won on %s` | `Câștigată pe %s` (Romanian) |
 | `FORM_TOKEN_INVALID` | `This page was open for a long time and is no longer valid. Please reload it and try again.` | `Această pagină a fost deschisă mult timp și nu mai este valabilă. Vă rugăm să o reîncărcați și să încercați din nou.` (Romanian) |
 | `LABEL_SHOPDATA_WITHDRAWALPOLICY` | `Withdrawal policy` | `Informații privind dreptul de retragere` (Romanian) |
+| `LEGAL_PAGE_DELIVERY` | `Delivery information` | `Informazioni sulla consegna` (Italian) |
 | `LINE_PRICES_PARTNER_FLOOR_LIST` | `Our price to you is below the list price. Your customer pays at least the list price (%s).` | `Prețul nostru pentru dumneavoastră este sub prețul de listă. Clientul dumneavoastră plătește cel puțin prețul de listă (%s).` (Romanian) |
 | `LINE_PRICES_PARTNER_NOT_ALLOWED` | `Prices for your customers cannot be changed here. The store sets them - please contact your sales manager.` | `Prețurile pentru clienții dumneavoastră nu pot fi modificate aici. Le stabilește magazinul – vă rugăm să contactați managerul dumneavoastră de vânzări.` (Romanian) |
 | `MADE_TO_SPEC_BADGE` | `Made to your specification` | `Valmistettu yksilöllisten toiveidesi mukaan` (Finnish) |
 | `PRICEBAR_DISPATCH_DAYS` | `Ships in %s days` | `Afsendes inden for %s dage` (Danish) |
 | `RECORD_PRICE_EACH` | `%s each` | `%s por unidad` (Spanish) |
+| `SAVED_CARTS_TAB` | `Saved carts` | `Gespeicherte Warenkörbe` (German) |
 | `WITHDRAWAL_ADMIN_ALREADY` | `A withdrawal is recorded for this order already.` | `Det er allerede registrert en angremelding for denne bestillingen.` (Norwegian) |
-| `WITHDRAWAL_AFTER_DAYS` | `Please send the goods back to us within %1$s days. We refund your payment, including the standard delivery cost, within %2$s days of receiving your withdrawal; we may wait until we have the goods back.` - the deadlines of the store country's law, from the country rules | `Veuillez nous renvoyer la marchandise dans un délai de %1$s jours. Nous vous remboursons votre paiement, frais de livraison standard compris, dans les %2$s jours suivant la réception de votre rétractation ; nous pouvons différer le remboursement jusqu’à la récupération de la marchandise.` (French) |
-| `WITHDRAWAL_AFTER_PROMPTLY` | `Please send the goods back to us without undue delay. We refund your payment, including the standard delivery cost, without undue delay after receiving your withdrawal; we may wait until we have the goods back.` - where the country rules have no figures | `Le rogamos que nos devuelva la mercancía sin demoras indebidas. Le reembolsaremos su pago, incluidos los gastos de envío estándar, sin demoras indebidas tras la recepción de su desistimiento; podemos retener el reembolso hasta haber recibido la mercancía.` (Spanish) |
+| `WITHDRAWAL_AFTER_DAYS` | `Please send the goods back to us within %1$s days. We refund your payment, including the standard delivery cost, within %2$s days of receiving your withdrawal; we may wait until we have the goods back.` | `Veuillez nous renvoyer la marchandise dans un délai de %1$s jours. Nous vous remboursons votre paiement, frais de livraison standard compris, dans les %2$s jours suivant la réception de votre rétractation ; nous pouvons différer le remboursement jusqu’à la récupération de la marchandise.` (French) |
+| `WITHDRAWAL_AFTER_PROMPTLY` | `Please send the goods back to us without undue delay. We refund your payment, including the standard delivery cost, without undue delay after receiving your withdrawal; we may wait until we have the goods back.` | `Kérjük, indokolatlan késedelem nélkül küldje vissza nekünk az árut. A kifizetett összeget, a szokásos szállítási költséget is beleértve, az elállás beérkezését követően indokolatlan késedelem nélkül visszatérítjük; a visszatérítést visszatarthatjuk, amíg az áru vissza nem érkezik hozzánk.` (Hungarian) |
+| `WITHDRAWAL_AFTER_UNPAID` | `You have not paid for this order yet, so there is nothing to refund and nothing more to pay. If goods have reached you already, please send them back to us without undue delay.` | `Nu ați plătit încă această comandă, deci nu este nimic de rambursat și nimic de plătit în plus. Dacă bunurile au ajuns deja la dumneavoastră, vă rugăm să ni le returnați fără întârzieri nejustificate.` (Romanian) |
+| `WITHDRAWAL_AFTER_UNPAID_DAYS` | `You have not paid for this order yet, so there is nothing to refund and nothing more to pay. If goods have reached you already, please send them back to us within %s days.` | `Sie haben diese Bestellung noch nicht bezahlt, es gibt also nichts zu erstatten und nichts mehr zu zahlen. Falls Sie bereits Ware erhalten haben, senden Sie sie bitte innerhalb von %s Tagen an uns zurück.` (German) |
 | `WITHDRAWAL_BACK_TO_ORDER` | `Back to the order` | `Tillbaka till beställningen` (Swedish) |
 | `WITHDRAWAL_BLOCKER_BUSINESS` | `The right of withdrawal applies to consumers only.` | `El derecho de desistimiento solo se aplica a los consumidores.` (Spanish) |
 | `WITHDRAWAL_BLOCKER_DONE` | `You have withdrawn from this contract.` | `Bu sözleşmeden cayma hakkınızı kullandınız.` (Turkish) |
-| `WITHDRAWAL_BLOCKER_MADE_TO_SPEC` | `The products of this order are made to your specification. The right of withdrawal doesn't apply to them.` | `Os produtos desta encomenda são confecionados de acordo com as suas especificações. O direito de livre resolução não se aplica a eles.` (Portuguese) |
+| `WITHDRAWAL_BLOCKER_MADE_TO_SPEC` | `The products of this order are made to your specification. The right of withdrawal doesn't apply to them.` | `Os produtos desta encomenda são fabricados de acordo com as suas especificações. O direito de livre resolução não se lhes aplica.` (Portuguese) |
 | `WITHDRAWAL_BLOCKER_OFF` | `This shop doesn't offer the withdrawal online. Please contact us.` | `Esta tienda no ofrece el desistimiento en línea. Póngase en contacto con nosotros.` (Spanish) |
 | `WITHDRAWAL_BLOCKER_PERIOD` | `The withdrawal period for this order has ended.` | `Lehota na odstúpenie od zmluvy pre túto objednávku uplynula.` (Slovak) |
-| `WITHDRAWAL_BLOCKER_REFUNDED` | `This order has been refunded in full, so there is nothing left to withdraw from.` - the store refunded the whole order (a partial refund keeps the button) | `Această comandă a fost rambursată integral, așa că nu mai există nimic din care să vă retrageți.` (Romanian) |
+| `WITHDRAWAL_BLOCKER_REFUNDED` | `This order has been refunded in full, so there is nothing left to withdraw from.` | `Această comandă a fost rambursată integral, așa că nu mai există nimic din care să vă retrageți.` (Romanian) |
 | `WITHDRAWAL_BLOCKER_STATE` | `This order can't be withdrawn from.` | `Il n'est pas possible de se rétracter de cette commande.` (French (Canada)) |
 | `WITHDRAWAL_BUTTON` | `Withdraw from contract` | `Se rétracter du contrat` (French (Canada)) |
 | `WITHDRAWAL_CANCEL` | `Cancel` | `Abbrechen` (German) |
-| `WITHDRAWAL_CONFIRM_TITLE` | `Withdraw from order %s` | `Livre resolução da encomenda %s` (Portuguese) |
-| `WITHDRAWAL_CONFIRM_WHOLE_ORDER` | `You withdraw from the whole order. You don’t need to give a reason.` | `Vous vous rétractez de l’ensemble de la commande. Vous n’avez pas à donner de motif.` (French (Canada)) |
-| `WITHDRAWAL_CONTACT_US` | `Contact us.` | `Lépjen kapcsolatba velünk.` (Hungarian) |
-| `WITHDRAWAL_CUSTOMER_SUBJECT` | `Your withdrawal from order %s` | `%s numaralı siparişten cayma bildiriminiz` (Turkish) |
+| `WITHDRAWAL_CONFIRM_TITLE` | `Withdraw from order %s` | `Odstąpienie od umowy – zamówienie %s` (Polish) |
+| `WITHDRAWAL_CONFIRM_WHOLE_ORDER` | `You withdraw from the whole order. You don’t need to give a reason.` | `Resolve o contrato relativo a toda a encomenda. Não precisa de indicar qualquer motivo.` (Portuguese) |
+| `WITHDRAWAL_CONTACT_US` | `Contact us.` | `Neem contact met ons op.` (Dutch) |
+| `WITHDRAWAL_CUSTOMER_SUBJECT` | `Your withdrawal from order %s` | `Potwierdzenie odstąpienia od umowy – zamówienie %s` (Polish) |
 | `WITHDRAWAL_DONE_MAIL_SENT` | `We have sent a confirmation to %s.` | `We hebben een bevestiging gestuurd naar %s.` (Dutch) |
-| `WITHDRAWAL_DONE_MESSAGE` | `Your withdrawal has been received. We have sent you a confirmation by e-mail.` | `Otrzymaliśmy Twoje oświadczenie o odstąpieniu od umowy. Wysłaliśmy Ci potwierdzenie e-mailem.` (Polish) |
+| `WITHDRAWAL_DONE_MESSAGE` | `Your withdrawal has been received. We have sent you a confirmation by e-mail.` | `Otrzymaliśmy Państwa oświadczenie o odstąpieniu od umowy. Potwierdzenie wysłaliśmy e-mailem.` (Polish) |
 | `WITHDRAWAL_DONE_RECEIVED` | `Received %1$s for order %2$s.` | `%2$s numaralı sipariş için %1$s tarihinde alındı.` (Turkish) |
 | `WITHDRAWAL_DONE_TITLE` | `Your withdrawal is recorded` | `Retragerea dumneavoastră a fost înregistrată` (Romanian) |
-| `WITHDRAWAL_FAILED` | `Your withdrawal could not be recorded just now. Please try again, or contact us.` | `No se ha podido registrar su desistimiento en este momento. Inténtelo de nuevo o póngase en contacto con nosotros.` (Spanish) |
-| `WITHDRAWAL_MADE_TO_SPEC_ONLY` | `Items made to your specification can’t be withdrawn.` | `Os artigos confecionados segundo as suas especificações estão excluídos do direito de livre resolução.` (Portuguese) |
+| `WITHDRAWAL_FAILED` | `Your withdrawal could not be recorded just now. Please try again, or contact us.` | `Nie udało się teraz zarejestrować oświadczenia o odstąpieniu od umowy. Prosimy spróbować ponownie lub skontaktować się z nami.` (Polish) |
+| `WITHDRAWAL_MADE_TO_SPEC_ONLY` | `Items made to your specification can’t be withdrawn.` | `Les articles confectionnés selon vos spécifications ne peuvent pas faire l’objet d’une rétractation.` (French (Canada)) |
 | `WITHDRAWAL_MESSAGE_LABEL` | `Message to us (optional)` | `Сообщение для нас (необязательно)` (Russian) |
 | `WITHDRAWAL_NOT_PART` | `Not part of the withdrawal: %s – made to your specification.` | `No incluido en el desistimiento: %s – confeccionado según sus especificaciones.` (Spanish) |
-| `WITHDRAWAL_PERIOD_ENDED_ON` | `The withdrawal period ended on %s.` | `Le délai de rétractation a pris fin le %s.` (French (Canada)) |
+| `WITHDRAWAL_PERIOD_ENDED_ON` | `The withdrawal period ended on %s.` | `Termin na odstąpienie od umowy upłynął dnia %s.` (Polish) |
 | `WITHDRAWAL_QUESTIONS` | `Questions?` | `Sorularınız mı var?` (Turkish) |
 | `WITHDRAWAL_SECTION_TITLE` | `Right of withdrawal` | `Právo na odstoupení od smlouvy` (Czech) |
 | `WITHDRAWAL_SEND_BUTTON` | `Send withdrawal` | `Enviar declaração de livre resolução` (Portuguese) |
 | `WITHDRAWAL_SENDING` | `Sending…` | `Envoi en cours…` (French (Canada)) |
 | `WITHDRAWAL_STORE_INTRO` | `A customer has withdrawn from the contract of order %s.` | `Bir müşteri %s numaralı siparişin sözleşmesinden cayma hakkını kullandı.` (Turkish) |
-| `WITHDRAWAL_STORE_SUBJECT` | `Withdrawal from order %s` | `Elállás a(z) %s számú rendeléstől` (Hungarian) |
+| `WITHDRAWAL_STORE_SUBJECT` | `Withdrawal from order %s` | `Odstąpienie od umowy – zamówienie %s` (Polish) |
 | `WITHDRAWAL_UNTIL_AFTER_DELIVERY` | `You can withdraw from this contract until %d days after delivery.` | `Vous pouvez vous rétracter de ce contrat jusqu'à %d jours après la livraison.` (French (Canada)) |
 | `WITHDRAWAL_UNTIL_SHORT` | `You can withdraw until %s.` | `%s tarihine kadar cayma hakkınızı kullanabilirsiniz.` (Turkish) |
 | `WITHDRAWAL_WHAT_HAPPENS_NEXT` | `What happens next` | `Qué ocurre a continuación` (Spanish) |

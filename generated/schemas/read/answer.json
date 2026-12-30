@@ -663,7 +663,7 @@
             "x-configbox-property-type": "boolean"
         },
         "price_calculation_overrides": {
-            "description": "Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Price Calculation Overrides — Per customer group: a calculation that gives this answer's price in that group instead of `calcmodel`. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "price_calculated": {
@@ -674,15 +674,11 @@
             },
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "calculationOverride"
         },
         "price_overrides": {
-            "description": "Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Price Overrides — Per customer group: a fixed price this answer has in that group instead of `price`. A group without an entry pays `price`. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "price_calculated": {
@@ -693,11 +689,7 @@
             },
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "groupPrice"
         },
         "price_recurring": {
@@ -736,7 +728,7 @@
             "x-configbox-property-type": "boolean"
         },
         "price_recurring_calculation_overrides": {
-            "description": "Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Recurring Price Calculation Overrides — Per customer group: a calculation that gives this answer's recurring price in that group instead of `calcmodel_recurring`. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
@@ -752,15 +744,11 @@
             },
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "calculationOverride"
         },
         "price_recurring_overrides": {
-            "description": "Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. Platform-dependent: this field only applies on joomla, standalone, wordpress. It is stored and writable on every platform, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
+            "description": "Price Recurring Overrides — Per customer group: a fixed recurring price this answer has in that group instead of `price_recurring`. Host-dependent: this field only applies where CBX has the currencies and taxes (not in Magento). It is stored and writable on every host, but elsewhere it is hidden in the admin form, never required, and nothing reads it.",
             "type": "string",
             "x-configbox-applies-when": {
                 "joinedby_question_id_to_questions_joinedby_page_id_to_pages_joinedby_product_id_to_products_use_recurring_pricing": {
@@ -776,11 +764,7 @@
             },
             "x-configbox-datatype": "text NOT NULL",
             "x-configbox-logical-type": "json",
-            "x-configbox-platforms": [
-                "joomla",
-                "standalone",
-                "wordpress"
-            ],
+            "x-configbox-only-where": "cbx-sets-prices",
             "x-configbox-property-type": "groupPrice"
         },
         "published": {
@@ -940,6 +924,124 @@
             "x-configbox-logical-type": "json",
             "x-configbox-property-type": "rule"
         },
+        "size_height": {
+            "default": "0",
+            "description": "Height — What this answer does to the height of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_height_calc` when one is set.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_height_calc": {
+            "description": "Height calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_height_calc_display_value": {
+            "description": "Display name of the calculation record that `size_height_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_height_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_height_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "size_length": {
+            "default": "0",
+            "description": "Length — What this answer does to the length of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_length_calc` when one is set.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_length_calc": {
+            "description": "Length calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_length_calc_display_value": {
+            "description": "Display name of the calculation record that `size_length_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_length_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_length_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
+        "size_mode": {
+            "default": "adds",
+            "description": "Effect on the size — How the sides given here change the size of one piece: `adds` adds them to the product's size, `at_least` makes each side at least that long. All `adds` are applied before the largest `at_least`.",
+            "enum": [
+                "",
+                "adds",
+                "at_least"
+            ],
+            "type": "string",
+            "x-configbox-datatype": "varchar(16) NOT NULL",
+            "x-configbox-logical-type": "enum",
+            "x-configbox-property-type": "dropdown"
+        },
+        "size_width": {
+            "default": "0",
+            "description": "Width — What this answer does to the width of one piece (see `size_mode`), in the store's length unit, used for shipping. Overridden by `size_width_calc` when one is set.",
+            "type": "number",
+            "x-configbox-datatype": "decimal(20,4) NOT NULL",
+            "x-configbox-logical-type": "number",
+            "x-configbox-property-type": "number"
+        },
+        "size_width_calc": {
+            "description": "Width calculation — Calculation producing the number for this side, in the store's length unit. Takes the place of the fixed number when set.",
+            "type": [
+                "integer",
+                "null"
+            ],
+            "x-configbox-datatype": "int unsigned NULL",
+            "x-configbox-logical-type": "integer",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-references": {
+                "entity": "calculation",
+                "property": "id",
+                "schema": "https://www.cbx-configurator.com/schemas/cbx/read/calculation.json"
+            }
+        },
+        "size_width_calc_display_value": {
+            "description": "Display name of the calculation record that `size_width_calc` points at. Read-only and joined; NULL when the reference is unset. Write `size_width_calc` (the id), never this.",
+            "readOnly": true,
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-derived-from": "size_width_calc",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "calculation",
+            "x-configbox-storage": "derived"
+        },
         "sku": {
             "description": "SKU — Stock keeping unit for the component this answer represents. Carried onto order lines, so it is what an ERP or fulfilment integration matches on.",
             "type": "string",
@@ -1091,6 +1193,16 @@
         "question_id_display_value",
         "question_type",
         "rules",
+        "size_height",
+        "size_height_calc",
+        "size_height_calc_display_value",
+        "size_length",
+        "size_length_calc",
+        "size_length_calc_display_value",
+        "size_mode",
+        "size_width",
+        "size_width_calc",
+        "size_width_calc_display_value",
         "sku",
         "title",
         "visualization_image",

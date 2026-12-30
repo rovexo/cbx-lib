@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * An index on `created_at` of the Commerce quotes and orders.
  *

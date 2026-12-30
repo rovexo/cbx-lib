@@ -9,7 +9,7 @@ a quote without going through the cart page. For the admin's view see the guide'
 
 | Piece | Where |
 |---|---|
-| Area controller, routing, the two configurator endpoints | `controllers/commerce2partner.php` |
+| Area controller, routing, the two configurator endpoints | `src/Customer/Controllers/Commerce2PartnerController.php` |
 | Links, Back, the product-list setting, who may do what | `helpers/commerce2partner.php` (`ConfigboxCommerce2Partner`) |
 | Route parsing for the area | `router.php` (`ConfigboxParseRoute`, the `SEGMENT_AREA` branch) |
 | Line freezing | `helpers/commerce2freeze.php` (`Commerce2FreezeService`) |
@@ -105,7 +105,7 @@ invitation landing page (`invitation`); read them in `PATH_WORDS` itself.
   or order page, and remembers it in the session so it survives a reload of the document page.
   Anything else gets the fallback (the area's list for a partner, the quotes page otherwise).
 - **The product list.** `partner_area_list_id` in the Commerce settings store (`cbx_commerce2_sysvar`),
-  edited as a `pseudojoin` setting in `models/config.php` (group `partner_area_start`, inside
+  edited as a `pseudojoin` setting in `src/Store/Models/ConfigModel.php` (group `partner_area_start`, inside
   Sales partners). `getProductListUrl()` returns the list's routed address; without one chosen that of the
   shop's "continue shopping" list (`continue_list_id`), and `''` for neither or a list that is gone or unpublished - the template prints the button only for a non-empty address.
 
@@ -209,8 +209,8 @@ the store's.
    cart* does, then asks `commerce2partner / getQuoteDialog` for the dialog's HTML.
 2. The dialog lists `Commerce2QuoteService::getQuotesOpenForLines()` (the 200 newest, with a search field
    above ten) and, for a new quote, asks somebody of a sales partner who it is for (`quotedialog_customer.php`,
-   while `$dialogAsksCustomer`) and everybody else for a reference and a note (`quotedialog_reference.php`,
-   while `$dialogAsksReference`). The select is `ConfigboxCustomerSelectHelper::getSelectHtml()`: up to 50
+   while `$dialogAsksCustomer`) and everybody for a reference and a note (`quotedialog_reference.php`,
+   while `$dialogAsksReference`); the note is shown to whoever prices the quote, on Approvals and on the pricing page. The select is `ConfigboxCustomerSelectHelper::getSelectHtml()`: up to 50
    customers are printed, more are searched on the server (`commerce2partner / findCustomers`) by name,
    company and e-mail address - each person among the customers of their own company only.
 3. Submitting posts to `commerce2partner / putConfigurationInQuote` with `cartPositionId` and

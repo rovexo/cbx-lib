@@ -23,7 +23,7 @@ add-on ends.
 | `helpers/licencekeys.php` | `ConfigboxLicenceKeys` | the public keys the licence server signs with (`kid` => base64url): production `2026-12`. Kept in step with the engine's `ENTITLEMENT_KEYS` |
 | `helpers/licenseexport.php` | `ConfigboxLicenseExport` | the 90-day ZIP of an add-on's data (no secrets) |
 | `views/adminlicense/` | | the Licence and add-ons screen (`default`), the card in place of an unlicensed screen (`card`), the notices partial (`notices`) |
-| `controllers/adminlicense.php` | | `storeLicenseKey` (checks a new key at once), `checkNow`, `backfillMaterials`, `exportAddonData` |
+| `src/Store/Controllers/Admin/LicenseController.php` | | `storeLicenseKey` (checks a new key at once), `checkNow`, `backfillMaterials`, `exportAddonData` |
 | `build/licence-mock/` | | the development licence server - never part of a release (the packager deletes `build/`) |
 
 Signature verification uses `ConfigboxAgentSignature::verifyEd25519()`: the sodium extension, else
@@ -165,18 +165,18 @@ preview-ended notice), `licence_bom_backfill` (when `bom` ended, while the backf
 | Regional managers | every task refused with the licence notice; the manager stays restricted | `ConfigboxCommerce2ManagerScope::assertMayRunTask()` |
 | Customers' agents, customer keys, ACP/UCP | `ConfigboxStorefrontMcpHelper::isEnabled()` | `helpers/storefrontmcp.php` |
 | Customer webhooks | `ConfigboxCustomerWebhooks::isEnabled()` | `helpers/customerwebhooks.php` |
-| PunchOut | `ConfigboxPunchoutHelper::isAvailable()`; OCI and cXML answer 403 (cXML status), a refused purchase order tells the store by e-mail once a day | `helpers/punchout.php`, `controllers/punchout.php` |
+| PunchOut | `ConfigboxPunchoutHelper::isAvailable()`; OCI and cXML answer 403 (cXML status), a refused purchase order tells the store by e-mail once a day | `helpers/punchout.php`, `src/Api/Controllers/PunchOutController.php` |
 | Chat advisor, product finder | `ConfigboxChatAdvisorHelper::isConfigured()`; the analysis sweep only prunes | `helpers/chatadvisor.php` |
 | AI authoring panel | `ConfigboxAdminAssistant::isConfigured()` | `helpers/adminassistant.php` |
 | Bill of materials | `ConfigboxBomHelper::isAvailable()`: freezing on new orders (Commerce 2 and classic), the order's materials section and tasks, ERP push, materials e-mail, part sync in the cleanup, the dashboard warning, the product form's Materials list group (`invisible`), the webhook *include materials* part | `helpers/bom.php` and its callers |
-| Back-office screens | `ConfigboxLicense::CONTROLLERS` (+ `CONTROLLER_TASKS` for the order's materials tasks), checked in `KenedoController::execute()` after the permission checks: `display` renders the card, any other task answers 403 `ADDON_REQUIRED` | `external/kenedo/classes/KenedoController.php` |
-| Menu | entries of unlicensed screens dropped, empty groups too, one muted entry per add-on (D4) | `ConfigboxLicense::filterMenuDefinition()` from `ConfigboxAdminMenuHelper` |
+| Back-office screens | `ConfigboxLicense::CONTROLLERS` (+ `CONTROLLER_TASKS` for the order's materials tasks), checked in `KenedoController::execute()` after the permission checks: `display` renders the card, any other task answers 403 `ADDON_REQUIRED` | `src/Framework/Mvc/Controller.php` |
+| Menu | entries of unlicensed screens dropped, empty groups too, one muted entry per add-on (D4) | `Store\Licence\LicenceMenu`, asked by `Store\BackOffice\Menu\MenuSections` |
 | Settings | the add-on's groups `invisible`, one note with a link to the licence screen; values kept | `ConfigboxModelConfig::addScreenLayout()` |
 | Setup assistant | feature shows **Not in your licence** with Try / Order; its steps are not offered; new feature `bom` | `helpers/setupassistant.php` |
-| REST API | `authenticateAnyScope()`: without `ai`, store keys and back-office tokens get 403 `ADDON_REQUIRED`; customer-side tokens get `API_ACCESS_NOT_ENABLED` / `AGENT_USE_NOT_ENABLED` (never licence wording). The description endpoints: `openapi.json`, `schemas`, `postman.json` → `ADDON_REQUIRED`, `docs` → a neutral page. Areas `materials` (bom) and `partner` (portal) need their add-on too (`ConfigboxApiTokenHelper::AREA_ADDONS`); GET stays allowed for 90 days after the end (D5); minting a key for such an area is refused | `controllers/apiv1.php`, `helpers/apitokens.php` |
+| REST API | `authenticateAnyScope()`: without `ai`, store keys and back-office tokens get 403 `ADDON_REQUIRED`; customer-side tokens get `API_ACCESS_NOT_ENABLED` / `AGENT_USE_NOT_ENABLED` (never licence wording). The description endpoints: `openapi.json`, `schemas`, `postman.json` → `ADDON_REQUIRED`, `docs` → a neutral page. Areas `materials` (bom) and `partner` (portal) need their add-on too (`ConfigboxApiTokenHelper::AREA_ADDONS`); GET stays allowed for 90 days after the end (D5); minting a key for such an area is refused | `src/Api/Controllers/ApiV1Controller.php`, `helpers/apitokens.php` |
 | MCP | the HTTP endpoint goes through the same authentication gate; stdio `configbox:mcp` exits 2; `ConfigboxMcpHelper::TOOL_ADDONS` drops materials tools (bom) and partner tools (portal) from `tools/list`, a direct call answers a tool error `ADDON_REQUIRED` (storefront tools: `TOOL_NOT_AVAILABLE`) | `helpers/mcp.php` |
 | Webhooks | `ConfigboxWebhookHelper::isEventLicensed()` in `dispatch()` and `anyoneListens()`: no delivery row without `ai`; `territory.*` need portal, `materials.*` bom. Queued deliveries still go out | `helpers/webhooks.php` |
-| CLI | `ConfigboxCliHelper::COMMAND_ADDONS` - refused commands print `addon_required: <id> — …` on stderr and exit 2. Joomla and Magento: `AbstractConfigboxCommand::bootKenedo()`. WordPress' wrapper must call `getAddonRefusal()` the same way | `helpers/cli.php` |
+| CLI | `Description::withAddon()` of the command - refused commands print `addon_required: <id> — …` on stderr and exit 2. `Framework\Console\Runner` checks it for every command, on every host | `src/Framework/Console/` |
 | Scheduled jobs | `isNeeded()`: `materials_sync` without bom false, `webhooks_deliver` without ai only while deliveries wait, `chat_analysis` without ai while conversations exist (retention), `licence_refresh` only without PHP-FPM | `helpers/scheduledjobs.php` |
 | Customer area | the AI agents tab follows the agents switch; the Agent activity tab needs `ai` | `ConfigboxCommerce2CustomerArea::getTabs()` |
 | Catalog lock (D6) | after an expired licence's grace, or while suspended, the catalog screens refuse their write tasks (403 `LICENCE_EXPIRED`) | `ConfigboxLicense::answerUnlicensedController()` |
@@ -249,9 +249,9 @@ Engine 3.8.29 (both CB4 sets, encoded in `helpers/encoded/`):
   production key to both lists** and re-encoding.
 - **`checkLicense()` with the v1 licence enforced:** returns at once - no network call, no `die()`;
   the base licence carries every engine add-on (`getAddons()` answers the six, or `engine.addons`).
-- **Before v1 is live** the legacy check still runs, hardened: no `evalCode`, verified TLS only (no
-  plain-TCP fallback), the mailer e-mail and name no longer sent, `unserialize` limited to
-  `stdClass`, never a `die()` (a refusal or failure is logged; rules keep applying). After a failure
+- **Before v1 is live** the legacy check runs: over verified TLS only, sending no mailer e-mail or
+  name, reading the answer as plain data (`stdClass` only) and never ending the request
+  (a refusal or failure is logged; rules keep applying). After a failure
   it waits an hour (`license_check_failed_at`) so an unreachable licence manager does not cost every
   visitor request its timeout. `loadActivatedAddons()` uses verified HTTPS and fails soft. It still
   asks on every request until it gets a list - unlike the check above it is not fail-open: without

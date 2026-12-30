@@ -6,7 +6,7 @@ description: A guided walk through every section of the Settings screen — what
 
 # Tour the Settings sections
 
-> **Audience:** store admins · **Scope:** every section of the Settings screen · **Last reviewed:** 2026-12-13
+> **Audience:** store admins · **Scope:** every section of the Settings screen · **Last reviewed:** 2026-12-27
 
 **What this does** — The [Settings](README.md) screen holds the store-wide defaults and the lists a
 store sets up once. Its groups are gathered into **nine sections**, in the order an owner works
@@ -33,12 +33,12 @@ Nothing is lost: what you set is kept and shows again when you switch the featur
 | Section | Groups | What you decide there |
 |---|---|---|
 | [Legal and tax](#legal-and-tax) | The switches · Legal checkout · EU One-Stop Shop · VAT ID check · Invoicing · E-invoices · Data protection | Which legal and tax features your store uses, with what the law of your country asks; their settings. See [Turn legal and tax features on and off](../legal-and-tax/turn-legal-and-tax-features-on-and-off.md) |
-| [Store basics](#store-basics) | Languages · Time zones · Currencies, Taxes and Salutations · Countries and regions | The languages, currencies, taxes and countries of the store. Day one |
+| [Store basics](#store-basics) | Languages · Time zones · Address of your shop (Joomla) · Currencies, Taxes and Salutations · Countries and regions | The languages, currencies, taxes and countries of the store. Day one |
 | [Configurator and catalog](#configurator-and-catalog) | Configurator · Custom Fields · Reviews · Materials lists | How the configurator pages navigate and what the summary shows; your own extra fields |
-| [Quotes and prices](#quotes-and-prices) | Quotes · Quote and order pages | Automatic or manual pricing, quote validity, who prices (Quotes: Commerce) |
-| [Checkout and payments](#checkout-and-payments) | Checkout · Payment Methods · Shipping · Invoicing · Classic checkout | How customers pay, how goods travel, whether invoices exist |
-| [Customers and sales partners](#customers-and-sales-partners) | Direct customers · Sales partners · Customer Groups · Invitations · Approvals · Customer sign-in · Sign-in security | Who buys from you, on which terms, the customer groups that set prices and payment, who decides requests, how people sign in (mostly Commerce) |
-| [AI assistants](#ai-assistants) | AI Configurator Assistant · Customers' AI Assistants · AI Backend Assistant | The three assistants and what they may do |
+| [Quotes and prices](#quotes-and-prices) | Quotes · Quote and order pages | Automatic or manual pricing, quote validity (Quotes: Commerce) |
+| [Checkout and payments](#checkout-and-payments) | Checkout · Payment Methods · Shipping · Dispatch · Invoicing · Classic checkout | How customers pay, how goods travel, whether invoices exist |
+| [Customers and sales partners](#customers-and-sales-partners) | Direct customers · Sales partners · Customer Groups · Invitations · Website groups · Customer sign-in · Sign-in security | Who buys from you, on which terms, the customer groups that set prices and payment, the website groups, how people sign in (mostly Commerce) |
+| [AI assistants](#ai-assistants) | AI providers · Translations · AI Configurator Assistant · Customers' AI Assistants · AI Backend Assistant | The three assistants and what they may do |
 | [Connections and tracking](#connections-and-tracking) | Connectors · Structured Data and Google Analytics · IP Geolocation tracking | Other systems, search engines, analytics |
 | [Licence and maintenance](#licence-and-maintenance) | Licence key · Maintenance · Analysis and Debugging | Rarely: your licence, data clean-up, debugging switches |
 
@@ -61,8 +61,11 @@ and data protection. Details: [Turn legal and tax features on and off](../legal-
 The shop-wide language setup:
 
 - **Active Languages** — the languages the store runs in. Every translatable field (titles,
-  headings, answers) then shows one input per language.
-- **Shop Manager default language** — the language used for the back office.
+  headings, answers) then shows one input per language. On WordPress the list has the languages of
+  CBX Languages or WPML; tick a new one here to show it in the shop. See
+  [Languages on WordPress](../getting-started/platform/languages-on-wordpress.md).
+- **Default language** — the language that comes first in every form. Only its texts have to be filled in. Where a
+  translation is missing, your shop shows this language. E-mails use it when the customer's language is not known.
 
 ### Time zones
 
@@ -70,6 +73,21 @@ The shop-wide language setup:
   for whoever the store knows nothing better about. *Same as the website* follows the website's
   own setting. The whole order of precedence is in
   [Set the time zones](set-the-time-zones.md).
+
+### Address of your shop
+
+Only on Joomla. WordPress and Magento keep the address themselves.
+
+- **Shop address** — your server sends some e-mails by itself, such as reminders. It does this with
+  [scheduled jobs](../getting-started/schedule-the-recurring-scripts.md) (cron jobs), which run without anybody opening
+  a page of your shop. Such a job cannot see which domain your shop runs on. Enter it here, for example
+  `https://www.example.com`, and the links in these e-mails lead to your shop. If your shop is in a folder, add the
+  folder: `https://www.example.com/shop`.
+
+While the field is empty, CBX works the address out from the website in Store information and from your shop's visits, and
+shows it under the field. Fill it in when that is not the right one, or when your shop can be opened under more than one
+address. Change it when your shop moves to another domain, and on a copy of your shop. The
+dashboard tells you when it differs from the address your shop runs on.
 
 ### Currencies, Taxes and Salutations
 
@@ -100,6 +118,7 @@ How configurator pages navigate and what they show.
 | **Show internal question names in backend** | Useful when several questions share a title |
 | **Show internal answer names in backend** | The same, for answers |
 | **Weight Unit** | The unit shown wherever weights appear |
+| **Length unit** | The unit of every product size in the store, for shipping. Changing it does not convert sizes you already entered |
 
 The two **internal names** switches only change the *back office*. Turn them on while building a
 big configurator — telling three questions called "Colour" apart is much easier with their
@@ -197,18 +216,14 @@ ERP.
 
 ### Quotes
 
-Shown while Commerce is switched on. The rules every new quote follows, and who prices the quotes
-that wait for prices (see
-[Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing)):
+Shown while Commerce is switched on. The rules every new quote follows. Who prices the quotes that
+wait for prices is chosen under **Permissions > Who handles what**, see
+[Price quotes by hand](../orders/quotations-and-saved-carts.md#price-quotes-by-hand-manual-pricing).
 
 | Setting | What it does |
 |---|---|
 | **Pricing of new quotes** | **Automatic pricing** - the customer sees the calculated prices at once - or **Manual pricing**: the quote arrives as a price request, without prices for the customer, until you set and release them on the quote. Customers who may not see prices always get their quotes that way. With **Manual pricing** the storefront shows those customers no prices at all and says "Prices on request" instead; they order through a quote only - see [Quotations and saved carts](../orders/quotations-and-saved-carts.md) |
 | **A quote is valid for** | How many days a new quote can be accepted (1 to 3650). The date is printed on the quote; quotes that exist already keep theirs |
-| *When a quote waits for prices* | A block of its own for the three settings below. A quote waits for prices when the store or a sales partner is set to manual pricing, and always for customers who may not see prices - so the block shows whatever the store-wide pricing is |
-| **Who prices requested quotes** | Who gets the e-mail about a quote that waits for prices (manual pricing): **The sales partner's regional sales manager - else the people chosen below**, or always **The people chosen below** |
-| **People who price quotes** | The accounts told. Only accounts with the permission **Price quotes** are offered |
-| **Website group for quote pricing** | The group of your website that holds **Price quotes**; its access level shows the **Quotes** pricing page. Put the people who price into it |
 
 A sales partner can be set differently on its own record. The quote list shows both settings in
 the line above it - see [Handle quotations and saved carts](../orders/quotations-and-saved-carts.md).
@@ -263,7 +278,9 @@ open it - the entry opens in a dialog over Settings, and closing it brings you b
 - **Payment Methods** — one list; while Commerce is switched on, a second list, **Payment
   providers**, sits below it. See [Set up payment methods](../commerce/set-up-payment-methods.md).
 - **Shipping** — three lists: **Shippers**, **Zones** and **Shipping Methods**. See
-  [Set up shipping](../commerce/set-up-shipping.md).
+  [Set up shipping](../commerce/set-up-shipping.md). Above them, **Offer delivery methods in the checkout** lets customers choose how
+  their order is delivered. Live prices of carriers are set up under **Commerce → Carriers**: see
+  [Show the prices of your carriers](../commerce/show-carriers-prices.md).
 - **Countries and regions** — four lists: **Countries**, **States**, **Counties** and **Cities**, where
   place-specific tax rates are kept. See [Set up taxes](../commerce/set-up-taxes.md).
 
@@ -273,6 +290,13 @@ in its own dialog.
 
 These three groups do not exist on Magento-hosted stores, where Magento owns payment, shipping
 and countries.
+
+### Dispatch
+
+- **Pack and ship orders in CBX** — on, the menu has **Commerce → Dispatch** with everything that is to be shipped. Switch it off if you ship outside CBX.
+- **Text on the packing slip** — a few lines for the customer, in each language of the store.
+
+See [Pack and ship orders](../orders/pack-and-ship.md).
 
 ### Invoicing
 
@@ -322,7 +346,7 @@ who buys for themselves gets a company account - the account colleagues order wi
 | **Turn on direct customers** | The switch for direct customers. Set to **No** when you sell through sales partners only: nobody is offered a company account, the sign-in page no longer offers a customer account, and the group shows this switch and a note saying so. Customers with an account keep it, with their quotes and orders, and the settings below are kept |
 | **Company accounts for direct customers** | **Open to everyone**: a customer sets it up in the customer area and uses it at once. **On request**: the customer fills in an application, it waits under **Commerce › Account requests**, and the company account exists once you approve it |
 
-Who is told about a new company account request is set in the group **Approvals**, below.
+Who is told about a new company account request is set under **Permissions > Who handles what**.
 
 The whole round is in
 [Companies that buy for themselves](../commerce/companies-that-buy-for-themselves.md).
@@ -334,7 +358,7 @@ raise quotes and orders for customers of their own - and on which terms.
 
 | Setting | What it does |
 |---|---|
-| **Turn on sales partners** | The switch for all of it. Set to **No**, customers cannot apply, the sales partner screens and the map are not shown, and the group shows this switch and a note saying so - and the partner settings in other groups hide too: **Website group for sales partners** (Approvals), the sales partners' second sign-in step (Sign-in security) and **AI agents for sales partners**. Partners, territories, their documents and the settings below are kept |
+| **Turn on sales partners** | The switch for all of it. Set to **No**, customers cannot apply, the sales partner screens and the map are not shown, and the group shows this switch and a note saying so - and the partner settings in other groups hide too: **Website group for sales partners** (Website groups), the sales partners' second sign-in step (Sign-in security) and **AI agents for sales partners**. Partners, territories, their documents and the settings below are kept |
 | **Commission** | What a partner earns of the net value of what it sells, at your prices - unless a product or the partner has a percentage of its own |
 | **Share of the overage** | What a partner keeps of what it sells for above your price |
 | **Partners need to name their customers** | Whether a partner's quote or order has to say who it is for |
@@ -343,7 +367,7 @@ raise quotes and orders for customers of their own - and on which terms.
 | **Welcome e-mail** | Subject and text per language. Left empty, the text shown in grey is sent |
 | **What the application asks for** | **Required**, **Optional** or **Not asked**, for each piece of company data |
 
-Who is told about a new request is set in the group **Approvals**.
+Who is told about a new request is set under **Permissions > Who handles what**.
 
 The whole round - requests, approval, commission, territories - is in
 [Work with sales partners](../commerce/work-with-sales-partners.md).
@@ -363,27 +387,24 @@ This list does not exist on Magento-hosted stores.
 Shown while Commerce is switched on. **Invitation links are valid for** - how many days the link in an
 invitation e-mail works. See [Invite people](../commerce/invite-a-sales-partners-employee-or-a-customer.md).
 
-### Approvals
+### Website groups
 
-Shown while Commerce is switched on. Who hears about everything that waits for the store's yes or
-no - account requests, company details changes, AI agent requests and orders, quotes waiting for
-prices - and which groups of your website accounts are put into.
+Shown while Commerce is switched on. The groups of your website that accounts are put into. Who decides
+requests is chosen under **Permissions > Who handles what**.
 
 | Setting | What it does |
 |---|---|
-| **Who decides** | One list per kind of request, and a first list **Every kind** (used by every kind that lists nobody). **Add** finds any account of your website as you type its name or e-mail address; **Remove** takes it off. Being on a list lets somebody decide - in the back office and on the **Approvals** page - and brings one e-mail per new request. Only accounts, no e-mail addresses or groups. |
-| **Website group for approvers** | One group of your website, shown as a tree and searchable. People who approve are added to this group. It only decides who sees the Approvals menu item. |
+| **Website group for approvers** | One group of your website, shown as a tree and searchable. People you name to decide requests or to price quotes are added to this group. It only decides who sees the menu items for that. |
 | **Website group for sales partners** | The group of your website the people of your approved sales partners are put into |
 | **Website group for direct customers** | The group every other customer account is put into |
-| **Website group for approvers** | The group the approvers and administrators of your customers' companies are put into |
+| **Website group for company approvers** | The group the approvers and administrators of your customers' companies are put into |
 
 Accounts are put into their group when they are created and when they sign in. These are groups
 of your website, not customer groups - they show menu items and pages to a kind of account, and
-set no prices. The three group settings are there on Joomla and WordPress only.
+set no prices. The group settings are there on Joomla and WordPress only.
 
-Everybody picked gets one e-mail per new approval, in their own language, and whoever decides first
-decides. The whole round - the permission **Decide approvals**, the **Approvals** page of your
-website, the groups - is in [Decide approvals](../commerce/decide-approvals.md).
+The whole round - who decides, the **Approvals** page of your website, the groups - is in
+[Decide approvals](../commerce/decide-approvals.md).
 
 ### Customer sign-in
 
@@ -410,6 +431,13 @@ choose for it. Each field has a **Check key** button and a note on where that pr
 your data. See [Choose your AI provider](../ai-assistant/choose-your-ai-provider.md).
 
 ![The AI providers group](img/ai-providers-keys.webp)
+
+### Translations
+
+**Provider and model for translations** is the model CBX translates your catalogue with when you add a language and let CBX
+do the work. Leave it on the recommended one unless you have a reason. It needs the key of its provider, which bills it by
+tokens. If your own AI agent translates, it uses its own model and this setting does not matter. See
+[Add a language](add-a-language.md).
 
 ### AI Configurator Assistant
 
@@ -451,8 +479,11 @@ visitors typed**, so the retention setting is a privacy decision, not just house
 - **Customers' AI Assistants (Agentic Storefront)** — whether customers may connect an AI
   assistant of their own to your store, and what it may do there. Behind the switch, in four
   blocks: *Who may connect, and what assistants may do*, *Activity and journal*, *Orders placed by
-  AI agents* and *Agent platforms (ACP, UCP)*. Switched off, the group shows the switch and a note. See
-  [Let customers use their own assistant](../ai-assistant/let-customers-use-their-own-assistant.md).
+  AI agents* and *Agent platforms (ACP, UCP)*. Switched off, the group shows the switch and a note. While it is on, your
+  shop also publishes [a small file that says so](../ai-assistant/let-your-customers-ai-assistants-shop.md#what-an-assistant-can-find-out-before-it-connects).
+  At the end, and independent of the switch: *The assistant in the visitor's browser (experimental)*, off by default, with a field for
+  [your trial tokens](../ai-assistant/let-your-customers-ai-assistants-shop.md#the-assistant-in-the-visitors-browser-experimental).
+  See [Let customers use their own assistant](../ai-assistant/let-customers-use-their-own-assistant.md).
 - **AI Backend Assistant** — the assistant that works with you in the back
   office: whether it is on, which model it uses, what it may change, whether your screen follows it
   and how many safety copies it keeps. Its settings show while it is on. See
@@ -563,7 +594,7 @@ what your customers should be downloading.
 - **Every setting sits in a group.** The groups are the only level that folds; nothing stands
   loose between or after them.
 - While Commerce is switched off, **Quotes**, **Direct customers**, **Sales partners**,
-  **Invitations** and **Approvals** are not shown; the sections *Quotes and prices* and *Customers
+  **Invitations** and **Website groups** are not shown; the sections *Quotes and prices* and *Customers
   and sales partners* say so, with a link to switch Commerce on.
 - Two related screens sit beside Settings: [Store Information](keep-store-information-current.md)
   (your company identity on documents) and [Customer Fields](tailor-the-customer-fields.md)

@@ -18,132 +18,127 @@
  * @see helpers/backofficemap.php getAddressForm()
  * @see assets/javascript/adminassistant.js
  */
-define([], function() {
-	"use strict";
+/** "/administrator/" and "/administrator/index.php" are the same entry point. */
+const entryPoint = (path) => String(path).replace(/index\.php$/, '');
 
-	/** "/administrator/" and "/administrator/index.php" are the same entry point. */
-	const entryPoint = (path) => String(path).replace(/index\.php$/, '');
+const module = {
 
-	const module = {
+	/**
+	 * The form when the server gave none: the parameters in the query string of this page's own entry point.
+	 *
+	 * @param {String} currentHref
+	 * @returns {{style: String, base: String, screenKeys: String[], required: Object}}
+	 */
+	getDefaultForm: function(currentHref) {
+		const here = new URL(currentHref);
+		return {style: 'query', base: here.origin + here.pathname, screenKeys: ['controller'], required: {option: 'com_configbox'}};
+	},
 
-		/**
-		 * The form when the server gave none: the parameters in the query string of this page's own entry point.
-		 *
-		 * @param {String} currentHref
-		 * @returns {{style: String, base: String, screenKeys: String[], required: Object}}
-		 */
-		getDefaultForm: function(currentHref) {
-			const here = new URL(currentHref);
-			return {style: 'query', base: here.origin + here.pathname, screenKeys: ['controller'], required: {option: 'com_configbox'}};
-		},
-
-		/**
-		 * The form the assistant's panel carries, or the default.
-		 *
-		 * @param {Element|null} panel .cb-assistant
-		 * @param {String} currentHref
-		 * @returns {Object}
-		 */
-		getFormOf: function(panel, currentHref) {
-			const raw = panel?.getAttribute('data-cb-backoffice-address') ?? '';
-			if (raw !== '') {
-				try {
-					const form = JSON.parse(raw);
-					if (form && (form.style === 'query' || form.style === 'path') && typeof form.base === 'string') {
-						return form;
-					}
-				}
-				catch (e) {
-					// A broken attribute is the default form, not a dead panel
-				}
-			}
-			return module.getDefaultForm(currentHref);
-		},
-
-		/**
-		 * Reads an address.
-		 *
-		 * @param {String} href Absolute, relative or only a fragment (read against currentHref)
-		 * @param {Object} form @see getFormOf()
-		 * @param {String} currentHref The page the address is read on
-		 * @returns {{params: Object<String, String>, controller: String, focus: String, part: String}|null}
-		 *   null when the address does not lead into this back office. controller '' when the address names no screen (the
-		 *   back office's start page); part is the "Show me" fragment's id (#cb-part-<id>), '' for none.
-		 */
-		read: function(href, form, currentHref) {
-
-			let target;
-			let base;
-
+	/**
+	 * The form the assistant's panel carries, or the default.
+	 *
+	 * @param {Element|null} panel .cb-assistant
+	 * @param {String} currentHref
+	 * @returns {Object}
+	 */
+	getFormOf: function(panel, currentHref) {
+		const raw = panel?.getAttribute('data-cb-backoffice-address') ?? '';
+		if (raw !== '') {
 			try {
-				target = new URL(String(href ?? ''), currentHref);
-				base = new URL(form.base, currentHref);
+				const form = JSON.parse(raw);
+				if (form && (form.style === 'query' || form.style === 'path') && typeof form.base === 'string') {
+					return form;
+				}
 			}
 			catch (e) {
+				// A broken attribute is the default form, not a dead panel
+			}
+		}
+		return module.getDefaultForm(currentHref);
+	},
+
+	/**
+	 * Reads an address.
+	 *
+	 * @param {String} href Absolute, relative or only a fragment (read against currentHref)
+	 * @param {Object} form @see getFormOf()
+	 * @param {String} currentHref The page the address is read on
+	 * @returns {{params: Object<String, String>, controller: String, focus: String, part: String}|null}
+	 *   null when the address does not lead into this back office. controller '' when the address names no screen (the
+	 *   back office's start page); part is the "Show me" fragment's id (#cb-part-<id>), '' for none.
+	 */
+	read: function(href, form, currentHref) {
+
+		let target;
+		let base;
+
+		try {
+			target = new URL(String(href ?? ''), currentHref);
+			base = new URL(form.base, currentHref);
+		}
+		catch (e) {
+			return null;
+		}
+
+		// Same site as the page it is read on: the base's own origin may be the configured one, the page's is the real one
+		if (target.origin !== new URL(currentHref).origin) {
+			return null;
+		}
+
+		const params = {};
+
+		if (form.style === 'path') {
+
+			const basePath = base.pathname.replace(/\/?$/, '/');
+			const path = target.pathname.replace(/\/?$/, '/');
+			// Magento leaves out the action "index" when an address has no parameters
+			const shortBase = basePath.replace(/index\/$/, '');
+
+			let rest;
+			if (path.indexOf(basePath) === 0) {
+				rest = path.substring(basePath.length);
+			}
+			else if (path === shortBase) {
+				rest = '';
+			}
+			else {
 				return null;
 			}
 
-			// Same site as the page it is read on: the base's own origin may be the configured one, the page's is the real one
-			if (target.origin !== new URL(currentHref).origin) {
-				return null;
+			const segments = rest.split('/').filter((segment) => segment !== '');
+			for (let i = 0; i + 1 < segments.length; i += 2) {
+				params[decodeURIComponent(segments[i])] = decodeURIComponent(segments[i + 1]);
 			}
 
-			const params = {};
+		}
+		else if (entryPoint(target.pathname) !== entryPoint(base.pathname)) {
+			return null;
+		}
 
-			if (form.style === 'path') {
+		// The query string counts in both styles (Magento takes some parameters there as well)
+		target.searchParams.forEach((value, key) => {
+			params[key] = value;
+		});
 
-				const basePath = base.pathname.replace(/\/?$/, '/');
-				const path = target.pathname.replace(/\/?$/, '/');
-				// Magento leaves out the action "index" when an address has no parameters
-				const shortBase = basePath.replace(/index\/$/, '');
+		const required = form.required || {};
+		const mismatch = Object.keys(required).some((key) => params[key] !== undefined && params[key] !== required[key]);
+		if (mismatch) {
+			return null;
+		}
 
-				let rest;
-				if (path.indexOf(basePath) === 0) {
-					rest = path.substring(basePath.length);
-				}
-				else if (path === shortBase) {
-					rest = '';
-				}
-				else {
-					return null;
-				}
+		const screenKeys = Array.isArray(form.screenKeys) && form.screenKeys.length ? form.screenKeys : ['controller'];
+		const controller = screenKeys.map((key) => params[key] || '').find((value) => value !== '') || '';
+		const found = /^#cb-part-([a-z0-9]+)$/i.exec(target.hash);
 
-				const segments = rest.split('/').filter((segment) => segment !== '');
-				for (let i = 0; i + 1 < segments.length; i += 2) {
-					params[decodeURIComponent(segments[i])] = decodeURIComponent(segments[i + 1]);
-				}
+		return {
+			params: params,
+			controller: controller,
+			focus: params.focus || '',
+			part: found ? found[1] : '',
+		};
 
-			}
-			else if (entryPoint(target.pathname) !== entryPoint(base.pathname)) {
-				return null;
-			}
+	},
 
-			// The query string counts in both styles (Magento takes some parameters there as well)
-			target.searchParams.forEach((value, key) => {
-				params[key] = value;
-			});
+};
 
-			const required = form.required || {};
-			const mismatch = Object.keys(required).some((key) => params[key] !== undefined && params[key] !== required[key]);
-			if (mismatch) {
-				return null;
-			}
-
-			const screenKeys = Array.isArray(form.screenKeys) && form.screenKeys.length ? form.screenKeys : ['controller'];
-			const controller = screenKeys.map((key) => params[key] || '').find((value) => value !== '') || '';
-			const found = /^#cb-part-([a-z0-9]+)$/i.exec(target.hash);
-
-			return {
-				params: params,
-				controller: controller,
-				focus: params.focus || '',
-				part: found ? found[1] : '',
-			};
-
-		},
-
-	};
-
-	return module;
-
-});
+export default module;

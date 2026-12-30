@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelReviews::getPropertyDefinitions()
- * Table:      #__configbox_reviews
+ * Source:     Rovexo\CbxCore\Store\Models\ReviewsModel::getPropertyDefinitions()
+ * Table:      #__cbx_reviews
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelReviews, not here.
+ * Rovexo\CbxCore\Store\Models\ReviewsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_reviews record, as returned by
- * ConfigboxModelReviews::getRecord() and ::getRecords().
+ * Shape of one #__cbx_reviews record, as returned by
+ * Rovexo\CbxCore\Store\Models\ReviewsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.

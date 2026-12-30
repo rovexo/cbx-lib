@@ -395,6 +395,7 @@ class ConfigboxApiResourceSchemas {
 		return self::obj(array(
 			'commission' => self::ref('Money', 'Commission the sales partner earns on the document (net).'),
 			'overage' => self::ref('Money', 'Its share of what it charges its customer above the store\'s price (net).'),
+			'deducted' => self::ref('Money', 'What refunds of the order took back from the commission and the overage share (net, positive), where the store deducts it (setting `partner_refund_deduction`); zero otherwise and for a quote.'),
 			'partnerTotalNet' => self::dec('Net total at the prices the partner charges its own customer, or null.'),
 			'partnerTotalTax' => self::dec('The tax on that total, or null.'),
 			'partnerTotalGross' => self::dec('That total with tax, or null.'),
@@ -521,7 +522,7 @@ class ConfigboxApiResourceSchemas {
 		return self::body(array(
 			'id' => self::int('The order\'s id.', false),
 			'number' => self::str('The order number the customer sees.', false),
-			'status' => self::enum(ConfigboxCommerceEnums::keys('orderStatus'), 'pending, confirmed, shipped, completed or cancelled.', false),
+			'status' => self::enum(ConfigboxCommerceEnums::keys('orderStatus'), 'pending, confirmed, partly_shipped (part of it has left), shipped, completed or cancelled.', false),
 			'paid' => self::bool('Whether the order is paid.'),
 			'paidAt' => self::dateTime('When it was paid.'),
 			'currency' => self::str('ISO 4217 code of every amount in the order, fixed when it was placed (a change is refused with 422).', false),

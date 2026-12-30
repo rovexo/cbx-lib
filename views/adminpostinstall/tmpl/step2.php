@@ -22,6 +22,6 @@ defined('CB_VALID_ENTRY') or die();
 
 	</div>
 
-	<a class="btn btn-primary float-end trigger-store-languages" data-next-step="<?php echo ($this->platformName == 'magento2') ? '6':'3';?>"><?php echo KText::_('Next');?></a>
+	<a class="btn btn-primary float-end trigger-store-languages" data-next-step="<?php echo $this->stepAfterLanguages;?>"><?php echo KText::_('Next');?></a>
 
 </div>

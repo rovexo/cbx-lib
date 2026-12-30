@@ -17,7 +17,7 @@ where you order an add-on or try one free for 4 weeks.
 
 The configurator (products, rules, calculations), the shop with cart, checkout, payments, shipping
 and taxes, quotes and orders with the deal pipeline, company accounts with approvals, documents and
-PDFs, all languages, site search, and the command line for deployments and maintenance. One live
+PDFs, all languages (with the translations you write yourself), site search, and the command line for deployments and maintenance. One live
 address plus three test addresses.
 
 ## The three add-ons
@@ -25,7 +25,7 @@ address plus three test addresses.
 | Add-on | What it adds |
 |---|---|
 | **Sales partner portal** | Sales partners with their own area, commission and partner prices, regional sales managers, sales territories and the map. |
-| **AI agents, procurement and API** | The store's REST API and webhooks (for example an ERP or CRM sync), the AI assistant on your website and the conversation insights, the AI tools for your back office, your customers' own AI agents, purchasing systems (PunchOut, purchase orders), AI checkout platforms, and API keys and webhooks for your customers. |
+| **AI agents, procurement and API** | The store's REST API and webhooks (for example an ERP or CRM sync), the AI assistant on your website and the conversation insights, the AI tools for your back office, [the translation of your catalogue by AI](add-a-language.md), your customers' own AI agents, purchasing systems (PunchOut, purchase orders), AI checkout platforms, and API keys and webhooks for your customers. |
 | **Bill of materials** | Materials lists per product, parts from your ERP, the materials of every order and the production sheet, and the hand-over to your ERP. |
 
 Some parts need two add-ons: the materials part of the API and of webhooks needs **Bill of

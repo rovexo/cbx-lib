@@ -49,7 +49,7 @@ describes in its §0: declare the field on the type, rewrite the stored terms of
 terms with `ConfigboxRulesJsonHelper::walk()` from a customization update script, then delete the
 class. A term item reads `{"type":"QuestionProperty","questionId":42,"field":"area","fallbackValue":"0"}`
 — `fallbackValue` in place of a rule's `operator`/`value`; the formulas live in
-`#__configbox_calculation_formulas.calc`, so that is the column the script rewrites.
+`#__cbx_calculation_formulas.calc` (old name `#__configbox_calculation_formulas`), so that is the column the script rewrites.
 
 Write a term class only when the number comes from somewhere that is not a question.
 
@@ -58,13 +58,13 @@ Write a term class only when the number comes from somewhere that is not a quest
 ## 1. How a term type resolves to your class
 
 Unlike question types, term classes are loaded **eagerly**.
-`ConfigboxCalcTerm::loadTermClasses()` (`classes/ConfigboxCalcTerm.php:75`) `include_once`s every
+`ConfigboxCalcTerm::loadTermClasses()` (`classes/ConfigboxCalcTerm.php`) `include_once`s every
 `.php` file in core `classes/calc_term_types/` **and** in
 `getDirCustomization()/calc_term_types/`. There is no autoloader involvement and no registration
 step: dropping the file in is the installation.
 
 The type *name* is derived from the class name by stripping either accepted prefix
-(`getTermTypeNames()`, `classes/ConfigboxCalcTerm.php:130`):
+(`getTermTypeNames()`, `classes/ConfigboxCalcTerm.php`):
 
 ```php
 $className = str_replace('ConfigboxCalcTerm', '', $className);   // built-ins
@@ -80,7 +80,7 @@ getDirCustomization()/calc_term_types/CustomCalcTermStock.php  ← yours     →
 
 That suffix is what gets stored as `"type":"Stock"` in the formula's JSON, so **renaming the class
 breaks every calculation already using it**. Treat the suffix as a published identifier. The type
-list is built from the FILE names in the two folders (`getTermClassNames()`, `:101`), so name the
+list is built from the FILE names in the two folders (`getTermClassNames()`), so name the
 file after the class.
 
 ---
@@ -88,14 +88,14 @@ file after the class.
 ## 2. The contract: three abstract methods
 
 `ConfigboxCalcTerm` is abstract with exactly three methods to implement
-(`classes/ConfigboxCalcTerm.php:169-186`). Two of them are admin-side; only one runs on the
+(`classes/ConfigboxCalcTerm.php`). Two of them are admin-side; only one runs on the
 storefront.
 
 | Method | Runs | Job |
 |---|---|---|
 | `getTermsPanelHtml($calculationId, $productId)` | Formula editor | The panel shown when your entry under **"Other terms"** (below the product's questions and the Regarding Question) is clicked: a `<ul class="cb-calc-terms-list">` of `<li>` chips the admin drags into the formula |
 | `getTermHtml($termData, $forEditing = true)` | Formula editor | Render one term as a chip: `span.item.term` with `data-type` and your `data-*` keys, a `cb-calc-term-name` span, and an `<input class="input" data-data-key="…">` for anything the admin types (a read-only `cb-calc-term-value` span when `$forEditing` is false) |
-| `getTermResult($termData, $selections, $regardingQuestionId = null, $regardingAnswerId = null, $allowNonNumeric = false)` | **Every price calculation** | The value the term contributes |
+| `getTermResult($termData, $selections, $regardingQuestionId = null, $regardingAnswerId = null, $allowNonNumeric = false)` | **Every price calculation** | The value the term contributes: a number, or a text where `$allowNonNumeric` is true. Never an expression |
 
 `$termData` is your own shape: every `data-*` attribute of the chip (kebab-case to camelCase) plus
 every `.input` value under its `data-data-key`, exactly as `calc-editor.js` harvests them; the
@@ -135,7 +135,7 @@ if (!ConfigboxQuestion::questionExists($questionId)) {
 }
 ```
 
-`ConfigboxQuestion::questionExists()` (`classes/ConfigboxQuestion.php:131`) exists for exactly
+`ConfigboxQuestion::questionExists()` (`classes/ConfigboxQuestion.php`) exists for exactly
 this. A placeholder keeps the editor usable and lets the admin remove the term. (The generic question
 term does the same: a deleted question renders as `[deleted question #id]`.)
 

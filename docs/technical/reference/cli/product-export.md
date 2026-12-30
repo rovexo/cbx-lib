@@ -7,7 +7,7 @@ Export products into a transfer package for another install.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:product:export [--sku=<sku>] [--id=<id>] [--out=<out>] [--list]
+php cli/joomla.php configbox:product:export [--sku=<sku>] [--id=<id>] [--out=<path>] [--list] [--format=<format>]
 ```
 
 | | |
@@ -23,10 +23,11 @@ php cli/joomla.php configbox:product:export [--sku=<sku>] [--id=<id>] [--out=<ou
 | `--id` | required, repeatable | Product to export, by ID. Repeatable, and combines with --sku. |  |
 | `--out`, `-o` | required | Where to write the package. Default: ./cbx-products-<UTC timestamp>.zip |  |
 | `--list` | none (a switch) | List the products that could be exported, with their IDs and SKUs, and exit. |  |
+| `--format` | required | With --list: how to print it: table, csv, json, yaml, count. | `table` |
 
 ## Details
 
-The `configbox:product:export` command writes a product and everything belonging to it into a zip you can import into another ConfigBox install.
+The `configbox:product:export` command writes a product and everything belonging to it into a zip you can import into another CBX install.
 
 See what there is to export:
 

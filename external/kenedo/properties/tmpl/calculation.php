@@ -1,5 +1,9 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
+
+use Rovexo\CbxCore\Cbx;
+use Rovexo\CbxCore\Configurator\Calculations\CalculationNames;
+
 /**
  * @var $this KenedoPropertyCalculation
  */
@@ -9,20 +13,8 @@ defined('CB_VALID_ENTRY') or die();
 // would offer EVERY product's calculations. @see KenedoModel::getRuleScopeProductId
 $productId = $this->model->getRuleScopeProductId($this->data);
 
-// Prepare the calculations for conditions
-$calcModel = KenedoModel::getModel('ConfigboxModelCalculations');
-
-// If we got a product ID, we load only that product's calculations. Here we prepare the filter instruction
-$filter = ($productId) ? array('calculations.product_id' => $productId) : array();
-
-// Get the calculations for the dropdown
-$calculations = $calcModel->getRecords($filter, array(), array('propertyName' => 'name', 'direction' => 'ASC'));
-
-// Prepare the dropdown filters
-$options = array($this->getPropertyDefinition('defaultlabel', KText::_('No calculation')));
-foreach ($calculations as $calculation) {
-	$options[$calculation->id] = $calculation->name;
-}
+// Prepare the dropdown filters. Without a product: every calculation
+$options = array($this->getPropertyDefinition('defaultlabel', KText::_('No calculation'))) + Cbx::get(CalculationNames::class)->get((int) $productId);
 
 // Convenience var for the currently selected calculation
 $selectedId = $this->data->{$this->propertyName};

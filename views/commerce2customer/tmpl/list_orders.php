@@ -16,6 +16,7 @@ defined('CB_VALID_ENTRY') or die();
 					<th><?php echo KText::_('COMMERCE2_STORE_QUOTE_STATUS');?></th>
 					<?php if ($this->listShowAuthor) { ?><th><?php echo KText::_('COMMERCE2_CUSTOMER_COLUMN_ORDERED_BY', 'Ordered by');?></th><?php } ?>
 					<th class="num"><?php echo hsc($this->listTotalLabel);?></th>
+					<?php if ($this->shipmentsByOrder) { ?><th><?php echo KText::_('CHECKOUT_DELIVERY_LABEL', 'Delivery');?></th><?php } ?>
 					<th><?php echo KText::_('Date');?></th>
 					<th></th>
 				</tr>
@@ -40,6 +41,12 @@ defined('CB_VALID_ENTRY') or die();
 						<?php } else { ?>
 							<?php echo cbdocprice(isset($this->hostCharges[$order->id]) ? $this->hostCharges[$order->id]['grandTotal'] : $order->total_gross, $order);?>
 						<?php } ?></td>
+						<?php // Where its parcels are: only on a page where an order has some
+						if ($this->shipmentsByOrder) { ?>
+							<td class="c2p-order-delivery" data-label="<?php echo hsc(KText::_('CHECKOUT_DELIVERY_LABEL', 'Delivery'));?>">
+								<?php echo \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Sales\Shipping\Shipments\ShipmentListCell::class)->getHtml($this->shipmentsByOrder[$order->id] ?? array(), (string) $order->status);?>
+							</td>
+						<?php } ?>
 						<td data-label="<?php echo hsc(KText::_('Date'));?>"><?php echo hsc(KenedoTimeHelper::getFormatted($order->created_at, 'date'));?></td>
 						<td class="c2p-actions">
 							<a class="commerce2-customer-order-open" href="<?php echo $this->orderUrls[$order->id];?>"><?php echo KText::_('COMMERCE2_STORE_QUOTE_VIEW');?></a>

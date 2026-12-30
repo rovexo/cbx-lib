@@ -35,7 +35,8 @@ class ConfigboxGroupBackfill {
 	 * What a run would do (or does).
 	 *
 	 * @param bool $dryRun true: decide only, change nothing
-	 * @return array added (role => number), accounts (id, name, email, roles added, why), uncertain
+	 * @return array{added: array{partners: int, customers: int, approvers: int}, accounts: list<array{id: int, name: string, email: string, roles: list<string>, why: list<string>}>, uncertain: list<array{id: int, name: string, email: string}>, skipped: int, groupsMissing: list<string>}
+	 *         added (role => number), accounts (id, name, email, roles added, why), uncertain
 	 *               (id, name, email), skipped (number of back-office and blocked accounts), groupsMissing (titles)
 	 */
 	public static function run($dryRun = true) {
@@ -210,8 +211,8 @@ class ConfigboxGroupBackfill {
 
 		// The shop's customer record: its customer group, the company and country it was given.
 		$db->setPreparedQuery("SELECT u.`group_id`, u.`billing_company_name`, u.`billing_country_id`, g.`title` AS group_title
-			FROM `#__configbox_users` AS u
-			LEFT JOIN `#__configbox_groups` AS g ON g.`id` = u.`group_id`
+			FROM `#__cbx_users` AS u
+			LEFT JOIN `#__cbx_groups` AS g ON g.`id` = u.`group_id`
 			WHERE u.`platform_user_id` = :user AND u.`is_temporary` = 0
 			ORDER BY u.`id` DESC", array('user' => (int) $userId));
 		$record = $db->loadObject();
@@ -317,8 +318,8 @@ class ConfigboxGroupBackfill {
 		}
 
 		// The shop's own checkout (orders of the ConfigBox customer record behind the account).
-		if (!$roles && ConfigboxUpdateHelper::tableExists('#__cbcheckout_order_records')) {
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbcheckout_order_records` AS o INNER JOIN `#__configbox_users` AS u ON u.`id` = o.`user_id` WHERE u.`platform_user_id` = ?", array((int) $platformUserId));
+		if (!$roles && ConfigboxUpdateHelper::tableExists('#__cbx_classic_order_records')) {
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_classic_order_records` AS o INNER JOIN `#__cbx_users` AS u ON u.`id` = o.`user_id` WHERE u.`platform_user_id` = ?", array((int) $platformUserId));
 			if ((int) $db->loadResult() > 0) {
 				$roles[] = 'customers';
 				$why[] = 'ordered in the shop';

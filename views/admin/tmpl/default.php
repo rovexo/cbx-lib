@@ -5,7 +5,6 @@ defined('CB_VALID_ENTRY') or die();
 <div <?php echo $this->getViewAttributes();?>>
 
 	<div class="configbox-heading clearfix">
-		<div class="configbox-logo"></div>
 		<div class="right-part"></div>
 		<div class="messages-wrapper"></div>
 	</div>
@@ -14,7 +13,8 @@ defined('CB_VALID_ENTRY') or die();
 
 		<?php if (!$this->menuInHostMenu) { ?>
 		<div class="cb-admin-menu-col col-sm-6 col-md-4 col-lg-3">
-			<?php if ($this->menuInHostSidebar && $this->hostSidebarPlatform == 'wordpress') { ?>
+			<?php // By name, here and below: the scripts know the elements of wp-admin's menu and of Joomla's sidebar
+			if ($this->menuInHostSidebar && $this->hostSidebarPlatform == 'wordpress') { ?>
 				<?php // Phones: the menu is folded behind this row, so that the page's content comes first (configbox/disclosure
 				      // opens and closes it; the script below closes it to begin with; wider screens do not show the row) ?>
 				<button type="button" class="cb-disclosure cb-admin-menu-toggle" aria-expanded="false" aria-controls="cb-admin-menu"><?php echo KText::_('ADMIN_MENU_PHONE_TOGGLE', 'CBX menu');?></button>
@@ -88,6 +88,9 @@ defined('CB_VALID_ENTRY') or die();
 					// MetisMenu, which would otherwise take the menu's nested lists for its own submenus
 					// (collapsing them and hijacking their first links).
 					// The column goes right away too, so the page does not draw it first.
+					// Older Joomla (4) writes no open entries: it opens them by script, where a list inside a
+					// closed one gets stuck. There the entry stays closed until MetisMenu is done, and then it
+					// and Components around it are opened here.
 					// Styles: css/hosts/joomla-admin-atum-sidebar.css.
 					(() => {
 						const view = document.currentScript.closest('.view-admin');
@@ -97,14 +100,18 @@ defined('CB_VALID_ENTRY') or die();
 							return;
 						}
 						const entry = link.parentElement;
+						const outerList = entry.parentElement;
+						const isOpen = outerList.classList.contains('mm-show');
 						view.classList.add('cb-menu-in-host-sidebar');
-						entry.classList.add('parent', 'mm-active', 'cb-host-sidebar-item');
+						entry.classList.add('parent', 'cb-host-sidebar-item');
+						entry.classList.toggle('mm-active', isOpen);
 						link.classList.remove('no-dropdown', 'mm-active');
 						link.classList.add('has-arrow');
 						link.removeAttribute('aria-current');
 						const list = document.createElement('ul');
 						list.id = 'menu-cbx';
-						list.className = 'mm-collapse collapse-level-2 mm-show cb-host-sidebar-list';
+						list.className = 'mm-collapse collapse-level-2 cb-host-sidebar-list';
+						list.classList.toggle('mm-show', isOpen);
 						const holder = document.createElement('li');
 						holder.className = 'cb-host-sidebar-holder';
 						list.appendChild(holder);
@@ -113,6 +120,13 @@ defined('CB_VALID_ENTRY') or die();
 							menu.classList.add('cb-host-sidebar-menu');
 							holder.appendChild(menu);
 							link.closest('#wrapper, body').classList.add('cb-has-host-sidebar-menu');
+							if (!isOpen) {
+								[list, outerList].forEach((opened) => {
+									opened.classList.add('mm-show');
+									opened.parentElement.classList.add('mm-active');
+									opened.parentElement.querySelector(':scope > a')?.setAttribute('aria-expanded', 'true');
+								});
+							}
 						});
 					})();
 				</script>

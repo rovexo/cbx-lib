@@ -83,7 +83,7 @@ interface CbxQuoteResource {
 	/** Where the document is taxed, and the customer's tax exemption. */
 	taxPlace: { taxationCountry: string | null; deliveryCountry: string | null; oss: boolean; exemptionId: number | null; exemptionCertificate: string | null };
 	/** What the sales partner that raised the document earns; null without a partner. */
-	partner: { commission: CbxMoney | null; overage: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
+	partner: { commission: CbxMoney | null; overage: CbxMoney | null; deducted: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
 	/** The sales partner's deal on its quote - its sales tracking towards its customer, separate from the quote's status. Null for a quote no sales partner raised; served to the store and that partner only. Changed with the action deal. */
 	deal: { status: "open" | "won" | "lost"; isWon: boolean; isClosed: boolean; stageId: number | null; stageKey: string | null; stageName: string | null; stagePosition: number | null; probability: number | null; value: string | null; currency: string | null; expectedCloseDate: string | null; lostReason: string | null; stageChangedAt: string | null; wonAt: string | null; lostAt: string | null; closedAt: string | null } | null;
 	/** A colleague's approval of an order above the buyer's limit; null when none was asked. */
@@ -130,8 +130,8 @@ interface CbxOrderResource {
 	id: number;
 	/** The order number the customer sees. */
 	number: string;
-	/** pending, confirmed, shipped, completed or cancelled. */
-	status: "pending" | "confirmed" | "shipped" | "completed" | "cancelled";
+	/** pending, confirmed, partly_shipped (part of it has left), shipped, completed or cancelled. */
+	status: "pending" | "confirmed" | "partly_shipped" | "shipped" | "completed" | "cancelled";
 	/** Whether the order is paid. */
 	paid: boolean;
 	/** When it was paid. ISO 8601, UTC. */
@@ -187,7 +187,7 @@ interface CbxOrderResource {
 	/** Where the document is taxed, and the customer's tax exemption. */
 	taxPlace: { taxationCountry: string | null; deliveryCountry: string | null; oss: boolean; exemptionId: number | null; exemptionCertificate: string | null };
 	/** What the sales partner that raised the document earns; null without a partner. */
-	partner: { commission: CbxMoney | null; overage: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
+	partner: { commission: CbxMoney | null; overage: CbxMoney | null; deducted: CbxMoney | null; partnerTotalNet: string | null; partnerTotalTax: string | null; partnerTotalGross: string | null } | null;
 	/** How it was paid. The attempts are GET /commerce/payments?filter[orderId]={id}. */
 	payment: { providerKey: string | null; transactionId: string | null };
 	/** The store's approval of an order an AI agent placed; null when the store holds nothing. */

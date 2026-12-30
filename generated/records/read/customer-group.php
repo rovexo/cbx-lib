@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelCustomerGroups::getPropertyDefinitions()
- * Table:      #__configbox_groups
+ * Source:     Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::getPropertyDefinitions()
+ * Table:      #__cbx_groups
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelCustomerGroups, not here.
+ * Rovexo\CbxCore\Customer\Models\CustomerGroupsModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
- * Shape of one #__configbox_groups record, as returned by
- * ConfigboxModelCustomerGroups::getRecord() and ::getRecords().
+ * Shape of one #__cbx_groups record, as returned by
+ * Rovexo\CbxCore\Customer\Models\CustomerGroupsModel::getRecord() and ::getRecords().
  *
  * getRecord() and getRecords() HYDRATE into this class (KenedoModel::hydrateRecord()); it
  * extends stdClass so dynamic properties stay allowed and consumers keep their loose ways.
@@ -77,7 +77,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $enable_save_order                Enable Save Order. [varchar(1) NOT NULL; logical: boolean]
  * @property string  $enable_see_pricing               Enable price display in configurator and cart. [varchar(1) NOT NULL; logical: boolean]
  * @property int     $id                               ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete. [int unsigned NOT NULL]
- * @property ?int    $joomla_user_group_id             Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. [int unsigned NULL; form-required; references ConfigboxModelPlatformGroups; platforms: joomla, magento2]
+ * @property ?int    $joomla_user_group_id             Platform Group — The user group of your platform CMS. Choose one to assign new customers to that group. [int unsigned NULL; form-required; references Rovexo\CbxCore\Customer\Models\PlatformGroupsModel; only where a customer group stands for a group of the host (Joomla, Magento)]
  * @property string  $order_on_account                 Company accounts may order without paying first — 1: people ordering for a company account (a direct-customer company) of this customer group place the Commerce order at once, on account - no payment step; the order is unpaid with an invoice to follow. 0: they pay online first where an online payment method is offered (the order exists once the payment went through). Approved sales partners always order on account; private customers of the group never do. An observer of `onConfigboxCommerceOrderOnAccount` can change the answer per order. [varchar(1) NOT NULL; logical: boolean]
  * @property ?string $partner_line_prices              Sales partners may change prices — The customer group's level in whether a sales partner (whose company is in this group) may set what it charges its customers: `inherit` - the store setting `partner_line_prices`; `allow`; `deny`. A partner company's own `partner_line_prices` can say otherwise; the most specific level that is not `inherit` decides. [varchar(16) NULL; logical: enum]
  * @property string  $quotation_download               Automated quotation download. [varchar(1) NOT NULL; logical: boolean]
@@ -86,34 +86,34 @@ defined('CB_VALID_ENTRY') or die();
  * @property string  $title                            Name. [varchar(255) NOT NULL; form-required]
  * @property ?string $title_discount_1                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_1_de_DE           derived; de-DE text of `title_discount_1`
- * @property string  $title_discount_1_en_US           derived; en-US text of `title_discount_1`
+ * @property string  $title_discount_1_en_GB           derived; en-GB text of `title_discount_1`
  * @property ?string $title_discount_2                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_2_de_DE           derived; de-DE text of `title_discount_2`
- * @property string  $title_discount_2_en_US           derived; en-US text of `title_discount_2`
+ * @property string  $title_discount_2_en_GB           derived; en-GB text of `title_discount_2`
  * @property ?string $title_discount_3                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_3_de_DE           derived; de-DE text of `title_discount_3`
- * @property string  $title_discount_3_en_US           derived; en-US text of `title_discount_3`
+ * @property string  $title_discount_3_en_GB           derived; en-GB text of `title_discount_3`
  * @property ?string $title_discount_4                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_4_de_DE           derived; de-DE text of `title_discount_4`
- * @property string  $title_discount_4_en_US           derived; en-US text of `title_discount_4`
+ * @property string  $title_discount_4_en_GB           derived; en-GB text of `title_discount_4`
  * @property ?string $title_discount_5                 Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_5_de_DE           derived; de-DE text of `title_discount_5`
- * @property string  $title_discount_5_en_US           derived; en-US text of `title_discount_5`
+ * @property string  $title_discount_5_en_GB           derived; en-GB text of `title_discount_5`
  * @property ?string $title_discount_recurring_1       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_1_de_DE derived; de-DE text of `title_discount_recurring_1`
- * @property string  $title_discount_recurring_1_en_US derived; en-US text of `title_discount_recurring_1`
+ * @property string  $title_discount_recurring_1_en_GB derived; en-GB text of `title_discount_recurring_1`
  * @property ?string $title_discount_recurring_2       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_2_de_DE derived; de-DE text of `title_discount_recurring_2`
- * @property string  $title_discount_recurring_2_en_US derived; en-US text of `title_discount_recurring_2`
+ * @property string  $title_discount_recurring_2_en_GB derived; en-GB text of `title_discount_recurring_2`
  * @property ?string $title_discount_recurring_3       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_3_de_DE derived; de-DE text of `title_discount_recurring_3`
- * @property string  $title_discount_recurring_3_en_US derived; en-US text of `title_discount_recurring_3`
+ * @property string  $title_discount_recurring_3_en_GB derived; en-GB text of `title_discount_recurring_3`
  * @property ?string $title_discount_recurring_4       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_4_de_DE derived; de-DE text of `title_discount_recurring_4`
- * @property string  $title_discount_recurring_4_en_US derived; en-US text of `title_discount_recurring_4`
+ * @property string  $title_discount_recurring_4_en_GB derived; en-GB text of `title_discount_recurring_4`
  * @property ?string $title_discount_recurring_5       Title. [derived, not a column of this table; translatable; records also carry one <name>_<languageTag> key per active language, e.g. title_en_GB]
  * @property string  $title_discount_recurring_5_de_DE derived; de-DE text of `title_discount_recurring_5`
- * @property string  $title_discount_recurring_5_en_US derived; en-US text of `title_discount_recurring_5`
+ * @property string  $title_discount_recurring_5_en_GB derived; en-GB text of `title_discount_recurring_5`
  * @property ?string $tracking_name                    Name in reports — `customer_group` in GA4, at most 36 characters. Empty: the group's title. [varchar(36) NULL]
  */
 class ConfigboxRecordCustomerGroup extends stdClass {}

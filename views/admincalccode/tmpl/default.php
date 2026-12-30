@@ -3,6 +3,9 @@ defined('CB_VALID_ENTRY') or die();
 /** @var $this ConfigboxViewAdmincalccode */
 ?>
 <div <?php echo $this->getViewAttributes();?>>
+	<?php if ($this->lockedNote !== '') { ?>
+		<div class="alert alert-info cb-calccode-locked"><?php echo hsc($this->lockedNote);?></div>
+	<?php } ?>
 	<div class="cb-fields">
 
 		<?php

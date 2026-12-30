@@ -2,18 +2,18 @@
 /**
  * GENERATED FILE - DO NOT EDIT.
  *
- * Source:     ConfigboxModelPaymentProvider::getPropertyDefinitions()
+ * Source:     Rovexo\CbxCore\Payment\Models\PaymentProviderModel::getPropertyDefinitions()
  * Table:      #__cbx_payment_provider
  * Regenerate: php cli/joomla.php configbox:generate-types
  *
  * Hand edits are lost on the next run. Logic that belongs to this entity belongs in
- * ConfigboxModelPaymentProvider, not here.
+ * Rovexo\CbxCore\Payment\Models\PaymentProviderModel, not here.
  */
 defined('CB_VALID_ENTRY') or die();
 
 /**
  * WRITE shape of one #__cbx_payment_provider record - the storage-data object
- * ConfigboxModelPaymentProvider::getDataFromRequest() assembles and prepareForStorage(),
+ * Rovexo\CbxCore\Payment\Models\PaymentProviderModel::getDataFromRequest() assembles and prepareForStorage(),
  * validateData() and store() consume. The read-side twin is ConfigboxRecordPaymentProvider.
  *
  * Nothing hydrates into this class - the pipeline builds plain objects. It exists so code
@@ -29,7 +29,7 @@ defined('CB_VALID_ENTRY') or die();
  * @property string      $settings     Settings — The provider's credentials and options (API keys, webhook secret, test mode), as the provider's form sets them. Sensitive: stored, never returned by an API read.
  * @property bool|string $test_mode    Test mode — Whether the provider runs against its sandbox. Payments taken in test mode are not real.
  * @property string|null $title_de_DE  de-DE text of `title`; NULL when the request did not carry it
- * @property string|null $title_en_US  en-US text of `title`; NULL when the request did not carry it
+ * @property string|null $title_en_GB  en-GB text of `title`; NULL when the request did not carry it
  * @property string      $updated_at   Last changed — When this record was last written. Maintained automatically - never send it.
  *
  * Assembled under OTHER keys, so they carry no property of their own here:

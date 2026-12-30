@@ -55,7 +55,7 @@ class ConfigboxRecommendationVendorSend extends ConfigboxChatVendorRelayHelper {
 		$outcome = self::sendBatch(rtrim($base, '/').'/v1/recommendations', $install, $batch, $includeVerbatim);
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendation_relays` WHERE `recommendation_id` = :id", array('id' => (int) $id));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendation_relays` WHERE `recommendation_id` = :id", array('id' => (int) $id));
 		$log = $db->loadObject();
 
 		if ($outcome['sent'] > 0) {
@@ -188,7 +188,7 @@ class ConfigboxRecommendationVendorSend extends ConfigboxChatVendorRelayHelper {
 	protected static function loadLogs(array $ids) {
 
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `recommendation_id`, `status`, `last_error`, `hub_id` FROM `#__configbox_chat_recommendation_relays` WHERE `recommendation_id` IN (?)", array($ids));
+		$db->setPreparedQuery("SELECT `recommendation_id`, `status`, `last_error`, `hub_id` FROM `#__cbx_chat_recommendation_relays` WHERE `recommendation_id` IN (?)", array($ids));
 
 		$logs = array();
 		foreach ((array) $db->loadObjectList() as $log) {
@@ -209,19 +209,19 @@ class ConfigboxRecommendationVendorSend extends ConfigboxChatVendorRelayHelper {
 
 		$db = KenedoPlatform::getDb();
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendations` WHERE `id` = :id AND `stakeholder` = 'vendor'", array('id' => (int) $id));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendations` WHERE `id` = :id AND `stakeholder` = 'vendor'", array('id' => (int) $id));
 		$row = $db->loadObject();
 
 		if (!$row) {
 			return null;
 		}
 
-		$db->setPreparedQuery("SELECT * FROM `#__configbox_chat_recommendation_evidence` WHERE `recommendation_id` = :id ORDER BY `created_at` ASC, `id` ASC", array('id' => (int) $id));
+		$db->setPreparedQuery("SELECT * FROM `#__cbx_chat_recommendation_evidence` WHERE `recommendation_id` = :id ORDER BY `created_at` ASC, `id` ASC", array('id' => (int) $id));
 		$row->evidence = (array) $db->loadObjectList();
 
 		$db->setPreparedQuery("
-		SELECT COUNT(DISTINCT c.`user_id`) FROM `#__configbox_chat_recommendation_evidence` e
-		INNER JOIN `#__configbox_chat_conversations` c ON c.`id` = e.`conversation_id`
+		SELECT COUNT(DISTINCT c.`user_id`) FROM `#__cbx_chat_recommendation_evidence` e
+		INNER JOIN `#__cbx_chat_conversations` c ON c.`id` = e.`conversation_id`
 		WHERE e.`recommendation_id` = :id", array('id' => (int) $id));
 		$visitors = (int) $db->loadResult();
 

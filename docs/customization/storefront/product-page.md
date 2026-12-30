@@ -301,9 +301,9 @@ its own in `system_overrides/`.
 
 What the templates have to show, where it comes from, and its shape. Every template reads from
 `$this`, the view object; each view class declares its properties with doc comments, so these files
-are the list of what a template can use: `views/product/view.html.php`,
-`views/productmedia/view.html.php`, `views/productdetailpanes/view.html.php`,
-`views/reviews/view.html.php` and `views/reviewform/view.html.php`.
+are the list of what a template can use: `ProductView.php`, `ProductMediaView.php` and
+`ProductDetailPanesView.php` in `src/Catalog/Views/`, `ReviewsView.php` and `ReviewFormView.php` in
+`src/Store/Views/`.
 
 ### Data: the product page
 

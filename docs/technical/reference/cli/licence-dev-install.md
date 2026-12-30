@@ -29,9 +29,9 @@ The `configbox:licence:dev-install` command gives a DEVELOPMENT site (localhost,
 Run it once per development site and per worktree slot, with the site's host - the entitlement is bound to the address:
 
 ```
-HTTP_HOST=cbx-joomla.ddev.site php cli/joomla.php configbox:licence:dev-install
-HTTP_HOST=cbx-joomla.ddev.site php cli/joomla.php configbox:licence:dev-install --addons=portal,ai
-HTTP_HOST=cbx-joomla.ddev.site php cli/joomla.php configbox:licence:dev-install --remove
+HTTP_HOST=shop.ddev.site php cli/joomla.php configbox:licence:dev-install
+HTTP_HOST=shop.ddev.site php cli/joomla.php configbox:licence:dev-install --addons=portal,ai
+HTTP_HOST=shop.ddev.site php cli/joomla.php configbox:licence:dev-install --remove
 ```
 
 ## Exit codes

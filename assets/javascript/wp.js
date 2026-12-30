@@ -1,34 +1,33 @@
 /**
  * @module configbox/wp
  */
-define(['cbj', 'configbox/configurator', 'configbox/server'], function(cbj, configurator, server) {
+import cbj from 'cbj';
+import configurator from 'configbox/configurator';
+import server from 'configbox/server';
 
-	"use strict";
+/**
+ * @exports configbox/wp
+ */
+var module = {
 
-	/**
-	 * @exports configbox/wp
-	 */
-	var module = {
+	loadConfigurator: function() {
 
-		loadConfigurator: function() {
+		var view = cbj('.view-wpconfigurator');
 
-			var view = cbj('.view-wpconfigurator');
+		var data = {
+			"pageId": view.data('page-id')
+		};
 
-			var data = {
-				"pageId": view.data('page-id')
-			};
+		server.injectHtml(
+			view,
+			'wpconfigurator',
+			'getConfiguratorHtml',
+			data, function() {
+				cbj(document).trigger('cbConfiguratorInjected');
+			});
 
-			server.injectHtml(
-				view,
-				'wpconfigurator',
-				'getConfiguratorHtml',
-				data, function() {
-					cbj(document).trigger('cbConfiguratorInjected');
-				});
+	}
 
-		}
+};
 
-	};
-
-	return module;
-});
+export default module;

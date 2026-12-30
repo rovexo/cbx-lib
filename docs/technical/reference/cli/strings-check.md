@@ -25,7 +25,7 @@ php cli/joomla.php configbox:strings:check [--list]
 
 The `configbox:strings:check` command loads every model of the component and of the customization folder, reads its fields (getProperties(), a store's own fields included) and collects the language type (langType) of each translatable one.
 
-A translatable text is stored in #__configbox_strings under its field's language type and the record's id. Two fields with one type write into the same rows wherever their records' ids meet, and saving one deletes or overwrites the other. Each translatable field needs a type of its own.
+A translatable text is stored in #__cbx_strings under its field's language type and the record's id. Two fields with one type write into the same rows wherever their records' ids meet, and saving one deletes or overwrites the other. Each translatable field needs a type of its own.
 
 ```
 php cli/joomla.php configbox:strings:check          fail on a type two fields share

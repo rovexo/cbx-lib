@@ -10,7 +10,7 @@ defined('CB_VALID_ENTRY') or die();
  * them cannot configure nginx. A limit that exists only where an operator set one up does not exist
  * for most installs - and these endpoints went live to the open internet the day the store did.
  *
- * Fixed windows in one table (`#__configbox_rate_limits`: bucket, window_start, hits), one
+ * Fixed windows in one table (`#__cbx_rate_limits`: bucket, window_start, hits), one
  * INSERT ... ON DUPLICATE KEY UPDATE per request. A fixed window lets a burst of twice the limit
  * straddle a boundary; that is fine for what this is for (keeping a crawler from costing the store
  * its database), and it is one statement instead of a read-modify-write that races.
@@ -33,6 +33,7 @@ class ConfigboxRateLimitHelper {
 		'catalog_feed'   => array(30, 60),    // the public product feed, per address
 		'invitation'     => array(30, 600),   // an invitation's landing page (opening and accepting), per address
 		'signin'         => array(300, 600),  // sign-in attempts with a password or a passkey, per address (generous: offices share one address)
+		'staff_signin'   => array(20, 900),   // passwords of the staff sign-in on the website, per user name
 		'signin_second_step' => array(10, 900), // codes and passkeys of the second sign-in step, per account
 		'locator_search' => array(60, 300),   // the dealer locator's postal code and location lookups, per address
 		'locator_contact' => array(5, 3600),  // messages to sales partners from the dealer locator, per address
@@ -43,6 +44,7 @@ class ConfigboxRateLimitHelper {
 		'visualization'  => array(120, 60),   // generated images that have to be made, per address
 		'configuration_link' => array(60, 600), // links made for a configuration, per address
 		'configuration_link_open' => array(120, 60), // short links opened, per address (against trying out codes)
+		'webmcp'         => array(120, 60),   // calls of the assistant in the visitor's browser, per configuration
 		'data_export'    => array(3, 3600),   // "Download my data" in the customer's account, per customer
 	);
 
@@ -75,12 +77,12 @@ class ConfigboxRateLimitHelper {
 
 		try {
 
-			$db->setQuery("INSERT INTO `#__configbox_rate_limits` (`bucket`, `window_start`, `hits`)
+			$db->setQuery("INSERT INTO `#__cbx_rate_limits` (`bucket`, `window_start`, `hits`)
 				VALUES ('".$db->getEscaped($bucket)."', ".(int) $windowStart.", 1)
 				ON DUPLICATE KEY UPDATE `hits` = `hits` + 1");
 			$db->query();
 
-			$db->setQuery("SELECT `hits` FROM `#__configbox_rate_limits` WHERE `bucket` = '".$db->getEscaped($bucket)."' AND `window_start` = ".(int) $windowStart);
+			$db->setQuery("SELECT `hits` FROM `#__cbx_rate_limits` WHERE `bucket` = '".$db->getEscaped($bucket)."' AND `window_start` = ".(int) $windowStart);
 			$hits = (int) $db->loadResult();
 
 			// Housekeeping rides along on roughly one request in two hundred.
@@ -133,7 +135,7 @@ class ConfigboxRateLimitHelper {
 	public static function reset($name, $subject) {
 		$bucket = mb_substr($name, 0, 40).':'.substr(hash('sha256', (string) $subject), 0, 40);
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("DELETE FROM `#__configbox_rate_limits` WHERE `bucket` = :bucket", array('bucket' => $bucket));
+		$db->setPreparedQuery("DELETE FROM `#__cbx_rate_limits` WHERE `bucket` = :bucket", array('bucket' => $bucket));
 		$db->query();
 	}
 
@@ -141,7 +143,7 @@ class ConfigboxRateLimitHelper {
 	public static function prune() {
 
 		$db = KenedoPlatform::getDb();
-		$db->setQuery("DELETE FROM `#__configbox_rate_limits` WHERE `window_start` < ".(int) (time() - self::KEEP_SECONDS));
+		$db->setQuery("DELETE FROM `#__cbx_rate_limits` WHERE `window_start` < ".(int) (time() - self::KEEP_SECONDS));
 		$db->query();
 	}
 

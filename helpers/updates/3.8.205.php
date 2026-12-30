@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 /**
  * Line prices in three layers, and the quote discount (ConfigboxLinePrices, ConfigboxDocumentDiscount).
  *

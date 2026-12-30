@@ -76,7 +76,8 @@ defined('CB_VALID_ENTRY') or die();
 
 	<?php // A dialog, explicitly not a modal one: the assistant's whole job is to change the screen
 	      // behind it, so the admin must stay free to work there. Nothing traps focus. ?>
-	<aside class="cb-assistant-window" id="cb-assistant-window" role="dialog" aria-modal="false"
+	<?php // hidden until its stylesheet applies (adminassistant.js removes it): unstyled, the window would sit in the page ?>
+	<aside class="cb-assistant-window" id="cb-assistant-window" role="dialog" aria-modal="false" hidden
 		aria-label="<?php echo hsc(KText::_('ASSISTANT_NAME', 'Assistant'));?>">
 
 		<?php // In the builder on a tablet or phone the panel is a sheet: the grip folds it down to one live line and up again ?>

@@ -44,6 +44,16 @@
                 "schema": "https://www.cbx-configurator.com/schemas/cbx/read/party.json"
             }
         },
+        "delivery_key": {
+            "description": "Delivery method key — How the order goes to its customer, as the checkout decided it: `method-<id>` for one of the store's shipping methods, the key of an option from a store's own source, `custom` for a delivery staff wrote in their own words on the quote, or `later` for an order taken without a method, whose delivery cost the store tells the buyer before it ships (setting `checkout_delivery_none`). Null for an order without a delivery. Written with the order's delivery line (`lineKind` `delivery`), which holds the amounts; read-only in practice.",
+            "type": [
+                "string",
+                "null"
+            ],
+            "x-configbox-datatype": "varchar(64) NULL",
+            "x-configbox-logical-type": "string",
+            "x-configbox-property-type": "dropdown"
+        },
         "id": {
             "default": "0",
             "description": "ID — Primary key. Assigned on create; send it only in the URL of a read, update or delete.",
@@ -76,6 +86,7 @@
                 "cancelled",
                 "completed",
                 "confirmed",
+                "partly_shipped",
                 "pending",
                 "shipped"
             ],
@@ -105,6 +116,7 @@
         "author_party_id",
         "created_at",
         "customer_party_id",
+        "delivery_key",
         "id",
         "order_number",
         "paid",

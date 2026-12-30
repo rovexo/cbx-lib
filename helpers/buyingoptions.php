@@ -365,7 +365,7 @@ class ConfigboxBuyingOptions {
 			}
 			elseif ($company && $company->status === 'approved' && $company->company_type === ConfigboxCommerce2Company::TYPE_DIRECT_CUSTOMER && (int) $company->customer_group_id) {
 				$db = KenedoPlatform::getDb();
-				$db->setPreparedQuery("SELECT `order_on_account` FROM `#__configbox_groups` WHERE `id` = :id", array('id' => (int) $company->customer_group_id));
+				$db->setPreparedQuery("SELECT `order_on_account` FROM `#__cbx_groups` WHERE `id` = :id", array('id' => (int) $company->customer_group_id));
 				$onAccount = ((int) $db->loadResult() === 1);
 			}
 		}

@@ -1,19 +1,24 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
-
-// Shown when the mint happened via the apply task (save, stay on the form). See the listing
-// template for the save-and-close case; whichever view renders first takes the token.
-$mintedToken = ConfigboxModelApiTokens::takeMintedTokenFlash();
-if ($mintedToken) { ?>
-	<div class="alert alert-warning cb-api-token-reveal">
-		<div><strong><?php echo hsc(KText::_('Copy your new API key now - it will not be shown again.'));?></strong></div>
-		<div><code class="cb-api-token-value"><?php echo hsc($mintedToken);?></code></div>
-		<div><?php echo KText::sprintf('Send it on every request as the HTTP header %s.', '<code>Authorization: Bearer &lt;token&gt;</code>');?></div>
+/**
+ * The form of a key, with what to know beside it. The forms of a personal key and of a server key use this part too.
+ *
+ * @var $this \Rovexo\CbxCore\Api\Views\Admin\ApiTokenView
+ */
+?>
+<div class="cb-key-page">
+	<div class="cb-key-main card card-body">
+		<p class="cb-key-back"><a href="<?php echo hsc($this->getListUrl());?>"><span aria-hidden="true">‹</span> <?php echo hsc(KText::_('KEYS_TITLE', 'Keys'));?></a></p>
+		<?php require(KPATH_DETAILS_TMPL);?>
 	</div>
-<?php }
-
-// How to use the API: the key just created goes into its example (the part belongs to the list's view).
-$this->mintedToken = (string) $mintedToken;
-$this->renderPartOf('adminapitokens', 'usage');
-
-require(KPATH_DETAILS_TMPL);
+	<aside class="cb-key-notes">
+		<?php foreach ($this->getNotes() as $heading => $paragraphs) { ?>
+			<section class="card mb-3">
+				<div class="card-body">
+					<h2 class="h6"><?php echo hsc($heading);?></h2>
+					<?php foreach ($paragraphs as $paragraph) { ?><p><?php echo hsc($paragraph);?></p><?php } ?>
+				</div>
+			</section>
+		<?php } ?>
+	</aside>
+</div>

@@ -1,6 +1,6 @@
 # The deal pipeline on sales partner quotes (`Commerce2DealService`)
 
-> **Since:** 3.8.250 · **Code:** `helpers/commerce2deal.php`, `models/dealstages.php`, migration
+> **Since:** 3.8.250 · **Code:** `helpers/commerce2deal.php`, `src/Sales/Models/DealStagesModel.php`, migration
 > `helpers/updates/3.8.250.php` · **Last reviewed:** 2026-12-14
 
 ## Why
@@ -26,7 +26,7 @@ status named `closed` would be ambiguous. `deal_closed_at` is set for won and lo
 
 **`#__cbx_deal_stage`** - the store's pipeline: `id`, `stage_key` (unique, `[a-z0-9_]`, the stable id an
 integration maps by), `ordering`, `probability` (0..100, the default a deal gets on entering), `published`,
-`created_at`, `updated_at`. The title is translatable (`configbox_strings` type **150**). Seeded with
+`created_at`, `updated_at`. The title is translatable (`cbx_strings` (old name `configbox_strings`) type **150**). Seeded with
 `qualified` 10, `offer_sent` 30, `negotiation` 60, `verbal_agreement` 80. Admin: **CBX › Commerce › Deal
 stages** (`admindealstages`, capability `settings`). Entity API: `deal-stage`.
 

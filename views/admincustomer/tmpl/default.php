@@ -114,8 +114,7 @@ defined('CB_VALID_ENTRY') or die();
 			</div>
 		</div>
 	<?php } ?>
-	<?php if ($this->showSignInSecurity) {
-		$protecting = array_filter($this->signInFactors, function($factor) { return $factor['kind'] !== 'backup_codes'; }); ?>
+	<?php if ($this->showSignInSecurity) { ?>
 		<div class="card mt-3 cb-customer-signin-security">
 			<div class="card-body">
 				<h2 class="h6"><?php echo KText::_('ACCOUNT_SECURITY_SETTINGS_TITLE', 'Sign-in security');?></h2>
@@ -152,32 +151,7 @@ defined('CB_VALID_ENTRY') or die();
 					<p class="small mb-3 cb-signin-none"><span class="badge border text-body fw-normal"><?php echo KText::_('ACCOUNT_SECURITY_STATE_OFF', 'Password only');?></span> <?php echo KText::_('ACCOUNT_SECURITY_ADMIN_NONE', 'This customer signs in with the password alone.');?></p>
 				<?php } ?>
 
-				<?php if ($protecting) { ?>
-					<details class="cb-signin-reset">
-						<summary class="btn btn-sm btn-outline-danger"><?php echo KText::_('ACCOUNT_SECURITY_RESET_BUTTON', 'Reset two-factor sign-in');?></summary>
-						<form method="post" action="<?php echo $this->urlResetSignIn;?>" class="mt-2 cb-signin-reset-form">
-							<p class="small text-body-secondary"><?php echo KText::_('ACCOUNT_SECURITY_RESET_TEXT', 'Their authenticator apps, backup codes and passkeys are removed. They sign in with their password only and are asked to set up again. They get an e-mail about it. Only do this when you are sure it is them - for example after a call to a number you know.');?></p>
-							<input type="hidden" name="customer_id" value="<?php echo (int) $this->record->id;?>" />
-							<?php echo ConfigboxFormTokenHelper::getHiddenField();?>
-							<label class="form-label" for="cb-signin-reset-reason"><?php echo KText::_('ACCOUNT_SECURITY_RESET_REASON', 'Why (kept in the log)');?></label>
-							<textarea class="form-control form-control-sm mb-2" id="cb-signin-reset-reason" name="reason" rows="2" required></textarea>
-							<button type="submit" class="btn btn-sm btn-danger cb-signin-reset-submit">
-								<span class="spinner-border spinner-border-sm d-none" aria-hidden="true"></span>
-								<?php echo KText::_('ACCOUNT_SECURITY_RESET_CONFIRM', 'Reset');?>
-							</button>
-						</form>
-					</details>
-					<script>
-						(() => {
-							const form = document.querySelector('.cb-signin-reset-form');
-							form?.addEventListener('submit', () => {
-								const button = form.querySelector('.cb-signin-reset-submit');
-								button.querySelector('.spinner-border').classList.remove('d-none');
-								button.classList.add('disabled');
-							});
-						})();
-					</script>
-				<?php } ?>
+				<?php $this->renderView('signinreset'); ?>
 
 				<?php if ($this->signInResets) { ?>
 					<h3 class="h6 mt-3"><?php echo KText::_('ACCOUNT_SECURITY_ADMIN_RESETS', 'Resets');?></h3>

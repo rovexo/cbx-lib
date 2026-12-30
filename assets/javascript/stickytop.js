@@ -1,4 +1,3 @@
-/* global define: false */
 /**
  * @module configbox/stickytop
  *
@@ -25,110 +24,104 @@
  * header that only becomes pinned on scroll (a class switched by the template's script) is not seen
  * before it is: such a template sets --cb-sticky-top.
  */
-define([], function() {
+const PROPERTY = '--cb-host-header-height';
+const CANDIDATES = 'header, nav, [class*="sticky"], [class*="fixed"], [data-cb-obstruction]';
 
-	"use strict";
+let started = false;
+let observer = null;
+let observed = [];
 
-	const PROPERTY = '--cb-host-header-height';
-	const CANDIDATES = 'header, nav, [class*="sticky"], [class*="fixed"], [data-cb-obstruction]';
-
-	let started = false;
-	let observer = null;
-	let observed = [];
-
-	/**
-	 * The template's declared floor, if any.
-	 * @returns {number}
-	 */
-	const getDeclaredFloor = function() {
-		let floor = window.stickyHeaderHeight;
-		if (typeof floor === 'function') {
-			try {
-				floor = floor();
-			}
-			catch (e) {
-				floor = 0;
-			}
+/**
+ * The template's declared floor, if any.
+ * @returns {number}
+ */
+const getDeclaredFloor = function() {
+	let floor = window.stickyHeaderHeight;
+	if (typeof floor === 'function') {
+		try {
+			floor = floor();
 		}
-		return (typeof floor === 'number' && isFinite(floor)) ? floor : 0;
-	};
+		catch (e) {
+			floor = 0;
+		}
+	}
+	return (typeof floor === 'number' && isFinite(floor)) ? floor : 0;
+};
 
-	/**
-	 * The host's bars pinned at the viewport's top.
-	 * @returns {HTMLElement[]}
-	 */
-	const getPinnedHostBars = function() {
-		return Array.from(document.querySelectorAll(CANDIDATES)).filter(function(el) {
+/**
+ * The host's bars pinned at the viewport's top.
+ * @returns {HTMLElement[]}
+ */
+const getPinnedHostBars = function() {
+	return Array.from(document.querySelectorAll(CANDIDATES)).filter(function(el) {
 
-			if (el.closest('.cb-content, .chatadvisor-panel')) {
-				return false;
-			}
-
-			const edge = (el.getAttribute('data-cb-obstruction') || '').trim().toLowerCase();
-			if (edge === 'none' || edge === 'bottom' || el.offsetHeight === 0) {
-				return false;
-			}
-
-			const style = window.getComputedStyle(el);
-			if ((style.position !== 'fixed' && style.position !== 'sticky') || style.visibility === 'hidden') {
-				return false;
-			}
-
-			// Pinned at the top: `top` is a length, not auto
-			if (isNaN(parseFloat(style.top))) {
-				return false;
-			}
-
-			if (edge === 'top') {
-				return true;
-			}
-
-			return el.offsetWidth >= window.innerWidth * 0.5 && el.offsetHeight <= window.innerHeight * 0.5;
-
-		});
-	};
-
-	const measure = function() {
-
-		const bars = getPinnedHostBars();
-		let height = getDeclaredFloor();
-
-		bars.forEach(function(bar) {
-			height = Math.max(height, parseFloat(window.getComputedStyle(bar).top) + bar.offsetHeight);
-		});
-
-		document.documentElement.style.setProperty(PROPERTY, Math.round(height) + 'px');
-
-		// Follow the bars counted now: a header that wraps or collapses changes the offset
-		if (observer && (bars.length !== observed.length || bars.some((bar, i) => bar !== observed[i]))) {
-			observer.disconnect();
-			bars.forEach((bar) => observer.observe(bar, {box: 'border-box'}));
-			observed = bars;
+		if (el.closest('.cb-content, .chatadvisor-panel')) {
+			return false;
 		}
 
-	};
+		const edge = (el.getAttribute('data-cb-obstruction') || '').trim().toLowerCase();
+		if (edge === 'none' || edge === 'bottom' || el.offsetHeight === 0) {
+			return false;
+		}
 
-	return {
+		const style = window.getComputedStyle(el);
+		if ((style.position !== 'fixed' && style.position !== 'sticky') || style.visibility === 'hidden') {
+			return false;
+		}
 
-		/**
-		 * Measures now and keeps the measurement current. Once per page load.
-		 */
-		init: function() {
+		// Pinned at the top: `top` is a length, not auto
+		if (isNaN(parseFloat(style.top))) {
+			return false;
+		}
 
-			if (started) {
-				return;
-			}
-			started = true;
+		if (edge === 'top') {
+			return true;
+		}
 
-			if (typeof window.ResizeObserver === 'function') {
-				observer = new window.ResizeObserver(measure);
-			}
+		return el.offsetWidth >= window.innerWidth * 0.5 && el.offsetHeight <= window.innerHeight * 0.5;
 
-			measure();
-			window.addEventListener('resize', measure);
+	});
+};
 
-		},
+const measure = function() {
 
-	};
+	const bars = getPinnedHostBars();
+	let height = getDeclaredFloor();
 
-});
+	bars.forEach(function(bar) {
+		height = Math.max(height, parseFloat(window.getComputedStyle(bar).top) + bar.offsetHeight);
+	});
+
+	document.documentElement.style.setProperty(PROPERTY, Math.round(height) + 'px');
+
+	// Follow the bars counted now: a header that wraps or collapses changes the offset
+	if (observer && (bars.length !== observed.length || bars.some((bar, i) => bar !== observed[i]))) {
+		observer.disconnect();
+		bars.forEach((bar) => observer.observe(bar, {box: 'border-box'}));
+		observed = bars;
+	}
+
+};
+
+export default {
+
+	/**
+	 * Measures now and keeps the measurement current. Once per page load.
+	 */
+	init: function() {
+
+		if (started) {
+			return;
+		}
+		started = true;
+
+		if (typeof window.ResizeObserver === 'function') {
+			observer = new window.ResizeObserver(measure);
+		}
+
+		measure();
+		window.addEventListener('resize', measure);
+
+	},
+
+};

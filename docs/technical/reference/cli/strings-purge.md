@@ -7,7 +7,7 @@ Remove translation rows whose record no longer exists.
 ## Synopsis
 
 ```
-php cli/joomla.php configbox:strings:purge [--status]
+php cli/joomla.php configbox:strings:purge [--status] [--format=<format>]
 ```
 
 | | |
@@ -20,10 +20,11 @@ php cli/joomla.php configbox:strings:purge [--status]
 | Option | Value | Description | Default |
 |---|---|---|---|
 | `--status` | none (a switch) | Report the orphaned rows per string type and exit without deleting anything. |  |
+| `--format` | required | With --status: how to print the list: table, csv, json, yaml, count. | `table` |
 
 ## Details
 
-The `configbox:strings:purge` command removes rows from #__configbox_strings whose owning record has been deleted.
+The `configbox:strings:purge` command removes rows from #__cbx_strings whose owning record has been deleted.
 
 A translatable field's text is stored in that table against the record's id. Deleting a record through its model removes them too; anything that deletes the row directly with SQL leaves them behind, where they are re-read by the translation cache on every render.
 

@@ -22,7 +22,7 @@ Every function takes a **subject** - one person, with every record that belongs 
 ```php
 array(
 	'platformUserId' => 442,        // the website account, 0 if none
-	'cbUserIds'      => array(4771), // #__configbox_users
+	'cbUserIds'      => array(4771), // #__cbx_users
 	'partyIds'       => array(837),  // #__cbx_party (persons only)
 	'label'          => 'Markus Lindner <m.lindner@example.com>',
 )
@@ -36,7 +36,7 @@ Build one with `ConfigboxPrivacy::getSubjectForCustomer($cbUserId)`, `getSubject
 An **area** is one kind of record. Add one for your own tables with the event `onConfigboxPrivacyGetAreas(&$areas)`:
 
 ```php
-// data/customization/custom_observers/LoyaltyPrivacy.php (registered in #__configbox_connectors)
+// data/customization/custom_observers/LoyaltyPrivacy.php (registered in #__cbx_connectors)
 class ObserverLoyaltyPrivacy {
 
 	public function onConfigboxPrivacyGetAreas(&$areas) {
@@ -80,7 +80,7 @@ You can also replace or remove a stock area (`unset($areas['chat'])`, or another
 ## The back-office card
 
 `views/adminprivacycard` (`ConfigboxViewAdminprivacycard`), shown on the Commerce customer screen through the property
-type `privacyactions` (`models/party.php`, property `privacy_actions`) and on the classic customer screen through the
+type `privacyactions` (`src/Customer/Models/PartyModel.php`, property `privacy_actions`) and on the classic customer screen through the
 part `admincustomer/privacy`. Its parts, each overridable alone in `templates/adminprivacycard/`:
 
 | Part | Shows |
@@ -108,7 +108,7 @@ The part `accountsecurity/yourdata` (override: `templates/accountsecurity/yourda
 one the button is off and the card says "You downloaded your data on … You can download it again from …"
 (`$this->dataDownloadWaitText`, `.cb-account-yourdata-wait`, text `PRIVACY_YOURDATA_DOWNLOADED_RECENTLY`); the task
 answers 429 `DOWNLOADED_RECENTLY` meanwhile. The interval comes from the customer's last download in
-`configbox_privacy_requests` (`ConfigboxPrivacy::getCustomerDownloadWait()`); change it with the system variable
+`cbx_privacy_requests` (`ConfigboxPrivacy::getCustomerDownloadWait()`); change it with the system variable
 `privacy_download_interval_hours` (`0` = no wait). On top, at most three tries an hour per customer - the system variable
 `rate_limit_data_export` (`"<count>/<seconds>"`, `"0"` switches it off; see `ConfigboxRateLimitHelper`).
 
@@ -124,7 +124,7 @@ card sits inside the customer screen's form, and named fields would be posted wi
 
 ## Staff activity
 
-Table `#__configbox_staff_audit` (`created_at`, `staff_user_id`, `staff_name`, `action`, `subject_type`, `subject_id`,
+Table `#__cbx_staff_audit` (old name `#__configbox_staff_audit`) (`created_at`, `staff_user_id`, `staff_name`, `action`, `subject_type`, `subject_id`,
 `surface`, `note`); screen `adminstaffaudit` (Settings menu > Staff activity), model `ConfigboxModelStaffaudit` - add
 columns through `model_property_customization/staffaudit.php` like any model. The list's "Record" column is
 `subject_type` drawn by its `listValue` callable, `ConfigboxStaffAudit::getRecordCellHtml($record)` - the kind and the
@@ -147,7 +147,7 @@ Clear filters. Its fields are `sa[who|action|subject|subject_id|from|to]`; Apply
 `model_property_customization/staffaudit.php` is offered too) and the values on `$this->auditFilters`. The query side
 is `ConfigboxModelStaffaudit::cleanListFilters()` and the protected `getListFilterConditions()` - extend the model and
 override it to filter on a column of your own; the days From and To are the reader's (`KenedoTimeHelper`), both
-included. The panel's script is the AMD module `configbox/staffAuditList` (hooks: `.cb-staff-audit-filter-form`,
+included. The panel's script is the module `configbox/staffAuditList` (hooks: `.cb-staff-audit-filter-form`,
 `[data-cb-staff-audit-filter]`, `.cb-staff-audit-filter-apply`); the layout is `.cb-staff-audit-filter-grid` in
 `admin.css`. A filter of a store's own property still shows in Kenedo's filter row under the panel
 (`addDropdownFilter` / `addSearchBox` on that property).
@@ -157,7 +157,7 @@ nothing stores, changes or deletes an entry by hand: `ConfigboxControllerAdminst
 Kenedo brings (store, apply, save, copy, delete, remove, publish, ordering) with 403 `STAFF_AUDIT_READ_ONLY`, and the
 model's `store()` and `delete()` throw. Entries go only by the retention setting (`ConfigboxStaffAudit::prune()`).
 
-Requests (export and erasure) are recorded in `#__configbox_privacy_requests` (`ConfigboxPrivacy::getRequests($subject)`).
+Requests (export and erasure) are recorded in `#__cbx_privacy_requests` (old name `#__configbox_privacy_requests`) (`ConfigboxPrivacy::getRequests($subject)`).
 
 ## Joomla's privacy component
 

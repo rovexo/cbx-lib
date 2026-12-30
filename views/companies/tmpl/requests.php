@@ -16,7 +16,7 @@ defined('CB_VALID_ENTRY') or die();
 			<h1 class="cb-title cb-requests-title"><?php echo KText::_('COMMERCE2_TITLE_ACCOUNT_REQUESTS', 'Account requests');?></h1>
 			<p class="cb-requests-intro"><?php echo KText::_('ACCOUNT_REQUESTS_INTRO', 'People who asked for an account in your shop, the oldest first.');?></p>
 		</div>
-		<a class="btn btn-outline-secondary ajax-target-link cb-requests-to-companies" href="<?php echo $this->urlCompanies;?>"><?php echo KText::_('COMMERCE2_REQUESTS_TO_COMPANIES', 'All companies');?></a>
+		<?php if ($this->urlCompanies !== '') { ?><a class="btn btn-outline-secondary ajax-target-link cb-requests-to-companies" href="<?php echo $this->urlCompanies;?>"><?php echo KText::_('COMMERCE2_REQUESTS_TO_COMPANIES', 'All companies');?></a><?php } ?>
 		<?php if (ConfigboxBackOfficePermissions::canEditSettings()) { ?>
 			<a class="btn btn-outline-secondary ajax-target-link cb-sales-partner-settings-link" href="<?php echo $this->urlSettings;?>"><?php echo KText::_('COMMERCE2_PARTNER_SETTINGS_LINK', 'Settings');?></a>
 		<?php } ?>

@@ -305,7 +305,7 @@ class ConfigboxAssistantPages {
 			return $checks;
 		}
 
-		if (method_exists(KenedoPlatform::p(), 'actAsUser') == false) {
+		if (\Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Platform\HostUsers::class)->canActAsUser() == false) {
 			$checks[] = self::check('platform', self::STATE_MISSING, KText::_('ASSISTANT_PAGE_PLATFORM_MISSING', 'Not available on this platform yet'), KText::_('ASSISTANT_PAGE_PLATFORM_MISSING_TEXT', 'Connecting your own Claude app does not work here yet. The chat panel does.'));
 			return $checks;
 		}
@@ -486,9 +486,9 @@ class ConfigboxAssistantPages {
 
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT p.`id` FROM `#__configbox_products` AS p
+			SELECT p.`id` FROM `#__cbx_products` AS p
 			WHERE p.`published` = '1' AND NOT EXISTS (
-				SELECT 1 FROM `#__configbox_strings` AS s WHERE s.`type` IN (11, 24) AND s.`key` = p.`id` AND TRIM(s.`text`) != ''
+				SELECT 1 FROM `#__cbx_strings` AS s WHERE s.`type` IN (11, 24) AND s.`key` = p.`id` AND TRIM(s.`text`) != ''
 			)
 			ORDER BY p.`id`", array());
 		$ids = (array) $db->loadResultList();
@@ -499,7 +499,7 @@ class ConfigboxAssistantPages {
 
 		$names = array();
 		foreach (array_slice($ids, 0, self::NAMED_PRODUCTS) as $productId) {
-			$names[] = ConfigboxCacheHelper::getTranslation('#__configbox_strings', 1, (int) $productId);
+			$names[] = ConfigboxCacheHelper::getTranslation('#__cbx_strings', 1, (int) $productId);
 		}
 
 		return self::check('descriptions', self::STATE_NOTE, KText::sprintf(KText::_('ASSISTANT_PAGE_DESCRIPTIONS_MISSING', 'Products without a description: %s'), count($ids)),

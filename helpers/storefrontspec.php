@@ -33,7 +33,7 @@ class ConfigboxStorefrontSpecHelper {
 	 */
 	public static function getTools(array $positionArg) {
 
-		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_STOREFRONT, ConfigboxApiTokenHelper::LEVEL_WRITE);
+		$write = ConfigboxApiTokenHelper::scope(ConfigboxApiTokenHelper::AREA_SHOP, ConfigboxApiTokenHelper::LEVEL_MANAGE);
 
 		$selectionsArg = array(
 			'type'        => 'array',
@@ -771,7 +771,7 @@ class ConfigboxStorefrontSpecHelper {
 		$currentCartId = (int) KenedoModel::getModel('ConfigboxModelCart')->getSessionCartId();
 		if ($currentCartId) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__configbox_cart_positions` WHERE `cart_id` = :cart", array('cart' => $currentCartId));
+			$db->setPreparedQuery("SELECT COUNT(*) FROM `#__cbx_cart_positions` WHERE `cart_id` = :cart", array('cart' => $currentCartId));
 			if ((int) $db->loadResult() > 0) {
 				throw new Exception('The cart is not empty. Amending quote '.$quote->quote_number.' puts its lines into an empty cart and sends everything in it as the next revision - empty the cart first (cbx_shop_save_cart keeps it, cbx_shop_remove_cart_line removes a line), then call cbx_shop_amend_quote again.');
 			}
@@ -784,7 +784,7 @@ class ConfigboxStorefrontSpecHelper {
 
 		if ($cartId) {
 			$db = KenedoPlatform::getDb();
-			$db->setPreparedQuery("UPDATE `#__configbox_carts` SET `cbx_amends_quote_id` = :quote WHERE `id` = :cart", array('quote' => (int) $quote->id, 'cart' => $cartId));
+			$db->setPreparedQuery("UPDATE `#__cbx_carts` SET `cbx_amends_quote_id` = :quote WHERE `id` = :cart", array('quote' => (int) $quote->id, 'cart' => $cartId));
 			$db->query();
 		}
 

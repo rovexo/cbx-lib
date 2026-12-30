@@ -7,7 +7,7 @@ Replace a calculation's body. Give exactly one of "formula", "code" or "matrix",
 | | |
 |---|---|
 | Server | back office ([all tools](README.md)) |
-| Needs | `catalog:write` |
+| Needs | `catalog:manage` |
 | What it does to the store | Changes the store; adds or updates, removes nothing; repeating it has no further effect; stays inside this store. |
 | Annotations | `{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":true,"openWorldHint":false}` |
 

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/guard/older_cbx.php';
 defined('CB_VALID_ENTRY') or die();
 /**
  * 3.8.521 - Store information gets the company's legal name (shopcompanyname: invoices, the seller block of

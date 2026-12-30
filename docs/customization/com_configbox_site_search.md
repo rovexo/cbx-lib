@@ -1,8 +1,8 @@
 # Customization — Site search (what the catalog says to a search engine, and how much it counts)
 
 > **Scope:** the product search on the storefront: what goes into it, how to add your own fields and
-> weight them, and how it stays current · **Platform:** Joomla (Smart Search), WordPress (its own search,
-> section 6) — the document side is platform-neutral · **Since:** 3.8.41+ (2026-12)
+> weight them, and how it stays current · **Platform:** Joomla (Smart Search), WordPress, Magento, Laravel and
+> Symfony (section 6) — the document side is platform-neutral · **Since:** 3.8.41+ (2026-12)
 >
 > **This is the reference.** For a walkthrough, start with
 > [getting started](com_configbox_site_search_getting_started.md) and
@@ -18,15 +18,20 @@ Two halves, deliberately apart:
 
 | | Where | Decides |
 |---|---|---|
-| **The document** | `ConfigboxSearchIndexHelper` (`helpers/searchindex.php`) | *what* a product says, in which language, and how much each part counts |
+| **The document** | `SearchDocuments` and its neighbours (`src/Catalog/Search/`) | *what* a product says, in which language, and how much each part counts |
 | **The adapter** | `docroot/plugins/finder/configbox` | how that becomes Smart Search's links, terms and taxonomies |
 
 So a store customises the **document**, through an observer — never the plugin.
 
 The same search also answers the **AI surfaces**: the chat advisor's `find_products` and the storefront
-MCP's `cbx_shop_search_products` ask `ConfigboxCatalogSearchHelper`, which asks the host's search first
-(see [section 7](#7-one-search-for-the-site-and-the-assistants--configboxcatalogsearchprovider)). What a
+MCP's `cbx_shop_search_products` ask `Catalog\Search\CatalogSearch`, which asks the host's search first
+(see [section 7](#7-one-search-for-the-site-and-the-assistants--searchprovider)). What a
 store indexes is what an assistant finds.
+
+The classes named here are services in the namespace `Rovexo\CbxCore\Catalog\Search`: get one with
+`Cbx::get(SearchDocuments::class)` or through a constructor. The old static names
+(`ConfigboxSearchIndexHelper`, `ConfigboxCatalogSearchHelper`, `ConfigboxCatalogSearchBuiltinProvider`)
+forward to them, and the interface `ConfigboxCatalogSearchProvider` is another name of `SearchProvider`.
 
 ---
 
@@ -156,7 +161,7 @@ class ObserverSearchKeywords {
     function onConfigboxGetSearchIndexFields($productId, $languageTag) {
 
         $db = KenedoPlatform::getDb();
-        $db->setPreparedQuery("SELECT `product_custom_1` FROM `#__configbox_products` WHERE `id` = :id", array('id' => (int) $productId));
+        $db->setPreparedQuery("SELECT `product_custom_1` FROM `#__cbx_products` WHERE `id` = :id", array('id' => (int) $productId));
         $keywords = array_values(array_filter(array_map('trim', explode(',', (string) $db->loadResult())), 'strlen'));
 
         return count($keywords) ? array(array('id' => 'keywords', 'values' => $keywords, 'context' => 'title', 'boost' => 2)) : array();
@@ -240,12 +245,12 @@ Deletes are caught **before** the rows go (`onBeforeDeleteRecord`), because afte
 can no longer say which product it was on; publish toggles through `onAfterPublishRecord`, because
 `KenedoModel::publish()` writes without going through `store()`.
 
-**The hand-over is pluggable.** `ConfigboxSearchIndexHelper::flushPendingUpdates()` knows no host: it calls
+**The hand-over is pluggable.** `IndexUpdates::flush()` knows no host: it calls
 `KenedoPlatform::p()->updateSearchIndex($productIds)`, which each platform implements for its own search (Joomla:
 the Smart Search plugin's event, WordPress: the plugin's `configbox_search_index_update()`, Magento: the module's
 `Model\Search\SiteSearchAdapter`), and then fires the ConfigBox event `onConfigboxSearchIndexUpdate($productIds)`.
 A store that feeds a search of its own (Algolia, a second index) registers an observer for that event and reads
-each product's document with `getDocument($productId, $languageTag)`; a product that is not indexable any more
+each product's document with `SearchDocuments::get($productId, $languageTag)`; a product that is not indexable any more
 returns `NULL` there and should be removed. A platform without a search returns `NULL` from
 `updateSearchIndex()` and costs nothing.
 
@@ -254,6 +259,10 @@ connection and emptied at the start of each item, so two requests indexing at on
 with each other's words. The adapter holds a MySQL lock (`plg_finder_configbox_index`) while it indexes a
 product; a request that cannot get it within 20 s logs a warning and leaves that product for the next full
 run. Joomla's own adapters have the same exposure, but only index on an editor's save.
+
+**A request without a session works too.** Smart Search's indexer keeps its state in the visitor's session, and the
+update runs when the answer has already gone out: too late to start one. For a request that never opened a session (a program
+at the store API, an assistant's tool) the adapter indexes with a session that lives in memory only (`withSession()`).
 
 **Run a full index** (Smart Search → Index, or `php cli/joomla.php finder:index`) after:
 
@@ -266,7 +275,7 @@ run. Joomla's own adapters have the same exposure, but only index on an editor's
 After a code change or a raw-SQL write, also run `php cli/joomla.php configbox:cache:clear`: the
 assistants' built-in scorer keeps its own copy of the documents (section 7), and an index run does not
 drop it. Code that changes data only a store's own fields read calls
-`ConfigboxSearchIndexHelper::requestUpdate($productIds)`, which does both for those products.
+`IndexUpdates::request($productIds)`, which does both for those products.
 
 Every full run — from the admin, `finder:index` or the scheduler — starts by removing the entries of
 products and languages that are gone (Joomla itself garbage-collects only from the admin's Index button,
@@ -290,9 +299,8 @@ has to discover), place the box in the header, run the index.
 
 ## 6. Other platforms
 
-The document side (`ConfigboxSearchIndexHelper::getIndexableProductIds()`, `getDocument()`,
-`requestUpdate()`) is platform-neutral; each host has an adapter that turns the documents into its own
-search, notified through `ConfigboxSearchIndexHelper::flushPendingUpdates()`. **The customization seam is
+The document side (`IndexableProducts`, `SearchDocuments`, `IndexUpdates`) is platform-neutral; each host has an adapter that turns the documents into its own
+search, notified through `IndexUpdates::flush()`. **The customization seam is
 the same everywhere** — `onConfigboxGetSearchIndexFields`, `onConfigboxGetSearchIndexProperties` and
 `siteSearch` declarations shape the document, so one observer serves every platform.
 
@@ -318,7 +326,7 @@ Where WordPress differs, because its search is simpler than Smart Search:
 - **No filters.** WordPress's search has no facets, so a field's `taxonomy` is not used.
 - **Substrings match** ("bench" finds "workbench"), and every word must match (WordPress's rule; a
   leading `-` excludes a word).
-- **No host provider for the assistants yet:** on WordPress `ConfigboxCatalogSearchHelper` answers with
+- **No host provider for the assistants yet:** on WordPress `CatalogSearch` answers with
   the built-in scorer.
 
 ### Magento
@@ -349,26 +357,52 @@ Where Magento differs:
   Product, `cbx_search_text`, if ConfigBox's words should count more). A field's `context` and `boost` count for
   the assistants only (section 7).
 - **No filters.** A field's `taxonomy` is not used; Magento's layered navigation filters by its own attributes.
-- **No host provider for the assistants yet:** on Magento `ConfigboxCatalogSearchHelper` answers with the
+- **No host provider for the assistants yet:** on Magento `CatalogSearch` answers with the
   built-in scorer.
+
+### Laravel and Symfony
+
+An application of your own has no search that CBX could fill, so neither host package has an adapter:
+`updateSearchIndex()` does nothing there and costs nothing. Each offers a class for a search page of the
+application instead: on Laravel `Rovexo\CbxLaravel\Search\CatalogSearch` (from the container,
+`app(CatalogSearch::class)`), on Symfony the service `cbx.catalog_search`
+(`Rovexo\CbxSymfony\Search\CatalogSearch`):
+
+```php
+$products = $search->find('oak table', 'en-GB');
+// [['productId' => 12, 'title' => 'Dining table', 'summary' => '...', 'url' => '...', 'imageUrl' => '...'], ...]
+```
+
+- **Where the answer comes from.** `CatalogSearch` of CBX names the products, best first (a `SearchProvider` of
+  the store where one is registered, section 7, else the built-in scorer), and `SearchDocuments` says what each
+  is in the language asked. A product that is not published or has no title in that language is left out.
+  Prices are not part of the answer.
+- **The page and the box are the application's.** Neither package brings a route or a template for it.
+- **A search engine of the application** (Scout, Meilisearch, Elasticsearch, Algolia) is not fed by itself. An
+  observer of `onConfigboxSearchIndexUpdate` does it, as on every platform (section 4), and reads each product's
+  document with `SearchDocuments::get($productId, $languageTag)`. On Symfony the same event also reaches
+  Symfony's dispatcher, as `cbx.onConfigboxSearchIndexUpdate`.
+- **To change what is listed or what a result says:** a class of the application that extends the package's
+  (`askForHits()`, `askForDocument()` hold the two questions to CBX). On Laravel bind it in the container, on
+  Symfony let it decorate `cbx.catalog_search`; the bundle's `docs/extending.md` has the methods.
 
 ---
 
-## 7. One search for the site and the assistants — `ConfigboxCatalogSearchProvider`
+## 7. One search for the site and the assistants — `SearchProvider`
 
 The chat advisor (`find_products`) and the storefront MCP (`cbx_shop_search_products`) do not search
 on their own. They call
 
 ```php
-$result = ConfigboxCatalogSearchHelper::search($query, $languageTag, $limit);
+$result = Cbx::get(CatalogSearch::class)->search($query, $languageTag, $limit);
 // array('searchedBy' => 'joomla-finder', 'hits' => array(array('productId' => 12, 'score' => 3.4), ...))
 ```
 
-and the helper asks the **providers** in turn — every engine implements one interface
-(`helpers/catalogsearchprovider.php`):
+and it asks the **providers** in turn — every engine implements one interface
+(`src/Catalog/Search/SearchProvider.php`):
 
 ```php
-interface ConfigboxCatalogSearchProvider {
+interface SearchProvider {
     public function getName();                              // 'joomla-finder'
     public function isAvailable();                          // installed, on, index built
     public function search($query, $languageTag, $limit);  // ranked ids, or NULL = cannot search
@@ -377,9 +411,9 @@ interface ConfigboxCatalogSearchProvider {
 
 | Order | Provider | Where it comes from |
 |---|---|---|
-| 1 | The host's search | Registered by the host integration — Joomla: `plg_finder_configbox` answers the host event `onConfigboxCollectCatalogSearchProviders` with `ConfigboxCatalogSearchHelper::registerProvider()` (only while enabled). A WordPress or Magento search registers the same way. |
+| 1 | The host's search | Registered by the host integration — Joomla: `plg_finder_configbox` answers the host event `onConfigboxCollectCatalogSearchProviders` with `SearchProviders::add()` (only while enabled). A WordPress or Magento search registers the same way. |
 | 1 | A store's own | Returned from the observer event `onConfigboxGetCatalogSearchProviders()` (instances, or an array of them). |
-| last | `builtin` | `ConfigboxCatalogSearchBuiltinProvider`, always there. |
+| last | `builtin` | `BuiltInSearch`, always there. |
 
 **The first provider with hits answers.** One that cannot search (`NULL`), finds nothing, or throws
 (logged) hands over to the next, so the built-in scorer catches what an exact-word index misses — on
@@ -406,8 +440,8 @@ published products and projects them **as the token's customer**, so the group's
 store's default language, so `cbx_shop_search_products` retries a query with no hits in the store's other
 languages and says which one matched (`matchedLanguage`); its entries stay in the request's language.
 
-The **built-in scorer** reads the same documents the host's index is fed (`getDocument()`), with each
-field's context multiplier (Joomla's defaults) times its boost — so store fields and searchable
+The **built-in scorer** reads the same documents the host's index is fed (`SearchDocuments`), with each
+field's context multiplier (`FieldWeights`, Joomla's defaults) times its boost — so store fields and searchable
 properties count on every platform. Building every product's document for a language takes about 5 ms
 per product on the dev site (10-15 ms on a catalog with rich store fields) — seconds for a few hundred.
 So the scorer builds once and keeps the result in ConfigBox's cache (APCu, or the file cache) across
@@ -418,7 +452,7 @@ What drops the kept texts:
 
 - **Any catalog change the search index hears of** — a store, publish, copy or delete of a product,
   list, list assignment, page, question or answer, in any process.
-  `ConfigboxSearchIndexHelper::requestUpdate()` calls `ConfigboxCatalogSearchBuiltinProvider::invalidate()`,
+  `IndexUpdates::request()` calls `SearchTexts::invalidate()`,
   which writes a new stamp to `<cache dir>/configbox_catalogsearch_stamp`; the stamp is part of the cache
   key, and every process reads the file. That is what lets a CLI import (file cache) reach the web
   workers' APCu, which it cannot touch itself. It runs again at the end of the request, after the writes
@@ -427,8 +461,8 @@ What drops the kept texts:
 
 Not dropped: a change made with raw SQL, and data only a store's own search fields read
 (`onConfigboxGetSearchIndexFields`) when it is not stored through a ConfigBox model. A store's code calls
-`ConfigboxSearchIndexHelper::requestUpdate($productIds)` after changing such data, which also re-indexes
-those products (section 4); `ConfigboxCatalogSearchBuiltinProvider::invalidate()` alone when it can't
+`IndexUpdates::request($productIds)` after changing such data, which also re-indexes
+those products (section 4); `SearchTexts::invalidate()` alone when it can't
 tell which products changed, followed by a full index run. The documents must not
 depend on the visitor (customer group, prices, currency): they are shared by every visitor — as an
 index's are anyway.

@@ -29,6 +29,13 @@ The addresses are from the website's root. On Magento they are below `pub/` on d
 in the address when the web server's root is the Magento folder instead of `pub`. On WordPress, a site
 that moved its uploads folder has the folders there.
 
+**On Laravel there is nothing to do.** The private folders are in the application's `storage` folder,
+which no web server serves; only the public halves are linked into `public`. The rest of this page is
+for Joomla, WordPress and Magento.
+
+**On Symfony there is nothing to do either.** The data folder is beside the application's `public` folder,
+not in it; only the public halves are linked into `public`.
+
 ## How CBX tells you
 
 CBX puts a small test file into each private folder (its name starts with `cbx-access-check-`; leave

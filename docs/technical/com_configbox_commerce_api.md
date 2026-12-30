@@ -51,8 +51,8 @@ row plus its people, roles and limits. Those composed shapes live under
 **`/cbx-api/v1/commerce/`**. The two layers are named apart on purpose so nobody confuses them:
 
 - `/cbx-api/v1/quote/42` — the `cbx_quote` **row**, for diagnosis and tooling that already reads it.
-  **Read-only since 3.8.78**: a row-level write to a quote or order bypassed the quote service
-  (a PATCH of `status` "accepted" a quote nobody accepted). Writes go through the actions below.
+  **Read-only since 3.8.78**: a quote or an order is changed by its service, which keeps the status,
+  the totals and the events together. Writes go through the actions below.
 - `/cbx-api/v1/commerce/quotes/42` — **the quote**: the canonical representation.
 
 The configuration-like commerce entities (`company`, `sales-partner-territory`,
@@ -74,10 +74,10 @@ server / assistant (`helpers/mcp.php`, generic `cbx_*_entity` tools).
 
 | Resource | Table(s) | Entity API | Webhooks | Agent tools | Back-office MCP |
 |---|---|---|---|---|---|
-| Quote (+ lines, config, tax rates) | `cbx_quote`, `cbx_quote_line`, `cbx_quote_line_config`, `cbx_quote_tax_rate` | `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`: full CRUD on rows — **writes bypassed the quote service** | `quote.requested`, `quote.released`, `quote.accepted`, `quote.approval_requested`, `quote.approval_decided`, `agent_order.approval_requested`, `agent_order.approval_decided` — payload `Commerce2QuoteService::projectQuote()` (own camelCase shape) | `cbx_shop_request_quote`, `_list_quotes`, `_get_quote`, `_accept_quote`, `_set_quote_details`, `_set_customer_prices`, `_revise_quote`, `_list_approvals`, `_decide_approval` — `projectQuote()` | read rows; not writable |
+| Quote (+ lines, config, tax rates) | `cbx_quote`, `cbx_quote_line`, `cbx_quote_line_config`, `cbx_quote_tax_rate` | `quote`, `quote-line`, `quote-line-config`, `quote-tax-rate`: CRUD on rows (read-only since 3.8.78) | `quote.requested`, `quote.released`, `quote.accepted`, `quote.approval_requested`, `quote.approval_decided`, `agent_order.approval_requested`, `agent_order.approval_decided` — payload `Commerce2QuoteService::projectQuote()` (own camelCase shape) | `cbx_shop_request_quote`, `_list_quotes`, `_get_quote`, `_accept_quote`, `_set_quote_details`, `_set_customer_prices`, `_revise_quote`, `_list_approvals`, `_decide_approval` — `projectQuote()` | read rows; not writable |
 | Order (+ lines, config, tax rates) | `cbx_order`, `cbx_order_line*`, `cbx_order_tax_rate` | `sales-order`, `order-line`, `order-line-config`, `order-tax-rate`: full CRUD on rows | **none** (the `order.*` events were the classic checkout's) | `cbx_shop_place_order`, `_list_orders`, `_get_order`, `_reorder` — `projectOrder()` | read rows; not writable |
 | Order materials (BOM) | `cbx_order_line_bom` | no (the `/materials/order/{id}` resource reads the classic checkout's) | `materials.pushed` | no | `cbx_resolve_materials` (classic) |
-| Payment | `cbx_payment` | `payment`: full CRUD on rows | **none** (`payment.state_changed` was the classic `#__configbox_payments`) | payment methods in `cbx_shop_get_account` | read |
+| Payment | `cbx_payment` | `payment`: full CRUD on rows | **none** (`payment.state_changed` was the classic `#__cbx_classic_payments` (old name `#__configbox_payments`)) | payment methods in `cbx_shop_get_account` | read |
 | Payment provider | `cbx_payment_provider` | `payment-provider` CRUD (credentials `apiSensitive`) | none | none | read |
 | Party (person / organization, a partner's customers) | `cbx_party` | `party` CRUD | none | `cbx_shop_get_account` (`customer`), `_list_customers`, `_save_customer` — `projectParty()` / `projectCustomer()` | read |
 | Address | `cbx_address` | `address` CRUD | none | `_list_addresses`, `_save_address`, `_delete_address`, `_set_default_address` | read + write |
@@ -95,14 +95,13 @@ server / assistant (`helpers/mcp.php`, generic `cbx_*_entity` tools).
 | Commerce settings | `cbx_commerce2_sysvar` + settings | `settings` (some keys) | none | facts in `cbx_shop_get_account` | `settings` |
 | Company change requests | (job Q, not landed at the time of writing) | — | — | — | — |
 | Classic checkout order | `#__cbcheckout_order_*` | none | `order.status_changed`, `order.paid` (`orderData()`) | none | `cbx_set_order_status` |
-| Classic payment | `#__configbox_payments` | none | `payment.state_changed` | none | `cbx_poll_payments` |
-| Classic customer account | `#__configbox_users` | `customer` CRUD | `customer.registered` | (the session) | read + write |
+| Classic payment | `#__cbx_classic_payments` | none | `payment.state_changed` | none | `cbx_poll_payments` |
+| Classic customer account | `#__cbx_users` (old name `#__configbox_users`) | `customer` CRUD | `customer.registered` | (the session) | read + write |
 
 **What the inventory says:** five different payload builders, two of them for the same quote
 (`projectQuote` in webhooks and agents, the flat row in REST); Commerce 2 orders and payments fire no
-webhook at all; six commerce things (account requests, agent requests, agent connections,
-invitations, PunchOut, settings) have no API; and REST could write a quote's status past the service
-that guards it.
+webhook at all; and six commerce things (account requests, agent requests, agent connections,
+invitations, PunchOut, settings) have no API.
 
 ### Catalog (point 4 of the brief)
 
@@ -112,7 +111,7 @@ that guards it.
 | `page` | yes | yes | none | read + write |
 | `question` | yes | yes (incl. rules via the authoring vocabulary) | none | read + write |
 | `answer` | yes | yes (incl. rules) | none | read + write |
-| `calculation` | yes, with its `body` (formula, matrix with cells, code) | yes, with its `body` in the same request (a code body needs `code:write`) | none | read + write; body via `cbx_set_calculation` |
+| `calculation` | yes, with its `body` (formula, matrix with cells, code) | yes, with its `body` in the same request (a code body needs `code:manage`) | none | read + write; body via `cbx_set_calculation` |
 | `calculation-matrix`, `calculation-code` | yes (rows) | no — read-only since 3.8.160; write the whole body through `calculation.body` | none | read; written as a whole with `cbx_set_calculation` |
 | calculation formulas (`calcformulas` model) | no entity — the formula is `calculation.body.formula` | through `calculation.body` | none | read + write |
 | `product-list`, `product-list-assignment`, `product-detail-pane`, `product-media`, `example` | yes | yes | none | read + write |
@@ -182,8 +181,8 @@ limit, returned}}`. A list item is the full representation — commerce document
 at a time by integrations that need all of it, and a second, thinner shape is exactly the drift this
 layer exists to remove.
 
-**Scopes** are the existing areas: `orders:read|write` for quotes, orders, payments and classic
-orders; `customers:read|write` for the rest. `com_configbox_api_tokens_and_scopes.md` lists them.
+**Permissions**: `quotes`, `orders`, `payments` and `customers`, each `view` to read and `manage` to change; deciding a request
+needs `customers:approve` or `orders:approve`, a price `quotes:price`. `com_configbox_api_tokens_and_scopes.md` lists them.
 
 **Marking an order paid by hand has one door.** `Commerce2PaymentService::markPaidByHand()` is called by
 the order screen's *Mark paid*, and by the sales order model's `store()` whenever an unpaid order is
@@ -336,7 +335,7 @@ the deferred attempt finds nothing to send.
 | The serializers + the viewer filter + money/date helpers | `classes/ConfigboxApiRepresentation.php` |
 | The schemas, declared once | `classes/ConfigboxApiResourceSchemas.php` |
 | Who is looking | `classes/ConfigboxApiViewer.php` |
-| The REST surface | `controllers/apiv1.php` → `handleCommerce()` |
+| The REST surface | `src/Api/Controllers/ApiV1Controller.php` → `handleCommerce()` |
 | Webhook events and the envelope | `classes/ConfigboxWebhookEvents.php`, `helpers/webhooks.php` |
 | Generated artifacts | `generated/schemas/resources/*.json`, `generated/js/resources.d.ts` |
 

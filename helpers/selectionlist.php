@@ -126,7 +126,7 @@ class ConfigboxSelectionList {
 		return $view->getViewOutput('default');
 	}
 
-	/** configbox_strings types of the titles a line's selections are named with (`key` is unique only within a type) */
+	/** cbx_strings types of the titles a line's selections are named with (`key` is unique only within a type) */
 	const STRING_TYPE_PAGE = 3;
 	const STRING_TYPE_QUESTION = 4;
 	const STRING_TYPE_ANSWER = 5;
@@ -325,8 +325,8 @@ class ConfigboxSelectionList {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
 			SELECT q.`id`, IF(p.`id` IS NULL, 0, p.`id`) AS `page_id`
-			FROM `#__configbox_questions` AS q
-			LEFT JOIN `#__configbox_pages` AS p ON p.`id` = q.`page_id`
+			FROM `#__cbx_questions` AS q
+			LEFT JOIN `#__cbx_pages` AS p ON p.`id` = q.`page_id`
 			WHERE q.`id` IN (:ids)", array('ids' => $questionIds));
 		$out = array();
 		foreach ((array) $db->loadObjectList() as $row) {
@@ -345,7 +345,7 @@ class ConfigboxSelectionList {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `question_id` FROM `#__configbox_answers` WHERE `id` IN (:ids)", array('ids' => $answerIds));
+		$db->setPreparedQuery("SELECT `id`, `question_id` FROM `#__cbx_answers` WHERE `id` IN (:ids)", array('ids' => $answerIds));
 		return array_map('intval', (array) $db->loadResultList('id', 'question_id'));
 	}
 
@@ -359,7 +359,7 @@ class ConfigboxSelectionList {
 			return array();
 		}
 		$db = KenedoPlatform::getDb();
-		$db->setPreparedQuery("SELECT `id`, `ordering` FROM `#__configbox_pages` WHERE `id` IN (:ids)", array('ids' => $pageIds));
+		$db->setPreparedQuery("SELECT `id`, `ordering` FROM `#__cbx_pages` WHERE `id` IN (:ids)", array('ids' => $pageIds));
 		$out = array();
 		foreach ((array) $db->loadObjectList() as $row) {
 			$out[(int) $row->id] = (int) $row->ordering;
@@ -415,7 +415,7 @@ class ConfigboxSelectionList {
 	protected static function readStrings($type, $keys, $languageTag) {
 		$db = KenedoPlatform::getDb();
 		$db->setPreparedQuery("
-			SELECT `key`, `text` FROM `#__configbox_strings`
+			SELECT `key`, `text` FROM `#__cbx_strings`
 			WHERE `type` = :type AND `language_tag` = :tag AND `key` IN (:keys)",
 			array('type' => (int) $type, 'tag' => (string) $languageTag, 'keys' => array_values($keys)));
 		$out = array();
