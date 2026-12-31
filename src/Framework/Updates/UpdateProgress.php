@@ -73,7 +73,7 @@ class UpdateProgress
         $this->script = $version;
 
         // Logged BEFORE the run, on purpose: when the script kills the process there is no after
-        KLog::log('Running update script "' . $version . '" (' . $versionKey . ') from ' . $file, 'upgrade_errors');
+        KLog::log('Running update script "' . $version . '" (' . $versionKey . ') from ' . $file, 'upgrade');
     }
 
     /**
@@ -89,7 +89,7 @@ class UpdateProgress
         $versionKey = self::toText($versionKey);
 
         $this->moveTo($versionKey, $version);
-        KLog::log('Update script "' . $version . '" completed, ' . $versionKey . ' set to "' . $version . '".', 'upgrade_errors');
+        KLog::log('Update script "' . $version . '" completed, ' . $versionKey . ' set to "' . $version . '".', 'upgrade');
 
         $this->script = null;
     }

@@ -7,6 +7,7 @@ namespace Rovexo\CbxCore\Sales\Commerce;
 use Rovexo\CbxCore\Framework\Compat\LegacyName;
 use Rovexo\CbxCore\Framework\Database\Database;
 use Rovexo\CbxCore\Framework\Database\Schema\SchemaReader;
+use Rovexo\CbxCore\Framework\Events\Observers;
 
 /**
  * What the store chose for Commerce (quotes, sales partners, companies, the checkout that goes with them): one
@@ -22,9 +23,17 @@ use Rovexo\CbxCore\Framework\Database\Schema\SchemaReader;
  *
  * The document numbers are counted in the same table (number_seq_*). They are not for this class: the freeze
  * service counts with one statement that cannot count twice.
+ *
+ * A CHANGED VALUE IS ANNOUNCED with the event `onCbxCommerceSettingChanged(string $key, ?string $previous,
+ * ?string $value)`, after it is stored: from the back office, the command line, an update or a program of the
+ * store's own alike. Only a real change - the same value stored again says nothing. `$previous` is null for a
+ * name the table did not have. A host that keeps pages (Magento's page cache) renews them there.
  */
 class CommerceSettings
 {
+    /** Fired after set() changed a value: ($key, $previous, $value) */
+    public const EVENT_CHANGED = 'onCbxCommerceSettingChanged';
+
     /** @var array<array-key, string|null>|null Name => value as the table has it; null before the first read */
     protected ?array $remembered = null;
 
@@ -63,16 +72,21 @@ class CommerceSettings
     #[LegacyName('ConfigboxCommerce2Settings::set')]
     public function set(string $key, ?string $value): void
     {
+        $before = $this->remembered ?? $this->load();
+        $had = \array_key_exists($key, $before);
+        $previous = $had ? $before[$key] : null;
+
         $this->database->run(
             'INSERT INTO `#__cbx_commerce2_sysvar` (`k`, `v`) VALUES (:key, :value) ON DUPLICATE KEY UPDATE `v` = VALUES(`v`)',
             ['key' => $key, 'value' => (string) $value]
         );
 
-        if ($this->remembered === null) {
-            // Nothing was read yet: the table, with the new value in it, is what is remembered
-            $this->load();
-        } else {
-            $this->remembered[$key] = $value;
+        // The table was read above, if it was not yet: the new value goes with what is remembered
+        $this->remembered[$key] = $value;
+
+        // Compared as the table keeps them: an emptied setting is '' there, whatever this request reads
+        if (!$had || (string) $previous !== (string) $value) {
+            Observers::triggerEvent(self::EVENT_CHANGED, [$key, $previous, $value]);
         }
     }
 

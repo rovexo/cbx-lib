@@ -224,6 +224,12 @@ A regional sales manager's menu is `ManagerScope\ManagerMenu`.
 - **Gate your own entries yourself.** The menu only shows a link; the controller is what refuses.
   Do not offer a link to someone the controller will turn away — check the same permission in the
   observer that the controller's `isAuthorized()` checks.
+- **A screen a platform does not have says so itself.** A controller's static `isOfferedHere()` answers
+  `true`; one that answers `false` (CBX's tax exemptions and VAT reports on Magento 2, whose checkout
+  computes the tax) is refused by `isAuthorized()`, and its records are left out of what the back-office
+  assistant, the administrator's app and API connections are offered (`ConfigboxMcpHelper::getEntities()`
+  asks `ConfigboxBackOfficeMap::isEntityOfferedHere()`). Override it in a controller of your own for a
+  screen of yours that only some platforms have. From CBX 4.2.1.
 - **The event runs on every back-office page load.** Keep the observer cheap. A badge count is one
   small query at most.
 - **An observer that throws does not break the menu.** The exception is logged and the menu shows

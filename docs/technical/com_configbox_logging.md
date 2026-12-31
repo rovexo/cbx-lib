@@ -31,7 +31,8 @@ site's own error log and display settings work as they would without ConfigBox.
 | `php_error` | `configbox_php_messages.log` | PHP notices/warnings raised in ConfigBox files |
 | `php_platform_errors` | `configbox_php_platform_errors.log` | PHP notices/warnings raised outside ConfigBox (a copy - see §3) |
 | `deprecated` | `configbox_deprecated.log` | Deprecations raised in ConfigBox's own code (not vendored libraries), and what a store still writes the old way (§5) |
-| `upgrade_errors` | `configbox_upgrade_errors.log` | Every update script's start and end, and a failure's details |
+| `upgrade` | `configbox_upgrade_errors.log` | What the updates did: every script's start and end |
+| `upgrade_errors` | `configbox_upgrade_errors.log` | What went wrong in an update: a failure's details, what a person has to look at. In the same file, so that it stands where it happened |
 | `payment`, `payment_tracking`, `permissions`, `authorization`, `external_apis`, `inconsistencies`, `cleanup`, `calculation_code_error` | `configbox_<channel>.log` | Their subsystem |
 | anything else | `<channel>.log` | A custom channel |
 

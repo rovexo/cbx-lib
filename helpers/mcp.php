@@ -210,6 +210,14 @@ class ConfigboxMcpHelper {
 
 		$entities = self::getAllEntities();
 
+		// What this platform has no screen for is nobody's to change here: the tax exemptions on Magento 2, whose checkout
+		// computes the tax (KenedoController::isOfferedHere())
+		foreach (array_keys($entities) as $entity) {
+			if (!ConfigboxBackOfficeMap::isEntityOfferedHere($entity)) {
+				unset($entities[$entity]);
+			}
+		}
+
 		// An administrator's own app has what the administrator has: an entity whose screen the account may not open is
 		// not there, one that forms of the account show as a choice can be read (ConfigboxAssistantApp).
 		return ConfigboxAssistantApp::isActive() ? ConfigboxAssistantApp::filterEntities($entities) : $entities;

@@ -1443,6 +1443,8 @@ class ConfigboxTypeGenerator {
 			);
 		}
 
+		$patternProperties += $this->getTaxClassKeyPatterns($entity, false);
+
 		$document = array(
 			'$id' => ConfigboxApiResourceSchemas::SCHEMA_ROOT_ID.'write/'.$entity['entity'].'.json',
 			'$schema' => 'https://json-schema.org/draft/2020-12/schema',
@@ -2010,6 +2012,12 @@ class ConfigboxTypeGenerator {
 		}
 
 		foreach ($field['extraKeys'] as $key) {
+
+			// One key per tax class of the STORE: described by pattern, see getTaxClassKeyPatterns()
+			if ($field['propertyType'] === 'taxclassrates') {
+				continue;
+			}
+
 			$jsonType = $this->getExtraKeyJsonType($field, $key);
 			$exSchema = array(
 				'readOnly' => true,
@@ -2034,6 +2042,38 @@ class ConfigboxTypeGenerator {
 			$properties[$key] = $exSchema;
 			$required[] = $key;
 		}
+
+	}
+
+	/**
+	 * The keys of a place's own taxes, `tax_rate_tcr_<taxClassId>` and the others. Which tax classes there are is
+	 * the store's data, so both schemas describe the keys by pattern, like the languages of a text.
+	 *
+	 * @param array $entity Entity descriptor from collect()
+	 * @param bool $isRead Whether for the read schema, where a key is always there and NULL for no value of its own
+	 * @return array<string, array> pattern => schema; empty for an entity without such taxes
+	 */
+	protected function getTaxClassKeyPatterns(array $entity, $isRead) {
+
+		$patterns = array();
+
+		foreach ($entity['fields'] as $name => $field) {
+
+			if ($field['propertyType'] !== 'taxclassrates') {
+				continue;
+			}
+
+			foreach (array_merge(array('tax_rate', 'tax_code'), \Rovexo\CbxCore\Pricing\Tax\PlaceTaxRates::EXTRAS) as $key) {
+				$patterns['^'.$key.'_tcr_[0-9]+$'] = array(
+					'type' => $isRead ? array('string', 'null') : array('number', 'string', 'boolean', 'null'),
+					'description' => '`'.$key.'` of this place for one tax class; the number is the tax class\'s id. '
+						.($isRead ? 'NULL where the place has no value of its own.' : 'Empty for no value of its own.'),
+					'x-configbox-derived-from' => $name,
+				);
+			}
+		}
+
+		return $patterns;
 
 	}
 
@@ -2416,6 +2456,8 @@ class ConfigboxTypeGenerator {
 				'x-configbox-derived-from' => $name,
 			);
 		}
+
+		$patternProperties += $this->getTaxClassKeyPatterns($entity, true);
 
 		ksort($patternProperties);
 

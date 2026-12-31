@@ -268,7 +268,8 @@ class Container
         $class ??= $id;
 
         if (!class_exists($class)) {
-            throw new ContainerException('There is no class ' . $class . ($class !== $id ? ' (asked for as ' . $id . ')' : '') . '.');
+            throw new ContainerException('There is no class ' . $class . ($class !== $id ? ' (asked for as ' . $id . ')' : '') . '.'
+                . ($this->defaults === [] && $this->defaultFactories === [] ? ' CBX has not been started in this process: the platform starts it before anything asks for its services.' : ''));
         }
 
         return $this->implementations[$id] = $class;

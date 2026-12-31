@@ -5077,6 +5077,7 @@ class ConfigModel extends KenedoModel
                 'default' => 0,
                 'invisible' => $ossNotSetUp,
                 'loadValue' => ['ConfigboxOss', 'loadRegisteredSetting'],
+                'readType' => 'integer',
                 'storeValue' => ['ConfigboxOss', 'storeRegisteredSetting'],
                 'positionForm' => 547.2,
                 'apiTitle' => 'Registered for the One-Stop Shop',

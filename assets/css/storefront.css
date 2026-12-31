@@ -3132,7 +3132,7 @@
 	font-size: var(--cb-text-sm, 0.875em);
 }
 
-/* ---- Accessibility: one focus ring, the skip link, the error summary ------------------------------ */
+/* ---- Accessibility: one focus ring, the error summary (the skip link is in general.css) ------------------------------ */
 
 /* Anything one can press or tick that has no focus rule of its own still shows the one ring. Zero
  * specificity: every component's own rule, and a store's custom.css, comes first. Fields keep their
@@ -3142,49 +3142,6 @@
 	[tabindex]:not([tabindex="-1"])):focus-visible {
 	outline: var(--cb-focus-ring);
 	outline-offset: var(--cb-focus-offset);
-}
-
-/* "Skip to main content": the first stop of the page (configbox/a11y puts it first in <body>), hidden
- * until it has the focus. Its wrapper is a .cb-content of its own, so it has the tokens. */
-.cb-skip-link-host {
-	position: absolute;
-	top: 0;
-	left: 0;
-	z-index: 100000;
-	background: none;
-}
-
-.cb-content .cb-skip-link {
-	position: absolute;
-	top: calc(0.75 * var(--cbx-rem, 1rem));
-	left: calc(0.75 * var(--cbx-rem, 1rem));
-	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(1.125 * var(--cbx-rem, 1rem));
-	border-radius: var(--cb-radius-control);
-	background: var(--cb-text);
-	color: var(--cb-surface);
-	font-family: var(--cb-font-text);
-	font-size: var(--cb-text-base);
-	font-weight: 600;
-	line-height: 1.5;
-	white-space: nowrap;
-	text-decoration: none;
-	transform: translateY(-200%);
-}
-
-.cb-content .cb-skip-link:focus,
-.cb-content .cb-skip-link:focus-visible {
-	transform: none;
-	outline: var(--cb-focus-ring);
-	outline-offset: var(--cb-focus-offset);
-}
-
-/* Where the skip link lands: it takes the focus, the ring would only frame the whole page */
-.cb-content[data-cb-skip-target]:focus {
-	outline: none;
-}
-
-.cb-content[data-cb-skip-target] {
-	scroll-margin-top: calc(var(--cb-host-header-height, 0px) + var(--cb-gap-lg));
 }
 
 /* The error summary at the top of a form (views/commerce2checkout part errorsummary, configbox/fielderrors):

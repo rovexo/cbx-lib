@@ -11,6 +11,8 @@ use ConfigboxModelLists;
 use ConfigboxModelProduct;
 use ConfigboxProductData;
 use ConfigboxRecordProductList;
+use Rovexo\CbxCore\Catalog\Assignments\PageAssignments;
+use Rovexo\CbxCore\Cbx;
 use Rovexo\CbxCore\Framework\Compat\LegacyName;
 use Rovexo\CbxCore\Framework\Mvc\Model as KenedoModel;
 
@@ -44,7 +46,12 @@ class ProductListModel extends KenedoModel
         $products = [];
         $model = KenedoModel::getModel(ConfigboxModelProduct::class);
 
-        foreach (ConfigboxAssignmentsHelper::getListProductIds($listId) as $productId) {
+        $productIds = ConfigboxAssignmentsHelper::getListProductIds($listId);
+
+        // Each product's record names its first page
+        Cbx::get(PageAssignments::class)->loadIdsOfProducts($productIds);
+
+        foreach ($productIds as $productId) {
             $products[$productId] = $model->getProduct($productId);
         }
 

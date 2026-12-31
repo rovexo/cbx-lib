@@ -22,6 +22,8 @@ defined('CB_VALID_ENTRY') or die();
  *     address becomes the company's address, its customer group the company's group. Accounts join
  *     ONE company when they share a VAT number, or the same name (legal form and punctuation aside)
  *     in the same country and postal code. Accounts without a company name stay as they are.
+ *     Where the accounts of a company are in different customer groups, the company gets none: each
+ *     person keeps the group of their own account.
  *
  * `sales_partner_id` on territories, product rates, quotes and orders keeps its name: those rows
  * really do point at a sales partner, which is a company of that type.
@@ -148,11 +150,12 @@ if (!$accounts) {
 $byTaxId = array();
 $byNamePlace = array();
 
-$db->setQuery("SELECT `id`, `party_id`, `company_name`, `tax_id`, `country_code`, `postal_code` FROM `#__cbx_company` WHERE `company_type` = 'direct_customer'");
+$db->setQuery("SELECT `id`, `party_id`, `company_name`, `tax_id`, `country_code`, `postal_code`, `customer_group_id` FROM `#__cbx_company` WHERE `company_type` = 'direct_customer'");
 
 foreach ($db->loadObjectList() ?: array() as $company) {
 
-	$entry = array('id' => (int) $company->id, 'party_id' => (int) $company->party_id, 'members' => 1);
+	// Its group: only this script has given one to a direct customer yet, in a run that did not come to its end
+	$entry = array('id' => (int) $company->id, 'party_id' => (int) $company->party_id, 'members' => 1, 'group_id' => $company->customer_group_id ? (int) $company->customer_group_id : null);
 
 	if ($normalizeCode($company->tax_id) !== '') {
 		$byTaxId[$normalizeCode($company->tax_id)] = $entry;
@@ -215,6 +218,7 @@ foreach ($accounts as $account) {
 			$partyId = (int) $db->insertid();
 		}
 
+		$groupId = isset($groupIds[(int) $account->group_id]) ? (int) $account->group_id : null;
 		$company = null;
 
 		if ($taxKey !== '' && isset($byTaxId[$taxKey])) {
@@ -239,7 +243,6 @@ foreach ($accounts as $account) {
 			$organizationId = (int) $db->insertid();
 
 			$countryCode = (strlen((string) $account->country_code) === 2) ? strtoupper($account->country_code) : null;
-			$groupId = isset($groupIds[(int) $account->group_id]) ? (int) $account->group_id : null;
 
 			$db->setPreparedQuery("INSERT INTO `#__cbx_company`
 					(`party_id`, `company_type`, `company_name`, `company_email`, `company_phone`, `tax_id`,
@@ -266,7 +269,7 @@ foreach ($accounts as $account) {
 			));
 			$db->query();
 
-			$entry = array('id' => (int) $db->insertid(), 'party_id' => $organizationId, 'members' => 0);
+			$entry = array('id' => (int) $db->insertid(), 'party_id' => $organizationId, 'members' => 0, 'group_id' => $groupId);
 
 			if ($taxKey !== '') {
 				$byTaxId[$taxKey] = $entry;
@@ -282,6 +285,13 @@ foreach ($accounts as $account) {
 			else {
 				$company = &$entry;
 			}
+		}
+
+		// 'group_id' is what this script gave the company. Its people do not agree on one: it has none, and each keeps their own
+		if (isset($company['group_id']) && $company['group_id'] !== $groupId) {
+			$db->setPreparedQuery("UPDATE `#__cbx_company` SET `customer_group_id` = NULL WHERE `id` = :id", array('id' => $company['id']));
+			$db->query();
+			$company['group_id'] = null;
 		}
 
 		// The first account of a company administers it (may add colleagues); those after it buy.

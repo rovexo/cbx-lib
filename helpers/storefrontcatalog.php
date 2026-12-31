@@ -1,6 +1,7 @@
 <?php
 defined('CB_VALID_ENTRY') or die();
 
+use Rovexo\CbxCore\Catalog\Storefront\NamedProducts;
 use Rovexo\CbxCore\Cbx;
 use Rovexo\CbxCore\Framework\Platform\MenuPages;
 
@@ -81,13 +82,9 @@ class ConfigboxStorefrontCatalogHelper {
 
 		$words = array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim((string) $query))), 'strlen'));
 
-		$db = KenedoPlatform::getDb();
-		$db->setQuery("SELECT `id` FROM `#__cbx_products` WHERE `published` = 1 ORDER BY `id`");
-		$ids = $db->loadResultList();
-
 		$matches = array();
 
-		foreach ($ids ? $ids : array() as $id) {
+		foreach (Cbx::get(NamedProducts::class)->getIds() as $id) {
 
 			$product = ConfigboxCacheHelper::getProduct((int) $id);
 

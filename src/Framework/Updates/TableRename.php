@@ -70,6 +70,9 @@ class TableRename
     /** What an empty table that stood in the way under a new name is called afterwards */
     protected const ASIDE_SUFFIX = '_empty_twin';
 
+    /** @var list<string> Views the server refused right after the rename; finish() tries them again */
+    protected array $viewsLeft = [];
+
     public function __construct(
         protected TableNamesCheck $check,
         protected TableNames $names,
@@ -116,18 +119,64 @@ class TableRename
         [$viewsMadeAgain, $viewsNotMadeAgain] = $this->makeViewsAgain($found->views);
 
         $result = new TableRenameResult($renames, $aside, $left, $madeTableForOldReleases, $viewsMadeAgain, $viewsNotMadeAgain, $found->viewsNotRead, $found->triggers);
-        KLog::log($result->toText(\count($finding->new)), 'upgrade_errors');
+        KLog::log($result->toText(\count($finding->new)), 'upgrade');
 
         if ($viewsMadeAgain !== []) {
             $this->notes->add($result->getViewsMadeAgainText());
         }
 
-        foreach ($result->getProblems() as $problem) {
-            KLog::log($problem, 'upgrade_errors');
-            $this->notes->add($problem, UpdateNotes::WARNING);
+        // A later script can bring what a view needs (a column, a table): said by finish(), when all have run
+        $this->viewsLeft = \array_keys($viewsNotMadeAgain);
+        $this->report((new TableRenameResult([], [], [], false, [], [], $found->viewsNotRead, $found->triggers))->getProblems());
+
+        if ($this->viewsLeft !== []) {
+            KLog::log('Table names: not made again yet, tried once more when the updates have run: ' . \implode(', ', $this->viewsLeft) . '.', 'upgrade');
         }
 
         return $result;
+    }
+
+    /**
+     * After the last update script (Updates calls it, also when a script failed): tries the views again that were
+     * refused right after the rename, and says which ones are left for a person. A view that names no old table any
+     * more, because a script of the store made it again, is fine. Never throws: the updates are done by now.
+     */
+    public function finish(): void
+    {
+        $left = \array_flip($this->viewsLeft);
+        $this->viewsLeft = [];
+
+        if ($left === []) {
+            return;
+        }
+
+        try {
+            [$made, $notMade] = $this->makeViewsAgain(\array_intersect_key($this->lookAtViewsAndTriggers()->views, $left));
+        } catch (Throwable $failure) {
+            $this->report(['Table names: the views ' . \implode(', ', \array_keys($left)) . ' could not be looked at again (' . $failure->getMessage() . '). The dashboard\'s health check says whether they are fine.']);
+
+            return;
+        }
+
+        $result = new TableRenameResult([], [], [], false, $made, $notMade);
+
+        if ($made !== []) {
+            KLog::log($result->getViewsMadeAgainText(), 'upgrade');
+            $this->notes->add($result->getViewsMadeAgainText());
+        }
+
+        $this->report($result->getProblems());
+    }
+
+    /**
+     * @param list<string> $problems
+     */
+    protected function report(array $problems): void
+    {
+        foreach ($problems as $problem) {
+            KLog::log($problem, 'upgrade_errors');
+            $this->notes->add($problem, UpdateNotes::WARNING);
+        }
     }
 
     /**
@@ -192,7 +241,7 @@ class TableRename
             $done[] = $from . ' to ' . $to;
         }
 
-        KLog::log('Table names: ' . \implode(', ', $done) . ' renamed (the list has another new name for it than the one this database was renamed with).', 'upgrade_errors');
+        KLog::log('Table names: ' . \implode(', ', $done) . ' renamed (the list has another new name for it than the one this database was renamed with).', 'upgrade');
 
         return $renames;
     }

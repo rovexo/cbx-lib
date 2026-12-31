@@ -15,6 +15,7 @@ use ConfigboxTrackingIdentifiers;
 use ConfigboxViewHelper;
 use KenedoPlatform;
 use KRequest;
+use Rovexo\CbxCore\Catalog\Assignments\ProductListAssignments;
 use Rovexo\CbxCore\Catalog\Models\ProductListModel as ConfigboxModelProductList;
 use Rovexo\CbxCore\Catalog\Views\ProductListView as ConfigboxViewProductlist;
 use Rovexo\CbxCore\Cbx;
@@ -700,7 +701,10 @@ class ProductListView extends KenedoView {
 
 		$counts = array();
 
-		foreach (ConfigboxAssignmentsHelper::getListProductIds($listId) as $productId) {
+		$productIds = ConfigboxAssignmentsHelper::getListProductIds($listId);
+		Cbx::get(ProductListAssignments::class)->loadListIds($productIds);
+
+		foreach ($productIds as $productId) {
 			foreach (ConfigboxAssignmentsHelper::getProductListIds($productId) as $otherListId) {
 				$otherListId = (int) $otherListId;
 				if ($otherListId !== (int) $listId) {

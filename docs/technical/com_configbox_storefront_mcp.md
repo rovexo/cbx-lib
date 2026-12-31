@@ -558,6 +558,11 @@ request.
 
 ## 9a. Finding, specifying, limits (since 3.8.43)
 
+**Which products.** The published ones that are in a published product list, as a visitor finds them; `/llms.txt`
+and the product feed name the same. A product in no list is reachable by its address only. A store without
+a published list, and one whose products the host's own shop shows (Magento), names every published
+product. The event `onCbxStorefrontProducts` changes the selection.
+
 **The catalogue.** `cbx_shop_list_products` searches (`query`: every word has to occur in the title,
 an identifier or the description; title and identifier matches first) and pages (`limit` 1-100,
 default 25; `offset`; the answer's `nextOffset` is `null` on the last page). Each product carries, on

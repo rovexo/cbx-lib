@@ -129,6 +129,11 @@ class PasswordSignIns
             $customerId = 0;
             $hostAccountId = $this->hostUsers->getUserIdByUsername($login);
 
+            if ($hostAccountId === 0 && $linkedAccount === 0) {
+                // Every wrong sign-in takes one check of a password
+                $this->spendPasswordCheck();
+            }
+
             if ($hostAccountId === 0 || (string) $hostAccountId === $checkedAccount || !$this->hostUsers->authenticate($login, $password)) {
                 return $this->recordFailure($lockSubject, ($namedAccount !== 0) ? $namedAccount : '') ? self::LOCKED : self::FAILED;
             }
@@ -150,6 +155,17 @@ class PasswordSignIns
         }
 
         return $this->completion->complete($hostAccountId, $customerId, $remember, false) ? self::OK : self::FAILED;
+    }
+
+    /**
+     * The work of one password check, without an account. With PHP's own algorithm and cost; a store whose host keeps
+     * its passwords another way replaces this.
+     *
+     * @return string Of no use to the caller
+     */
+    protected function spendPasswordCheck(): string
+    {
+        return \password_hash('cbx', \PASSWORD_DEFAULT);
     }
 
     /**

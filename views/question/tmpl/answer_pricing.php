@@ -37,7 +37,9 @@ $answerId = intval($answerPresentation->answer->id);
 					<span class="answer-was-price answer-was-price-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->wasPrice);?></span>
 				<?php } ?>
 				<span class="answer-price answer-price-<?php echo $answerId;?>"><?php echo cbprice($answerPresentation->price);?></span>
-				<span class="answer-price-label answer-price-label-<?php echo $answerId;?>"><?php echo hsc($this->priceLabel);?></span>
+				<?php if ($this->priceLabel !== '') { ?>
+					<span class="answer-price-label answer-price-label-<?php echo $answerId;?>"><?php echo hsc($this->priceLabel);?></span>
+				<?php } ?>
 			</span>
 		<?php } ?>
 		<?php if ($this->showRecurringPrices) { ?>

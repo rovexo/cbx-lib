@@ -306,15 +306,22 @@ class ConfigboxApiResponse {
 	 * @param string $field   The field name as the API names it (e.g. 'title-en-GB').
 	 * @param string $code    Stable machine code, e.g. 'REQUIRED'.
 	 * @param string $message Translated explanation.
+	 * @param string $label   The field's name as people read it. Optional; without one the issue has no `label`.
 	 * @return self
 	 */
-	public function addIssue($field, $code, $message) {
+	public function addIssue($field, $code, $message, $label = '') {
 
-		$this->validationIssues[] = array(
+		$issue = array(
 			'field'   => (string) $field,
 			'code'    => (string) $code,
 			'message' => (string) $message,
 		);
+
+		if ((string) $label !== '') {
+			$issue['label'] = (string) $label;
+		}
+
+		$this->validationIssues[] = $issue;
 
 		return $this;
 	}

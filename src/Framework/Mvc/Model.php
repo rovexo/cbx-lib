@@ -3,6 +3,7 @@
 namespace Rovexo\CbxCore\Framework\Mvc;
 
 use ConfigboxAssignmentsHelper;
+use ConfigboxCacheHelper;
 use ConfigboxCommerce2ManagerScope;
 use ConfigboxProductTransferImportHelper;
 use Exception;
@@ -762,6 +763,9 @@ class Model {
 
 			$db->commitTransaction();
 			$committed = true;
+
+			// Before the event: a listener reads the catalogue as it is now. @see ConfigboxCacheHelper::purgeCacheAfterChanges()
+			ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 			KenedoObserver::triggerEvent('onAfterStoreRecord', array($this->getModelName(), $data));
 
@@ -1965,6 +1969,8 @@ class Model {
 		// changes the answer without changing a single foreign key.
 		ConfigboxAssignmentsHelper::forgetForTable($this->getTableName());
 			KenedoPropertyTranslatable::forget();
+
+		ConfigboxCacheHelper::purgeCacheAfterChanges();
 
 		// The same reason: an observer keeping something in step with the records (the site search
 		// index) would never hear of a publish toggle through onAfterStoreRecord.

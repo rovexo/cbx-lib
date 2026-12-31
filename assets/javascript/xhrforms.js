@@ -9,7 +9,8 @@
  * Sending a form:
  *  - configbox/formissues checks it first (required, e-mail, amounts) and stops it while a field is
  *    marked; a field that was typed in is checked as it is left, before anything is sent.
- *  - A form with `data-confirm` asks first.
+ *  - A form with `data-confirm` asks first. The form does so itself where getActionAttributes() printed it, so it also
+ *    asks when it is sent before this script is there.
  *  - The button shows its spinner and the form says "Saving..." next to it; the form cannot be sent
  *    twice while it is on its way.
  *  - Refused: what the server said is marked under each field it names (formissues.show); a sentence
@@ -212,7 +213,12 @@ const onSubmit = async (event) => {
 		return;
 	}
 
-	if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+	// The form asks itself (its onsubmit), so that it does before this script is there. One that does not - a template of
+	// a store's own, a page that forbids such attributes - is asked for here.
+	const answered = form.dataset.confirmed;
+	delete form.dataset.confirmed;
+
+	if (answered === '0' || (form.dataset.confirm && answered !== '1' && !window.confirm(form.dataset.confirm))) {
 		return;
 	}
 

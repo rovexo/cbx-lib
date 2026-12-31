@@ -287,7 +287,7 @@ class ConfigboxRulesJsonHelper {
 			throw $e;
 		}
 
-		KLog::log($tag.': rewrote '.$rewritten.' of '.count($rows).' '.$what.'s in '.$table.'.'.$column.' to the current vocabulary.', 'upgrade_errors');
+		KLog::log($tag.': rewrote '.$rewritten.' of '.count($rows).' '.$what.'s in '.$table.'.'.$column.' to the current vocabulary.', 'upgrade');
 
 		return array('rows' => count($rows), 'rewritten' => $rewritten);
 

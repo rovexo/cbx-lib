@@ -2926,7 +2926,7 @@ interface ConfigboxRecordSettings {
 	/** AP2 checkout mandates — `1`: UCP checkouts carry ap2.merchant_authorization and completing needs ap2.checkout_mandate (AP2 v0.2). `0` (default): no mandates. Kept in the Commerce settings store. [derived, not a column of this table; logical: boolean; only where the host passes addresses under /cbx-api/ on; applies when ucp_enabled in [1]] */
 	ap2_enabled: string;
 	/** Approval recipients — Who decides the store's approvals and is told about them, per kind: row => {users}. The row `default` stands for every kind that names nobody of its own (not for `price_release`). Users are platform user ids - any account of the site; being listed lets the account decide, and puts it into the website group for approvers (`website_group_store_approvers`). Groups and e-mail addresses are refused (since 3.8.285). Writing replaces the whole map. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema] */
-	approval_recipients: {  };
+	approval_recipients: {  } | Array<unknown>;
 	/** Show gross prices to B2B customers too — Whether customer groups in B2B mode see gross prices too (`1`) or net prices with the tax added on top (`0`, the default). B2C groups always see gross prices. Decides the displayed price everywhere, including `formatted` in the runtime API. [varchar(1) NOT NULL; logical: boolean; only where CBX has the currencies and taxes (not in Magento)] */
 	b2b_show_gross: string;
 	/** Materials list email status — The order status at which the shop manager notification carries the materials list as CSV attachments; 0 for never. [int NOT NULL] */
@@ -3127,7 +3127,7 @@ interface ConfigboxRecordSettings {
 	/** VAT on EU distance sales — Which VAT a sale to a consumer in another EU member state is charged. `registered`: the store is registered for the One-Stop Shop - the destination country's rate (from `oss_registered_since` on, when set). `threshold`: the store's own rate until its cross-border consumer sales pass EUR 10,000 in the current or previous calendar year, then the destination's. `off` (default): the rate entered for the delivery country, as before 3.8.406. The settings form shows registered/threshold as the Yes/No `oss_registered` once the store left `off`. [varchar(50) NOT NULL; logical: enum] */
 	oss_mode: string;
 	/** Registered for the One-Stop Shop — The settings form's Yes/No over `oss_mode`: true = `registered`, false = `threshold`. Writing false leaves a store on `off` as it is. [derived, not a column of this table; logical: boolean] */
-	oss_registered: string;
+	oss_registered: number;
 	/** Registered for OSS since — The day (Y-m-d) the store's One-Stop Shop registration took effect, or null. Before that day a store with `oss_mode` registered is taxed like `threshold`. [date NULL; applies when oss_mode in [registered]] */
 	oss_registered_since: string | null;
 	/** Default configurator page layout — The configurator page layout of every product whose own `page_layout` is `{"preset":"default"}`: a preset by name, or `custom` with `desktop`, `tablet` and `phone` (see the product field). Empty means the `standard` preset - picture and overview left, questions right. [text NULL; only where CBX shows the products (not in Magento)] */
@@ -3141,7 +3141,7 @@ interface ConfigboxRecordSettings {
 	/** Show page navigation using tabs — Choose yes to show page tabs above the page questions. [varchar(1) NOT NULL; logical: boolean] */
 	page_nav_show_tabs: string;
 	/** Partner application fields — Which company data a sales partner application asks for: company field name => `required`, `optional` or `hidden`. A field left out follows its default, and the company name is always required. Kept in the Commerce settings store, not in the settings table. [derived, a shape the property declares - see the JSON schema; applies when partners_enabled in [1]] */
-	partner_application_fields: {  };
+	partner_application_fields: {  } | Array<unknown>;
 	/** Partner area product list — The id of the product list the partner area's "Configure a product" button leads to; 0 for none: the button then leads to the list `continue_list_id`, and is left out when that is empty, too. Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; only where CBX shows the products (not in Magento); applies when partners_enabled in [1]] */
 	partner_area_list_id: number;
 	/** Approve colleagues invited by a supervisor — Whether somebody a sales partner's supervisor invited joins at once on accepting (`0`, default) or waits under Account requests for the store's approval (`1`). Kept in the Commerce settings store, not in the settings table. [derived, not a column of this table; logical: boolean; applies when partners_enabled in [1]] */

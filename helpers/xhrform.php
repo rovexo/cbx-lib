@@ -75,6 +75,8 @@ class ConfigboxXhrFormHelper {
 
 		if ($confirm !== '') {
 			$attributes .= ' data-confirm="'.hsc($confirm).'"';
+			// Asks from the first moment on, also before configbox/xhrforms is there: the script reads the answer
+			$attributes .= ' onsubmit="'.hsc("this.dataset.confirmed = window.confirm(this.dataset.confirm) ? '1' : '0'; return this.dataset.confirmed === '1';").'"';
 		}
 
 		return $attributes;

@@ -59,7 +59,9 @@ class PartnerapplicationfieldsProperty extends KenedoProperty
     public function getApiValueSchema()
     {
         return [
-            'type' => 'object',
+            // Nothing set is an empty list: PHP has one kind of empty array
+            'type' => ['object', 'array'],
+            'maxItems' => 0,
             'description' => 'Company field name => required | optional | hidden. A field left out follows its default; the company name is always required.',
             'additionalProperties' => ['type' => 'string', 'enum' => PartnerApplicationFields::MODES],
         ];

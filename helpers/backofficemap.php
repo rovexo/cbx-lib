@@ -485,6 +485,32 @@ class ConfigboxBackOfficeMap {
 	}
 
 	/**
+	 * Whether the screen of an entity exists on this platform (KenedoController::isOfferedHere()). An entity without a
+	 * screen of its own is offered.
+	 *
+	 * @param string $entity
+	 * @return bool
+	 */
+	public static function isEntityOfferedHere($entity) {
+		return self::isControllerOfferedHere(self::getControllerForEntity($entity));
+	}
+
+	/**
+	 * Whether a screen exists on this platform (KenedoController::isOfferedHere()). '' and a name that is no controller
+	 * are offered: there is nothing that says no.
+	 *
+	 * @param string $controller The short name, such as admintaxexemptions
+	 * @return bool
+	 */
+	public static function isControllerOfferedHere($controller) {
+		if ($controller === '') {
+			return true;
+		}
+		$class = KenedoController::getControllerClass('com_configbox', $controller);
+		return !class_exists($class) || !method_exists($class, 'isOfferedHere') || (bool) $class::isOfferedHere();
+	}
+
+	/**
 	 * A screen by id, entity name or alias - or a refusal that says what there is.
 	 *
 	 * @param string $screen

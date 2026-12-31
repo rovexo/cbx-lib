@@ -417,8 +417,8 @@
         },
         "ai_admin_areas": {
             "default": "catalog:manage,materials:manage,conversations:manage,settings:view",
-            "description": "Comma-separated keys, from: catalog:view, catalog:manage, materials:view, materials:manage, quotes:view, quotes:manage, orders:view, orders:manage, payments:view, payments:manage, customers:view, customers:manage, conversations:view, conversations:manage, settings:view, settings:manage, connections:view, connections:manage. Empty for none. An unknown key is refused.",
-            "pattern": "^([A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*)?$",
+            "description": "Comma-separated permissions, at most one per area, from: catalog:view, catalog:manage, materials:view, materials:manage, quotes:view, quotes:manage, orders:view, orders:manage, payments:view, payments:manage, customers:view, customers:manage, conversations:view, conversations:manage, settings:view, settings:manage, connections:view, connections:manage. `none` for nothing in any area. An unknown permission is refused.",
+            "pattern": "^([A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?(,[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?)*)?$",
             "type": "string",
             "x-configbox-datatype": "varchar(255) NOT NULL",
             "x-configbox-logical-type": "string",
@@ -1096,7 +1096,11 @@
                 }
             },
             "description": "Row => the accounts that decide it. Rows: `default` (every kind that names nobody of its own) and the kinds of approval (sales_partner, direct_customer, company_change, ai_agent, machine_access, agent_order). `users`: platform user ids - any account of the site; being listed lets the account decide and puts it into the website group for approvers. On Magento: admin users whose role opens CBX, no customers. Groups and e-mail addresses are not accepted (since 3.8.285).",
-            "type": "object",
+            "maxItems": 0,
+            "type": [
+                "object",
+                "array"
+            ],
             "x-configbox-logical-type": "string",
             "x-configbox-property-type": "approvalrecipients",
             "x-configbox-storage": "derived"
@@ -2298,7 +2302,7 @@
         "oss_registered": {
             "default": "0",
             "description": "Registered for the One-Stop Shop — The settings form's Yes/No over `oss_mode`: true = `registered`, false = `threshold`. Writing false leaves a store on `off` as it is.",
-            "type": "string",
+            "type": "integer",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "boolean",
             "x-configbox-storage": "derived"
@@ -2516,7 +2520,11 @@
                 ]
             },
             "description": "Company field name => required | optional | hidden. A field left out follows its default; the company name is always required.",
-            "type": "object",
+            "maxItems": 0,
+            "type": [
+                "object",
+                "array"
+            ],
             "x-configbox-applies-when": {
                 "partners_enabled": {
                     "in": [

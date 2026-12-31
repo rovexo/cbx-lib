@@ -69,7 +69,9 @@ class CompatibilityCheck
         'catch.task-end' => ['severity' => 'warning', 'means' => 'catch (Throwable) or catch (Error) around a redirect or an end of the request'],
         'request.superglobal' => ['severity' => 'warning', 'means' => 'A controller reads $_GET, $_POST or $_REQUEST'],
         'task.guard' => ['severity' => 'note', 'means' => 'Tasks of an own controller that answer only a POST with the form token, because of the first word of their name'],
+        'task.unguarded' => ['severity' => 'note', 'means' => 'Tasks of an own back-office controller whose name does not say whether they change something: they count as reading'],
         'screen.permission' => ['severity' => 'warning', 'means' => 'A back-office screen of the store does not say which permission it needs, so only full administrators can open it'],
+        'api.area' => ['severity' => 'warning', 'means' => 'A model of the store is in the API and does not say which area its records belong to, so no key opens them'],
         'template.incomplete' => ['severity' => 'warning', 'means' => 'A copy of one of the component\'s templates lacks a part people need'],
         'sql.prefix' => ['severity' => 'note', 'means' => 'A statement names a table with its prefix written out instead of #__'],
         'table.compare' => ['severity' => 'warning', 'means' => 'Something is compared with the old name of a table of the component (getTableName() == \'#__configbox_products\'): the component answers the new name, so it is never equal'],
@@ -329,7 +331,9 @@ class CompatibilityCheck
 
         $this->checkScripts(rtrim($customizationDir, '/'));
         $this->checkGuardedTasks($custom);
+        $this->checkTasksWithoutGuard($custom);
         $this->checkUndeclaredScreens($custom);
+        $this->checkUndeclaredEntities($custom);
         $this->checkIncompleteTemplates($customizationDir);
 
         // Controllers, models and view classes that moved under the namespace
@@ -568,6 +572,41 @@ class CompatibilityCheck
                 'The copy of the template ' . $found['template'] . ' lacks a part. Missing: ' . $found['missing'] . '. The lines to add: docs/customization/cbx_services_breaking_changes.md, bc-signin-help',
                 $found['file'],
                 1
+            );
+        }
+    }
+
+    /**
+     * One note for each back-office controller of the folder with tasks nobody can judge by their name (TasksWithoutGuard).
+     */
+    protected function checkTasksWithoutGuard(SourceIndex $custom): void
+    {
+        foreach ((new TasksWithoutGuard($this->map['stateChangingVerbs'] ?? []))->find($custom, $this->component) as $found) {
+            $this->add(
+                self::NOTE,
+                'task.unguarded',
+                $found['class'] . ' has tasks whose name does not say whether they change something: ' . implode(', ', $found['tasks']) . '. They count as reading: a plain'
+                    . ' address runs them, and the view permission of the area is enough. Name each that writes in getTaskGuards(): '
+                    . "'" . $found['tasks'][0] . "' => self::GUARD_FORM (" . self::GUIDE . '#r-task-guard)',
+                $found['file'],
+                $found['line']
+            );
+        }
+    }
+
+    /**
+     * One warning for each model of the folder that is in the API and names no area (UndeclaredEntities).
+     */
+    protected function checkUndeclaredEntities(SourceIndex $custom): void
+    {
+        foreach ((new UndeclaredEntities())->find($custom, $this->component) as $found) {
+            $this->add(
+                self::WARNING,
+                'api.area',
+                $found['class'] . ' is in the API' . (($found['entity'] !== '') ? ' as "' . $found['entity'] . '"' : '') . ' and does not say which area its records belong to,'
+                    . ' so no API key opens them. Name it: public function getApiArea() { return \'catalog\'; } (docs/customization/com_configbox_permissions.md)',
+                $found['file'],
+                $found['line']
             );
         }
     }

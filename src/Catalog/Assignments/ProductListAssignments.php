@@ -75,6 +75,40 @@ class ProductListAssignments
     }
 
     /**
+     * Reads the lists of several products with one statement, so that getListIds() asks nothing for any of them. For a page that goes on to
+     * ask for each product of a long list.
+     *
+     * @param array<array-key, int> $productIds
+     */
+    public function loadListIds(array $productIds): void
+    {
+        $missing = \array_values(\array_diff($productIds, \array_keys($this->listIdsByProduct)));
+
+        if (!$missing) {
+            return;
+        }
+
+        $rows = $this->database->getRows(
+            'SELECT x.`product_id`, x.`list_id`'
+            . ' FROM `#__cbx_xref_list_product` AS x'
+            . ' INNER JOIN `#__cbx_lists` AS l ON l.`id` = x.`list_id`'
+            . ' INNER JOIN `#__cbx_products` AS p ON p.`id` = x.`product_id`'
+            . ' WHERE x.`product_id` IN (:productIds)'
+            . ' AND ' . ConfigboxDraftVisibility::sqlVisible('product', 'p')
+            . ' AND ' . ConfigboxDraftVisibility::sqlVisible('product-list', 'l')
+            . ' ORDER BY x.`ordering` ASC',
+            ['productIds' => $missing]
+        );
+
+        // A product in no list is remembered as such
+        $this->listIdsByProduct += \array_fill_keys($missing, []);
+
+        foreach ($rows as $row) {
+            $this->listIdsByProduct[(int) $row['product_id']][(int) $row['list_id']] = (int) $row['list_id'];
+        }
+    }
+
+    /**
      * Drops what was read. AssignmentMemory::forget() calls this together with the other assignment services.
      */
     public function forget(): void

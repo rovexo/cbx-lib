@@ -129,7 +129,9 @@ Two kinds of tables are treated on their own:
 The lists are `Cache::getTablesAlwaysRead()` and `getTablesOfVisitors()`; a `CbxCustom` cache class
 can add to them.
 
-**What a save does.** Storing and deleting a record run through one pipeline for the back office's
+**What a save does.** `KenedoModel::store()` and `publish()` tell the cache of the tables they changed before
+they fire `onAfterStoreRecord` / `onAfterPublishRecord`, so a listener reads the catalogue as it is now
+(4.2.1). Storing and deleting a record run through one pipeline for the back office's
 forms, the REST API and the MCP tools (`ConfigboxEntityApiHelper::runStorePipeline()`,
 `deleteManyForModel()`); it ends with `ConfigboxCacheHelper::purgeCacheAfterChanges()`
 (`Cache::invalidateChanges()`). The controllers call the same after copying, publishing and ordering

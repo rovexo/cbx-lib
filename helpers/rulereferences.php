@@ -76,11 +76,14 @@ class ConfigboxRuleReferencesHelper {
 
 			foreach ($model->getProperties() as $property) {
 				if (is_a($property, 'KenedoPropertyRule')) {
-					self::$ruleProperties[] = array('model' => $model, 'property' => $property);
+					// Several models can have one table: a store's that extends one of ours has the same rules
+					self::$ruleProperties[$model->getTableName().'.'.$property->propertyName] ??= array('model' => $model, 'property' => $property);
 				}
 			}
 
 		}
+
+		self::$ruleProperties = array_values(self::$ruleProperties);
 
 		return self::$ruleProperties;
 

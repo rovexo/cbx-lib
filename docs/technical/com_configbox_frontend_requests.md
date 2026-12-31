@@ -421,7 +421,8 @@ module bound once on `document` and one PHP helper; a form takes part by its att
 - **Template:** `ConfigboxXhrFormHelper::getFormAttributes('<name>')` on a form with fields (it adds
   `configbox/formissues`' attributes, so required fields, `data-amount` and friends are checked in the
   browser, and a field that was typed in is checked again as it is left);
-  `getActionAttributes('<name>', $confirm)` on a one-button form ("Remove", "Use by default").
+  `getActionAttributes('<name>', $confirm)` on a one-button form ("Remove", "Use by default"). With a
+  question in `$confirm` the form asks itself, from the moment it is on the page.
   `getSummaryHtml()` is the line above the fields, `ConfigboxFormTokenHelper::getHiddenField()` the token.
   The view adds `configbox/xhrforms::initXhrForms` to `getJsInitCallsOnce()`.
 - **Sending:** the button shows its spinner and "Saving..." next to it; the form goes through

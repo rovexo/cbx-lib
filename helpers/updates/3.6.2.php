@@ -31,7 +31,7 @@ $optionIdComment = 'Legacy id of the pre-CB4 option this answer came from. Kept 
 if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_answers', 'option_id') == false) {
 	$db->setQuery("ALTER TABLE `#__configbox_answers` ADD COLUMN `option_id` INT UNSIGNED DEFAULT NULL COMMENT '".$db->getEscaped($optionIdComment)."' AFTER `question_id`");
 	$db->query();
-	KLog::log('3.6.2: added the legacy #__configbox_answers.option_id column. It is NULL here - this database was collapsed before the column existed, so the old option ids are not recoverable. Customizations that keyed off option ids cannot be re-linked automatically on this install.', 'upgrade_errors');
+	KLog::log('3.6.2: added the legacy #__configbox_answers.option_id column. It is NULL here - this database was collapsed before the column existed, so the old option ids are not recoverable. Customizations that keyed off option ids cannot be re-linked automatically on this install.', 'upgrade');
 }
 
 if (ConfigboxUpdateHelper::keyExists('#__configbox_answers', 'option_id') == false) {

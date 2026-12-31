@@ -451,7 +451,7 @@ there too: a mail that could not be sent, a cache that could not be emptied.
 
 | In the application's log | Where it comes from |
 |---|---|
-| The level | CBX's channel: `error`, `exception`, `db_error`, `upgrade_errors` and `calculation_code_error` are `error`; `warning`, `php_error` and `inconsistencies` are `warning`; `deprecated` is `notice`; `debug` is `debug`; everything else (`payment`, `custom_…`) is `info` |
+| The level | CBX's channel: `error`, `exception`, `db_error`, `upgrade_errors` and `calculation_code_error` are `error`; `warning`, `php_error` and `inconsistencies` are `warning`; `deprecated` is `notice`; `debug` is `debug`; everything else (`payment`, `upgrade`, `custom_…`) is `info` |
 | `channel` in the context | CBX's own name for the channel, which is also the name of its file: `payment`, `custom_webhooks` |
 | `identifier` | What a visitor was told with an error message, to find the line again |
 | `origin`, `file` | The class, method and line that logged, and the file |

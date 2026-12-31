@@ -8,6 +8,7 @@ use KenedoSystemException;
 use KenedoValidationException;
 use KText;
 use Rovexo\CbxCore\Framework\Compat\LegacyName;
+use Rovexo\CbxCore\Store\Compliance\ComplianceTexts;
 use Rovexo\CbxCore\Store\Places\Countries;
 
 /**
@@ -22,7 +23,8 @@ class ComplianceStep
         protected SetupCompliance $compliance,
         protected StepFieldStore $fieldStore,
         protected StoreSteps $storeSteps,
-        protected Countries $countries
+        protected Countries $countries,
+        protected ComplianceTexts $texts
     ) {
     }
 
@@ -43,6 +45,7 @@ class ComplianceStep
         if (!$confirmedBefore && !$ticked) {
             throw new KenedoValidationException(KText::_('SETUP_ASSISTANT_COUNTRY_TICK_NEEDED_SAVE', 'Please tick this to save the step – or choose “Set up later”.'), [[
                 'field' => 'compliance_disclaimer',
+                'label' => $this->texts->getDisclaimer('tick'),
                 'message' => KText::_('SETUP_ASSISTANT_COUNTRY_TICK_NEEDED_SAVE', 'Please tick this to save the step – or choose “Set up later”.'),
             ]]);
         }

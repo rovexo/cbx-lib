@@ -56,6 +56,7 @@ class Updates
         protected RetiredFiles $retiredFiles,
         protected SchemaReader $schema,
         protected SystemVariables $variables,
+        protected TableRename $tableRename,
     ) {
     }
 
@@ -147,7 +148,7 @@ class Updates
         // There is work, and one process may do it. The others say so in the log: a silent skip here has cost real
         // time to find.
         if (!$this->lock->acquire()) {
-            KLog::log('Update work is pending, but another process holds the update lock and is applying it. Skipping - this run will find nothing pending once the other process is done.', 'upgrade_errors');
+            KLog::log('Update work is pending, but another process holds the update lock and is applying it. Skipping - this run will find nothing pending once the other process is done.', 'upgrade');
 
             return self::BUSY;
         }
@@ -198,6 +199,7 @@ class Updates
 
             throw $failure;
         } finally {
+            $this->tableRename->finish();
             $this->schema->forget();
             $this->lock->release();
         }

@@ -399,6 +399,18 @@
 	min-width: 0;
 }
 
+/* A question template of a store that brings its own place for the message, not validation_feedback.php: red, and
+ * without an error it is not there. Bootstrap's class .invalid-feedback would hide it in both cases. */
+.cb-content .question .validation-message-target:not(.cb-error-text) {
+	display: none;
+	color: var(--cb-danger);
+	font-size: var(--cb-text-sm);
+}
+
+.cb-content .question.has-error .validation-message-target:not(.cb-error-text) {
+	display: block;
+}
+
 /* A question with an error: its choices take the error colour, as a field does (aria-invalid).
  * The border is there already, so nothing changes size. */
 .cb-content .question.has-error .cb-tile:not(:has(input:checked)):not(:has(input:disabled)),

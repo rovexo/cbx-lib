@@ -35,6 +35,8 @@ const module = {
 	page: null,
 	/** @type {Object<string, string>} fields Saferpay says are wrong, by name: the reason */
 	invalid: {},
+	/** @type {Object<string, boolean>} the fields Saferpay found right when they were left */
+	valid: {},
 	/** @type {number} how often the fields were made */
 	drawn: 0,
 	/** @type {Function|null} ends the bank's check, when its frame says it is over */
@@ -118,6 +120,7 @@ const module = {
 			}
 		});
 		module.invalid = {};
+		module.valid = {};
 		module.showFieldError();
 
 		const payload = module.page.data.payload;
@@ -183,9 +186,11 @@ const module = {
 				}
 				if (event.isValid) {
 					delete module.invalid[event.fieldType];
+					module.valid[event.fieldType] = true;
 				}
 				else {
 					module.invalid[event.fieldType] = event.reason || 'invalid';
+					delete module.valid[event.fieldType];
 				}
 				box(event)?.classList.toggle('is-invalid', !event.isValid);
 				module.showFieldError();
@@ -282,6 +287,12 @@ const module = {
 
 		const submitted = await module.submit();
 		if (!submitted) {
+			if (Object.keys(PLACES).every((field) => module.valid[field])) {
+				// Saferpay found every field right when it was left: it failed itself, the card's details are not to blame
+				page.setBusy(false);
+				page.showError(page.data.texts.notStartedTitle, page.data.texts.notStartedText);
+				return;
+			}
 			// An entry missing or wrong: Saferpay marks its field, our line says what to do
 			if (Object.keys(module.invalid).length === 0) {
 				module.invalid.cardnumber = 'invalid';

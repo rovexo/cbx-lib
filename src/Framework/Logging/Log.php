@@ -273,6 +273,8 @@ class Log {
 				$logFile = 'configbox_db_errors.log';
 				break;
 
+			// What the updates did, in one file with what went wrong
+			case 'upgrade':
 			case 'upgrade_errors':
 				$logFile = 'configbox_upgrade_errors.log';
 				break;

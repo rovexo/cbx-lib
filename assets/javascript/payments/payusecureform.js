@@ -176,9 +176,16 @@ const module = {
 		}
 
 		if (result?.status !== 'SUCCESS' || !result.body?.token) {
-			// An entry missing or wrong: PayU marks the field, our line says what to do
-			module.showFieldError(document.querySelector('[data-payu-form]').dataset.error || '');
 			page.setBusy(false);
+			if ((result?.error?.messages || []).some((message) => message.type === 'validation')) {
+				// An entry missing or wrong: PayU marks the field, our line says what to do
+				module.showFieldError(document.querySelector('[data-payu-form]').dataset.error || '');
+			}
+			else {
+				// PayU itself failed ("technical", or nothing came back): the card's details are not to blame
+				module.showFieldError('');
+				page.showError(page.data.texts.notStartedTitle, page.data.texts.notStartedText);
+			}
 			return;
 		}
 		module.showFieldError('');

@@ -26,7 +26,16 @@ class TaxExemptionsController extends KenedoController {
 	 * @return bool
 	 */
 	public function isAuthorized($task = '') {
-		return ConfigboxTaxReport::isOffered() && parent::isAuthorized($task);
+		return static::isOfferedHere() && parent::isAuthorized($task);
+	}
+
+	/**
+	 * Not where ConfigBox offers no tax figures (TaxFigures::isOffered(): not on Magento 2).
+	 *
+	 * @return bool
+	 */
+	public static function isOfferedHere() {
+		return \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Pricing\Tax\TaxFigures::class)->isOffered();
 	}
 
 	/**

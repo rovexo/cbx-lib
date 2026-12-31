@@ -110,14 +110,14 @@ class UpdateFreeze
 
             $this->variables->set($key, $setVersion);
 
-            KLog::log('Operator set ' . $key . ' from "' . $previousVersion . '" to "' . $setVersion . '" via the unblock command.', 'upgrade_errors');
+            KLog::log('Operator set ' . $key . ' from "' . $previousVersion . '" to "' . $setVersion . '" via the unblock command.', 'upgrade');
         }
 
         if ($clearFreeze) {
             $this->variables->set('failed_update_detected', '0');
             $this->variables->set('failed_update_script', '');
             $this->variables->set('failed_update_error', '');
-            KLog::log('Operator cleared the failed-update freeze via the unblock command.', 'upgrade_errors');
+            KLog::log('Operator cleared the failed-update freeze via the unblock command.', 'upgrade');
         }
 
         return new UnblockResult($wasFrozen, $failedScript, $failedError, $previousVersion, $setVersion);

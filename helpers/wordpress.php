@@ -364,9 +364,16 @@ class ConfigboxWordpressHelper {
 	/** @var array[] Post IDs by record, per post type, meta key and language - see getPostIdMap() */
 	protected static $postIdMaps = array();
 
+	/** @var int[] The posts saved, deleted or given other meta since the maps were brought up to date: ID => ID */
+	protected static $changedPostIds = array();
+
 	/**
 	 * The posts of a kind in a language: record (meta value) => post ID, the oldest post where a record has two.
-	 * Forgotten whenever WordPress saves or deletes a post, so a post made or removed during the request is seen.
+	 *
+	 * A post that WordPress saves or deletes, or whose meta changes, during the request is noted; the next look-up reads
+	 * the rows of the noted posts only (catchUpPostIdMaps()). Before, every save forgot all maps and the next look-up read
+	 * every post of the kind again: copying a product saves its posts, and with them each copy took longer the more
+	 * products the shop had.
 	 *
 	 * @param string $postType
 	 * @param string $recordKey
@@ -377,13 +384,20 @@ class ConfigboxWordpressHelper {
 
 		$mapKey = $postType."\0".$recordKey."\0".$languageTag;
 
+		if (self::$changedPostIds) {
+			self::catchUpPostIdMaps();
+		}
+
 		if (isset(self::$postIdMaps[$mapKey])) {
 			return self::$postIdMaps[$mapKey];
 		}
 
-		if (!self::$postIdMaps && function_exists('add_action') && !has_action('save_post', array(static::class, 'forgetPostIds'))) {
-			add_action('save_post', array(static::class, 'forgetPostIds'));
-			add_action('deleted_post', array(static::class, 'forgetPostIds'));
+		if (!self::$postIdMaps && function_exists('add_action') && !has_action('save_post', array(static::class, 'notePostChange'))) {
+			add_action('save_post', array(static::class, 'notePostChange'));
+			add_action('deleted_post', array(static::class, 'notePostChange'));
+			foreach (array('added_post_meta', 'updated_post_meta', 'deleted_post_meta') as $hook) {
+				add_action($hook, array(static::class, 'notePostMetaChange'), 10, 2);
+			}
 		}
 
 		$db = KenedoPlatform::getDb();
@@ -417,12 +431,96 @@ class ConfigboxWordpressHelper {
 	}
 
 	/**
-	 * Forgets the posts read by getPostIdMap() - on WordPress's save_post and deleted_post.
+	 * Forgets the posts read by getPostIdMap(): the next look-up reads every post of its kind again.
 	 *
 	 * @return void
 	 */
 	static function forgetPostIds() {
 		self::$postIdMaps = array();
+		self::$changedPostIds = array();
+	}
+
+	/**
+	 * Notes a post that was saved or deleted - on WordPress's save_post and deleted_post.
+	 *
+	 * @param int $postId
+	 * @return void
+	 */
+	static function notePostChange($postId) {
+		if (self::$postIdMaps) {
+			self::$changedPostIds[(int) $postId] = (int) $postId;
+		}
+	}
+
+	/**
+	 * Notes a post whose meta changed - on added_post_meta, updated_post_meta and deleted_post_meta. WordPress saves the
+	 * meta of wp_insert_post() before save_post, but a plugin may change the record or the language after it.
+	 *
+	 * @param int|int[] $metaIds
+	 * @param int $postId
+	 * @return void
+	 */
+	static function notePostMetaChange($metaIds, $postId) {
+		self::notePostChange($postId);
+	}
+
+	/**
+	 * Brings the maps of getPostIdMap() up to date with the noted posts. A record that pointed to one of them is read again
+	 * with all its posts, as it may have another one; the noted posts are read for the records they have now. The oldest
+	 * post of a record wins, as in the first reading.
+	 *
+	 * Through WordPress's connection, which wrote the posts: Kenedo's may be in a transaction that does not see them yet
+	 * (see loadPostIds()).
+	 *
+	 * @return void
+	 */
+	protected static function catchUpPostIdMaps() {
+
+		global $wpdb;
+
+		$changed = array_values(self::$changedPostIds);
+		self::$changedPostIds = array();
+
+		$db = KenedoPlatform::getDb();
+
+		foreach (self::$postIdMaps as $mapKey => $map) {
+
+			list($postType, $recordKey, $languageTag) = explode("\0", $mapKey);
+
+			$records = array();
+			foreach ($map as $recordId => $postId) {
+				if (in_array((int) $postId, $changed, true)) {
+					$records[] = "'".$db->getEscaped((string) $recordId)."'";
+					unset($map[$recordId]);
+				}
+			}
+
+			$query = "
+			SELECT `meta_record_key`.`meta_value`, `meta_record_key`.`post_id`
+			FROM `#__postmeta` AS `meta_record_key`
+			INNER JOIN `#__postmeta` AS `meta_language` ON `meta_language`.`post_id` = `meta_record_key`.`post_id`
+			INNER JOIN `#__posts` AS `posts` ON `posts`.`ID` = `meta_record_key`.`post_id`
+			WHERE
+				`meta_record_key`.`meta_key` = '".$db->getEscaped($recordKey)."'
+				AND
+				(`meta_language`.`meta_key` = 'language_tag' and `meta_language`.`meta_value` = '".$db->getEscaped($languageTag)."')
+				AND
+				(`posts`.`post_type` = '".$db->getEscaped($postType)."')
+				AND
+				(`meta_record_key`.`post_id` IN (".implode(',', array_map('intval', $changed)).")".($records ? " OR `meta_record_key`.`meta_value` IN (".implode(',', $records).")" : "").")
+			ORDER BY `meta_record_key`.`post_id`
+			";
+
+			foreach ((array) $wpdb->get_results(str_replace('#__', $wpdb->prefix, $query), ARRAY_A) as $row) {
+				$recordId = (string) $row['meta_value'];
+				if (!isset($map[$recordId]) || (int) $row['post_id'] < (int) $map[$recordId]) {
+					$map[$recordId] = (string) $row['post_id'];
+				}
+			}
+
+			self::$postIdMaps[$mapKey] = $map;
+		}
+
 	}
 
 }

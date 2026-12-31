@@ -106,7 +106,7 @@ foreach ($targets as $target) {
 		$repairedAny = true;
 	}
 
-	KLog::log('3.8.312: '.$target['what'].'s in the words from before 3.5.2: '.count($rows).' found, '.$repaired.' repaired.', 'upgrade_errors');
+	KLog::log('3.8.312: '.$target['what'].'s in the words from before 3.5.2: '.count($rows).' found, '.$repaired.' repaired.', 'upgrade');
 
 }
 

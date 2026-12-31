@@ -25,7 +25,7 @@ if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_products', 'visualizat
 	if ($productIds) {
 		$db->setPreparedQuery("UPDATE `#__configbox_products` SET `visualization_type` = :none WHERE `visualization_type` = :type", array('none' => 'none', 'type' => 'shapediver'));
 		$db->query();
-		KLog::log('3.8.372: ShapeDiver is no longer supported - the visualisation of these products was set to none: '.implode(', ', $productIds).'.', 'upgrade_errors');
+		KLog::log('3.8.372: ShapeDiver is no longer supported - the visualisation of these products was set to none: '.implode(', ', $productIds).'.', 'upgrade');
 	}
 }
 

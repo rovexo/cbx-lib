@@ -57,7 +57,7 @@ that names a renamed table. A store's own script may do the same:
 ```php
 \Rovexo\CbxCore\Cbx::get(\Rovexo\CbxCore\Framework\Updates\UpdateNotes::class)
 	->add('12 rows of #__my_table had no country and were set to the store\'s.', \Rovexo\CbxCore\Framework\Updates\UpdateNotes::WARNING);
-KLog::log('12 rows of my_table had no country and were set to the store\'s.', 'upgrade_errors');
+KLog::log('12 rows of my_table had no country and were set to the store\'s.', 'upgrade');
 ```
 
 Three things to know about them:
@@ -334,7 +334,7 @@ names. What to know about the answers, all unchanged:
 (`updatesArePending()`) — on the countless requests where the install is up to date, that is the
 whole cost. Only when work is pending does it try to acquire a **MySQL advisory lock**
 (`GET_LOCK`, non-blocking, name hashed from schema + table prefix in `getUpdateLockName()`).
-Exactly one process wins and migrates; losers log a skip line to `upgrade_errors` and return
+Exactly one process wins and migrates; losers log a skip line to `upgrade` and return
 `'busy'`. The winner **re-checks pending work under the lock** (the racer it beat may have just
 finished it). The lock lives in the database — the resource actually being protected — so it also
 guards multi-webserver setups, and MySQL releases it automatically if the holding connection dies,

@@ -9,6 +9,9 @@ use KenedoPlatform;
 use KLog;
 use KText;
 use Rovexo\CbxCore\Customer\SignIn\SafeReturnUrls;
+use Rovexo\CbxCore\Framework\Http\CurrentRequest;
+use Rovexo\CbxCore\Framework\Http\JsonResponse;
+use Rovexo\CbxCore\Framework\Http\Request;
 use Rovexo\CbxCore\Framework\Mvc\Controller;
 use Rovexo\CbxCore\Framework\Security\FormTokens;
 use Rovexo\CbxCore\Framework\Security\RequestGuard;
@@ -26,7 +29,9 @@ class UnguardedRequests
     public function __construct(
         protected RequestGuard $guard,
         protected FormTokens $formTokens,
-        protected SafeReturnUrls $safeUrls
+        protected SafeReturnUrls $safeUrls,
+        protected BareAnswer $bareAnswer,
+        protected CurrentRequest $currentRequest
     ) {
     }
 
@@ -43,9 +48,14 @@ class UnguardedRequests
         } elseif (!$this->guard->isPost()) {
             $this->refuseMethod();
         } else {
-            ConfigboxApiResponse::forbidden('FORM_TOKEN_INVALID', $this->formTokens->getRefusalMessage())
-                ->addMeta('formToken', $this->formTokens->getToken())
-                ->sendOrRedirect('', $this->getCameFrom());
+            $answer = ConfigboxApiResponse::forbidden('FORM_TOKEN_INVALID', $this->formTokens->getRefusalMessage())
+                ->addMeta('formToken', $this->formTokens->getToken());
+
+            if ($this->guard->isPlainFormPost()) {
+                $answer->sendOrRedirect('', $this->getCameFrom());
+            } else {
+                $this->sendAlone($answer);
+            }
         }
     }
 
@@ -59,7 +69,7 @@ class UnguardedRequests
             return;
         }
 
-        ConfigboxApiResponse::forbidden('CROSS_SITE_REQUEST', $message)->send();
+        $this->sendAlone(ConfigboxApiResponse::forbidden('CROSS_SITE_REQUEST', $message));
     }
 
     protected function refuseMethod(): void
@@ -72,8 +82,32 @@ class UnguardedRequests
             return;
         }
 
-        KenedoPlatform::p()->setResponseHeader('Allow', 'POST');
-        ConfigboxApiResponse::problem(405, 'METHOD_NOT_ALLOWED', $message)->send();
+        $this->sendAlone(ConfigboxApiResponse::problem(405, 'METHOD_NOT_ALLOWED', $message), ['Allow' => 'POST']);
+    }
+
+    /**
+     * For a script: the JSON and nothing else, also when its address did not say output_mode=view_only. The host would
+     * put such an answer into its page.
+     *
+     * @param array<string, string> $headers
+     */
+    protected function sendAlone(ConfigboxApiResponse $answer, array $headers = []): void
+    {
+        $platform = KenedoPlatform::p();
+
+        if ($this->currentRequest->get()->getOutputMode() === Request::OUTPUT_ALONE) {
+            foreach ($headers as $name => $value) {
+                $platform->setResponseHeader($name, $value);
+            }
+
+            $answer->send();
+
+            return;
+        }
+
+        $response = $answer->toResponse();
+        $this->bareAnswer->sendToMachine($response->getBody(), $response->getStatus(), JsonResponse::TYPE_PROBLEM . '; charset=utf-8', $headers);
+        $platform->endRequest();
     }
 
     /**

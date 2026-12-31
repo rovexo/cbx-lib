@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Rovexo\CbxCore\Access;
 
+use KLog;
+use Rovexo\CbxCore\Framework\Mvc\Controller;
+use Rovexo\CbxCore\Framework\Mvc\Controllers;
+use Throwable;
+
 /**
  * Takes the entries out of a menu of the back office that lead to a screen whoever is signed in may not open.
  *
@@ -20,8 +25,12 @@ class MenuFilter
         'price_quotes' => [Permissions::QUOTES_PRICE],
     ];
 
-    public function __construct(protected AccessCheck $access, protected TaskPermissionGate $gate)
-    {
+    public function __construct(
+        protected AccessCheck $access,
+        protected TaskPermissionGate $gate,
+        protected ScreenPermissions $screens,
+        protected Controllers $controllers,
+    ) {
     }
 
     /**
@@ -92,6 +101,33 @@ class MenuFilter
 
         $controller = $item['controller'] ?? '';
 
-        return !\is_string($controller) || $controller === '' || $this->mayOpen($controller);
+        return !\is_string($controller) || $controller === '' || $this->mayOpen($controller) || $this->isOpenByItsController($controller);
+    }
+
+    /**
+     * An entry of the store whose screen is in no list: its controller names the area (getPermissionArea()), so the
+     * controller is asked whether it would show the screen. For the entry only, it opens nothing.
+     */
+    protected function isOpenByItsController(string $controllerName): bool
+    {
+        if ($this->screens->getForTask($controllerName, 'display', false, '', []) !== null) {
+            return false;
+        }
+
+        try {
+            $class = $this->controllers->getClassName('com_configbox', $controllerName);
+
+            if (!$this->controllers->exists($class)) {
+                return false;
+            }
+
+            $controller = $this->controllers->get($class);
+
+            return $controller instanceof Controller && $controller->mayRunTask('display');
+        } catch (Throwable $e) {
+            KLog::log('Permissions: the controller "' . $controllerName . '" could not be asked for its area: ' . $e->getMessage(), 'error');
+
+            return false;
+        }
     }
 }

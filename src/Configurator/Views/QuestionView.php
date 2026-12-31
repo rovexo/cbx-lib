@@ -12,6 +12,8 @@ use ConfigboxProductData;
 use ConfigboxQuestion;
 use ConfigboxViewHelper;
 use KenedoPlatform;
+use Rovexo\CbxCore\Catalog\Products\AnswerPriceLabels;
+use Rovexo\CbxCore\Cbx;
 use Rovexo\CbxCore\Catalog\Models\ProductModel as ConfigboxModelProduct;
 use Rovexo\CbxCore\Configurator\Views\ConfiguratorPageView as ConfigboxViewConfiguratorpage;
 use Rovexo\CbxCore\Configurator\Views\QuestionView as ConfigboxViewQuestion;
@@ -307,7 +309,6 @@ class QuestionView extends KenedoView {
 		$this->product = $productModel->getProduct($productId);
 
 		if ($this->product->use_recurring_pricing) {
-			$this->priceLabel = $this->product->priceLabel;
 			$this->priceLabelRecurring = $this->product->priceLabelRecurring;
 		}
 
@@ -509,6 +510,11 @@ class QuestionView extends KenedoView {
 
 			$this->answers[$answerId] = $a;
 
+		}
+
+		if ($this->product->use_recurring_pricing) {
+			$hasRecurring = (array_filter($this->answers, function($a) { return $a->priceRecurring != 0; }) !== array());
+			$this->priceLabel = Cbx::get(AnswerPriceLabels::class)->getRegular($this->product, $hasRecurring);
 		}
 
 		$this->prepareSurcharges($question, $selection);

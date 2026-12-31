@@ -754,3 +754,47 @@ body.single-cb_internal .entry-header {
 	color: var(--cb-text-muted, var(--bs-secondary-color, #6c757d));
 	font-variant-numeric: tabular-nums;
 }
+
+/* "Skip to main content": the first stop of the page (configbox/a11y puts it first in <body>), hidden
+ * until it has the focus. Its wrapper is a .cb-content of its own. Here and not in
+ * storefront.css: pages with any view of CBX get the link, and not all of them have the storefront's tokens. */
+.cb-content.cb-skip-link-host {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 100000;
+	background: none;
+}
+
+.cb-content .cb-skip-link {
+	position: absolute;
+	top: calc(0.75 * var(--cbx-rem, 1rem));
+	left: calc(0.75 * var(--cbx-rem, 1rem));
+	padding: calc(0.75 * var(--cbx-rem, 1rem)) calc(1.125 * var(--cbx-rem, 1rem));
+	border-radius: var(--cb-radius-control, 6px);
+	background: var(--cb-text, #1f2933);
+	color: var(--cb-surface, #fff);
+	font-family: var(--cb-font-text, inherit);
+	font-size: var(--cb-text-base, 1rem);
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+	text-decoration: none;
+	transform: translateY(-200%);
+}
+
+.cb-content .cb-skip-link:focus,
+.cb-content .cb-skip-link:focus-visible {
+	transform: none;
+	outline: var(--cb-focus-ring, 2px solid currentColor);
+	outline-offset: var(--cb-focus-offset, 2px);
+}
+
+/* Where the skip link lands: it takes the focus, the ring would only frame the whole page */
+.cb-content[data-cb-skip-target]:focus {
+	outline: none;
+}
+
+.cb-content[data-cb-skip-target] {
+	scroll-margin-top: calc(var(--cb-host-header-height, 0px) + var(--cb-gap-lg, 1rem));
+}

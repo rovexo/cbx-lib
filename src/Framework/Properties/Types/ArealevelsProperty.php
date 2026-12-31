@@ -57,6 +57,18 @@ class ArealevelsProperty extends CheckboxesProperty
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function getApiValueSchema()
+    {
+        return [
+            'type'        => 'string',
+            'description' => 'Comma-separated permissions, at most one per area, from: '.implode(', ', array_keys($this->getChoices())).'. `none` for nothing in any area. An unknown permission is refused.',
+            'pattern'     => '^([A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?(,[A-Za-z0-9_.-]+(:[A-Za-z0-9_.-]+)?)*)?$',
+        ];
+    }
+
+    /**
      * @return array<string, Area> The areas offered, by name
      */
     public function getAreas()

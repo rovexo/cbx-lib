@@ -97,7 +97,7 @@ foreach ($targets as $target) {
 		throw $e;
 	}
 
-	KLog::log('3.8.26: rewrote '.$rewritten.' of '.count($rows).' '.$target['what'].'s to the current vocabulary.', 'upgrade_errors');
+	KLog::log('3.8.26: rewrote '.$rewritten.' of '.count($rows).' '.$target['what'].'s to the current vocabulary.', 'upgrade');
 
 }
 

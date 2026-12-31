@@ -10,7 +10,7 @@ use PhpToken;
  * Finds the `try` blocks of a source whose catch-all would swallow the end of a task.
  *
  * Where tasks end by exception (the switch `tasks_end_by_exception`; always on a host that answers many
- * requests in one process), `$this->redirect()`, the platform's `redirect()` and `endRequest()` and the
+ * requests in one process), `$this->redirect()`, `$this->finishResponse()`, the platform's `redirect()` and `endRequest()` and the
  * kernel's `endTask()` end the task by throwing `Rovexo\CbxCore\Framework\Http\TaskEnded`, which extends
  * `Error`. A `catch (Exception)` lets it pass. A `catch (Throwable)` or `catch (Error)` around such a call
  * catches it, unless the end of the task is handed on:
@@ -27,7 +27,7 @@ use PhpToken;
 class CatchAllFinder
 {
     /** Methods that end the task whatever they are called on (lower case) */
-    protected const ENDING_CALLS = ['endrequest', 'endtask'];
+    protected const ENDING_CALLS = ['endrequest', 'endtask', 'finishresponse'];
 
     /** The method that ends the task when a controller or the platform is asked (lower case) */
     protected const REDIRECT = 'redirect';

@@ -34,6 +34,6 @@ if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_answers', 'price_recur
 		WHERE `price_calculated` = 1 AND (`calcmodel` IS NULL OR `calcmodel` = 0)");
 	$db->query();
 
-	KLog::log('3.8.28: added answers.price_recurring_calculated (set where a recurring calculation is set) and limited price_calculated to answers with a one-off calculation.', 'upgrade_errors');
+	KLog::log('3.8.28: added answers.price_recurring_calculated (set where a recurring calculation is set) and limited price_calculated to answers with a one-off calculation.', 'upgrade');
 
 }

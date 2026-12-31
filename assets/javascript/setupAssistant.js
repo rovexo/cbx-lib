@@ -1156,7 +1156,7 @@ const module = {
 				field.addClass('has-error').find('.cb-sa-field-error').first()
 					.empty().append('<span class="fa fa-exclamation-triangle" aria-hidden="true"></span> ').append(document.createTextNode(issue.message));
 				disclosure.openAround(field.get(0));
-				const label = issue.label || field.data('label') || issue.field;
+				const label = field.data('label') || issue.label || issue.field;
 				list.append(cbj('<li>').append(cbj('<a href="#">').attr('data-field', issue.field).text(label)).append(document.createTextNode(' – ' + issue.message)));
 				linked++;
 			}

@@ -79,6 +79,8 @@ class CustomControllerAdminshelves extends KenedoController {
 `'open'` for everybody who may open CBX. For many screens at once, use the event
 `onCbxScreenPermissions(&$areas, &$tasks)`: `$areas['adminshelves'] = 'warehouse';`.
 
+The menu asks the same: an own entry with `'controller' => 'adminshelves'` is there for everybody who may open that screen.
+
 `php build/customization-check.php <customization folder> --rule screen.permission` lists the screens that say nothing.
 
 ### A screen that shows some people a part of its list

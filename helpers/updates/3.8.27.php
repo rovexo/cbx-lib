@@ -30,6 +30,6 @@ if (ConfigboxUpdateHelper::tableFieldExists('#__configbox_answers', 'price_calcu
 		   OR (`calcmodel_recurring` IS NOT NULL AND `calcmodel_recurring` <> 0)");
 	$db->query();
 
-	KLog::log('3.8.27: added answers.price_calculated and marked every answer with a price calculation as calculated.', 'upgrade_errors');
+	KLog::log('3.8.27: added answers.price_calculated and marked every answer with a price calculation as calculated.', 'upgrade');
 
 }

@@ -759,6 +759,8 @@ into the page's POST forms. In your own script, read the token from a form of th
 | has no valid token | `403`, problem code `FORM_TOKEN_INVALID`, with the session's token in `meta.formToken` so that a script can try once more | the same message, back on the form |
 | comes from another site (`GUARD_LINK`) | `403`, problem code `CROSS_SITE_REQUEST` | a message on the start page |
 
+A script gets the JSON alone, with its status and type, whatever output mode its address asks for.
+
 Every refusal is written to the log `authorization` (the file `configbox_authorization.log` in the folder
 `configbox/` of the host's log folder), one line each:
 `Refused ConfigboxControllerMyCrm::updateQuote (guard "form"): method GET, site -, referer -`. After an

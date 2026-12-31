@@ -29,7 +29,7 @@ try {
 	$granted = (array) KenedoPlatform::p()->grantBackOfficeCapabilityToManagers(ConfigboxBackOfficePermissions::SETTINGS);
 
 	if (count($granted)) {
-		KLog::log('Update 3.8.60: the permission to edit the ConfigBox settings was given to: '.implode(', ', $granted).'.', 'upgrade_errors');
+		KLog::log('Update 3.8.60: the permission to edit the ConfigBox settings was given to: '.implode(', ', $granted).'.', 'upgrade');
 	}
 
 }

@@ -506,7 +506,68 @@
             "x-configbox-property-type": "dropdown"
         }
     },
-    "patternProperties": [],
+    "patternProperties": {
+        "^tax_rate_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax_rate` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax_code_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax_code` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax_name_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax_name` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax2_name_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax2_name` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax2_rate_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax2_rate` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax2_compound_tcr_[0-9]+$": {
+            "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+            ],
+            "description": "`tax2_compound` of this place for one tax class; the number is the tax class's id. Empty for no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        }
+    },
     "required": [
         "country_id",
         "name"

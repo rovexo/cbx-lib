@@ -99,7 +99,7 @@ two extension members it explicitly permits:
 | `code` | **Stable machine code**, `SCREAMING_SNAKE`, never translated. See below. |
 | `detail` | Translated explanation of *this* occurrence. Free to change. |
 | `errors` | Every problem, each `{code, message, meta?}`. The first mirrors the top-level code/detail. |
-| `validationIssues` | Field-level problems, each `{field, code, message}`, for a form to highlight. |
+| `validationIssues` | Field-level problems, each `{field, code, message}`, for a form to highlight. A refused form of the back office may add `label`, the field's name as people read it (4.2.1). |
 
 **Stable codes are the point.** `errors: ["Cannot delete this record because it is linked with…"]` is
 a translated sentence: an MCP agent, a headless storefront or a retry policy cannot branch on it, and

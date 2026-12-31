@@ -61,7 +61,9 @@ class ApprovalrecipientsProperty extends KenedoProperty
     public function getApiValueSchema()
     {
         return [
-            'type' => 'object',
+            // Nothing set is an empty list: PHP has one kind of empty array
+            'type' => ['object', 'array'],
+            'maxItems' => 0,
             'description' => 'Row => the accounts that decide it. Rows: `default` (every kind that names nobody of its own) and the kinds of approval (sales_partner, direct_customer, company_change, ai_agent, machine_access, agent_order). `users`: platform user ids - any account of the site; being listed lets the account decide and puts it into the website group for approvers. On Magento: admin users whose role opens CBX, no customers. Groups and e-mail addresses are not accepted (since 3.8.285).',
             'additionalProperties' => [
                 'type' => 'object',

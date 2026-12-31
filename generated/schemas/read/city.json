@@ -3,7 +3,56 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "description": "Shape of one city record as the API returns it - the same shape everywhere, minus the `writeOnly` fields, which a read never returns. A translatable field carries the requested language in its plain key and every active language in the `<field>_<languageTag>` keys matched by `patternProperties`.",
-    "patternProperties": [],
+    "patternProperties": {
+        "^tax2_compound_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax2_compound` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax2_name_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax2_name` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax2_rate_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax2_rate` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax_code_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax_code` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax_name_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax_name` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        },
+        "^tax_rate_tcr_[0-9]+$": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "`tax_rate` of this place for one tax class; the number is the tax class's id. NULL where the place has no value of its own.",
+            "x-configbox-derived-from": "tax_class_rates"
+        }
+    },
     "properties": {
         "city_name": {
             "description": "Name — The city or town name.",
@@ -171,78 +220,6 @@
             "x-configbox-datatype": "varchar(1) NOT NULL",
             "x-configbox-logical-type": "boolean",
             "x-configbox-property-type": "published"
-        },
-        "tax2_compound_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax2_name_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax2_rate_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax_code_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax_name_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
-        },
-        "tax_rate_tcr_1": {
-            "description": "Column carried onto the record by the `tax_class_rates` property's join. Read-only, uncast (always a string or NULL), and NULL when the join finds nothing.",
-            "readOnly": true,
-            "type": [
-                "string",
-                "null"
-            ],
-            "x-configbox-derived-from": "tax_class_rates",
-            "x-configbox-logical-type": "string",
-            "x-configbox-property-type": "taxclassrates",
-            "x-configbox-storage": "derived"
         }
     },
     "required": [
@@ -262,13 +239,7 @@
         "joinedby_county_id_to_counties_state_id",
         "joinedby_county_id_to_counties_state_id_display_value",
         "ordering",
-        "published",
-        "tax2_compound_tcr_1",
-        "tax2_name_tcr_1",
-        "tax2_rate_tcr_1",
-        "tax_code_tcr_1",
-        "tax_name_tcr_1",
-        "tax_rate_tcr_1"
+        "published"
     ],
     "title": "city",
     "type": "object",

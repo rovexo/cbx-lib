@@ -1,7 +1,7 @@
 {
     "name": "rovexo/cbx-lib",
     "description": "CBX — web-based product configurator and ecommerce application.",
-    "version": "4.2.0",
+    "version": "4.2.1",
     "type": "library",
     "license": "proprietary",
     "authors": [

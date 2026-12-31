@@ -54,6 +54,35 @@ class PageAssignments
     }
 
     /**
+     * Reads the pages of several products with one statement, so that getIdsOfProduct() asks nothing for any of them. For a page that goes
+     * on to ask for each product of a long list.
+     *
+     * @param array<array-key, int> $productIds
+     */
+    public function loadIdsOfProducts(array $productIds): void
+    {
+        $missing = \array_values(\array_diff($productIds, \array_keys($this->idsByProduct)));
+
+        if (!$missing) {
+            return;
+        }
+
+        $rows = $this->database->getRows(
+            'SELECT `id`, `product_id` FROM `#__cbx_pages` AS p WHERE p.`product_id` IN (:productIds) AND ' . ConfigboxDraftVisibility::sqlVisible('page', 'p')
+            . ' ORDER BY p.`ordering` ASC',
+            ['productIds' => $missing]
+        );
+
+        // A product without pages is remembered as such
+        $this->idsByProduct += \array_fill_keys($missing, []);
+
+        foreach ($rows as $row) {
+            $this->idsByProduct[(int) $row['product_id']][(int) $row['id']] = (int) $row['id'];
+            $this->productIds[(int) $row['id']] = (int) $row['product_id'];
+        }
+    }
+
+    /**
      * Takes a page's product from a service that read it on its way (a product's question slice names the page
      * and the product of every question), so that the next getProductId() for that page asks nothing.
      */

@@ -88,7 +88,7 @@ if (is_file($settingsFile) && count((array) $configIds)) {
 			$db->setQuery("UPDATE `#__configbox_config_ai` SET ".implode(', ', $updates)." WHERE `config_id` = ".(int) $configIds[0]);
 			$db->query();
 
-			KLog::log('Imported the chat advisor settings from chatadvisor.json into the store settings. The file is no longer read and can be deleted.', 'upgrade_errors');
+			KLog::log('Imported the chat advisor settings from chatadvisor.json into the store settings. The file is no longer read and can be deleted.', 'upgrade');
 
 		}
 

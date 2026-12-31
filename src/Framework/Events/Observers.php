@@ -105,12 +105,18 @@ class Observers
 
         $answers = [];
 
-        foreach (static::$observers as $observer) {
-            $listener = [$observer, $eventName];
+        $asked = [];
 
-            // Not is_callable() alone: an observer with __call() would hear every event
-            if (\method_exists($observer, $eventName) && \is_callable($listener)) {
-                $answers[$observer::class] = StoreCall::callWith($listener, $parameters);
+        // An observer that is registered while the event happens hears it too: the start event loads the store's folder
+        while ($waiting = \array_diff_key(static::$observers, $asked)) {
+            foreach ($waiting as $name => $observer) {
+                $asked[$name] = true;
+                $listener = [$observer, $eventName];
+
+                // Not is_callable() alone: an observer with __call() would hear every event
+                if (\method_exists($observer, $eventName) && \is_callable($listener)) {
+                    $answers[$observer::class] = StoreCall::callWith($listener, $parameters);
+                }
             }
         }
 

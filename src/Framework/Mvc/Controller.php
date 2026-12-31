@@ -576,7 +576,7 @@ abstract class Controller {
 
 		foreach ($e->getIssues() as $issue) {
 			if ($issue['field'] !== '') {
-				$response->addIssue($issue['field'], $code, $issue['message']);
+				$response->addIssue($issue['field'], $code, $issue['message'], $issue['label'] ?? '');
 			}
 		}
 
@@ -950,6 +950,20 @@ abstract class Controller {
 
 		$this->setRedirect($url);
 
+	}
+
+	/**
+	 * Whether this screen exists on this platform at all, whoever asks. False where the host does the work itself (the tax
+	 * figures and tax exemptions on Magento 2, whose checkout computes the tax): the screen is then refused like one the
+	 * account may not open, and what CBX tells assistants and other programs (ConfigboxMcpHelper::getEntities()) leaves
+	 * its records out, so that nobody is offered to change what no screen shows and nothing uses.
+	 *
+	 * Override it in a controller of the store's own as in TaxExemptionsController.
+	 *
+	 * @return bool
+	 */
+	public static function isOfferedHere() {
+		return true;
 	}
 
 	/**
